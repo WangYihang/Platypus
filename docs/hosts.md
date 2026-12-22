@@ -195,21 +195,23 @@ arguments, the working directory, the agent count, the timeout, the
 
 ### Bulk tasks
 
-Every bulk command and agent upgrade batch is stored as a **bulk task**,
-one row per host. It goes on, and stays readable, after the call, the
-browser or the server that started it is gone. Bulk plugin installs are
-not bulk tasks yet.
+Every bulk command, agent upgrade batch and bulk plugin install or
+upgrade is stored as a **bulk task**, one row per host. It goes on, and
+stays readable, after the call, the browser or the server that started
+it is gone.
 
 | `kind` | Started by | Permission | `request` |
 |---|---|---|---|
 | `exec` | [`agents/bulk/exec`](#run-a-command) | `hosts:exec` | The command, `args`, `cwd`, `timeout_ms`, `env_names` |
 | `agent_upgrade` | [`agent_upgrades`](#upgrade-agents) | `hosts:upgrade` | `target_version`, `channel` |
+| `plugin_install` | [`agents/bulk/install_plugin`](#install-a-plugin) | `plugins:manage` | `plugin_id`, `version`, `source`, `publisher_key_id`, `wasm_sha256`, `granted_capabilities`, and the approved `scope_digest` |
+| `plugin_upgrade` | [`agents/bulk/upgrade_plugin`](plugins/USERS.md#upgrading-and-rolling-back) | `plugins:manage` | The same; `granted_capabilities` is what it grants beyond each host's own |
 
 | Route, under `/api/v1/projects/{pid}/bulk_tasks` | Answers |
 |---|---|
 | `GET /` | The project's tasks, newest first (`kind=exec`, `active=true` for unfinished ones; paged with `limit` and `cursor`) |
 | `GET /{id}` | One task: `state` (`running` or `finished`), `counts` per host state, `codes` per host code, and the `request` |
-| `GET /{id}/hosts` | Its hosts in request order (`state=failed,unknown`, `code=busy`; paged). `upgrade` is how far an agent upgrade got; a command's output is left out |
+| `GET /{id}/hosts` | Its hosts in request order (`state=failed,unknown`, `code=needs_approval`; paged). `upgrade` is how far an agent upgrade got, `plugin` the row of the bulk plugin routes; a command's output is left out |
 | `GET /{id}/hosts/{seq}` | One host; for a command, `result` is the row the bulk call returns, output included |
 | `POST /{id}/cancel` | Cancels the hosts not started yet; running ones finish |
 | `POST /{id}/retry` | 202 with a new task for the hosts in `{"states": [...], "codes": [...]}` |
@@ -223,11 +225,11 @@ task changes, about once a second at most; read the task again then.
 | Host state | Meaning |
 |---|---|
 | `queued`, `running` | Not started yet; started |
-| `succeeded` | The command exited 0; the agent installed the new build and restarts |
-| `failed` | A non-zero exit (`exit_nonzero`) or an error from the agent (`agent_error`). With any other code nothing was sent: `not_sent`, `request_unreadable` (another [KEK](configuration.md#the-ca-key-encryption-key)) or `busy` (another batch is upgrading the agent) |
+| `succeeded` | The command exited 0; the agent installed the new build and restarts; the plugin is installed, or already was (`up_to_date`) |
+| `failed` | A non-zero exit (`exit_nonzero`) or an error from the agent (`agent_error`). With any other code nothing was sent: `not_sent`, `request_unreadable` (another [KEK](configuration.md#the-ca-key-encryption-key), or a plugin build that is gone), `busy` (another batch is upgrading the agent), `needs_approval`, `incompatible`, `plugin_not_installed`, `publisher_not_trusted` or `publisher_key_conflict` |
 | `offline` | The agent was not connected; nothing was sent |
 | `cancelled` | Nothing was sent: the task was cancelled, its creator lost the permission (`forbidden`), or the host was archived, rejected or moved |
-| `unknown` | The server stopped (`server_stopped`), or the connection broke or timed out (`no_reply`), after the request may have been sent. **The command may have run; the upgrade may still finish.** |
+| `unknown` | The server stopped (`server_stopped`), or the connection broke or timed out (`no_reply`), after the request may have been sent. **The command may have run; the upgrade or install may still finish.** |
 
 - **At most once.** The server never sends a request to the same host
   twice for one task, whatever stops or restarts. Hosts a stopped
@@ -235,25 +237,33 @@ task changes, about once a second at most; read the task again then.
 - **Before each host** the server checks again that the creator still
   holds the permission in the project, that the token used is still valid
   and in scope, and that the host is still in the project and neither
-  archived nor rejected.
+  archived nor rejected. For a plugin it also checks the publisher key
+  and the host's scope change again.
 - **Retry** starts a new task (`retry_of`), as the caller. It repeats
   `failed` and `offline` hosts; name `unknown` or `cancelled` to repeat
-  those, and `codes` to narrow it to, say, `busy`. A command that had
-  environment values cannot be retried, since the values are gone: send
-  it again.
+  those, and `codes` to narrow it to, say, `incompatible`. A command that
+  had environment values cannot be retried, since the values are gone:
+  send it again. A plugin task sends the same build again.
+- **Approve and retry.** For a plugin task,
+  `{"confirm_scope_change": true, "scope_digest": "…"}` approves that one
+  scope change (`plugin.scope_change.digest` of a `needs_approval` host)
+  and repeats only the hosts waiting for it.
 - **What is stored.** The request, such as the command, its arguments and
   the working directory, sealed with the [KEK](configuration.md#the-ca-key-encryption-key).
   Values of `env` are sealed too, never returned (only their names are,
   as `env_names`), and deleted when the task ends. Without a KEK a
   bulk call is refused with 503. **Output is stored as the host sent it,
   not masked and not sealed**, up to 16 KiB per stream; do not print
-  secrets.
+  secrets. The build of a plugin task (manifest, wasm, signature and
+  publisher key, not where it was fetched from) is kept once in the
+  [object store](object-storage.md#key-layout) and removed within about
+  two hours of the last task that refers to it being deleted.
 - **Kept forever** by default. *Admin → Settings*,
   `bulk_tasks.retention_days`, deletes finished tasks and their output
   that many days after they ended (0 = never); the sweep runs hourly.
 - **Activity rows**: that of the bulk call (`command.exec.bulk`,
-  `agent.upgrade.bulk`) with the `task_id`,
-  `bulk_task.end` once when a task ended, `bulk_task.cancel` and
+  `agent.upgrade.bulk`, `plugin.install.bulk`, `plugin.upgrade.bulk`)
+  with the `task_id`, `bulk_task.end` once when a task ended, `bulk_task.cancel` and
   `bulk_task.retry`. None has output, environment names or values.
 - AI agents have no tool for bulk tasks, or for what they do
   ([MCP](mcp.md)).
@@ -288,7 +298,8 @@ version, or the four files of a plugin you built and signed
 as in **Install from files**). You grant the plugin's capabilities once,
 for every host, and confirm. The server takes the build once (uploaded
 or fetched from the marketplace) and installs it on four hosts at a
-time; it keeps going if you close the tab. Each host then shows one of:
+time; it keeps going if you close the tab, and after a restart of the
+server. Each host then shows one of:
 
 | Status | Meaning |
 |---|---|
@@ -306,7 +317,10 @@ for `"source": "marketplace"`, `plugin_id` and `version`; for
 applies to every agent. The call answers when every agent is done, with
 one row per agent (`agent_id`, `status`, `code`, `error`, `missing`,
 `progress`). The activity row records the selector, source, plugin,
-version, agent count and the count of each status.
+version, agent count, the count of each status and the `task_id`.
+`"async": true` answers 202 with the [bulk task](#bulk-tasks) at once
+(the `bulk_task.end` row then has the counts). A caller that disconnects
+does not stop the install.
 
 ```sh
 curl -X POST -H "$H" "$API/agents/bulk/install_plugin" -d '{

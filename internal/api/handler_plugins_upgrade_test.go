@@ -34,6 +34,7 @@ func upgradeManifest(pub testPublisher, version, paths string) []byte {
 type upgradeRouteEnv struct {
 	a       *pluginsTestAgent
 	srv     *httptest.Server
+	h       *AgentPluginsHandler
 	pub     testPublisher
 	pushed  chan string
 	project string
@@ -88,6 +89,7 @@ func newUpgradeRouteEnv(t *testing.T) *upgradeRouteEnv {
 			row, ok := rows[ver]
 			return row, ok && id == upgradeTestPlugin, nil
 		}), files)
+	e.h = h
 	RegisterV1AgentPluginRoutes(r, h, e.a.fixture.RBAC)
 	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(corepkg.New(e.a.fixture.DB.DB, "")), e.a.fixture.RBAC)
 	e.srv = httptest.NewServer(r)

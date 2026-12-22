@@ -9,7 +9,6 @@ import (
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/operations"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // installRequest is the POST body for inline-source installs. The
@@ -53,13 +52,7 @@ func (a scopeApprovalJSON) approval() operations.ScopeApproval {
 // the response carries the FULL progression rather than streaming it
 // — small and bounded (~7 phases), and avoids forcing the UI to
 // wire SSE for the MVP.
-type installProgressJSON struct {
-	Phase        string `json:"phase"`
-	BytesDone    uint64 `json:"bytes_done,omitempty"`
-	BytesTotal   uint64 `json:"bytes_total,omitempty"`
-	ErrorCode    string `json:"error_code,omitempty"`
-	ErrorMessage string `json:"error_message,omitempty"`
-}
+type installProgressJSON = operations.InstallProgress
 
 // installResponse is what the operator's UI sees.
 type installResponse struct {
@@ -107,15 +100,21 @@ func (h *AgentPluginsHandler) Install(c *gin.Context) {
 
 // withListedKey sets the key the marketplace index lists for b's
 // plugin version, if it lists the version, so a build signed with it
-// is trusted as from the marketplace (#475). A failed lookup lists
-// nothing.
+// is trusted as from the marketplace (#475).
 func (h *AgentPluginsHandler) withListedKey(ctx context.Context, b *operations.PluginBuild) {
+	b.ListedPubkey = h.listedKey(ctx, b.PluginID, b.Version)
+}
+
+// listedKey is the publisher key the marketplace index lists for a
+// plugin version, nil when it lists none. A failed lookup lists nothing.
+func (h *AgentPluginsHandler) listedKey(ctx context.Context, pluginID, version string) []byte {
 	if h.catalog == nil {
-		return
+		return nil
 	}
-	if row, ok, err := h.catalog.Get(ctx, b.PluginID, b.Version); err == nil && ok {
-		b.ListedPubkey = row.PublisherPubkey
+	if row, ok, err := h.catalog.Get(ctx, pluginID, version); err == nil && ok {
+		return row.PublisherPubkey
 	}
+	return nil
 }
 
 // inlineBuildFrom decodes the artefacts of an inline-source body.
@@ -165,26 +164,11 @@ func (h *AgentPluginsHandler) install(c *gin.Context, source string,
 		Status:   res.Status,
 		PluginID: res.PluginID,
 		Version:  res.Version,
-		Progress: installProgressRows(res.Progress),
+		Progress: operations.InstallProgressRows(res.Progress),
 	}
 	if res.Unknown {
 		c.JSON(http.StatusAccepted, resp)
 		return
 	}
 	c.JSON(http.StatusOK, resp)
-}
-
-// installProgressRows renders install progress frames.
-func installProgressRows(frames []*v2pb.PluginInstallProgress) []installProgressJSON {
-	out := make([]installProgressJSON, 0, len(frames))
-	for _, p := range frames {
-		out = append(out, installProgressJSON{
-			Phase:        p.GetPhase().String(),
-			BytesDone:    p.GetBytesDone(),
-			BytesTotal:   p.GetBytesTotal(),
-			ErrorCode:    p.GetErrorCode(),
-			ErrorMessage: p.GetErrorMessage(),
-		})
-	}
-	return out
 }

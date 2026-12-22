@@ -81,6 +81,7 @@ under `--data-dir`; with `s3` it is an object name after
 | `releases/` | Self-hosted agent releases: `manifest/<channel>.json` (+ `.sig`) and the binaries they name. | The operator. |
 | `release-cache/<version>/` | Agent binaries downloaded from `--release-url` and their signed manifest, verified by sha256. | The server, on first use. |
 | `plugin-artifacts/<plugin>/<version>/<wasm sha256>/` | Marketplace plugin artefacts (`manifest`, `plugin.wasm`, `signature`), so an install or reinstall does not fetch them again. | The server, on install. |
+| `bulk-builds/<sha256>` | The plugin build of a [bulk install or upgrade](hosts.md#bulk-tasks), named by its content, so that another replica can go on with it and a retry sends the same bytes. | The server, on a bulk install or upgrade. |
 
 Keys are never rewritten in place by the server in a way that matters
 to another replica: recording ids are random, release-cache and plugin
@@ -96,7 +97,9 @@ in parts (no whole-file buffering on either backend).
 
 The server only ever deletes recordings (the recording's Delete
 action, and the retention sweep, see
-[Turning recording off and retention](#turning-recording-off-and-retention)).
+[Turning recording off and retention](#turning-recording-off-and-retention))
+and the builds under `bulk-builds/` that no bulk task refers to any more
+(an hourly sweep that spares builds stored less than an hour ago).
 
 ## Recordings
 
@@ -182,8 +185,8 @@ To switch a running installation:
 1. Run `objects migrate` while the server runs.
 2. Stop the server, run `objects migrate` again (it copies only what
    changed), set `--objects-backend s3` and start it.
-3. Once it works, remove `<data-dir>/recordings`, `release-cache` and
-   `plugin-artifacts` (keep `releases/` only if you still want it
+3. Once it works, remove `<data-dir>/recordings`, `release-cache`,
+   `plugin-artifacts` and `bulk-builds` (keep `releases/` only if you still want it
    locally).
 
 With Compose, run the command in the server image with the same

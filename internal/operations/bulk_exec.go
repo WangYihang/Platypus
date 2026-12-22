@@ -239,7 +239,10 @@ func taskHosts(hosts []*storage.Host) []*storage.BulkTaskHost {
 
 // createBulkTask stores t for hosts, as an authorized bulk request asks.
 func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest, t *storage.BulkTask, secrets string, hosts []*storage.BulkTaskHost) (*storage.BulkTask, error) {
-	t.ID, t.ProjectID, t.Selector = uuid.NewString(), c.Resource.ProjectID, req.Selector
+	if t.ID == "" {
+		t.ID = uuid.NewString()
+	}
+	t.ProjectID, t.Selector = c.Resource.ProjectID, req.Selector
 	t.CreatedBy, t.CreatedAt = c.Caller.UserID, time.Now().UnixMilli()
 	if c.Caller.Token {
 		t.TokenID = c.Caller.TokenID

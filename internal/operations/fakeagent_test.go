@@ -84,3 +84,5 @@ func pluginReply(body any) *v2pb.RpcResponse {
 func pluginError(msg string) *v2pb.RpcResponse {
 	return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_PluginCall{PluginCall: &v2pb.PluginCallResponse{Error: msg}}}
 }
+
+func newLinks() *core.AgentLinkService { return core.NewAgentLinkService() }

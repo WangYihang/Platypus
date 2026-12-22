@@ -444,6 +444,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Nothing writes `agent_upgrade_batches` any more; it is still read, for
   one release, for batches of replicas not upgraded yet. Such a replica
   does not see the batches of a new one: start none during the rollout.
+- (fleet) Bulk plugin installs and upgrades are stored as bulk tasks
+  (#533; no UI yet), kinds `plugin_install` and `plugin_upgrade`,
+  readable by anyone with `plugins:manage`. `agents/bulk/install_plugin`
+  and `agents/bulk/upgrade_plugin` answer as before, or with
+  `"async": true` 202 with the task, and go on when the server stops. The
+  publisher key and the host's scope change are checked again at each
+  host's turn. `POST .../bulk_tasks/:id/retry` takes `codes` (such as
+  `incompatible`) and, for a plugin task, `confirm_scope_change` with a
+  `scope_digest`, which approves that change and repeats only the hosts
+  waiting for it. The build is kept once in the object store, under the
+  new prefix `bulk-builds/`, while a task refers to it; `objects migrate`
+  copies it. Bulk tasks gain `codes`, and their hosts `upgrade` and
+  `plugin`. **Bulk installs without a KEK are refused with 503.** See
+  docs/hosts.md, "Bulk tasks".
 - (fleet) Bulk commands are stored as bulk tasks (#533; no UI yet).
   `POST /api/v1/projects/:pid/agents/bulk/exec` answers as before, and
   each command, its hosts and their output (16 KiB per stream, **stored

@@ -50,8 +50,11 @@ type BulkTaskRetryRequest struct {
 	// cancelled. Default: failed and offline.
 	States []string `json:"states,omitempty"`
 	// Codes, when given, are the codes a host must have one of, such as
-	// busy.
+	// needs_approval or incompatible.
 	Codes []string `json:"codes,omitempty"`
+	// Plugin tasks: approves the scope change with scope_digest and
+	// repeats only the hosts that wait for that approval.
+	scopeApprovalJSON
 }
 
 // registerV1BulkTaskRoutes mounts the stored bulk tasks (#533). The
@@ -84,11 +87,12 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 //
 // @Summary     List bulk tasks
 // @Description Newest first. Lists only the kinds of task the caller may run
-// @Description (exec needs hosts:exec, agent_upgrade hosts:upgrade); others are left out.
+// @Description (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
+// @Description plugin_upgrade plugins:manage); others are left out.
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "one kind only: exec or agent_upgrade"
+// @Param       kind   query string false "one kind only: exec, agent_upgrade, plugin_install or plugin_upgrade"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
@@ -116,7 +120,7 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 // @Description With its counts per host state and code, and what was asked for: for a
 // @Description command, the command, args, cwd, timeout_ms and the names of its
 // @Description environment variables (never their values); for an agent upgrade, the
-// @Description target.
+// @Description target; for a plugin, its version, digest, grant and approval.
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -138,7 +142,7 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     List a bulk task's hosts
 // @Description In request order. A command's output is left out; an agent upgrade has
-// @Description its progress (upgrade).
+// @Description its progress (upgrade), a plugin install or upgrade its outcome (plugin).
 // @Description Host states: queued, running, succeeded, failed, offline (nothing was
 // @Description sent), cancelled (nothing was sent), unknown (the server stopped or lost
 // @Description the agent after it may have sent the request, which may have taken effect).
@@ -234,7 +238,10 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Description Starts a new task (retry_of names the old one) on the hosts in the
 // @Description given states: failed and offline by default. On unknown hosts it may
 // @Description have taken effect already, so they are repeated only when named. codes
-// @Description narrows it further.
+// @Description narrows it further. For a plugin task, confirm_scope_change with a
+// @Description scope_digest approves that change and repeats only the hosts waiting for
+// @Description it; without them the approval of the first task still counts. The same
+// @Description plugin build is sent again.
 // @Tags        bulk-tasks
 // @Accept      json
 // @Produce     json
@@ -245,7 +252,7 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Failure     400 {object} map[string]string "bad body or states"
 // @Failure     403 {object} map[string]string
 // @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "still running, already being retried, no such host, or the command had environment values"
+// @Failure     409 {object} map[string]string "still running, already being retried, no such host, the command had environment values, or the plugin build is refused or gone"
 // @Failure     429 {object} map[string]string
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/retry [post]
@@ -259,7 +266,7 @@ func retryBulkTask(ops *operations.Service) gin.HandlerFunc {
 				writeUnparsed(c, check, http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
 				return
 			}
-			req.States, req.Codes = body.States, body.Codes
+			req.States, req.Codes, req.ScopeApproval = body.States, body.Codes, body.approval()
 		}
 		res, err := ops.RetryBulkTask.Do(c.Request.Context(), restCaller(c), &req)
 		writeOpResult(c, http.StatusAccepted, res, err)

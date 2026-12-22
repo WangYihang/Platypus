@@ -31,35 +31,15 @@ type bulkInstallRequest struct {
 	// Approves the scope change on agents that already have the
 	// plugin: confirm_scope_change needs scope_digest here.
 	scopeApprovalJSON
-}
-
-// bulkInstallRow is one agent's outcome.
-type bulkInstallRow struct {
-	AgentID string `json:"agent_id"`
-	// Status is installed, failed, in_progress (the progress stream
-	// ended early: outcome unknown), incompatible, offline,
-	// needs_approval (the agent has the plugin and the build widens
-	// its scope; nothing was sent) or, for an upgrade, up_to_date.
-	Status string `json:"status"`
-	// Code is the agent's error code of a failed install,
-	// needs_agent_upgrade / unsupported_plugin for an incompatible one,
-	// scope_change_needs_approval, or plugin_not_installed for an
-	// upgrade of an agent without the plugin.
-	Code     string                `json:"code,omitempty"`
-	Error    string                `json:"error,omitempty"`
-	Missing  []string              `json:"missing,omitempty"`
-	Progress []installProgressJSON `json:"progress,omitempty"`
-	// FromVersion is the version the agent had, if any.
-	FromVersion string `json:"from_version,omitempty"`
-	// ScopeChange is the change over the installed plugin, if any;
-	// approve a needs_approval agent by sending its digest back.
-	ScopeChange *operations.ScopeChange `json:"scope_change,omitempty"`
+	// Async answers 202 with the stored bulk task at once instead of
+	// waiting for the agents.
+	Async bool `json:"async,omitempty"`
 }
 
 type bulkInstallResponse struct {
-	PluginID string           `json:"plugin_id"`
-	Version  string           `json:"version"`
-	Results  []bulkInstallRow `json:"results"`
+	PluginID string                        `json:"plugin_id"`
+	Version  string                        `json:"version"`
+	Results  []operations.BulkInstallReply `json:"results"`
 }
 
 // BulkInstall handles POST /api/v1/projects/:pid/agents/bulk/install_plugin.
@@ -77,12 +57,16 @@ type bulkInstallResponse struct {
 // @Description gets the build. On an agent that already has the plugin the install is
 // @Description an upgrade: a build that widens its scope is "needs_approval" unless
 // @Description confirm_scope_change and that agent's scope_digest are sent (#475).
+// @Description The install is stored as a bulk task (kind plugin_install), see
+// @Description /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
+// @Description the server stops. With "async": true the call answers 202 with it at once.
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string             true "Project ID"
 // @Param       body body bulkInstallRequest true "Agents and build"
 // @Success     200 {object} bulkInstallResponse
+// @Success     202 {object} operations.BulkTaskView "async: the stored task"
 // @Failure     400 {object} map[string]string "invalid body, agent_ids (none, or more than 500) or artefacts"
 // @Failure     403 {object} map[string]string "no plugins:manage, or an agent not in the project"
 // @Failure     404 {object} map[string]string "no such marketplace version"
@@ -99,10 +83,11 @@ func (h *AgentPluginsHandler) BulkInstall(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.BulkInstallPlugin.Do(c.Request.Context(), restCaller(c), &operations.BulkInstallPluginRequest{
-		BulkRequest:   bulkTargets(c, body.AgentIDs, 0, body.Selector),
-		Source:        body.Source,
-		Resolve:       h.bulkBuild(&body),
-		ScopeApproval: body.approval(),
+		BulkRequest:     bulkTargets(c, body.AgentIDs, 0, body.Selector),
+		Source:          body.Source,
+		Resolve:         h.bulkBuild(&body),
+		ScopeApproval:   body.approval(),
+		BulkTaskOptions: operations.BulkTaskOptions{Async: body.Async},
 	})
 	writeBulkPluginResult(c, res, err)
 }
@@ -113,14 +98,11 @@ func writeBulkPluginResult(c *gin.Context, res *operations.BulkInstallResult, er
 		writePluginError(c, err)
 		return
 	}
-	out := bulkInstallResponse{PluginID: res.PluginID, Version: res.Version, Results: make([]bulkInstallRow, len(res.Replies))}
-	for i, r := range res.Replies {
-		out.Results[i] = bulkInstallRow{
-			AgentID: r.AgentID, Status: r.Status, Code: r.Code, Error: r.Error, Missing: r.Missing,
-			Progress: installProgressRows(r.Progress), FromVersion: r.FromVersion, ScopeChange: r.ScopeChange,
-		}
+	if res.Task != nil {
+		c.JSON(http.StatusAccepted, res.Task)
+		return
 	}
-	c.JSON(http.StatusOK, out)
+	c.JSON(http.StatusOK, bulkInstallResponse{PluginID: res.PluginID, Version: res.Version, Results: res.Replies})
 }
 
 // bulkBuild resolves the build body names, as the single-agent routes

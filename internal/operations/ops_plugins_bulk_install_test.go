@@ -3,7 +3,6 @@ package operations
 import (
 	"context"
 	"io"
-	"net"
 	"slices"
 	"strconv"
 	"sync"
@@ -25,36 +24,11 @@ func fakePluginAgents(t *testing.T, handle func(agentID string, req *v2pb.Plugin
 	t.Helper()
 	svc := core.NewAgentLinkService()
 	for _, id := range agentIDs {
-		clientConn, serverConn := net.Pipe()
-		peerCh := make(chan *link.Session, 1)
-		go func() {
-			s, err := link.NewServerSession(serverConn)
-			if err != nil {
-				t.Errorf("server session: %v", err)
-			}
-			peerCh <- s
-		}()
-		sess, err := link.NewClientSession(clientConn)
-		if err != nil {
-			t.Fatal(err)
-		}
-		peer := <-peerCh
-		t.Cleanup(func() { _ = sess.Close(); _ = peer.Close() })
-		svc.Register(id, sess)
-		go func() {
-			for {
-				hdr, stream, err := peer.Accept()
-				if err != nil {
-					return
-				}
-				var req v2pb.PluginMgmtRequest
-				_ = proto.Unmarshal(hdr.Metadata, &req)
-				go func() {
-					defer stream.Close()
-					handle(id, &req, stream)
-				}()
-			}
-		}()
+		svc.Register(id, fakeStreamSession(t, func(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+			var req v2pb.PluginMgmtRequest
+			_ = proto.Unmarshal(hdr.Metadata, &req)
+			handle(id, &req, stream)
+		}))
 	}
 	return svc
 }

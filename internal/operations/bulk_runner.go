@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -57,6 +58,10 @@ const (
 	bulkCodeHostRejected = "host_rejected"
 )
 
+// errNotNow marks a failure to prepare a task that may pass, such as an
+// object store that is away: its hosts stay queued.
+var errNotNow = errors.New("try again later")
+
 // bulkKind is what the runner knows about one kind of bulk task. A
 // replica runs only the kinds it knows, so a newer one can add kinds
 // during a rolling upgrade.
@@ -66,7 +71,8 @@ type bulkKind struct {
 	action authz.Action
 	// category is the activity category of the task's rows.
 	category string
-	// prepare turns a stored task into the work to do on each host.
+	// prepare turns a stored task into the work to do on each host. An
+	// error other than errNotNow says that it never will.
 	prepare func(ctx context.Context, t *storage.BulkTask, secrets string) (*bulkWork, error)
 }
 
@@ -114,8 +120,21 @@ type BulkTasks struct {
 	// Notify tells listeners that a task changed, at most once per
 	// bulkNotifyEvery and task. Nil tells nobody.
 	Notify func(projectID, taskID, kind string)
+	// Builds keeps the plugin builds of tasks. Nil keeps none: a task
+	// runs in the process that accepted it only.
+	Builds objstore.Store
+	// ListedKey is the publisher key the marketplace index lists for a
+	// plugin version now, nil when it lists none. Without it the key
+	// listed when the task was accepted counts.
+	ListedKey func(ctx context.Context, pluginID, version string) []byte
 	// Upgrades runs the agent upgrades.
 	Upgrades *AgentUpgrades
+
+	// hosts holds what pushing a plugin to a host needs.
+	hosts *Service
+	// accepted holds the builds of tasks just created here, by task id,
+	// until the task's first run takes them.
+	accepted sync.Map
 
 	mu sync.Mutex
 	// pumps are the tasks being run here; the channel closes when the
@@ -141,13 +160,15 @@ const (
 func NewBulkTasks(db *storage.DB, links *core.AgentLinkService) *BulkTasks {
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
-		Upgrades: NewAgentUpgrades(db, links),
-		pumps:    map[string]chan struct{}{}, notices: map[string]bool{},
+		Upgrades: NewAgentUpgrades(db, links), hosts: &Service{db: db, links: links},
+		pumps: map[string]chan struct{}{}, notices: map[string]bool{},
 		probe: func(string) error { return nil },
 	}
 	b.kinds = map[string]bulkKind{
-		bulkKindExec:         execBulkKind(links),
-		bulkKindAgentUpgrade: b.Upgrades.bulkKind(),
+		bulkKindExec:          execBulkKind(links),
+		bulkKindAgentUpgrade:  b.Upgrades.bulkKind(),
+		bulkKindPluginInstall: b.pluginKind(false),
+		bulkKindPluginUpgrade: b.pluginKind(true),
 	}
 	return b
 }
@@ -297,6 +318,9 @@ func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bu
 	}
 	if err == nil {
 		work, err = kind.prepare(ctx, t, secrets)
+	}
+	if errors.Is(err, errNotNow) {
+		return nil, nil, err
 	}
 	if err != nil {
 		_, _ = b.closeQueued(ctx, t, storage.BulkFailed, bulkCodeUnreadable, "the stored request cannot be read; nothing was sent", "")

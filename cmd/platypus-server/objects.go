@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/ops"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -25,7 +26,7 @@ const (
 )
 
 // objectPrefixes is everything objects migrate copies.
-var objectPrefixes = []string{recordingsPrefix, releasesPrefix, releaseCachePrefix, pluginsPrefix}
+var objectPrefixes = []string{recordingsPrefix, releasesPrefix, releaseCachePrefix, pluginsPrefix, operations.BuildsPrefix}
 
 // objectsProbeTTL caches the /readyz object-store check.
 const objectsProbeTTL = 10 * time.Second
@@ -74,7 +75,7 @@ func objectsCheck(store objstore.Store) (ops.Check, bool) {
 
 // objectsCmd is `platypus-server objects ...`.
 type objectsCmd struct {
-	Migrate objectsMigrateCmd `cmd:"" help:"Copy the large files under --data-dir (recordings, releases, release cache, plugin artefacts) to the S3 bucket configured by --objects-s3-*. Idempotent: objects already there with the same sha256 are skipped, so an interrupted run can be repeated. Run it before switching --objects-backend to s3."`
+	Migrate objectsMigrateCmd `cmd:"" help:"Copy the large files under --data-dir (recordings, releases, release cache, plugin artefacts, plugin builds of bulk tasks) to the S3 bucket configured by --objects-s3-*. Idempotent: objects already there with the same sha256 are skipped, so an interrupted run can be repeated. Run it before switching --objects-backend to s3."`
 }
 
 type objectsMigrateCmd struct {

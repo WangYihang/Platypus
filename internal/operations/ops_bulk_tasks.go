@@ -44,7 +44,7 @@ type BulkTaskView struct {
 	Hosts  int            `json:"hosts"`
 	Counts map[string]int `json:"counts"`
 	// Codes is how many hosts have each code (BulkTaskHostView.code),
-	// such as busy; absent when none has one.
+	// such as needs_approval; absent when none has one.
 	Codes          map[string]int `json:"codes,omitempty"`
 	Selector       string         `json:"selector,omitempty"`
 	MaxConcurrency int            `json:"max_concurrency"`
@@ -59,7 +59,10 @@ type BulkTaskView struct {
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms and env_names (the names
 	// of its environment variables; their values are not kept). For an
-	// agent upgrade: target_version and channel.
+	// agent upgrade: target_version and channel. For a plugin install or
+	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
+	// granted_capabilities (for an upgrade: beyond each host's own),
+	// confirm_scope_change and scope_digest.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -107,8 +110,9 @@ type BulkTaskHostView struct {
 	Hostname string `json:"hostname"`
 	State    string `json:"state" enums:"queued,running,succeeded,failed,offline,cancelled,unknown"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived or busy
-	// (another batch is upgrading the agent).
+	// no_reply, server_stopped, forbidden, host_archived, busy (another
+	// batch is upgrading the agent), needs_approval, incompatible or
+	// up_to_date.
 	Code         string `json:"code,omitempty"`
 	Error        string `json:"error,omitempty"`
 	StartedAtMs  int64  `json:"started_at_ms,omitempty"`
@@ -119,6 +123,11 @@ type BulkTaskHostView struct {
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
 	// absent before the agent said anything.
 	Upgrade *UpgradeOutcome `json:"upgrade,omitempty"`
+	// Plugin is what a plugin install or upgrade came to on the host:
+	// the row of the bulk plugin routes, with the scope change to approve
+	// (needs_approval) or what the agent lacks (incompatible). Absent
+	// before, and for a host the task did not get to.
+	Plugin *BulkInstallReply `json:"plugin,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -134,12 +143,15 @@ type RetryBulkTaskRequest struct {
 	BulkTaskRequest
 	States []string
 	Codes  []string
+	// ScopeApproval, for a plugin task, approves the scope change with
+	// Digest, and repeats only the hosts that wait for that approval.
+	ScopeApproval
 }
 
-// wants reports whether a host in one of the states has the code that r
-// asks for.
+// wants reports whether a host in one of the states has the code, and
+// waits for the approval, that r asks for.
 func (r *RetryBulkTaskRequest) wants(h *storage.BulkTaskHost) bool {
-	return len(r.Codes) == 0 || slices.Contains(r.Codes, h.Code)
+	return (len(r.Codes) == 0 || slices.Contains(r.Codes, h.Code)) && (!r.Confirm || waitsForApproval(h, r.Digest))
 }
 
 func (s *Service) registerBulkTasks() {
@@ -306,6 +318,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		}
 	case bulkKindAgentUpgrade:
 		v.Upgrade = upgradeOutcomeOf(h)
+	case bulkKindPluginInstall, bulkKindPluginUpgrade:
+		v.Plugin = pluginResultOf(h)
 	}
 	return v
 }
@@ -329,7 +343,7 @@ func (s *Service) getBulkTaskHost(ctx context.Context, c *Call, req *BulkTaskHos
 
 // cancelBulkTask cancels the hosts not started yet. An agent reads one
 // request and never looks at the stream again, so running hosts finish,
-// and so do upgrades under way.
+// and so do upgrades and installs under way.
 // Cancelling twice, or a finished task, changes nothing.
 func (s *Service) cancelBulkTask(ctx context.Context, c *Call, _ *BulkTaskRequest) (*BulkTaskView, error) {
 	t := c.Object.(*storage.BulkTask)
@@ -360,6 +374,10 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	if err := checkBulkStates(states, retryableBulkStates); err != nil {
 		return nil, err
 	}
+	plugin := t.Kind == bulkKindPluginInstall || t.Kind == bulkKindPluginUpgrade
+	if req.Confirm && (!plugin || req.Digest == "") {
+		return nil, Errorf(KindInvalidArgument, "confirm_scope_change is for plugin tasks and needs scope_digest")
+	}
 	if t.FinishedAt == 0 {
 		return nil, Errorf(KindConflict, "the task is still running")
 	}
@@ -368,15 +386,21 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	if len(req.Codes) > 0 {
 		c.setMeta("codes", req.Codes)
 	}
+	if req.Confirm {
+		c.setMeta("scope_digest", req.Digest)
+	}
 	agents, err := s.bulkAgents(ctx, t, func(h *storage.BulkTaskHost) bool { return slices.Contains(states, h.State) && req.wants(h) })
 	if err != nil {
 		return nil, err
 	}
 	c.setMeta("agents", len(agents))
 	var next *BulkTaskView
-	if t.Kind == bulkKindAgentUpgrade {
+	switch {
+	case plugin:
+		next, err = s.retryPluginTask(ctx, c.Caller, t, agents, req.ScopeApproval)
+	case t.Kind == bulkKindAgentUpgrade:
 		next, err = s.retryUpgradeBatch(ctx, c.Caller, t, agents)
-	} else {
+	default:
 		next, err = s.retryBulkExec(ctx, c.Caller, t, agents)
 	}
 	if err != nil {

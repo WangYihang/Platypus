@@ -198,6 +198,7 @@ The elector runs these tasks:
 |---|---|
 | resumable job runner and schedules (#404/#432/#436) | `go resumableRunner.Run` |
 | retention reaper: activity, sessions, jobs, finished bulk tasks | `go reaper.Run` |
+| sweep of plugin builds no bulk task refers to (#533) | new |
 | recording retention (#519; opt-in, off by default) | new |
 | plugin index refresh | `go pluginCatalog.RefreshLoop` |
 | cluster janitor | new |
@@ -212,7 +213,8 @@ on its next tick.
 
 ## Bulk tasks (#533)
 
-A bulk command and an agent upgrade batch are stored in `bulk_tasks` with a row per host in
+A bulk command, an agent upgrade batch and a bulk plugin install or
+upgrade are stored in `bulk_tasks` with a row per host in
 `bulk_task_hosts` (migration 000072;
 [what users see](../hosts.md#bulk-tasks)). There is no leader for them:
 every replica runs hosts of any task (`operations.BulkTasks`), and the
@@ -236,6 +238,12 @@ database decides who gets a host.
   time: the transaction that stores a batch marks the agents queued or
   running in another one `busy`. Their progress is stored on each new
   phase and at most once a second, so any replica shows it.
+* **Plugin builds.** The replica that takes the request stores the build
+  in the object store under the hash of its content, then the task. The
+  replica that runs a host reads it from there and checks the hash; while
+  the store is away the hosts stay queued. The leader removes, hourly,
+  builds older than an hour that no task refers to, which also cleans up
+  after a server that stopped between the two writes.
 
 | The server stops | The host | The request arrives |
 |---|---|---|
@@ -249,7 +257,7 @@ database decides who gets a host.
   it runs within the grace, and leaves the queued ones to the others. A
   synchronous caller on it keeps waiting for them. On a single server
   that call ends with the grace, which cancels the queued hosts of a
-  command; those of an upgrade or an `async` command run
+  command; those of an upgrade, a plugin install or any `async` task run
   after the restart.
 * **Events.** `bulk_task_updated` goes out at most once a second per
   task and replica.
@@ -435,8 +443,8 @@ Kubernetes.
 * `internal/storage/cluster_test.go`: every new repository, on SQLite and
   Postgres.
 * `internal/operations/bulk_runner_test.go`: bulk tasks with fake agents
-  that count executions, for commands and agent upgrades:
-  the server stopped at every point of the table above, on
+  that count executions, for commands, agent upgrades and plugin
+  installs: the server stopped at every point of the table above, on
   SQLite and Postgres, and two replicas claiming from one Postgres
   database.
 * `internal/api/cluster_integration_test.go`

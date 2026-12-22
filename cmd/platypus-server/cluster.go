@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -155,13 +156,14 @@ func (cl *clusterRuntime) wire(h clusterHooks) {
 // wireBulkTasks makes b the runner of this process's bulk tasks (#533):
 // it stops claiming when the server drains and, with --cluster, runs
 // under the node's identity, whose heartbeat tells the other replicas
-// it is alive.
-func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub) *operations.BulkTasks {
-	b.Drain, b.Notify = cl.dr, api.BulkTaskNotifier(hub)
+// it is alive. The plugin builds of its tasks are kept in objects.
+func (cl *clusterRuntime) wireBulkTasks(b *operations.BulkTasks, hub *api.NotifyHub, objects objstore.Store) *operations.BulkTasks {
+	b.Drain, b.Notify, b.Builds = cl.dr, api.BulkTaskNotifier(hub), objects
 	if cl.node != nil {
 		b.Runner, b.LiveSince = cl.node.Holder(), cl.node.LiveSince
 	}
 	cl.bulk = b
+	cl.elector.Add("bulk-task-builds", b.SweepBuilds)
 	return b
 }
 

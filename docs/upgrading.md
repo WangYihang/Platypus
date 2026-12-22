@@ -58,7 +58,7 @@ once:
    A file transfer cut this way is marked failed with a "connection
    moved" message; start it again.
    Hosts of a [bulk task](hosts.md#bulk-tasks) (a command, an agent
-   upgrade) still running then read `unknown`, and a
+   upgrade, a plugin install) still running then read `unknown`, and a
    retry of the task repeats them; those not started run on another
    replica, or after the restart (a command only if it was started with
    `async`).

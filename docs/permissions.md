@@ -50,7 +50,7 @@ history ([host inventory](host-inventory.md#permissions)).
 | `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
-| `plugins:manage` | **Install** (one host, from files, or in bulk), remove, enable and disable plugins; refresh the marketplace index | | | ✓ |
+| `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy | | | ✓ |
 | `projects:settings` | Change the project's settings and members (every member may see them) | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |

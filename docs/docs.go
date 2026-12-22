@@ -870,7 +870,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only. The publisher key is vetted once, before any agent\ngets the build. On an agent that already has the plugin the install is\nan upgrade: a build that widens its scope is \"needs_approval\" unless\nconfirm_scope_change and that agent's scope_digest are sent (#475).",
+                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only. The publisher key is vetted once, before any agent\ngets the build. On an agent that already has the plugin the install is\nan upgrade: a build that widens its scope is \"needs_approval\" unless\nconfirm_scope_change and that agent's scope_digest are sent (#475).\nThe install is stored as a bulk task (kind plugin_install), see\n/projects/{pid}/bulk_tasks, and goes on when the caller disconnects or\nthe server stops. With \"async\": true the call answers 202 with it at once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -904,6 +904,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.bulkInstallResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "async: the stored task",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
@@ -1098,7 +1104,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Upgrades (or rolls back) plugin_id to a marketplace version on every\nagent_id, four at a time, each keeping its own grant. The build is fetched\nand its publisher vetted once. Per agent: up_to_date (already runs the\nversion), needs_approval (the change widens the plugin's scope; nothing\nsent; scope_change carries the change and its digest), failed with code\nplugin_not_installed, incompatible, offline, or the install outcome.\nconfirm_scope_change approves one exact change: it needs scope_digest, and\nonly agents whose change has that digest are upgraded. At most 500 agents.",
+                "description": "Upgrades (or rolls back) plugin_id to a marketplace version on every\nagent_id, four at a time, each keeping its own grant. The build is fetched\nand its publisher vetted once. Per agent: up_to_date (already runs the\nversion), needs_approval (the change widens the plugin's scope; nothing\nsent; scope_change carries the change and its digest), failed with code\nplugin_not_installed, incompatible, offline, or the install outcome.\nconfirm_scope_change approves one exact change: it needs scope_digest, and\nonly agents whose change has that digest are upgraded. At most 500 agents.\nThe upgrade is stored as a bulk task (kind plugin_upgrade), see\n/projects/{pid}/bulk_tasks, and goes on when the caller disconnects or\nthe server stops. With \"async\": true the call answers 202 with it at once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1132,6 +1138,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.bulkInstallResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "async: the stored task",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
@@ -1777,7 +1789,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec needs hosts:exec, agent_upgrade hosts:upgrade); others are left out.",
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and\nplugin_upgrade plugins:manage); others are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -1795,7 +1807,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "one kind only: exec or agent_upgrade",
+                        "description": "one kind only: exec, agent_upgrade, plugin_install or plugin_upgrade",
                         "name": "kind",
                         "in": "query"
                     },
@@ -1853,7 +1865,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "With its counts per host state and code, and what was asked for: for a\ncommand, the command, args, cwd, timeout_ms and the names of its\nenvironment variables (never their values); for an agent upgrade, the\ntarget.",
+                "description": "With its counts per host state and code, and what was asked for: for a\ncommand, the command, args, cwd, timeout_ms and the names of its\nenvironment variables (never their values); for an agent upgrade, the\ntarget; for a plugin, its version, digest, grant and approval.",
                 "produces": [
                     "application/json"
                 ],
@@ -1971,7 +1983,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "In request order. A command's output is left out; an agent upgrade has\nits progress (upgrade).\nHost states: queued, running, succeeded, failed, offline (nothing was\nsent), cancelled (nothing was sent), unknown (the server stopped or lost\nthe agent after it may have sent the request, which may have taken effect).",
+                "description": "In request order. A command's output is left out; an agent upgrade has\nits progress (upgrade), a plugin install or upgrade its outcome (plugin).\nHost states: queued, running, succeeded, failed, offline (nothing was\nsent), cancelled (nothing was sent), unknown (the server stopped or lost\nthe agent after it may have sent the request, which may have taken effect).",
                 "produces": [
                     "application/json"
                 ],
@@ -2138,7 +2150,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Starts a new task (retry_of names the old one) on the hosts in the\ngiven states: failed and offline by default. On unknown hosts it may\nhave taken effect already, so they are repeated only when named. codes\nnarrows it further.",
+                "description": "Starts a new task (retry_of names the old one) on the hosts in the\ngiven states: failed and offline by default. On unknown hosts it may\nhave taken effect already, so they are repeated only when named. codes\nnarrows it further. For a plugin task, confirm_scope_change with a\nscope_digest approves that change and repeats only the hosts waiting for\nit; without them the approval of the first task still counts. The same\nplugin build is sent again.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2208,7 +2220,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "still running, already being retried, no such host, or the command had environment values",
+                        "description": "still running, already being retried, no such host, the command had environment values, or the plugin build is refused or gone",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5734,6 +5746,51 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.BulkInstallReply": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code is the agent's error code of a failed install,\nneeds_agent_upgrade / unsupported_plugin for an incompatible one,\nscope_change_needs_approval, publisher_not_trusted /\npublisher_key_conflict when the key lost its trust while the task\nran, or plugin_not_installed for an upgrade of an agent without\nthe plugin.",
+                    "type": "string"
+                },
+                "error": {
+                    "description": "Error explains a failed, incompatible or offline outcome.",
+                    "type": "string"
+                },
+                "from_version": {
+                    "description": "FromVersion is the version the agent had, if any.",
+                    "type": "string"
+                },
+                "missing": {
+                    "description": "Missing lists what an incompatible agent lacks.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "progress": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InstallProgress"
+                    }
+                },
+                "scope_change": {
+                    "description": "ScopeChange is the change over the installed plugin, if any;\napprove a needs_approval agent by sending its digest back.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange"
+                        }
+                    ]
+                },
+                "status": {
+                    "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible, offline,\nneeds_approval (the agent has the plugin and the build widens\nits scope; nothing was sent) or, for an upgrade, up_to_date.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.BulkTaskHostView": {
             "type": "object",
             "properties": {
@@ -5741,7 +5798,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived or busy\n(another batch is upgrading the agent).",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
                 },
                 "error": {
@@ -5755,6 +5812,14 @@ const docTemplate = `{
                 },
                 "hostname": {
                     "type": "string"
+                },
+                "plugin": {
+                    "description": "Plugin is what a plugin install or upgrade came to on the host:\nthe row of the bulk plugin routes, with the scope change to approve\n(needs_approval) or what the agent lacks (incompatible). Absent\nbefore, and for a host the task did not get to.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply"
+                        }
+                    ]
                 },
                 "seq": {
                     "type": "integer"
@@ -5794,7 +5859,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "codes": {
-                    "description": "Codes is how many hosts have each code (BulkTaskHostView.code),\nsuch as busy; absent when none has one.",
+                    "description": "Codes is how many hosts have each code (BulkTaskHostView.code),\nsuch as needs_approval; absent when none has one.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "integer"
@@ -5835,7 +5900,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept). For an\nagent upgrade: target_version and channel.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept). For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -6537,6 +6602,26 @@ const docTemplate = `{
                     }
                 },
                 "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InstallProgress": {
+            "type": "object",
+            "properties": {
+                "bytes_done": {
+                    "type": "integer"
+                },
+                "bytes_total": {
+                    "type": "integer"
+                },
+                "error_code": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "phase": {
                     "type": "string"
                 }
             }
@@ -8154,7 +8239,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived or busy\n(another batch is upgrading the agent).",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
                 },
                 "error": {
@@ -8168,6 +8253,14 @@ const docTemplate = `{
                 },
                 "hostname": {
                     "type": "string"
+                },
+                "plugin": {
+                    "description": "Plugin is what a plugin install or upgrade came to on the host:\nthe row of the bulk plugin routes, with the scope change to approve\n(needs_approval) or what the agent lacks (incompatible). Absent\nbefore, and for a host the task did not get to.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply"
+                        }
+                    ]
                 },
                 "result": {
                     "description": "Result is what the host answered, in the shape of a bulk exec\nrow; absent for other kinds and for a host that did not run the\ncommand.",
@@ -8223,11 +8316,19 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "codes": {
-                    "description": "Codes, when given, are the codes a host must have one of, such as\nbusy.",
+                    "description": "Codes, when given, are the codes a host must have one of, such as\nneeds_approval or incompatible.",
                     "type": "array",
                     "items": {
                         "type": "string"
                     }
+                },
+                "confirm_scope_change": {
+                    "description": "ConfirmScopeChange approves the change.",
+                    "type": "boolean"
+                },
+                "scope_digest": {
+                    "description": "ScopeDigest, when set, approves only the change with this digest\n(scope_change.digest of the refusal or the preview). Required\nwith confirm_scope_change in bulk calls.",
+                    "type": "string"
                 },
                 "states": {
                     "description": "States are the host states to repeat: failed, offline, unknown,\ncancelled. Default: failed and offline.",
@@ -8528,6 +8629,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "async": {
+                    "description": "Async answers 202 with the stored bulk task at once instead of\nwaiting for the agents.",
+                    "type": "boolean"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -8584,53 +8689,10 @@ const docTemplate = `{
                 "results": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/internal_api.bulkInstallRow"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply"
                     }
                 },
                 "version": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.bulkInstallRow": {
-            "type": "object",
-            "properties": {
-                "agent_id": {
-                    "type": "string"
-                },
-                "code": {
-                    "description": "Code is the agent's error code of a failed install,\nneeds_agent_upgrade / unsupported_plugin for an incompatible one,\nscope_change_needs_approval, or plugin_not_installed for an\nupgrade of an agent without the plugin.",
-                    "type": "string"
-                },
-                "error": {
-                    "type": "string"
-                },
-                "from_version": {
-                    "description": "FromVersion is the version the agent had, if any.",
-                    "type": "string"
-                },
-                "missing": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "progress": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_api.installProgressJSON"
-                    }
-                },
-                "scope_change": {
-                    "description": "ScopeChange is the change over the installed plugin, if any;\napprove a needs_approval agent by sending its digest back.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScopeChange"
-                        }
-                    ]
-                },
-                "status": {
-                    "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible, offline,\nneeds_approval (the agent has the plugin and the build widens\nits scope; nothing was sent) or, for an upgrade, up_to_date.",
                     "type": "string"
                 }
             }
@@ -8648,6 +8710,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "async": {
+                    "description": "Async answers 202 with the stored bulk task at once instead of\nwaiting for the agents.",
+                    "type": "boolean"
                 },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",

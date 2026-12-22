@@ -109,6 +109,7 @@ type BulkUpgradePluginRequest struct {
 	Version             string   `json:"version"`
 	GrantedCapabilities []string `json:"granted_capabilities,omitempty"`
 	ScopeApproval
+	BulkTaskOptions
 	Resolve func(ctx context.Context) (*PluginBuild, error) `json:"-"`
 }
 
@@ -258,7 +259,8 @@ func (s *Service) bulkUpgradePlugin(ctx context.Context, c *Call, req *BulkUpgra
 	if len(req.GrantedCapabilities) > 0 {
 		c.setMeta("granted_capabilities", req.GrantedCapabilities)
 	}
-	return s.bulkPush(ctx, c, &req.BulkRequest, "marketplace", resolve, func(b *PluginBuild, pub vettedPublisher) *pushPlan {
-		return &pushPlan{build: b, pub: pub, upgrade: true, requested: req.GrantedCapabilities, approval: req.ScopeApproval}
-	}, req.ScopeApproval)
+	return s.bulkPush(ctx, c, &bulkPush{
+		kind: bulkKindPluginUpgrade, BulkRequest: req.BulkRequest, BulkTaskOptions: req.BulkTaskOptions,
+		source: "marketplace", resolve: resolve, requested: req.GrantedCapabilities, approval: req.ScopeApproval,
+	})
 }

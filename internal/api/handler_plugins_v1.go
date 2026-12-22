@@ -32,6 +32,9 @@ type AgentPluginsHandler struct {
 	// artefacts (optional) caches verified marketplace artefacts; see
 	// WithArtefactCache.
 	artefacts objstore.Store
+	// tasks runs the bulk installs and upgrades; nil: a runner of this
+	// handler's own.
+	tasks *operations.BulkTasks
 	// ops serves the routes; built when they are registered.
 	ops *operations.Service
 }
@@ -79,6 +82,16 @@ func NewAgentPluginsHandler(svc *core.AgentLinkService) *AgentPluginsHandler {
 func (h *AgentPluginsHandler) WithMarketplace(catalog MarketplaceCatalog, fetcher ArtefactFetcher) *AgentPluginsHandler {
 	h.catalog = catalog
 	h.fetcher = fetcher
+	return h
+}
+
+// WithBulkTasks runs the handler's bulk installs and upgrades on tasks,
+// the server's shared runner, which asks the handler's catalog for the
+// publisher key listed at each host's turn. Call it after
+// WithMarketplace.
+func (h *AgentPluginsHandler) WithBulkTasks(tasks *operations.BulkTasks) *AgentPluginsHandler {
+	h.tasks = tasks
+	tasks.ListedKey = h.listedKey
 	return h
 }
 
@@ -145,7 +158,9 @@ func writePluginError(c *gin.Context, err error) {
 // upgrade routes under the same prefix so Gin's trie doesn't reject
 // the registration on startup.
 func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rbac *RBAC) {
-	h.ops = newRESTOperations(rbac, h.svc, nil)
+	h.ops = operations.New(operations.Deps{
+		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), Marketplace: marketplaceCache(rbac.storage), BulkTasks: h.tasks,
+	})
 	admin := engine.Group("/api/v1/projects/:pid/agents")
 	admin.Use(rbac.RequireAuth())
 	{

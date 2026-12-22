@@ -216,7 +216,10 @@ marketplace version or the same four files as **Install from files**,
 untick hosts you want to leave out, grant the capabilities once for all
 of them and confirm. The server sends the build to four agents at a
 time (at most 500 per call) and reports each host as installed, failed,
-incompatible, offline or outcome unknown. The REST route is
+incompatible, offline or outcome unknown. The install is stored as a
+[bulk task](../hosts.md#bulk-tasks): it goes on after the tab is closed
+or the server restarts, and its result can be read, and the hosts that
+missed out retried, later. The REST route is
 `POST /api/v1/projects/:pid/agents/bulk/install_plugin`, with the same
 artefact fields as the single-agent body above plus `agent_ids` and
 `source`; it needs `plugins:manage` and every agent in the project.
@@ -332,6 +335,16 @@ whose change has that digest, and every other host whose scope widens
 reports `needs_approval` and gets nothing. Hosts that run the same
 version with the same grants share a digest, so one review covers
 them. The activity log records `plugin.upgrade.bulk`.
+
+The upgrade is a [bulk task](../hosts.md#bulk-tasks) too. With
+`"async": true` the call answers 202 with it at once; the task's hosts
+then carry the same rows, and
+`POST /api/v1/projects/:pid/bulk_tasks/:id/retry` with
+`confirm_scope_change` and a `scope_digest` approves that change and
+upgrades just the hosts waiting for it, from the same build. The
+publisher key and each host's scope change are checked again when the
+host's turn comes: a key that lost its trust meanwhile gives `failed`
+with code `publisher_not_trusted`.
 
 **Web UI.** On the host's **Plugins** view a plugin with a newer
 marketplace version from the same key shows **Update to v…**; the row

@@ -670,8 +670,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV2AgentEnrollRoute(rest, enrollV2H)
 	api.RegisterV2AgentLinkRoute(rest, agentLinkH)
 	api.RegisterV1AgentUpgradeRoutes(rest, api.NewAgentUpgradeHandler(agentLinkSvc), rbac)
-	// Bulk commands and agent upgrades share one runner (#533).
-	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac), notifyHub)
+	// Bulk commands, agent upgrades and bulk plugin installs share one
+	// runner (#533).
+	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac), notifyHub, objects)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
 	// Marketplace catalog: server-side mirror of the platypus-plugins
@@ -728,7 +729,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// staged tree under <data-dir>/system-plugins/ or the server
 		// binary's prebuilt embed.FS, so this is never nil and the
 		// install_system endpoint is always usable.
-		WithSystemBundle(systemBundle)
+		WithSystemBundle(systemBundle).
+		WithBulkTasks(bulkTasks)
 	api.RegisterV1AgentPluginRoutes(rest, pluginsHandler, rbac)
 	api.RegisterV1PluginPublisherRoutes(rest, rbac)
 	api.RegisterV1MarketplaceRoutes(rest, api.NewMarketplaceHandler(pluginCatalog), rbac)

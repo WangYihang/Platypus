@@ -58,6 +58,9 @@ type bulkPluginUpgradeRequest struct {
 	// confirm_scope_change needs scope_digest: it approves the agents
 	// whose change has that digest.
 	scopeApprovalJSON
+	// Async answers 202 with the stored bulk task at once instead of
+	// waiting for the agents.
+	Async bool `json:"async,omitempty"`
 }
 
 // marketplaceResolver fetches pluginID@version from the marketplace.
@@ -158,7 +161,7 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 	}
 	resp := pluginUpgradeResponse{
 		installResponse: installResponse{
-			Status: res.Status, PluginID: res.PluginID, Version: res.Version, Progress: installProgressRows(res.Progress),
+			Status: res.Status, PluginID: res.PluginID, Version: res.Version, Progress: operations.InstallProgressRows(res.Progress),
 		},
 		FromVersion: res.FromVersion, ScopeChange: res.ScopeChange,
 	}
@@ -180,12 +183,16 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 // @Description plugin_not_installed, incompatible, offline, or the install outcome.
 // @Description confirm_scope_change approves one exact change: it needs scope_digest, and
 // @Description only agents whose change has that digest are upgraded. At most 500 agents.
+// @Description The upgrade is stored as a bulk task (kind plugin_upgrade), see
+// @Description /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
+// @Description the server stops. With "async": true the call answers 202 with it at once.
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string             true "Project ID"
 // @Param       body body bulkPluginUpgradeRequest true "Agents, version and approval"
 // @Success     200 {object} bulkInstallResponse
+// @Success     202 {object} operations.BulkTaskView "async: the stored task"
 // @Failure     400 {object} map[string]string "invalid body, agent_ids, granted_capabilities, or confirm_scope_change without scope_digest"
 // @Failure     403 {object} map[string]string "no plugins:manage, or an agent not in the project"
 // @Failure     404 {object} map[string]string "no such marketplace version"
@@ -204,7 +211,8 @@ func (h *AgentPluginsHandler) BulkUpgrade(c *gin.Context) {
 	res, err := h.ops.BulkUpgradePlugin.Do(c.Request.Context(), restCaller(c), &operations.BulkUpgradePluginRequest{
 		BulkRequest: bulkTargets(c, body.AgentIDs, 0, body.Selector),
 		PluginID:    body.PluginID, Version: body.Version, GrantedCapabilities: body.GrantedCapabilities,
-		ScopeApproval: body.approval(), Resolve: h.marketplaceResolver(body.PluginID, body.Version),
+		ScopeApproval: body.approval(), BulkTaskOptions: operations.BulkTaskOptions{Async: body.Async},
+		Resolve: h.marketplaceResolver(body.PluginID, body.Version),
 	})
 	writeBulkPluginResult(c, res, err)
 }

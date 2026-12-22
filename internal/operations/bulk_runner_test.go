@@ -13,12 +13,16 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -26,7 +30,7 @@ import (
 )
 
 // execCounter is a fleet of fake agents that counts how often each one
-// runs what it is sent: a command or an agent upgrade.
+// runs what it is sent: a command, an agent upgrade or a plugin install.
 type execCounter struct {
 	mu      sync.Mutex
 	runs    map[string]int
@@ -47,15 +51,23 @@ func (e *execCounter) handle(agentID string, req *v2pb.RpcRequest) *v2pb.RpcResp
 	return execReply(0, "ran "+req.GetExec().GetCommand())
 }
 
-// serve answers one stream of either kind.
+// serve answers one stream of any of the three kinds.
 func (e *execCounter) serve(agentID string, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
-	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE {
+	switch hdr.GetType() {
+	case v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE:
 		_ = link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_DOWNLOAD, BytesDone: 1, BytesTotal: 2})
 		e.run(agentID)
 		_ = link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_EXITING, ResolvedVersion: "2.0.0"})
-		return
+	case v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT:
+		var req v2pb.PluginMgmtRequest
+		_ = proto.Unmarshal(hdr.Metadata, &req)
+		if !emptyList(&req, stream) {
+			e.run(agentID)
+			installReply(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_INSTALLED})
+		}
+	default:
+		answerRPC(stream, func(req *v2pb.RpcRequest) *v2pb.RpcResponse { return e.handle(agentID, req) })
 	}
-	answerRPC(stream, func(req *v2pb.RpcRequest) *v2pb.RpcResponse { return e.handle(agentID, req) })
 }
 
 func (e *execCounter) run(agentID string) {
@@ -158,19 +170,48 @@ func (s *bulkServer) submitKind(t *testing.T, f *fixture, kind string, concurren
 	t.Helper()
 	ctx := context.Background()
 	c := &Call{Caller: f.callers["admin"], Hosts: hosts, Resource: authz.Resource{ProjectID: "A"}}
-	if kind == bulkKindExec {
+	var id string
+	switch kind {
+	case bulkKindExec:
 		return s.submit(t, c.Caller, concurrency, nil, hosts...)
+	case bulkKindAgentUpgrade:
+		s.svc.upg.MaxConcurrency = concurrency
+		b, err := s.svc.StartUpgradeBatch.Do(ctx, c.Caller, &StartUpgradeBatchRequest{Project: "A", AgentIDs: agentsOf(hosts)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id = b.ID
+	default:
+		bulkTestPublisher.trust(t, f.db)
+		build, _ := testBuild(new(atomic.Int32))(ctx)
+		build.Requirements = plugincompat.Requirements{}
+		plan := &pushPlan{build: build, pub: vettedPublisher{KeyID: bulkTestPublisher.id, Status: PublisherTrusted}}
+		task, err := s.svc.createPluginTask(ctx, c, &bulkPush{kind: kind, source: "inline"}, plan, taskHosts(hosts))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Installs always run BulkInstallConcurrency at a time.
+		if _, err := f.db.ExecContext(ctx, `UPDATE bulk_tasks SET max_concurrency = ? WHERE id = ?`, concurrency, task.ID); err != nil {
+			t.Fatal(err)
+		}
+		s.svc.bulk.start(ctx, task.ID, nil)
+		id = task.ID
 	}
-	s.svc.upg.MaxConcurrency = concurrency
-	b, err := s.svc.StartUpgradeBatch.Do(ctx, c.Caller, &StartUpgradeBatchRequest{Project: "A", AgentIDs: agentsOf(hosts)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	task, err := f.db.BulkTasks().Get(ctx, b.ID)
+	task, err := f.db.BulkTasks().Get(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return task
+}
+
+// localStore is an object store in a directory of the test's.
+func localStore(t *testing.T) objstore.Store {
+	t.Helper()
+	s, err := objstore.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 func within(t *testing.T, what string, ok func() bool) {
@@ -259,7 +300,7 @@ func agentsOf(hosts []*storage.Host) []string {
 // whenever the request may have been sent, and one retry runs it again;
 // the ones not started yet carry on.
 func TestBulkCrashPoints(t *testing.T) {
-	for _, kind := range []string{bulkKindExec, bulkKindAgentUpgrade} {
+	for _, kind := range []string{bulkKindExec, bulkKindAgentUpgrade, bulkKindPluginInstall} {
 		t.Run(kind, func(t *testing.T) { testBulkCrashPoints(t, kind) })
 	}
 }
@@ -292,7 +333,9 @@ func testBulkCrashPoints(t *testing.T, kind string) {
 				defer close(agents.hold[first]) // ends the first server's call
 			}
 
+			builds := localStore(t)
 			a := newBulkServer(f.db, links, "s/1", tc.killAt)
+			a.svc.bulk.Builds = builds
 			if tc.inDoubt {
 				a.svc.bulk.probe = func(point string) error {
 					if point == bulkPointClaimed {
@@ -315,6 +358,7 @@ func testBulkCrashPoints(t *testing.T, kind string) {
 			}
 
 			b := newBulkServer(f.db, links, "s/2", "")
+			b.svc.bulk.Builds = builds
 			b.run(t)
 			got := ended(t, f.db, task.ID)
 			if h := got[first]; h.State != tc.wantState || agents.count(first) != tc.wantRuns {
@@ -410,7 +454,7 @@ func startBulkNode(t *testing.T, db *storage.DB, id string) *bulkNode {
 // runs the queued ones; nothing runs twice. The dead one's late answer
 // still counts.
 func TestBulkTwoReplicas(t *testing.T) {
-	for _, kind := range []string{bulkKindExec, bulkKindAgentUpgrade} {
+	for _, kind := range []string{bulkKindExec, bulkKindAgentUpgrade, bulkKindPluginInstall} {
 		t.Run(kind, func(t *testing.T) { testBulkTwoReplicas(t, kind) })
 	}
 }
@@ -420,6 +464,8 @@ func testBulkTwoReplicas(t *testing.T, kind string) {
 	f := newFixtureOn(t, db)
 	agents := newExecCounter()
 	a, b := startBulkNode(t, db, "a"), startBulkNode(t, db, "b")
+	a.svc.bulk.Builds = localStore(t)
+	b.svc.bulk.Builds = a.svc.bulk.Builds
 
 	var hosts []*storage.Host
 	for i := range 24 {
