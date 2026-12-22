@@ -141,6 +141,7 @@ func main() {
 		log.Error("open database: %v", err)
 		os.Exit(1)
 	}
+	db.LimitConnections(cfg.DatabaseMaxConnections)
 	core.Ctx.Storage = db
 	log.Success("Storage: %s", storageLabel(db, cfg))
 	logStartupDefaults(cfg)

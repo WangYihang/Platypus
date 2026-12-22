@@ -53,6 +53,7 @@ type Hub struct {
 type agentUsage struct {
 	agentID string
 	usage   storage.HostUsage
+	kills   []storage.OomKill
 }
 
 // NewHub builds a hub. Run writes what it takes in.
@@ -200,10 +201,13 @@ func (h *Hub) take(st *stream, s *v2pb.HostMetricsSample) {
 	if !ok {
 		return
 	}
-	usage.At = st.minute(h.now().Add(-age))
+	now := h.now()
+	end := now.Add(-age)
+	usage.At = st.minute(end)
+	kills := cleanKills(s.GetOomKills(), end, now)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.enqueue(agentUsage{agentID: st.agentID, usage: usage})
+	h.enqueue(agentUsage{agentID: st.agentID, usage: usage, kills: kills})
 }
 
 // enqueue adds rows, dropping the oldest over maxPending. h.mu is held.
@@ -249,10 +253,18 @@ func (h *Hub) write(ctx context.Context, batch []agentUsage) error {
 		return err
 	}
 	rows := make([]storage.UsageRow, 0, len(batch))
+	var kills []storage.OomKill
 	for _, u := range batch {
 		if id := hosts[u.agentID]; id != "" {
 			rows = append(rows, storage.UsageRow{HostID: id, HostUsage: u.usage})
+			for _, k := range u.kills {
+				k.HostID = id
+				kills = append(kills, k)
+			}
 		}
+	}
+	if err := h.db.OomKills().Insert(ctx, kills); err != nil {
+		return err
 	}
 	return h.db.HostUsage().Insert(ctx, storage.UsageMinutes, rows)
 }

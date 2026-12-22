@@ -42,7 +42,8 @@ var pushSettings = map[string]struct {
 type priority[T any] struct{ critical, high, medium, low T }
 
 // of returns that of the worst alert that is new. Hosts that went offline
-// are as bad as the alert of that is by default.
+// are as bad as the alert of that is by default, and an opened terminal
+// should be seen too.
 func (p priority[T]) of(m message) T {
 	worst := ""
 	for _, a := range m.listed { // the worst first
@@ -56,7 +57,7 @@ func (p priority[T]) of(m message) T {
 		return p.critical
 	case worst == storage.SeverityHigh:
 		return p.high
-	case worst == storage.SeverityMedium, m.hostsAll.Offline > 0, m.test:
+	case worst == storage.SeverityMedium, m.hostsAll.Offline > 0, m.has(storage.EventTerminalOpened), m.test:
 		return p.medium
 	}
 	return p.low

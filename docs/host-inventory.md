@@ -32,8 +32,10 @@ its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
 what starts by itself; a sixth, [containers](#containers), the containers
 and images; a seventh, [credential files](#credential-files), who can get
 at the files that tools keep credentials in; an eighth, [network
-security](#network-security), what can be reached on it. **Containers** is under
-*System*, the others are under *Security & network*. **SSH** shows the findings, the settings sshd
+security](#network-security), what can be reached on it; a ninth,
+[hardware](#hardware), the hardware, kernel modules and boot health.
+**Containers** and **Hardware** are under *System*, the others are under
+*Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
 and the timeline itself, filtered by user, source, address, kind, result and
@@ -114,10 +116,14 @@ inventory status and in the *Collect now* response (#512). Formats:
 | everything else | one command per line, no time |
 
 Each entry records the user, the shell (the file's format), the file,
-its position in the file and line number, the time when the file has
-one, and the command. The server keeps it as a new row only when that
-file position holds a command it has not stored before, so collecting
-again adds new entries without duplicating old ones.
+its place in the file and line number, the time when the file has
+one, and the command. The server compares the order of a file's commands
+with what it has stored: what a shell drops from the start of its file at
+its size limit stays stored, what goes on is not stored again, and a
+command entered twice is two rows (`entry_index` counts from the first
+collection). When commands are removed elsewhere, as with bash's
+`erasedups`, one without a time that is entered again is not told from
+the one before.
 
 Collection limits, per collection: 4 096 processes, 2 048 files,
 16 MiB of environment data and 128 pages each for processes and files
@@ -726,6 +732,70 @@ there. A host with 1 000 processes and 210 000 open files took 9 seconds.
 container does not publish; ports that only the firewall forwards (Docker
 without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
 
+## Hardware
+
+`com.platypus.sys-hardware-linux` (#449) collects what the host is made of,
+its kernel modules, and whether hardware and kernel are in order, as the kind
+`hardware`. It is installed on every Linux host and starts no program: it
+reads files, most of them under `/proc` and `/sys`.
+
+| Type | What |
+|---|---|
+| `boot` | when and with which kernel and command line it started, installed kernels, a pending reboot, crash dumps, what taints the kernel, programs killed for lack of memory |
+| `cpu` | model, sockets, cores, threads, microcode, and what the kernel says about each known weakness |
+| `memory`, `node`, `dimm` | memory and swap, errors that ECC counted; each NUMA node; each memory slot with size, kind, speed and part number |
+| `system` | vendor, model, board, firmware, serial numbers, UUID |
+| `pci`, `usb` | each device with IDs, driver, and names where the host has `pci.ids` and `usb.ids` |
+| `disk` | block devices with model, size, state, partitions, and the disks a software RAID misses |
+| `module` | loaded kernel modules with size, users, parameters and marks |
+
+| Check (`hardware.…`) | Severity |
+|---|---|
+| `memory_uncorrected` (memory errors that ECC could not correct) | high |
+| `raid_degraded` (a software RAID misses a disk) | high |
+| `disk_offline` (the kernel gave up on a disk) | high |
+| `machine_check`, `kernel_oops` (an error of the processor or of the kernel since the start) | high |
+| `memory_corrected` | medium |
+| `crash_dump` (in `/sys/fs/pstore` or `/var/crash`) | medium |
+| `cpu_vulnerable` | medium |
+| `oom_kills` | low |
+| `reboot_pending` | low |
+| `module_unsigned` | low |
+
+**These are about health, not security.** They are in the *Hardware* view
+only: not in the *Security* findings, their counts or their badge. The rule
+[Host health](alerts.md#rules) opens alerts for them; it is off by default.
+
+**Who sees serial numbers.** The serial numbers of system, board, chassis,
+memory modules, disks and USB devices, the UUID, the values of module
+parameters and the kernel command line need `inventory:secrets`, under the
+[policy](#policy) of the host; others see that there is one. No filter and no
+search looks into them, for anyone. The value of a parameter whose name is
+like that of a password never leaves the host.
+
+**Next to other views.** The view's *Kernel* tab also has the past starts of
+the host, from the [login timeline](#login-timeline) (`inventory:history`),
+and the warnings and errors of the kernel, read from the journal on request
+(`rpc:invoke`) and not stored. A start without a shutdown before it is marked
+where the logs record shutdowns: a crash, a power cut or a hard reset. Space
+on file systems is under *Disks*.
+
+**What the agent's user can read.** Serial numbers, memory modules and
+crash dumps need root. A virtual machine sees what its hypervisor shows. A
+container sees the hardware of the machine it runs on; the view says so.
+
+**Not covered**: what disks measure about themselves (SMART), which needs
+raw access to the device; temperatures and fans; RAID controllers with a tool
+of their own; the firmware of devices; GPUs beyond their PCI entry.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/hardware` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/hardware/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` (serial numbers and the like: `inventory:secrets`) |
+| `POST hosts/{hid}/hardware/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
@@ -752,10 +822,10 @@ without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files and Network security views | viewer, operator, admin |
-| `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security and Hardware views, serial numbers masked | viewer, operator, admin |
+| `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files and network security on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security and hardware on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -844,8 +914,9 @@ And those of autostart (`inventory.autostart.view`,
 `inventory.autostart.list`, `inventory.autostart.refresh`) and of
 containers (`inventory.containers.view`, `inventory.containers.list`,
 `inventory.containers.images`, `inventory.containers.refresh`), of
-credential files (`inventory.credential_files.view`, `.list`, `.refresh`), and of
-network security (`inventory.network_security.view`, `.list`, `.refresh`).
+credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
+network security (`inventory.network_security.view`, `.list`, `.refresh`), and of hardware
+(`inventory.hardware.view`, `.list`, `.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -870,20 +941,21 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_containers`, `list_host_containers`, `list_host_container_images`,
 `get_host_credential_files`, `list_host_credential_files`,
 `get_host_network_security`, `list_host_network_security`,
+`get_host_hardware`, `list_host_hardware`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
-environment values, and login names that may be passwords, are masked for every caller unless the server runs
+environment values, serial numbers, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
 `--mcp-allow-actions`; see [MCP](mcp.md#environment-values-and-secrets).
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files and network security are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security and hardware are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart and containers; `0` turns the schedule off for **every** kind |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files and hardware; `0` turns the schedule off for **every** kind |
 | `inventory.access_interval_hours` | 1 | SSH audit and login events, which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
@@ -899,11 +971,16 @@ a tenth of the interval of the last success is left out. After a failure it retr
 per consecutive failure up to the interval; an agent that went offline
 is not counted as a failure.
 
+A server runs at most 8 collections on connect at once; the others wait
+for their turn. When many hosts come back together, as after a restart,
+this takes a while: two to four minutes for 1,000 hosts in our
+[measurements](performance.md).
+
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "hardware": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files` or `network_security` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security` or `hardware` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
@@ -967,7 +1044,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [hardware](#hardware) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -1123,7 +1200,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files) and [network security](#network-security) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security) and [hardware](#hardware) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

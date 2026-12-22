@@ -1,4 +1,4 @@
-import type { AlertKind, AlertRuleParams, ChannelKind, Severity } from "@/lib/api";
+import type { AlertKind, AlertRuleParams, ChannelEvent, ChannelKind, Severity } from "@/lib/api";
 
 interface Kind {
     label: string;
@@ -11,6 +11,7 @@ interface Kind {
     severity: Severity;
 }
 
+const orWorse = (severity?: Severity) => `${severity} severity${severity === "critical" ? "" : " or worse"}`;
 const minutes = (n = 0) => (n === 1 ? "minute" : `${n} minutes`);
 
 // The kinds of alert rules, in the order of the built-in ones.
@@ -34,7 +35,7 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         label: "New security finding",
         view: "security",
         when: (p) =>
-            `A security scan, the SSH audit or the collection of autostart, containers, credential files or network security finds a new kind of problem on a host, of ${p.min_severity} severity${p.min_severity === "critical" ? "" : " or worse"}.`,
+            `A security scan, the SSH audit or the collection of autostart, containers, credential files or network security finds a new kind of problem on a host, of ${orWorse(p.min_severity)}.`,
         params: { min_severity: "high" },
         severity: "high",
     },
@@ -60,6 +61,25 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { metric: "disk", limit_percent: 90, high_min: 15 },
         severity: "medium",
     },
+    host_health: {
+        label: "Host health",
+        view: "hardware",
+        when: (p) =>
+            `The collection of hardware finds a new problem on a host, of ${orWorse(p.min_severity)}, such as a RAID without a disk or failing memory.`,
+        params: { min_severity: "high" },
+        severity: "high",
+    },
+};
+
+/** What a channel can be told of beside alerts, in the words of its form. */
+export const CHANNEL_EVENTS: Readonly<Record<ChannelEvent, string>> = {
+    "host.pending": "A host waits for approval",
+    "host.approved": "A host is approved",
+    "bulk_task.ended": "A bulk task ends",
+    "terminal.opened": "A terminal is opened",
+    "plugin.installed": "A plugin is installed",
+    "plugin.upgraded": "A plugin is upgraded",
+    "enrollment_token.created": "An enrollment token or install command is created",
 };
 
 /** A setting of a channel, as the form asks for it. */
@@ -183,6 +203,9 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
 
 /** The severities, the worst first. */
 export const SEVERITIES: readonly Severity[] = ["critical", "high", "medium", "low", "info"];
+
+/** Its alerts have the severity of their finding, so its rules have none. */
+export const severityOfFinding = (kind: string) => "min_severity" in (kindOf(kind)?.params ?? {});
 
 /** kindOf also answers for a kind of a newer server. */
 export const kindOf = (kind: string): Kind | undefined => ALERT_KINDS[kind as AlertKind];

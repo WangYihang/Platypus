@@ -284,7 +284,7 @@ position is per transfer row, so per host. Nothing here blocks it.
 
 ## Database and routes
 
-One new table, nothing changed (migration 000085):
+One new table, nothing changed (migration 000089):
 
 `file_uploads`: `transfer_id` (key, deleted with the transfer), `file_name`
 (as on the user's computer), `part_size`, `received`, `chain`, `state`

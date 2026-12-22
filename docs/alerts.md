@@ -7,7 +7,7 @@ tools ([below](#api)).
 
 ## Rules
 
-Every project has six built-in rules:
+Every project has seven built-in rules:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -17,10 +17,12 @@ Every project has six built-in rules:
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
+| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high problem that was not there before, such as a RAID without a disk or failing memory | the finding's | no |
 
-The last three are off because hosts reachable from the internet see failed
-logins all day, laptops and nightly shutdowns go offline every day, and how
-full a disk may be differs between hosts.
+The last four are off because hosts reachable from the internet see failed
+logins all day, laptops and nightly shutdowns go offline every day, how
+full a disk may be differs between hosts, and `host_health` is about
+hardware, not security.
 
 `usage_high` watches each disk, the memory or the CPU of a host, as
 [recorded](hosts.md#usage): add a rule for each. It opens an alert per disk
@@ -92,7 +94,7 @@ its [collection](host-inventory.md#scheduled-collection): logins and the
 SSH audit are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
 late, and a few minutes more on a large fleet. Autostart, containers,
-credential files and network security are collected with the environment, once a day
+credential files, network security and hardware are collected with the environment, once a day
 (`inventory.schedule_interval_hours`), so an alert on them can be a day
 late. A full security scan runs only when someone starts it.
 
@@ -206,6 +208,36 @@ the hosts of all projects. A channel with the same URL as that bot is
 refused these events, since they would arrive twice. Another bot in the
 same group cannot be recognised.
 
+### Other events
+
+Under *Tell also when* a channel can choose more events, each on its own.
+All are off until then, and every kind of channel may have them.
+
+| Event | When |
+|---|---|
+| `host.pending` | A new host waits for approval |
+| `host.approved` | A host is approved, by a person or by its enrollment token |
+| `bulk_task.ended` | A bulk task is done or was cancelled |
+| `terminal.opened` | Someone opens a terminal on a connected host |
+| `plugin.installed`, `plugin.upgraded` | A host confirms a plugin that someone sent to it |
+| `enrollment_token.created` | Someone creates an enrollment token or an install command |
+
+- They tell who did it, but never commands, output, tokens, IP addresses of
+  people, or the reasons and descriptions people typed. A user name with an
+  `@` is left out, since it may be an e-mail address; the user's id stays.
+- Calls that were refused or failed are in the activity log only.
+- Installing a plugin on many hosts at once is one bulk task, so it is told
+  as `bulk_task.ended`. Plugins the server itself keeps on every host are
+  not told.
+- Personal access tokens belong to a user and not to a project, so no
+  channel is told of them.
+- A message has up to 50 of these events. **The next ones follow in the next
+  message; none is left out.**
+- If the server crashes, events of the last moment can be lost, together
+  with their rows in the activity log.
+- To add an event to a channel you also need `activity:read`, and
+  `hosts:enroll` for `enrollment_token.created`.
+
 ### Kinds
 
 | Kind | |
@@ -222,6 +254,7 @@ same group cannot be recognised.
 
 ```json
 {
+  "version": 1,
   "event": "alerts",
   "delivery_id": "0197...",
   "sent_at": "2026-12-22T05:12:09Z",
@@ -271,6 +304,41 @@ to alerts if there are any. Without alerts its `event` is `hosts`:
 
 `since` is the last contact of a host that is offline. `changed_at` is there
 when the host's state is another one by the time the message is sent.
+
+[Other events](#other-events) are in `events`, next to alerts and hosts if
+there are any. Without those the `event` of the message is `events`, so read
+the lists rather than this field:
+
+```json
+"events": [
+  {
+    "id": "0197...",
+    "event": "bulk_task.ended",
+    "at": "2026-12-22T05:11:02Z",
+    "url": "https://platypus.example.com/projects/production/activity/tasks/...",
+    "actor": { "type": "user", "id": "...", "name": "alice" },
+    "task": { "id": "...", "kind": "exec", "result": "partial", "hosts": { "succeeded": 3, "failed": 1 } }
+  }
+]
+```
+
+| Field | In |
+|---|---|
+| `actor` | All. `type` is `user` (also with an access token), `agent` or `system`; `name` can be absent |
+| `host` (`id`, `name`) | `host.*`, `terminal.opened`, `plugin.*`. Absent if the host was deleted meanwhile |
+| `conflict` | `host.pending`, `true` when the host looks like one that exists |
+| `automatic` | `host.approved`, `true` when its token approved it |
+| `task` | `bulk_task.ended`. `result` is `succeeded` (all hosts), `partial`, `failed` (none) or `cancelled`; `hosts` counts them by state |
+| `plugin` (`id`, `version`, `from_version`) | `plugin.*` |
+| `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token` or `install_command` |
+
+**Ignore fields and events you do not know: more can be added at any time.**
+`version` is raised only when a field goes away or changes its meaning.
+
+**A message can arrive twice**, for example when the answer to the first
+attempt was lost. Remember the `delivery_id` (also in `X-Platypus-Delivery`)
+of the messages you have handled, for a day at least, and skip one you know.
+An event also keeps its own `id` in every attempt and for every channel.
 
 Every request has `X-Platypus-Timestamp` (Unix seconds), and
 `X-Platypus-Delivery` with the `delivery_id`, which stays the same when a
@@ -470,10 +538,10 @@ most 200, and `cursor`).
 | `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
 | `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
 | `GET /alert_channels` | With the names of the stored settings, not their values. `server_bot` says whether there is a server-wide bot, `unavailable` which kinds the server cannot send to and why |
-| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`; for Telegram `bot_token`, `chat_id` and optionally `topic_id`; for ntfy `topic` and optionally `token`; for Gotify `token`; for Bark `device_key`; for email `recipients`), and optionally `enabled` and `host_events` |
+| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`; for Telegram `bot_token`, `chat_id` and optionally `topic_id`; for ntfy `topic` and optionally `token`; for Gotify `token`; for Bark `device_key`; for email `recipients`), and optionally `enabled`, `host_events` and `events` (a list of [these](#other-events)) |
 | `PATCH /alert_channels/{id}` | The same fields but `kind`. Settings that are left out stay; an empty one is removed |
 | `DELETE /alert_channels/{id}` | Also deletes the record of its messages |
-| `GET /alert_channels/{id}/deliveries` | The messages, the latest first, with how many alerts and hosts each told of and whether it arrived |
+| `GET /alert_channels/{id}/deliveries` | The messages, the latest first, with how many alerts, hosts and other events each told of and whether it arrived |
 | `POST /alert_channels/{id}/test` | Sends a test and waits for the answer: `ok`, `error` |
 | `POST /alert_deliveries/{id}/retry` | Sends a failed message again |
 

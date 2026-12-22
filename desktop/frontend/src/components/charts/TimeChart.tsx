@@ -1,4 +1,5 @@
-import { Area, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from "recharts";
+import type { ReactNode } from "react";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 
 import Mono from "@/components/Mono";
 import { font, palette } from "@/layout/theme";
@@ -18,13 +19,17 @@ interface Props<P> {
     step: number;
     // The names are mount points and the like.
     mono?: boolean;
+    // Moments to mark, and what happened then.
+    marks?: { label: string; at: readonly number[] };
+    // More about a point, shown under its values.
+    detail?: (p: P) => ReactNode;
 }
 
 const DAY = 86_400;
 
 // TimeChart draws values over time as lines, broken where nothing was
 // recorded, with their maximum as a shade.
-export default function TimeChart<P extends { at: number }>({ title, unit, series, points, since, until, step, mono }: Props<P>) {
+export default function TimeChart<P extends { at: number }>({ title, unit, series, points, since, until, step, mono, marks, detail }: Props<P>) {
     const format = FORMAT[unit];
     const rows = chartRows(points, series, step);
     const highest = Math.max(0, ...points.flatMap((p) => series.map((s) => s.max?.(p) ?? s.value(p) ?? 0)));
@@ -43,6 +48,12 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
                         {last[i] !== undefined && <span className="text-text-primary tabular-nums">{format(last[i])}</span>}
                     </span>
                 ))}
+                {!!marks?.at.length && (
+                    <span className="flex items-center gap-1.5">
+                        <span aria-hidden className="h-3 w-0.5 shrink-0 rounded-full bg-danger" />
+                        {marks.label}
+                    </span>
+                )}
             </figcaption>
             <ChartContainer height={180}>
                 <ComposedChart data={rows} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
@@ -72,9 +83,16 @@ export default function TimeChart<P extends { at: number }>({ title, unit, serie
                         isAnimationActive={false}
                         cursor={{ stroke: palette.borderStrong }}
                         content={({ active, label }) =>
-                            active && <Readings row={rows.find((r) => r.t === label)} series={series} format={format} />
+                            active && (
+                                <Readings row={rows.find((r) => r.t === label)} series={series} format={format}>
+                                    {detail && points.filter((p) => p.at === label).map(detail)}
+                                </Readings>
+                            )
                         }
                     />
+                    {marks?.at.map((at, i) => (
+                        <ReferenceLine key={i} x={at} stroke={palette.danger} />
+                    ))}
                     {series.map((s, i) => (
                         <Area
                             key={`${s.name}-max`}
@@ -115,7 +133,14 @@ function Lone({ rows, series, index, cx, cy }: { rows: readonly Row[]; series: n
     return <circle cx={cx} cy={cy} r={2} fill={palette.chart[series]} />;
 }
 
-function Readings<P>({ row, series, format }: { row?: Row; series: readonly Series<P>[]; format: (v: number) => string }) {
+interface ReadingsProps<P> {
+    row?: Row;
+    series: readonly Series<P>[];
+    format: (v: number) => string;
+    children?: ReactNode;
+}
+
+function Readings<P>({ row, series, format, children }: ReadingsProps<P>) {
     if (!row) return null;
     const shown = series.flatMap((s, i) => {
         const value = row[`v${i}`];
@@ -138,6 +163,7 @@ function Readings<P>({ row, series, format }: { row?: Row; series: readonly Seri
                     </span>
                 </span>
             ))}
+            {children}
         </div>
     );
 }

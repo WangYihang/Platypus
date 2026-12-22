@@ -69,6 +69,8 @@ type Options struct {
 
 	DatabaseURLFile string `name:"database-url-file" env:"PLATYPUS_DATABASE_URL_FILE" placeholder:"PATH" help:"Read --database-url from this file (trailing newline trimmed), for a Docker/Kubernetes secret that holds the Postgres password inside the URL. Mutually exclusive with --database-url."`
 
+	DatabaseMaxConnections int `name:"database-max-connections" env:"PLATYPUS_DATABASE_MAX_CONNECTIONS" default:"30" placeholder:"N" help:"Most connections this server opens to PostgreSQL; further queries wait for a free one. All replicas together must stay below max_connections of the database (100 by default), also while a rolling update runs one more. Not used with SQLite."`
+
 	// --- Network ------------------------------------------------------
 
 	Listen string `name:"listen" env:"PLATYPUS_LISTEN" placeholder:"HOST:PORT" help:"Bind address. Defaults to 0.0.0.0:<port-of-external-addr>."`
@@ -143,7 +145,7 @@ type Options struct {
 
 	MCPAllowExec bool `name:"mcp-allow-exec" env:"PLATYPUS_MCP_ALLOW_EXEC" help:"Also offer the exec tool on /api/v1/mcp: an AI agent may then run commands on hosts where the token's owner holds hosts:exec. Off by default. See docs/mcp.md."`
 
-	MCPAllowActions bool `name:"mcp-allow-actions" env:"PLATYPUS_MCP_ALLOW_ACTIONS" help:"Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events, refresh_host_autostart, refresh_host_containers, refresh_host_credential_files and refresh_host_network_security tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events, autostart entries, containers, credential files or network security now, where the token's owner holds inventory:refresh. Off by default. See docs/mcp.md."`
+	MCPAllowActions bool `name:"mcp-allow-actions" env:"PLATYPUS_MCP_ALLOW_ACTIONS" help:"Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events, refresh_host_autostart, refresh_host_containers, refresh_host_credential_files, refresh_host_network_security and refresh_host_hardware tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events, autostart entries, containers, credential files, network security or hardware now, where the token's owner holds inventory:refresh. Off by default. See docs/mcp.md."`
 
 	MCPAllowSecretValues bool `name:"mcp-allow-secret-values" env:"PLATYPUS_MCP_ALLOW_SECRET_VALUES" help:"Let environment variable values, the commands in sshd settings and SSH key options, and names tried in failed logins that may be passwords, through the MCP inventory tools to tokens whose owner holds inventory:secrets. Off by default: over MCP every value is masked, so values never reach the AI model's provider. See docs/mcp.md."`
 

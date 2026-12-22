@@ -28,6 +28,8 @@ func TestHostUsage_InsertListSpansDelete(t *testing.T) {
 	full.Values[storage.UsageLoad] = &storage.UsageValue{Avg: 0.25, Max: 400.75}
 	full.Values[storage.UsageReceive] = &storage.UsageValue{Avg: 1e12, Max: 2e12}
 	full.Disks = map[string]float64{"/": 81.3, `C:\`: 0}
+	full.Values[storage.UsageMemoryPressure] = &storage.UsageValue{Avg: 0.1, Max: 100}
+	full.Services = []storage.ServiceUsage{{Name: "db.service", CPU: 31.2, Memory: 5}, {Name: "9d3a540648b0", Container: true, Memory: 0.1}}
 	gap := usageAt(start.Add(5*time.Minute), 0)
 	rows := []storage.UsageRow{{HostID: a.ID, HostUsage: full}, {HostID: a.ID, HostUsage: gap}, {HostID: b.ID, HostUsage: full}}
 	for range 2 { // the second time changes nothing
@@ -100,6 +102,9 @@ func TestCondenseUsage(t *testing.T) {
 	first, second := usageAt(start, 10), usageAt(start.Add(time.Minute), 20)
 	first.Disks, second.Disks = map[string]float64{"/": 50}, map[string]float64{"/": 40, "/data": 7}
 	first.Values[storage.UsageSwap] = &storage.UsageValue{Avg: 3, Max: 4}
+	db, web := storage.ServiceUsage{Name: "db", CPU: 5, Memory: 50}, storage.ServiceUsage{Name: "web", CPU: 9}
+	first.Services = []storage.ServiceUsage{db}
+	second.Services = []storage.ServiceUsage{web, {Name: "db", CPU: 70, Memory: 40}}
 	late := usageAt(start.Add(3*time.Hour), 5)
 
 	got := storage.CondenseUsage([]storage.HostUsage{first, second, late}, time.Hour)
@@ -107,10 +112,11 @@ func TestCondenseUsage(t *testing.T) {
 	want.Values[storage.UsageCPU].Max = 21
 	want.Values[storage.UsageSwap] = &storage.UsageValue{Avg: 3, Max: 4} // a mean of what was reported
 	want.Disks = map[string]float64{"/": 50, "/data": 7}
+	want.Services = []storage.ServiceUsage{{Name: "db", CPU: 70, Memory: 50}, web}
 	if !reflect.DeepEqual(got, []storage.HostUsage{want, late}) {
 		t.Fatalf("got %+v", got)
 	}
-	if first.Values[storage.UsageCPU].Avg != 10 || len(first.Disks) != 1 {
+	if first.Values[storage.UsageCPU].Avg != 10 || len(first.Disks) != 1 || first.Services[0] != db {
 		t.Fatalf("the rows given were changed: %+v", first)
 	}
 }

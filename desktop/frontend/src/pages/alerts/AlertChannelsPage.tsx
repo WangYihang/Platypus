@@ -18,10 +18,11 @@ import { humanizeError } from "@/lib/humanizeError";
 import { useAlertChannels } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE } from "@/lib/useTableState";
+import { plural } from "@/pages/fleet/agentUpgrades";
 
 import AlertChannelDialog from "./AlertChannelDialog";
 import ChannelMessages from "./ChannelMessages";
-import { CHANNEL_KINDS } from "./kinds";
+import { CHANNEL_EVENTS, CHANNEL_KINDS } from "./kinds";
 
 // What is open over the page; a channel of null is a new one.
 type Dialog = { do: "edit"; channel: AlertChannel | null } | { do: "turn off" | "delete"; channel: AlertChannel };
@@ -58,7 +59,7 @@ export default function AlertChannelsPage() {
             <Alert title="How messages are sent">
                 <ul className="list-disc pl-4">
                     <li>A rule sends its alerts to the channels chosen in it. Without one, alerts are only shown here.</li>
-                    <li>A channel can also be told when a host goes online or offline.</li>
+                    <li>A channel can also be told of other events, such as a host that goes offline or a terminal that is opened.</li>
                     <li>A channel gets at most one message in 30 seconds, by email one in 5 minutes. It lists up to 50 alerts and 50 hosts and always gives their number.</li>
                     <li>That an alert is over is sent once it has been over for 10 minutes. One that comes back sooner sends nothing.</li>
                     <li>A message that does not arrive is tried 8 times over about 12 hours.</li>
@@ -164,6 +165,12 @@ function channelColumns({ testing, test, turn, open }: Actions): CompleteColumn<
                 <>
                     {CHANNEL_KINDS[w.kind]?.label ?? w.kind} · <Mono>{w.target}</Mono>
                     {w.host_events && <span className="text-text-secondary"> · host events</span>}
+                    {w.events.length > 0 && (
+                        <span className="text-text-secondary" title={w.events.map((e) => CHANNEL_EVENTS[e] ?? e).join("\n")}>
+                            {" "}
+                            · {plural(w.events.length, "other event")}
+                        </span>
+                    )}
                 </>
             ),
         },
