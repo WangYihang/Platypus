@@ -151,6 +151,7 @@ func (s *Service) registerInventory() {
 	s.registerGitRepositories()
 	s.registerInventoryCompare()
 	s.registerHostReport()
+	s.registerTimeline()
 }
 
 // canSeeValues reports whether the caller may see inventory values on
@@ -343,12 +344,8 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	}
 	cut := 0
 	for i, e := range page.Entries {
-		e.Command = red.Command(e.Command)
-		out.Entries[i] = HistoryEntry{CommandHistoryEntry: e}
-		if bounded {
-			out.Entries[i].Command, out.Entries[i].Truncated = clipText(e.Command, MaxHistoryCommandBytes)
-			cut += boolInt(out.Entries[i].Truncated)
-		}
+		out.Entries[i] = historyEntryFor(c, red, e)
+		cut += boolInt(out.Entries[i].Truncated)
 	}
 	if bounded {
 		out.NextCursor = nextCursor(start, len(page.Entries), page.Total)
@@ -356,6 +353,16 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	out.Redaction, out.MaskedValues = historyRedaction(red), red.Masked()
 	setViewMeta(c, out.Redaction, out.MaskedValues, len(out.Entries), cut)
 	return out, nil
+}
+
+// historyEntryFor is e as the call may see it, masked by red.
+func historyEntryFor(c *Call, red *inventory.Redactor, e storage.CommandHistoryEntry) HistoryEntry {
+	v := HistoryEntry{CommandHistoryEntry: e}
+	v.Command = red.Command(e.Command)
+	if c.Caller.Origin.bounded() {
+		v.Command, v.Truncated = clipText(v.Command, MaxHistoryCommandBytes)
+	}
+	return v
 }
 
 // historyRedactor masks commands under the host's policy alone: a

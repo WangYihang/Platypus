@@ -61,6 +61,8 @@ type InventoryChange struct {
 	Details  []ChangeDetail
 }
 
+func (c *InventoryChange) key() []string { return []string{intKey(c.SeenAt), c.ID} }
+
 const inventoryChangeCols = "id, host_id, project_id, seen_at_unix, after_at_unix, host_time_unix, kind, item, change, item_key, title, username, place, severity, details"
 
 // hashedKey is an item key as it is stored: a long one, which comes from a
@@ -158,9 +160,7 @@ func (r *InventoryChangesRepo) List(ctx context.Context, f InventoryChangeFilter
 	q := `SELECT c.id, c.host_id, h.hostname, c.project_id, c.seen_at_unix, c.after_at_unix, c.host_time_unix, c.kind, c.item, c.change,
 		c.item_key, c.title, c.username, c.place, c.severity, c.details
 		FROM host_inventory_changes c JOIN hosts h ON h.id = c.host_id WHERE ` + where + ` ORDER BY c.seen_at_unix DESC, c.id DESC`
-	out, next, err := queryPage(ctx, r.db, q, args, f.Size(), scanInventoryChange, func(c *InventoryChange) []string {
-		return []string{intKey(c.SeenAt), c.ID}
-	})
+	out, next, err := queryPage(ctx, r.db, q, args, f.Size(), scanInventoryChange, (*InventoryChange).key)
 	if err != nil {
 		return nil, "", fmt.Errorf("host_inventory_changes: list: %w", err)
 	}

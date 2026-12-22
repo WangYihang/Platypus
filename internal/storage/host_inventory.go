@@ -162,7 +162,9 @@ func historyRowArgs(
 	}
 	id := e.ID
 	if id == "" {
-		id = uuid.NewString()
+		// In the order of time, so new rows go to the end of the index and
+		// not each to a page of its own.
+		id = uuid.Must(uuid.NewV7()).String()
 	}
 	occurred := max(e.OccurredAtUnix, 0)
 	return []any{
@@ -188,6 +190,24 @@ const (
 			command            = excluded.command,
 			command_hash       = excluded.command_hash`
 )
+
+// touchHistory marks stored rows as seen again and returns how many. Only
+// their line number may differ from what is stored, as it does when the
+// shell dropped lines before them. historyKnown would write every index of
+// each row, because it sets occurred_at_unix.
+func touchHistory(ctx context.Context, tx execer, rows [][]any, nowUnix int64) (int64, error) {
+	args := make([]any, 0, 2*len(rows)+1)
+	args = append(args, nowUnix)
+	for _, r := range rows {
+		args = append(args, r[0], r[7]) // id, line_no
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE host_command_history AS h SET last_seen_at_unix = ?, line_no = v.column2
+		FROM (VALUES `+valuesList(len(rows), "(?, CAST(? AS BIGINT))")+`) AS v WHERE h.id = v.column1`, args...)
+	if err != nil {
+		return 0, fmt.Errorf("host_command_history: touch %d rows: %w", len(rows), err)
+	}
+	return res.RowsAffected()
+}
 
 // historyRows returns the rows to write for entries and the number of
 // valid entries. An entry whose key comes twice in the batch is one
@@ -225,7 +245,7 @@ func (r *CommandHistoryRepo) UpsertEntries(
 	if len(entries) == 0 {
 		return 0, nil
 	}
-	return r.record(ctx, hostID, projectID, nil, entries, nowUnix)
+	return r.record(ctx, hostID, projectID, historyParts{added: entries}, nowUnix)
 }
 
 // CommandHistoryFilter narrows a per-host command-history listing. Empty
@@ -316,21 +336,16 @@ func (r *CommandHistoryRepo) Use(ctx context.Context, hostID string) ([]CommandH
 	return out, rows.Err()
 }
 
-// page runs one filtered, newest-first page query plus its count.
+// page runs one filtered, newest-first page query, plus its count when
+// the page does not show the end: a search that finds little has to read
+// everything, once is enough.
 func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any, limit, offset int) (*CommandHistoryPage, error) {
-	var total int
-	if err := r.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
-		return nil, fmt.Errorf("host_command_history: count: %w", err)
-	}
 	offset = max(offset, 0)
 	pageArgs := append(append([]any{}, args...), limit, offset)
 	// where is built by List and CommandHistorySearch.where from literal
 	// fragments; every value is bound through args.
 	//nolint:gosec // G202: literal fragments, values bound via args
-	q := `SELECT id, host_id, project_id, username, shell, source_path,
-		       entry_index, line_no, occurred_at_unix, command,
-		       command_hash, first_seen_at_unix, last_seen_at_unix
+	q := `SELECT ` + historyCols + `
 		  FROM host_command_history
 		 WHERE ` + where + `
 		 ORDER BY occurred_at_unix DESC, first_seen_at_unix DESC,
@@ -344,18 +359,21 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 
 	out := make([]CommandHistoryEntry, 0, limit)
 	for rows.Next() {
-		var e CommandHistoryEntry
-		if err := rows.Scan(
-			&e.ID, &e.HostID, &e.ProjectID, &e.Username, &e.Shell, &e.SourcePath,
-			&e.EntryIndex, &e.LineNo, &e.OccurredAtUnix, &e.Command,
-			&e.CommandHash, &e.FirstSeenAtUnix, &e.LastSeenAtUnix,
-		); err != nil {
+		e, err := scanHistoryEntry(rows)
+		if err != nil {
 			return nil, fmt.Errorf("host_command_history: scan: %w", err)
 		}
-		out = append(out, e)
+		out = append(out, *e)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("host_command_history: rows: %w", err)
+	}
+	total := offset + len(out)
+	if len(out) == limit || len(out) == 0 && offset > 0 {
+		if err := r.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
+			return nil, fmt.Errorf("host_command_history: count: %w", err)
+		}
 	}
 	return &CommandHistoryPage{
 		Entries: out,
@@ -363,6 +381,15 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 		Limit:   limit,
 		Offset:  offset,
 	}, nil
+}
+
+func scanHistoryEntry(s rowScanner) (*CommandHistoryEntry, error) {
+	e := &CommandHistoryEntry{}
+	return e, s.Scan(
+		&e.ID, &e.HostID, &e.ProjectID, &e.Username, &e.Shell, &e.SourcePath,
+		&e.EntryIndex, &e.LineNo, &e.OccurredAtUnix, &e.Command,
+		&e.CommandHash, &e.FirstSeenAtUnix, &e.LastSeenAtUnix,
+	)
 }
 
 // CommandHistorySearch filters command history across a project's
