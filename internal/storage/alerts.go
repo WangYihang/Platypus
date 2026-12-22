@@ -24,6 +24,7 @@ const (
 	AlertHostOffline        = "host_offline"
 	AlertUsageHigh          = "usage_high"
 	AlertHostHealth         = "host_health"
+	AlertOomKill            = "oom_kill"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
@@ -41,11 +42,12 @@ const (
 var AlertStates = []string{AlertOpen, AlertAcknowledged, AlertResolved}
 
 // Sources of alert_sources: the inventory kinds of the same name, the
-// security scan, and every kind that HasFindings.
+// security scan, host_oom_kills, and every kind that HasFindings.
 const (
 	AlertSourceSSHAudit     = InventoryKindSSHAudit
 	AlertSourceAuthEvents   = InventoryKindAuthEvents
 	AlertSourceSecurityScan = "security_scan"
+	AlertSourceOomKills     = "oom_kills"
 )
 
 // ErrAlertSourceMoved: another server has evaluated the source since it

@@ -346,6 +346,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (inventory) **Updates & trust** on the page of a Linux host shows how many
+  updates and security updates it misses, how old that answer is, whether it
+  updates by itself or needs a restart, its package repositories, and the keys
+  it trusts with their fingerprints (#451). For apt, dnf, yum, zypper, pacman
+  and apk. Nothing is refreshed or installed, and what is not known is not
+  shown as none. Findings: security updates pending, old lists, repositories
+  that are not signed, use plain HTTP or can be changed by others, and a
+  needed restart. New: three routes under `hosts/{hid}/package-audit`, the MCP
+  tools `get_`, `list_` and `refresh_host_package_audit`, and the switch
+  `package_audit` in the collection policy, on by default. Migration 000094.
+  See [updates and package trust](docs/host-inventory.md#updates-and-package-trust).
 - (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
   before an upgrade, and the new features with links to their guides. The
   pictures in the docs show the current web UI (#493).
@@ -367,6 +378,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (plugins) The list of upgradable packages no longer makes dnf go online, and
+  says how old the package lists are (#451).
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it
@@ -644,6 +657,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (alerts) A new kind of rule, *Out of memory* (`oom_kill`), opens an
+  alert when the kernel of a Linux host ends a process for lack of memory
+  (#450). **It is on by default**: turn it off under *Alerts → Rules* if you
+  do not want it. *High usage* can also watch how much of the time a host
+  waits for memory (`memory_pressure`). Both need an updated agent.
+  Migration 000093. See [alerts](docs/alerts.md#rules).
 - (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
   share of the time in which something waited for CPU, memory or disk, the
   services that used most in a busy minute, and the processes the kernel

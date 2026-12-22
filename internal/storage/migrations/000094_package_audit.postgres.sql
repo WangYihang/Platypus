@@ -1,4 +1,4 @@
--- PostgreSQL body of 000093_package_audit.sql.
+-- PostgreSQL body of 000094_package_audit.sql.
 
 ALTER TABLE inventory_policies ADD COLUMN collect_package_audit BIGINT NOT NULL DEFAULT 1;
 
