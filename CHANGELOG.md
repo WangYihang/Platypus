@@ -300,6 +300,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the offline alert keep their timing. See
   [online or offline](docs/agent-link.md#online-or-offline).
 
+- (ui) A click right after opening *Activity*, *Alerts*, *Settings* or
+  another page that forwards to its first tab is no longer lost: when the
+  forwarding came late, on a slow computer, it took you back to the page
+  you had just left.
 - (server) IP locations are right again. With newer ip2region databases
   every field was shown one place off: the city as the province, the ISP
   as the city and the country code as the ISP, in the web UI, the API and

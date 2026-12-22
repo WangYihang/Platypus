@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { TFunction } from "i18next";
 import { ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
 import HostLink from "@/components/HostLink";
@@ -11,6 +11,7 @@ import PageShell from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
+import { Goto } from "@/layout/Redirect";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { type ProjectFindingsPage, type SecurityFinding, type Severity, listProjectFindings } from "@/lib/api";
 import { useHostFilter } from "@/lib/queries/hosts";
@@ -31,7 +32,7 @@ const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem", "accounts", "cron",
 export default function SecurityPage() {
     const { search } = useLocation();
     const repeated = oneValueEach(search);
-    if (repeated) return <Navigate replace to={`?${repeated}`} />;
+    if (repeated) return <Goto to={`?${repeated}`} />;
     return <Findings />;
 }
 
