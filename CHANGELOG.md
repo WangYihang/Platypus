@@ -281,6 +281,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) The host's **Packages** view says when its list is cut: it shows
+  the first 5 000 packages, and looked complete on a host with more. The
+  search then asks the host.
 - (plugins) Plugins whose wasm is larger than about 1 MiB can now
   be installed and upgraded, on one host, in bulk and by the automatic
   system plugin sync; agents need no upgrade. The server sent the wasm in
