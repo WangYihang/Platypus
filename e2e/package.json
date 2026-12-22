@@ -8,6 +8,7 @@
         "e2e:headed": "playwright test --headed --workers=1",
         "e2e:ui": "playwright test --ui",
         "screenshots": "playwright test --config playwright.screenshots.config.ts",
+        "perf": "playwright test --config playwright.perf.config.ts",
         "demos": "playwright test --project=demo && tsx scripts/build-demos.ts"
     },
     "devDependencies": {
