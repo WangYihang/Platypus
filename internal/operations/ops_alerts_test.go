@@ -154,7 +154,7 @@ func TestAlertsPages(t *testing.T) {
 	ctx, op := context.Background(), f.callers["operator"]
 	seen := map[string]bool{}
 	cursor := ""
-	for range 3 {
+	for range 4 {
 		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
 		if err != nil {
 			t.Fatal(err)
@@ -165,7 +165,7 @@ func TestAlertsPages(t *testing.T) {
 		cursor = page.NextCursor
 	}
 	if len(seen) != len(alerts.Kinds) || cursor != "" {
-		t.Fatalf("three pages of 2 have %d alerts, cursor %q", len(seen), cursor)
+		t.Fatalf("four pages of 2 have %d alerts, cursor %q", len(seen), cursor)
 	}
 	var kinds []string
 	for more := true; more; more = cursor != "" {
@@ -267,7 +267,7 @@ func TestOwnAlertRules(t *testing.T) {
 		t.Fatalf("renamed %+v, %v", v, err)
 	}
 	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
-	if err != nil || len(page.Rules) != 7 || page.Rules[6].ID != own.ID {
+	if err != nil || len(page.Rules) != 8 || page.Rules[7].ID != own.ID {
 		t.Fatalf("rules %+v, %v", page, err)
 	}
 	remove := func(project, id string) error {

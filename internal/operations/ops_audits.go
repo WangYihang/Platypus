@@ -67,8 +67,11 @@ func (r *AuditItemsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 // AuditItems is one page of a host's items, as collected.
 type AuditItems[T any] struct {
 	InventoryHead
-	// ValueRedaction is set for a kind whose items have private values.
-	*ValueRedaction
+	// As in ValueRedaction, for a kind whose items have private values. An
+	// embedded one would be required in the schema of the MCP tools.
+	Redaction         inventory.Redaction `json:"redaction,omitempty"`
+	MaskedValues      int                 `json:"masked_values,omitempty"`
+	ValuesHiddenByMCP bool                `json:"values_hidden_by_mcp,omitempty"`
 	// Total matches the filter, over all pages.
 	Total      int           `json:"total"`
 	Items      []*T          `json:"items"`
@@ -199,7 +202,7 @@ func listAuditItems[T any](
 		if out.Items, err = decodeItems[T](items); err != nil {
 			return nil, err
 		}
-		if out.ValueRedaction, err = maskPrivate(ctx, s, c, out.Items); err != nil {
+		if err := maskPrivate(ctx, s, c, out); err != nil {
 			return nil, err
 		}
 		out.Cut = cutItems(c, out.Items, texts)
@@ -232,22 +235,22 @@ func decodeItems[T any](stored []*storage.AuditItem) ([]*T, error) {
 	return items, nil
 }
 
-// maskPrivate masks the private values of items for the caller and says how,
-// or nil for a type without any.
-func maskPrivate[T any](ctx context.Context, s *Service, c *Call, items []*T) (*ValueRedaction, error) {
+// maskPrivate masks the private values of a page for the caller and says
+// how, if the type of its items has any.
+func maskPrivate[T any](ctx context.Context, s *Service, c *Call, page *AuditItems[T]) error {
 	if _, ok := any(new(T)).(hostaudit.Private); !ok {
-		return nil, nil
+		return nil
 	}
 	red, _, err := s.redactorFor(ctx, c)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for _, it := range items {
+	for _, it := range page.Items {
 		red.Private(any(it).(hostaudit.Private))
 	}
 	c.setMeta("masked_values", red.Masked())
-	out := valueRedaction(c, red.Level(), red.Masked())
-	return &out, nil
+	page.Redaction, page.MaskedValues, page.ValuesHiddenByMCP = red.Level(), red.Masked(), c.Caller.MaskInventoryValues
+	return nil
 }
 
 func (s *Service) refreshHostAudit(kind string) func(context.Context, *Call, *RefreshRequest) (*AuditRefreshed, error) {

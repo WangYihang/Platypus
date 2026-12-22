@@ -66,7 +66,7 @@ func TestHardwarePrivateValues(t *testing.T) {
 		it := page.Items
 		got := []string{it[0].Boot.CommandLine, it[1].System.Serial, it[2].Disk.Serial, it[3].Module.Parameters[0].Value, it[3].Module.Parameters[1].Value}
 		if !slices.Equal(got, want) || page.Redaction != level || page.MaskedValues != masked || page.ValuesHiddenByMCP != c.MaskInventoryValues {
-			t.Errorf("%s: %q, %+v; want %q, %s, %d", name, got, page.ValueRedaction, want, level, masked)
+			t.Errorf("%s: %q, %+v; want %q, %s, %d", name, got, page.Redaction, want, level, masked)
 		}
 		// Searching for a value says nothing about it, not even to those
 		// who may see it.
