@@ -14,7 +14,7 @@ import (
 func TestServeLink_NoForwarding(t *testing.T) {
 	server, agentSess := pairedAgentSessions(t)
 	go func() { _ = ServeLink(t.Context(), agentSess, AgentHandlerDeps{}) }()
-	_, _, err := forward.Open(t.Context(), server, "10.0.0.1", 80, forward.Grant{Named: true}, "")
+	_, _, err := forward.NewAgent(server).Open(t.Context(), "10.0.0.1", 80, forward.Grant{Named: true}, "")
 	var r *forward.Refusal
 	if !errors.As(err, &r) || r.Code != forward.CodeUnsupported {
 		t.Fatalf("got %v", err)
@@ -38,7 +38,7 @@ func TestServeLink_ConnectEndsWithLink(t *testing.T) {
 		})
 	}()
 	go func() {
-		_, _, _ = forward.Open(context.Background(), server, "10.0.0.1", 80, forward.Grant{Named: true}, "")
+		_, _, _ = forward.NewAgent(server).Open(context.Background(), "10.0.0.1", 80, forward.Grant{Named: true}, "")
 	}()
 	<-started
 	_ = server.Close()

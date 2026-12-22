@@ -60,9 +60,10 @@ a list of client addresses.
    ends, everything in it ends.
 3. Each stream starts with the target. The server checks it, opens
    `STREAM_TYPE_TCP_CONNECT` to the agent, passes on the answer, then copies
-   bytes. Each side can finish sending on its own, as TCP allows. It says
-   so with a mark in the stream: a stream that closes without one was cut,
-   and the other side sees an error instead of the end of a file.
+   bytes in the pieces of `proto/v2/connect.proto`. Each side can finish
+   sending on its own, as TCP allows. It says so with a mark: a stream that
+   closes without one was cut, and the other side sees an error instead of
+   the end of a file.
 
 With a personal access token (`PLATYPUS_TOKEN`) the CLI makes both calls.
 Without one, the web UI makes the first and shows the code; the CLI asks
@@ -153,31 +154,52 @@ Tunnel counts and the last three times are server settings. A refusal names
 the limit. Tunnels are counted over all replicas, connections per host on
 each replica.
 
-Each stream has a window of 256 KiB per hop. A slow reader holds up only its
-own stream. But all streams of an agent share one connection, and a terminal
-waits behind what the others have under way. Measured over a real link
-(Noise, WebSocket, yamux) on a simulated line with a round trip of 40 ms:
-the time a key press takes to come back, and what the busy connections move
+### A terminal beside busy connections
+
+All streams of an agent share one connection, and a terminal waits behind
+what the others have under way. Without a limit that is up to 256 KiB for
+each. So the forwarded connections of a link share a budget of bytes under
+way, one for each direction (`internal/forward/budget.go`).
+
+Its constant is a time, not a size: these connections may add **50 ms** to
+the round trip. A size fits one line only: at 10 Mbit/s 512 KiB are 420 ms
+of waiting, while 128 KiB would hold a line of 40 ms to 3 MB/s, however fast
+it is. The receiver confirms each piece when it arrives; the sender compares
+the round trip with the shortest one of the last 30 s and lets the budget
+grow or shrink. A second confirmation says that a piece was passed on, so a
+connection with a slow reader holds its own window, never the budget.
+
+Measured over a real link (Noise, WebSocket, yamux) on a simulated line: the
+time a key press takes to come back (median), and what the connections move
 together.
 
-| Busy connections | 10 Mbit/s | 100 Mbit/s |
-|---|---|---|
-| none | 41 ms | 41 ms |
-| 1 | 85 ms (95 %: 190 ms), 1.2 MB/s | 41 ms, 2.8 MB/s |
-| 4 | 470 ms, 1.25 MB/s | 48 ms, 11 MB/s |
-| 16 | **1.9 s**, 1.25 MB/s | 170 ms, 12.5 MB/s |
+| Line, round trip | Busy connections | Without budget | With budget |
+|---|---|---|---|
+| 10 Mbit/s, 40 ms | none | 41 ms | 40 ms |
+| | 1 | 85 ms, 1.2 MB/s | 61 ms, 1.2 MB/s |
+| | 4 | 470 ms, 1.25 MB/s | 108 ms, 1.24 MB/s |
+| | 16 | **1.9 s**, 1.25 MB/s | **97 ms**, 1.24 MB/s |
+| | 128 | not measured | 108 ms, 1.24 MB/s |
+| 100 Mbit/s, 40 ms | 1 | 41 ms, 2.8 MB/s | 41 ms, 2.1 MB/s |
+| | 4 | 48 ms, 11 MB/s | 41 ms, 8.6 MB/s |
+| | 16 | 170 ms, 12.5 MB/s | 91 ms, 12.5 MB/s |
+| 100 Mbit/s, 200 ms | 1 | not measured | 201 ms, 0.5 MB/s |
+| | 16 | not measured | 202 ms, 7.5 MB/s |
+| | 64 | not measured | 251 ms, 12.4 MB/s |
 
-Both directions are alike, within 15 %. The delay is the number of busy
-connections times 256 KiB, divided by the speed of the line, so the 128
-allowed per tunnel could cost a terminal many seconds on a slow line.
-A limit on connections does not solve this: a browser opens many, and few
-are busy. **Proposal for step 2:** the connections of a link share a budget
-of bytes under way, 512 KiB, for which the receiver confirms what it has
-taken. A terminal then waits at most as with two busy connections. The price
-is that all of them together move at most 512 KiB per round trip.
+- **The price:** one connection has a window of 112 KiB instead of 256, so
+  that confirmations always fit into the window of yamux. Alone on a fast
+  line it is about a quarter slower. A fixed budget of 512 KiB would hold
+  all connections together to 2.6 MB/s at 200 ms.
+- **File transfers have no budget.** Beside one download a key press takes
+  85 ms at 10 Mbit/s, beside four 820 ms, with or without forwarding. With 16
+  connections and a download it takes 215 ms, and the connections give way
+  to the download (0.14 against 1.1 MB/s).
+- Below about 5 Mbit/s two pieces of 16 KiB, the least that is under way,
+  take longer than the 50 ms.
 
-Again: `go test -run '^$' -bench 'BesideForward|BenchmarkLine' -benchtime 30x
-./internal/forward` (4 minutes).
+Again: `go test -run '^$' -bench 'BesideForward|BenchmarkLine' -benchtime 100x
+./internal/forward` (8 minutes).
 
 ## Ending at once
 

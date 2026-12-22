@@ -29,6 +29,7 @@ func line(dst, src net.Conn, rate int, delay time.Duration) {
 		data []byte
 	}
 	const size = 1400
+	const late = 5 * time.Millisecond // of time.Sleep; made up for below
 	queue := make(chan piece, int(float64(rate)*delay.Seconds())/size+32)
 	go func() {
 		defer close(queue)
@@ -39,13 +40,12 @@ func line(dst, src net.Conn, rate int, delay time.Duration) {
 			if err != nil {
 				return
 			}
-			// time.Sleep is late by up to a few ms; that is made up for.
-			if due := time.Now().Add(-5 * time.Millisecond); free.Before(due) {
+			if due := time.Now().Add(-late); free.Before(due) {
 				free = due
 			}
 			free = free.Add(time.Duration(n) * time.Second / time.Duration(rate))
 			time.Sleep(time.Until(free))
-			queue <- piece{free.Add(delay), b[:n]}
+			queue <- piece{free.Add(late + delay), b[:n]}
 		}
 	}()
 	for p := range queue {
@@ -127,7 +127,7 @@ func realLink(b *testing.B, rate int, delay time.Duration) *link.Session {
 		b.Fatal(err)
 	}
 	b.Cleanup(func() { _ = agent.Close() })
-	c := &Connector{}
+	c := NewConnector()
 	go func() {
 		for {
 			hdr, stream, err := agent.Accept()
@@ -136,6 +136,10 @@ func realLink(b *testing.B, rate int, delay time.Duration) *link.Session {
 			}
 			if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT {
 				go func() { _ = c.Serve(b.Context(), stream, hdr.GetMetadata()) }()
+				continue
+			}
+			if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_FILE_READ {
+				go busy(stream, true, nil)
 				continue
 			}
 			go func() { _, _ = io.Copy(stream, stream) }()
@@ -181,24 +185,45 @@ func BenchmarkLine(b *testing.B) {
 // BenchmarkTerminalBesideForward is the time a key press takes to come
 // back while forwarded connections send as fast as they can:
 //
-//	go test -run '^$' -bench TerminalBesideForward -benchtime 60x ./internal/forward
+//	go test -run '^$' -bench TerminalBesideForward -benchtime 100x ./internal/forward
 func BenchmarkTerminalBesideForward(b *testing.B) {
-	for _, mbit := range []int{10, 100} {
-		for _, conns := range []int{0, 1, 4, 16} {
-			for _, dir := range []string{"down", "up"} {
-				if conns == 0 && dir == "up" {
-					continue
-				}
-				b.Run(fmt.Sprintf("%dMbit/%d-%s", mbit, conns, dir), func(b *testing.B) {
-					besideForward(b, mbit*1e6/8, conns, dir == "up")
-				})
-			}
-		}
+	near, far := 20*time.Millisecond, 100*time.Millisecond
+	for _, c := range []struct {
+		name string
+		load
+	}{
+		{"10Mbit-40ms/idle", load{mbit: 10, delay: near}},
+		{"10Mbit-40ms/1", load{mbit: 10, delay: near, conns: 1}},
+		{"10Mbit-40ms/4", load{mbit: 10, delay: near, conns: 4}},
+		{"10Mbit-40ms/16", load{mbit: 10, delay: near, conns: 16}},
+		{"10Mbit-40ms/16-up", load{mbit: 10, delay: near, conns: 16, up: true}},
+		{"10Mbit-40ms/128", load{mbit: 10, delay: near, conns: 128}},
+		{"10Mbit-40ms/download", load{mbit: 10, delay: near, downloads: 1}},
+		{"10Mbit-40ms/4-downloads", load{mbit: 10, delay: near, downloads: 4}},
+		{"10Mbit-40ms/16-and-download", load{mbit: 10, delay: near, conns: 16, downloads: 1}},
+		{"100Mbit-40ms/1", load{mbit: 100, delay: near, conns: 1}},
+		{"100Mbit-40ms/4", load{mbit: 100, delay: near, conns: 4}},
+		{"100Mbit-40ms/16", load{mbit: 100, delay: near, conns: 16}},
+		{"100Mbit-200ms/download", load{mbit: 100, delay: far, downloads: 1}},
+		{"100Mbit-200ms/1", load{mbit: 100, delay: far, conns: 1}},
+		{"100Mbit-200ms/16", load{mbit: 100, delay: far, conns: 16}},
+		{"100Mbit-200ms/64", load{mbit: 100, delay: far, conns: 64}},
+	} {
+		b.Run(c.name, func(b *testing.B) { besideForward(b, c.load) })
 	}
 }
 
-func besideForward(b *testing.B, rate, conns int, up bool) {
-	var moved atomic.Int64
+// load is what runs beside the terminal. A download is a stream like that
+// of a file: nothing but the window of yamux holds it back.
+type load struct {
+	mbit             int
+	delay            time.Duration // one way
+	conns, downloads int
+	up               bool // the connections send to the agent
+}
+
+func besideForward(b *testing.B, l load) {
+	var moved, downloaded atomic.Int64
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		b.Fatal(err)
@@ -210,23 +235,32 @@ func besideForward(b *testing.B, rate, conns int, up bool) {
 			if err != nil {
 				return
 			}
-			go busy(c, !up, &moved)
+			go busy(c, !l.up, &moved)
 		}
 	}()
-	server := realLink(b, rate, 25*time.Millisecond)
-	for range conns {
-		conn, _, err := Open(b.Context(), server, "127.0.0.1", uint16(ln.Addr().(*net.TCPAddr).Port), Grant{ThisHost: true}, "")
+	server := realLink(b, l.mbit*1e6/8, l.delay)
+	agent := NewAgent(server)
+	for range l.conns {
+		conn, _, err := agent.Open(b.Context(), "127.0.0.1", uint16(ln.Addr().(*net.TCPAddr).Port), Grant{ThisHost: true}, "")
 		if err != nil {
 			b.Fatal(err)
 		}
-		go busy(conn, up, &moved)
+		go busy(conn, l.up, &moved)
+	}
+	for range l.downloads {
+		file, err := server.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, nil, "")
+		if err != nil {
+			b.Fatal(err)
+		}
+		go busy(file, false, &downloaded)
 	}
 	terminal, err := server.Open(v2pb.StreamType_STREAM_TYPE_RPC, nil, "")
 	if err != nil {
 		b.Fatal(err)
 	}
-	time.Sleep(3 * time.Second) // until the queues are full
+	time.Sleep(6 * time.Second) // until the queues are full and the budget has settled
 	moved.Store(0)
+	downloaded.Store(0)
 	start := time.Now()
 	key := make([]byte, 64)
 	var took []time.Duration
@@ -240,6 +274,7 @@ func besideForward(b *testing.B, rate, conns int, up bool) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	b.ReportMetric(float64(moved.Load())/1e6/time.Since(start).Seconds(), "MB/s")
+	b.ReportMetric(float64(downloaded.Load())/1e6/time.Since(start).Seconds(), "MB/s-files")
 	slices.Sort(took)
 	b.ReportMetric(float64(took[len(took)/2].Milliseconds()), "ms-median")
 	b.ReportMetric(float64(took[len(took)*95/100].Milliseconds()), "ms-p95")

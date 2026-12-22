@@ -29,8 +29,9 @@ func HostFunctionNames() []string {
 // noForwarding: the agent runs with --no-forwarding.
 var noForwarding atomic.Bool
 
-// DisableForwarding stops announcing FeatureTCPConnect.
-func DisableForwarding() { noForwarding.Store(true) }
+// SetForwarding says whether FeatureTCPConnect is announced. Call it
+// before the agent connects.
+func SetForwarding(on bool) { noForwarding.Store(!on) }
 
 // SupportedFeatures returns the protocol feature flags this agent
 // build implements (see plugincompat.Feature*). Add a flag here when a

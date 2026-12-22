@@ -128,7 +128,7 @@ func main() {
 		agent.AttachMesh(state, node)
 	}
 
-	tcpConnect := forwarding(opts)
+	pluginrt.SetForwarding(!opts.NoForwarding)
 
 	// The plugin runtime is now load-bearing: every RPC handler and
 	// every stream type the agent serves dispatches through a system
@@ -299,7 +299,7 @@ func main() {
 			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
-			TCPConnect:   tcpConnect,
+			TCPConnect:   forwarding(opts),
 			OnDrain: func(within time.Duration, reason string) {
 				logger.Info("server is draining; reconnecting after a random delay",
 					slog.String("reason", reason), slog.Duration("within", within))
@@ -754,12 +754,11 @@ func printUsage(err error) {
 	}
 }
 
-// forwarding returns the handler of port forwarding. With --no-forwarding
-// there is none, and the agent does not announce it.
+// forwarding returns the handler of port forwarding for a new link. With --no-forwarding
+// there is none.
 func forwarding(opts *options.Options) func(context.Context, io.ReadWriteCloser, []byte) error {
 	if opts.NoForwarding {
-		pluginrt.DisableForwarding()
 		return nil
 	}
-	return new(forward.Connector).Serve
+	return forward.NewConnector().Serve
 }

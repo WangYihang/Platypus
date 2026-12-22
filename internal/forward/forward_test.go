@@ -118,8 +118,8 @@ func TestForward_HalfClose(t *testing.T) {
 		_, _ = c.Write(all)
 		_ = c.Close()
 	})
-	server, wait := newLink(t, &Connector{})
-	conn, addr, err := Open(t.Context(), server, "127.0.0.1", port, hostGrant, "")
+	server, wait := newLink(t, NewConnector())
+	conn, addr, err := NewAgent(server).Open(t.Context(), "127.0.0.1", port, hostGrant, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,9 +151,9 @@ func TestForward_ContextEnds(t *testing.T) {
 		_, err := io.Copy(io.Discard, c)
 		seen <- err
 	})
-	server, wait := newLink(t, &Connector{})
+	server, wait := newLink(t, NewConnector())
 	ctx, cancel := context.WithCancel(t.Context())
-	conn, _, err := Open(ctx, server, "127.0.0.1", port, hostGrant, "")
+	conn, _, err := NewAgent(server).Open(ctx, "127.0.0.1", port, hostGrant, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,8 +178,8 @@ func TestForward_ContextEnds(t *testing.T) {
 // A target that resets is not the end of a file for the reader.
 func TestForward_TargetResets(t *testing.T) {
 	port := target(t, func(c *net.TCPConn) { tcpEnd{c}.Abort() })
-	server, wait := newLink(t, &Connector{})
-	conn, _, err := Open(t.Context(), server, "127.0.0.1", port, hostGrant, "")
+	server, wait := newLink(t, NewConnector())
+	conn, _, err := NewAgent(server).Open(t.Context(), "127.0.0.1", port, hostGrant, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,8 +204,8 @@ func TestForward_PeerLeavesAfterItsEnd(t *testing.T) {
 			time.Sleep(10 * time.Millisecond)
 		}
 	})
-	server, wait := newLink(t, &Connector{})
-	conn, _, err := Open(t.Context(), server, "127.0.0.1", port, hostGrant, "")
+	server, wait := newLink(t, NewConnector())
+	conn, _, err := NewAgent(server).Open(t.Context(), "127.0.0.1", port, hostGrant, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestForward_Refusals(t *testing.T) {
 	}
 	port := uint16(closed.Addr().(*net.TCPAddr).Port)
 	_ = closed.Close()
-	server, _ := newLink(t, &Connector{lookup: func(ctx context.Context, host string) ([]netip.Addr, error) {
+	server, _ := newLink(t, &Connector{budget: newBudget(), lookup: func(ctx context.Context, host string) ([]netip.Addr, error) {
 		switch host {
 		case "metadata.example":
 			return []netip.Addr{netip.MustParseAddr("169.254.169.254")}, nil
@@ -248,11 +248,11 @@ func TestForward_Refusals(t *testing.T) {
 		{"none.example", Grant{Named: true}, CodeUnresolved},
 		{"127.1", hostGrant, CodeMalformed},
 	} {
-		if _, _, err := Open(t.Context(), server, c.host, port, c.g, ""); refusalCode(err) != c.code {
+		if _, _, err := NewAgent(server).Open(t.Context(), c.host, port, c.g, ""); refusalCode(err) != c.code {
 			t.Errorf("%s: %v, want %s", c.host, err, c.code)
 		}
 	}
-	if _, _, err := Open(t.Context(), server, "127.0.0.1", 0, hostGrant, ""); refusalCode(err) != CodeMalformed {
+	if _, _, err := NewAgent(server).Open(t.Context(), "127.0.0.1", 0, hostGrant, ""); refusalCode(err) != CodeMalformed {
 		t.Errorf("port 0: %v", err)
 	}
 }
@@ -264,7 +264,7 @@ func TestOpen_OldAgent(t *testing.T) {
 		_ = link.WriteFrame(b, &v2pb.StreamReject{Code: "unsupported_type", Message: "no handler"})
 		_ = b.Close()
 	}()
-	if _, _, err := Open(t.Context(), openerFunc(func() io.ReadWriteCloser { return a }), "a", 1, hostGrant, ""); refusalCode(err) != CodeUnsupported {
+	if _, _, err := NewAgent(openerFunc(func() io.ReadWriteCloser { return a })).Open(t.Context(), "a", 1, hostGrant, ""); refusalCode(err) != CodeUnsupported {
 		t.Fatal(err)
 	}
 }

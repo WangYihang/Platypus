@@ -43,15 +43,18 @@ const (
 	maxOpen = 1024
 )
 
-// Connector is the agent's side: it connects to targets. The zero value
-// is ready to use.
+// Connector is the agent's side of one link: it connects to targets.
 type Connector struct {
-	open atomic.Int64
+	open   atomic.Int64
+	budget *budget
 
 	// Replaced in tests.
 	lookup func(ctx context.Context, host string) ([]netip.Addr, error)
 	own    func() ([]netip.Addr, error)
 }
+
+// NewConnector returns the Connector for a new link.
+func NewConnector() *Connector { return &Connector{budget: newBudget()} }
 
 // Serve answers one STREAM_TYPE_TCP_CONNECT stream and carries its
 // connection until it ends or ctx does.
@@ -70,7 +73,7 @@ func (c *Connector) Serve(ctx context.Context, stream io.ReadWriteCloser, metada
 		tcpEnd{conn}.Abort()
 		return err
 	}
-	_, _, err = Relay(ctx, tcpEnd{conn}, NewConn(stream))
+	_, _, err = Relay(ctx, tcpEnd{conn}, newConn(stream, c.budget))
 	return err
 }
 
