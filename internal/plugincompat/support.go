@@ -74,6 +74,10 @@ const (
 	// so a plugin reports the owner as unknown rather than requiring
 	// this flag.
 	FeatureFSStatOwner = "fs_stat_owner"
+	// FeatureFileUploadParts: the agent serves STREAM_TYPE_FILE_UPLOAD,
+	// file uploads in parts that survive a lost connection (#565). No
+	// plugin needs it; the server falls back to one FILE_WRITE stream.
+	FeatureFileUploadParts = "file_upload_parts"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

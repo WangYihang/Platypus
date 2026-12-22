@@ -1,0 +1,101 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// A file upload in parts (#565, docs/design/resumable-upload.md). The
+// agent collects the parts in a temporary file beside the target and
+// gives it the target's name when everything is there and right.
+//
+// Each step is one STREAM_TYPE_FILE_UPLOAD stream: FileUploadRequest
+// as the header's metadata, FileUploadReply frames back. A step that
+// failed or whose answer was lost may be repeated. A newer stream of
+// the same upload ends an older one that still runs.
+message FileUploadRequest {
+  // Chosen by the server: 1 to 64 letters, digits, '-' or '_'.
+  string upload_id = 1;
+
+  oneof step {
+    FileUploadOpen open = 2;
+    FileUploadPart part = 3;
+    FileUploadFinish finish = 4;
+    FileUploadAbort abort = 5;
+  }
+}
+
+// FileUploadOpen starts an upload.
+message FileUploadOpen {
+  string path = 1;
+  int64 size = 2;
+  // Every part has this size, the last one what is left.
+  int64 part_size = 3;
+  // Permission bits of a new file; 0 = 0644. A replaced file keeps its own.
+  uint32 mode = 4;
+  // Create missing parent directories.
+  bool mkdirs = 5;
+  // Go on although the target exists.
+  bool replace = 6;
+  // The agent deletes the upload after this long without a part, plus
+  // one day. 0 = 7 days.
+  int64 keep_seconds = 7;
+}
+
+// FileUploadPart writes one part. The server sends its bytes as
+// FileChunk frames, the last one with eof=true. The agent answers once,
+// after the part is flushed to disk, or at once when it fails.
+message FileUploadPart {
+  int64 offset = 1;
+}
+
+// FileUploadFinish checks the file and gives it its name. The agent
+// answers with checked_bytes now and then, and with done=true at the end.
+message FileUploadFinish {
+  // SHA-256 chain over the parts: 32 zero bytes at the start, then for
+  // each part SHA-256(chain before || SHA-256(part)).
+  bytes chain = 1;
+  // Replace the target although it appeared or changed since the open.
+  bool replace = 2;
+}
+
+// FileUploadAbort deletes the part file.
+message FileUploadAbort {}
+
+// FileUploadReply answers every step. error comes first so that an older
+// agent's StreamReject{code, message} decodes as one.
+message FileUploadReply {
+  // Machine-readable, empty on success:
+  //   "unsupported_type"    the agent is too old
+  //   "invalid"             a malformed request
+  //   "denied"              sys-files-write is missing, disabled or may
+  //                         not write there
+  //   "target_exists"       open without replace; target is set
+  //   "target_changed"      finish without replace; target is set, and
+  //                         the parts are kept
+  //   "target_unsupported"  the target is not a file the agent can replace
+  //   "no_space"            free_bytes and needed_bytes are set
+  //   "unknown_upload"      never opened, aborted or expired
+  //   "parts_lost"          the part file is gone, too short or not the
+  //                         one the agent made: start again
+  //   "checksum"            the file is not what was sent; it was deleted
+  //   "incomplete"          the stream ended before the part did
+  //   "superseded"          a newer stream took the upload over
+  //   "finished"            the upload has its name already
+  //   "io"                  anything else; message says what
+  string error = 1;
+  string message = 2;
+
+  // The part file holds this many bytes (open, part).
+  int64 received_bytes = 3;
+  int64 checked_bytes = 4;
+  bool done = 5;
+
+  FileUploadTarget target = 6;
+  int64 free_bytes = 7;
+  int64 needed_bytes = 8;
+}
+
+// FileUploadTarget is the file that has the target's name now.
+message FileUploadTarget {
+  bool exists = 1;
+  int64 size = 2;
+  int64 mtime_unix_nano = 3;
+}

@@ -119,6 +119,14 @@ enum StreamType {
   // handler answers StreamReject, which decodes as a CertRenewResponse
   // carrying reject_code "unsupported_type".
   STREAM_TYPE_CERT_RENEW = 13;
+
+  // server->agent. One step of a file upload in parts (#565,
+  // file_upload.proto); metadata: FileUploadRequest. The agent serves
+  // it itself, within what sys-files-write may write. Agents that have
+  // it advertise the "file_upload_parts" feature; an older one answers
+  // StreamReject, which decodes as a FileUploadReply carrying
+  // error "unsupported_type". (14 is taken by #553.)
+  STREAM_TYPE_FILE_UPLOAD = 15;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

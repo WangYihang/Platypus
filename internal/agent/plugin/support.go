@@ -52,6 +52,8 @@ func SupportedFeatures() []string {
 		// host_fs_stat and listdir entries carry uid/gid on unix
 		// (internal/agent/plugin/host_fs_owner_unix.go).
 		plugincompat.FeatureFSStatOwner,
+		// STREAM_TYPE_FILE_UPLOAD (internal/agent/plugin/upload.go).
+		plugincompat.FeatureFileUploadParts,
 	}
 }
 

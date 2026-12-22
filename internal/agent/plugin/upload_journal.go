@@ -1,0 +1,191 @@
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/log"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+const (
+	uploadKeepDefault = 7 * 24 * time.Hour
+	uploadKeepMax     = 90 * 24 * time.Hour
+	// uploadKeepExtra is how much longer than the server the agent keeps
+	// an upload, so that the server is the one to say "expired".
+	uploadKeepExtra     = 24 * time.Hour
+	uploadSweepInterval = time.Hour
+)
+
+// upload is one journal entry, <uploads>/<id>.json: what the agent must
+// know to go on with an upload, or to clean it up, after a restart.
+type upload struct {
+	ID       string `json:"id"`
+	Path     string `json:"path"` // as asked for
+	Target   string `json:"target"`
+	PartFile string `json:"part_file"`
+	PartID   string `json:"part_id,omitempty"` // fileID of PartFile
+	Size     int64  `json:"size"`
+	PartSize int64  `json:"part_size"`
+	Mode     uint32 `json:"mode"`
+	KeepSecs int64  `json:"keep_secs"`
+	// Seen is the target the user agreed to create or replace.
+	Seen targetInfo `json:"seen"`
+	// Checked is the part file whose checksum was right.
+	Checked *checkedFile `json:"checked,omitempty"`
+	// Renaming is set just before the rename and Done after it.
+	Renaming bool `json:"renaming,omitempty"`
+	Done     bool `json:"done,omitempty"`
+}
+
+// targetInfo tells whether the file under the target's name changed.
+type targetInfo struct {
+	Exists bool   `json:"exists"`
+	Size   int64  `json:"size"`
+	MTime  int64  `json:"mtime"`
+	ID     string `json:"id,omitempty"`
+}
+
+type checkedFile struct {
+	Chain []byte `json:"chain"`
+	MTime int64  `json:"mtime"`
+}
+
+func (t targetInfo) proto() *v2pb.FileUploadTarget {
+	return &v2pb.FileUploadTarget{Exists: t.Exists, Size: t.Size, MtimeUnixNano: t.MTime}
+}
+
+func (r *Registry) uploadFile(id string) string {
+	return filepath.Join(r.paths.UploadsDir(), id+".json")
+}
+
+func (r *Registry) loadUpload(id string) (*upload, error) {
+	b, err := os.ReadFile(r.uploadFile(id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, uploadErr("unknown_upload", "no such upload on this host")
+	}
+	if err != nil {
+		return nil, err
+	}
+	u := &upload{}
+	if err := json.Unmarshal(b, u); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+// saveUpload replaces the entry in one step. It is flushed to disk: a
+// part file without an entry would never be deleted.
+func (r *Registry) saveUpload(u *upload) error {
+	b, err := json.Marshal(u)
+	if err != nil {
+		return err
+	}
+	dir := r.paths.UploadsDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, "new-*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	err = errors.Join(err, f.Sync(), f.Close())
+	if err == nil {
+		err = os.Rename(f.Name(), r.uploadFile(u.ID))
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return err
+	}
+	syncDir(dir)
+	return nil
+}
+
+func (r *Registry) uploads() []*upload {
+	entries, err := os.ReadDir(r.paths.UploadsDir())
+	if err != nil {
+		return nil // none yet
+	}
+	var out []*upload
+	for _, e := range entries {
+		id, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok {
+			continue
+		}
+		u, err := r.loadUpload(id)
+		if err != nil {
+			log.L.Warn("upload.journal_unreadable", "upload_id", id, "error", err.Error())
+			continue
+		}
+		out = append(out, u)
+	}
+	return out
+}
+
+// dropUpload deletes the part file, if it is still the agent's own, and
+// then the entry. The entry stays when the part file cannot be deleted.
+func (r *Registry) dropUpload(u *upload) error {
+	info, err := os.Lstat(u.PartFile)
+	if err == nil && u.owns(info) {
+		err = os.Remove(u.PartFile)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Remove(r.uploadFile(u.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// owns reports whether info is the part file the agent created.
+func (u *upload) owns(info fs.FileInfo) bool {
+	return info.Mode().IsRegular() && (u.PartID == "" || fileID(info) == u.PartID)
+}
+
+// lastActive is when the upload last got a part, or its entry changed.
+func (r *Registry) lastActive(u *upload) time.Time {
+	var last time.Time
+	for _, p := range []string{r.uploadFile(u.ID), u.PartFile} {
+		if info, err := os.Lstat(p); err == nil && info.ModTime().After(last) {
+			last = info.ModTime()
+		}
+	}
+	return last
+}
+
+// RunUploadCleanup deletes expired uploads now and every hour until ctx
+// ends. It needs no server: the host may have been removed from it.
+func (r *Registry) RunUploadCleanup(ctx context.Context) {
+	t := time.NewTicker(uploadSweepInterval)
+	defer t.Stop()
+	for {
+		r.cleanUploads(time.Now())
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func (r *Registry) cleanUploads(now time.Time) {
+	for _, u := range r.uploads() {
+		release, free := r.writers.tryAcquire(u.ID)
+		if !free {
+			continue
+		}
+		if keep := time.Duration(u.KeepSecs) * time.Second; now.Sub(r.lastActive(u)) > keep+uploadKeepExtra {
+			err := r.dropUpload(u)
+			log.L.Info("upload.expired", "upload_id", u.ID, "path", u.Target, "error", err)
+		}
+		release()
+	}
+}

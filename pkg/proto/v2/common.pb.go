@@ -127,6 +127,13 @@ const (
 	// handler answers StreamReject, which decodes as a CertRenewResponse
 	// carrying reject_code "unsupported_type".
 	StreamType_STREAM_TYPE_CERT_RENEW StreamType = 13
+	// server->agent. One step of a file upload in parts (#565,
+	// file_upload.proto); metadata: FileUploadRequest. The agent serves
+	// it itself, within what sys-files-write may write. Agents that have
+	// it advertise the "file_upload_parts" feature; an older one answers
+	// StreamReject, which decodes as a FileUploadReply carrying
+	// error "unsupported_type". (14 is taken by #553.)
+	StreamType_STREAM_TYPE_FILE_UPLOAD StreamType = 15
 )
 
 // Enum value maps for StreamType.
@@ -146,6 +153,7 @@ var (
 		11: "STREAM_TYPE_LOG_FORWARD",
 		12: "STREAM_TYPE_LINK_DRAIN",
 		13: "STREAM_TYPE_CERT_RENEW",
+		15: "STREAM_TYPE_FILE_UPLOAD",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -162,6 +170,7 @@ var (
 		"STREAM_TYPE_LOG_FORWARD":   11,
 		"STREAM_TYPE_LINK_DRAIN":    12,
 		"STREAM_TYPE_CERT_RENEW":    13,
+		"STREAM_TYPE_FILE_UPLOAD":   15,
 	}
 )
 
@@ -390,9 +399,8 @@ func (*StreamAccept) Descriptor() ([]byte, []int) {
 type StreamReject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Machine-readable error kind. Values reserved:
-	//
-	//	"unsupported_type", "malformed_metadata", "unauthorized",
-	//	"resource_exhausted", "internal".
+	//   "unsupported_type", "malformed_metadata", "unauthorized",
+	//   "resource_exhausted", "internal".
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -463,7 +471,7 @@ const file_common_proto_rawDesc = "" +
 	"\fStreamAccept\"<\n" +
 	"\fStreamReject\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage*\x93\x03\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage*\xb0\x03\n" +
 	"\n" +
 	"StreamType\x12\x1b\n" +
 	"\x17STREAM_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
@@ -480,7 +488,8 @@ const file_common_proto_rawDesc = "" +
 	"\x12\x1b\n" +
 	"\x17STREAM_TYPE_LOG_FORWARD\x10\v\x12\x1a\n" +
 	"\x16STREAM_TYPE_LINK_DRAIN\x10\f\x12\x1a\n" +
-	"\x16STREAM_TYPE_CERT_RENEW\x10\rB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x16STREAM_TYPE_CERT_RENEW\x10\r\x12\x1b\n" +
+	"\x17STREAM_TYPE_FILE_UPLOAD\x10\x0fB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once

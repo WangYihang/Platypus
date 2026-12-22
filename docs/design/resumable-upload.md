@@ -1,6 +1,8 @@
 # Resumable upload (#565)
 
-**Status: proposed.** Nothing is built. The [decisions](#decisions) are the owner's.
+**Status: accepted.** The owner took all seven [decisions](#decisions) as
+recommended. Step 1, the agent, is built; the server and the page do not
+use it yet.
 
 An upload is one request today. This design sends a file in parts of
 8 MiB, straight to a temporary file on the target host. The server keeps
@@ -143,7 +145,8 @@ upload survives a lost connection but not a reload, and the page says so.
    the upload into a small journal in its data directory. Beside the
    target means the same file system, so the rename is one step.
 2. **Parts.** Before writing, the agent checks that it is still the
-   file it created.
+   file it created. Windows gives no file number for this, so there it
+   checks only that it is a regular file under the random name.
 3. **Check.** The agent reads the whole file from disk, computes the
    chain and compares size and chain with the server's. For large files
    this takes minutes, so the request returns at once and the row shows
@@ -156,8 +159,9 @@ A repeated finish is safe: the journal remembers that it is done.
 | Case | What happens |
 |---|---|
 | Target exists at the start | The page asks "Replace?" and shows size and date. Today it is replaced without a word |
-| Target appeared or changed meanwhile (size, date, file number) | The finished part file stays, and the page asks again: replace or cancel. No part is sent again. A change in the last instant before the rename is not seen |
-| Replaced file | The new one gets its owner, group and mode. ACLs and extended attributes are not copied. Other hard links keep the old content |
+| Target appeared or changed meanwhile (size, date, and on Unix the file number) | The finished part file stays, and the page asks again: replace or cancel. No part is sent again. A change in the last instant before the rename is not seen |
+| Replaced file | The new one gets its owner, group and permission bits, but not setuid or setgid. ACLs and extended attributes are not copied. Other hard links keep the old content. An agent that may not keep the owner says so at the start |
+| Replaced file on Windows | The new one gets the access rights of the folder, not those of the old file |
 | New file | Mode 0644 and the agent's user, as today |
 | Target is a folder, device or mount point (one file mounted into a container) | Refused with the reason |
 | Not enough room at the start | Refused: "needs 10 GB, 6 GB free". Other open uploads on that disk count. Replacing needs room for the old and the new file together |
@@ -288,14 +292,15 @@ Under `/api/v1/projects/:pid/agents/:agent_id`:
 
 To the agent: one new stream type, `STREAM_TYPE_FILE_UPLOAD = 15`, with the requests open,
 part, finish and abort. The first field of its answer is the error text,
-as in the refusal of an older agent. Replicas already pass on any stream
+as in the refusal of an older agent. The error codes are listed in
+`proto/v2/file_upload.proto`. Replicas already pass on any stream
 type. If the replica that runs a finish dies, the page repeats it.
 
 ## Steps and tests
 
 | Step | Has | Rough size with tests |
 |---|---|---|
-| 1. Agent | Stream type, part file, journal, check, rename, clean-up, feature | 1,000 lines |
+| 1. Agent (built) | Stream type, part file, journal, check, rename, clean-up, feature | 1,000 lines |
 | 2. Server | Migration, routes, limits, cancel, expiry. `PUT /fs/upload` through the new agent code | 1,100 lines |
 | 3. Page | Sender with retry, chain, fallback; button, drag and drop and editor use one path | 700 lines |
 | 4. UI | States and buttons in drawer and page, phone, docs, screenshots | 600 lines |
@@ -318,6 +323,8 @@ uploads. The page starts to use parts in step 3.
   is compared. At 1440 and 390 px.
 
 ## Decisions
+
+All seven were decided as recommended.
 
 1. **Where are the parts?** (a) On the target host: no contents on the
    server and half the disk, but the host must be online. (b) On the
@@ -362,6 +369,5 @@ Measured with throwaway code, on 4 CPUs, Linux, a fast disk:
 * WebCrypto in Chromium, 8 MiB at a time from a file in memory: 300 MB/s.
   On `http://` with an address other than localhost it does not exist.
 
-Assumed, to be checked in step 1 or 3: that Firefox and Safari notice a
-file changed during the upload; that replacing a file on Windows can keep
-its access rights; the sizes of the steps.
+Assumed, to be checked in step 3: that Firefox and Safari notice a file
+changed during the upload. The Windows code of step 1 was compiled, not run.
