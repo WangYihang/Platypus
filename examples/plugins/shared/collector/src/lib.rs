@@ -4,7 +4,9 @@
 pub mod accounts;
 pub mod cron;
 pub mod host;
+pub mod owners;
 pub mod page;
+pub mod sockets;
 pub mod text;
 
 #[cfg(any(test, feature = "fake"))]
