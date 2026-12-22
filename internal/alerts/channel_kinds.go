@@ -30,6 +30,10 @@ const (
 	ChannelWeCom    = "wecom"
 	ChannelDingTalk = "dingtalk"
 	ChannelEmail    = "email"
+	ChannelNtfy     = "ntfy"
+	ChannelGotify   = "gotify"
+	ChannelBark     = "bark"
+	ChannelDiscord  = "discord"
 )
 
 // Settings of the kinds.
@@ -64,6 +68,10 @@ var channelKinds = map[string]channelKind{
 	ChannelWeCom:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelWeCom), sendWeCom},
 	ChannelDingTalk: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelDingTalk), sendDingTalk},
 	ChannelEmail:    {map[string]bool{settingRecipients: true}, emailSpacing, checkEmail, sendEmail},
+	ChannelNtfy:     {map[string]bool{settingURL: true, settingTopic: true, settingToken: false}, 30 * time.Second, checkNtfy, sendNtfy},
+	ChannelGotify:   {map[string]bool{settingURL: true, settingToken: true}, 30 * time.Second, checkURL(ChannelGotify), sendGotify},
+	ChannelBark:     {map[string]bool{settingURL: true, settingDeviceKey: true}, 30 * time.Second, checkURL(ChannelBark), sendBark},
+	ChannelDiscord:  {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelDiscord), sendDiscord},
 }
 
 // ChannelKinds returns the kinds, sorted.
@@ -115,6 +123,11 @@ func checkURL(kind string) func(context.Context, *Channels, storage.ChannelSetti
 	return func(ctx context.Context, w *Channels, changed storage.ChannelSettings) (string, error) {
 		if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
 			return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
+		}
+		for name, s := range pushSettings {
+			if v := changed[name]; v != "" && !s.valid.MatchString(v) {
+				return "", fmt.Errorf("%s must be %s", name, s.is)
+			}
 		}
 		if changed[settingURL] == "" {
 			return "", nil

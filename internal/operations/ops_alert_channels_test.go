@@ -39,7 +39,7 @@ func TestAlertChannels(t *testing.T) {
 		kind   string
 		fields AlertChannelFields
 	}{
-		"unknown kind": {"discord", AlertChannelFields{Name: ptr("x"), Settings: url(good)}},
+		"unknown kind": {"teams", AlertChannelFields{Name: ptr("x"), Settings: url(good)}},
 		"no name":      {"slack", AlertChannelFields{Settings: url(good)}},
 		"no url":       {"slack", AlertChannelFields{Name: ptr("x")}},
 		"internal":     {"slack", AlertChannelFields{Name: ptr("x"), Settings: url("https://10.0.0.1/")}},

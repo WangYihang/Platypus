@@ -132,11 +132,12 @@ them the record of the messages about them.
 
 ## Channels
 
-An admin can have alerts sent to Slack, Feishu / Lark, Telegram,
-WeCom, DingTalk, by email or to a service of their own. Add a channel under *Alerts → Channels*, send a test, then
-choose it in the rules that should use it. **No rule sends anything until
-a channel is chosen in it**, and alerts that opened before that are not
-sent later, unless they open again. A project can have 20 channels.
+An admin can have alerts sent to Slack, Feishu / Lark, Telegram, WeCom,
+DingTalk or Discord, to phones, by email or to a service of their own.
+Add a channel under *Alerts → Channels*, send a test, then choose it in
+the rules that should use it. **No rule sends anything until a channel
+is chosen in it**, and alerts that opened before that are not sent
+later, unless they open again. A project can have 20 channels.
 
 ![Channels of a project: Slack, a service that gets JSON, whose last message failed with HTTP 503, and a Feishu bot that is turned off](screenshots/alert-channels.png)
 
@@ -199,11 +200,13 @@ same group cannot be recognised.
 
 | Kind | |
 |---|---|
-| Slack (`slack`) | `{"text": "..."}` for an incoming webhook. Discord takes it too, at its webhook URL with `/slack` at the end |
+| Slack (`slack`) | `{"text": "..."}` for an incoming webhook. Channels that send to Discord this way go on working |
 | Feishu / Lark (`feishu`) | A card for a custom bot, with the bot's secret as signing key if it verifies signatures. This is separate from the [server-wide bot](notifications.md) |
 | Telegram (`telegram`) | A message from your own bot, see [Telegram](#telegram) |
 | WeCom (`wecom`) | A text from a group bot, by its webhook URL. WeCom takes 2 KB, so a long list is cut and the message says how many it leaves out |
 | DingTalk (`dingtalk`) | A text from a group bot, by its webhook URL, see [DingTalk](#dingtalk) |
+| Discord (`discord`) | A message from a webhook of a Discord channel. It mentions nobody |
+| ntfy, Gotify, Bark (`ntfy`, `gotify`, `bark`) | A push to phones, see [Phone push](#phone-push) |
 | Email (`email`) | A mail to up to 10 people, see [Email](#email) |
 | JSON (`json`) | A POST with the JSON below |
 
@@ -313,6 +316,32 @@ at most two, so up to ten channels can share a bot. Beyond the limit
 DingTalk takes nothing for ten minutes; the channel waits and sends the
 alerts afterwards. An error shows the code of the service.
 
+### Phone push
+
+All three can be self-hosted. A server at an internal address has to be
+allowed by the operator, see [Addresses](#addresses). A tap on the push opens
+the alerts.
+
+| Kind | Settings |
+|---|---|
+| ntfy | The server without the topic (`https://ntfy.sh`), the topic, and an access token if the server asks for one |
+| Gotify | The server, and the token of an application (not of a client) |
+| Bark | The server (`https://api.day.app`), and the device key from the app |
+
+**A topic of a public ntfy server can be read by anyone who knows its name**,
+and the messages name hosts, accounts and IP addresses. Use a long random
+name, or better a server of your own that asks for a token. The name is
+stored encrypted and not shown again.
+
+The worst new alert in a message decides how urgent the push is:
+
+| Severity | ntfy | Gotify | Bark |
+|---|---|---|---|
+| Critical | 5 | 10 | `critical`: rings also when the phone is silent |
+| High | 4 | 8 | `timeSensitive`: shows also in a focus mode |
+| Medium, and a host that went offline | 3 | 5 | `active` |
+| Low, alerts that are over, and a host that came online | 2 | 2 | `passive`: only listed |
+
 ### Email
 
 The operator sets the mail server; without one the kind is not available.
@@ -379,7 +408,7 @@ file with `--alert-channel-proxy-file`. For channels with a proxy:
 
 | The receiver | |
 |---|---|
-| A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `discord.com` (Slack), `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark), `api.telegram.org`, `qyapi.weixin.qq.com` (WeCom), `oapi.dingtalk.com` | Through the proxy |
+| A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark), `api.telegram.org`, `qyapi.weixin.qq.com` (WeCom), `oapi.dingtalk.com`, `discord.com`, `ntfy.sh`, `api.day.app` (Bark) | Through the proxy |
 | A host name in `--alert-channel-allow`, such as `chat.example.com`. It must be exact, without wildcards | Through the proxy |
 | An address in `--alert-channel-allow`, or a name that leads only there | Directly |
 | Anything else, so also a JSON receiver on the internet that the operator did not name | Refused |
@@ -431,7 +460,7 @@ most 200, and `cursor`).
 | `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
 | `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
 | `GET /alert_channels` | With the names of the stored settings, not their values. `server_bot` says whether there is a server-wide bot, `unavailable` which kinds the server cannot send to and why |
-| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`; for Telegram `bot_token`, `chat_id` and optionally `topic_id`; for email `recipients`), and optionally `enabled` and `host_events` |
+| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`; for Telegram `bot_token`, `chat_id` and optionally `topic_id`; for ntfy `topic` and optionally `token`; for Gotify `token`; for Bark `device_key`; for email `recipients`), and optionally `enabled` and `host_events` |
 | `PATCH /alert_channels/{id}` | The same fields but `kind`. Settings that are left out stay; an empty one is removed |
 | `DELETE /alert_channels/{id}` | Also deletes the record of its messages |
 | `GET /alert_channels/{id}/deliveries` | The messages, the latest first, with how many alerts and hosts each told of and whether it arrived |

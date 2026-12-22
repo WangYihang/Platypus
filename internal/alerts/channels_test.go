@@ -91,11 +91,16 @@ func (r *receiver) server() *Channels {
 func (r *receiver) ch(kind, key string, rules ...*storage.AlertRule) *storage.AlertChannel {
 	r.Helper()
 	settings := storage.ChannelSettings{settingURL: r.url}
+	for name, required := range channelKinds[kind].settings {
+		if required && name != settingURL {
+			settings[name] = "x-" + name
+		}
+	}
 	if key != "" {
 		settings[settingSigningKey] = key
 	}
 	h := &storage.AlertChannel{ProjectID: r.host.ProjectID, Name: kind, Kind: kind, Target: "h", Enabled: true}
-	r.must(r.db.Alerts().CreateChannel(r.Context(), h, settings, 10, "u-scale", r.now))
+	r.must(r.db.Alerts().CreateChannel(r.Context(), h, settings, 20, "u-scale", r.now))
 	for _, rule := range rules {
 		r.must(r.db.Alerts().UpdateRule(r.Context(), rule, &[]string{h.ID}, "u-scale", r.now))
 	}

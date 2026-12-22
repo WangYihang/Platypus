@@ -76,10 +76,10 @@ interface ChannelKindInfo {
     help?: readonly string[];
 }
 
-const url = (hint: string): ChannelSetting => ({
+const url = (hint: string, placeholder = "https://"): ChannelSetting => ({
     name: "url",
     label: "URL",
-    placeholder: "https://",
+    placeholder,
     target: true,
     hint: `${hint} It is stored encrypted; later only its host is shown.`,
 });
@@ -129,6 +129,42 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
                 placeholder: "ops@example.com, oncall@example.com",
                 shown: true,
             },
+        ],
+    },
+    discord: {
+        label: "Discord",
+        help: ["In the settings of the Discord channel open Integrations, Webhooks, add one and copy its URL."],
+        settings: [url("The webhook URL.")],
+    },
+    ntfy: {
+        label: "ntfy (phone push)",
+        help: [
+            "Think of a topic and subscribe to it in the ntfy app.",
+            "On ntfy.sh and other open servers, whoever knows the name of a topic can read it. Use a long random name, or a server that asks for a token.",
+        ],
+        settings: [
+            url("The server alone, without the topic.", "https://ntfy.sh"),
+            { name: "topic", label: "Topic", hint: "Letters, digits, - and _. It is stored encrypted and not shown again.", secret: true },
+            { name: "token", label: "Access token", hint: "Only for a server that asks for one. It starts with tk_.", optional: true, secret: true },
+        ],
+    },
+    gotify: {
+        label: "Gotify (phone push)",
+        help: ["Create an application on your Gotify server and copy its token. A token of a client does not work."],
+        settings: [
+            url("The Gotify server.", "https://gotify.example.com"),
+            { name: "token", label: "Application token", hint: "It is stored encrypted and not shown again.", secret: true },
+        ],
+    },
+    bark: {
+        label: "Bark (iPhone push)",
+        help: [
+            "Open the Bark app and copy the key from its example URL: the part after the server.",
+            "A critical alert rings also when the phone is silent or in a focus mode.",
+        ],
+        settings: [
+            url("The Bark server of the app.", "https://api.day.app"),
+            { name: "device_key", label: "Device key", hint: "It is stored encrypted and not shown again.", secret: true },
         ],
     },
     json: {

@@ -7,6 +7,7 @@ import { authJSON } from "@/lib/auth";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import AlertChannelDialog from "./AlertChannelDialog";
+import { CHANNEL_KINDS } from "./kinds";
 
 vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), authJSON: vi.fn() }));
 const send = vi.mocked(authJSON);
@@ -72,6 +73,15 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(send).toHaveBeenCalled());
         expect(sentBody()).toMatchObject({ settings: { recipients: "b@example.com" } });
+    });
+
+    it("has the fields of every kind", async () => {
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={null} onClose={vi.fn()} onSaved={vi.fn()} />);
+        for (const { label, settings } of Object.values(CHANNEL_KINDS)) {
+            await userEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+            await userEvent.click(await screen.findByRole("option", { name: label }));
+            for (const s of settings) expect(screen.getByLabelText(new RegExp(`^${s.label}`))).toBeVisible();
+        }
     });
 
     it("asks for a URL of a new one, and for no key for Slack", async () => {

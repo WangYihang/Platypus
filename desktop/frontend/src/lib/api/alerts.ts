@@ -91,7 +91,7 @@ export interface AlertRule {
     channels: { id: string; name: string }[];
 }
 
-export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email";
+export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
 
 export interface AlertChannel {
     id: string;

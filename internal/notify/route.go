@@ -27,6 +27,10 @@ var ServiceHosts = map[string][]string{
 	"telegram": {"api.telegram.org"},
 	"wecom":    {"qyapi.weixin.qq.com"},
 	"dingtalk": {"oapi.dingtalk.com"},
+	"ntfy":     {"ntfy.sh"},
+	"gotify":   nil,
+	"bark":     {"api.day.app"},
+	"discord":  {"discord.com", "discordapp.com"},
 }
 
 // Allowed is what the operator lets channels reach besides public

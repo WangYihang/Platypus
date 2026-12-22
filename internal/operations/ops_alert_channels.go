@@ -32,7 +32,7 @@ type AlertChannelView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
 	Name      string `json:"name"`
-	Kind      string `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email"`
+	Kind      string `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email,ntfy,gotify,bark,discord"`
 	// Target says where it sends to: the host of a URL, a chat id,
 	// or the recipients of mails.
 	Target  string `json:"target"`
@@ -130,11 +130,12 @@ type AlertChannelFields struct {
 	Enabled *bool   `json:"enabled,omitempty"`
 	// HostEvents has the channel told of hosts that go online or offline.
 	HostEvents *bool `json:"host_events,omitempty"`
-	// Settings depend on the kind. All but telegram and email have url; json, feishu
-	// and dingtalk may have signing_key: the key of the HMAC, and the bot's
-	// signing secret. telegram has bot_token, chat_id and optionally
-	// topic_id. email has recipients, separated by commas. In a change ""
-	// removes one, and those that are absent stay.
+	// Settings depend on the kind. All but telegram and email have url;
+	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
+	// and the bot's signing secret. telegram has bot_token, chat_id and
+	// optionally topic_id, ntfy topic and optionally token, gotify token,
+	// bark device_key, and email recipients, separated by commas. In a
+	// change "" removes one, and those that are absent stay.
 	Settings map[string]string `json:"settings,omitempty"`
 }
 
