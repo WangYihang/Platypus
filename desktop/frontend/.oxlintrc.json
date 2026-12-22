@@ -50,7 +50,8 @@
             "name": "lucide-react",
             "importNames": ["Loader2", "Loader2Icon", "LoaderCircle", "LoaderCircleIcon"],
             "message": "Use Button's loading, or StateView."
-          }
+          },
+          { "name": "zod", "message": "Import z from @/lib/zod, which sets it up." }
         ],
         "patterns": [{ "group": ["**/ui/alert-dialog"], "message": "Use ConfirmDialog." }]
       }

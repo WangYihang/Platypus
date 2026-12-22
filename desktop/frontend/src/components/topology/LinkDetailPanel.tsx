@@ -2,10 +2,7 @@
 // counters + RTT, plus a "load last hour" button that queries the
 // history stats endpoint and renders it with recharts.
 
-import { useState } from "react";
-import { Line, LineChart, XAxis, YAxis } from "recharts";
-
-import ChartContainer from "../charts/ChartContainer";
+import { Suspense, lazy, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,12 +13,16 @@ import {
     SheetTitle,
 } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import { palette } from "../../layout/theme";
 import { TopologyLink, LinkHistoryPoint, fetchLinkHistory } from "../../lib/api";
 import type { LinkRate } from "../../pages/hooks/useTopology";
 import DataList from "@/components/DataList";
 import InlineError from "@/components/InlineError";
+
+// Fetched when the history is, not with the graph.
+const LinkRateChart = lazy(() => import("./LinkRateChart"));
 
 export interface LinkDetailPanelProps {
     projectId: string;
@@ -112,29 +113,9 @@ export default function LinkDetailPanel({
                                 <InlineError error={historyError} />
                                 {history && history.length > 0 && (
                                     <div className="h-36">
-                                        <ChartContainer height="100%">
-                                            <LineChart
-                                                data={history.map((p, i) => {
-                                                    if (i === 0) return { t: p.at, rate: 0 };
-                                                    const prev = history[i - 1];
-                                                    const dt = Math.max(1, (new Date(p.at).getTime() - new Date(prev.at).getTime()) / 1000);
-                                                    const delta = Math.max(0, (p.bytes_in + p.bytes_out) - (prev.bytes_in + prev.bytes_out));
-                                                    return { t: p.at, rate: delta / dt };
-                                                })}
-                                                margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
-                                            >
-                                                <XAxis dataKey="t" hide />
-                                                <YAxis hide />
-                                                <Line
-                                                    type="monotone"
-                                                    dataKey="rate"
-                                                    stroke={palette.info}
-                                                    strokeWidth={1.5}
-                                                    dot={false}
-                                                    isAnimationActive={false}
-                                                />
-                                            </LineChart>
-                                        </ChartContainer>
+                                        <Suspense fallback={<Skeleton className="size-full" />}>
+                                            <LinkRateChart history={history} />
+                                        </Suspense>
                                     </div>
 
                                 )}
