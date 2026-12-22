@@ -58,6 +58,7 @@ plugin reads from.
 | **Logins** (`collect_auth_events`) | `sys-logins-linux` wtmp, btmp, utmp, `journalctl`, auth.log/secure | — | — |
 | **Autostart** (`collect_autostart`) | `sys-autostart-linux` cron, at, systemd, init, shell, SSH, desktop and sudoers files | — | — |
 | **Containers** (`collect_containers`) | `sys-containers-linux` `docker`, `podman`, `crictl` | — | — |
+| **Hardware** (`collect_hardware`) | `sys-hardware-linux` /proc, /sys, `pci.ids`, `usb.ids` | — | — |
 | **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
 
 The environment, history, SSH audit, logins, autostart and containers rows are the [host inventory](../host-inventory.md)

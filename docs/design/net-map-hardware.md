@@ -134,13 +134,13 @@ All `fs.read`. A path under `/sys/bus` or `/sys/class` is a link into
 | `/sys/firmware/dmi/entries/17-*/raw` | memory modules (root only) |
 | `/sys/firmware/devicetree/base/{model,serial-number}` | system on ARM |
 | `/sys/hypervisor/type` | Xen |
-| `/sys/bus/pci/devices`, `/sys/bus/usb/devices`, `/sys/class/block` | names of the devices |
+| `/sys/bus/pci/devices`, `/sys/bus/usb/devices`, `/sys/class/block` and the links in them | names of the devices, and where they are |
 | `/sys/devices/**/{vendor,device,class,subsystem_vendor,subsystem_device,driver}` | PCI |
-| `/sys/devices/**/{idVendor,idProduct,manufacturer,product,serial,bDeviceClass,speed}` | USB, serial number of disks |
-| `/sys/devices/**/block/**/{size,removable,ro,partition,model,rotational,state}`, `/sys/devices/virtual/block/*/{dm/name,md/level,md/degraded,size}` | disks, RAID |
+| `/sys/devices/**/{idVendor,idProduct,manufacturer,product,serial,speed}` | USB, serial number of disks |
+| `/sys/devices/**/{size,removable,ro,queue/rotational,model,state,vpd_pg80}`, `/sys/devices/virtual/block/*/{dm/name,md/level,md/degraded}` | disks, RAID |
 | `/sys/module/*/parameters/*` | parameters |
 | `/usr/share/hwdata/{pci,usb}.ids`, `/usr/share/misc/{pci,usb}.ids` | names; without them the numbers are shown |
-| `/usr/lib/module?`, `/run/reboot-required`, `/sys/fs/pstor?`, `/var/cras?` | installed kernels, pending reboot, crash dumps: names and times, not contents |
+| `/usr/lib/module?`, `/lib/module?`, `/run/reboot-required`, `/sys/fs/pstor?`, `/var/cras?` | installed kernels, pending reboot, crash dumps: names and times, not contents |
 
 `/usr/lib/module?` and its like stand for the directory itself. Braces are
 for this page; the manifest has one entry each.
@@ -151,8 +151,8 @@ for this page; the manifest has one entry each.
 partitions), `module`, `boot`, `warning`. A GPU is a PCI device of the display
 or accelerator class. The hypervisor comes from the vendor and product name,
 which on a cloud is the instance type (`m5.large`); no metadata service is
-asked. In a container most of `/sys` describes the machine below it; the head
-says that it is a container.
+asked. In a container most of `/sys` describes the machine below it; the view
+says so when the host's machine type is container.
 
 ### Serial numbers and other values
 
@@ -184,10 +184,10 @@ degraded RAID are what files give.
 
 ### Server, UI and limits
 
-- One table `host_hardware` for the snapshot and the switch
-  `collect_hardware`, so **one migration**. The items fit in the snapshot
-  (some 100 KB, stored compressed); lists are filtered in Go.
-- `GET hosts/{hid}/hardware`, `…/hardware/devices`, `…/hardware/modules`,
+- The items go into `host_audits` and `host_audit_items`, which #478 brings,
+  with its collecting and listing. Only the switch `collect_hardware` needs a
+  migration.
+- `GET hosts/{hid}/hardware`, `…/hardware/items` (by type),
   `POST …/hardware/refresh`, and MCP tools for the same.
 - View **Hardware** (System): findings, facts, memory modules, and tables of
   devices and modules; a tab for boots and kernel errors.
