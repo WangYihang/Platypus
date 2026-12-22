@@ -10,6 +10,7 @@ pub mod page;
 pub mod source;
 pub mod sockets;
 pub mod text;
+pub mod tree;
 pub mod walk;
 
 #[cfg(any(test, feature = "fake"))]
