@@ -104,37 +104,44 @@ func (f *fleet) start(ahead int) {
 		f.running.Add(1)
 		go func() {
 			defer f.running.Done()
-			for ahead > 0 && int64(i) >= f.collected.Load()+int64(ahead) {
-				if !pause(ctx, 100*time.Millisecond) {
-					return
-				}
-			}
-			ctx, leave := context.WithCancel(ctx)
-			defer leave()
-			backoff := agent.NewBackoff()
-			var up, collected sync.Once
-			err := agent.ReconnectLoop(ctx, backoff, func() (time.Duration, error) {
-				return f.connect(ctx, host(i), backoff, func() {
-					up.Do(func() {
-						f.mu.Lock()
-						f.upAfter = append(f.upAfter, time.Since(begin))
-						f.mu.Unlock()
-					})
-				}, func() {
-					collected.Do(func() {
-						f.collected.Add(1)
-						if ahead > 0 {
-							// The answer is still on its way.
-							time.AfterFunc(5*time.Second, leave)
-						}
-					})
-				})
-			}, func(err error, _ time.Duration) { f.lastError.Store(err.Error()) })
-			if err != nil && ctx.Err() == nil {
-				f.lastError.Store(err.Error())
-			}
+			f.run(ctx, i, ahead, begin)
 		}()
 	}
+}
+
+// run is the life of agent i, see start.
+func (f *fleet) run(ctx context.Context, i, ahead int, begin time.Time) {
+	for ahead > 0 && int64(i) >= f.collected.Load()+int64(ahead) {
+		if !pause(ctx, 100*time.Millisecond) {
+			return
+		}
+	}
+	ctx, leave := context.WithCancel(ctx)
+	defer leave()
+	backoff := agent.NewBackoff()
+	var up, collected sync.Once
+	err := agent.ReconnectLoop(ctx, backoff, func() (time.Duration, error) {
+		return f.connect(ctx, host(i), backoff, func() {
+			up.Do(func() { f.cameUp(time.Since(begin)) })
+		}, func() {
+			collected.Do(func() {
+				f.collected.Add(1)
+				if ahead > 0 {
+					// The answer is still on its way.
+					time.AfterFunc(5*time.Second, leave)
+				}
+			})
+		})
+	}, func(err error, _ time.Duration) { f.lastError.Store(err.Error()) })
+	if err != nil && ctx.Err() == nil {
+		f.lastError.Store(err.Error())
+	}
+}
+
+func (f *fleet) cameUp(after time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.upAfter = append(f.upAfter, after)
 }
 
 func (f *fleet) halt() {
