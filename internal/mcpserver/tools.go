@@ -205,6 +205,12 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("%s: %d different, %d missing, %d hidden, %d unknown, %d same%s", r.Section, r.Counts[inventory.CompareDifferent],
 					r.Counts[inventory.CompareMissing], r.Counts[inventory.CompareHidden], r.Counts[inventory.CompareUnknown], r.Counts[inventory.CompareSame], more(r.NextCursor))
 			}),
+		withGate(toolFor(ops.ListHostListeners,
+			fmt.Sprintf("List what a host listens on now (TCP and UDP), by port, with the processes behind each socket, their user, systemd service and container, optionally one port or one exposure (loopback, any, address). At most %d. The host must be online."+untrusted, operations.MaxListeners),
+			func(_ *operations.HostListenersRequest, r *operations.HostListeners) string {
+				return fmt.Sprintf("%d of %d listeners on %s", len(r.Listeners), r.Total, r.HostID)
+			}),
+			actionsGate, actionsEnabled),
 		withGate(toolFor(ops.ReadHostLists,
 			"Read the installed packages, services or listening ports of up to 10 hosts now and store them for compare_hosts. Answers with the outcome of each host. Rate limited and recorded in the activity log. The hosts must be online.",
 			func(q *operations.ReadHostListsRequest, r *operations.HostListsRead) string {

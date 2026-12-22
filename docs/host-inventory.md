@@ -554,6 +554,41 @@ Limits per collection: 5 000 containers, 5 000 images, 2 000 warnings,
 for one command. What a limit leaves out is in `incomplete_reasons`, and
 one container that cannot be inspected is a warning beside the others.
 
+## Network
+
+The Network view shows what a host listens on **now**, and on Linux the
+process behind each port with its user, systemd service and container
+(#447). It is read from the host each time and not stored, so there is no
+policy switch and nothing to see while the host is offline.
+
+- One row per protocol, address and port. Of processes that share a socket,
+  those whose parent does not have it are listed, at most 5: the master of
+  nginx, not its workers. `processes` counts all.
+- **Reachable on** says what the socket is bound to. The firewall is not
+  considered.
+- A UDP socket is listed when it has no peer, as `ss -lu` does. That includes
+  the short-lived ones of clients.
+- **Login session** instead of a service: someone started it by hand.
+- The port that Docker publishes belongs to `docker-proxy`; the container is
+  found by its port in the last [container collection](#containers).
+- Command lines follow the host's [policy](#policy): `masked` masks secrets.
+- **Not found**: no process that the agent can see has the socket. As another
+  user than root it sees only its own; the view says how many processes it
+  could not look into.
+
+`GET hosts/{hid}/listeners` (`port`, `exposure`: `loopback`, `any`,
+`address`) needs `rpc:invoke`, the names of containers `inventory:read` too.
+
+The plugin is `com.platypus.sys-net-linux` from 1.1.0 on. An older one, and
+those of macOS and Windows, list the ports without processes
+(`owners_supported` is false). It looks at 50 000 open files at most, first
+at the lowest 256 of every process; `owners_limited` says when it stopped
+there. A host with 1 000 processes and 210 000 open files took 9 seconds.
+
+**Not covered**: sockets in other network namespaces, such as the ports a
+container does not publish; ports that only the firewall forwards (Docker
+without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
@@ -789,8 +824,8 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 | `GET`, `PUT hosts/{hid}/inventory/policy`; `GET`, `PUT inventory/policy` | `inventory:read` to read, `inventory:policy` to change |
 
 Those of the [SSH audit](#ssh-audit), the
-[login timeline](#login-timeline), [autostart](#autostart) and
-[containers](#containers) are in their sections. All
+[login timeline](#login-timeline), [autostart](#autostart),
+[containers](#containers) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host),

@@ -303,5 +303,6 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerSSHAuditRoutes(g, h)
 	registerAutostartRoutes(g, h)
 	registerContainersRoutes(g, h)
+	g.GET("/hosts/:hid/listeners", h.ListHostListeners)
 	registerAuthEventRoutes(g, h)
 }
