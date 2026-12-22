@@ -1,18 +1,11 @@
-// Packages tab — sys-pkg-{linux,darwin,windows}. Two RPCs:
-//   list_installed → table with search + max_results form
-//   list_upgradable → table of pending updates
-//
-// The component renders a top-level toggle to swap between them.
-// Per-OS variants share schema; the Linux backend auto-detects
-// apt/dnf/yum/zypper/pacman and reports its choice in the
-// `backend` field, which we surface in the empty-state text.
-
 import { useState } from "react";
 
-import RPCTable, { type Column } from "../shared/RPCTable";
-import { space } from "../../../../layout/theme";
-import type { PluginUIProps } from "../registry";
+import type { CompleteColumn } from "@/components/DataTable";
 import ViewTabs from "@/components/ViewTabs";
+
+import type { PluginUIProps } from "../registry";
+import { field } from "../shared/field";
+import PluginTable, { MAX_ROWS, type PluginAnswer } from "../shared/PluginTable";
 
 interface Package {
     name: string;
@@ -20,11 +13,10 @@ interface Package {
     arch?: string;
 }
 
-interface ListInstalledResponse {
+interface ListInstalledResponse extends PluginAnswer {
     packages?: Package[];
-    backend?: string;
+    /** How many there are when some were left out. */
     truncatedAt?: number;
-    error?: string;
 }
 
 interface Update {
@@ -33,46 +25,31 @@ interface Update {
     availableVersion: string;
 }
 
-interface ListUpgradableResponse {
+interface ListUpgradableResponse extends PluginAnswer {
     updates?: Update[];
-    backend?: string;
-    error?: string;
 }
 
-const INSTALLED_COLUMNS: ReadonlyArray<Column<Package>> = [
-    { field: "name", label: "Package", primary: true, mono: true },
-    { field: "version", label: "Version", mono: true },
-    {
-        field: "arch",
-        label: "Arch",
-        mono: true,
-        render: (row) => row.arch ?? "—",
-    },
+const INSTALLED: readonly CompleteColumn<Package>[] = [
+    field("name", "Package", { primary: true, mono: true }),
+    field("version", "Version", { mono: true, phone: "left" }),
+    field("arch", "Architecture", { mono: true, filter: true, phone: "right" }),
 ];
 
-const UPDATE_COLUMNS: ReadonlyArray<Column<Update>> = [
-    { field: "name", label: "Package", primary: true, mono: true },
-    {
-        field: "currentVersion",
-        label: "Installed",
-        mono: true,
-        render: (row) => row.currentVersion ?? "—",
-    },
-    { field: "availableVersion", label: "Available", mono: true },
+const UPDATES: readonly CompleteColumn<Update>[] = [
+    field("name", "Package", { primary: true, mono: true }),
+    field("currentVersion", "Installed", { mono: true, phone: "left" }),
+    field("availableVersion", "Available", { mono: true, phone: "right" }),
 ];
+
+const BY_NAME = { id: "name", desc: false };
+const ALL = () => ({ max_results: MAX_ROWS });
 
 type View = "installed" | "upgradable";
 
-export function Packages({
-    pluginID,
-    projectID,
-    agentID,
-    active,
-}: PluginUIProps) {
+export function Packages(plugin: PluginUIProps) {
     const [view, setView] = useState<View>("installed");
-
     return (
-        <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <ViewTabs
                 value={view}
                 onChange={setView}
@@ -81,55 +58,35 @@ export function Packages({
                     { value: "upgradable", label: "Upgradable" },
                 ]}
             />
-
             {view === "installed" ? (
-                <RPCTable<ListInstalledResponse, Package>
-                    projectID={projectID}
-                    agentID={agentID}
-                    pluginID={pluginID}
+                <PluginTable<ListInstalledResponse, Package>
+                    plugin={plugin}
                     method="list_installed"
-                    active={active}
-                    requestForm={[
-                        {
-                            field: "query",
-                            kind: "search",
-                            label: "Search",
-                            default: "",
-                            debounceMs: 300,
-                            placeholder: "openssl",
-                        },
-                        {
-                            field: "max_results",
-                            kind: "number",
-                            label: "Max",
-                            default: 500,
-                            min: 10,
-                            max: 5000,
-                            step: 100,
-                        },
-                    ]}
-                    buildRequest={(form) => ({
-                        ...(form.query ? { query: form.query } : {}),
-                        max_results: Number(form.max_results) || 500,
-                    })}
-                    rowsFrom={(r) => r.packages ?? []}
-                    rowKey={(p) => p.name}
-                    columns={INSTALLED_COLUMNS}
-                    refreshMs={0}
-                    emptyText="No matching packages."
+                    id="packages"
+                    noun="package"
+                    request={ALL}
+                    cutFrom={(r) => r.truncatedAt || undefined}
+                    hostSearch="query"
+                    rowsFrom={(r) => r.packages}
+                    // Several versions or architectures of one may be there.
+                    rowID={(p) => `${p.name} ${p.version} ${p.arch}`}
+                    columns={INSTALLED}
+                    defaultSort={BY_NAME}
+                    search="Search name or version"
+                    empty="No packages"
                 />
             ) : (
-                <RPCTable<ListUpgradableResponse, Update>
-                    projectID={projectID}
-                    agentID={agentID}
-                    pluginID={pluginID}
+                <PluginTable<ListUpgradableResponse, Update>
+                    plugin={plugin}
                     method="list_upgradable"
-                    active={active}
-                    rowsFrom={(r) => r.updates ?? []}
-                    rowKey={(u) => u.name}
-                    columns={UPDATE_COLUMNS}
-                    refreshMs={0}
-                    emptyText="Nothing to upgrade."
+                    id="package-updates"
+                    noun="update"
+                    rowsFrom={(r) => r.updates}
+                    rowID={(u) => `${u.name} ${u.currentVersion}`}
+                    columns={UPDATES}
+                    defaultSort={BY_NAME}
+                    search="Search name or version"
+                    empty="Nothing to upgrade"
                 />
             )}
         </div>

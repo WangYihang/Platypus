@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 
 vi.mock("sonner", () => ({
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -19,12 +20,18 @@ vi.mock("../../../../lib/api", () => ({
 import { getInventoryStatus, getHostEnvironment } from "../../../../lib/api";
 import EnvActivity from "./EnvActivity";
 
+const openRow = async (n = 0) => fireEvent.click((await screen.findAllByRole("button", { name: "Details" }))[n]);
+
 function renderActivity() {
     const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     function Wrapper({ children }: { children: ReactNode }) {
-        return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+        return (
+            <MemoryRouter>
+                <QueryClientProvider client={client}>{children}</QueryClientProvider>
+            </MemoryRouter>
+        );
     }
     return render(
         <EnvActivity projectID="p1" hostID="hid-1" agentID="a1" hostOS="linux" pluginID="" active />,
@@ -72,13 +79,14 @@ describe("<EnvActivity>", () => {
         });
 
         renderActivity();
-        expect((await screen.findAllByText("worker")).length).toBeGreaterThan(0);
+        expect(await screen.findByText("worker")).toBeInTheDocument();
+        await openRow();
         expect(screen.getByText("TOKEN")).toBeInTheDocument();
         expect(screen.getByText("raw-secret-value")).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole("button", { name: /Files \(1\)/ }));
-        const files = await screen.findAllByText("/etc/environment");
-        fireEvent.click(files[0]);
+        fireEvent.mouseDown(screen.getByRole("tab", { name: /Files \(1\)/ }));
+        expect(await screen.findByText("/etc/environment")).toBeInTheDocument();
+        await openRow();
         expect((await screen.findAllByText("PATH")).length).toBeGreaterThan(0);
         expect((await screen.findAllByText("/usr/bin")).length).toBeGreaterThan(0);
     });
@@ -107,6 +115,7 @@ describe("<EnvActivity>", () => {
             },
         });
         renderActivity();
+        await openRow();
         expect(await screen.findByText("Command line not collected in full.")).toBeInTheDocument();
         expect(screen.getByText(note)).toBeInTheDocument();
     });
@@ -140,6 +149,7 @@ describe("<EnvActivity>", () => {
         renderActivity();
         expect(await screen.findByText(/lacks inventory:secrets/)).toBeInTheDocument();
         expect(screen.getByText(/Collection is disabled/)).toBeInTheDocument();
+        await openRow();
         expect(screen.getByText("[redacted]")).toBeInTheDocument();
     });
 

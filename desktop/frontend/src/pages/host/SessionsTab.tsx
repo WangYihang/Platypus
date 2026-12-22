@@ -1,100 +1,85 @@
-import Card from "../../components/Card";
-import Mono from "../../components/Mono";
-import RemoteAddr from "../../components/RemoteAddr";
-import { fromNow } from "../../lib/time";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
+import Mono from "@/components/Mono";
+import RelativeTime from "@/components/RelativeTime";
+import RemoteAddr from "@/components/RemoteAddr";
 import StateView from "@/components/StateView";
+import { Badge } from "@/components/ui/badge";
+import type { SessionRow } from "@/lib/api";
+import { useTableState } from "@/lib/useTableState";
 
 import { useHostContext } from "./HostContext";
+import { field } from "./plugins/shared/field";
 
-// SessionsTab renders the host's connection log: every session that
-// has dialled this host, including closed ones, ordered by the
-// backend (newest first).
-//
-// Root sessions get a danger pill on the User column so an operator
-// scanning the table notices the privilege level without parsing
-// the entire row. Closed sessions render a neutral "closed Xm ago"
-// pill so the most recent live one is still easy to spot.
+const secondary = "text-text-secondary";
+
+const COLUMNS: readonly CompleteColumn<SessionRow>[] = [
+    {
+        id: "remote",
+        header: "Remote address",
+        primary: true,
+        search: (s) => s.remote_addr,
+        cell: (s) => (s.remote_addr ? <RemoteAddr addr={s.remote_addr} info={s.remote_info} /> : "—"),
+    },
+    {
+        id: "state",
+        header: "Status",
+        phone: "beside",
+        filter: { values: (s) => [s.disconnected_at ? "Closed" : "Live"] },
+        cell: (s) =>
+            s.disconnected_at ? (
+                <Badge tone="neutral">
+                    closed <RelativeTime value={s.disconnected_at} />
+                </Badge>
+            ) : (
+                <Badge tone="success">live</Badge>
+            ),
+    },
+    field("user", "User", {
+        filter: true,
+        phone: "left",
+        cell: (s) => (s.user === "root" ? <Badge tone="warning">root</Badge> : <Mono>{s.user || "—"}</Mono>),
+    }),
+    field("version", "Agent", {
+        mono: true,
+        filter: true,
+        cell: (s) => <span data-testid="session-version-cell">{s.version || "—"}</span>,
+    }),
+    {
+        id: "connected_at",
+        header: "Connected",
+        phone: "right",
+        className: secondary,
+        sort: (s) => s.connected_at,
+        cell: (s) => <RelativeTime value={s.connected_at} />,
+    },
+    field("ingress_addr", "Ingress", { mono: true }),
+    field("id", "Session ID", { mono: true }),
+];
+
+const FILTERS = ["state", "user", "version"] as const;
+const NEWEST = { id: "connected_at", desc: true };
+
+// SessionsTab is every connection the host's agent made, closed ones too.
 export default function SessionsTab() {
     const { sessions } = useHostContext();
-    if (sessions.length === 0) {
-        return (
-            <Card flush>
-                <StateView state="empty"
+    const state = useTableState(FILTERS, NEWEST);
+    return (
+        <DataTable<SessionRow>
+            mode="complete"
+            id="host-sessions"
+            noun="session"
+            state={state}
+            columns={COLUMNS}
+            rows={sessions}
+            rowID={(s) => s.id}
+            search="Search session, user or address"
+            empty={
+                <StateView
+                    state="empty"
                     title="No sessions"
                     description="No connections recorded for this host yet."
                 />
-            </Card>
-        );
-    }
-    return (
-        <Card flush>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-[180px]">Session</TableHead>
-                        <TableHead>Ingress</TableHead>
-                        <TableHead>User</TableHead>
-                        <TableHead>Remote</TableHead>
-                        <TableHead className="w-[120px]">Agent</TableHead>
-                        <TableHead className="w-[140px]">Connected</TableHead>
-                        <TableHead className="w-[180px]">Status</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {sessions.map((r) => (
-                        <TableRow key={r.id}>
-                            <TableCell>
-                                <Mono>{`${r.id.slice(0, 16)}…`}</Mono>
-                            </TableCell>
-                            <TableCell>
-                                {r.ingress_addr ? <Mono>{r.ingress_addr}</Mono> : "—"}
-                            </TableCell>
-                            <TableCell>
-                                {r.user ? (
-                                    r.user === "root" ? (
-                                        <Badge tone="warning">root</Badge>
-                                    ) : (
-                                        <Mono>{r.user}</Mono>
-                                    )
-                                ) : (
-                                    "—"
-                                )}
-                            </TableCell>
-                            <TableCell>
-                                {r.remote_addr ? (
-                                    <RemoteAddr addr={r.remote_addr} info={r.remote_info} />
-                                ) : (
-                                    "—"
-                                )}
-                            </TableCell>
-                            <TableCell data-testid="session-version-cell">
-                                {r.version ? <Mono>{r.version}</Mono> : "—"}
-                            </TableCell>
-                            <TableCell className="text-text-secondary">
-                                {fromNow(r.connected_at)}
-                            </TableCell>
-                            <TableCell>
-                                {r.disconnected_at ? (
-                                    <Badge tone="neutral">
-                                        {`closed ${fromNow(r.disconnected_at)}`}
-                                    </Badge>
-                                ) : (
-                                    <Badge tone="success">live</Badge>
-                                )}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </Card>
+            }
+        />
     );
 }

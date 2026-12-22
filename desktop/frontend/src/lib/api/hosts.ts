@@ -562,11 +562,8 @@ export interface HostCommandHistoryEntry {
     last_seen_at_unix: number;
 }
 
-export interface HostCommandHistoryPage {
-    entries: HostCommandHistoryEntry[];
+export interface HostCommandHistoryPage extends Page<HostCommandHistoryEntry> {
     total: number;
-    limit: number;
-    offset: number;
     redaction?: InventoryRedaction;
     masked_values?: number;
 }
@@ -724,25 +721,32 @@ export interface ListHostCommandHistoryOpts {
     user?: string;
     shell?: string;
     q?: string;
-    limit?: number;
-    offset?: number;
 }
 
+const HISTORY_PAGE = 200;
+
+/** One page, newest first. The server counts by offset, which the cursor
+ *  of the page holds. */
 export async function listHostCommandHistory(
     pid: string,
     hid: string,
-    opts: ListHostCommandHistoryOpts = {},
+    { user, shell, q }: ListHostCommandHistoryOpts = {},
+    cursor?: string,
 ): Promise<HostCommandHistoryPage> {
-    const params = new URLSearchParams();
-    if (opts.user) params.set("user", opts.user);
-    if (opts.shell) params.set("shell", opts.shell);
-    if (opts.q) params.set("q", opts.q);
-    if (opts.limit != null) params.set("limit", String(opts.limit));
-    if (opts.offset != null) params.set("offset", String(opts.offset));
-    const qs = params.toString();
-    return authJSON<HostCommandHistoryPage>(
-        `/api/v1/projects/${pid}/hosts/${hid}/command-history${qs ? `?${qs}` : ""}`,
-    );
+    const offset = Number(cursor ?? 0);
+    const params = new URLSearchParams({ limit: String(HISTORY_PAGE), offset: String(offset) });
+    if (user) params.set("user", user);
+    if (shell) params.set("shell", shell);
+    if (q) params.set("q", q);
+    const { entries, ...page } = await authJSON<
+        Omit<HostCommandHistoryPage, "items"> & { entries: HostCommandHistoryEntry[] }
+    >(`/api/v1/projects/${pid}/hosts/${hid}/command-history?${params}`);
+    const next = offset + entries.length;
+    return {
+        ...page,
+        items: entries,
+        next_cursor: entries.length > 0 && next < page.total ? String(next) : undefined,
+    };
 }
 
 export async function refreshHostCommandHistory(

@@ -1,32 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogIn } from "lucide-react";
-import { type ReactNode, useState } from "react";
 
-import Card from "@/components/Card";
 import DataList from "@/components/DataList";
+import DataTable, { type ServerColumn } from "@/components/DataTable";
 import InlineError from "@/components/InlineError";
-import LoadMoreButton from "@/components/LoadMoreButton";
-import OptionSelect from "@/components/OptionSelect";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import Toolbar from "@/components/Toolbar";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import {
-    AUTH_EVENT_KINDS,
-    AUTH_EVENT_SOURCES,
     type AuthCoverage,
     type AuthEvent,
-    type AuthEventFilter,
     type AuthEventsPage,
     type AuthEventsSummary,
     type AuthLogin,
@@ -37,17 +22,14 @@ import {
 } from "@/lib/api";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
-import { dayToUnix, formatSeconds, fromNow } from "@/lib/time";
-import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { dayToUnix, fromNow } from "@/lib/time";
+import { useTableState } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "../registry";
 import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
-import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
-
-const NAME_HIDDEN =
-    "Someone typed this name and did not get in, and it is no account here: it may be a password. Seeing it needs inventory:secrets";
+import { AUTH_EVENT_COLUMNS, KIND_OPTIONS, RESULT_OPTIONS, SOURCE_OPTIONS, loginFrom } from "./authEventColumns";
 
 const local = (unix: number) => new Date(unix * 1000).toLocaleString();
 const localUs = (us: number) => new Date(us / 1000).toLocaleString();
@@ -189,8 +171,6 @@ function Tallies({ rows }: { rows: AuthTally[] }) {
     );
 }
 
-const from = (e: { remote_ip?: string; remote_host?: string }) => e.remote_ip || e.remote_host;
-
 function Logins({ rows }: { rows: AuthLogin[] }) {
     if (rows.length === 0) return <span className="text-text-secondary">None</span>;
     return (
@@ -200,10 +180,10 @@ function Logins({ rows }: { rows: AuthLogin[] }) {
                     <span className="font-mono">{l.user}</span>{" "}
                     <span className="text-text-secondary">
                         {agoUs(l.ts_us)}
-                        {from(l) && (
+                        {loginFrom(l) && (
                             <>
                                 {" "}
-                                from <span className="font-mono">{from(l)}</span>
+                                from <span className="font-mono">{loginFrom(l)}</span>
                             </>
                         )}
                     </span>
@@ -257,182 +237,73 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
     );
 }
 
-interface Draft {
-    kind: string;
-    result: string;
-    source: string;
-    user: string;
-    remote: string;
-    since: string;
-    until: string;
-}
-const NO_FILTER: Draft = { kind: "", result: "", source: "", user: "", remote: "", since: "", until: "" };
-const isEmpty = (d: Draft) => Object.values(d).every((v) => v === "");
+const { time, user, kind, remote, details, source } = AUTH_EVENT_COLUMNS;
 
-const toFilter = ({ since, until, user, remote, ...d }: Draft): AuthEventFilter => ({
-    ...d,
-    user: user.trim(),
-    remote: remote.trim(),
-    since: dayToUnix(since, false),
-    until: dayToUnix(until, true),
-});
+const COLUMNS: ServerColumn<AuthEvent>[] = [
+    time,
+    { ...kind, filter: { single: true, options: KIND_OPTIONS } },
+    { ...user, filter: { single: true, mono: true, text: "User name" } },
+    { ...remote, filter: { single: true, mono: true, text: "Address or host" } },
+    { ...details, filter: { chip: "Result", single: true, more: true, options: RESULT_OPTIONS } },
+    { ...source, filter: { single: true, more: true, options: SOURCE_OPTIONS } },
+];
+
+const FILTERS = ["kind", "user", "remote", "details", "source", "since", "until"] as const;
 
 function Timeline({ projectID, hostID, active }: { projectID: string; hostID: string; active: boolean }) {
-    const [draft, setDraft] = useState(NO_FILTER);
-    const applied = useDebouncedValue(draft, 300, isEmpty);
+    const state = useTableState(FILTERS);
+    const { kind, user, remote, details, source, since, until } = state.filters;
+    const filter = {
+        kind: kind[0],
+        user: user[0],
+        remote: remote[0],
+        result: details[0],
+        source: source[0],
+        since: dayToUnix(since[0], false),
+        until: dayToUnix(until[0], true),
+    };
     const events = usePagedList<AuthEvent, AuthEventsPage>(
-        [...qk.hostAuthEvents(projectID, hostID), "timeline", applied],
-        (cursor) => listHostAuthEvents(projectID, hostID, toFilter(applied), cursor),
-        { enabled: active },
+        [...qk.hostAuthEvents(projectID, hostID), "timeline", filter],
+        (cursor) => listHostAuthEvents(projectID, hostID, filter, cursor),
+        { enabled: active, keepPrevious: true },
+    );
+    const day = (id: "since" | "until", label: string) => (
+        <Input
+            aria-label={label}
+            title={`${label}, in UTC`}
+            type="date"
+            value={state.filters[id][0] ?? ""}
+            onChange={(e) => state.setFilter(id, e.target.value ? [e.target.value] : [])}
+            className="h-8 w-36"
+        />
     );
     return (
         <Section title="Timeline" aside="By the host's clock, newest first">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                <Filters draft={draft} onChange={(change) => setDraft((d) => ({ ...d, ...change }))} />
                 <RedactionNotice redaction={events.first?.redaction} masked={events.first?.masked_values} />
-                {!events.items ? (
-                    <StateView state="loading" what="the timeline" error={events.error} onRetry={events.refetch} />
-                ) : events.items.length === 0 ? (
-                    isEmpty(applied) ? (
+                <DataTable<AuthEvent>
+                    mode="server"
+                    id="login-timeline"
+                    noun="event"
+                    state={state}
+                    columns={COLUMNS}
+                    page={events}
+                    rowID={(e) => e.id}
+                    toolbar={
+                        <>
+                            {day("since", "Since")}
+                            {day("until", "Until")}
+                        </>
+                    }
+                    empty={
                         <StateView
                             state="empty"
                             title="No events"
                             description="The logs that could be read have no logins, sudo or boots."
                         />
-                    ) : (
-                        <StateView state="no-match" what="events" onClear={() => setDraft(NO_FILTER)} />
-                    )
-                ) : (
-                    <>
-                        <EventTable events={events.items} />
-                        {events.hasMore && <LoadMoreButton loading={events.loadingMore} onClick={events.loadMore} />}
-                    </>
-                )}
+                    }
+                />
             </div>
         </Section>
-    );
-}
-
-function Filters({ draft, onChange }: { draft: Draft; onChange: (change: Partial<Draft>) => void }) {
-    const select = (key: keyof Draft, label: string, options: { value: string; label: string }[]) => (
-        <OptionSelect
-            size="sm"
-            aria-label={label}
-            value={draft[key]}
-            onChange={(v) => onChange({ [key]: v })}
-            options={options}
-        />
-    );
-    const input = (key: keyof Draft, label: string, type = "text") => (
-        <Input
-            aria-label={label}
-            placeholder={label}
-            title={type === "date" ? `${label}, in UTC` : `${label}, exactly`}
-            type={type}
-            value={draft[key]}
-            onChange={(e) => onChange({ [key]: e.target.value })}
-            className="h-8 w-36"
-        />
-    );
-    return (
-        <div role="search" aria-label="Filter the timeline" className="flex flex-wrap items-center gap-2">
-            {select("kind", "Kind", [
-                { value: "", label: "All kinds" },
-                ...Object.entries(AUTH_EVENT_KINDS).map(([value, label]) => ({ value, label })),
-            ])}
-            {select("result", "Result", [
-                { value: "", label: "Any result" },
-                { value: "success", label: "Success" },
-                { value: "failure", label: "Failure" },
-            ])}
-            {select("source", "Log", [
-                { value: "", label: "All logs" },
-                ...AUTH_EVENT_SOURCES.map((s) => ({ value: s, label: s })),
-            ])}
-            {input("user", "User")}
-            {input("remote", "Address or host")}
-            {input("since", "Since", "date")}
-            {input("until", "Until", "date")}
-        </div>
-    );
-}
-
-function EventTable({ events }: { events: AuthEvent[] }) {
-    return (
-        <Card flush data-testid="login-timeline">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Time</TableHead>
-                        <TableHead>Event</TableHead>
-                        <TableHead>User</TableHead>
-                        <TableHead>From</TableHead>
-                        <TableHead>Details</TableHead>
-                        <TableHead>Log</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {events.map((e) => (
-                        <TableRow key={e.id}>
-                            <TableCell className="text-text-secondary" title={e.ts_inferred ? "The log has no year or time zone; they were worked out" : undefined}>
-                                {localUs(e.ts_us)}
-                                {e.ts_inferred && " (about)"}
-                            </TableCell>
-                            <TableCell>
-                                <Badge tone={e.success === false ? "danger" : "neutral"} dot={e.success !== false}>
-                                    {AUTH_EVENT_KINDS[e.kind] ?? e.kind}
-                                </Badge>
-                                {!!e.count && <span className="ml-1 text-xs text-text-muted">{e.count} times</span>}
-                            </TableCell>
-                            <TableCell>
-                                {e.user ? <HiddenValue value={e.user} why={NAME_HIDDEN} /> : <None />}
-                                {e.target_user && (
-                                    <span className="text-text-secondary">
-                                        {" "}
-                                        as <span className="font-mono">{e.target_user}</span>
-                                    </span>
-                                )}
-                            </TableCell>
-                            <TableCell className="font-mono text-text-secondary">
-                                {from(e) || e.tty || <None />}
-                            </TableCell>
-                            <TableCell className="min-w-60 text-xs whitespace-normal text-text-secondary">
-                                <Details event={e} />
-                            </TableCell>
-                            <TableCell className="text-xs text-text-muted" title={e.duplicate_of && "Also recorded by another log"}>
-                                {e.sources.join(", ")}
-                                {e.duplicate_of && " (duplicate)"}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </Card>
-    );
-}
-
-const None = () => <span className="font-sans text-text-muted">None</span>;
-
-const ENDS: Record<string, string> = {
-    logout: "logged out",
-    session_closed: "session closed",
-    boot: "ended by a restart",
-    shutdown: "ended by a shutdown",
-};
-
-function Details({ event: e }: { event: AuthEvent }) {
-    const parts: ReactNode[] = [];
-    if (e.command) parts.push(<span className="font-mono wrap-anywhere">{e.command}</span>);
-    if (e.method) parts.push(e.method);
-    if (e.key_fingerprint) parts.push(<span className="font-mono wrap-anywhere">{e.key_fingerprint}</span>);
-    if (e.session) parts.push(`${ENDS[e.session.end] ?? e.session.end} after ${formatSeconds(e.session.seconds)}`);
-    if (e.reason) parts.push(e.reason);
-    if (parts.length === 0) return e.service ?? <None />;
-    return (
-        <span className="flex flex-wrap gap-x-3">
-            {parts.map((p, i) => (
-                <span key={i}>{p}</span>
-            ))}
-        </span>
     );
 }

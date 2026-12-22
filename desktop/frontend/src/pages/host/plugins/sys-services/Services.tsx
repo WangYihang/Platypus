@@ -1,13 +1,11 @@
-// Services tab — sys-services-darwin / -windows. Different from the
-// existing sys-systemd-linux Services tab because launchd / SCM
-// expose smaller RPC machinery (no show_unit detail; simpler
-// status / startType fields). Wire shape across darwin and
-// windows is similar enough to share one component.
-
-import RPCTable, { type Column, type RowAction } from "../shared/RPCTable";
-import type { Tone } from "@/layout/theme";
-import type { PluginUIProps } from "../registry";
+import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
+import type { Tone } from "@/layout/theme";
+
+import type { PluginUIProps } from "../registry";
+import { field } from "../shared/field";
+import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
+import type { RowAction } from "../shared/RowActions";
 
 interface Unit {
     name?: string; // Windows
@@ -15,115 +13,63 @@ interface Unit {
     displayName?: string;
     status?: string;
     startType?: string;
-    pid?: number;
     active?: string;
 }
 
-interface ListUnitsResponse {
+interface ListUnitsResponse extends PluginAnswer {
     units?: Unit[];
-    error?: string;
-    totalCount?: number;
-    hasMore?: boolean;
 }
 
 const STATE_TONE: Record<string, Tone> = {
     running: "success",
     active: "success",
-    stopped: "neutral",
-    inactive: "neutral",
     failed: "danger",
     paused: "warning",
 };
 
-function StateBadge({ state }: { state: string }) {
-    return <Badge tone={STATE_TONE[state] ?? "neutral"}>{state}</Badge>;
-}
+const name = (u: Unit) => u.name ?? u.label ?? "";
+const status = (u: Unit) => u.status ?? u.active ?? "unknown";
 
-const COLUMNS: ReadonlyArray<Column<Unit>> = [
-    {
-        field: "name",
-        label: "Service",
-        mono: true,
-        primary: true,
-        render: (row) => row.name ?? row.label ?? "—",
-    },
-    {
-        field: "displayName",
-        label: "Display",
-        truncate: true,
-        render: (row) => row.displayName ?? "—",
-    },
-    {
-        field: "status",
-        label: "Status",
-        render: (row) => {
-            const s = row.status ?? row.active ?? "unknown";
-            return <StateBadge state={s} />;
-        },
-    },
-    {
-        field: "startType",
-        label: "Start type",
-        render: (row) => row.startType ?? "—",
-    },
+const COLUMNS: readonly CompleteColumn<Unit>[] = [
+    field("name", "Service", { primary: true, mono: true, text: name }),
+    field("displayName", "Display name", { cut: true, phone: "below" }),
+    field("status", "Status", {
+        text: status,
+        filter: true,
+        phone: "left",
+        cell: (u) => <Badge tone={STATE_TONE[status(u)] ?? "neutral"}>{status(u)}</Badge>,
+    }),
+    field("startType", "Start type", { filter: true, phone: "right" }),
 ];
 
-const ACTIONS: ReadonlyArray<RowAction<Unit>> = [
-    {
-        id: "start",
-        label: "Start",
-        method: "unit_action",
-        args: (u) => ({ name: u.name ?? u.label ?? "", action: "start" }),
-    },
-    {
-        id: "stop",
-        label: "Stop",
-        method: "unit_action",
-        args: (u) => ({ name: u.name ?? u.label ?? "", action: "stop" }),
-        confirm: (u) => `Stop ${u.name ?? u.label}?`,
-        danger: true,
-    },
-    {
-        id: "restart",
-        label: "Restart",
-        method: "unit_action",
-        args: (u) => ({ name: u.name ?? u.label ?? "", action: "restart" }),
-        confirm: (u) => `Restart ${u.name ?? u.label}?`,
-    },
+const act = (action: string) => ({ method: "unit_action", args: (u: Unit) => ({ name: name(u), action }) });
+
+const ACTIONS: readonly RowAction<Unit>[] = [
+    { id: "start", label: "Start", ...act("start") },
+    { id: "stop", label: "Stop", ...act("stop"), confirm: (u) => `Stop ${name(u)}?`, danger: true },
+    { id: "restart", label: "Restart", ...act("restart"), confirm: (u) => `Restart ${name(u)}?` },
 ];
 
-export function Services({
-    pluginID,
-    projectID,
-    agentID,
-    active,
-}: PluginUIProps) {
+const BY_NAME = { id: "name", desc: false };
+
+// Services are launchd jobs on macOS and services on Windows.
+export function Services(plugin: PluginUIProps) {
     return (
-        <RPCTable<ListUnitsResponse, Unit>
-            projectID={projectID}
-            agentID={agentID}
-            pluginID={pluginID}
+        <PluginTable<ListUnitsResponse, Unit>
+            plugin={plugin}
             method="list_units"
-            active={active}
-            requestForm={[
-                {
-                    field: "filter",
-                    kind: "search",
-                    label: "Search",
-                    default: "",
-                    debounceMs: 200,
-                },
-            ]}
-            buildRequest={(form) =>
-                form.filter ? { filter: form.filter } : {}
-            }
-            rowsFrom={(r) => r.units ?? []}
-            rowKey={(u) => u.name ?? u.label ?? ""}
+            id="services"
+            noun="service"
+            paged
+            hostSearch="filter"
+            rowsFrom={(r) => r.units}
+            rowID={name}
             columns={COLUMNS}
+            defaultSort={BY_NAME}
+            search="Search name"
             actions={ACTIONS}
-            refreshMs={30000}
-            emptyText="No services match."
-            pagination={{ kind: "offset" }}
+            refreshMs={30_000}
+            empty="No services"
         />
     );
 }

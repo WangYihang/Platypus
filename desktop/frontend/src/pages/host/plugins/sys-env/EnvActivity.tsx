@@ -1,524 +1,281 @@
-// Environment view: shows the snapshot collected by sys-env-linux:
-// every readable process's environment plus the variables parsed from
-// system / per-user environment and shell startup files.
-//
-// Data comes from the server-side persisted snapshot, so it renders even
-// while the agent is offline. "Collect now" triggers a fresh collection
-// over the live agent link (inventory:refresh permission). The server
-// masks values the caller may not see (inventory:secrets) or that the
-// host's inventory policy redacts; RedactionNotice explains which.
-
-import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import Card from "@/components/Card";
+import DataList from "@/components/DataList";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
+import Mono from "@/components/Mono";
+import StateView from "@/components/StateView";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import ViewTabs from "@/components/ViewTabs";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-
-import Card from "../../../../components/Card";
-import DataList from "../../../../components/DataList";
-import Mono from "../../../../components/Mono";
-import { font, palette, space } from "../../../../layout/theme";
-import {
-    HostEnvFile,
-    HostEnvProcess,
-    HostEnvSnapshot,
+    type HostEnvFile,
+    type HostEnvProcess,
+    type HostEnvSnapshot,
     getHostEnvironment,
     refreshHostEnvironment,
-} from "../../../../lib/api";
-import { qk } from "../../../../lib/queryKeys";
-import { fromNow } from "../../../../lib/time";
+} from "@/lib/api";
+import { qk } from "@/lib/queryKeys";
+import { fromNow } from "@/lib/time";
+import { useTableState } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "../registry";
-import { useHostContext } from "../../HostContext";
 import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
+import { field } from "../shared/field";
 import { RedactionNotice } from "../shared/InventoryNotice";
-import { Badge } from "@/components/ui/badge";
-import StateView from "@/components/StateView";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/cn";
 
-function formatUnix(unix?: number): string {
-    if (!unix) return "—";
-    return new Date(unix * 1000).toLocaleString();
-}
+type View = "processes" | "files";
+type Variables = Record<string, string>;
 
-function processSearchText(p: HostEnvProcess): string {
-    const parts: string[] = [
-        String(p.pid),
-        p.name ?? "",
-        p.user ?? "",
-        p.executable ?? "",
-        p.cwd ?? "",
-        (p.cmdline ?? []).join(" "),
-    ];
-    for (const [k, v] of Object.entries(p.environment ?? {})) {
-        parts.push(k, v);
+// EnvActivity is the stored snapshot of the environment: of every process
+// that could be read, and of the system's and the users' startup files. The
+// server masks what the caller may not see; RedactionNotice says why.
+export default function EnvActivity({ projectID, hostID, active }: PluginUIProps) {
+    const [view, setView] = useState<View>("processes");
+    const query = useQuery({
+        queryKey: qk.hostEnvironment(projectID, hostID),
+        queryFn: () => getHostEnvironment(projectID, hostID),
+        enabled: active,
+        refetchOnWindowFocus: false,
+    });
+    if (!query.data) {
+        return <StateView state="loading" what="the environment" error={query.error} onRetry={query.refetch} />;
     }
-    return parts.join("\n").toLowerCase();
-}
-
-function fileSearchText(f: HostEnvFile): string {
-    const parts: string[] = [f.path, f.kind ?? "", f.user ?? ""];
-    for (const [k, v] of Object.entries(f.variables ?? {})) {
-        parts.push(k, v);
-    }
-    return parts.join("\n").toLowerCase();
-}
-
-function matchesQuery(haystack: string, query: string): boolean {
-    return query === "" || haystack.includes(query);
-}
-
-function filteredVariables(
-    vars: Record<string, string> | undefined,
-    query: string,
-): Array<[string, string]> {
-    return Object.entries(vars ?? {})
-        .filter(([k, v]) =>
-            query === "" ||
-            k.toLowerCase().includes(query) ||
-            v.toLowerCase().includes(query),
-        )
-        .sort(([a], [b]) => a.localeCompare(b));
-}
-
-function VariablesTable({
-    vars,
-    query,
-}: {
-    vars?: Record<string, string>;
-    query: string;
-}) {
-    const rows = filteredVariables(vars, query);
-    if (rows.length === 0) {
+    const { snapshot, redaction, masked_values, policy_mode } = query.data;
+    const status = <CollectionStatus projectID={projectID} hostID={hostID} kind="environment" active={active} />;
+    if (!snapshot) {
         return (
-            <div style={{ color: palette.textMuted, fontSize: font.size.xs }}>
-                {query ? "No variables match the search." : "No variables recorded."}
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+                {status}
+                <StateView
+                    state="empty"
+                    icon={<KeyRound />}
+                    title="No environment snapshot yet"
+                    description="The environment is collected automatically when the agent connects. You can also trigger a collection now."
+                    action={<CollectEnv projectID={projectID} hostID={hostID} />}
+                />
             </div>
         );
     }
     return (
-        <div style={{ maxHeight: 420, overflow: "auto" }}>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-[240px]">variable</TableHead>
-                        <TableHead>value</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {rows.map(([k, v]) => (
-                        <TableRow key={k}>
-                            <TableCell>
-                                <Mono>{k}</Mono>
-                            </TableCell>
-                            <TableCell
-                                style={{
-                                    whiteSpace: "pre-wrap",
-                                    wordBreak: "break-all",
-                                }}
-                            >
-                                <Mono>{v}</Mono>
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <SnapshotSummary snapshot={snapshot} projectID={projectID} hostID={hostID} />
+            {status}
+            <RedactionNotice redaction={redaction} policyMode={policy_mode} masked={masked_values} />
+            <ViewTabs
+                value={view}
+                onChange={setView}
+                options={[
+                    { value: "processes", label: `Processes (${snapshot.process_count ?? snapshot.processes?.length ?? 0})` },
+                    { value: "files", label: `Files (${snapshot.file_count ?? snapshot.files?.length ?? 0})` },
+                ]}
+            />
+            {view === "processes" ? (
+                <Processes processes={snapshot.processes ?? NO_ROWS} />
+            ) : (
+                <Files files={snapshot.files ?? NO_ROWS} />
+            )}
         </div>
     );
 }
 
-const noteStyle = { marginTop: space[3], color: palette.warning, fontSize: font.size.xs };
+const NO_ROWS: never[] = [];
+
+const count = (vars: Variables = {}) => Object.keys(vars).length;
+const words = (...parts: (string | number | undefined)[]) => parts.filter((p) => p !== undefined).join("\n");
+const inVariables = (vars: Variables = {}) => Object.entries(vars).flat().join("\n");
+
+const PROCESSES: readonly CompleteColumn<HostEnvProcess>[] = [
+    field("name", "Process", {
+        primary: true,
+        text: (p) => p.name || "(unnamed)",
+        search: (p) => words(p.name, p.executable, p.cwd),
+    }),
+    field("pid", "PID", { mono: true, phone: "left" }),
+    field("user", "User", { filter: true, phone: "right" }),
+    field("cmdline", "Command line", { mono: true, cut: true, text: (p) => p.cmdline?.join(" ") || p.executable }),
+    {
+        id: "variables",
+        header: "Variables",
+        phone: "beside",
+        sort: (p) => count(p.environment),
+        search: (p) => inVariables(p.environment),
+        cell: (p) => count(p.environment),
+    },
+];
+
+const FILES: readonly CompleteColumn<HostEnvFile>[] = [
+    field("path", "File", { primary: true, mono: true }),
+    field("kind", "Kind", { filter: true, phone: "left" }),
+    field("user", "User", { filter: true, phone: "right" }),
+    {
+        id: "variables",
+        header: "Variables",
+        phone: "beside",
+        sort: (f) => count(f.variables),
+        search: (f) => inVariables(f.variables),
+        cell: (f) => count(f.variables),
+    },
+];
+
+const PROCESS_FILTERS = ["user"] as const;
+const FILE_FILTERS = ["kind", "user"] as const;
+const SEARCH = "Search names, commands, variables and values";
+
+function Processes({ processes }: { processes: HostEnvProcess[] }) {
+    const state = useTableState(PROCESS_FILTERS);
+    return (
+        <DataTable<HostEnvProcess>
+            mode="complete"
+            id="env-processes"
+            noun="process"
+            state={state}
+            columns={PROCESSES}
+            rows={processes}
+            rowID={(p) => String(p.pid)}
+            detail={(p) => <ProcessDetail proc={p} q={state.q} />}
+            search={SEARCH}
+            empty={<StateView state="empty" title="No process could be read" />}
+        />
+    );
+}
+
+function Files({ files }: { files: HostEnvFile[] }) {
+    const state = useTableState(FILE_FILTERS);
+    return (
+        <DataTable<HostEnvFile>
+            mode="complete"
+            id="env-files"
+            noun="file"
+            state={state}
+            columns={FILES}
+            rows={files}
+            rowID={(f) => f.path}
+            detail={(f) => (
+                <div className="grid gap-3">
+                    {f.truncated && (
+                        <div className="text-warning">
+                            Parsed variables truncated to fit the collection page{omitted(f.omitted_variables)}.
+                        </div>
+                    )}
+                    <VariablesTable vars={f.variables} q={state.q} />
+                </div>
+            )}
+            search={SEARCH}
+            empty={<StateView state="empty" title="No environment files were found" />}
+        />
+    );
+}
+
+function ProcessDetail({ proc, q }: { proc: HostEnvProcess; q: string }) {
+    return (
+        <div className="grid gap-3">
+            <DataList
+                items={[
+                    { label: "Parent PID", value: proc.ppid },
+                    { label: "User", value: `${proc.user || "—"} (uid ${proc.uid ?? "—"}, gid ${proc.gid ?? "—"})` },
+                    { label: "Command line", value: proc.cmdline?.length && <Mono>{proc.cmdline.join(" ")}</Mono> },
+                    { label: "Executable", value: proc.executable && <Mono>{proc.executable}</Mono> },
+                    { label: "Working directory", value: proc.cwd && <Mono>{proc.cwd}</Mono> },
+                    {
+                        label: "Started",
+                        value: proc.started_at_unix && new Date(proc.started_at_unix * 1000).toLocaleString(),
+                    },
+                ]}
+            />
+            <ProcessNotes proc={proc} />
+            <VariablesTable vars={proc.environment} q={q} />
+        </div>
+    );
+}
+
+const omitted = (n?: number) => (n ? ` (${n} variables omitted)` : "");
 
 // ProcessNotes says what the collector could not read or collect in
 // full for one process (#511, #521); the snapshot's notes say why.
 function ProcessNotes({ proc }: { proc: HostEnvProcess }) {
-    const omitted = proc.omitted_variables ? ` (${proc.omitted_variables} variables omitted)` : "";
     return (
         <>
             {proc.environment_error && (
-                <div style={noteStyle}>Environment unreadable: {proc.environment_error}</div>
+                <div className="text-warning">Environment unreadable: {proc.environment_error}</div>
             )}
             {proc.cmdline_truncated && (
-                <div style={noteStyle}>Command line not collected in full.</div>
+                <div className="text-warning">Command line not collected in full.</div>
             )}
             {proc.environment_truncated && (
-                <div style={noteStyle}>
-                    Environment not collected in full{omitted}.
+                <div className="text-warning">
+                    Environment not collected in full{omitted(proc.omitted_variables)}.
                 </div>
             )}
         </>
     );
 }
 
-function ProcessDetail({
-    proc,
-    query,
-}: {
-    proc: HostEnvProcess | null;
-    query: string;
-}) {
-    if (!proc) {
-        return (
-            <Card header="Process" data-testid="env-process-detail">
-                <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
-                    No process selected.
-                </span>
-            </Card>
-        );
-    }
-    const envCount = Object.keys(proc.environment ?? {}).length;
+// VariablesTable are the variables that match the search, or all of them
+// where it was something else that matched.
+function VariablesTable({ vars = {}, q }: { vars?: Variables; q: string }) {
+    const rows = useMemo(() => {
+        const all = Object.entries(vars).sort(([a], [b]) => a.localeCompare(b));
+        const needle = q.trim().toLowerCase();
+        const found = all.filter(([k, v]) => k.toLowerCase().includes(needle) || v.toLowerCase().includes(needle));
+        return found.length > 0 ? found : all;
+    }, [vars, q]);
+    if (rows.length === 0) return <div className="text-text-muted">No variables recorded.</div>;
+    return (
+        <Table containerClassName="max-h-105 overflow-auto">
+            <TableHeader>
+                <TableRow>
+                    <TableHead>Variable</TableHead>
+                    <TableHead>Value</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {rows.map(([k, v]) => (
+                    <TableRow key={k}>
+                        <TableCell className="align-top">
+                            <Mono>{k}</Mono>
+                        </TableCell>
+                        <TableCell className="whitespace-pre-wrap wrap-anywhere">
+                            <Mono>{v}</Mono>
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    );
+}
+
+function SnapshotSummary({ snapshot, ...ids }: { snapshot: HostEnvSnapshot; projectID: string; hostID: string }) {
     return (
         <Card
             header={
-                <span style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-                    <span>Process {proc.pid}</span>
-                    {proc.name ? <Mono>{proc.name}</Mono> : null}
-                    <Badge tone="neutral">{envCount} vars</Badge>
+                <span className="flex items-center gap-2">
+                    <span>Environment snapshot</span>
+                    {snapshot.truncated ? (
+                        <Badge tone="warning">truncated</Badge>
+                    ) : (
+                        <Badge tone="success">complete</Badge>
+                    )}
                 </span>
             }
-            data-testid="env-process-detail"
-        >
-            <DataList
-                items={[
-                    { label: "pid / ppid", value: `${proc.pid} / ${proc.ppid ?? "—"}` },
-                    {
-                        label: "user",
-                        value: `${proc.user || "—"} (uid ${proc.uid ?? "—"}, gid ${proc.gid ?? "—"})`,
-                    },
-                    {
-                        label: "cmdline",
-                        value: proc.cmdline?.length ? (
-                            <Mono>{proc.cmdline.join(" ")}</Mono>
-                        ) : (
-                            "—"
-                        ),
-                    },
-                    {
-                        label: "executable",
-                        value: proc.executable ? <Mono>{proc.executable}</Mono> : "—",
-                    },
-                    {
-                        label: "cwd",
-                        value: proc.cwd ? <Mono>{proc.cwd}</Mono> : "—",
-                    },
-                    {
-                        label: "started",
-                        value: formatUnix(proc.started_at_unix),
-                    },
-                ]}
-            />
-            <ProcessNotes proc={proc} />
-            <div style={{ marginTop: space[3] }}>
-                <VariablesTable vars={proc.environment} query={query} />
-            </div>
-        </Card>
-    );
-}
-
-function ProcessesPane({
-    processes,
-    query,
-}: {
-    processes: HostEnvProcess[];
-    query: string;
-}) {
-    const [selectedPID, setSelectedPID] = useState<number | null>(null);
-    const selected =
-        processes.find((p) => p.pid === selectedPID) ?? processes[0] ?? null;
-    return (
-        <div
-            style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
-                gap: space[3],
-                alignItems: "start",
-            }}
-        >
-            <Card
-                header={`Processes (${processes.length})`}
-                flush
-                data-testid="env-process-list"
-                className="max-h-155 overflow-auto"
-            >
-                {processes.length === 0 ? (
-                    <div style={{ padding: space[4], color: palette.textMuted, fontSize: font.size.xs }}>
-                        No processes match the search.
-                    </div>
-                ) : (
-                    processes.map((p) => {
-                        const active = selected?.pid === p.pid;
-                        const envCount = Object.keys(p.environment ?? {}).length;
-                        return (
-                            <PickRow
-                                key={p.pid}
-                                onClick={() => setSelectedPID(p.pid)}
-                                active={active}
-                            >
-                                <div style={{ display: "flex", gap: space[2], alignItems: "baseline" }}>
-                                    <Mono>{p.pid}</Mono>
-                                    <span style={{ fontWeight: 600, fontSize: font.size.sm }}>
-                                        {p.name || "(unnamed)"}
-                                    </span>
-                                    <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
-                                        {p.user || "—"} · {envCount} vars
-                                    </span>
-                                </div>
-                                <div
-                                    style={{
-                                        marginTop: 2,
-                                        color: palette.textSecondary,
-                                        fontFamily: font.mono,
-                                        fontSize: font.size.xs,
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        whiteSpace: "nowrap",
-                                    }}
-                                >
-                                    {(p.cmdline ?? []).join(" ") || p.executable || "—"}
-                                </div>
-                            </PickRow>
-                        );
-                    })
-                )}
-            </Card>
-            <ProcessDetail proc={selected} query={query} />
-        </div>
-    );
-}
-
-function FileDetail({
-    file,
-    query,
-}: {
-    file: HostEnvFile | null;
-    query: string;
-}) {
-    if (!file) {
-        return (
-            <Card header="File" data-testid="env-file-detail">
-                <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
-                    No file selected.
-                </span>
-            </Card>
-        );
-    }
-    const count = Object.keys(file.variables ?? {}).length;
-    return (
-        <Card
-            header={
-                <span style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-                    <Mono>{file.path}</Mono>
-                    <Badge tone="neutral">{count} vars</Badge>
-                </span>
-            }
-            data-testid="env-file-detail"
-        >
-            <DataList
-                items={[
-                    { label: "kind", value: file.kind || "—" },
-                    { label: "user", value: file.user || "—" },
-                ]}
-            />
-            {file.truncated && (
-                <div style={{ marginTop: space[3], color: palette.warning, fontSize: font.size.xs }}>
-                    Parsed variables truncated to fit the collection page
-                    {file.omitted_variables
-                        ? ` (${file.omitted_variables} variables omitted)`
-                        : ""}
-                    .
-                </div>
-            )}
-            <div style={{ marginTop: space[3] }}>
-                <VariablesTable vars={file.variables} query={query} />
-            </div>
-        </Card>
-    );
-}
-
-function FilesPane({
-    files,
-    query,
-}: {
-    files: HostEnvFile[];
-    query: string;
-}) {
-    const [selectedPath, setSelectedPath] = useState<string | null>(null);
-    const selected =
-        files.find((f) => f.path === selectedPath) ?? files[0] ?? null;
-    return (
-        <div
-            style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
-                gap: space[3],
-                alignItems: "start",
-            }}
-        >
-            <Card
-                header={`Environment files (${files.length})`}
-                flush
-                data-testid="env-file-list"
-                className="max-h-155 overflow-auto"
-            >
-                {files.length === 0 ? (
-                    <div style={{ padding: space[4], color: palette.textMuted, fontSize: font.size.xs }}>
-                        No environment files match the search.
-                    </div>
-                ) : (
-                    files.map((f) => {
-                        const active = selected?.path === f.path;
-                        const count = Object.keys(f.variables ?? {}).length;
-                        return (
-                            <PickRow
-                                key={f.path}
-                                onClick={() => setSelectedPath(f.path)}
-                                active={active}
-                            >
-                                <div
-                                    style={{
-                                        fontFamily: font.mono,
-                                        fontSize: font.size.xs,
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        whiteSpace: "nowrap",
-                                    }}
-                                >
-                                    {f.path}
-                                </div>
-                                <div style={{ color: palette.textMuted, fontSize: font.size.xs }}>
-                                    {f.kind || "file"}
-                                    {f.user ? ` · ${f.user}` : ""} · {count} vars
-                                </div>
-                            </PickRow>
-                        );
-                    })
-                )}
-            </Card>
-            <FileDetail file={selected} query={query} />
-        </div>
-    );
-}
-
-// PickRow is one entry of a list whose selection opens beside it.
-function PickRow({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-    return (
-        <button
-            type="button"
-            aria-current={active || undefined}
-            onClick={onClick}
-            className={cn(
-                "block w-full cursor-pointer border-b border-border px-4 py-3 text-left hover:bg-surface-hover",
-                active && "bg-surface-hover",
-            )}
-        >
-            {children}
-        </button>
-    );
-}
-
-function SnapshotSummary({
-    snapshot,
-    ...ids
-}: {
-    snapshot: HostEnvSnapshot;
-    projectID: string;
-    hostID: string;
-}) {
-    return (
-        <Card
-            header={
-                    <span style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-                        <span>Environment snapshot</span>
-                        {snapshot.truncated ? (
-                            <Badge tone="warning">truncated</Badge>
-                        ) : (
-                            <Badge tone="success">complete</Badge>
-                        )}
-                    </span>
-            }
-            actions={
-                    <CollectEnv {...ids} />
-            }
+            actions={<CollectEnv {...ids} />}
             data-testid="env-snapshot-summary"
         >
             <DataList
                 items={[
-                    {
-                        label: "collected",
-                        value: fromNow(
-                            new Date(snapshot.collected_at_unix * 1000).toISOString(),
-                        ),
-                    },
-                    {
-                        label: "processes / files",
-                        value: `${snapshot.process_count ?? snapshot.processes?.length ?? 0} processes · ${snapshot.file_count ?? snapshot.files?.length ?? 0} files`,
-                    },
-                    {
-                        label: "unique variables",
-                        value: String(snapshot.variable_count ?? "—"),
-                    },
-                    {
-                        label: "agent pid",
-                        value: snapshot.agent_pid ? <Mono>{snapshot.agent_pid}</Mono> : "—",
-                    },
+                    { label: "Collected", value: fromNow(new Date(snapshot.collected_at_unix * 1000)) },
+                    { label: "Unique variables", value: snapshot.variable_count },
+                    { label: "Agent PID", value: snapshot.agent_pid && <Mono>{snapshot.agent_pid}</Mono> },
                 ]}
             />
-            {snapshot.errors && snapshot.errors.length > 0 && (
-                <div style={{ marginTop: space[3], color: palette.warning, fontSize: font.size.xs }}>
-                    {snapshot.errors.slice(0, 5).join("; ")}
-                </div>
+            {!!snapshot.errors?.length && (
+                <div className="mt-3 text-xs text-warning">{snapshot.errors.slice(0, 5).join("; ")}</div>
             )}
         </Card>
     );
-}
-
-function snapshotListCount(declared: number | undefined, items?: unknown[]): number {
-    return declared ?? items?.length ?? 0;
-}
-
-function useEnvSnapshot(projectID: string, hostID: string, active: boolean, query: string) {
-    const envQuery = useQuery({
-        queryKey: qk.hostEnvironment(projectID, hostID),
-        queryFn: () => getHostEnvironment(projectID, hostID),
-        enabled: active,
-        refetchOnWindowFocus: false,
-    });
-    const snapshot = envQuery.data?.snapshot ?? null;
-    const processes = useMemo(
-        () =>
-            (snapshot?.processes ?? []).filter((p) =>
-                matchesQuery(processSearchText(p), query),
-            ),
-        [snapshot?.processes, query],
-    );
-    const files = useMemo(
-        () =>
-            (snapshot?.files ?? []).filter((f) =>
-                matchesQuery(fileSearchText(f), query),
-            ),
-        [snapshot?.files, query],
-    );
-    return {
-        snapshot,
-        redaction: envQuery.data?.redaction,
-        maskedValues: envQuery.data?.masked_values,
-        policyMode: envQuery.data?.policy_mode,
-        isLoading: envQuery.isLoading,
-        error: envQuery.error,
-        refetch: envQuery.refetch,
-        processes,
-        files,
-    };
 }
 
 function CollectEnv({ projectID, hostID }: { projectID: string; hostID: string }) {
@@ -533,107 +290,5 @@ function CollectEnv({ projectID, hostID }: { projectID: string; hostID: string }
                 return "Environment refreshed";
             }}
         />
-    );
-}
-
-export default function EnvActivity({ projectID, active }: PluginUIProps) {
-    const { hostID } = useHostContext();
-    const [search, setSearch] = useState("");
-    const [mode, setMode] = useState<"processes" | "files">("processes");
-    const query = useDeferredValue(search.trim().toLowerCase());
-    const data = useEnvSnapshot(projectID, hostID, active, query);
-    const snapshot = data.snapshot;
-
-    if (data.isLoading || data.error) {
-        return (
-            <StateView
-                state="loading"
-                what="the environment"
-                error={data.error}
-                onRetry={data.refetch}
-            />
-        );
-    }
-    if (!snapshot) {
-        return (
-            <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                <CollectionStatus
-                    projectID={projectID}
-                    hostID={hostID}
-                    kind="environment"
-                    active={active}
-                />
-                <StateView
-                    state="empty"
-                    icon={<KeyRound />}
-                    title="No environment snapshot yet"
-                    description="The environment is collected automatically when the agent connects. You can also trigger a collection now."
-                    action={<CollectEnv projectID={projectID} hostID={hostID} />}
-                />
-            </div>
-        );
-    }
-
-    const processCount = snapshotListCount(snapshot.process_count, snapshot.processes);
-    const fileCount = snapshotListCount(snapshot.file_count, snapshot.files);
-    return (
-        <div
-            style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: space[3],
-                maxWidth: 1200,
-            }}
-        >
-            <SnapshotSummary snapshot={snapshot} projectID={projectID} hostID={hostID} />
-            <CollectionStatus projectID={projectID} hostID={hostID} kind="environment" active={active} />
-            <RedactionNotice
-                redaction={data.redaction}
-                policyMode={data.policyMode}
-                masked={data.maskedValues}
-            />
-            <div
-                style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: space[2],
-                }}
-            >
-                <Input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search processes, files, variable names or values…"
-                    aria-label="Search environment"
-                    className="h-8 min-w-55 flex-1"
-                />
-                <div style={{ display: "flex", gap: space[1] }}>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant={mode === "processes" ? "default" : "outline"}
-                        aria-pressed={mode === "processes"}
-                        onClick={() => setMode("processes")}
-                    >
-                        Processes ({processCount})
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant={mode === "files" ? "default" : "outline"}
-                        aria-pressed={mode === "files"}
-                        onClick={() => setMode("files")}
-                    >
-                        Files ({fileCount})
-                    </Button>
-                </div>
-            </div>
-            {mode === "processes" ? (
-                <ProcessesPane processes={data.processes} query={query} />
-            ) : (
-                <FilesPane files={data.files} query={query} />
-            )}
-        </div>
     );
 }

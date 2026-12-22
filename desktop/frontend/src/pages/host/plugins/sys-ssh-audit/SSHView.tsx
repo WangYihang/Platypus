@@ -1,28 +1,19 @@
+import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
-import Card from "@/components/Card";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import Disclosure from "@/components/Disclosure";
 import InlineError from "@/components/InlineError";
-import LoadMoreButton from "@/components/LoadMoreButton";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import Toolbar from "@/components/Toolbar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import {
     type HostSSHAudit,
     type SSHConfig,
     type SSHEffective,
-    type SSHKey,
     getHostSSHAudit,
     listAuthorizedKeys,
     refreshHostSSHAudit,
@@ -31,6 +22,7 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { severityTone } from "@/lib/severity";
 import { fromNow } from "@/lib/time";
+import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
 
 import FindingText from "../../FindingText";
 import type { PluginUIProps } from "../registry";
@@ -38,8 +30,7 @@ import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
-
-const COMMAND_HIDDEN = "This may hold a secret. Seeing it needs inventory:secrets";
+import { COMMAND_HIDDEN, SSH_KEY_COLUMNS, keyType, sshKeyID } from "./sshKeyColumns";
 
 // SSHView is the stored SSH audit of the host (#444): what is wrong with the
 // sshd setup, what is in effect, and which keys identify the host and log in.
@@ -190,87 +181,109 @@ const EFFECTIVE_SOURCE: Record<SSHEffective["source"], string> = {
     none: "Not known",
 };
 
+type Setting = NonNullable<SSHEffective["settings"]>[number] & {
+    /** The value for root, where it is another. */
+    root?: string;
+};
+
+const ORIGIN: Record<Setting["origin"], string> = { sshd: "sshd", config: "Configuration", default: "Default" };
+
+const SETTINGS: readonly CompleteColumn<Setting>[] = [
+    {
+        id: "setting",
+        header: "Setting",
+        primary: true,
+        search: (s) => s.keyword,
+        cell: (s) => <span className="font-mono">{s.keyword}</span>,
+    },
+    {
+        id: "value",
+        header: "Value",
+        phone: "below",
+        className: "whitespace-normal text-text-secondary",
+        search: (s) => s.value,
+        cell: (s) => <HiddenValue value={s.value} why={COMMAND_HIDDEN} />,
+    },
+    {
+        id: "origin",
+        header: "Set by",
+        phone: "beside",
+        className: "text-text-secondary",
+        search: (s) => ORIGIN[s.origin],
+        cell: (s) => ORIGIN[s.origin],
+    },
+];
+
+const WITH_ROOT: readonly CompleteColumn<Setting>[] = [
+    ...SETTINGS.slice(0, 2),
+    {
+        id: "root",
+        header: "For root",
+        className: "whitespace-normal text-text-secondary",
+        search: (s) => s.root,
+        cell: (s) => (s.root === undefined ? "Same" : <HiddenValue value={s.root} why={COMMAND_HIDDEN} />),
+    },
+    SETTINGS[2],
+];
+
+const NO_FILTERS = [] as const;
+
 function Settings({ config }: { config: SSHConfig }) {
-    const settings = config.effective.settings ?? [];
-    const root = new Map((config.effective_root.settings ?? []).map((s) => [s.keyword, s.value]));
-    const differs = settings.some((s) => root.has(s.keyword) && root.get(s.keyword) !== s.value);
+    const state = useTableState(NO_FILTERS);
+    const rows = useMemo((): Setting[] => {
+        const root = new Map((config.effective_root.settings ?? []).map((s) => [s.keyword, s.value]));
+        return (config.effective.settings ?? []).map((s) => {
+            const other = root.get(s.keyword);
+            return { ...s, root: other === s.value ? undefined : other };
+        });
+    }, [config]);
     return (
         <Section
             title="Effective settings"
             aside={[config.sshd.version, EFFECTIVE_SOURCE[config.effective.source]].filter(Boolean).join(" · ")}
         >
-            {settings.length === 0 ? (
-                <p className="text-text-secondary">The settings in effect could not be told.</p>
-            ) : (
-                <Card flush className="max-h-120 overflow-auto">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Setting</TableHead>
-                                <TableHead>Value</TableHead>
-                                {differs && <TableHead>For root</TableHead>}
-                                <TableHead>Set by</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {settings.map((s, i) => (
-                                <TableRow key={`${s.keyword}-${i}`}>
-                                    <TableCell className="font-mono">{s.keyword}</TableCell>
-                                    <TableCell className="whitespace-normal text-text-secondary">
-                                        <HiddenValue value={s.value} why={COMMAND_HIDDEN} />
-                                    </TableCell>
-                                    {differs && (
-                                        <TableCell className="whitespace-normal text-text-secondary">
-                                            {root.has(s.keyword) && root.get(s.keyword) !== s.value ? (
-                                                <HiddenValue value={root.get(s.keyword) ?? ""} why={COMMAND_HIDDEN} />
-                                            ) : (
-                                                "Same"
-                                            )}
-                                        </TableCell>
-                                    )}
-                                    <TableCell className="text-text-secondary">
-                                        {{ sshd: "sshd", config: "Configuration", default: "Default" }[s.origin]}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </Card>
-            )}
+            <DataTable<Setting>
+                mode="complete"
+                id="ssh-settings"
+                noun="setting"
+                state={state}
+                columns={rows.some((s) => s.root !== undefined) ? WITH_ROOT : SETTINGS}
+                rows={rows}
+                rowID={(s) => `${s.keyword} ${s.value}`}
+                search="Search settings"
+                empty={<StateView state="empty" title="The settings in effect could not be told" />}
+            />
         </Section>
     );
 }
 
-const keyType = (type: string, bits?: number | null) => (bits ? `${type}, ${bits} bits` : type);
+type HostKey = NonNullable<SSHConfig["host_keys"]>[number];
+
+const HOST_KEYS: readonly CompleteColumn<HostKey>[] = [
+    { id: "type", header: "Type", primary: true, cell: (k) => keyType(k.type, k.bits) },
+    {
+        id: "fingerprint",
+        header: "Fingerprint",
+        phone: "below",
+        className: "font-mono wrap-anywhere text-text-secondary",
+        cell: (k) => k.fingerprint,
+    },
+    { id: "file", header: "File", className: "font-mono text-text-secondary", cell: (k) => k.path },
+];
 
 function HostKeys({ config }: { config: SSHConfig }) {
-    const keys = config.host_keys ?? [];
     return (
         <Section title="Host keys">
-            {keys.length === 0 ? (
-                <p className="text-text-secondary">No public host key was found.</p>
-            ) : (
-                <Card flush>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Fingerprint</TableHead>
-                                <TableHead>File</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {keys.map((k) => (
-                                <TableRow key={k.path}>
-                                    <TableCell>{keyType(k.type, k.bits)}</TableCell>
-                                    <TableCell className="font-mono text-text-secondary">{k.fingerprint}</TableCell>
-                                    <TableCell className="font-mono text-text-secondary">{k.path}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </Card>
-            )}
+            <DataTable<HostKey>
+                mode="complete"
+                id="ssh-host-keys"
+                noun="key"
+                state={FIXED_TABLE}
+                columns={HOST_KEYS}
+                rows={config.host_keys ?? []}
+                rowID={(k) => k.path}
+                empty={<StateView state="empty" title="No public host key was found" />}
+            />
         </Section>
     );
 }
@@ -284,73 +297,16 @@ function AuthorizedKeys({ projectID, hostID, active }: { projectID: string; host
     );
     return (
         <Section title="Authorized keys">
-            {!keys.items ? (
-                <StateView state="loading" what="the authorized keys" error={keys.error} onRetry={keys.refetch} />
-            ) : keys.items.length === 0 ? (
-                <p className="text-text-secondary">No account has an authorized key.</p>
-            ) : (
-                <>
-                    <Card flush data-testid="ssh-authorized-keys">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>User</TableHead>
-                                    <TableHead>Key</TableHead>
-                                    <TableHead>Comment</TableHead>
-                                    <TableHead>Options</TableHead>
-                                    <TableHead>Last login</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {keys.items.map((k) => (
-                                    <TableRow key={`${k.user}:${k.path}:${k.line}`}>
-                                        <TableCell className="font-mono">{k.user}</TableCell>
-                                        <TableCell title={`${k.path}, line ${k.line}`}>
-                                            <div>{keyType(k.key_type, k.bits)}</div>
-                                            <div className="font-mono text-xs text-text-muted">{k.fingerprint}</div>
-                                        </TableCell>
-                                        <TableCell className="text-text-secondary">{k.comment || "None"}</TableCell>
-                                        <TableCell className="min-w-40 text-xs whitespace-normal text-text-secondary">
-                                            <Options options={k.options ?? []} />
-                                        </TableCell>
-                                        <TableCell className="text-text-secondary">
-                                            <LastLogin use={k.last_login} />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </Card>
-                    {keys.hasMore && <LoadMoreButton loading={keys.loadingMore} onClick={keys.loadMore} />}
-                </>
-            )}
+            <DataTable
+                mode="server"
+                id="ssh-authorized-keys"
+                noun="authorized key"
+                state={FIXED_TABLE}
+                columns={SSH_KEY_COLUMNS}
+                page={keys}
+                rowID={sshKeyID}
+                empty={<StateView state="empty" title="No account has an authorized key" />}
+            />
         </Section>
     );
-}
-
-function Options({ options }: { options: NonNullable<SSHKey["options"]> }) {
-    if (options.length === 0) return "None";
-    return (
-        <ul className="grid gap-1">
-            {options.map((o, i) => (
-                <li key={`${o.name}-${i}`} className="flex flex-wrap items-center gap-1">
-                    <span className="font-mono">{o.value === undefined ? o.name : `${o.name}=`}</span>
-                    {o.value !== undefined && <HiddenValue value={o.value} why={COMMAND_HIDDEN} />}
-                    {!o.known && <Badge tone="warning">unknown to sshd</Badge>}
-                </li>
-            ))}
-        </ul>
-    );
-}
-
-function LastLogin({ use }: { use: SSHKey["last_login"] }) {
-    if (!use) {
-        return (
-            <Badge title="When a key was used comes from the login timeline, which needs inventory:history">Hidden</Badge>
-        );
-    }
-    const at = (us: number) => fromNow(new Date(us / 1000));
-    if (use.host_us) return at(use.host_us);
-    if (use.project_us) return `${at(use.project_us)}, on another host`;
-    return <span title="No stored login used this key. See on Logins since when they are complete.">Not seen</span>;
 }

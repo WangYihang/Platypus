@@ -1,29 +1,19 @@
-// Users tab — shared across sys-users-{linux,darwin,windows}.
-// Single RPC `list_users` returns three arrays in one response:
-//   users[]    — local accounts
-//   groups[]   — local groups
-//   sudoers[]  — sudo / Administrators escalation rows
-//
-// We surface them as three sub-views (segmented toggle), each
-// rendered as its own RPCTable. The same RPC fires per view; the
-// payload is small so the duplicate fetch is acceptable in v1
-// (RPCTable's react-query cache also dedupes identical requests).
-
 import { useState } from "react";
 
-import RPCTable, { type Column } from "../shared/RPCTable";
-import { palette, space } from "../../../../layout/theme";
-import type { PluginUIProps } from "../registry";
+import type { CompleteColumn } from "@/components/DataTable";
+import { Badge } from "@/components/ui/badge";
 import ViewTabs from "@/components/ViewTabs";
+
+import type { PluginUIProps } from "../registry";
+import { field } from "../shared/field";
+import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 
 interface User {
     username?: string;
     uid?: number;
-    gid?: number;
     fullName?: string;
     home?: string;
     shell?: string;
-    isSystem?: boolean;
     isLocked?: boolean;
     groups?: string[];
 }
@@ -40,122 +30,55 @@ interface SudoEntry {
     how?: string;
 }
 
-interface ListUsersResponse {
+interface ListUsersResponse extends PluginAnswer {
     users?: User[];
     groups?: Group[];
     sudoers?: SudoEntry[];
-    error?: string;
 }
 
-const USER_COLUMNS: ReadonlyArray<Column<User>> = [
-    { field: "username", label: "User", primary: true },
-    {
-        field: "uid",
-        label: "UID",
-        mono: true,
-        render: (row) => (row.uid !== undefined ? String(row.uid) : "—"),
-    },
-    {
-        field: "fullName",
-        label: "Full name",
-        truncate: true,
-        render: (row) => row.fullName || "—",
-    },
-    {
-        field: "shell",
-        label: "Shell",
-        mono: true,
-        truncate: true,
-        render: (row) => row.shell || "—",
-    },
-    {
-        field: "home",
-        label: "Home",
-        mono: true,
-        truncate: true,
-        render: (row) => row.home || "—",
-    },
-    {
-        field: "isLocked",
-        label: "Status",
-        render: (row) =>
-            row.isLocked ? (
-                <span style={{ color: palette.warning }}>locked</span>
-            ) : (
-                <span style={{ color: palette.success }}>active</span>
-            ),
-    },
-    {
-        field: "groups",
-        label: "Groups",
-        truncate: true,
-        render: (row) =>
-            row.groups && row.groups.length > 0
-                ? row.groups.join(", ")
-                : "—",
-    },
+const status = (u: User) => (u.isLocked ? "Locked" : "Active");
+
+const USERS: readonly CompleteColumn<User>[] = [
+    field("username", "User", { primary: true }),
+    field("uid", "UID", { mono: true, phone: "left" }),
+    field("fullName", "Full name", { cut: true }),
+    field("shell", "Shell", { mono: true, filter: true, phone: "right" }),
+    field("home", "Home", { mono: true, cut: true }),
+    field("isLocked", "Status", {
+        text: status,
+        filter: true,
+        phone: "beside",
+        cell: (u) => <Badge tone={u.isLocked ? "warning" : "success"}>{status(u)}</Badge>,
+    }),
+    field("groups", "Groups", { cut: true, text: (u) => u.groups?.join(", ") }),
 ];
 
-const GROUP_COLUMNS: ReadonlyArray<Column<Group>> = [
-    { field: "name", label: "Group", primary: true },
-    {
-        field: "gid",
-        label: "GID",
-        mono: true,
-        render: (row) => (row.gid !== undefined ? String(row.gid) : "—"),
-    },
-    {
-        field: "members",
-        label: "Members",
-        truncate: true,
-        render: (row) =>
-            row.members && row.members.length > 0
-                ? row.members.join(", ")
-                : "—",
-    },
+const GROUPS: readonly CompleteColumn<Group>[] = [
+    field("name", "Group", { primary: true }),
+    field("gid", "GID", { mono: true, phone: "left" }),
+    field("members", "Members", { cut: true, phone: "below", text: (g) => g.members?.join(", ") }),
 ];
 
-const SUDO_COLUMNS: ReadonlyArray<Column<SudoEntry>> = [
-    { field: "who", label: "Who", primary: true },
-    {
-        field: "how",
-        label: "How",
-        truncate: true,
-        render: (row) => row.how || "—",
-    },
-    {
-        field: "source",
-        label: "Source",
-        mono: true,
-        truncate: true,
-        render: (row) => row.source || "—",
-    },
+const SUDOERS: readonly CompleteColumn<SudoEntry>[] = [
+    field("who", "Who", { primary: true }),
+    field("how", "How", { cut: true, phone: "below" }),
+    field("source", "Source", { mono: true, cut: true }),
 ];
 
 type View = "users" | "groups" | "sudoers";
 
-export function Users({
-    pluginID,
-    projectID,
-    agentID,
-    active,
-}: PluginUIProps) {
+const TOGGLES = [{ id: "include_system", label: "Include system accounts" }];
+
+export function Users(plugin: PluginUIProps) {
     const [view, setView] = useState<View>("users");
-
-    const requestForm = [
-        {
-            field: "include_system",
-            kind: "toggle" as const,
-            label: "Include system accounts",
-            default: false,
-        },
-    ];
-    const buildRequest = (form: Record<string, unknown>) => ({
-        include_system: Boolean(form.include_system),
-    });
-
+    const list = {
+        plugin,
+        method: "list_users",
+        toggles: TOGGLES,
+        request: (on: readonly string[]) => ({ include_system: on.includes("include_system") }),
+    };
     return (
-        <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <ViewTabs
                 value={view}
                 onChange={setView}
@@ -165,53 +88,40 @@ export function Users({
                     { value: "sudoers", label: "Sudoers" },
                 ]}
             />
-
-            {view === "users" ? (
-                <RPCTable<ListUsersResponse, User>
-                    projectID={projectID}
-                    agentID={agentID}
-                    pluginID={pluginID}
-                    method="list_users"
-                    active={active}
-                    requestForm={requestForm}
-                    buildRequest={buildRequest}
-                    rowsFrom={(r) => r.users ?? []}
-                    rowKey={(u, idx) => u.username || `user-${idx}`}
-                    columns={USER_COLUMNS}
-                    refreshMs={0}
-                    emptyText="No matching accounts. Toggle 'Include system' to see service accounts."
+            {view === "users" && (
+                <PluginTable<ListUsersResponse, User>
+                    {...list}
+                    id="host-users"
+                    noun="user"
+                    rowsFrom={(r) => r.users}
+                    rowID={(u) => `${u.uid} ${u.username}`}
+                    columns={USERS}
+                    search="Search name, group or shell"
+                    empty="No accounts but those of the system"
                 />
-            ) : view === "groups" ? (
-                <RPCTable<ListUsersResponse, Group>
-                    projectID={projectID}
-                    agentID={agentID}
-                    pluginID={pluginID}
-                    method="list_users"
-                    active={active}
-                    requestForm={requestForm}
-                    buildRequest={buildRequest}
-                    rowsFrom={(r) => r.groups ?? []}
-                    rowKey={(g, idx) => g.name || `group-${idx}`}
-                    columns={GROUP_COLUMNS}
-                    refreshMs={0}
-                    emptyText="No groups."
+            )}
+            {view === "groups" && (
+                <PluginTable<ListUsersResponse, Group>
+                    {...list}
+                    id="host-groups"
+                    noun="group"
+                    rowsFrom={(r) => r.groups}
+                    rowID={(g) => `${g.gid} ${g.name}`}
+                    columns={GROUPS}
+                    search="Search name or member"
+                    empty="No groups but those of the system"
                 />
-            ) : (
-                <RPCTable<ListUsersResponse, SudoEntry>
-                    projectID={projectID}
-                    agentID={agentID}
-                    pluginID={pluginID}
-                    method="list_users"
-                    active={active}
-                    requestForm={requestForm}
-                    buildRequest={buildRequest}
-                    rowsFrom={(r) => r.sudoers ?? []}
-                    rowKey={(s, idx) =>
-                        `${s.source ?? ""}-${s.who ?? ""}-${s.how ?? ""}-${idx}`
-                    }
-                    columns={SUDO_COLUMNS}
-                    refreshMs={0}
-                    emptyText="No sudoers / Administrators entries."
+            )}
+            {view === "sudoers" && (
+                <PluginTable<ListUsersResponse, SudoEntry>
+                    {...list}
+                    id="host-sudoers"
+                    noun="entry"
+                    rowsFrom={(r) => r.sudoers}
+                    rowID={(s) => JSON.stringify(s)}
+                    columns={SUDOERS}
+                    search="Search"
+                    empty="Nobody may use sudo"
                 />
             )}
         </div>

@@ -1,9 +1,10 @@
-// Filesystems tab — shared across sys-disk-linux / -darwin / -windows.
-// All three plugins emit the same protojson wire shape (same field
-// names, same byte units), so one component covers the family.
+import type { CompleteColumn } from "@/components/DataTable";
+import UsageBar from "@/components/UsageBar";
 
-import RPCTable, { type Column } from "../shared/RPCTable";
+import { formatBytes } from "../../format";
 import type { PluginUIProps } from "../registry";
+import { field } from "../shared/field";
+import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 
 interface Filesystem {
     source: string;
@@ -15,78 +16,41 @@ interface Filesystem {
     percentUsed: number;
 }
 
-interface ListFilesystemsResponse {
+interface ListFilesystemsResponse extends PluginAnswer {
     filesystems?: Filesystem[];
-    error?: string;
 }
 
-const COLUMNS: ReadonlyArray<Column<Filesystem>> = [
-    { field: "mountpoint", label: "Mounted on", primary: true, mono: true },
-    { field: "source", label: "Filesystem", mono: true },
-    { field: "fstype", label: "Type", mono: true },
-    {
-        field: "sizeBytes",
-        label: "Size",
-        render: (row) => formatBytes(row.sizeBytes),
-    },
-    {
-        field: "usedBytes",
-        label: "Used",
-        render: (row) => formatBytes(row.usedBytes),
-    },
-    {
-        field: "availableBytes",
-        label: "Avail",
-        render: (row) => formatBytes(row.availableBytes),
-    },
-    {
-        field: "percentUsed",
-        label: "Use%",
-        render: (row) => <span>{row.percentUsed}%</span>,
-    },
+const COLUMNS: readonly CompleteColumn<Filesystem>[] = [
+    field("mountpoint", "Mounted on", { primary: true, mono: true }),
+    field("source", "Filesystem", { mono: true, phone: "below" }),
+    field("fstype", "Type", { mono: true, filter: true }),
+    field("sizeBytes", "Size", { search: undefined, phone: "left", cell: (f) => formatBytes(f.sizeBytes) }),
+    field("usedBytes", "Used", { search: undefined, cell: (f) => formatBytes(f.usedBytes) }),
+    field("availableBytes", "Available", { search: undefined, cell: (f) => formatBytes(f.availableBytes) }),
+    field("percentUsed", "Usage", {
+        search: undefined,
+        phone: "right",
+        cell: (f) => <UsageBar value={f.percentUsed} label={`Usage of ${f.mountpoint}`} />,
+    }),
 ];
 
-function formatBytes(n: number): string {
-    if (!n || n < 0) return "—";
-    const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-    let v = n;
-    let i = 0;
-    while (v >= 1024 && i < units.length - 1) {
-        v /= 1024;
-        i += 1;
-    }
-    return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
-}
+const TOGGLES = [{ id: "pseudo", label: "Include pseudo file systems" }];
 
-export function Filesystems({
-    pluginID,
-    projectID,
-    agentID,
-    active,
-}: PluginUIProps) {
+export function Filesystems(plugin: PluginUIProps) {
     return (
-        <RPCTable<ListFilesystemsResponse, Filesystem>
-            projectID={projectID}
-            agentID={agentID}
-            pluginID={pluginID}
+        <PluginTable<ListFilesystemsResponse, Filesystem>
+            plugin={plugin}
             method="list_filesystems"
-            active={active}
-            requestForm={[
-                {
-                    field: "skip_pseudo",
-                    kind: "toggle",
-                    label: "Skip pseudo-FS",
-                    default: true,
-                },
-            ]}
-            buildRequest={(form) => ({
-                skip_pseudo: Boolean(form.skip_pseudo),
-            })}
-            rowsFrom={(r) => r.filesystems ?? []}
-            rowKey={(fs) => fs.mountpoint}
+            id="filesystems"
+            noun="file system"
+            toggles={TOGGLES}
+            request={(on) => ({ skip_pseudo: !on.includes("pseudo") })}
+            rowsFrom={(r) => r.filesystems}
+            // One can be mounted over another at the same place.
+            rowID={(f) => `${f.mountpoint} ${f.source}`}
             columns={COLUMNS}
-            refreshMs={60000}
-            emptyText="No filesystems."
+            refreshMs={60_000}
+            empty="No file systems"
         />
     );
 }

@@ -1,213 +1,134 @@
-// Command history view: shows the entries recorded by
-// sys-command-history-linux: shell / REPL history files discovered under
-// /root and /home/*, parsed with zsh extended timestamps, bash
-// timestamp lines and fish entries.
-//
-// The server accumulates entries across connects (deduped by host +
-// source path + entry index + command), so this view shows everything
-// observed so far, not just the latest file contents.
-
-import { useDeferredValue, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ScrollText } from "lucide-react";
 
+import DataTable, { type ServerColumn } from "@/components/DataTable";
+import Mono from "@/components/Mono";
+import StateView from "@/components/StateView";
+import Toolbar from "@/components/Toolbar";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-
-import Card from "../../../../components/Card";
-import Mono from "../../../../components/Mono";
-import { font, palette, space } from "../../../../layout/theme";
-import {
-    HostCommandHistoryEntry,
+    type HostCommandHistoryEntry,
+    type HostCommandHistoryPage,
     listHostCommandHistory,
     refreshHostCommandHistory,
-} from "../../../../lib/api";
-import { qk } from "../../../../lib/queryKeys";
+} from "@/lib/api";
+import { usePagedList } from "@/lib/queries/paged";
+import { qk } from "@/lib/queryKeys";
+import { useTableState } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "../registry";
-import { useHostContext } from "../../HostContext";
 import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import { RedactionNotice } from "../shared/InventoryNotice";
-import StateView from "@/components/StateView";
-import { Input } from "@/components/ui/input";
 
-const HISTORY_PAGE_LIMIT = 1000;
 const MAX_DISPLAYED_COMMAND = 4000;
-
-function formatEntryTime(entry: HostCommandHistoryEntry): string {
-    const ts = entry.occurred_at_unix || entry.first_seen_at_unix;
-    if (!ts) return "—";
-    return new Date(ts * 1000).toLocaleString();
-}
 
 function displayCommand(command: string): string {
     if (command.length <= MAX_DISPLAYED_COMMAND) return command;
     return `${command.slice(0, MAX_DISPLAYED_COMMAND)}…`;
 }
 
-function HistoryTable({
-    entries,
-}: {
-    entries: HostCommandHistoryEntry[];
-}) {
-    return (
-        <Card flush className="max-h-160 overflow-auto" data-testid="history-table">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-[170px]">time</TableHead>
-                        <TableHead className="w-[110px]">user</TableHead>
-                        <TableHead className="w-[90px]">shell</TableHead>
-                        <TableHead>command</TableHead>
-                        <TableHead className="w-[220px]">source</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {entries.map((e) => (
-                        <TableRow key={e.id}>
-                            <TableCell style={{ fontSize: font.size.xs }}>
-                                {formatEntryTime(e)}
-                                {!e.occurred_at_unix && (
-                                    <div style={{ color: palette.textMuted }}>
-                                        (no file timestamp)
-                                    </div>
-                                )}
-                            </TableCell>
-                            <TableCell>
-                                <Mono>{e.username || "—"}</Mono>
-                            </TableCell>
-                            <TableCell>{e.shell || "—"}</TableCell>
-                            <TableCell
-                                style={{
-                                    whiteSpace: "pre-wrap",
-                                    wordBreak: "break-all",
-                                    fontSize: font.size.xs,
-                                }}
-                            >
-                                <Mono>{displayCommand(e.command)}</Mono>
-                            </TableCell>
-                            <TableCell style={{ fontSize: font.size.xs }}>
-                                <Mono>{e.source_path}</Mono>
-                                {e.entry_index >= 0 && (
-                                    <div style={{ color: palette.textMuted }}>
-                                        entry #{e.entry_index}
-                                        {e.line_no ? ` · line ${e.line_no}` : ""}
-                                    </div>
-                                )}
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </Card>
-    );
-}
+const secondary = "text-text-secondary";
 
-export default function HistoryActivity({ projectID, active }: PluginUIProps) {
-    const { hostID } = useHostContext();
+const COLUMNS: ServerColumn<HostCommandHistoryEntry>[] = [
+    {
+        id: "command",
+        header: "Command",
+        primary: true,
+        className: "min-w-80 whitespace-pre-wrap wrap-anywhere",
+        cell: (e) => <Mono>{displayCommand(e.command)}</Mono>,
+    },
+    {
+        id: "user",
+        header: "User",
+        phone: "right",
+        className: secondary,
+        cell: (e) => <Mono>{e.username || "—"}</Mono>,
+        filter: { single: true, mono: true, text: "User name" },
+    },
+    {
+        id: "shell",
+        header: "Shell",
+        phone: "beside",
+        className: secondary,
+        cell: (e) => e.shell || "—",
+        filter: { single: true, mono: true, text: "bash" },
+    },
+    {
+        id: "time",
+        header: "Time",
+        phone: "left",
+        className: secondary,
+        cell: (e) => {
+            const at = new Date((e.occurred_at_unix || e.first_seen_at_unix) * 1000).toLocaleString();
+            return e.occurred_at_unix ? at : <span title="The file has no time for it">{`Seen ${at}`}</span>;
+        },
+    },
+    {
+        id: "source",
+        header: "Source",
+        className: secondary,
+        cell: (e) => (
+            <span title={`Entry ${e.entry_index}${e.line_no ? `, line ${e.line_no}` : ""}`}>
+                <Mono>{e.source_path}</Mono>
+            </span>
+        ),
+    },
+];
+
+const FILTERS = ["user", "shell"] as const;
+
+// HistoryActivity is the shells' command history of the host. The server
+// keeps what it saw at every collection, so entries that left the files
+// since are still here.
+export default function HistoryActivity({ projectID, hostID, active }: PluginUIProps) {
     const queryClient = useQueryClient();
-    const [search, setSearch] = useState("");
-    const query = useDeferredValue(search.trim());
-    const opts = useMemo(
-        () => ({ q: query || undefined, limit: HISTORY_PAGE_LIMIT }),
-        [query],
+    const state = useTableState(FILTERS);
+    const query = { q: state.q.trim(), user: state.filters.user[0], shell: state.filters.shell[0] };
+    const page = usePagedList<HostCommandHistoryEntry, HostCommandHistoryPage>(
+        qk.hostCommandHistory(projectID, hostID, query),
+        (cursor) => listHostCommandHistory(projectID, hostID, query, cursor),
+        { enabled: active, keepPrevious: true },
     );
-
-    const historyQuery = useQuery({
-        queryKey: qk.hostCommandHistory(projectID, hostID, opts),
-        queryFn: () => listHostCommandHistory(projectID, hostID, opts),
-        enabled: active,
-        refetchOnWindowFocus: false,
-    });
-    if (!historyQuery.data) {
-        return (
-            <StateView
-                state="loading"
-                what="command history"
-                error={historyQuery.error}
-                onRetry={historyQuery.refetch}
-            />
-        );
-    }
-
-    const page = historyQuery.data;
-    const entries = page.entries ?? [];
-    const total = page.total ?? 0;
-
     return (
-        <div
-            style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: space[3],
-                maxWidth: 1200,
-            }}
-        >
-            <div
-                style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: space[2],
-                }}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <Toolbar
+                actions={
+                    <CollectNow
+                        projectID={projectID}
+                        hostID={hostID}
+                        collect={() => refreshHostCommandHistory(projectID, hostID)}
+                        done={(res) => {
+                            void queryClient.invalidateQueries({ queryKey: qk.hostCommandHistory(projectID, hostID) });
+                            const skipped = res.warnings?.length
+                                ? `; ${res.warnings.length} not collected, see the status`
+                                : "";
+                            return `Recorded ${res.recorded} history entries${skipped}`;
+                        }}
+                    />
+                }
             >
-                <Input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search commands, paths or users…"
-                    aria-label="Search command history"
-                    className="h-8 min-w-55 flex-1"
-                />
-                <span data-testid="history-total" style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
-                    {total} recorded
-                    {entries.length < total
-                        ? ` · showing ${entries.length}`
-                        : ""}
-                </span>
-                <CollectNow
-                    projectID={projectID}
-                    hostID={hostID}
-                    collect={() => refreshHostCommandHistory(projectID, hostID)}
-                    done={(res) => {
-                        void queryClient.invalidateQueries({ queryKey: ["hostCommandHistory", projectID, hostID] });
-                        const skipped = res.warnings?.length
-                            ? `; ${res.warnings.length} not collected, see the status`
-                            : "";
-                        return `Recorded ${res.recorded} history entries${skipped}`;
-                    }}
-                />
-            </div>
-
-            <CollectionStatus
-                projectID={projectID}
-                hostID={hostID}
-                kind="command_history"
-                active={active}
-            />
-            <RedactionNotice redaction={page.redaction} masked={page.masked_values} />
-
-            {entries.length === 0 ? (
-                query ? (
-                    <StateView state="no-match" what="commands" onClear={() => setSearch("")} />
-                ) : (
+                <CollectionStatus projectID={projectID} hostID={hostID} kind="command_history" active={active} />
+            </Toolbar>
+            <RedactionNotice redaction={page.first?.redaction} masked={page.first?.masked_values} />
+            <DataTable<HostCommandHistoryEntry>
+                mode="server"
+                id="history"
+                noun="command"
+                state={state}
+                columns={COLUMNS}
+                page={page}
+                total={page.first?.total}
+                rowID={(e) => e.id}
+                search="Search commands, paths or users"
+                empty={
                     <StateView
                         state="empty"
                         icon={<ScrollText />}
                         title="No command history recorded yet"
                         description="History files are scanned automatically when the agent connects. You can also trigger a collection now."
                     />
-                )
-            ) : (
-                <HistoryTable entries={entries} />
-            )}
+                }
+            />
         </div>
     );
 }

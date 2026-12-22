@@ -47,7 +47,7 @@ export const qk = {
     hostCommandHistory: (
         projectId: string,
         hostId: string,
-        opts: { user?: string; shell?: string; q?: string; limit?: number; offset?: number },
+        opts: object = {},
     ) => ["hostCommandHistory", projectId, hostId, opts] as const,
     hostSSHAudit: (projectId: string, hostId: string) =>
         ["hostSSHAudit", projectId, hostId] as const,

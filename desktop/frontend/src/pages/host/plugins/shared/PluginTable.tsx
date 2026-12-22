@@ -1,0 +1,202 @@
+import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import CheckboxLabel from "@/components/CheckboxLabel";
+import type { CompleteColumn } from "@/components/DataTable";
+import StateView from "@/components/StateView";
+import { invokePluginRPC } from "@/lib/api/agents/plugins";
+import { type TableSort, toggled, useTableState } from "@/lib/useTableState";
+
+import type { PluginUIProps } from "../registry";
+import LiveTable, { type LiveRows } from "./LiveTable";
+import { MetaStrip, useRefreshInterval } from "./MetaStrip";
+import RowActions, { type RowAction } from "./RowActions";
+
+/** What every list RPC of a system plugin may say beside its rows. */
+export interface PluginAnswer {
+    error?: string;
+    /** From a paged one: how many there are, and whether this was all. */
+    totalCount?: number;
+    hasMore?: boolean;
+}
+
+type Plugin = Pick<PluginUIProps, "projectID" | "agentID" | "pluginID" | "active">;
+
+interface Props<Resp extends PluginAnswer, Row extends object> {
+    plugin: Plugin;
+    method: string;
+    id: string;
+    noun: string;
+    columns: readonly CompleteColumn<Row>[];
+    rowsFrom: (resp: Resp) => readonly Row[] | undefined;
+    rowID: (row: Row) => string;
+    /** The order without a choice of the user. A constant. */
+    defaultSort?: TableSort;
+    /** The placeholder of the search box. */
+    search?: string;
+    /** What else can be asked for: rows left out unless it is on. */
+    toggles?: readonly { id: string; label: string }[];
+    /** The request, with the toggles that are on. */
+    request?: (on: readonly string[]) => object;
+    /** The RPC answers in pages, by offset and limit. */
+    paged?: boolean;
+    /** How many there are if an RPC without pages left some out. */
+    cutFrom?: (resp: Resp) => number | undefined;
+    /** The request field that searches on the host, for a list too long to
+     *  be read whole. */
+    hostSearch?: string;
+    actions?: readonly RowAction<Row>[];
+    /** How often to ask again unless the user chose; 0 is never. */
+    refreshMs?: number;
+    empty: string;
+}
+
+const PAGE_ROWS = 1000;
+/** Where reading page after page stops. */
+export const MAX_ROWS = 5000;
+
+/**
+ * PluginTable lists what an RPC of a system plugin returns for one host,
+ * with buttons that act on a row through the same plugin.
+ */
+export default function PluginTable<Resp extends PluginAnswer, Row extends object>(props: Props<Resp, Row>) {
+    const { plugin, toggles, refreshMs = 0 } = props;
+    const { effectiveMs, chooseInterval } = useRefreshInterval(plugin.pluginID, plugin.agentID, refreshMs);
+    const [on, setOn] = useState<readonly string[]>([]);
+    const filterIDs = useMemo(() => props.columns.filter((c) => c.filter).map((c) => c.id), [props.columns]);
+    const state = useTableState(filterIDs, props.defaultSort);
+    const { query, data, searches } = usePluginList(props, on, state.q.trim(), effectiveMs);
+    const columns = useColumns(props);
+    return (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+            <MetaStrip
+                dataUpdatedAt={query.dataUpdatedAt}
+                isFetching={query.isFetching}
+                onRefresh={() => void query.refetch()}
+                intervalMs={effectiveMs}
+                onIntervalChange={chooseInterval}
+            >
+                {toggles?.map((t) => (
+                    <CheckboxLabel key={t.id} checked={on.includes(t.id)} onChange={() => setOn(toggled(on, t.id))}>
+                        {t.label}
+                    </CheckboxLabel>
+                ))}
+            </MetaStrip>
+            <LiveTable<Row>
+                id={props.id}
+                noun={props.noun}
+                state={state}
+                columns={columns}
+                data={data}
+                query={query}
+                rowID={props.rowID}
+                search={searches === "nowhere" ? undefined : props.search}
+                partNote={({ rows, of }) => partNote(rows.length, of, searches === "host", state.q.trim() !== "")}
+                empty={<StateView state="empty" title={props.empty} />}
+            />
+        </div>
+    );
+}
+
+// useColumns are the columns, with the actions of a row as the last one.
+function useColumns<Resp extends PluginAnswer, Row extends object>(props: Props<Resp, Row>) {
+    const { plugin, method, columns, actions, rowID } = props;
+    const { projectID, agentID, pluginID, active } = plugin;
+    const queryClient = useQueryClient();
+    return useMemo((): readonly CompleteColumn<Row>[] => {
+        if (!actions) return columns;
+        const at = { projectID, agentID, pluginID, active };
+        const run = async (action: RowAction<Row>, row: Row) => {
+            const { error } = await call<PluginAnswer>(at, action.method, action.args(row));
+            if (error) throw new Error(error);
+            void queryClient.invalidateQueries({ queryKey: listKey({ plugin: at, method }) });
+        };
+        return [
+            ...columns,
+            {
+                id: "actions",
+                header: "Actions",
+                actions: true,
+                phone: "beside",
+                cell: (row) => <RowActions row={row} name={rowID(row)} actions={actions} run={run} />,
+            },
+        ];
+    }, [columns, actions, rowID, method, projectID, agentID, pluginID, active, queryClient]);
+}
+
+function partNote(rows: number, of: LiveRows<unknown>["of"], onHost: boolean, searching: boolean) {
+    const n = (v: number) => v.toLocaleString("en-US");
+    if (searching && of === rows) return `The host found ${n(rows)}. Its list is too long to read whole, so it cannot be sorted or filtered here.`;
+    return (
+        `The host has ${typeof of === "number" ? n(of) : `more than ${n(rows)}`}; ` +
+        `the first ${n(rows)} are listed, and cannot be sorted or filtered. ` +
+        (onHost ? "The search looks at all of them." : "")
+    );
+}
+
+/**
+ * usePluginList reads the whole list, for the browser to search. Where it
+ * is too long for that the host searches, if its plugin can.
+ */
+function usePluginList<Resp extends PluginAnswer, Row extends object>(
+    props: Props<Resp, Row>,
+    on: readonly string[],
+    q: string,
+    every: number,
+) {
+    const { plugin, hostSearch = "" } = props;
+    const enabled = plugin.active && plugin.agentID !== "";
+    const request = props.request?.(on) ?? {};
+    const all = usePluginRows(props, request, { enabled, every });
+    const cut = all.data?.of !== undefined;
+    const onHost = cut && hostSearch !== "";
+    const searching = onHost && q !== "";
+    const found = usePluginRows(props, { ...request, [hostSearch]: q }, { enabled: enabled && searching, every });
+    const query = searching ? found : all;
+    // What the host found may be whole, but is not for the browser to
+    // search: the host also looks at what no column shows.
+    const data = query.data && onHost ? { ...query.data, of: query.data.of ?? query.data.rows.length } : query.data;
+    const searches: "browser" | "host" | "nowhere" = onHost ? "host" : cut ? "nowhere" : "browser";
+    return { query, data, searches };
+}
+
+const listKey = ({ plugin: p, method }: { plugin: Plugin; method: string }) =>
+    ["plugin-rpc", p.projectID, p.agentID, p.pluginID, method] as const;
+
+function usePluginRows<Resp extends PluginAnswer, Row extends object>(
+    props: Props<Resp, Row>,
+    request: object,
+    { enabled, every }: { enabled: boolean; every: number },
+) {
+    return useQuery({
+        queryKey: [...listKey(props), request],
+        queryFn: ({ signal }) => everyRow(props, request, signal),
+        enabled,
+        placeholderData: keepPreviousData,
+        refetchInterval: enabled && every > 0 && every,
+        refetchOnWindowFocus: false,
+        retry: false,
+    });
+}
+
+const call = <Resp,>({ projectID, agentID, pluginID }: Plugin, method: string, request: object, signal?: AbortSignal) =>
+    invokePluginRPC<Resp>(projectID, agentID, pluginID, method, request, { signal });
+
+async function everyRow<Resp extends PluginAnswer, Row extends object>(
+    { plugin, method, rowsFrom, paged, cutFrom }: Props<Resp, Row>,
+    request: object,
+    signal: AbortSignal,
+): Promise<LiveRows<Row>> {
+    const rows: Row[] = [];
+    for (;;) {
+        const page = paged ? { offset: rows.length, limit: PAGE_ROWS } : {};
+        const resp = await call<Resp>(plugin, method, { ...request, ...page }, signal);
+        const got = rowsFrom(resp) ?? [];
+        rows.push(...got);
+        // Without rows, why there are none.
+        if (rows.length === 0 && resp.error) throw new Error(resp.error);
+        if (!paged) return { rows, of: cutFrom?.(resp) };
+        if (!resp.hasMore || got.length === 0) return { rows };
+        if (rows.length >= MAX_ROWS) return { rows, of: resp.totalCount ?? "unknown" };
+    }
+}

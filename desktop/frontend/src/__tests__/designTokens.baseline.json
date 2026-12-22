@@ -31,7 +31,6 @@
         "pages/host/config/LeaksList.tsx": 1,
         "pages/host/files/Crumb.tsx": 1,
         "pages/host/files/FileGrid.tsx": 1,
-        "pages/host/plugins/sys-env/EnvActivity.tsx": 1,
         "pages/recordings/RecordingThumbnail.tsx": 1
     },
     "rawClipboard": {
@@ -42,8 +41,7 @@
         "components/ui/textarea.tsx": 1,
         "pages/host/files/FilePagination.tsx": 2,
         "pages/host/files/FolderArchiveDialog.tsx": 1,
-        "pages/host/plugins/PluginFilesPicker.tsx": 1,
-        "pages/host/plugins/shared/RPCTable.tsx": 1
+        "pages/host/plugins/PluginFilesPicker.tsx": 1
     },
     "rawTable": {
         "components/ui/table.tsx": 1,
