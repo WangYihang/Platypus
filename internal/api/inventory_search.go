@@ -69,7 +69,9 @@ func historySearchRequest(c *gin.Context) *operations.HistorySearchRequest {
 // @Param       limit  query int    false "Rows per page (default 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.EnvSearchResult
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
 // @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/env/search [get]
 func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
@@ -101,6 +103,7 @@ func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
 // @Param       limit  query int    false "Max rows (default 200)"
 // @Success     200 {object} operations.HistorySearchResult
 // @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/command-history/search [get]
 func (h *HostsHandler) SearchCommandHistory(c *gin.Context) {
@@ -162,6 +165,7 @@ func safeFilenameRune(r rune) rune {
 // @Success     200 {object} operations.EnvSearchResult
 // @Failure     400 {object} errorJSON "format must be csv or json"
 // @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/env/export [get]
@@ -215,6 +219,7 @@ func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
 // @Success     200 {object} operations.HistorySearchResult
 // @Failure     400 {object} errorJSON "format must be csv or json"
 // @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     404 {object} errorJSON "no such project"
 // @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/command-history/export [get]

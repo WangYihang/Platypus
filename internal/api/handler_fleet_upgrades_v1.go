@@ -56,6 +56,7 @@ func (h *FleetUpgradesHandler) WithBulkTasks(tasks *operations.BulkTasks) *Fleet
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.UpgradeSummary
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agent_upgrades/summary [get]
 func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc {
@@ -92,6 +93,7 @@ func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc 
 // @Success     202 {object} operations.UpgradeBatch
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agent_upgrades [post]
 func (h *FleetUpgradesHandler) bulkUpgrade(ops *operations.Service) gin.HandlerFunc {

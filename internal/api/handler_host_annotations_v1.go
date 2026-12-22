@@ -201,6 +201,7 @@ func (h *HostsHandler) BulkTagHosts(c *gin.Context) {
 // @Success     200 {object} operations.HostsByTagResult
 // @Failure     400 {object} errorJSON "key required"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/by-tag [get]
 func (h *HostsHandler) ListHostsByTag(c *gin.Context) {

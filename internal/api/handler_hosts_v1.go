@@ -291,6 +291,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Success     304 "unchanged since the ETag in If-None-Match"
 // @Failure     400 {object} errorJSON "invalid filter, sort, limit or cursor"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts [get]
 func (h *HostsHandler) List(c *gin.Context) {
@@ -362,6 +363,7 @@ type hostListResponse struct {
 // @Success     200 {object} storage.HostFacets
 // @Success     304 "unchanged since the ETag in If-None-Match"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/filters [get]
 func (h *HostsHandler) Filters(c *gin.Context) {
@@ -397,6 +399,7 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 // @Success     200 {object} operations.HostPlacesResult
 // @Success     304 "unchanged since the ETag in If-None-Match"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/places [get]
 func (h *HostsHandler) Places(c *gin.Context) {
@@ -578,6 +581,7 @@ func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.HostSummary
 // @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/summary [get]
 func (h *HostsHandler) Summary(c *gin.Context) {

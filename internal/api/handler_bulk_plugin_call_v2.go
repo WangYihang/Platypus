@@ -93,6 +93,7 @@ func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector
 // @Success     200 {object} BulkPluginCallResponse
 // @Failure     400 {object} errorJSON "invalid body / agent_ids / plugin_id / method"
 // @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/plugin_call [post]
 func v2BulkPluginCall(ops *operations.Service) gin.HandlerFunc {

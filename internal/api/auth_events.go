@@ -168,6 +168,7 @@ func authEventSearchRequest(c *gin.Context) (*operations.AuthEventSearchRequest,
 // @Success     200 {object} operations.AuthEventSearchResult
 // @Failure     400 {object} errorJSON "invalid filter, limit or cursor"
 // @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/auth-events/search [get]
 func (h *HostsHandler) SearchAuthEvents(c *gin.Context) {
@@ -206,6 +207,7 @@ func (h *HostsHandler) SearchAuthEvents(c *gin.Context) {
 // @Success     200 {object} operations.AuthEventSearchResult
 // @Failure     400 {object} errorJSON "invalid format, filter, limit or cursor"
 // @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     404 {object} errorJSON "no such project"
 // @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/auth-events/export [get]

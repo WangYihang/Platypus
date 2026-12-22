@@ -227,6 +227,7 @@ func (h *AgentPluginsHandler) BulkUpgrade(c *gin.Context) {
 // @Success     200 {object} operations.PluginUpdates
 // @Failure     400 {object} errorJSON "invalid limit or cursor"
 // @Failure     403 {object} deniedJSON "no plugins:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/plugins/updates [get]
 func (h *MarketplaceHandler) Updates(c *gin.Context) {

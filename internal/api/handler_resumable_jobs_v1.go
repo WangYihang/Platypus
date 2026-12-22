@@ -163,6 +163,7 @@ func toResumableScheduleResponse(s *storage.ResumableJobSchedule) ResumableSched
 // @Success     201 {object} ResumableJobResponse
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} activeJobJSON "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs [post]
@@ -199,6 +200,7 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 // @Param       state     query string false "running | paused | done | failed | cancelled"
 // @Param       limit     query int    false "Max rows"
 // @Success     200 {object} map[string][]ResumableJobResponse
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-jobs [get]
 func (h *ResumableJobsHandler) ListJobs(c *gin.Context) {
@@ -283,6 +285,7 @@ func (h *ResumableJobsHandler) CancelJob(c *gin.Context) {
 // @Success     201 {object} ResumableScheduleResponse
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules [post]
 func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
@@ -313,6 +316,7 @@ func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 // @Param       pid      path  string true  "Project ID"
 // @Param       agent_id query string false "Agent ID"
 // @Success     200 {object} map[string][]ResumableScheduleResponse
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/resumable-job-schedules [get]
 func (h *ResumableJobsHandler) ListSchedules(c *gin.Context) {

@@ -149,6 +149,7 @@ type topologyLink struct {
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} topologySnapshot
 // @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/topology [get]
 func (h *TopologyHandler) Get(c *gin.Context) {

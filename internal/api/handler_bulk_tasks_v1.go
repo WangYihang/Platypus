@@ -101,6 +101,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Success     200 {object} BulkTasksResponse
 // @Failure     400 {object} errorJSON "bad kind, active, limit or cursor"
 // @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks [get]
 func listBulkTasks(ops *operations.Service) gin.HandlerFunc {

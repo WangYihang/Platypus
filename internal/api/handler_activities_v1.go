@@ -131,6 +131,7 @@ type listActivitiesResponse struct {
 // @Param       include_global query bool   false "Merge global (project-less) rows: all of them for a global admin, the caller's own otherwise"
 // @Success     200 {object} listActivitiesResponse
 // @Failure     400 {object} errorJSON
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/activities [get]
 func (h *ActivitiesHandler) ListProject(c *gin.Context) {

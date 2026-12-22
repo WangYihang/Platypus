@@ -64,6 +64,7 @@ type BulkSysInfoResponse struct {
 // @Success     200 {object} BulkSysInfoResponse
 // @Failure     400 {object} errorJSON "invalid body / agent_ids"
 // @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/sys_info [post]
 func v2BulkSysInfo(ops *operations.Service) gin.HandlerFunc {

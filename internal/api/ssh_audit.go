@@ -122,6 +122,7 @@ func (h *HostsHandler) ListHostSSHKeys(c *gin.Context) {
 // @Success     200 {object} operations.SSHKeySearchResult
 // @Failure     400 {object} errorJSON "invalid kind, limit or cursor"
 // @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/ssh-keys/search [get]
 func (h *HostsHandler) SearchSSHKeys(c *gin.Context) {

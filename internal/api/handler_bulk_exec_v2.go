@@ -88,6 +88,7 @@ type BulkExecResponse struct {
 // @Success     202 {object} operations.BulkTaskView "async: the stored task"
 // @Failure     400 {object} errorJSON "invalid body / agent_ids (none, or more than 500) / command"
 // @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/exec [post]
 func v2BulkExec(ops *operations.Service) gin.HandlerFunc {

@@ -88,6 +88,7 @@ func (h *SecurityFindingsHandler) List(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} storage.FindingsSummary
 // @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/security-findings/summary [get]
 func (h *SecurityFindingsHandler) Summary(c *gin.Context) {
