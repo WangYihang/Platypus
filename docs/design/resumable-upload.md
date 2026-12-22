@@ -172,6 +172,12 @@ A repeated finish is safe: the journal remembers that it is done.
 project, the token's scope, the agent connected. Then the upload must
 belong to this project, this host and **this user**. A part never carries a path.
 
+**Access is read again for each request, never taken from the start.** The
+upload row holds who started it, not what they may do. Membership and
+role in the project come from the database each time. The token and the
+global role come from the token cache, which every change clears on all
+replicas; if that message is lost, after 30 s at most.
+
 * Access withdrawn: the next part gets 403 and the upload stops. A part
   under way may still end. Nothing gets the final name.
 * Another user, a server admin too, cannot continue the upload. Who
@@ -280,7 +286,7 @@ Under `/api/v1/projects/:pid/agents/:agent_id`:
 | `POST /fs/uploads/:id/finish` `{replace}` | 202: check and rename. May be repeated |
 | `POST …/transfers/:id/cancel` (exists) | Also for an upload that is waiting |
 
-To the agent: one new stream type, `FILE_UPLOAD`, with the requests open,
+To the agent: one new stream type, `STREAM_TYPE_FILE_UPLOAD = 15`, with the requests open,
 part, finish and abort. The first field of its answer is the error text,
 as in the refusal of an older agent. Replicas already pass on any stream
 type. If the replica that runs a finish dies, the page repeats it.
