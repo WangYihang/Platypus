@@ -1,0 +1,769 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Kinds of alert rules (#467). internal/alerts has what each looks for.
+const (
+	AlertSSHKeyAdded        = "ssh_key_added"
+	AlertLoginAfterFailures = "login_after_failures"
+	AlertFindingNew         = "finding_new"
+	AlertLoginFailures      = "login_failures"
+	AlertHostOffline        = "host_offline"
+)
+
+// alertEventKinds is the SQL list of the kinds whose alerts are about
+// something that happened and cannot end: acknowledging finishes them.
+const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `'`
+
+// States of an alert.
+const (
+	AlertOpen         = "open"
+	AlertAcknowledged = "acknowledged"
+	AlertResolved     = "resolved"
+)
+
+// AlertStates lists every state of an alert.
+var AlertStates = []string{AlertOpen, AlertAcknowledged, AlertResolved}
+
+// Sources of alert_sources: the inventory kinds of the same name, and
+// the security scan.
+const (
+	AlertSourceSSHAudit     = InventoryKindSSHAudit
+	AlertSourceAuthEvents   = InventoryKindAuthEvents
+	AlertSourceSecurityScan = "security_scan"
+)
+
+// ErrAlertSourceMoved: another server has evaluated the source since it
+// was read.
+var ErrAlertSourceMoved = errors.New("alert_sources: evaluated by another server meanwhile")
+
+// AlertRule is a row of alert_rules. Times are Unix milliseconds.
+type AlertRule struct {
+	ID        string
+	ProjectID string
+	Kind      string
+	// Builtin: the project's own rule of its kind, which cannot be
+	// deleted.
+	Builtin bool
+	Name    string
+	Enabled bool
+	// ActiveFrom: what happened before does not count.
+	ActiveFrom  int64
+	Severity    string
+	Params      string
+	Scope       AlertScope
+	CooldownSec int64
+	CreatedBy   string
+	CreatedAt   int64
+	UpdatedBy   string
+	UpdatedAt   int64
+	// LastAlertAt is when the rule's latest alert was last seen, 0
+	// without one. RulesPage and Rule fill it.
+	LastAlertAt int64
+}
+
+// AlertScope selects the hosts of a rule: with Tag, unless it is empty,
+// and without NotTag. A tag is a key, or key=value.
+type AlertScope struct {
+	Tag    string `json:"tag,omitempty"`
+	NotTag string `json:"not_tag,omitempty"`
+}
+
+// ParseTagFilter reads a tag as AlertScope has it.
+func ParseTagFilter(s string) TagFilter {
+	key, value, _ := strings.Cut(s, "=")
+	return TagFilter{Key: key, Value: value}
+}
+
+// Matches says whether a host with these tags is in the scope.
+func (s AlertScope) Matches(tags []HostTag) bool {
+	has := func(want string) bool {
+		f := ParseTagFilter(want)
+		return slices.ContainsFunc(tags, func(t HostTag) bool {
+			return t.Key == f.Key && (f.Value == "" || t.Value == f.Value)
+		})
+	}
+	return (s.Tag == "" || has(s.Tag)) && (s.NotTag == "" || !has(s.NotTag))
+}
+
+// sql is Matches as a WHERE fragment on hosts, starting with " AND".
+func (s AlertScope) sql() (string, []any) {
+	var q string
+	var args []any
+	if s.Tag != "" {
+		q, args = tagFilterSQL([]TagFilter{ParseTagFilter(s.Tag)})
+	}
+	if s.NotTag != "" {
+		not, a := tagFilterSQL([]TagFilter{ParseTagFilter(s.NotTag)})
+		q += ` AND NOT (` + strings.TrimPrefix(not, " AND ") + `)`
+		args = append(args, a...)
+	}
+	return q, args
+}
+
+// Alert is a row of alerts. Times are Unix milliseconds, 0 when unset.
+type Alert struct {
+	ID             string
+	ProjectID      string
+	RuleID         string
+	RuleName       string
+	Kind           string
+	HostID         string
+	Hostname       string
+	State          string
+	Severity       string
+	Title          string
+	Detail         string
+	Count          int64
+	OpenedAt       int64
+	LastSeenAt     int64
+	AcknowledgedAt int64
+	AcknowledgedBy string
+	FinishedAt     int64
+	ResolvedReason string
+}
+
+// AlertRaise says that a rule found Subject, which is unique within the
+// rule.
+type AlertRaise struct {
+	Rule     *AlertRule
+	HostID   string
+	Hostname string
+	Subject  string
+	Severity string
+	Title    string
+	Detail   string
+	// Count is how often it was found, 1 when 0.
+	Count int64
+	// Once leaves an alert that is already active as it is.
+	Once bool
+}
+
+// AlertResolve says that what a rule found is over.
+type AlertResolve struct {
+	RuleID  string
+	Subject string
+	Reason  string
+}
+
+// AlertChanges is what one evaluation came to.
+type AlertChanges struct {
+	Raise   []AlertRaise
+	Resolve []AlertResolve
+}
+
+func (c *AlertChanges) empty() bool { return len(c.Raise)+len(c.Resolve) == 0 }
+
+// AlertSource is a row of alert_sources without its baseline.
+type AlertSource struct {
+	HostID       string
+	Source       string
+	ProjectID    string
+	Rev          int64
+	EvaluatedRev int64
+}
+
+// AlertsRepo stores alert rules, alerts and what they were evaluated on.
+type AlertsRepo struct{ db *sql.DB }
+
+// Alerts returns the alerts repository.
+func (db *DB) Alerts() *AlertsRepo { return &AlertsRepo{db: db.DB} }
+
+func (r *AlertsRepo) inTx(ctx context.Context, what string, fn func(tx *sql.Tx) error) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("alerts: %s: %w", what, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return fmt.Errorf("alerts: %s: %w", what, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("alerts: %s: commit: %w", what, err)
+	}
+	return nil
+}
+
+// ---------- rules ----------
+
+const alertRuleCols = `id, project_id, kind, builtin IS NOT NULL, name, enabled, active_from, severity, params, scope,
+	cooldown_sec, created_by, created_at, updated_by, updated_at`
+
+// alertRuleLast follows alertRuleCols where LastAlertAt is wanted.
+const alertRuleLast = `, COALESCE((SELECT MAX(a.last_seen_at) FROM alerts a WHERE a.rule_id = alert_rules.id), 0)`
+
+func scanAlertRule(s rowScanner, extra ...any) (*AlertRule, error) {
+	r := &AlertRule{}
+	var scope string
+	if err := s.Scan(append([]any{
+		&r.ID, &r.ProjectID, &r.Kind, &r.Builtin, &r.Name, &r.Enabled, &r.ActiveFrom, &r.Severity, &r.Params, &scope,
+		&r.CooldownSec, &r.CreatedBy, &r.CreatedAt, &r.UpdatedBy, &r.UpdatedAt,
+	}, extra...)...); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal([]byte(scope), &r.Scope); err != nil {
+		return nil, fmt.Errorf("scope of rule %s: %w", r.ID, err)
+	}
+	return r, nil
+}
+
+func scanAlertRuleLast(s rowScanner) (*AlertRule, error) {
+	var last int64
+	r, err := scanAlertRule(s, &last)
+	if err == nil {
+		r.LastAlertAt = last
+	}
+	return r, err
+}
+
+// EnsureBuiltinRules gives the project, or every project when projectID
+// is "", the built-in rules it does not have yet, one per kind of rules.
+func (r *AlertsRepo) EnsureBuiltinRules(ctx context.Context, projectID string, rules []AlertRule, now time.Time) error {
+	rows, err := r.db.QueryContext(ctx, `SELECT p.id FROM projects p WHERE (? = '' OR p.id = ?)
+		AND (SELECT COUNT(*) FROM alert_rules a WHERE a.project_id = p.id AND a.builtin IS NOT NULL) < ?`,
+		projectID, projectID, len(rules))
+	if err != nil {
+		return fmt.Errorf("alert_rules: projects: %w", err)
+	}
+	projects, err := scanStrings(rows)
+	if err != nil {
+		return fmt.Errorf("alert_rules: projects: %w", err)
+	}
+	for _, pid := range projects {
+		values := make([][]any, len(rules))
+		for i, b := range rules {
+			id, err := uuid.NewV7()
+			if err != nil {
+				return err
+			}
+			ms := now.UnixMilli()
+			values[i] = []any{id.String(), pid, b.Kind, b.Kind, b.Name, boolInt(b.Enabled), ms, b.Severity, b.Params, `{}`, b.CooldownSec, ms, ms}
+		}
+		if err := r.inTx(ctx, "built-in rules", func(tx *sql.Tx) error {
+			_, err := insertRows(ctx, tx, "alert_rules",
+				"id, project_id, kind, builtin, name, enabled, active_from, severity, params, scope, cooldown_sec, created_at, updated_at",
+				"ON CONFLICT DO NOTHING", values)
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// scanStrings reads and closes rows of one text column.
+func scanStrings(rows *sql.Rows) ([]string, error) {
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// RulesPage returns one page of the project's rules of these kinds, the
+// oldest first, so the built-in ones lead.
+func (r *AlertsRepo) RulesPage(ctx context.Context, projectID string, kinds []string, page PageOpts) ([]*AlertRule, string, error) {
+	if len(kinds) == 0 {
+		return []*AlertRule{}, "", nil
+	}
+	by := listOrder{name: "created", expr: "created_at", parse: anyKey(keyInt)}
+	in, kindArgs := inList(kinds)
+	q := `SELECT ` + alertRuleCols + alertRuleLast + ` FROM alert_rules WHERE project_id = ? AND kind IN (` + in + `)`
+	args := append([]any{projectID}, kindArgs...)
+	after, afterArgs, err := by.after(page.Cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	if after != "" {
+		q += ` AND ` + after
+		args = append(args, afterArgs...)
+	}
+	rules, next, err := queryPage(ctx, r.db, q+by.sql(), args, page.Size(), scanAlertRuleLast,
+		func(a *AlertRule) []string { return by.cursor(intKey(a.CreatedAt), a.ID) })
+	if err != nil {
+		return nil, "", fmt.Errorf("alert_rules: list: %w", err)
+	}
+	return rules, next, nil
+}
+
+// Rule returns a rule, or ErrNotFound.
+func (r *AlertsRepo) Rule(ctx context.Context, id string) (*AlertRule, error) {
+	rule, err := scanAlertRuleLast(r.db.QueryRowContext(ctx, `SELECT `+alertRuleCols+alertRuleLast+` FROM alert_rules WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("alert_rules: get: %w", err)
+	}
+	return rule, nil
+}
+
+// EnabledRules returns the rules that are on, of every project.
+func (r *AlertsRepo) EnabledRules(ctx context.Context) ([]*AlertRule, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+alertRuleCols+` FROM alert_rules WHERE enabled = 1 ORDER BY created_at, id`)
+	if err != nil {
+		return nil, fmt.Errorf("alert_rules: enabled: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*AlertRule
+	for rows.Next() {
+		rule, err := scanAlertRule(rows)
+		if err != nil {
+			return nil, fmt.Errorf("alert_rules: enabled: %w", err)
+		}
+		out = append(out, rule)
+	}
+	return out, rows.Err()
+}
+
+// SetRuleEnabled turns a rule on, from now on, or off, which resolves
+// its active alerts. It reports whether that changed anything.
+func (r *AlertsRepo) SetRuleEnabled(ctx context.Context, id string, enabled bool, by string, now time.Time) (bool, error) {
+	changed := false
+	err := r.inTx(ctx, "turn rule on or off", func(tx *sql.Tx) error {
+		ms := now.UnixMilli()
+		n, err := execCount(ctx, tx, `UPDATE alert_rules SET enabled = ?, updated_by = ?, updated_at = ?,
+			active_from = CASE WHEN ? = 1 THEN ? ELSE active_from END WHERE id = ? AND enabled <> ?`,
+			boolInt(enabled), by, ms, boolInt(enabled), ms, id, boolInt(enabled))
+		changed = n > 0
+		if err != nil || !changed || enabled {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, resolveAlertsSQL+`rule_id = ? AND active_key IS NOT NULL`, ms, "The rule was turned off.", id)
+		return err
+	})
+	return changed, err
+}
+
+// ---------- alerts ----------
+
+const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, state, severity, title, detail, count,
+	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason`
+
+func scanAlert(s rowScanner) (*Alert, error) {
+	a := &Alert{}
+	return a, s.Scan(&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.State, &a.Severity,
+		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason)
+}
+
+// AlertFilter selects a project's alerts. Kinds are the kinds to list,
+// none lists nothing; what else is empty selects all.
+type AlertFilter struct {
+	ProjectID  string
+	Kinds      []string
+	States     []string
+	Severities []string
+	HostID     string
+	RuleID     string
+	// SeenFrom and SeenBefore bound when an alert was last seen, in
+	// Unix milliseconds.
+	SeenFrom   int64
+	SeenBefore int64
+	PageOpts
+}
+
+func (f AlertFilter) where() (string, []any) {
+	q, args := `project_id = ?`, []any{f.ProjectID}
+	for _, in := range [...]struct {
+		col  string
+		vals []string
+	}{{"kind", f.Kinds}, {"state", f.States}, {"severity", f.Severities}} {
+		if len(in.vals) > 0 {
+			list, a := inList(in.vals)
+			q += ` AND ` + in.col + ` IN (` + list + `)`
+			args = append(args, a...)
+		}
+	}
+	for _, eq := range [...]struct{ col, val string }{{"host_id", f.HostID}, {"rule_id", f.RuleID}} {
+		if eq.val != "" {
+			q += ` AND ` + eq.col + ` = ?`
+			args = append(args, eq.val)
+		}
+	}
+	if f.SeenFrom > 0 {
+		q += ` AND last_seen_at >= ?`
+		args = append(args, f.SeenFrom)
+	}
+	if f.SeenBefore > 0 {
+		q += ` AND last_seen_at < ?`
+		args = append(args, f.SeenBefore)
+	}
+	return q, args
+}
+
+// List returns one page of f's alerts, the last seen first.
+func (r *AlertsRepo) List(ctx context.Context, f AlertFilter) ([]*Alert, string, error) {
+	if len(f.Kinds) == 0 {
+		return []*Alert{}, "", nil
+	}
+	where, args := f.where()
+	after, afterArgs, err := afterKeyID(f.Cursor, "last_seen_at", "id", keyInt)
+	if err != nil {
+		return nil, "", err
+	}
+	if after != "" {
+		where += ` AND ` + after
+		args = append(args, afterArgs...)
+	}
+	alerts, next, err := queryPage(ctx, r.db,
+		`SELECT `+alertCols+` FROM alerts WHERE `+where+` ORDER BY last_seen_at DESC, id DESC`, args, f.Size(), scanAlert,
+		func(a *Alert) []string { return []string{intKey(a.LastSeenAt), a.ID} })
+	if err != nil {
+		return nil, "", fmt.Errorf("alerts: list: %w", err)
+	}
+	return alerts, next, nil
+}
+
+// Get returns an alert, or ErrNotFound.
+func (r *AlertsRepo) Get(ctx context.Context, id string) (*Alert, error) {
+	a, err := scanAlert(r.db.QueryRowContext(ctx, `SELECT `+alertCols+` FROM alerts WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("alerts: get: %w", err)
+	}
+	return a, nil
+}
+
+// OpenBySeverity counts the project's open alerts of these kinds.
+func (r *AlertsRepo) OpenBySeverity(ctx context.Context, projectID string, kinds []string) (map[string]int, error) {
+	out := map[string]int{}
+	if len(kinds) == 0 {
+		return out, nil
+	}
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds, States: []string{AlertOpen}}.where()
+	rows, err := r.db.QueryContext(ctx, `SELECT severity, COUNT(*) FROM alerts WHERE `+where+` GROUP BY severity`, args...) //nolint:gosec // G202: constant fragments, values bound
+	if err != nil {
+		return nil, fmt.Errorf("alerts: count: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var severity string
+		var n int
+		if err := rows.Scan(&severity, &n); err != nil {
+			return nil, err
+		}
+		out[severity] = n
+	}
+	return out, rows.Err()
+}
+
+// Acknowledge marks the open ones of ids as seen by user and returns how
+// many that were. Unless every id is an alert of the project and of one
+// of these kinds nothing changes, and the error is ErrNotFound.
+func (r *AlertsRepo) Acknowledge(ctx context.Context, projectID string, kinds, ids []string, user string, now time.Time) (int64, error) {
+	if len(ids) == 0 || len(kinds) == 0 {
+		return 0, ErrNotFound
+	}
+	in, idArgs := inList(ids)
+	where, args := AlertFilter{ProjectID: projectID, Kinds: kinds}.where()
+	var n int64
+	err := r.inTx(ctx, "acknowledge", func(tx *sql.Tx) error {
+		var found int
+		//nolint:gosec // G202: constant fragments, values bound
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+where+` AND id IN (`+in+`)`,
+			append(args, idArgs...)...).Scan(&found); err != nil {
+			return err
+		}
+		if missing := len(ids) - found; missing > 0 {
+			return fmt.Errorf("%w: %d of %d", ErrNotFound, missing, len(ids))
+		}
+		ms := now.UnixMilli()
+		var err error
+		n, err = execCount(ctx, tx, `UPDATE alerts SET state = '`+AlertAcknowledged+`', acknowledged_at = ?, acknowledged_by = ?,
+			active_key  = CASE WHEN kind IN (`+alertEventKinds+`) THEN NULL ELSE active_key END,
+			finished_at = CASE WHEN kind IN (`+alertEventKinds+`) THEN ? ELSE finished_at END
+			WHERE state = '`+AlertOpen+`' AND id IN (`+in+`)`, append([]any{ms, user, ms}, idArgs...)...)
+		return err
+	})
+	return n, err
+}
+
+// DeleteFinishedOlderThan deletes the alerts that finished before cutoff.
+func (r *AlertsRepo) DeleteFinishedOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	return deleteWhere(ctx, r.db, "alerts", `finished_at < ?`, []any{cutoff.UnixMilli()}, 0)
+}
+
+// ---------- evaluation ----------
+
+// resolveAlertsSQL takes the time and the reason, then what follows it.
+const resolveAlertsSQL = `UPDATE alerts SET state = '` + AlertResolved + `', active_key = NULL, finished_at = ?, resolved_reason = ? WHERE `
+
+// PendingSources returns up to limit sources written since they were
+// evaluated, in key order after the one given (nil: from the start).
+func (r *AlertsRepo) PendingSources(ctx context.Context, after *AlertSource, limit int) ([]AlertSource, error) {
+	if after == nil {
+		after = &AlertSource{}
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT host_id, source, project_id, rev, evaluated_rev FROM alert_sources
+		WHERE rev <> evaluated_rev AND (host_id, source) > (?, ?) ORDER BY host_id, source LIMIT ?`, after.HostID, after.Source, limit)
+	if err != nil {
+		return nil, fmt.Errorf("alert_sources: pending: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []AlertSource
+	for rows.Next() {
+		var s AlertSource
+		if err := rows.Scan(&s.HostID, &s.Source, &s.ProjectID, &s.Rev, &s.EvaluatedRev); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// Baseline returns what was known of s when it was evaluated, "" before
+// the first time. ErrAlertSourceMoved: that is not s.EvaluatedRev.
+func (r *AlertsRepo) Baseline(ctx context.Context, s AlertSource) (string, error) {
+	var baseline string
+	err := r.db.QueryRowContext(ctx, `SELECT baseline FROM alert_sources WHERE host_id = ? AND source = ? AND evaluated_rev = ?`,
+		s.HostID, s.Source, s.EvaluatedRev).Scan(&baseline)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrAlertSourceMoved
+	}
+	if err != nil {
+		return "", fmt.Errorf("alert_sources: baseline: %w", err)
+	}
+	return baseline, nil
+}
+
+// CommitSource stores an evaluation of s: the changes, the new baseline
+// (nil: as before) and that s.Rev was seen, all or nothing. It is
+// ErrAlertSourceMoved when another server was first.
+func (r *AlertsRepo) CommitSource(ctx context.Context, s AlertSource, baseline *string, changes AlertChanges, now time.Time) error {
+	q, args := `UPDATE alert_sources SET evaluated_rev = ?`, []any{s.Rev}
+	if baseline != nil {
+		q += `, baseline = ?`
+		args = append(args, *baseline)
+	}
+	q += ` WHERE host_id = ? AND source = ? AND evaluated_rev = ?`
+	args = append(args, s.HostID, s.Source, s.EvaluatedRev)
+	moved := func(res sql.Result, err error) error {
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil || n > 0 {
+			return err
+		}
+		return ErrAlertSourceMoved
+	}
+	if changes.empty() {
+		return moved(r.db.ExecContext(ctx, q, args...))
+	}
+	return r.inTx(ctx, "evaluate", func(tx *sql.Tx) error {
+		if err := moved(tx.ExecContext(ctx, q, args...)); err != nil {
+			return err
+		}
+		return applyAlerts(ctx, tx, changes, now)
+	})
+}
+
+// Apply stores changes that no source brought.
+func (r *AlertsRepo) Apply(ctx context.Context, changes AlertChanges, now time.Time) error {
+	if changes.empty() {
+		return nil
+	}
+	return r.inTx(ctx, "apply", func(tx *sql.Tx) error { return applyAlerts(ctx, tx, changes, now) })
+}
+
+func applyAlerts(ctx context.Context, tx *sql.Tx, changes AlertChanges, now time.Time) error {
+	if err := resolveAlerts(ctx, tx, changes.Resolve, now); err != nil {
+		return err
+	}
+	byRule := map[string][]AlertRaise{}
+	for _, c := range changes.Raise {
+		byRule[c.Rule.ID] = append(byRule[c.Rule.ID], c)
+	}
+	for id, raised := range byRule {
+		// A rule turned off since it was read raises nothing.
+		var on int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM alert_rules WHERE id = ? AND enabled = 1`, id).Scan(&on); err != nil {
+			return err
+		}
+		if on == 0 {
+			continue
+		}
+		for chunk := range slices.Chunk(raised, historyChunk) {
+			if err := raiseAlerts(ctx, tx, chunk, now); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func resolveAlerts(ctx context.Context, tx *sql.Tx, resolved []AlertResolve, now time.Time) error {
+	type group struct{ rule, reason string }
+	subjects := map[group][]string{}
+	for _, c := range resolved {
+		g := group{c.RuleID, c.Reason}
+		subjects[g] = append(subjects[g], c.Subject)
+	}
+	for g, all := range subjects {
+		for chunk := range slices.Chunk(all, historyChunk) {
+			in, args := inList(chunk)
+			if _, err := tx.ExecContext(ctx, resolveAlertsSQL+`rule_id = ? AND active_key IN (`+in+`)`,
+				append([]any{now.UnixMilli(), g.reason, g.rule}, args...)...); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// raiseAlerts stores what one rule found: on the active alert of the
+// same subject, on one that finished within the cooldown, which opens
+// again, or as a new alert.
+func raiseAlerts(ctx context.Context, tx *sql.Tx, raised []AlertRaise, now time.Time) error {
+	rule, ms := raised[0].Rule, now.UnixMilli()
+	subjects := make([]string, len(raised))
+	for i, c := range raised {
+		subjects[i] = c.Subject
+	}
+	known, err := knownAlerts(ctx, tx, rule.ID, subjects, ms-rule.CooldownSec*1000)
+	if err != nil {
+		return err
+	}
+	var rows [][]any
+	for _, c := range raised {
+		k, title, detail, n := known[c.Subject], plainText(c.Title), plainText(c.Detail), max(c.Count, 1)
+		switch {
+		case k == nil:
+			id, err := uuid.NewV7()
+			if err != nil {
+				return err
+			}
+			rows = append(rows, []any{
+				id.String(), rule.ProjectID, rule.ID, rule.Name, rule.Kind, c.HostID, plainText(c.Hostname), c.Subject, c.Subject,
+				AlertOpen, c.Severity, title, detail, n, ms, ms,
+			})
+			continue
+		case k.active && c.Once:
+			continue
+		}
+		// An acknowledged alert stays so until it finishes or gets worse.
+		state, unack := AlertOpen, `, acknowledged_at = NULL, acknowledged_by = ''`
+		if k.active && k.state == AlertAcknowledged && severityRank(c.Severity) >= severityRank(k.severity) {
+			state, unack = AlertAcknowledged, ``
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE alerts SET active_key = subject, finished_at = NULL, resolved_reason = '', state = ?,
+			severity = ?, title = ?, detail = ?, count = count + ?, last_seen_at = ?`+unack+` WHERE id = ?`,
+			state, c.Severity, title, detail, n, ms, k.id); err != nil {
+			return err
+		}
+	}
+	_, err = insertRows(ctx, tx, "alerts", `id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key,
+		state, severity, title, detail, count, opened_at, last_seen_at`, "ON CONFLICT DO NOTHING", rows)
+	return err
+}
+
+type knownAlert struct {
+	id, state, severity string
+	active              bool
+}
+
+// knownAlerts finds the alert to continue per subject: the active one,
+// else the last that finished at finishedFrom or later.
+func knownAlerts(ctx context.Context, tx *sql.Tx, ruleID string, subjects []string, finishedFrom int64) (map[string]*knownAlert, error) {
+	in, args := inList(subjects)
+	//nolint:gosec // G202: placeholders only
+	rows, err := tx.QueryContext(ctx, `SELECT subject, id, state, severity, finished_at IS NULL FROM alerts
+		WHERE rule_id = ? AND subject IN (`+in+`) AND (finished_at IS NULL OR finished_at >= ?)
+		ORDER BY COALESCE(finished_at, 0) DESC`, append(append([]any{ruleID}, args...), finishedFrom)...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]*knownAlert{}
+	for rows.Next() {
+		var subject string
+		k := &knownAlert{}
+		if err := rows.Scan(&subject, &k.id, &k.state, &k.severity, &k.active); err != nil {
+			return nil, err
+		}
+		if out[subject] == nil || k.active {
+			out[subject] = k
+		}
+	}
+	return out, rows.Err()
+}
+
+// OfflineHost is a host that has gone quiet.
+type OfflineHost struct {
+	ID         string
+	Name       string
+	LastSeenAt time.Time
+}
+
+// OfflineHosts returns up to limit approved hosts in rule's scope that
+// were last seen in [from, before) and have no active alert of the rule,
+// in the order of their ids after the one given.
+func (r *AlertsRepo) OfflineHosts(ctx context.Context, rule *AlertRule, from, before time.Time, after string, limit int) ([]OfflineHost, error) {
+	scope, scopeArgs := rule.Scope.sql()
+	args := append([]any{rule.ProjectID, after, from.UTC(), before.UTC(), rule.ID}, scopeArgs...)
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := r.db.QueryContext(ctx, `SELECT id, `+hostNameExpr+`, last_seen_at FROM hosts
+		WHERE project_id = ? AND id > ? AND archived_at IS NULL AND approval_status = 'approved' AND last_seen_at >= ? AND last_seen_at < ?
+		AND NOT EXISTS (SELECT 1 FROM alerts a WHERE a.rule_id = ? AND a.active_key = hosts.id)`+scope+` ORDER BY id LIMIT ?`,
+		append(args, limit)...)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: offline hosts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []OfflineHost
+	for rows.Next() {
+		var h OfflineHost
+		if err := rows.Scan(&h.ID, &h.Name, &h.LastSeenAt); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// ReturnedHosts returns the hosts with an active alert of the offline
+// rule that were seen at seenFrom or later.
+func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom time.Time) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT h.id FROM alerts a JOIN hosts h ON h.id = a.host_id
+		WHERE a.kind = '`+AlertHostOffline+`' AND a.active_key IS NOT NULL AND a.rule_id = ? AND h.last_seen_at >= ?`,
+		ruleID, seenFrom.UTC())
+	if err != nil {
+		return nil, fmt.Errorf("alerts: returned hosts: %w", err)
+	}
+	return scanStrings(rows)
+}
+
+// ResolveGone resolves the active alerts of hosts that were archived or
+// deleted.
+func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) error {
+	const gone = `active_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM hosts h WHERE h.id = alerts.host_id AND h.archived_at IS NULL)`
+	var n int
+	// Looking first spares the write lock.
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+gone).Scan(&n); err != nil {
+		return fmt.Errorf("alerts: hosts that are gone: %w", err)
+	}
+	if n == 0 {
+		return nil
+	}
+	if _, err := r.db.ExecContext(ctx, resolveAlertsSQL+gone, now.UnixMilli(), "The host was archived."); err != nil {
+		return fmt.Errorf("alerts: hosts that are gone: %w", err)
+	}
+	return nil
+}

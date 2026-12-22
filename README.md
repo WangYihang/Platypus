@@ -297,6 +297,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
+* [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts
 * [Agent link security](./docs/agent-link.md): the agent protocol, certificates and their renewal, host approval
 * Plugins: [installing](./docs/plugins/USERS.md), [writing](./docs/plugins/AUTHORS.md), [paginated collectors](./docs/plugins/COLLECTORS.md)
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)

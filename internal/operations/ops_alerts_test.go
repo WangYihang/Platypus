@@ -1,0 +1,222 @@
+package operations
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
+)
+
+// alertFixture has an open alert of every kind on host web of project A.
+func alertFixture(t *testing.T) (*fixture, map[string]string) {
+	t.Helper()
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	ctx := context.Background()
+	if err := f.db.Alerts().EnsureBuiltinRules(ctx, "", alerts.BuiltinRules(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.ExecContext(ctx, `UPDATE alert_rules SET enabled = 1`); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := f.db.Alerts().EnabledRules(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var changes storage.AlertChanges
+	for _, r := range rules {
+		if r.ProjectID == "A" {
+			changes.Raise = append(changes.Raise, storage.AlertRaise{
+				Rule: r, HostID: f.hostA.ID, Hostname: "web", Subject: f.hostA.ID, Severity: r.Severity, Title: r.Kind,
+			})
+		}
+	}
+	if err := f.db.Alerts().Apply(ctx, changes, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]string{}
+	page, err := f.svc.ListAlerts.Do(ctx, f.callers["admin"], &ListAlertsRequest{Project: "A"})
+	if err != nil || len(page.Alerts) != len(alerts.Kinds) {
+		t.Fatalf("admin lists %v, %v", page, err)
+	}
+	for _, a := range page.Alerts {
+		ids[a.Kind] = a.ID
+	}
+	return f, ids
+}
+
+// A caller sees the alerts and rules of the kinds whose source it may
+// read, and may only acknowledge those.
+func TestAlertPermissions(t *testing.T) {
+	f, ids := alertFixture(t)
+	ctx := context.Background()
+	viewer := []string{storage.AlertFindingNew, storage.AlertHostOffline, storage.AlertSSHKeyAdded}
+	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures}, viewer...)
+	slices.Sort(all)
+	for name, want := range map[string][]string{"viewer": viewer, "operator": all, "admin": all, "global-admin": all} {
+		c := f.callers[name]
+		page, err := f.svc.ListAlerts.Do(ctx, c, &ListAlertsRequest{Project: "A"})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var got []string
+		for _, a := range page.Alerts {
+			got = append(got, a.Kind)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s lists %v, want %v", name, got, want)
+		}
+		rules, err := f.svc.ListAlertRules.Do(ctx, c, &ListAlertRulesRequest{Project: "A"})
+		if err != nil || len(rules.Rules) != len(want) {
+			t.Errorf("%s lists %d rules, %v; want %d", name, len(rules.Rules), err, len(want))
+		}
+		sum, err := f.svc.AlertsSummary.Do(ctx, c, &ProjectRequest{Project: "A"})
+		if err != nil || sum.Open != len(want) {
+			t.Errorf("%s counts %+v, %v; want %d", name, sum, err, len(want))
+		}
+		_, err = f.svc.GetAlert.Do(ctx, c, &AlertRequest{Project: "A", ID: ids[storage.AlertLoginAfterFailures]})
+		if visible := err == nil; visible != (name != "viewer") || (!visible && KindOf(err) != KindNotFound) {
+			t.Errorf("%s reads a login alert: %v", name, err)
+		}
+		if _, err := f.svc.GetAlert.Do(ctx, c, &AlertRequest{Project: "B", ID: ids[storage.AlertFindingNew]}); err == nil {
+			t.Errorf("%s reads an alert through another project", name)
+		}
+	}
+	if _, err := f.svc.ListAlerts.Do(ctx, f.callers["non-member"], &ListAlertsRequest{Project: "A"}); KindOf(err) != KindForbidden {
+		t.Errorf("non-member lists: %v", err)
+	}
+	ack := &AcknowledgeAlertsRequest{Project: "A", IDs: []string{ids[storage.AlertFindingNew]}}
+	if _, err := f.svc.AcknowledgeAlerts.Do(ctx, f.callers["viewer"], ack); KindOf(err) != KindForbidden {
+		t.Errorf("viewer acknowledges: %v", err)
+	}
+	on := false
+	rules, _ := f.svc.ListAlertRules.Do(ctx, f.callers["admin"], &ListAlertRulesRequest{Project: "A"})
+	update := &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, Enabled: &on}
+	if _, err := f.svc.UpdateAlertRule.Do(ctx, f.callers["operator"], update); KindOf(err) != KindForbidden {
+		t.Errorf("operator changes a rule: %v", err)
+	}
+}
+
+func TestAcknowledgeAlerts(t *testing.T) {
+	f, ids := alertFixture(t)
+	ctx, op := context.Background(), f.callers["operator"]
+	do := func(list ...string) (int64, error) {
+		r, err := f.svc.AcknowledgeAlerts.Do(ctx, op, &AcknowledgeAlertsRequest{Project: "A", IDs: list})
+		if err != nil {
+			return 0, err
+		}
+		return r.Acknowledged, nil
+	}
+	if _, err := do(ids[storage.AlertFindingNew], "no-such"); KindOf(err) != KindNotFound {
+		t.Fatalf("unknown id: %v", err)
+	}
+	if _, err := do(); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("no ids: %v", err)
+	}
+	many := make([]string, MaxAcknowledge+1)
+	for i := range many {
+		many[i] = fmt.Sprint(i)
+	}
+	if _, err := do(many...); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("too many ids: %v", err)
+	}
+	pair := []string{ids[storage.AlertFindingNew], ids[storage.AlertSSHKeyAdded], ids[storage.AlertFindingNew]}
+	if n, err := do(pair...); err != nil || n != 2 {
+		t.Fatalf("acknowledged %d, %v; want 2", n, err)
+	}
+	if n, err := do(pair...); err != nil || n != 0 {
+		t.Fatalf("again: %d, %v; want 0", n, err)
+	}
+	a, err := f.svc.GetAlert.Do(ctx, op, &AlertRequest{Project: "A", ID: pair[0]})
+	if err != nil || a.State != storage.AlertAcknowledged || a.AcknowledgedByName != "a-operator" || a.AcknowledgedAtMs == 0 {
+		t.Fatalf("acknowledged alert: %+v, %v", a, err)
+	}
+	page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", State: "open", Severity: "critical,medium"})
+	if err != nil || len(page.Alerts) != 3 {
+		t.Fatalf("filtered: %d alerts, %v; want 3", len(page.Alerts), err)
+	}
+	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {ListPage: ListPage{Cursor: "x"}}} {
+		bad.Project = "A"
+		if _, err := f.svc.ListAlerts.Do(ctx, op, &bad); KindOf(err) != KindInvalidArgument {
+			t.Errorf("%+v: %v, want an invalid argument", bad, err)
+		}
+	}
+}
+
+func TestAlertsPages(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, op := context.Background(), f.callers["operator"]
+	seen := map[string]bool{}
+	cursor := ""
+	for range 3 {
+		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range page.Alerts {
+			seen[a.ID] = true
+		}
+		cursor = page.NextCursor
+	}
+	if len(seen) != len(alerts.Kinds) || cursor != "" {
+		t.Fatalf("three pages of 2 have %d alerts, cursor %q", len(seen), cursor)
+	}
+	var kinds []string
+	for more := true; more; more = cursor != "" {
+		page, err := f.svc.ListAlertRules.Do(ctx, op, &ListAlertRulesRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range page.Rules {
+			kinds = append(kinds, r.Kind)
+		}
+		cursor = page.NextCursor
+	}
+	if want := alertKindNames(); !slices.Equal(kinds, want) {
+		t.Fatalf("rules = %v, want the built-in ones in order %v", kinds, want)
+	}
+}
+
+func TestUpdateAlertRule(t *testing.T) {
+	f, ids := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	rules, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rules.Rules[0]
+	if !r.Builtin || r.LastAlertAtMs == 0 {
+		t.Fatalf("rule = %+v", r)
+	}
+	set := func(on bool) *AlertRuleView {
+		t.Helper()
+		v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: r.ID, Enabled: &on})
+		if err != nil || v.Enabled != on {
+			t.Fatalf("set %v: %+v, %v", on, v, err)
+		}
+		return v
+	}
+	off := set(false)
+	if off.UpdatedByName != "a-admin" || off.ActiveFromMs != r.ActiveFromMs {
+		t.Fatalf("turned off: %+v", off)
+	}
+	a, err := f.svc.GetAlert.Do(ctx, admin, &AlertRequest{Project: "A", ID: ids[r.Kind]})
+	if err != nil || a.State != storage.AlertResolved || a.ResolvedAtMs == 0 || a.ResolvedReason == "" {
+		t.Fatalf("alert of a rule that is off: %+v, %v", a, err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	if on := set(true); on.ActiveFromMs <= r.ActiveFromMs {
+		t.Fatalf("turned on, active from %d, before %d", on.ActiveFromMs, r.ActiveFromMs)
+	}
+	if _, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: r.ID}); KindOf(err) != KindInvalidArgument {
+		t.Fatalf("empty change: %v", err)
+	}
+	if _, err := f.svc.UpdateAlertRule.Do(ctx, f.callers["global-admin"], &UpdateAlertRuleRequest{Project: "B", ID: r.ID}); err == nil {
+		t.Fatal("changed through another project")
+	}
+}

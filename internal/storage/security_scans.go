@@ -655,6 +655,10 @@ func severityRank(severity string) int {
 	return 5
 }
 
+// CompareSeverity is positive when a is more severe than b, negative when
+// it is less so. "" is the least.
+func CompareSeverity(a, b string) int { return severityRank(b) - severityRank(a) }
+
 // --- internals ----------------------------------------------------
 
 const scanSelectColumns = `SELECT
