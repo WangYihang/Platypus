@@ -71,6 +71,13 @@ export const HOST_VIEWS = [
     { key: "disks", title: "Disks", group: "System", plugins: onEachOS("disk"), live: true },
     { key: "mounts", title: "Mounts", group: "System", plugins: onEachOS("mounts"), live: true },
     {
+        key: "containers",
+        title: "Containers",
+        group: "System",
+        plugins: { linux: sys("containers-linux") },
+        explainsMissing: true,
+    },
+    {
         key: "environment",
         title: "Environment",
         group: "System",

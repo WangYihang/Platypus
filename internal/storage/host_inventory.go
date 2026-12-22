@@ -57,6 +57,10 @@ type InventoryUsage struct {
 	AuthEventBytes      int64 // user name and detail text bytes
 	AutostartEntries    int64
 	AutostartEntryBytes int64 // command and detail text bytes
+	Containers          int64
+	ContainerBytes      int64 // command and detail text bytes
+	ContainerImages     int64
+	ContainerImageBytes int64 // tag and detail text bytes
 }
 
 // InventoryUsage sums the inventory tables. It scans them, so callers
@@ -95,6 +99,14 @@ func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
 		Scan(&u.AutostartEntries, &u.AutostartEntryBytes)
 	if err != nil {
 		return nil, fmt.Errorf("inventory usage: autostart: %w", err)
+	}
+	err = db.QueryRowContext(ctx, `
+		SELECT c.n, c.b, i.n, i.b FROM
+		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(command) + LENGTH(details)), 0) AS b FROM host_container_items) c,
+		       (SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(tags) + LENGTH(details)), 0) AS b FROM host_container_images) i`).
+		Scan(&u.Containers, &u.ContainerBytes, &u.ContainerImages, &u.ContainerImageBytes)
+	if err != nil {
+		return nil, fmt.Errorf("inventory usage: containers: %w", err)
 	}
 	return &u, nil
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/autostart"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -18,9 +19,10 @@ const autostartSecret = "hunter2-autostart"
 // secret, the first one flagged.
 func seedAutostart(t *testing.T, f *fixture, h *storage.Host, n int) {
 	t.Helper()
-	audit := &autostart.Audit{EntriesTotal: n, Kinds: map[string]int{"cron": n}, Users: []string{"root"}, Counts: map[string]int64{}, Incomplete: true, IncompleteReasons: []string{"why"}}
+	audit := &autostart.Audit{EntriesTotal: n, Kinds: map[string]int{"cron": n}, Users: []string{"root"}, Counts: map[string]int64{}}
+	audit.Missing("why")
 	for i := range 150 {
-		audit.Warnings = append(audit.Warnings, autostart.Warning{Code: "x", Message: fmt.Sprint(i)})
+		audit.Warnings = append(audit.Warnings, hostaudit.Warning{Code: "x", Message: fmt.Sprint(i)})
 	}
 	var entries []*storage.AutostartEntry
 	for i := range n {

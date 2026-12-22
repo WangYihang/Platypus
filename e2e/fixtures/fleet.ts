@@ -18,7 +18,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -406,6 +406,80 @@ function authSummary(hidden: boolean) {
     };
 }
 
+function containers() {
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: true,
+        incomplete_reasons: ["the containers and images of podman: the agent does not run as root, so only its own user's are listed"],
+        runtimes: [
+            { runtime: "docker", status: "ok", version: "29.1.0", open_api: ["http://0.0.0.0:2375"] },
+            { runtime: "podman", status: "ok", version: "5.6.2", message: "the agent does not run as root, so only its own user's are listed" },
+            { runtime: "cri", status: "missing", message: "no crictl command in /usr/bin/crictl or /usr/local/bin/crictl" },
+        ],
+        containers_total: 4,
+        images_total: 3,
+        states: { running: 3, exited: 1 },
+        warnings: [{ code: "not_collected", path: "docker 4f1c", message: "not inspected: the answer is over 8 MiB" }],
+        policy_mode: "full",
+        findings: [
+            {
+                check_id: "containers.docker_api_without_tls",
+                severity: "critical",
+                confidence: "high",
+                title: "The Docker API can be reached over the network without client certificates",
+                description: "Whoever reaches it becomes root on the host.",
+                evidence: "docker listens on http://0.0.0.0:2375",
+                remediation: "Remove the tcp:// address, or set tlsverify.",
+            },
+            {
+                check_id: "containers.runtime_socket",
+                severity: "high",
+                confidence: "high",
+                title: "A container can control the container runtime",
+                description: "Whoever may write to the socket can become root on the host.",
+                evidence: "docker traefik: mounts /var/run/docker.sock of the host, read-only",
+                remediation: "Remove the mount, or put a proxy in between.",
+            },
+        ],
+    };
+}
+
+function containerList(params: URLSearchParams, hidden: boolean) {
+    const iso = (ago: number) => new Date((now() - ago) * 1000).toISOString();
+    const usual = { runtime: "docker", state: "running", created: iso(9 * DAY), started: iso(3 * DAY), finished: "", user: "", restart: "unless-stopped", ports: null, mounts: null, networks: ["shop_default"], labels: null, privileged: false, host_namespaces: null, cap_add: null, cap_drop: null, read_only_rootfs: false, security: null, devices: null, flags: [] as { flag: string; severity: string }[] };
+    const id = (c: string) => c.repeat(64);
+    const all = [
+        { ...usual, seq: 0, id: id("a"), name: "api", image: "registry.example.com/shop/api:2.14.0", image_id: id("1"), command: hidden ? MASK : "node server.js --port 8080", user: "node", ports: [{ host_ip: "127.0.0.1", host_port: 8080, container_port: 8080, protocol: "tcp" }], mounts: [{ kind: "volume", source: "shop_uploads", destination: "/data", writable: true }], labels: [{ name: "com.docker.compose.project", value: "shop" }, { name: "org.example.deploy" }] },
+        { ...usual, seq: 1, id: id("b"), name: "traefik", image: "traefik:v3.5", image_id: id("2"), command: hidden ? MASK : "traefik --providers.docker", ports: [80, 443].map((p) => ({ host_ip: "0.0.0.0", host_port: p, container_port: p, protocol: "tcp" })), mounts: [{ kind: "bind", source: "/var/run/docker.sock", destination: "/var/run/docker.sock", writable: false }], flags: [{ flag: "runtime_socket", severity: "high" }] },
+        { ...usual, seq: 2, id: id("c"), name: "vpn", image: "example/wireguard:1", image_id: id("4"), command: hidden ? MASK : "wg-quick up wg0", host_namespaces: ["network"], cap_add: ["NET_ADMIN"], devices: ["/dev/net/tun"], networks: ["host"], flags: [{ flag: "host_network", severity: "medium" }, { flag: "net_admin", severity: "low" }, { flag: "host_device", severity: "low" }] },
+        { ...usual, seq: 3, id: id("d"), name: "migrate", image: "registry.example.com/shop/api:2.14.0", image_id: id("1"), state: "exited", command: hidden ? MASK : "node migrate.js", restart: "no", finished: iso(3 * DAY - 40) },
+    ];
+    const [runtime, state, flag, q] = ["runtime", "state", "flag", "q"].map((k) => params.get(k));
+    const list = all.filter(
+        (c) =>
+            (!runtime || c.runtime === runtime) &&
+            (!state || c.state === state) &&
+            (!flag || c.flags.some((f) => f.flag === flag)) &&
+            (!params.get("flagged") || c.flags.length > 0) &&
+            (!q || `${c.name} ${c.image}`.includes(q)),
+    );
+    return { host_id: "host-web", redaction: hidden ? "all" : "none", masked_values: 0, commands_searched: !hidden, total: list.length, containers: list };
+}
+
+function containerImages(params: URLSearchParams) {
+    const image = { runtime: "docker", digests: null, created: new Date((now() - 20 * DAY) * 1000).toISOString() };
+    const all = [
+        { ...image, seq: 0, id: "1".repeat(64), tags: ["registry.example.com/shop/api:2.14.0", "registry.example.com/shop/api:latest"], size: 412_000_000, containers: 2 },
+        { ...image, seq: 1, id: "2".repeat(64), tags: ["traefik:v3.5"], size: 224_000_000, containers: 1 },
+        { ...image, seq: 2, id: "3".repeat(64), tags: null, size: 398_000_000, containers: 0 },
+    ];
+    const [use, q] = ["use", "q"].map((k) => params.get(k));
+    const images = all.filter((i) => (!use || (use === "used") === i.containers > 0) && (!q || (i.tags ?? []).some((t) => t.includes(q))));
+    return { host_id: "host-web", total: images.length, images };
+}
+
 function autostart() {
     return {
         host_id: "host-web",
@@ -542,6 +616,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("ssh_audit", sys("ssh-audit-linux")[0], noCollectors),
                 kind("auth_events", sys("logins-linux")[0], noCollectors),
                 kind("autostart", sys("autostart-linux")[0], noCollectors),
+                kind("containers", sys("containers-linux")[0], noCollectors),
             ],
         };
     };
@@ -621,6 +696,14 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, nothing ? { ...autostart(), collected: false, incomplete: false, entries_total: 0 } : autostart());
             case "/autostart/entries":
                 return reply(route, autostartEntries(url.searchParams, hidden));
+            case "/containers":
+                return reply(route, nothing ? { ...containers(), collected: false, incomplete: false } : containers());
+            case "/containers/list":
+                return reply(route, containerList(url.searchParams, hidden));
+            case "/containers/images":
+                return reply(route, containerImages(url.searchParams));
+            case "/containers/refresh":
+                return reply(route, { containers: 4, images: 3, findings: { critical: 1, high: 1, medium: 1, low: 0, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
             default:
@@ -638,7 +721,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (scope === "agents") {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
-                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart/.test(p)) : INSTALLED;
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers/.test(p)) : INSTALLED;
                 return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();

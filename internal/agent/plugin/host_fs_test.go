@@ -357,6 +357,39 @@ func TestCheckFSReadPath_HistoryCollectorScope(t *testing.T) {
 	}
 }
 
+// TestCheckFSReadPath_ContainersScope pins what the containers collector's
+// manifest (#446) lets it read: whether Docker runs, and where crictl leads.
+func TestCheckFSReadPath_ContainersScope(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+		"sys-containers-linux", "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pctx := &pluginCtx{manifest: m}
+	for want, paths := range map[bool][]string{
+		true: {
+			"/run/docker.pid", "/var/snap/docker/2963/run/docker.pid", "/proc/1/comm",
+			"/etc/crictl.yaml", "/run/cri-dockerd.sock",
+		},
+		false: {
+			"/", "/run", "/run/docker", "/run/docker.sock", "/proc", "/proc/1", "/proc/1/environ", "/proc/1/cmdline",
+			"/proc/1/task/1/comm", "/var/snap/docker", "/var/snap/docker/2963/config/daemon.json",
+			"/var/snap/docker/2963/x/run/docker.pid", "/var/snap/lxd/1/run/docker.pid",
+			"/etc", "/etc/crictl.yaml.bak", "/etc/docker/daemon.json", "/root/.docker/config.json",
+		},
+	} {
+		for _, path := range paths {
+			if got := pctx.fsReadAllowed(path); got != want {
+				t.Errorf("fsReadAllowed(%q) = %v; want %v", path, got, want)
+			}
+		}
+	}
+}
+
 // TestCheckFSReadPath_AutostartScope pins what the autostart collector's
 // manifest (#443) lets it read: the files that start something and those
 // of sudo, but nothing else in a home, and no command.

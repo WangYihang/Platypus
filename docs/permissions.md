@@ -34,14 +34,14 @@ history ([host inventory](host-inventory.md#permissions)).
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit and autostart with commands masked, SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked, SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
-| `inventory:secrets` | See environment values, commands in the SSH audit and in autostart entries, and names in failed logins that may be passwords | | ✓ | ✓ |
+| `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
@@ -62,6 +62,13 @@ history ([host inventory](host-inventory.md#permissions)).
 | `admin:users` | Manage users (server permission) | | | ✓ |
 | `admin:roles` | Manage roles (server permission) | | | ✓ |
 | `admin:settings` | Server-wide settings (server permission) | | | ✓ |
+
+`inventory:refresh` makes the containers collector run `docker`, `podman`
+and `crictl` on the host, with fixed arguments that only read. It does not start a
+stopped Docker. The caller
+cannot choose any of them. What that plugin's capability is worth when the
+agent runs as root or is in the `docker` group is in
+[Host inventory](host-inventory.md#what-the-collector-may-run).
 
 `enrollment:issue` and `enrollment:revoke` are still seeded (operator
 and admin hold them) but no operation checks them; enrollment needs
