@@ -302,6 +302,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server) A start no longer deletes `cert.pem` and `key.pem` that you put in
+  the data directory. Before, they were removed and replaced by the server's
+  own certificate unless they also named `localhost`, `127.0.0.1` and `::1`,
+  which no public CA does. **If you installed your own certificate, check that
+  the server still uses it (`ingress_tls_cert_fingerprint` in the log); if
+  not, put both files back from your copy, or have the certificate issued
+  again.** Renewed files are now used within a minute, without a restart
+  (#558).
+
+- (server) The server renews its own TLS certificate, which lasts 30 days, 10
+  days before its end. Before, it expired, and agents could not reconnect.
+  Browsers ask to accept the new one; agents notice nothing (#558).
+
+- (agent) The output of commands on Windows hosts whose code page is not
+  UTF-8 is readable (#492).
+
+- (recordings) Terminal recordings keep characters that arrive in two parts
+  (#492).
+
 - (hosts) A host is offline as soon as its agent's last link closes, not
   up to a minute later, and everything says so at once: the host's page,
   whose badge read *Online* beside a banner saying *Offline*, the host
@@ -517,6 +536,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the profile connected.
 
 ### Changes
+
+- (docs) [Hardening a server](docs/hardening.md): what the defaults do and
+  what to do before the server faces an untrusted network (#558).
 
 - (build) `task vulns` looks for known vulnerabilities in the Go, npm and
   Rust dependencies (osv-scanner and govulncheck); a workflow runs it
