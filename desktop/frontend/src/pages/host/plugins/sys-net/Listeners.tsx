@@ -45,8 +45,6 @@ export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
             <MetaStrip
                 dataUpdatedAt={query.dataUpdatedAt}
-                isFetching={query.isFetching}
-                onRefresh={() => void query.refetch()}
                 intervalMs={effectiveMs}
                 onIntervalChange={chooseInterval}
             />

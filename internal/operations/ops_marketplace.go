@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -76,7 +77,7 @@ func (s *Service) registerMarketplace() {
 
 func (s *Service) marketplace() (MarketplaceIndex, error) {
 	if s.market == nil {
-		return nil, Errorf(KindUnsupported, "marketplace catalog not configured on this server")
+		return nil, Errorf(apierror.CodeNotConfigured, "marketplace catalog not configured on this server")
 	}
 	return s.market, nil
 }
@@ -101,7 +102,7 @@ func (s *Service) marketplaceVersions(ctx context.Context, _ *Call, req *Marketp
 
 func marketRows(rows []corepkg.PluginRow, err error) (*MarketplaceRows, error) {
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
 	}
 	if rows == nil {
 		rows = []corepkg.PluginRow{}
@@ -116,7 +117,7 @@ func (s *Service) marketplaceStatus(ctx context.Context, _ *Call, _ *Marketplace
 	}
 	rs, ok, err := m.LastRefresh(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
 	}
 	return &MarketplaceStatus{Configured: m.Configured(), Status: rs, Synced: ok}, nil
 }
@@ -128,7 +129,7 @@ func (s *Service) refreshMarketplace(ctx context.Context, c *Call, _ *RefreshMar
 	}
 	n, err := m.Refresh(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindUpstream, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeUpstream, Msg: err.Error(), Err: err}
 	}
 	c.setMeta("plugin_count", n)
 	return &MarketplaceRefreshed{Count: n}, nil

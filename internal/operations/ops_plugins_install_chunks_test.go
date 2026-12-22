@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat/wasmtest"
@@ -175,7 +176,7 @@ func TestInstallCutShort(t *testing.T) {
 	p, b := signedBuild(t, bigWasm)
 	p.trust(t, f.db)
 
-	if _, err := installBuild(f, b, "inline"); KindOf(err) != KindUpstream || !strings.Contains(err.Error(), "was not installed") {
+	if _, err := installBuild(f, b, "inline"); KindOf(err) != apierror.CodeUpstream || !strings.Contains(err.Error(), "was not installed") {
 		t.Errorf("single install cut short: %v, want an upstream error", err)
 	}
 	res, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
@@ -311,7 +312,7 @@ func TestInstallTooLarge(t *testing.T) {
 	b.Wasm = make([]byte, plugin.MaxWasmBytes+1)
 	refused := func(name string, err error) {
 		t.Helper()
-		if KindOf(err) != KindInvalidArgument || !strings.Contains(err.Error(), "wasm") || !strings.Contains(err.Error(), "64 MiB") {
+		if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "wasm") || !strings.Contains(err.Error(), "64 MiB") {
 			t.Errorf("%s: %v, want invalid argument naming the limit", name, err)
 		}
 	}

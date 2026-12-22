@@ -25,6 +25,7 @@ export default function FilesTab({ projectID, agentID, active }: PluginUIProps) 
             projectID={projectID}
             sessionHash={agentID}
             host={host}
+            active={active}
             canWrite={access.can("files:write")}
             canDelete={access.can("files:delete")}
             onOpenTerminal={

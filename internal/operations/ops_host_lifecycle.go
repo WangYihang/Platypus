@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/resumable"
@@ -85,7 +86,7 @@ func (s *Service) registerHostLifecycle() {
 func (s *Service) listPendingHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*HostRows, error) {
 	hosts, err := s.db.Hosts().ListPendingByProject(ctx, req.Project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list pending approvals", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list pending approvals", Err: err}
 	}
 	return &HostRows{Hosts: hosts}, nil
 }
@@ -93,7 +94,7 @@ func (s *Service) listPendingHosts(ctx context.Context, _ *Call, req *ProjectReq
 func (s *Service) countPendingHosts(ctx context.Context, _ *Call, req *ProjectRequest) (*Count, error) {
 	n, err := s.db.Hosts().CountPendingByProject(ctx, req.Project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count pending approvals", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count pending approvals", Err: err}
 	}
 	return &Count{N: n}, nil
 }
@@ -118,11 +119,11 @@ func (s *Service) decide(ctx context.Context, c *Call, req *HostDecisionRequest,
 	c.setMeta("reason", req.Reason)
 	err := apply(ctx, c.Host.ID, c.Caller.UserID, req.Reason, time.Now().UTC())
 	if errors.Is(err, storage.ErrNotFound) {
-		return Errorf(KindNotFound, "host not found")
+		return Errorf(apierror.CodeNotFound, "host not found")
 	}
 	if err != nil {
 		log.Warn("hosts: %s %s: %v", verb, c.Host.ID, err)
-		return &Error{Kind: KindInternal, Msg: verb + " host", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: verb + " host", Err: err}
 	}
 	return nil
 }
@@ -180,7 +181,7 @@ func (s *Service) restoreHost(ctx context.Context, c *Call, _ *HostDecisionReque
 	}
 	if err != nil {
 		log.Warn("hosts: restore %s: %v", c.Host.ID, err)
-		return nil, &Error{Kind: KindInternal, Msg: "restore host", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "restore host", Err: err}
 	}
 	return &Done{}, nil
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { CircleAlert, Store } from "lucide-react";
+import { CircleAlert, CloudDownload, Store } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,6 @@ import { MARKETPLACE_SEARCH_PLACEHOLDER, TagChips, useTagFilter } from "./host/p
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PageShell from "@/components/PageShell";
-import RefreshButton from "@/components/RefreshButton";
 
 // /marketplace — global page (not project-scoped) listing plugins
 // from the server's cached marketplace catalog. The cache is a
@@ -63,7 +62,14 @@ export default function MarketplacePage() {
         <PageShell
             title="Marketplace"
             subtitle={status.data?.configured && "Community plugins from the plugin index. Install them from a host's Plugins view."}
-            actions={status.data?.configured && <RefreshButton onClick={() => refresh.mutate()} loading={refresh.isPending} />}
+            actions={
+                status.data?.configured && (
+                    <Button size="sm" variant="outline" onClick={() => refresh.mutate()} loading={refresh.isPending}>
+                        <CloudDownload />
+                        Sync index
+                    </Button>
+                )
+            }
         >
             {listed && status.data && <RefreshStatusLine status={status.data.status} />}
 
@@ -127,7 +133,7 @@ function NoPlugins({ configured, status }: MarketplaceStatus) {
             <StateView
                 state="empty"
                 title="Not synced yet"
-                description="The server has not fetched the plugin index yet. Press Refresh to fetch it now."
+                description="The server has not fetched the plugin index yet. Press Sync index to fetch it now."
             />
         );
     }

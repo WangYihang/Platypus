@@ -21,8 +21,8 @@ import (
 )
 
 // hostOnlineWindow is how recently a host must have been seen to count
-// as online. Matches the frontend's ONLINE_WINDOW_MS and the agent
-// link's 20s heartbeat with room for a missed tick.
+// as online. It leaves the agent link's 20s heartbeat room for a missed
+// tick.
 const hostOnlineWindow = operations.HostOnlineWindow
 
 // hostListBootNonce makes ETags from an earlier server process (or a
@@ -33,6 +33,11 @@ var hostListBootNonce = func() string {
 	return hex.EncodeToString(b)
 }()
 
+// seenOnline is operations.HostOnline for an approved host.
+func seenOnline(s storage.HostSeen, now time.Time) bool {
+	return !s.Unlinked && operations.SeenRecently(s.LastSeenAt, now)
+}
+
 // hostListETag fingerprints everything GET /projects/:pid/hosts shows:
 // the project's host-list revision (any host row change and any latest
 // scan change), which location database is loaded, which of its hosts are
@@ -42,7 +47,7 @@ var hostListBootNonce = func() string {
 func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	online := make([]string, 0, len(seen))
 	for _, s := range seen {
-		if operations.SeenRecently(s.LastSeenAt, now) {
+		if seenOnline(s, now) {
 			online = append(online, s.ID+":"+strconv.FormatBool(s.HasLatency))
 		}
 	}
@@ -63,7 +68,7 @@ const hostLatencyMaxAge = 2 * time.Minute
 // leave it out.
 func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
 	for _, s := range seen {
-		if s.HasLatency && operations.SeenRecently(s.LastSeenAt, now) {
+		if s.HasLatency && seenOnline(s, now) {
 			return now.UnixNano() / int64(hostLatencyMaxAge)
 		}
 	}
@@ -80,7 +85,7 @@ func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return true
 	}
 	now := time.Now()
@@ -135,9 +140,11 @@ type HostListNotifier struct {
 	// notifications (handy in tests that only exercise ETag changes).
 	publishOnline func(projectID string, host *storage.Host, at time.Time)
 	last          map[string]string
-	// online is the previous tick's online host ids per project. A
-	// host in this tick's set but not the previous set came online.
-	online map[string]map[string]bool
+	// seen is the previous tick's recently seen host ids per project. A
+	// host in this tick's set but not the previous set came online. An
+	// agent that only reconnects never leaves it, so that is not
+	// announced.
+	seen map[string]map[string]bool
 }
 
 // ProjectReadCheck decides whether a principal holds permission
@@ -191,7 +198,7 @@ func (n *HostListNotifier) Run(ctx context.Context) {
 			if n.listeners() == 0 {
 				// Nobody listening; start afresh when someone connects.
 				n.last = nil
-				n.online = nil
+				n.seen = nil
 				continue
 			}
 			if err := n.tick(ctx); err != nil {
@@ -210,12 +217,12 @@ func (n *HostListNotifier) tick(ctx context.Context) error {
 	}
 	byProject := groupHostSeenByProject(revs, seen)
 	now := n.now()
-	cur, curOnline := hostListState(revs, byProject, now)
+	cur, curSeen := hostListState(revs, byProject, now)
 	if n.last != nil {
-		n.broadcastChanges(ctx, cur, curOnline, now)
+		n.broadcastChanges(ctx, cur, curSeen, now)
 	}
 	n.last = cur
-	n.online = curOnline
+	n.seen = curSeen
 	return nil
 }
 
@@ -236,24 +243,24 @@ func hostListState(
 	revs map[string]int64, byProject map[string][]storage.HostSeen, now time.Time,
 ) (map[string]string, map[string]map[string]bool) {
 	cur := make(map[string]string, len(byProject))
-	curOnline := make(map[string]map[string]bool, len(byProject))
+	curSeen := make(map[string]map[string]bool, len(byProject))
 	for pid, seen := range byProject {
 		cur[pid] = hostListETag(revs[pid], seen, now)
-		online := make(map[string]bool)
+		recent := make(map[string]bool)
 		for _, h := range seen {
 			if operations.SeenRecently(h.LastSeenAt, now) {
-				online[h.ID] = true
+				recent[h.ID] = true
 			}
 		}
-		curOnline[pid] = online
+		curSeen[pid] = recent
 	}
-	return cur, curOnline
+	return cur, curSeen
 }
 
 func (n *HostListNotifier) broadcastChanges(
 	ctx context.Context,
 	cur map[string]string,
-	curOnline map[string]map[string]bool,
+	curSeen map[string]map[string]bool,
 	now time.Time,
 ) {
 	for pid, tag := range cur {
@@ -264,24 +271,24 @@ func (n *HostListNotifier) broadcastChanges(
 	if n.publishOnline == nil {
 		return
 	}
-	pids := make([]string, 0, len(curOnline))
-	for pid := range curOnline {
+	pids := make([]string, 0, len(curSeen))
+	for pid := range curSeen {
 		pids = append(pids, pid)
 	}
 	// Sort project and host ids so event order is deterministic
 	// (and tests don't flake).
 	sort.Strings(pids)
 	for _, pid := range pids {
-		n.announceOnline(ctx, pid, curOnline[pid], now)
+		n.announceOnline(ctx, pid, curSeen[pid], now)
 	}
 }
 
 func (n *HostListNotifier) announceOnline(
-	ctx context.Context, pid string, online map[string]bool, now time.Time,
+	ctx context.Context, pid string, seen map[string]bool, now time.Time,
 ) {
-	prev := n.online[pid]
+	prev := n.seen[pid]
 	newIDs := make([]string, 0)
-	for id := range online {
+	for id := range seen {
 		if !prev[id] {
 			newIDs = append(newIDs, id)
 		}

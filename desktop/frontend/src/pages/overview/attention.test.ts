@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it } from "vitest";
 
 import type { AgentUpgradeHost, HostRef } from "@/lib/api";
@@ -9,7 +10,7 @@ import { allClear, attention, type Source, type Sources } from "./attention";
 
 const refetch = () => undefined;
 const ok = <T>(data: T): Source<T> => ({ data, error: null, refetch });
-const failed: Source<never> = { error: new Error("500: boom"), refetch };
+const failed: Source<never> = { error: new ApiError(500, "boom"), refetch };
 const loading: Source<never> = { error: null, refetch };
 
 const HOUR = 3600_000;
@@ -69,7 +70,7 @@ const quiet: Sources = {
     access: accessAs("admin"),
     hosts: ok(HOSTS),
     findings: ok(FINDINGS),
-    alerts: ok({ open: 0, by_severity: {} }),
+    alerts: ok({ open: 0, by_severity: {}, failing_channels: 0 }),
     agents: agents(),
     plugins: ok([]),
 };
@@ -91,7 +92,7 @@ const busy: Sources = {
         categories: [{ category: "ssh", count: 3 }, { category: "sysctl", count: 2 }, { category: "cron", count: 2 }],
         scanned_hosts: 18,
     }),
-    alerts: ok({ open: 3, by_severity: { medium: 1, critical: 2 } }),
+    alerts: ok({ open: 3, by_severity: { medium: 1, critical: 2 }, failing_channels: 0 }),
     agents: agents(heldBack("db-fra-01", "a", "b"), heldBack("db-fra-02", "b", "c")),
     plugins: ok([plugin("com.platypus.sys-net-linux", 6)]),
 };
@@ -158,7 +159,7 @@ describe("attention", () => {
         expect(a.rows.map((r) => r.key)).toEqual(["alerts", "pending", "offline", "agents"]);
         expect(a.failed.map((f) => f.what)).toEqual(["security findings", "plugin updates"]);
         // Old data stays next to the failure of its refresh.
-        const stale = attention("shop", { ...busy, findings: { ...busy.findings, error: new Error("500: boom") } });
+        const stale = attention("shop", { ...busy, findings: { ...busy.findings, error: new ApiError(500, "boom") } });
         expect(stale.rows).toHaveLength(6);
         expect(stale.failed).toHaveLength(1);
     });
@@ -187,7 +188,7 @@ describe("attention", () => {
     });
 
     it("words one, many and mixed", () => {
-        expect(only({ alerts: ok({ open: 1, by_severity: { medium: 1 } }) })).toBe("1 open alert | 1 medium.");
+        expect(only({ alerts: ok({ open: 1, by_severity: { medium: 1 }, failing_channels: 0 }) })).toBe("1 open alert | 1 medium.");
         const hosts = (over: object) => ok({ ...HOSTS, ...over });
         expect(only({ hosts: hosts({ recently_offline: 1, offline: 1, recently_offline_hosts: [ref("web", 2)] }) })).toBe(
             "1 host offline | web has been away for 2 hours.",

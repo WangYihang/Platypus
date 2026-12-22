@@ -3,6 +3,7 @@ package operations
 import (
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -23,11 +24,11 @@ func TestListPage(t *testing.T) {
 		}
 	}
 	for _, bad := range []string{"-1", "x", "1.5"} {
-		if _, err := (ListPage{Limit: bad}).Size(); KindOf(err) != KindInvalidArgument {
+		if _, err := (ListPage{Limit: bad}).Size(); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("Size(%q) err = %v; want invalid argument", bad, err)
 		}
 	}
-	if err := listError("x", storage.ErrInvalidCursor); KindOf(err) != KindInvalidArgument {
+	if err := listError("x", storage.ErrInvalidCursor); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("bad cursor: %v", err)
 	}
 }

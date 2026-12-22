@@ -229,13 +229,15 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 	}
 	var changes storage.AlertChanges
 	var updated any
-	switch src.Source {
-	case storage.AlertSourceSSHAudit:
+	switch {
+	case src.Source == storage.AlertSourceSSHAudit:
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.sshAudit)
-	case storage.AlertSourceSecurityScan:
+	case src.Source == storage.AlertSourceSecurityScan:
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.securityScan)
-	case storage.AlertSourceAuthEvents:
+	case src.Source == storage.AlertSourceAuthEvents:
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.logins)
+	case storage.HasFindings(src.Source):
+		updated, err = evaluateWith(ctx, e, in, old, &changes, e.kindFindings(src.Source))
 	default:
 		return nil // of a newer release
 	}

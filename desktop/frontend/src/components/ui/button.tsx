@@ -68,7 +68,7 @@ function Button({
       )}
       {...props}
       disabled={disabled || loading}
-      aria-busy={loading || undefined}
+      aria-busy={loading || props["aria-busy"]}
     >
       {asChild ? children : <>{loading && <Spinner />}{children}</>}
     </Comp>

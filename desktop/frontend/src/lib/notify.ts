@@ -478,12 +478,6 @@ export interface HostSeenPayload {
     fingerprint_fallback?: boolean;
 }
 
-export interface SessionEventPayload {
-    project_id: string;
-    host_id: string;
-    session_id: string;
-}
-
 // --- Topology event payloads ----------------------------------------
 
 export interface TopologyLinkUpPayload {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -49,7 +50,7 @@ func settingsAudit(action string) *AuditSpec {
 // needSettings returns the settings registry, or unavailable.
 func (s *Service) needSettings() (*settings.Registry, error) {
 	if s.settings == nil {
-		return nil, Errorf(KindUnavailable, "settings not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "settings not configured")
 	}
 	return s.settings, nil
 }
@@ -61,7 +62,7 @@ func (s *Service) listSettings(ctx context.Context, _ *Call, _ *SettingsRequest)
 	}
 	descs, err := reg.DescribeAll(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "describe settings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "describe settings", Err: err}
 	}
 	return &Settings{Settings: descs}, nil
 }
@@ -70,11 +71,11 @@ func (s *Service) listSettings(ctx context.Context, _ *Call, _ *SettingsRequest)
 func settingError(err error, msg string) error {
 	switch {
 	case errors.Is(err, settings.ErrUnknownKey):
-		return Errorf(KindNotFound, "unknown setting key")
+		return Errorf(apierror.CodeNotFound, "unknown setting key")
 	case errors.Is(err, settings.ErrBadValue):
-		return Errorf(KindInvalidArgument, "%s", err.Error())
+		return Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }
 
 func (s *Service) setSetting(ctx context.Context, c *Call, req *SetSettingRequest) (*Done, error) {

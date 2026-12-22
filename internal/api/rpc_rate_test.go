@@ -50,3 +50,22 @@ func TestRPCThrottle_KeysIndependent(t *testing.T) {
 		t.Error("alice's exhausted budget locked bob out")
 	}
 }
+
+func TestRPCThrottle_RetryAfter(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	rt := newRPCThrottle()
+	rt.now = func() time.Time { return now }
+	for rt.Allow("k") {
+	}
+	now = now.Add(30 * time.Millisecond)
+	wait := rt.RetryAfter("k")
+	if wait != 70*time.Millisecond {
+		t.Fatalf("wait = %s, want 70ms", wait)
+	}
+	if now = now.Add(wait); !rt.Allow("k") {
+		t.Error("refused after the wait")
+	}
+	if rt.RetryAfter("someone else") != 0 {
+		t.Error("a full bucket waits")
+	}
+}

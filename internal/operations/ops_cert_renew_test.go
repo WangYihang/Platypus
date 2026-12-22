@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -109,7 +110,7 @@ func TestRenewAgentCert_Window(t *testing.T) {
 	}
 	f.at(1.0001)
 	_, err = f.renew(agent, "ag-web-a")
-	if renewRejectCode(err) != RenewRefused || KindOf(err) != KindForbidden {
+	if renewRejectCode(err) != RenewRefused || KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("expired: %v, want refused", err)
 	}
 	f.at(0.55)

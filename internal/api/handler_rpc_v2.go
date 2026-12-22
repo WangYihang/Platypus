@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
 )
 
 // RegisterV2AgentRPCRoutes wires the one-shot RPC endpoints into
@@ -72,20 +73,30 @@ func logRPCHandler(method string, fn gin.HandlerFunc) gin.HandlerFunc {
 	}
 }
 
-// writeRPCOpError writes an operation error the way the agent RPC
-// routes always have: refusals as the JSON body of the middleware
-// they replaced, anything else as text with the status from
-// operations.HTTPStatus.
-func writeRPCOpError(c *gin.Context, err error) { writeOpTextError(c, err) }
-
 // v2RPCSysInfo adapts GET /sys to the agent_sysinfo operation.
+//
+// @Summary     Read system information of an agent
+// @Description What the agent reports about its host now: hardware, system, load and
+// @Description addresses. Needs hosts:read.
+// @ID          agent_sysinfo
+// @Tags        agents
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Success     200 {object} v2pb.SysInfoResponse
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/sys [get]
 func v2RPCSysInfo(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.AgentSysInfo.Do(c.Request.Context(), restCaller(c), &operations.SysInfoRequest{
 			HostTarget: restAgentTarget(c),
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, res.Raw)
@@ -103,17 +114,47 @@ type v2RPCExecBody struct {
 	TimeoutMs uint32            `json:"timeout_ms"`
 }
 
+type execResponse struct {
+	Stdout   string `json:"stdout"`
+	Stderr   string `json:"stderr"`
+	ExitCode int32  `json:"exit_code"`
+	// Error says why the command could not be started, else "".
+	Error string `json:"error"`
+}
+
 // v2RPCExec adapts POST /exec to the exec operation.
+//
+// @Summary     Run a command on a host
+// @Description Runs one command and waits for it. Answers 200 when the agent answered:
+// @Description exit_code is that of the command, and error says why one could not be
+// @Description started. The output is text. timeout_ms is 30000 by default and at most
+// @Description 300000. Needs hosts:exec.
+// @ID          exec
+// @Tags        agents
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body v2RPCExecBody true "The command"
+// @Success     200 {object} execResponse
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     403 {object} deniedJSON "missing hosts:exec"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/exec [post]
 func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		body, err := io.ReadAll(io.LimitReader(c.Request.Body, 64*1024))
 		if err != nil {
-			c.String(http.StatusBadRequest, "read body: %s", err)
+			badRequest(c, "read body: %s", err)
 			return
 		}
 		var in v2RPCExecBody
 		if err := json.Unmarshal(body, &in); err != nil {
-			c.String(http.StatusBadRequest, "parse body: %s", err)
+			badRequest(c, "parse body: %s", err)
 			return
 		}
 		res, err := ops.Exec.Do(c.Request.Context(), restCaller(c), &operations.ExecRequest{
@@ -125,14 +166,9 @@ func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 			TimeoutMs:  in.TimeoutMs,
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{
-			"stdout":    res.Stdout,
-			"stderr":    res.Stderr,
-			"exit_code": res.ExitCode,
-			"error":     res.Error,
-		})
+		c.JSON(http.StatusOK, execResponse{Stdout: res.Stdout, Stderr: res.Stderr, ExitCode: res.ExitCode, Error: res.Error})
 	}
 }

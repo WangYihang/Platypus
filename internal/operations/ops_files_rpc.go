@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -110,7 +111,7 @@ func agentFailed(msg string) error {
 	if msg == "" {
 		return nil
 	}
-	return Errorf(KindUpstream, "%s", msg)
+	return AgentError(msg)
 }
 
 func (s *Service) fsStat(ctx context.Context, c *Call, req *FsStatRequest) (*FsStatResult, error) {
@@ -168,7 +169,7 @@ func (s *Service) fsMkdir(ctx context.Context, c *Call, req *FsMkdirRequest) (*D
 func (s *Service) fsChmod(ctx context.Context, c *Call, req *FsChmodRequest) (*Done, error) {
 	mode, err := strconv.ParseUint(req.Mode, 10, 32)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "mode must be numeric")
+		return nil, Errorf(apierror.CodeInvalidArgument, "mode must be numeric")
 	}
 	c.setMeta("path", req.Path)
 	c.setMeta("mode", uint32(mode))

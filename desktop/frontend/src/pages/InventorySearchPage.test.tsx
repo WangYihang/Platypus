@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -131,7 +132,7 @@ describe("<InventorySearchPage>", () => {
     });
 
     it("explains a missing permission on the history tab", async () => {
-        historySearch.mockRejectedValue(new Error('403: {"error":"forbidden","permission":"inventory:history"}'));
+        historySearch.mockRejectedValue(new ApiError(403, '{"error":"forbidden","permission":"inventory:history"}'));
         renderAt("/?kind=history");
         expect(await screen.findByText(/lacks the inventory:history permission/)).toBeInTheDocument();
         expect(screen.getByText("You cannot see commands")).toBeInTheDocument();

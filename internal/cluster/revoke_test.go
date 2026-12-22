@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
 )
@@ -54,9 +55,12 @@ func (n *memBusNode) OnResync(func()) {}
 // revokeReplica is a node that only takes part in the bus.
 func revokeReplica(t *testing.T, bus *memBus, id string) (*Node, *core.AgentLinkService) {
 	links := core.NewAgentLinkService()
-	n := &Node{db: openDB(t), links: links, bus: bus.attach(), logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	n := &Node{db: openDB(t), links: links, bus: bus.attach(), logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		moving: map[string]moveEntry{}}
 	n.cfg.ReplicaID = id
 	n.bus.Subscribe(TopicAgentRevoked, n.onAgentRevoked)
+	n.bus.Subscribe(TopicAgentRegistered, n.onAgentRegistered)
+	n.bus.Subscribe(TopicAgentDisplaced, n.onAgentDisplaced)
 	links.SetCluster(n, nil)
 	return n, links
 }
@@ -95,5 +99,39 @@ func TestCertRevocationReachesOtherReplicas(t *testing.T) {
 	bLinks.RevokeCert("p", 7, "agent-1")
 	if _, err := sess.OpenRaw(); err == nil {
 		t.Fatal("revoking serial 7 left its link open")
+	}
+}
+
+// Two agents with one identity on different replicas: the link one of
+// them displaces is known as such everywhere, also on a replica that only
+// forwarded a terminal to it.
+func TestDisplacedLinkIsKnownOnEveryReplica(t *testing.T) {
+	bus := &memBus{}
+	_, aLinks := revokeReplica(t, bus, "a")
+	_, bLinks := revokeReplica(t, bus, "b")
+	_, cLinks := revokeReplica(t, bus, "c")
+	all := map[string]*core.AgentLinkService{"a": aLinks, "b": bLinks, "c": cLinks}
+	for i := range 4 {
+		from, to := aLinks, bLinks
+		if i%2 == 1 {
+			from, to = to, from
+		}
+		old := fakeAgent(t, from, "agent-1")
+		time.Sleep(2 * time.Millisecond) // the newer link has a later time
+		fakeAgent(t, to, "agent-1")
+		if _, err := old.OpenRaw(); err == nil {
+			t.Fatalf("round %d: the older link is still open", i)
+		}
+		for name, links := range all {
+			if !links.WasDisplaced("agent-1", old.LinkSessionID()) {
+				t.Errorf("round %d: replica %s does not know why the link ended", i, name)
+			}
+		}
+		from.Unregister("agent-1", old)
+	}
+	for name, links := range all {
+		if !links.DuplicateAgent("agent-1") {
+			t.Errorf("replica %s does not know of the two agents", name)
+		}
 	}
 }

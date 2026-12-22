@@ -7,6 +7,40 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agent) One agent per data directory. Two agents with one identity cut
+  each other's link for ever, so terminals closed a few seconds after
+  opening. **A second agent started with the same data directory now exits
+  with code 1** and names the running one, also when that is an older agent
+  (Linux). Running the install command on a host with a running agent
+  therefore changes nothing: stop the agent first to replace it by hand or
+  to move it to another server. An agent whose certificate expired can
+  still be recovered with an install command alone. See
+  [one agent per data directory](docs/agent-link.md#one-agent-per-data-directory).
+
+- (api) Every error of the REST API is now JSON of one shape,
+  `{"error": "text for people", "code": "stable_code"}` (#547); some
+  codes add fields. Read `code`: the text may change. The [guide](docs/api.md)
+  lists the codes and says what stays stable. What changes for a script:
+  - The file, transfer, command and bulk routes answered errors as plain
+    text, and a few 404s had no body.
+  - A feature that this server is not set up for is always 503 with the
+    code `not_configured`; some routes said 501. Do not retry it, though
+    many HTTP libraries retry every 503.
+  - An error that the plugin manager of an agent reports is 502, not
+    500. 424 is gone: a marketplace entry without a publisher key is 502,
+    a system bundle without one 503. A manifest that is too large to
+    inspect is 413, not 400.
+  - The text of a 500 no longer says what failed inside the server; its
+    log does.
+  - Changing a user that does not exist is 404 also when the request
+    changes nothing (was 500).
+  - A 429 says in `Retry-After` how many seconds to wait.
+  - A browser tab opened before the upgrade may show the JSON of a failed
+    upload, download or cancel until it is reloaded.
+  - The `events` of one enrollment token and of one install link (#546)
+    have names like all other answers: `client_ip`, not `ClientIP`. Those of
+    a token are activity entries as in the activity list.
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -279,7 +313,66 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Compose guides say to bind `--replica-listen` to a private
   interface.
 
+### Changed
+
+- (ui) A refresh button in the top bar, on every page: it loads all that
+  the page shows again, says how old it is, and keeps filters, scroll
+  position, selection, unsaved input and terminals. On *Inventory* it
+  repeats the search, which is audited. It replaces the refresh buttons
+  of the lists, the overview, the host's menu, its live views and its
+  file browser (F5 still works there). The marketplace's button, which
+  fetches the index from its source, is now called **Sync index**. See
+  [refreshing a page](docs/hosts.md#refreshing-a-page).
+
 ### Fixed
+
+- (server) A start no longer deletes `cert.pem` and `key.pem` that you put in
+  the data directory. Before, they were removed and replaced by the server's
+  own certificate unless they also named `localhost`, `127.0.0.1` and `::1`,
+  which no public CA does. **If you installed your own certificate, check that
+  the server still uses it (`ingress_tls_cert_fingerprint` in the log); if
+  not, put both files back from your copy, or have the certificate issued
+  again.** Renewed files are now used within a minute, without a restart
+  (#558).
+
+- (server) The server renews its own TLS certificate, which lasts 30 days, 10
+  days before its end. Before, it expired, and agents could not reconnect.
+  Browsers ask to accept the new one; agents notice nothing (#558).
+
+- (server) The server also renews its mesh certificate while it runs. Before,
+  a server that ran for more than 30 days without a restart could not make new
+  mesh links; restarting it helped (#558).
+
+- (release) `task release:snapshot` works when the geo databases cannot be
+  downloaded (#558).
+
+- (agent) The output of commands on Windows hosts whose code page is not
+  UTF-8 is readable (#492).
+
+- (recordings) Terminal recordings keep characters that arrive in two parts
+  (#492).
+
+- (hosts) A host is offline as soon as its agent's last link closes, not
+  up to a minute later, and everything says so at once: the host's page,
+  whose badge read *Online* beside a banner saying *Offline*, the host
+  list and its filters, the overview, the topology, REST and MCP.
+  `online` has this meaning in every answer. Notifications, webhooks and
+  the offline alert keep their timing. See
+  [online or offline](docs/agent-link.md#online-or-offline).
+
+- (ui) A click right after opening *Activity*, *Alerts*, *Settings* or
+  another page that forwards to its first tab is no longer lost: when the
+  forwarding came late, on a slow computer, it took you back to the page
+  you had just left.
+- (terminal) A terminal that loses its host says why in a message, instead
+  of its tab just vanishing: the connection was lost (close code 4003,
+  `link_lost`), or the agent connected again and replaced it (4002,
+  `agent_reconnected`). When two agents with one identity keep doing that (a
+  copied machine, say), the host's page warns, `GET .../hosts/:hid` has
+  `duplicate_agent`, and the server logs `link.duplicate_agent` with both
+  addresses, at most every ten minutes. `link.displaced` and its metric now
+  also count links replaced from another replica. See
+  [when a terminal closes by itself](docs/terminal.md#when-a-terminal-closes-by-itself).
 
 - (server) IP locations are right again. With newer ip2region databases
   every field was shown one place off: the city as the province, the ISP
@@ -475,6 +568,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (docs) [Hardening a server](docs/hardening.md): what the defaults do and
+  what to do before the server faces an untrusted network (#558).
+
+- (api) The [API description](docs/swagger.yaml) covers the whole API
+  (#546): sign-in, tokens, users, roles, settings, hosts, files, recordings
+  and the rest were missing. Every operation has a stable `operationId` for
+  generated clients, its permission, its answers and its errors.
+
+- (build) `task vulns` looks for known vulnerabilities in the Go, npm and
+  Rust dependencies (osv-scanner and govulncheck); a workflow runs it
+  every week. It found css-what in the website's build
+  (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), now
+  8.1.0: only the build used it, on this repository's own files (#558).
+
+- (build) A release carries `sbom.cdx.json`, the packages it is built from
+  (CycloneDX), covered by the signed `checksums.txt`. Base images and
+  GitHub Actions are pinned, and the binaries can be
+  [built again](docs/releasing.md#build-a-release-again) (#558).
+
 - (ui) Give a user access to chosen projects from one place (#563), see
   [permissions](docs/permissions.md#give-someone-one-project). *New user*
   takes projects and the role in each, *Users* shows and changes them
@@ -537,6 +649,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `GET /api/v1/projects/:pid/hosts/places`, and `place=` in the host list.
   See [the host map](docs/hosts.md#the-host-map).
 
+- (ui) The project Overview shows the hosts, on the map or as the
+  topology: a card below **Needs attention** with a **Map | Topology**
+  switch, which the browser remembers, and a link to the full view. Only
+  the one shown is loaded. The page scrolls over it; zoom with the
+  buttons, with Ctrl or Cmd and the wheel, or with two fingers. The
+  topology, in the card and under *Hosts*, has zoom buttons and an **Open
+  a host** menu, so it can be used without a mouse. See [the project
+  overview](docs/hosts.md#the-project-overview).
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
   the host list: **List | Topology | Map** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the
@@ -567,6 +688,23 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   inventory status has `interval_seconds` per kind. Saving an SSH audit no
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
+
+- (alerts) New findings about autostart and containers open alerts (#467),
+  under the existing rule *New security finding*. What is stored at the
+  upgrade is the baseline and opens none. They are collected once a day by
+  default, so such an alert can be a day late. After an incomplete
+  collection no finding counts as gone, except that a container runtime
+  which never answers does not hold back the findings of the others.
+
+- (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
+  webhook that gets JSON with an optional signature. Admins add them under
+  *Alerts → Channels* and choose them in rules; nothing is sent before
+  that. Messages name hosts, accounts, IP addresses and key fingerprints. A
+  message that does not arrive is tried 8 times over about 12 hours, and
+  the alert shows what became of it. That an alert is over is sent once it
+  has stayed so for 10 minutes. Internal addresses are refused unless the
+  server runs with the new `--alert-channel-allow`, and `HTTPS_PROXY` is not
+  used. See [alerts](docs/alerts.md#channels).
 
 - (ui, mcp) Connect an AI agent from the web UI (#550): *Account → AI
   agents → Connect an AI agent* asks for the client (Claude Code, Codex,
@@ -710,6 +848,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   them. `reports.retention_days` limits how long reports are kept (default:
   forever). In the activity log as `host.report.*`. Migration 000079. See
   [host report](docs/host-report.md).
+- (inventory) The **Network** view says who listens (#447): the process,
+  user, systemd service and container behind each TCP and UDP port of a
+  Linux host, with links to Services and Containers. It is read live and
+  not stored; command lines follow the host's inventory policy. New:
+  `GET /api/v1/projects/:pid/hosts/:hid/listeners` (`rpc:invoke`; names of
+  containers need `inventory:read`) and the MCP tool `list_host_listeners`,
+  only with `--mcp-allow-actions`. macOS, Windows and hosts with an older
+  plugin list ports without processes. See [host
+  inventory](docs/host-inventory.md#network).
+
+- (plugins) `sys-net-linux` 1.1.0 lists UDP and the process of each socket
+  (#447). Its scope is now `fs.read` on `/proc/net/{tcp,tcp6,udp,udp6}`,
+  `/proc/sys/net/ipv4/ip_local_port_range`, `/pro?`, `/proc/*/fd`,
+  `/proc/*/fd/*`, `/proc/*/{status,cmdline,exe,cgroup}` and `/etc/passwd`,
+  and no longer all of `/proc/net`.
+  The autostart, containers, cron and SSH audit collectors get a patch
+  version: many reads in one collection no longer slow each other down.
+
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and
   at jobs, systemd units, init scripts, shell, SSH and desktop startup

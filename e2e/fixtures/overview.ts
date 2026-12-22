@@ -30,6 +30,19 @@ const update = (id: string, version: string, behind: number) => ({
     behind_agent_ids: ["agent-web-fra-01", "agent-api-fra-01"],
 });
 
+const place = (country: string, city: string, lat: number, lon: number, hosts: number, online = hosts) => ({
+    id: `${country}|${city}|${city}`,
+    country,
+    country_code: country,
+    province: city,
+    city,
+    precision: "city",
+    lat,
+    lon,
+    hosts,
+    online,
+});
+
 const HOURLY = [6, 7, 9, 8, 5, 4, 3, 2, 2, 1, 1, 0, 1, 2, 2, 4, 7, 9, 11, 12, 10, 8, 11, 6];
 
 export function busyProject() {
@@ -75,6 +88,18 @@ export function busyProject() {
             hosts: [oldAgent("db-fra-01", ["sys-a", "sys-b"]), oldAgent("db-fra-02", ["sys-b", "sys-c"])],
         },
         plugins: [update("sys-net-linux", "1.4.0", 6)],
+        places: {
+            places: [
+                place("DE", "Frankfurt", 50.1, 8.7, 8, 7),
+                place("NL", "Amsterdam", 52.4, 4.9, 3, 1),
+                place("SG", "Singapore", 1.35, 103.8, 2),
+                place("US", "San Jose", 37.3, -121.9, 3),
+                place("BR", "São Paulo", -23.5, -46.6, 1),
+            ],
+            no_address: { hosts: 1, online: 1 },
+            unknown: { hosts: 0, online: 0 },
+            database: true,
+        },
         stats: {
             since: ago(DAY),
             total: HOURLY.reduce((a, b) => a + b, 0),
@@ -134,6 +159,7 @@ export function emptyProject(): OverviewState {
 type Part = keyof OverviewState;
 const PARTS: [RegExp, Part][] = [
     [/\/hosts\/summary$/, "hosts"],
+    [/\/hosts\/places$/, "places"],
     [/\/security-findings\/summary$/, "findings"],
     [/\/agent_upgrades\/summary$/, "agents"],
     [/\/plugins\/updates$/, "plugins"],
@@ -145,7 +171,7 @@ const PARTS: [RegExp, Part][] = [
 export async function fakeOverview(page: Page, state: OverviewState, options: { broken?: Part[]; slow?: Part[] } = {}) {
     const broken = new Set(options.broken);
     const slow = new Set(options.slow);
-    const asked: Part[] = [];
+    const asked: (Part | "topology")[] = [];
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     const reply = (route: Route, body: unknown) =>
@@ -162,10 +188,53 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
         return reply(route, part === "plugins" ? { plugins: state.plugins } : state[part]);
     });
     // Alerts have a fixture and specs of their own.
-    await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {} }));
+    await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {}, failing_channels: 0 }));
     await page.route(/\/api\/v1\/info$/, async (route) => {
         const info = (await (await route.fetch()).json()) as object;
         return reply(route, { ...info, public_addr: "hub.example.com:7332" });
     });
     return { asked, broken, release };
+}
+
+// fakeTopology answers with eight hosts in a mesh, and adds to asked.
+export async function fakeTopology(page: Page, asked: string[] = []) {
+    const names = ["web-fra-01", "web-fra-02", "api-fra-01", "db-fra-01", "files-ams-01", "ci-ams-03", "edge-sin-01", "web-sjc-01"];
+    const link = (a: string, b: string, ms: number) => ({
+        a,
+        b,
+        up: true,
+        rtt_ns: ms * 1e6,
+        bytes_in: 0,
+        bytes_out: 0,
+        msgs_in: 0,
+        msgs_out: 0,
+    });
+    const json = {
+        generated_at: ago(0),
+        project_id: "p",
+        mesh_enabled: true,
+        machines: names.map((hostname) => ({
+            host_id: `host-${hostname}`,
+            project_id: "p",
+            hostname,
+            os: "linux",
+            fingerprint: hostname,
+            first_seen_at: ago(DAY),
+            last_seen_at: ago(0),
+            sessions: [{ id: `s-${hostname}`, user: "root", connected_at: ago(HOUR), active: true }],
+        })),
+        mesh_nodes: [
+            { node_id: "server", kind: "self" },
+            ...names.map((n) => ({ node_id: `n-${n}`, kind: "agent", host_id: `host-${n}` })),
+        ],
+        links: [
+            ...names.slice(0, 6).map((n, i) => link("server", `n-${n}`, 5 + 20 * i)),
+            link("n-web-fra-01", "n-edge-sin-01", 160),
+            link("n-web-fra-01", "n-web-sjc-01", 140),
+        ],
+    };
+    await page.route(/\/api\/v1\/projects\/[^/]+\/topology$/, (route) => {
+        asked.push("topology");
+        return route.fulfill({ json });
+    });
 }

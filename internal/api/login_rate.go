@@ -166,6 +166,24 @@ func (lt *loginThrottle) Allow(ip, username string) bool {
 	return len(live) < lt.max
 }
 
+// RetryAfter is how long until Allow lets (ip, username) try again, if
+// nothing else fails meanwhile; 0 when it would now.
+func (lt *loginThrottle) RetryAfter(ip, username string) time.Duration {
+	lt.mu.Lock()
+	defer lt.mu.Unlock()
+
+	now := lt.now()
+	var wait time.Duration
+	if lt.userLocked(username, now) {
+		wait = lt.users[username].lockedUntil.Sub(now)
+	}
+	if e, ok := lt.state[loginRateKey{ip: ip, username: username}]; ok && len(e.failures) >= lt.max {
+		// The window has room again once this failure has left it.
+		wait = max(wait, e.failures[len(e.failures)-lt.max].Add(lt.window).Sub(now))
+	}
+	return wait
+}
+
 // Record updates the throttle with the outcome of a login attempt.
 // On success, the (ip, username) entry is cleared so a real user
 // regaining access immediately has a fresh budget. On failure, the

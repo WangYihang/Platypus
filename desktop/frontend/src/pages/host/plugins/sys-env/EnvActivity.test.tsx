@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ReactNode } from "react";
@@ -43,7 +44,7 @@ describe("<EnvActivity>", () => {
     beforeEach(() => {
         vi.mocked(getHostEnvironment).mockReset();
         vi.mocked(getInventoryStatus).mockReset();
-        vi.mocked(getInventoryStatus).mockRejectedValue(new Error("404: not found"));
+        vi.mocked(getInventoryStatus).mockRejectedValue(new ApiError(404, "not found"));
     });
 
     it("renders processes, variables and environment files", async () => {
@@ -155,7 +156,7 @@ describe("<EnvActivity>", () => {
 
     it("names the missing permission when the server refuses", async () => {
         vi.mocked(getHostEnvironment).mockRejectedValue(
-            new Error('403: {"error":"insufficient project role","permission":"inventory:read"}'),
+            new ApiError(403, '{"error":"insufficient project role","permission":"inventory:read"}'),
         );
         renderActivity();
         expect(await screen.findByText(/cannot see/i)).toBeInTheDocument();

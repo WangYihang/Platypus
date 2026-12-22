@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -152,7 +153,7 @@ func TestListHostEnvVariablesPagesAndMasks(t *testing.T) {
 	if res = list(op, HostEnvVariablesRequest{Source: "file"}); res.Total != 1 || res.Variables[0].Path != "/etc/environment" {
 		t.Fatalf("source filter: %+v", res)
 	}
-	if _, err := f.svc.ListHostEnvVariables.Do(ctx, op, &HostEnvVariablesRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Cursor: "x"}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.ListHostEnvVariables.Do(ctx, op, &HostEnvVariablesRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Cursor: "x"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("bad cursor: %v", err)
 	}
 	// The MCP default hides values from the operator too; a viewer

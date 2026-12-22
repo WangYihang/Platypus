@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -159,7 +160,7 @@ func TestSSHAuditPagesAndBounds(t *testing.T) {
 		"key cursor":     second(f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target, ListPage: ListPage{Cursor: "nope"}})),
 		"kind":           second(f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target, Kind: "nope"})),
 	} {
-		if KindOf(err) != KindInvalidArgument {
+		if KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -220,7 +221,7 @@ func viewSecurity(t *testing.T, f *fixture) securityView {
 	}
 
 	res, err := f.svc.GetSecurityScan.Do(ctx, admin, &GetSecurityScanRequest{HostTarget: target})
-	if KindOf(err) == KindNotFound {
+	if KindOf(err) == apierror.CodeNotFound {
 		if badge != nil {
 			t.Errorf("badge %+v without a result", badge)
 		}
@@ -283,7 +284,7 @@ func TestSSHAuditInSecurityResults(t *testing.T) {
 	if v := viewSecurity(t, f); !slices.Equal(v.scan, only) || !slices.Equal(v.project, only) || !slices.Equal(v.scanChecks, only) || !slices.Equal(v.checkList, both) {
 		t.Fatalf("audit without a scan: %+v", v)
 	}
-	if _, err := f.svc.GetSecurityScan.Do(ctx, f.callers["admin"], &GetSecurityScanRequest{HostTarget: HostTarget{Host: id}, ScanID: "s1"}); KindOf(err) != KindNotFound {
+	if _, err := f.svc.GetSecurityScan.Do(ctx, f.callers["admin"], &GetSecurityScanRequest{HostTarget: HostTarget{Host: id}, ScanID: "s1"}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("unknown scan id: %v", err)
 	}
 

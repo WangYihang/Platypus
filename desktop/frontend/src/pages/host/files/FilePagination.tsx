@@ -7,7 +7,6 @@ import {
     ChevronLast,
     ChevronLeft,
     ChevronRight,
-    RefreshCw,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,19 +15,17 @@ import { FILE_PAGE_SIZES, type DirectoryPaging, type FilePageSize } from "./useD
 
 interface Props {
     paging: DirectoryPaging;
-    onRefresh: () => void;
-    refreshing: boolean;
 }
 
 // FilePagination is the page bar under the file listing (#414).
 //
 // With a browse snapshot it offers first / previous / next / last, a
 // page number to jump to, the page size, "page X of Y (N items)" and
-// "as of hh:mm:ss" with Refresh, since the listing is a point-in-time
+// "as of hh:mm:ss", since the listing is a point-in-time
 // view of the directory. A directory too large to snapshot, and an
 // agent without snapshots, page forward and back only; the first says
 // so here, the second through IncompleteListingNotice.
-export default function FilePagination({ paging, onRefresh, refreshing }: Props) {
+export default function FilePagination({ paging }: Props) {
     const { t } = useTranslation("files");
     const snapshot = paging.mode === "snapshot";
     const page = paging.pageIndex + 1;
@@ -102,17 +99,6 @@ export default function FilePagination({ paging, onRefresh, refreshing }: Props)
                     <span data-testid="files-taken-at" title={t("pagination.asOfHint")}>
                         {t("pagination.asOf", { time: dayjs(paging.takenAt).format("HH:mm:ss") })}
                     </span>
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 px-1.5 text-xs"
-                        onClick={onRefresh}
-                        loading={refreshing}
-                        data-testid="files-snapshot-refresh"
-                    >
-                        <RefreshCw className="size-3" />
-                        {t("pagination.refresh")}
-                    </Button>
                 </span>
             )}
         </nav>

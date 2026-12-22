@@ -11,12 +11,26 @@ import (
 // List handles GET .../plugins. Returns the agent's installed-plugin
 // inventory as a JSON array, each plugin with its publisher key's
 // status (#475).
+//
+// @Summary     List the plugins of a host
+// @Description Needs plugins:read.
+// @ID          list_plugins
+// @Tags        plugins
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Success     200 {object} object{plugins=[]operations.InstalledPlugin}
+// @Failure     403 {object} deniedJSON "missing plugins:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins [get]
 func (h *AgentPluginsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListPlugins.Do(c.Request.Context(), restCaller(c), &operations.PluginsRequest{
 		HostTarget: restAgentTarget(c),
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"plugins": res.Plugins})
@@ -35,6 +49,23 @@ type pluginLogEntryJSON struct {
 // recent N log entries from the agent's per-plugin in-memory ring.
 // tail=0 / unset returns everything currently buffered (capped
 // agent-side).
+//
+// @Summary     Read the log of a plugin
+// @Description What the agent keeps in memory, oldest first. Needs plugins:read.
+// @ID          plugin_logs
+// @Tags        plugins
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       plugin_id path string true "Plugin ID"
+// @Param       tail query int false "Only this many of the newest entries; 0 for all"
+// @Success     200 {object} object{entries=[]pluginLogEntryJSON}
+// @Failure     400 {object} errorJSON "the agent has no such plugin"
+// @Failure     403 {object} deniedJSON "missing plugins:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/logs [get]
 func (h *AgentPluginsHandler) Logs(c *gin.Context) {
 	res, err := h.ops.PluginLogs.Do(c.Request.Context(), restCaller(c), &operations.PluginLogsRequest{
 		HostTarget: restAgentTarget(c),
@@ -42,7 +73,7 @@ func (h *AgentPluginsHandler) Logs(c *gin.Context) {
 		Tail:       uint32(parseUintQuery(c, "tail", 0)),
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]pluginLogEntryJSON, 0, len(res.Entries))

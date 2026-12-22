@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -24,7 +25,7 @@ func (p ListPage) page() (storage.PageOpts, error) {
 	if p.Limit != "" {
 		n, err := strconv.Atoi(p.Limit)
 		if err != nil || n < 0 {
-			return opts, Errorf(KindInvalidArgument, "limit must be a non-negative integer")
+			return opts, Errorf(apierror.CodeInvalidArgument, "limit must be a non-negative integer")
 		}
 		opts.Limit = n
 	}
@@ -42,12 +43,12 @@ func (p ListPage) Size() (int, error) {
 // does not decode is the caller's mistake, anything else is internal.
 func listError(msg string, err error) error {
 	if errors.Is(err, storage.ErrInvalidCursor) {
-		return Errorf(KindInvalidArgument, "invalid cursor")
+		return Errorf(apierror.CodeInvalidArgument, "invalid cursor")
 	}
 	if errors.Is(err, storage.ErrInvalidSort) {
-		return Errorf(KindInvalidArgument, "the list has no such sort")
+		return Errorf(apierror.CodeInvalidArgument, "the list has no such sort")
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }
 
 // SortBy is the order a caller asks a list for: Sort is "" for the
@@ -63,7 +64,7 @@ func (o SortBy) opts() storage.SortOpts { return storage.SortOpts(o) }
 func hostNames[T any](ctx context.Context, s *Service, rows []T, hostID func(T) string) (map[string]string, error) {
 	names, err := s.db.Hosts().Names(ctx, distinct(rows, hostID))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "name hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "name hosts", Err: err}
 	}
 	return names, nil
 }

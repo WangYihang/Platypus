@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -58,10 +59,10 @@ func (s *Service) listHostListeners(ctx context.Context, c *Call, req *HostListe
 	switch req.Exposure {
 	case "", inventory.ExposureLoopback, inventory.ExposureAny, inventory.ExposureAddress:
 	default:
-		return nil, Errorf(KindInvalidArgument, "exposure must be loopback, any or address")
+		return nil, Errorf(apierror.CodeInvalidArgument, "exposure must be loopback, any or address")
 	}
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	pol, err := s.redactionPolicy(ctx, c, c.Host)
 	if err != nil {
@@ -114,7 +115,7 @@ func (s *Service) nameContainers(ctx context.Context, c *Call, list []*inventory
 	}
 	may, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventoryRead, c.Resource)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
 	if !may {
 		return nil
@@ -151,7 +152,7 @@ func (s *Service) everyContainer(ctx context.Context, hostID string) ([]*storage
 	for cursor := ""; ; {
 		page, next, _, err := s.db.Containers().List(ctx, storage.ContainerFilter{HostID: hostID}, storage.PageOpts{Limit: 200, Cursor: cursor})
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "list containers", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "list containers", Err: err}
 		}
 		all = append(all, page...)
 		if cursor = next; next == "" {

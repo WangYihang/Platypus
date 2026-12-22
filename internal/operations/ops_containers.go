@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
@@ -150,7 +151,7 @@ func (s *Service) getHostContainers(ctx context.Context, c *Call, _ *HostContain
 	}
 	findings, err := s.db.Containers().Findings(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load container findings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load container findings", Err: err}
 	}
 	out.Findings = inventoryFindings(findings)
 	out.Runtimes, out.States, out.Warnings = audit.Runtimes, audit.States, audit.Warnings
@@ -172,7 +173,7 @@ func checkRuntime(name string) error {
 	case "", "docker", "podman", "cri":
 		return nil
 	}
-	return Errorf(KindInvalidArgument, "unknown runtime; use docker, podman or cri")
+	return Errorf(apierror.CodeInvalidArgument, "unknown runtime; use docker, podman or cri")
 }
 
 func (s *Service) listHostContainers(ctx context.Context, c *Call, req *ContainerListRequest) (*HostContainerList, error) {
@@ -238,7 +239,7 @@ func (s *Service) listHostContainerImages(ctx context.Context, c *Call, req *Con
 	switch req.Use {
 	case "", storage.ImageUsed, storage.ImageUnused, storage.ImageDangling:
 	default:
-		return nil, Errorf(KindInvalidArgument, "use must be used, unused or dangling")
+		return nil, Errorf(apierror.CodeInvalidArgument, "use must be used, unused or dangling")
 	}
 	setSearchMeta(c, map[string]string{"runtime": req.Runtime, "use": req.Use, "query": req.Query})
 	audit, err := s.loadContainers(ctx, c.Host.ID)
@@ -275,7 +276,7 @@ func (s *Service) refreshHostContainers(ctx context.Context, c *Call, _ *Refresh
 	}
 	findings, err := s.db.Containers().Findings(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load container findings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load container findings", Err: err}
 	}
 	c.setMeta("containers", audit.ContainersTotal)
 	c.setMeta("images", audit.ImagesTotal)

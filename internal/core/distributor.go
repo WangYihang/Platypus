@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core/artifact"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -126,14 +127,14 @@ func (d *Distributor) currentChannel() string {
 func (d *Distributor) handleManifest(c *gin.Context) {
 	channel := c.Param("channel")
 	if channel == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "channel is required"})
+		apierror.Write(c, apierror.CodeInvalidArgument, "channel is required")
 		return
 	}
 	key := fmt.Sprintf(artifact.ManifestKeyFmt, channel)
 	data, err := d.Store.GetObject(c.Request.Context(), key)
 	if err != nil {
 		log.Error("distributor: fetch manifest %s: %s", channel, err)
-		storeError(c, err, http.StatusNotFound, "manifest not found")
+		storeError(c, err, apierror.CodeNotFound, "manifest not found")
 		return
 	}
 	c.Data(http.StatusOK, "application/json", data)
@@ -144,17 +145,25 @@ func (d *Distributor) handleManifest(c *gin.Context) {
 func (d *Distributor) handleManifestSignature(c *gin.Context) {
 	channel := c.Param("channel")
 	if channel == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "channel is required"})
+		apierror.Write(c, apierror.CodeInvalidArgument, "channel is required")
 		return
 	}
 	key := fmt.Sprintf(artifact.ManifestSigKeyFmt, channel)
 	data, err := d.Store.GetObject(c.Request.Context(), key)
 	if err != nil {
 		log.Error("distributor: fetch manifest signature %s: %s", channel, err)
-		storeError(c, err, http.StatusNotFound, "signature not found")
+		storeError(c, err, apierror.CodeNotFound, "signature not found")
 		return
 	}
 	c.Data(http.StatusOK, "application/octet-stream", data)
+}
+
+// versionNotServedJSON is the 404 for a version that is not the current one.
+type versionNotServedJSON struct {
+	apierror.Body
+	Requested      string `json:"requested"`
+	ChannelVersion string `json:"channel_version"`
+	Channel        string `json:"channel"`
 }
 
 // handleArtifact resolves (os, arch, version) through the default
@@ -167,7 +176,7 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 	archName := c.Param("arch")
 	version := c.Param("version")
 	if osName == "" || archName == "" || version == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "os, arch, version are required"})
+		apierror.Write(c, apierror.CodeInvalidArgument, "os, arch, version are required")
 		return
 	}
 
@@ -178,27 +187,25 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 	m, err := d.loadManifest(ctx, channel)
 	if err != nil {
 		log.Error("distributor: load manifest: %s", err)
-		storeError(c, err, http.StatusInternalServerError, "manifest unavailable")
+		storeError(c, err, apierror.CodeInternal, "manifest unavailable")
 		return
 	}
 	if version != latestVersionSentinel && m.Version != version {
-		c.JSON(http.StatusNotFound, gin.H{
-			"error":           "version not served by current channel",
-			"requested":       version,
-			"channel_version": m.Version,
-			"channel":         channel,
+		apierror.WriteBody(c, versionNotServedJSON{
+			Body:      apierror.New(apierror.CodeNotFound, "version not served by current channel"),
+			Requested: version, ChannelVersion: m.Version, Channel: channel,
 		})
 		return
 	}
 	art := m.findArtifact(osName, archName)
 	if art == nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": fmt.Sprintf("no artifact for %s/%s", osName, archName)})
+		apierror.Write(c, apierror.CodeNotFound, fmt.Sprintf("no artifact for %s/%s", osName, archName))
 		return
 	}
 	reader, size, contentType, err := d.Store.GetObjectReader(ctx, art.Key)
 	if err != nil {
 		log.Error("distributor: open artifact %s: %s", art.Key, err)
-		storeError(c, err, http.StatusInternalServerError, "artifact unavailable")
+		storeError(c, err, apierror.CodeInternal, "artifact unavailable")
 		return
 	}
 	defer reader.Close()
@@ -210,13 +217,13 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 
 // storeError answers a failed store read. A store without any source
 // of agent binaries (artifact.ErrUnavailable) gets 503 and its reason,
-// so a failing install link says why; anything else gets status/msg.
-func storeError(c *gin.Context, err error, status int, msg string) {
+// so a failing install link says why; anything else gets code/msg.
+func storeError(c *gin.Context, err error, code apierror.Code, msg string) {
 	if errors.Is(err, artifact.ErrUnavailable) {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+		apierror.Write(c, apierror.CodeNotConfigured, err.Error())
 		return
 	}
-	c.JSON(status, gin.H{"error": msg})
+	apierror.Write(c, code, msg)
 }
 
 // LivePlatforms loads the active channel's manifest and returns the

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -103,11 +104,11 @@ func TestListHostListeners(t *testing.T) {
 	if got, err = ask(f.callers["operator"], HostListenersRequest{Exposure: "any"}); err != nil || got.Total != 2 {
 		t.Errorf("exposure any: %+v, %v", got, err)
 	}
-	if _, err = ask(f.callers["operator"], HostListenersRequest{Exposure: "world"}); KindOf(err) != KindInvalidArgument {
+	if _, err = ask(f.callers["operator"], HostListenersRequest{Exposure: "world"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("bad exposure: %v", err)
 	}
 	// A host answers as if it were not there without the permission.
-	if _, err = ask(f.callers["viewer"], HostListenersRequest{}); KindOf(err) != KindNotFound || KindOf(f.call("exec", f.callers["viewer"], f.dbA)) != KindNotFound {
+	if _, err = ask(f.callers["viewer"], HostListenersRequest{}); KindOf(err) != apierror.CodeNotFound || KindOf(f.call("exec", f.callers["viewer"], f.dbA)) != apierror.CodeNotFound {
 		t.Errorf("viewer: %v; want the answer to other calls that need more", err)
 	}
 
