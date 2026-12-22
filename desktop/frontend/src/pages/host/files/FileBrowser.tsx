@@ -339,7 +339,7 @@ export default function FileBrowser({
             return;
         }
         try {
-            await WriteFile(projectID, sessionHash, joinPath(dir.path, name), [], false);
+            await WriteFile(projectID, sessionHash, joinPath(dir.path, name), new Uint8Array());
             toast.success(`Created ${name}`);
             dir.reload();
         } catch (err) {

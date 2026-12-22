@@ -31,9 +31,9 @@ function getServerURL(): string {
 // ---------- Files -------------------------------------------------------
 // Pages still call PickFileToUpload → upload path → UploadFile(path). In a
 // browser there are no real paths, so we stash the user-picked File in a
-// Map keyed by a synthetic "web-file://N" token and return that token as
-// the path. UploadFile reads the bytes back out and chunks them to the
-// server. Downloads trigger a browser download via a blob URL.
+// Map keyed by a synthetic "web-file://N/<name>" token and return that token
+// as the path; its basename is the file's name. UploadFile looks the File up
+// and streams it to the server. Downloads trigger a browser download via a blob URL.
 
 let uploadCounter = 0;
 const pendingUploads = new Map<string, File>();
@@ -64,7 +64,7 @@ function pickFile(): Promise<File | null> {
 export async function PickFileToUpload(_title?: string): Promise<string> {
     const f = await pickFile();
     if (!f) return "";
-    const id = `web-file://${++uploadCounter}`;
+    const id = `web-file://${++uploadCounter}/${f.name}`;
     pendingUploads.set(id, f);
     return id;
 }
@@ -121,8 +121,6 @@ export async function FileSize(projectID: string, sessionHash: string, path: str
     return entry.size || 0;
 }
 
-const CHUNK_SIZE = 256 * 1024;
-
 export async function ReadFile(
     projectID: string,
     sessionHash: string,
@@ -140,19 +138,20 @@ export async function ReadFile(
     return Array.from(buf);
 }
 
+// WriteFile replaces the file with data, in one request.
 export async function WriteFile(
     projectID: string,
     sessionHash: string,
     path: string,
-    data: number[],
-    appendMode: boolean,
+    data: Uint8Array<ArrayBuffer>,
 ): Promise<void> {
-    const q = new URLSearchParams({ path, append: String(appendMode) });
-    await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
+    const q = new URLSearchParams({ path });
+    const r = await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
         method: "PUT",
         headers: { "Content-Type": "application/octet-stream" },
-        body: new Uint8Array(data),
+        body: data,
     });
+    checkBytesWritten(((await r.json()) as { bytes_written?: number }).bytes_written, data.length);
 }
 
 export async function DownloadFile(
@@ -279,31 +278,7 @@ export async function UploadFile(
     const f = pendingUploads.get(localPath);
     if (!f) throw new Error(`no pending upload for ${localPath} — did PickFileToUpload run?`);
     pendingUploads.delete(localPath);
-
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    // Empty file: truncate the destination with an empty payload.
-    if (bytes.length === 0) {
-        const q = new URLSearchParams({ path: remotePath, append: "false" });
-        await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
-            method: "PUT",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: new Uint8Array(0),
-        });
-        return;
-    }
-    // First chunk truncates, rest append — matches Go WriteFile semantics.
-    for (let off = 0; off < bytes.length; off += CHUNK_SIZE) {
-        const slice = bytes.subarray(off, Math.min(off + CHUNK_SIZE, bytes.length));
-        const q = new URLSearchParams({
-            path: remotePath,
-            append: String(off > 0),
-        });
-        await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
-            method: "PUT",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: slice,
-        });
-    }
+    await UploadBrowserFile(projectID, sessionHash, remotePath, f);
 }
 
 // ---------- File management (list / stat / delete / rename / mkdir / chmod)
@@ -705,7 +680,7 @@ export async function Chmod(projectID: string, sessionHash: string, path: string
 // the File as body — browser streams it without loading into memory)
 // and creates a file_transfers row server-side so the upload shows
 // in the transfers tab with progress + cancel.
-import { uploadFile as streamingUploadFile } from "../lib/file-upload";
+import { checkBytesWritten, uploadFile as streamingUploadFile } from "../lib/file-upload";
 
 function splitDirAndName(p: string): { dir: string; name: string } {
     const i = p.lastIndexOf("/");

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -115,11 +116,9 @@ func (pctx *pluginCtx) hostFSWriteRange(_ context.Context, p *extism.CurrentPlug
 		return
 	}
 	defer f.Close()
-	if req.Offset > 0 {
-		if _, err := f.Seek(req.Offset, 0); err != nil {
-			returnEnvelope(p, stack, failed("seek: "+err.Error()))
-			return
-		}
+	if err := pctx.seekForWrite(f, req.Offset); err != nil {
+		returnEnvelope(p, stack, failed("seek: "+err.Error()))
+		return
 	}
 	body, err := base64.StdEncoding.DecodeString(req.Data)
 	if err != nil {
@@ -131,6 +130,17 @@ func (pctx *pluginCtx) hostFSWriteRange(_ context.Context, p *extism.CurrentPlug
 		return
 	}
 	returnEnvelope(p, stack, envelope{Ok: true})
+}
+
+// seekForWrite goes to offset, or to the end of f in a stream that appends
+// (the plugin, which counts from 0, cannot learn the file's size).
+func (pctx *pluginCtx) seekForWrite(f *os.File, offset int64) error {
+	whence := io.SeekStart
+	if s := pctx.activeStream(); s != nil && s.appendMode {
+		offset, whence = 0, io.SeekEnd
+	}
+	_, err := f.Seek(offset, whence)
+	return err
 }
 
 func (pctx *pluginCtx) hostFSMkdir(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {

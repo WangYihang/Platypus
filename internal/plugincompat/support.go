@@ -74,6 +74,15 @@ const (
 	// so a plugin reports the owner as unknown rather than requiring
 	// this flag.
 	FeatureFSStatOwner = "fs_stat_owner"
+	// FeatureStreamResultsFreed: in a typed stream the agent frees each
+	// host function result once the plugin makes its next call (#567).
+	// On an agent without it a plugin that does not free them itself
+	// (sys-files-write before 1.0.2) runs out of memory: see
+	// operations.HostFiles.CheckWrite.
+	FeatureStreamResultsFreed = "stream_results_freed"
+	// FeatureFileWriteAppend: a FILE_WRITE with append set adds to the
+	// end of the file (#567). An agent without it writes from the start.
+	FeatureFileWriteAppend = "file_write_append"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

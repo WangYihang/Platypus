@@ -37,6 +37,8 @@ type HostFiles struct {
 	Host    *storage.Host
 	allowed map[v2pb.StreamType]bool
 	sess    *link.Session
+	// What CheckWrite goes by; set by fs_upload only.
+	canAppend, anySize bool
 }
 
 // streamTypes are the agent streams each file action may open.
@@ -92,7 +94,7 @@ func (s *Service) registerFileStreams() {
 	s.FsUpload = define(s, Spec{
 		Name: "fs_upload", Action: authz.FilesWrite, SideEffect: Destructive,
 		Audit: transferAudit("upload.file"),
-	}, s.hostFiles)
+	}, s.uploadFiles)
 	s.FsPreviewToken = define(s, Spec{
 		Name: "fs_preview_token", Action: authz.FilesRead,
 	}, s.hostGrant)

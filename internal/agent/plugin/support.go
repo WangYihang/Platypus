@@ -52,6 +52,12 @@ func SupportedFeatures() []string {
 		// host_fs_stat and listdir entries carry uid/gid on unix
 		// (internal/agent/plugin/host_fs_owner_unix.go).
 		plugincompat.FeatureFSStatOwner,
+		// A typed stream is not bounded by the plugin's memory
+		// (streamCtx.freeLastResult).
+		plugincompat.FeatureStreamResultsFreed,
+		// host_fs_write_range honours a FILE_WRITE's append
+		// (streamCtx.appendMode).
+		plugincompat.FeatureFileWriteAppend,
 	}
 }
 
