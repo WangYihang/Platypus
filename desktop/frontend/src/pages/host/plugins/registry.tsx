@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import ChangesTab from "../ChangesTab";
 import ConfigTab from "../ConfigTab";
 import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
@@ -53,6 +54,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     info: InfoTab,
     usage: UsageTab,
     reports: ReportsTab,
+    changes: ChangesTab,
     files: FilesTab,
     processes: ProcessesTab,
     sessions: SessionsTab,
