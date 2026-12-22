@@ -132,7 +132,7 @@ func (h *EnrollmentTokensHandler) Get(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"token":  toEnrollmentListItem(res.Token, time.Now().UTC()),
-		"events": res.Events,
+		"events": toActivityItems(res.Events),
 	})
 }
 

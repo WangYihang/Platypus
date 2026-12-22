@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
 )
 
 // RegisterV2AgentRPCRoutes wires the one-shot RPC endpoints into
@@ -97,6 +98,14 @@ type v2RPCExecBody struct {
 	TimeoutMs uint32            `json:"timeout_ms"`
 }
 
+type execResponse struct {
+	Stdout   string `json:"stdout"`
+	Stderr   string `json:"stderr"`
+	ExitCode int32  `json:"exit_code"`
+	// Error says why the command could not be started, else "".
+	Error string `json:"error"`
+}
+
 // v2RPCExec adapts POST /exec to the exec operation.
 func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -122,11 +131,6 @@ func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{
-			"stdout":    res.Stdout,
-			"stderr":    res.Stderr,
-			"exit_code": res.ExitCode,
-			"error":     res.Error,
-		})
+		c.JSON(http.StatusOK, execResponse{Stdout: res.Stdout, Stderr: res.Stderr, ExitCode: res.ExitCode, Error: res.Error})
 	}
 }

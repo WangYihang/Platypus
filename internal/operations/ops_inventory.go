@@ -389,7 +389,7 @@ func (s *Service) refreshCommandHistory(ctx context.Context, c *Call, _ *Refresh
 // InventoryPolicyRequest names a project's policy, or one host's when
 // the target names a host.
 type InventoryPolicyRequest struct {
-	Project string `json:"project"`
+	Project string `json:"project" swaggerignore:"true"`
 	// HostID selects a host's own policy (HTTP routes carry it).
 	HostID string `json:"-"`
 }

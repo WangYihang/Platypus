@@ -208,6 +208,9 @@ func (h *HostsHandler) GetInventoryPolicy(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// GetHostInventoryPolicy is GetInventoryPolicy for the policy of one host.
+func (h *HostsHandler) GetHostInventoryPolicy(c *gin.Context) { h.GetInventoryPolicy(c) }
+
 // PutInventoryPolicy handles PUT .../inventory/policy with
 // {"mode": "full"|"masked"|"disabled", "redact_patterns": [...]} or
 // {"inherit": true}.
@@ -243,6 +246,9 @@ func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, res)
 }
+
+// PutHostInventoryPolicy is PutInventoryPolicy for the policy of one host.
+func (h *HostsHandler) PutHostInventoryPolicy(c *gin.Context) { h.PutInventoryPolicy(c) }
 
 // GetInventoryStatus handles GET /projects/:pid/hosts/:hid/inventory/status.
 //
@@ -282,8 +288,8 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.POST("/hosts/:hid/env/refresh", h.RefreshHostEnvironment)
 	g.GET("/hosts/:hid/command-history", h.ListHostCommandHistory)
 	g.POST("/hosts/:hid/command-history/refresh", h.RefreshHostCommandHistory)
-	g.GET("/hosts/:hid/inventory/policy", h.GetInventoryPolicy)
-	g.PUT("/hosts/:hid/inventory/policy", h.PutInventoryPolicy)
+	g.GET("/hosts/:hid/inventory/policy", h.GetHostInventoryPolicy)
+	g.PUT("/hosts/:hid/inventory/policy", h.PutHostInventoryPolicy)
 	g.GET("/hosts/:hid/inventory/status", h.GetInventoryStatus)
 	registerHostReportRoutes(g, h)
 	registerInventorySearchRoutes(g, h)

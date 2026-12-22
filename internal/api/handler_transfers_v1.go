@@ -46,8 +46,8 @@ func RegisterV1TransferRoutes(engine *gin.Engine, deps TransferRoutesDeps) {
 	auth := engine.Group("")
 	auth.Use(deps.RBAC.RequireAuth())
 
-	auth.GET("/api/v1/projects/:pid/transfers", listTransfers(ops, false))
-	auth.GET("/api/v1/projects/:pid/hosts/:hid/transfers", listTransfers(ops, true))
+	auth.GET("/api/v1/projects/:pid/transfers", listTransfers(ops))
+	auth.GET("/api/v1/projects/:pid/hosts/:hid/transfers", listHostTransfers(ops))
 	auth.POST("/api/v1/projects/:pid/transfers/:id/cancel", cancelTransfer(ops))
 	auth.GET("/api/v1/transfers", listAllTransfers(ops))
 }
@@ -112,7 +112,12 @@ func transferFilter(c *gin.Context, perHost bool) operations.TransferFilter {
 	return f
 }
 
-func listTransfers(ops *operations.Service, perHost bool) gin.HandlerFunc {
+func listTransfers(ops *operations.Service) gin.HandlerFunc { return transferList(ops, false) }
+
+// listHostTransfers handles GET /projects/{pid}/hosts/{hid}/transfers.
+func listHostTransfers(ops *operations.Service) gin.HandlerFunc { return transferList(ops, true) }
+
+func transferList(ops *operations.Service, perHost bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.ListTransfers.Do(c.Request.Context(), restCaller(c), &operations.ListTransfersRequest{
 			Project:        c.Param("pid"),

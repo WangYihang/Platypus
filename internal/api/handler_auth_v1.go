@@ -73,6 +73,13 @@ type loginRequest struct {
 	Password string `json:"password" binding:"required"`
 }
 
+type changePasswordRequest struct {
+	OldPassword string `json:"old_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required"`
+	// RevokeTokens also revokes the caller's personal access tokens.
+	RevokeTokens bool `json:"revoke_tokens"`
+}
+
 type userBody struct {
 	ID       string    `json:"id"`
 	Username string    `json:"username"`
@@ -168,11 +175,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // sessions; the current one stays signed in. revoke_tokens: true also
 // revokes the caller's personal access tokens.
 func (h *AuthHandler) ChangePassword(c *gin.Context) {
-	var req struct {
-		OldPassword  string `json:"old_password" binding:"required"`
-		NewPassword  string `json:"new_password" binding:"required"`
-		RevokeTokens bool   `json:"revoke_tokens"`
-	}
+	var req changePasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, "%s", err)
 		return

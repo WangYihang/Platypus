@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
+	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
 )
 
 // HostsHandler serves the per-project host routes. Its routes are thin

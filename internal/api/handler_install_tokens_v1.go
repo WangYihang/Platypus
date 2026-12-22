@@ -349,9 +349,13 @@ func (h *InstallTokensHandler) Get(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
+	events := make([]installDownloadEvent, 0, len(res.Events))
+	for _, e := range res.Events {
+		events = append(events, installDownloadEvent(*e))
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"install_artifact": toInstallListItem(res.Artifact, time.Now().UTC()),
-		"events":           res.Events,
+		"events":           events,
 	})
 }
 
@@ -391,6 +395,18 @@ func RegisterV1InstallTokenRoutes(engine *gin.Engine, h *InstallTokensHandler, r
 		rbac.RequireAuth(),
 		h.Trust,
 	)
+}
+
+// installDownloadEvent is one attempt to use an install link.
+type installDownloadEvent struct {
+	ID          int64     `json:"id"`
+	At          time.Time `json:"at"`
+	DownloadID  string    `json:"download_id"`
+	ClientIP    string    `json:"client_ip"`
+	ClientUA    string    `json:"client_ua"`
+	PATTokenID  string    `json:"pat_token_id"`
+	Outcome     string    `json:"outcome"`
+	ErrorDetail string    `json:"error_detail"`
 }
 
 // installTrustResponse is the agent-side trust material: pass
