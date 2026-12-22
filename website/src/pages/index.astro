@@ -44,7 +44,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
   <section class="wrap split">
     <div>
       <h2>A shell in the browser, without opening a port</h2>
-      <p>The agent dials out, so a host behind NAT or a firewall needs no inbound rule. Open a terminal, browse files, upload and download, and replay recorded sessions later. <code>sz</code> and <code>rz</code> work in the terminal too.</p>
+      <p>The agent dials out, so a host behind NAT or a firewall needs no inbound rule. Open a terminal, browse files, upload and download, and replay recorded sessions later. A large upload goes on by itself after a lost connection, and <code>sz</code> and <code>rz</code> work in the terminal.</p>
       <p><a href="/docs/agent-link/">How the link works</a>, <a href="/docs/terminal/">the terminal</a> <span class="badge info">next release</span></p>
     </div>
     <div class="crop low"><Image src={terminal} alt="A terminal on a host, open below the host's page" widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
@@ -52,7 +52,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
   <section class="wrap split flip">
     <div>
       <h2>Know what is on each host</h2>
-      <p>Processes, packages, services, containers, SSH settings and keys, logins, environment and command history, and which process listens on each port. Checks turn some of it into findings. Compare hosts side by side, or hand over a report about one.</p>
+      <p>Processes, packages, services, containers, SSH settings and keys, logins, environment and command history; hardware, developer tools, Git repositories, and which process listens on each port. Checks turn some of it into findings. Compare hosts side by side, or hand over a report about one.</p>
       <p><a href="/docs/host-inventory/">Host inventory</a> and <a href="/docs/host-report/">reports</a> <span class="badge info">next release</span></p>
     </div>
     <div class="crop"><Image src={ssh} alt="The SSH audit of a host: two findings above the effective settings of sshd" widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
@@ -68,7 +68,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
   <section class="wrap split flip">
     <div>
       <h2>See what happened while you were away</h2>
-      <p>Every host records its CPU, memory, disks and traffic once a minute. An alert opens for a new SSH key, a suspicious login, a new serious finding and, once you turn it on, a full disk. It can go to Slack, Feishu or a webhook.</p>
+      <p>Every host records its CPU, memory, disks and traffic once a minute. An alert opens for a new SSH key, a suspicious login, a new serious finding, a process that ran out of memory and, once you turn it on, a full disk. It can go to Slack, Telegram, Discord, Feishu, email, your phone or a webhook.</p>
       <p><a href="/docs/hosts/#usage">Usage</a> and <a href="/docs/alerts/">alerts</a> <span class="badge info">next release</span></p>
     </div>
     <div class="crop"><Image src={usage} alt="The usage of a host over 24 hours: CPU, memory, load and network traffic" widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
