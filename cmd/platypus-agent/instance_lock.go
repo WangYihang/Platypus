@@ -123,10 +123,10 @@ func (l *instanceLock) open() error {
 	if l.file != nil {
 		return nil
 	}
-	if err := os.MkdirAll(l.dir, 0o700); err != nil {
+	if err := os.MkdirAll(l.dir, 0o700); err != nil { //nolint:gosec // G703: the operator's own data dir
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(l.dir, instanceLockFile), os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(filepath.Join(l.dir, instanceLockFile), os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // G703: the operator's own data dir
 	if err != nil {
 		return err
 	}

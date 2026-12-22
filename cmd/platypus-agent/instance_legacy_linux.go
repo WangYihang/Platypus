@@ -18,7 +18,7 @@ import (
 // there is none, or when /proc does not say. Delete this file, its test
 // and instance_legacy_other.go once no such agents are left.
 func legacyAgentPID(dir string) int {
-	want, err := os.Stat(dir)
+	want, err := os.Stat(dir) //nolint:gosec // G703: the operator's own data dir
 	if err != nil {
 		return 0
 	}
