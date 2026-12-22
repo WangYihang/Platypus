@@ -42,6 +42,20 @@ export function topologyStylesheet(): any[] {
                 "compound-sizing-wrt-labels": "include",
             },
         },
+        // The same as a single dot, in a simple graph.
+        {
+            selector: "node[?simple]",
+            style: {
+                "background-color": "data(bg)",
+                "background-opacity": 1,
+                "shape": "ellipse",
+                "width": 26,
+                "height": 26,
+                "font-weight": 400,
+                // Drawn only where it can be read.
+                "min-zoomed-font-size": 8,
+            },
+        },
         // Session child.
         {
             selector: 'node[type="session"]',
@@ -86,7 +100,8 @@ export function topologyStylesheet(): any[] {
                 "width": 1,
                 "line-color": "data(color)",
                 "opacity": 0.85,
-                "curve-style": "bezier",
+                // Two nodes have one link at most, so none must make room.
+                "curve-style": "haystack",
                 "target-arrow-shape": "none",
             },
         },

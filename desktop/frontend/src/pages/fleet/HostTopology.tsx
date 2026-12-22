@@ -19,6 +19,10 @@ import { useTopology } from "@/pages/hooks/useTopology";
 
 import { plural } from "./agentUpgrades";
 
+// On a slow machine the graph takes a second to place this many hosts, and
+// minutes for a thousand; the page answers nothing meanwhile.
+const SIMPLE_ABOVE = 50;
+
 const NO_MACHINES: TopologyMachine[] = [];
 const nameOf = (m: TopologyMachine) => m.hostname || m.host_id.slice(0, 12);
 
@@ -61,12 +65,21 @@ function Graph({
     const scrollPast = useScrollPast();
     const machines = snapshot.machines ?? NO_MACHINES;
     const links = snapshot.links ?? [];
+    const simple = machines.length > SIMPLE_ABOVE;
     const machine = machines.find((m) => m.host_id === selectedMachine) ?? null;
     const link = links.find((l) => selectedLink === `${l.a}|${l.b}` || selectedLink === `${l.b}|${l.a}`) ?? null;
     return (
         <>
+            {simple && (
+                <p className="border-b border-border px-3 py-2 text-xs text-text-muted">
+                    Simplified, as there are more than {SIMPLE_ABOVE} hosts: one dot each, in rings around the server. Those with
+                    the fewest links between them and it are innermost.
+                </p>
+            )}
             <div className="relative min-h-0 flex-1" {...(pageScrolls && scrollPast)}>
                 <MeshGraph
+                    key={String(simple)}
+                    simple={simple}
                     label={`Topology of ${plural(machines.length, "host")} with ${plural(links.length, "mesh link")}`}
                     machines={machines}
                     meshNodes={snapshot.mesh_nodes ?? []}

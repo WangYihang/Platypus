@@ -23,6 +23,7 @@ import {
     cpuBorderColor,
     edgeColorForRTT,
 } from "./style";
+import { ringPositions } from "./rings";
 import ZoomButtons from "@/components/ZoomButtons";
 import { palette } from "@/layout/theme";
 import { cssValue } from "@/lib/cssValue";
@@ -44,9 +45,14 @@ export interface MeshGraphProps {
     machines: TopologyMachine[];
     meshNodes: TopologyMeshNodeRef[];
     links: TopologyLink[];
+    /** One dot for each host, in rings around the server: for more hosts
+     *  than fcose can place in a second. Must stay as it is while mounted. */
+    simple: boolean;
     onSelectMachine?: (hostID: string | null) => void;
     onSelectLink?: (edgeKey: string | null) => void;
 }
+
+const sessionColor = (active: boolean) => cssValue(active ? palette.success : palette.borderStrong);
 
 // elementsFor builds the cytoscape element array from the snapshot.
 // Machines become compound parents; sessions / mesh nodes become
@@ -55,7 +61,8 @@ function elementsFor({
     machines,
     meshNodes,
     links,
-}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links">): ElementDefinition[] {
+    simple,
+}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links" | "simple">): ElementDefinition[] {
     const out: ElementDefinition[] = [];
 
     const meshNodesByHost = new Map<string, TopologyMeshNodeRef>();
@@ -74,8 +81,11 @@ function elementsFor({
                 label: m.hostname || m.host_id.slice(0, 8),
                 hostId: m.host_id,
                 borderColor: cpuBorderColor(cpu),
+                simple,
+                ...(simple && { bg: sessionColor(m.sessions.some((s) => s.active)) }),
             },
         });
+        if (simple) continue;
         for (const s of m.sessions) {
             out.push({
                 group: "nodes",
@@ -84,7 +94,7 @@ function elementsFor({
                     parent: `machine:${m.host_id}`,
                     type: "session",
                     label: s.user ?? "",
-                    bg: cssValue(s.active ? palette.success : palette.borderStrong),
+                    bg: sessionColor(s.active),
                     border: cssValue(palette.border),
                     sessionId: s.id,
                     active: s.active,
@@ -121,6 +131,10 @@ function elementsFor({
         });
     }
 
+    // A link ends at the mesh node, which a simple graph leaves out.
+    const hostOf = new Map(simple ? [...meshNodesByHost].map(([host, r]) => [r.node_id, host]) : []);
+    const end = (id: string) => (hostOf.has(id) ? `machine:${hostOf.get(id)}` : `mesh:${id}`);
+
     // 3. Edges. Edge ID is the canonical pair key so in-place data
     //    updates are easy to route.
     for (const l of links) {
@@ -129,8 +143,8 @@ function elementsFor({
             group: "edges",
             data: {
                 id: `edge:${key}`,
-                source: `mesh:${l.a}`,
-                target: `mesh:${l.b}`,
+                source: end(l.a),
+                target: end(l.b),
                 up: l.up ? "up" : "down",
                 color: l.up ? edgeColorForRTT(l.rtt_ns ? l.rtt_ns / 1e6 : undefined) : cssValue(palette.borderStrong),
             },
@@ -159,9 +173,19 @@ export default function MeshGraph(props: MeshGraphProps) {
     const cyRef = useRef<Core | null>(null);
     const lastIdHashRef = useRef<string>("");
 
-    const { machines, meshNodes, links } = props;
-    const elements = useMemo(() => elementsFor({ machines, meshNodes, links }), [machines, meshNodes, links]);
+    const { machines, meshNodes, links, simple } = props;
+    const elements = useMemo(
+        () => elementsFor({ machines, meshNodes, links, simple }),
+        [machines, meshNodes, links, simple],
+    );
     const currentHash = useMemo(() => idHash(elements), [elements]);
+
+    const place = (cy: Core) => {
+        if (!simple) return runLayout(cy);
+        const at = ringPositions(elements, `mesh:${meshNodes.find((n) => n.kind === "self")?.node_id}`);
+        cy.batch(() => at.forEach((position, id) => cy.getElementById(id).position(position)));
+        cy.fit(undefined, FIT_PADDING);
+    };
 
     // Mount once.
     useEffect(() => {
@@ -170,16 +194,18 @@ export default function MeshGraph(props: MeshGraphProps) {
         const cy = cytoscape({
             container: containerRef.current,
             elements,
+            // The layout below places them; the default is a grid first.
+            layout: { name: "preset" },
             style: topologyStylesheet(),
             // wheelSensitivity is deliberately left at Cytoscape's
             // default — overriding it makes the library log a "custom
             // wheel sensitivity" warning on every mount, and our zoom
             // already feels fine out of the box.
-            minZoom: 0.25,
+            minZoom: 0.05,
             maxZoom: 2.5,
         });
         cyRef.current = cy;
-        runLayout(cy);
+        place(cy);
         lastIdHashRef.current = currentHash;
         // The box fills the page, which may still change around it.
         cy.on("resize", () => cy.fit(undefined, FIT_PADDING));
@@ -228,7 +254,7 @@ export default function MeshGraph(props: MeshGraphProps) {
             }
         });
         if (currentHash !== lastIdHashRef.current) {
-            runLayout(cy);
+            place(cy);
             lastIdHashRef.current = currentHash;
         }
     }, [elements, currentHash]);
