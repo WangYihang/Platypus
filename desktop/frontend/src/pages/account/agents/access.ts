@@ -5,24 +5,10 @@ import type { AccountPAT, MCPInfo, MCPPresetID } from "@/lib/api";
 
 export const AGENTS_PATH = "/account/ai-agents";
 
-const PERMISSION_TEXT: Record<string, string> = {
-    "hosts:read": "See projects, hosts, processes and alerts",
-    "files:read": "List folders and read files",
-    "inventory:read": "See environments, SSH keys and what starts by itself, with values masked",
-    "inventory:history": "See command history and logins",
-    "plugins:read": "See plugins and their updates",
-    "hosts:exec": "Run commands",
-    "inventory:refresh": "Have a host collect its inventory again",
-    "rpc:invoke": "Read packages, services and listening ports from a host",
-    "inventory:secrets": "See the masked values, passwords and keys among them",
-};
-
-export const permissionText = (slug: string): string => PERMISSION_TEXT[slug] ?? slug;
-
 export const PRESET_TEXT: Record<MCPPresetID, { title: string; description: string }> = {
     look: {
         title: "Look at hosts",
-        description: "Projects, hosts, running processes and alerts. No files, no commands, no changes.",
+        description: "Projects, hosts, running processes and alerts. No files, no commands, no changes. Process command lines can hold secrets.",
     },
     read: {
         title: "Read everything",

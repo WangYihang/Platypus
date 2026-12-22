@@ -4,7 +4,10 @@ import CheckboxLabel from "@/components/CheckboxLabel";
 import Mono from "@/components/Mono";
 import type { RBACPermission } from "@/lib/api";
 
-type Permission = Pick<RBACPermission, "slug" | "resource"> & Partial<RBACPermission>;
+type Permission = Pick<RBACPermission, "slug" | "resource"> & Partial<RBACPermission> & {
+    // Why it cannot be chosen.
+    blocked?: string;
+};
 
 interface Props {
     label?: string;
@@ -40,6 +43,7 @@ export default function PermissionMatrix({ label = "Permissions", permissions, s
                             <CheckboxLabel
                                 key={p.slug}
                                 checked={selected.has(p.slug)}
+                                disabled={!!p.blocked}
                                 onChange={(on) => toggle(p.slug, on)}
                             >
                                 <span className="py-1">
@@ -47,6 +51,7 @@ export default function PermissionMatrix({ label = "Permissions", permissions, s
                                     {p.description && (
                                         <span className="block text-xs text-text-muted">{p.description}</span>
                                     )}
+                                    {p.blocked && <span className="block text-xs text-warning">{p.blocked}</span>}
                                 </span>
                             </CheckboxLabel>
                         ))}

@@ -1,13 +1,14 @@
 import { useState } from "react";
 
-import CheckboxLabel from "@/components/CheckboxLabel";
-import ChoiceCard from "@/components/ChoiceCard";
-import Mono from "@/components/Mono";
+import { type Choice, ChoiceGroup } from "@/components/ChoiceCard";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import type { MCPInfo } from "@/lib/api";
+import type { MCPInfo, MCPPermission } from "@/lib/api";
+import PermissionMatrix from "@/pages/admin/access-control/PermissionMatrix";
 
-import { PRESET_TEXT, permissionText, presetChoices } from "./access";
+import { PRESET_TEXT, presetChoices } from "./access";
+
+const CUSTOM = "custom";
 
 interface Props {
     info: MCPInfo;
@@ -18,53 +19,46 @@ interface Props {
 // AccessStep chooses what an agent may do: a preset, or permission by
 // permission.
 export default function AccessStep({ info, scopes, onChange }: Props) {
-    const [custom, setCustom] = useState(false);
-    const same = (other: readonly string[]) => other.length === scopes.length && other.every((s) => scopes.includes(s));
-    return (
-        <div className="grid gap-2">
-            {presetChoices(info).map((p) => (
-                <ChoiceCard
-                    key={p.id}
-                    title={PRESET_TEXT[p.id].title}
-                    badge={p.id === "run" && <Badge tone="warning">Changes hosts</Badge>}
-                    selected={!custom && !p.blocked && same(p.scopes)}
-                    disabled={!!p.blocked}
-                    onClick={() => {
-                        setCustom(false);
-                        onChange(p.scopes);
-                    }}
-                >
+    const presets = presetChoices(info);
+    const [chosen, setChosen] = useState<string>(presets[0].blocked ? "" : presets[0].id);
+    const choices: Choice[] = [
+        ...presets.map((p) => ({
+            value: p.id,
+            title: PRESET_TEXT[p.id].title,
+            badge: p.id === "run" && <Badge tone="warning">Changes hosts</Badge>,
+            disabled: !!p.blocked,
+            children: (
+                <>
                     <span>{PRESET_TEXT[p.id].description}</span>
                     {p.blocked && <span>{p.blocked}</span>}
                     {!p.blocked && p.missing.length > 0 && (
                         <span>Without what your role does not include: {p.missing.join(", ")}.</span>
                     )}
-                </ChoiceCard>
-            ))}
-            <ChoiceCard title="Choose each permission" selected={custom} onClick={() => setCustom(true)}>
-                For example only files, or no command history.
-            </ChoiceCard>
-            {custom && (
-                <fieldset className="grid gap-1 px-3 py-2">
-                    <legend className="sr-only">Permissions</legend>
-                    {info.permissions.map((p) => (
-                        <CheckboxLabel
-                            key={p.slug}
-                            checked={scopes.includes(p.slug)}
-                            disabled={!p.held || !p.on}
-                            onChange={(on) => onChange(on ? [...scopes, p.slug] : scopes.filter((s) => s !== p.slug))}
-                        >
-                            <span className="py-1">
-                                {permissionText(p.slug)}
-                                <span className="block text-xs text-text-muted">
-                                    <Mono>{p.slug}</Mono>
-                                    {!p.held && " · not in your role"}
-                                    {p.held && !p.on && ` · off on this server (${p.setting})`}
-                                </span>
-                            </span>
-                        </CheckboxLabel>
-                    ))}
-                </fieldset>
+                </>
+            ),
+        })),
+        { value: CUSTOM, title: "Choose each permission", children: "For example only files, or no command history." },
+    ];
+    return (
+        <div className="grid gap-2">
+            <ChoiceGroup
+                label="What it may do"
+                choices={choices}
+                value={chosen}
+                onChange={(id) => {
+                    setChosen(id);
+                    const preset = presets.find((p) => p.id === id);
+                    if (preset) onChange(preset.scopes);
+                }}
+            />
+            {chosen === CUSTOM && (
+                <div className="px-3 py-2">
+                    <PermissionMatrix
+                        permissions={info.permissions.map((p) => ({ ...p, blocked: blockedReason(p) }))}
+                        selected={new Set(scopes)}
+                        onChange={(next) => onChange([...next])}
+                    />
+                </div>
             )}
             {scopes.includes("hosts:exec") && (
                 <Alert tone="warning" title="This agent will be able to run commands">
@@ -74,4 +68,9 @@ export default function AccessStep({ info, scopes, onChange }: Props) {
             )}
         </div>
     );
+}
+
+function blockedReason(p: MCPPermission): string | undefined {
+    if (!p.held) return "Not in your role";
+    return p.on ? undefined : `Off on this server (${p.setting})`;
 }

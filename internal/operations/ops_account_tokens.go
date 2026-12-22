@@ -32,6 +32,8 @@ type IssuePATRequest struct {
 	Description string   `json:"description"`
 	Scopes      []string `json:"scopes"`
 	TTLSeconds  int      `json:"ttl_seconds"`
+	// MCP marks a token made for an AI agent.
+	MCP bool `json:"mcp"`
 }
 
 func (*IssuePATRequest) scope() Scope { return Scope{} }
@@ -144,6 +146,9 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 		CreatedAt: now, ExpiresAt: now.Add(ttl),
 		// Its scopes bind on REST as well as MCP (#441).
 		ScopesEnforced: true,
+	}
+	if req.MCP {
+		pat.MCPClient = new(string)
 	}
 	c.setTarget("user_pat", id, id)
 	c.setMeta("name", req.Name)

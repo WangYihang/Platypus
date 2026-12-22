@@ -15,7 +15,7 @@ import {
 import { projectHref } from "@/layout/nav";
 import type { AccountPAT, MCPInfo, Project } from "@/lib/api";
 
-import { accessOf, permissionText } from "./access";
+import { accessOf } from "./access";
 
 interface Context {
     info?: MCPInfo;
@@ -58,7 +58,7 @@ export const agentColumns = ({ info, projects, revoke }: Context): CompleteColum
         phone: "below",
         className: "whitespace-normal",
         cell: (t) => (
-            <span title={t.scopes.map(permissionText).join("\n")}>
+            <span title={t.scopes.join("\n")}>
                 {accessOf(t, info)}
                 {t.scopes.includes("hosts:exec") && (
                     <Badge tone="warning" className="ml-2">
@@ -107,9 +107,10 @@ export const agentColumns = ({ info, projects, revoke }: Context): CompleteColum
 
 // ActivityLink opens what the agent did in the activity log. The log is a
 // project's, so with several projects it asks which.
+// scope=all adds the calls that name no project, such as list_projects.
 function ActivityLink({ token, projects }: { token: AccountPAT; projects: readonly Project[] }) {
     const label = `Activity of ${token.name}`;
-    const to = (p: Project) => projectHref(p.slug, `activity/events?token=${token.token_id}`);
+    const to = (p: Project) => projectHref(p.slug, `activity/events?token=${token.token_id}&scope=all`);
     if (projects.length === 0) return null;
     if (projects.length === 1) {
         return (

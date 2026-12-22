@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Clock } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+
 import { getAccountPAT } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
@@ -51,7 +52,7 @@ export default function ConnectionStatus({ tokenID }: { tokenID: string }) {
         );
     }
     return (
-        <Alert icon={<Spinner />} title="Waiting for the first connection">
+        <Alert icon={<Clock />} title="Waiting for the first connection">
             This changes by itself when the client connects.
         </Alert>
     );

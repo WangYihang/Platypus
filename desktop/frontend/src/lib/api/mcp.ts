@@ -5,6 +5,8 @@ import { authJSON } from "../auth";
 
 export interface MCPPermission {
     slug: string;
+    resource: string;
+    description: string;
     // The caller's role includes it somewhere.
     held: boolean;
     // The server setting the tools behind it need, and whether it is on.

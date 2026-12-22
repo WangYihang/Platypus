@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import ChoiceCard from "@/components/ChoiceCard";
+import { ChoiceGroup } from "@/components/ChoiceCard";
 import Field from "@/components/Field";
 import InlineError from "@/components/InlineError";
 import OptionSelect from "@/components/OptionSelect";
@@ -94,22 +94,16 @@ function ConnectForm({ info }: { info: MCPInfo }) {
         <>
             {problem && <Alert tone="warning">{problem}</Alert>}
             <Section title="1. Your client">
-                <div className="grid gap-2 sm:grid-cols-2">
-                    {CLIENTS.map((c) => {
+                <ChoiceGroup
+                    label="Your client"
+                    className="sm:grid-cols-2"
+                    value={clientID}
+                    onChange={setClientID}
+                    choices={CLIENTS.map((c) => {
                         const blocked = c.hosted ? hostedProblem(server, !!info.ca_pem) : undefined;
-                        return (
-                            <ChoiceCard
-                                key={c.id}
-                                title={c.label}
-                                selected={c.id === clientID}
-                                disabled={!!blocked}
-                                onClick={() => setClientID(c.id)}
-                            >
-                                {blocked ?? c.hint}
-                            </ChoiceCard>
-                        );
+                        return { value: c.id, title: c.label, disabled: !!blocked, children: blocked ?? c.hint };
                     })}
-                </div>
+                />
             </Section>
             <Section title="2. What it may do">
                 <AccessStep info={info} scopes={scopes} onChange={setScopes} />

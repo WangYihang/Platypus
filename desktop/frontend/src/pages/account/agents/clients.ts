@@ -2,12 +2,17 @@
 // from each client's documentation (docs), read on FORMATS_READ.
 export const FORMATS_READ = "2026-12-22";
 
-export type OS = "unix" | "windows";
+// The shell the commands are for. zsh and bash share theirs.
+export type Shell = "posix" | "fish" | "powershell";
+
+export const CA_FILE = "platypus-ca.pem";
 
 export interface Connection {
     url: string;
     token: string;
-    os: OS;
+    shell: Shell;
+    // The client has to be told to trust the certificate.
+    ownCertificate: boolean;
 }
 
 export interface Step {
@@ -30,27 +35,66 @@ export interface AIClient {
     hosted?: boolean;
 }
 
+const CODEX_TOKEN = "PLATYPUS_CODEX_TOKEN";
+
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 
-// Asks for the token without showing it, so that it is in no command and
-// not in the shell's history.
-const ASK: Record<OS, string> = {
-    unix: `printf 'Token: '; read -rs t; echo;`,
-    windows: `$t = (New-Object PSCredential 'x', (Read-Host 'Token' -AsSecureString)).GetNetworkCredential().Password;`,
-};
-
-function saveToken(variable: string, os: OS): Step {
-    const command =
-        os === "unix"
-            ? `${ASK.unix} printf '\\nexport ${variable}=%s\\n' "$t" >> ~/.\${SHELL##*/}rc; chmod go= ~/.\${SHELL##*/}rc; unset t`
-            : `${ASK.windows} [Environment]::SetEnvironmentVariable('${variable}', $t, 'User'); Remove-Variable t`;
-    return {
-        text: `Run this and paste the token when it asks. It is kept in the environment variable ${variable}, for you alone.`,
-        code: command,
-    };
+// ask runs commands with the token in $t. It asks for the token without
+// showing it, so that it is in no command and not in the shell's history.
+function ask(shell: Shell, commands: string): string {
+    switch (shell) {
+        case "posix":
+            return `printf 'Token: '; read -rs t; echo; ${commands}; unset t`;
+        case "fish":
+            return `read -s -P 'Token: ' t; ${commands}; set -e t`;
+        case "powershell":
+            return `$t = (New-Object PSCredential 'x', (Read-Host 'Token' -AsSecureString)).GetNetworkCredential().Password; ${commands}; Remove-Variable t`;
+    }
 }
 
-const RESTART = "Quit the app if it is open, and start it from a new terminal, so that it sees the variable.";
+// The file a new terminal reads: zsh's, or bash's, which on macOS is
+// another one as each terminal there is a login shell.
+const START_FILE =
+    'if [ -z "$BASH_VERSION" ]; then f=~/.zshrc; elif [ "$(uname)" != Darwin ]; then f=~/.bashrc; ' +
+    "elif [ -f ~/.bash_profile ] || [ ! -f ~/.profile ]; then f=~/.bash_profile; else f=~/.profile; fi";
+
+const SAVE_TOKEN: Record<Shell, (variable: string) => string> = {
+    posix: (v) => `${START_FILE}; printf '\\nexport ${v}=%s\\n' "$t" >> $f; chmod go= $f`,
+    fish: (v) => `set -Ux ${v} $t`,
+    powershell: (v) => `[Environment]::SetEnvironmentVariable('${v}', $t, 'User')`,
+};
+
+// trustCommand sets the variable that names the certificate's file, in
+// this terminal and in later ones.
+export function trustCommand(variable: string, shell: Shell): string {
+    const line = `export ${variable}="$HOME/${CA_FILE}"`;
+    switch (shell) {
+        case "posix":
+            return `${START_FILE}; ${line}; printf '\\n%s\\n' '${line}' >> $f`;
+        case "fish":
+            return `set -Ux ${variable} "$HOME/${CA_FILE}"`;
+        case "powershell":
+            return `$env:${variable} = "$HOME\\${CA_FILE}"; [Environment]::SetEnvironmentVariable('${variable}', $env:${variable}, 'User')`;
+    }
+}
+
+const FROM_TERMINAL = "Quit the app if it is open, and start it from a new terminal, so that it sees the variable.";
+
+// jsonFile is the server in a JSON file of the user, the token with it.
+function jsonFile(file: string, server: object, { shell, ownCertificate }: Connection): Step[] {
+    return [
+        {
+            text: "Add this to the file. If it has servers already, add the platypus part to them. The token is in it: never put this file into a repository.",
+            file,
+            code: json({ mcpServers: { platypus: server } }),
+        },
+        // On Windows the folder of a user is closed to others already.
+        ...(shell === "powershell" ? [] : [{ text: "Let nobody else on this computer read it.", code: `chmod 600 ${file}` }]),
+        { text: ownCertificate ? FROM_TERMINAL : "Quit the app if it is open, and start it again." },
+    ];
+}
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 export const CLIENTS: readonly AIClient[] = [
     {
@@ -59,12 +103,13 @@ export const CLIENTS: readonly AIClient[] = [
         hint: "One command in a terminal",
         docs: "https://code.claude.com/docs/en/mcp",
         caVariable: "NODE_EXTRA_CA_CERTS",
-        steps: ({ url, os }) => [
+        steps: ({ url, shell }) => [
             {
                 text: "Run this and paste the token when it asks. Claude Code keeps it in its own settings file.",
-                code:
-                    `${ASK[os]} claude mcp add --transport http --scope user platypus ${url} --header "Authorization: Bearer $t"; ` +
-                    (os === "unix" ? "unset t" : "Remove-Variable t"),
+                code: ask(
+                    shell,
+                    `claude mcp add --transport http --scope user platypus ${url} --header "Authorization: Bearer $t"`,
+                ),
             },
             { text: "Check the connection.", code: "claude mcp list" },
         ],
@@ -75,13 +120,16 @@ export const CLIENTS: readonly AIClient[] = [
         hint: "Command line, desktop app and editor extension",
         docs: "https://developers.openai.com/codex/mcp",
         caVariable: "CODEX_CA_CERTIFICATE",
-        steps: ({ url, os }) => [
-            saveToken("PLATYPUS_CODEX_TOKEN", os),
+        steps: ({ url, shell }) => [
+            {
+                text: `Run this and paste the token when it asks. It is kept in the environment variable ${CODEX_TOKEN}, for you alone.`,
+                code: ask(shell, SAVE_TOKEN[shell](CODEX_TOKEN)),
+            },
             {
                 text: "Add the server.",
-                code: `codex mcp add platypus --url ${url} --bearer-token-env-var PLATYPUS_CODEX_TOKEN`,
+                code: `codex mcp add platypus --url ${url} --bearer-token-env-var ${CODEX_TOKEN}`,
             },
-            { text: RESTART },
+            { text: FROM_TERMINAL },
         ],
     },
     {
@@ -90,19 +138,7 @@ export const CLIENTS: readonly AIClient[] = [
         hint: "Cursor is called Grok Build since November 2026",
         docs: "https://cursor.com/docs/context/mcp",
         caVariable: "NODE_EXTRA_CA_CERTS",
-        steps: ({ url, os }) => [
-            saveToken("PLATYPUS_CURSOR_TOKEN", os),
-            {
-                text: "Add this to the file. If it has servers already, add the platypus part to them.",
-                file: "~/.cursor/mcp.json",
-                code: json({
-                    mcpServers: {
-                        platypus: { url, headers: { Authorization: "Bearer ${env:PLATYPUS_CURSOR_TOKEN}" } },
-                    },
-                }),
-            },
-            { text: RESTART },
-        ],
+        steps: (c) => jsonFile("~/.cursor/mcp.json", { url: c.url, headers: bearer(c.token) }, c),
     },
     {
         id: "vscode",
@@ -110,29 +146,13 @@ export const CLIENTS: readonly AIClient[] = [
         hint: "GitHub Copilot, also on the command line",
         docs: "https://code.visualstudio.com/docs/copilot/reference/mcp-configuration",
         caVariable: "NODE_EXTRA_CA_CERTS",
-        steps: ({ url, os }) => [
-            saveToken("PLATYPUS_VSCODE_TOKEN", os),
-            {
-                text: "Add this to the file. If it has servers already, add the platypus part to them.",
-                file: "~/.copilot/mcp-config.json",
-                code: json({
-                    mcpServers: {
-                        platypus: {
-                            type: "http",
-                            url,
-                            headers: { Authorization: "Bearer ${PLATYPUS_VSCODE_TOKEN}" },
-                            tools: ["*"],
-                        },
-                    },
-                }),
-            },
-            { text: RESTART },
-        ],
+        steps: (c) =>
+            jsonFile("~/.copilot/mcp-config.json", { type: "http", url: c.url, headers: bearer(c.token), tools: ["*"] }, c),
     },
     {
         id: "claude-desktop",
         label: "Claude app",
-        hint: "claude.ai, desktop and phone",
+        hint: "claude.ai, desktop and phone. Anthropic keeps the token.",
         docs: "https://support.claude.com/en/articles/11175166",
         hosted: true,
         steps: ({ url }) => [
@@ -148,10 +168,10 @@ export const CLIENTS: readonly AIClient[] = [
         docs: "https://modelcontextprotocol.io/docs/develop/connect-remote-servers",
         steps: ({ url, token }) => [
             {
-                text: "This is the usual form; the client's documentation says where it goes. The token is in it: keep the file to yourself.",
+                text: "This is the usual form; the client's documentation says where it goes. The token is in it: never put this file into a repository.",
                 file: "MCP settings of the client",
                 code: json({
-                    mcpServers: { platypus: { type: "http", url, headers: { Authorization: `Bearer ${token}` } } },
+                    mcpServers: { platypus: { type: "http", url, headers: bearer(token) } },
                 }),
             },
         ],

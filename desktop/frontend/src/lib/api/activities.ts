@@ -55,6 +55,8 @@ export interface ListActivitiesOpts {
     sources?: ActivitySource[];
     outcome?: ActivityOutcome;
     sessionId?: string;
+    // The id of the access token used.
+    token?: string;
     targetType?: string;
     targetId?: string;
     q?: string;
@@ -87,6 +89,7 @@ function buildActivityParams(opts: ListActivitiesOpts): URLSearchParams {
     if (opts.sources && opts.sources.length) p.set("source", opts.sources.join(","));
     if (opts.outcome) p.set("outcome", opts.outcome);
     if (opts.sessionId) p.set("session_id", opts.sessionId);
+    if (opts.token) p.set("token", opts.token);
     if (opts.targetType) p.set("target_type", opts.targetType);
     if (opts.targetId) p.set("target_id", opts.targetId);
     if (opts.q) p.set("q", opts.q);

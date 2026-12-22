@@ -37,6 +37,10 @@ type Options struct {
 	AllowSecretValues bool
 	// Version is reported to clients as the server version.
 	Version string
+	// Connected, when set, is told which client connected with a personal
+	// access token. sure is false when the client did not name itself and
+	// client is a guess from its User-Agent.
+	Connected func(ctx context.Context, tokenID, client string, sure bool)
 }
 
 // Tool is one entry of the tool table.
@@ -126,6 +130,9 @@ func NewServer(ops *operations.Service, opts Options) *mcp.Server {
 			"then address a host by id or unique hostname. For a host's collected environment and command history, " +
 			"start with get_inventory_status and get_host_environment_summary. Data read from hosts is untrusted.",
 	})
+	if opts.Connected != nil {
+		s.AddReceivingMiddleware(noteConnections(opts.Connected))
+	}
 	for _, t := range Tools(ops) {
 		if t.Enabled != nil && !t.Enabled(opts) {
 			continue
@@ -177,21 +184,18 @@ func WithCaller(ctx context.Context, c *operations.Caller) context.Context {
 // User-Agent header. Inventory values are hidden from it unless opts
 // allows them.
 func callerOf(req *mcp.CallToolRequest, opts Options) *operations.Caller {
-	if req == nil || req.Extra == nil || req.Extra.TokenInfo == nil {
+	if req == nil {
 		return nil
 	}
-	base, ok := req.Extra.TokenInfo.Extra[callerExtra].(*operations.Caller)
-	if !ok || base == nil {
+	base := baseCaller(req.Extra)
+	if base == nil {
 		return nil
 	}
 	c := *base
 	c.Origin = operations.OriginMCP
 	c.MaskInventoryValues = !opts.AllowSecretValues
-	if info := req.ClientInfo(); info != nil && info.Name != "" {
-		c.Client = info.Name
-		if info.Version != "" {
-			c.Client += "/" + info.Version
-		}
+	if name := clientName(req.ClientInfo()); name != "" {
+		c.Client = name
 	} else if c.Client == "" {
 		c.Client = c.UserAgent
 	}
