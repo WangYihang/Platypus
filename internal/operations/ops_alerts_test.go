@@ -284,7 +284,7 @@ func TestOwnAlertRules(t *testing.T) {
 	if err := remove("A", own.ID); KindOf(err) != KindNotFound {
 		t.Fatalf("deleted twice: %v", err)
 	}
-	for range MaxAlertRules - 5 {
+	for range MaxAlertRules - len(alerts.Kinds) {
 		if _, err := create(storage.AlertHostOffline, AlertRuleFields{}); err != nil {
 			t.Fatal(err)
 		}
