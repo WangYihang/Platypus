@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -103,6 +104,8 @@ type WebhookClient struct {
 	allowed Allowed
 	proxy   *url.URL
 	fixed   []string
+	// trusting: see Trusting.
+	trusting bool
 	// roots replaces the system's certificate authorities in tests.
 	roots *x509.CertPool
 }
@@ -139,7 +142,15 @@ type SendError struct {
 	Status int
 	// Retry: it may work later.
 	Retry bool
+	// Wait is how long the receiver asks to be left alone, at least.
+	Wait time.Duration
+	// Answer is the start of what the receiver said with Status, for who
+	// knows its format. It is not to be shown.
+	Answer []byte
 }
+
+// CapWait limits a wait that a receiver asks for to a day.
+func CapWait(d time.Duration) time.Duration { return min(max(d, 0), 24*time.Hour) }
 
 func (e *SendError) Error() string { return e.Reason }
 
@@ -216,6 +227,10 @@ func (w *WebhookClient) Post(ctx context.Context, rawURL string, header http.Hea
 	defer func() { _ = resp.Body.Close() }()
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if err := statusError(resp.StatusCode); err != nil {
+		if s, bad := strconv.ParseInt(resp.Header.Get("Retry-After"), 10, 32); bad == nil {
+			err.Wait = CapWait(time.Duration(s) * time.Second)
+		}
+		err.Answer = answer
 		return nil, err
 	}
 	return answer, nil
@@ -225,7 +240,7 @@ func (w *WebhookClient) Post(ctx context.Context, rawURL string, header http.Hea
 func (w *WebhookClient) client(way route) *http.Client {
 	dialer := &net.Dialer{Timeout: webhookTimeout, Control: func(_, address string, _ syscall.RawConn) error {
 		ap, err := netip.ParseAddrPort(address)
-		if err != nil || !w.permits(ap.Addr(), way.allowedOnly) {
+		if err != nil || (!way.anywhere && !w.permits(ap.Addr(), way.allowedOnly)) {
 			return way.refusal
 		}
 		return nil
@@ -243,7 +258,7 @@ func (w *WebhookClient) client(way route) *http.Client {
 	}
 }
 
-func statusError(status int) error {
+func statusError(status int) *SendError {
 	if status >= 200 && status <= 299 {
 		return nil
 	}

@@ -22,9 +22,10 @@ import (
 
 // Kinds of channels.
 const (
-	ChannelJSON   = "json"
-	ChannelSlack  = "slack"
-	ChannelFeishu = "feishu"
+	ChannelJSON     = "json"
+	ChannelSlack    = "slack"
+	ChannelFeishu   = "feishu"
+	ChannelTelegram = "telegram"
 )
 
 // Settings of the kinds.
@@ -45,15 +46,16 @@ type channelKind struct {
 	spacing time.Duration
 	// check returns where the settings send to, as it may be shown, "" when
 	// they do not say. They are the changed ones only.
-	check func(ctx context.Context, client *notify.WebhookClient, changed storage.ChannelSettings) (target string, err error)
+	check func(ctx context.Context, w *Channels, changed storage.ChannelSettings) (target string, err error)
 	// send sends m. Its error is a notify.SendError.
-	send func(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error
+	send func(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error
 }
 
 var channelKinds = map[string]channelKind{
-	ChannelJSON:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendJSON},
-	ChannelSlack:  {map[string]bool{settingURL: true}, 30 * time.Second, checkURL, sendSlack},
-	ChannelFeishu: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendFeishu},
+	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
+	ChannelSlack:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelSlack), sendSlack},
+	ChannelFeishu:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
+	ChannelTelegram: {map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}, 30 * time.Second, checkTelegram, sendTelegram},
 }
 
 // ChannelKinds returns the kinds, sorted.
@@ -87,17 +89,19 @@ func (w *Channels) CheckChange(ctx context.Context, kind string, changed storage
 			return "", fmt.Errorf("%s is required", name)
 		}
 	}
-	return k.check(ctx, w.clientFor(kind), changed)
+	return k.check(ctx, w, changed)
 }
 
-func checkURL(ctx context.Context, client *notify.WebhookClient, changed storage.ChannelSettings) (string, error) {
-	if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
-		return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
+func checkURL(kind string) func(context.Context, *Channels, storage.ChannelSettings) (string, error) {
+	return func(ctx context.Context, w *Channels, changed storage.ChannelSettings) (string, error) {
+		if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
+			return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
+		}
+		if changed[settingURL] == "" {
+			return "", nil
+		}
+		return w.clientFor(kind).CheckURL(ctx, changed[settingURL])
 	}
-	if changed[settingURL] == "" {
-		return "", nil
-	}
-	return client.CheckURL(ctx, changed[settingURL])
 }
 
 // Headers of a webhook message. The signature is "sha256=" and the hex
@@ -109,7 +113,7 @@ const (
 	HeaderSignature = "X-Platypus-Signature"
 )
 
-func sendJSON(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	body, err := json.Marshal(m.json())
 	if err != nil {
 		return errUnwritten
@@ -119,7 +123,7 @@ func sendJSON(ctx context.Context, client *notify.WebhookClient, settings storag
 		header.Set(HeaderDelivery, m.delivery)
 	}
 	sign(header, settings[settingSigningKey], m.now, body)
-	_, err = client.Post(ctx, settings[settingURL], header, body)
+	_, err = w.clientFor(ChannelJSON).Post(ctx, settings[settingURL], header, body)
 	return err
 }
 
@@ -146,7 +150,7 @@ const (
 	feishuText  = 14_000
 )
 
-func sendSlack(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+func sendSlack(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	host := ""
 	if u, err := url.Parse(settings[settingURL]); err == nil {
 		host = u.Hostname()
@@ -155,7 +159,7 @@ func sendSlack(ctx context.Context, client *notify.WebhookClient, settings stora
 	if err != nil {
 		return errUnwritten
 	}
-	_, err = client.Post(ctx, settings[settingURL], nil, body)
+	_, err = w.clientFor(ChannelSlack).Post(ctx, settings[settingURL], nil, body)
 	return err
 }
 
@@ -172,12 +176,12 @@ func (m message) slack(host string) string {
 	return slackClean(m.title()) + "\n" + m.text(limit, slackClean) + "\n" + href
 }
 
-func sendFeishu(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	body, err := notify.FeishuMessage(m.feishu(), settings[settingSigningKey], m.now)
 	if err != nil {
 		return errUnwritten
 	}
-	answer, err := client.Post(ctx, settings[settingURL], nil, body)
+	answer, err := w.clientFor(ChannelFeishu).Post(ctx, settings[settingURL], nil, body)
 	if err != nil {
 		return err
 	}

@@ -132,8 +132,8 @@ them the record of the messages about them.
 
 ## Channels
 
-An admin can have alerts sent to Slack, Feishu / Lark or a service of
-their own. Add a channel under *Alerts → Channels*, send a test, then
+An admin can have alerts sent to Slack, Feishu / Lark, Telegram or a
+service of their own. Add a channel under *Alerts → Channels*, send a test, then
 choose it in the rules that should use it. **No rule sends anything until
 a channel is chosen in it**, and alerts that opened before that are not
 sent later, unless they open again. A project can have 20 channels.
@@ -201,6 +201,7 @@ same group cannot be recognised.
 |---|---|
 | Slack (`slack`) | `{"text": "..."}` for an incoming webhook. Discord takes it too, at its webhook URL with `/slack` at the end |
 | Feishu / Lark (`feishu`) | A card for a custom bot, with the bot's secret as signing key if it verifies signatures. This is separate from the [server-wide bot](notifications.md) |
+| Telegram (`telegram`) | A message from your own bot, see [Telegram](#telegram) |
 | JSON (`json`) | A POST with the JSON below |
 
 ```json
@@ -266,6 +267,33 @@ expected = "sha256=" + hmac.new(key, timestamp.encode() + b"." + body, "sha256")
 ok = hmac.compare_digest(expected, signature) and abs(time.time() - int(timestamp)) < 300
 ```
 
+### Telegram
+
+1. Send `/newbot` to @BotFather in Telegram. It answers with the token of
+   the new bot.
+2. Add the bot to the group, or to the channel as an administrator. To get
+   the messages yourself, send `/start` to the bot.
+3. For a public group or channel, the chat id is its `@name`. Otherwise
+   send a message that starts with `/` to the group and open
+   `https://api.telegram.org/bot<token>/getUpdates`: the chat id is the
+   number at `chat`, `id`, negative for a group.
+4. For a group with topics, the topic id is the number before the last one
+   in the link to a message of the topic.
+
+The token is stored encrypted. It is a part of the address Telegram uses,
+and is in no log, error or answer of Platypus. Whoever has it controls the
+bot, so use a bot for this only.
+
+Names from hosts are shown as they are, in a block in which Telegram makes
+no links or mentions. When Telegram asks for a pause, nothing is sent to
+the channel before it is over. The same holds for other receivers that
+answer 429 or 503 with `Retry-After`, up to a day.
+
+Where Telegram is blocked, the operator can set a
+[proxy](#through-a-proxy), or a self-hosted Bot API server with
+`--telegram-api-url http://telegram-bot-api:8081`. That server is reached
+directly, may be internal, and gets the bot tokens of all projects.
+
 ### Addresses
 
 Project admins choose the URL, and the request leaves from the server's
@@ -298,7 +326,7 @@ file with `--alert-channel-proxy-file`. For channels with a proxy:
 
 | The receiver | |
 |---|---|
-| A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `discord.com` (Slack), `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark) | Through the proxy |
+| A host of the channel's service: `hooks.slack.com`, `hooks.slack-gov.com`, `discord.com` (Slack), `open.feishu.cn`, `open.larksuite.com` (Feishu / Lark), `api.telegram.org` | Through the proxy |
 | A host name in `--alert-channel-allow`, such as `chat.example.com`. It must be exact, without wildcards | Through the proxy |
 | An address in `--alert-channel-allow`, or a name that leads only there | Directly |
 | Anything else, so also a JSON receiver on the internet that the operator did not name | Refused |
@@ -313,9 +341,9 @@ file with `--alert-channel-proxy-file`. For channels with a proxy:
 - Without a proxy, a host name in `--alert-channel-allow` does nothing, and
   the log says so at the start: allow the address.
 
-The settings of a channel, its URL and signing key, are stored encrypted.
-Nobody can read them again, and they are in no log; only the host of the
-URL is shown.
+The settings of a channel, such as its URL and signing key, are stored
+encrypted. Nobody can read them again, and they are in no log; only the
+host of the URL, or the chat id, is shown.
 
 ## Permissions
 
@@ -350,7 +378,7 @@ most 200, and `cursor`).
 | `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
 | `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
 | `GET /alert_channels` | With the names of the stored settings, not their values. `server_bot` says whether there is a server-wide bot |
-| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`), and optionally `enabled` and `host_events` |
+| `POST /alert_channels` | `kind`, `name`, `settings` (`url`, and for some kinds `signing_key`; for Telegram `bot_token`, `chat_id` and optionally `topic_id`), and optionally `enabled` and `host_events` |
 | `PATCH /alert_channels/{id}` | The same fields but `kind`. Settings that are left out stay; an empty one is removed |
 | `DELETE /alert_channels/{id}` | Also deletes the record of its messages |
 | `GET /alert_channels/{id}/deliveries` | The messages, the latest first, with how many alerts and hosts each told of and whether it arrived |

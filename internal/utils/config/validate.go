@@ -358,6 +358,11 @@ func (o *Options) validateNotifications() error {
 	if _, err := notify.ParseProxies(o.AlertChannelProxy); err != nil {
 		return fmt.Errorf("%s (PLATYPUS_ALERT_CHANNEL_PROXY): %w", notify.ProxyFlag, err)
 	}
+	if o.TelegramAPIURL != "" {
+		if err := checkURL(o.TelegramAPIURL, "http", "https"); err != nil {
+			return fmt.Errorf("--telegram-api-url (PLATYPUS_TELEGRAM_API_URL): %w", err)
+		}
+	}
 	webhook := strings.TrimSpace(o.FeishuWebhook)
 	if webhook == "" {
 		if strings.TrimSpace(o.FeishuWebhookSecret) != "" {

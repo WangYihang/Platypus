@@ -99,6 +99,8 @@ type Options struct {
 
 	AlertChannelProxyFile string `name:"alert-channel-proxy-file" env:"PLATYPUS_ALERT_CHANNEL_PROXY_FILE" placeholder:"PATH" help:"Read --alert-channel-proxy from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --alert-channel-proxy."`
 
+	TelegramAPIURL string `name:"telegram-api-url" env:"PLATYPUS_TELEGRAM_API_URL" placeholder:"URL" help:"Self-hosted Telegram Bot API server for Telegram alert channels, e.g. http://telegram-bot-api:8081. It is reached directly, also at an internal address and with --alert-channel-proxy set, and gets the bot tokens of all projects. Empty uses https://api.telegram.org."`
+
 	NotifyTitleTemplate string `name:"notify-title-template" env:"PLATYPUS_NOTIFY_TITLE_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification titles. Empty uses the built-in Chinese title. Available fields and examples: docs/notifications.md."`
 
 	NotifyBodyTemplate string `name:"notify-body-template" env:"PLATYPUS_NOTIFY_BODY_TEMPLATE" placeholder:"TEMPLATE" help:"Go text/template for external host online/offline notification bodies. Empty uses the built-in Chinese body with host, project, system, user, IP and time lines. Available fields and examples: docs/notifications.md."`

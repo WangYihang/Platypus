@@ -539,6 +539,8 @@ type DeliveryResult struct {
 	Error string
 	// Retry: it may work later.
 	Retry bool
+	// Wait is how long the receiver asks to be left alone.
+	Wait time.Duration
 }
 
 // FinishAttempt stores how sending a claimed delivery went. A message
@@ -563,6 +565,9 @@ func (r *AlertsRepo) FinishAttempt(ctx context.Context, channelID, deliveryID st
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_deliveries SET error = ?`+pending, res.Error, deliveryID); err != nil {
 			return err
 		}
+		if err := holdChannel(ctx, tx, channelID, now.Add(res.Wait).UnixMilli()); err != nil {
+			return err
+		}
 		last := DeliveryAttempts
 		if !res.Retry {
 			last = 0
@@ -571,6 +576,12 @@ func (r *AlertsRepo) FinishAttempt(ctx context.Context, channelID, deliveryID st
 			ms, deliveryID, last)
 		return err
 	})
+}
+
+// holdChannel sends nothing to a channel before until.
+func holdChannel(ctx context.Context, tx *sql.Tx, id string, until int64) error {
+	_, err := tx.ExecContext(ctx, `UPDATE alert_channels SET next_send_at = ? WHERE id = ? AND next_send_at < ?`, until, id, until)
+	return err
 }
 
 // NoteChannelResult stores how a message to a channel went that is no

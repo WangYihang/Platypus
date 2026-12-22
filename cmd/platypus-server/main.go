@@ -509,7 +509,7 @@ func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
 	allowed, _ := notify.ParseAllowed(cfg.AlertChannelAllow)
 	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
-	channels.Proxies, channels.ServerBot = proxies, cfg.FeishuWebhook
+	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
 	if len(proxies) > 0 {
 		log.L.Info("alert_channel_proxy_enabled", "channels", proxies.String())
 	} else if len(allowed.Names) > 0 {

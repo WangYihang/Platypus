@@ -54,24 +54,58 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
     },
 };
 
-interface ChannelKindInfo {
+/** A setting of a channel, as the form asks for it. */
+export interface ChannelSetting {
+    name: string;
     label: string;
-    urlHint: string;
-    /** What the signing key is; absent for a kind without one. */
-    signing?: string;
+    hint: string;
+    placeholder?: string;
+    optional?: boolean;
+    /** It is hidden while it is typed. */
+    secret?: boolean;
+    /** The channel's target shows it, or a part of it. */
+    target?: boolean;
 }
 
+interface ChannelKindInfo {
+    label: string;
+    settings: readonly ChannelSetting[];
+    /** How to get the settings, step by step. */
+    help?: readonly string[];
+}
+
+const url = (hint: string): ChannelSetting => ({
+    name: "url",
+    label: "URL",
+    placeholder: "https://",
+    target: true,
+    hint: `${hint} It is stored encrypted; later only its host is shown.`,
+});
+
+const signingKey = (hint: string): ChannelSetting => ({ name: "signing_key", label: "Signing key", hint, optional: true, secret: true });
+
 export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
-    slack: { label: "Slack", urlHint: "The incoming webhook URL of Slack, or of a service that takes Slack messages." },
+    slack: { label: "Slack", settings: [url("The incoming webhook URL of Slack, or of a service that takes Slack messages.")] },
     feishu: {
         label: "Feishu / Lark",
-        urlHint: "The webhook URL of a custom bot.",
-        signing: "Only for a bot with signature verification: its secret.",
+        settings: [url("The webhook URL of a custom bot."), signingKey("Only for a bot with signature verification: its secret.")],
+    },
+    telegram: {
+        label: "Telegram",
+        help: [
+            "Send /newbot to @BotFather in Telegram. It answers with the token of the new bot.",
+            "Add the bot to the group, or to the channel as an administrator. To get the messages yourself, send /start to the bot.",
+            "Send a message that starts with / to the group, then open https://api.telegram.org/bot<token>/getUpdates: the chat id is the number at “chat”, “id”. For a public group or channel its @name does.",
+        ],
+        settings: [
+            { name: "bot_token", label: "Bot token", hint: "It is stored encrypted and not shown again.", placeholder: "123456789:AAE…", secret: true },
+            { name: "chat_id", label: "Chat id", hint: "Negative for a group.", placeholder: "-1001234567890", target: true },
+            { name: "topic_id", label: "Topic id", hint: "Only for a group with topics: the number in the link to a message, before the last one.", optional: true },
+        ],
     },
     json: {
         label: "JSON",
-        urlHint: "Gets a POST with JSON.",
-        signing: "Optional. Lets the receiver check that a message is from this server.",
+        settings: [url("Gets a POST with JSON."), signingKey("Optional. Lets the receiver check that a message is from this server.")],
     },
 };
 

@@ -21,9 +21,10 @@ const ProxyFlag = "--alert-channel-proxy"
 // ServiceHosts are the kinds of channels, with the hosts of the service
 // that a proxy may be asked for without the operator naming them.
 var ServiceHosts = map[string][]string{
-	"json":   nil,
-	"slack":  {"hooks.slack.com", "hooks.slack-gov.com", "discord.com"},
-	"feishu": {"open.feishu.cn", "open.larksuite.com"},
+	"json":     nil,
+	"slack":    {"hooks.slack.com", "hooks.slack-gov.com", "discord.com"},
+	"feishu":   {"open.feishu.cn", "open.larksuite.com"},
+	"telegram": {"api.telegram.org"},
 }
 
 // Allowed is what the operator lets channels reach besides public
@@ -102,9 +103,19 @@ func (w *WebhookClient) Through(proxy *url.URL, kind string) *WebhookClient {
 	return &c
 }
 
+// Trusting returns the client for a URL that the operator chose: it goes
+// there directly and does not check the address.
+func (w *WebhookClient) Trusting() *WebhookClient {
+	c := *w
+	c.trusting = true
+	return &c
+}
+
 // route is the way to one receiver.
 type route struct {
-	proxy *url.URL
+	// anywhere: connect to any address.
+	anywhere bool
+	proxy    *url.URL
 	// allowedOnly: connect to addresses that the operator allowed, not to
 	// public ones.
 	allowedOnly bool
@@ -115,6 +126,9 @@ type route struct {
 // nor does a message that the proxy did not pass on.
 func (w *WebhookClient) route(ctx context.Context, u *url.URL) (route, error) {
 	plain := u.Scheme != "https"
+	if w.trusting {
+		return route{anywhere: true}, nil
+	}
 	if w.proxy == nil {
 		return route{allowedOnly: plain, refusal: refusedAddress(plain)}, nil
 	}

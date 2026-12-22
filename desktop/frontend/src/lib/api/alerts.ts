@@ -91,13 +91,13 @@ export interface AlertRule {
     channels: { id: string; name: string }[];
 }
 
-export type ChannelKind = "json" | "slack" | "feishu";
+export type ChannelKind = "json" | "slack" | "feishu" | "telegram";
 
 export interface AlertChannel {
     id: string;
     name: string;
     kind: ChannelKind;
-    /** Where it sends to, as it may be shown: the host of a URL. */
+    /** Where it sends to, as it may be shown: the host of a URL, or a chat id. */
     target: string;
     enabled: boolean;
     /** It is told of hosts that go online or offline. */
@@ -233,7 +233,7 @@ export interface AlertChannelFields {
     enabled?: boolean;
     host_events?: boolean;
     /**
-     * url, and signing_key for some kinds. They are stored encrypted and
+     * Such as url; they depend on the kind. They are stored encrypted and
      * never come back; "" removes one, and those left out stay.
      */
     settings?: Record<string, string>;

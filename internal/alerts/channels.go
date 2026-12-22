@@ -33,6 +33,9 @@ type Channels struct {
 	// ServerBot is the URL of the server-wide bot, which is told of the
 	// hosts of all projects, "" without one.
 	ServerBot string
+	// TelegramAPI is a Bot API server the operator chose instead of
+	// DefaultTelegramAPI, "" for none.
+	TelegramAPI string
 
 	db     *storage.DB
 	client *notify.WebhookClient
@@ -142,7 +145,9 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		res.Error = err.Error()
 		var failed *notify.SendError
-		res.Retry = errors.As(err, &failed) && failed.Retry
+		if errors.As(err, &failed) {
+			res.Retry, res.Wait = failed.Retry, failed.Wait
+		}
 	}
 	if err := repo.FinishAttempt(ctx, channelID, delivery, res, w.now()); err != nil {
 		return err
@@ -185,5 +190,5 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 	}
 	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug)
 	m.now = w.now()
-	return kind.send(ctx, w.clientFor(ch.Kind), settings, m)
+	return kind.send(ctx, w, settings, m)
 }

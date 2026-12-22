@@ -81,7 +81,7 @@ export default function AlertChannelsPage() {
                         state="empty"
                         icon={<Webhook />}
                         title="No channels"
-                        description="Add one to have alerts and host events sent to Slack, Feishu or a service of your own."
+                        description="Add one to have alerts and host events sent to Slack, Feishu, Telegram or a service of your own."
                         action={add}
                     />
                 }
@@ -160,7 +160,7 @@ function channelColumns({ testing, test, turn, open }: Actions): CompleteColumn<
             phone: "left",
             cell: (w) => (
                 <>
-                    {CHANNEL_KINDS[w.kind]?.label ?? w.kind} at <Mono>{w.target}</Mono>
+                    {CHANNEL_KINDS[w.kind]?.label ?? w.kind} · <Mono>{w.target}</Mono>
                     {w.host_events && <span className="text-text-secondary"> · host events</span>}
                 </>
             ),

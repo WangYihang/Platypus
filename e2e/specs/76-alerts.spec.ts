@@ -166,6 +166,21 @@ test("the real server keeps the URL of a channel to itself", async ({ page }) =>
     await expect(page.locator("body")).not.toContainText("pager.invalid/token");
     await page.getByTestId("alert-channels-table").getByRole("button", { name: "Details" }).click();
     await expect(page.getByText("No messages yet")).toBeVisible();
+
+    await page.getByRole("button", { name: "Add channel" }).click();
+    await dialog.getByRole("combobox", { name: "Kind" }).click();
+    await page.getByRole("option", { name: "Telegram" }).click();
+    await expect(dialog.getByText("How to set it up")).toBeVisible();
+    await dialog.getByLabel("Name").fill("Chat");
+    await dialog.getByLabel("Bot token").fill("123456789:AAEmade-up-token-of-no-bot");
+    await dialog.getByLabel("Chat id").fill("-1001234567890");
+    await dialog.getByRole("button", { name: "Add channel" }).click();
+    await expect(page.getByTestId("alert-channels-table")).toContainText("Telegram · -1001234567890");
+    await expect(page.locator("body")).not.toContainText("made-up-token");
+    await page.getByRole("button", { name: "Delete Chat" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete channel" }).click();
+    await expect(page.getByTestId("alert-channels-table")).not.toContainText("Telegram");
+
     await page.getByRole("button", { name: "Delete Pager" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete channel" }).click();
     await expect(page.getByText("No channels")).toBeVisible();

@@ -34,7 +34,9 @@ type receiver struct {
 	mu     sync.Mutex
 	status int
 	answer string
-	got    []request
+	// retryAfter is the header of that name, "" for none.
+	retryAfter string
+	got        []request
 }
 
 // failOnLog fails the test when the sender logs, which it does for errors
@@ -47,6 +49,7 @@ func (f failOnLog) Write(p []byte) (int, error) {
 }
 
 type request struct {
+	path   string
 	header http.Header
 	raw    []byte
 	body   jsonBody
@@ -57,10 +60,13 @@ func newReceiver(w *world) *receiver {
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		got := request{header: req.Header}
+		got := request{path: req.URL.Path, header: req.Header}
 		got.raw, _ = io.ReadAll(req.Body)
 		_ = json.Unmarshal(got.raw, &got.body)
 		r.got = append(r.got, got)
+		if r.retryAfter != "" && r.status != http.StatusOK {
+			rw.Header().Set("Retry-After", r.retryAfter)
+		}
 		rw.WriteHeader(r.status)
 		_, _ = rw.Write([]byte(r.answer))
 	}))
@@ -75,6 +81,7 @@ func (r *receiver) server() *Channels {
 	allowed, err := notify.ParseAllowed([]string{"127.0.0.0/8"})
 	r.must(err)
 	s := NewChannels(r.db, notify.NewWebhookClient(allowed), "https://p.example/", slog.New(slog.NewTextHandler(failOnLog{r.T}, nil)))
+	s.TelegramAPI = strings.TrimSuffix(r.url, "/ch") + "/" // no test reaches the real one
 	s.now = func() time.Time { return r.now }
 	return s
 }
@@ -487,8 +494,11 @@ func TestChannelTwoSenders(t *testing.T) {
 func TestChannelTest(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	for _, kind := range ChannelKinds() {
-		h := r.ch(kind, "")
 		r.answer = ""
+		h := r.ch(kind, "")
+		if kind == ChannelTelegram {
+			h = r.telegram()
+		}
 		if err := r.sender.Test(t.Context(), h); err != nil {
 			t.Errorf("%s: %v", kind, err)
 		}
