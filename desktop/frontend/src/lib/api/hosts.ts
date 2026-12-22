@@ -254,6 +254,8 @@ export interface SessionRow {
     project_id: string;
     ingress_addr: string;
     host_id: string;
+    /** Absent from a host's own list. */
+    host_name?: string;
     alias?: string;
     user?: string;
     remote_addr?: string;
@@ -560,11 +562,8 @@ export interface HostCommandHistoryEntry {
     last_seen_at_unix: number;
 }
 
-export interface HostCommandHistoryPage {
-    entries: HostCommandHistoryEntry[];
+export interface HostCommandHistoryPage extends Page<HostCommandHistoryEntry> {
     total: number;
-    limit: number;
-    offset: number;
     redaction?: InventoryRedaction;
     masked_values?: number;
 }
@@ -722,25 +721,32 @@ export interface ListHostCommandHistoryOpts {
     user?: string;
     shell?: string;
     q?: string;
-    limit?: number;
-    offset?: number;
 }
 
+const HISTORY_PAGE = 200;
+
+/** One page, newest first. The server counts by offset, which the cursor
+ *  of the page holds. */
 export async function listHostCommandHistory(
     pid: string,
     hid: string,
-    opts: ListHostCommandHistoryOpts = {},
+    { user, shell, q }: ListHostCommandHistoryOpts = {},
+    cursor?: string,
 ): Promise<HostCommandHistoryPage> {
-    const params = new URLSearchParams();
-    if (opts.user) params.set("user", opts.user);
-    if (opts.shell) params.set("shell", opts.shell);
-    if (opts.q) params.set("q", opts.q);
-    if (opts.limit != null) params.set("limit", String(opts.limit));
-    if (opts.offset != null) params.set("offset", String(opts.offset));
-    const qs = params.toString();
-    return authJSON<HostCommandHistoryPage>(
-        `/api/v1/projects/${pid}/hosts/${hid}/command-history${qs ? `?${qs}` : ""}`,
-    );
+    const offset = Number(cursor ?? 0);
+    const params = new URLSearchParams({ limit: String(HISTORY_PAGE), offset: String(offset) });
+    if (user) params.set("user", user);
+    if (shell) params.set("shell", shell);
+    if (q) params.set("q", q);
+    const { entries, ...page } = await authJSON<
+        Omit<HostCommandHistoryPage, "items"> & { entries: HostCommandHistoryEntry[] }
+    >(`/api/v1/projects/${pid}/hosts/${hid}/command-history?${params}`);
+    const next = offset + entries.length;
+    return {
+        ...page,
+        items: entries,
+        next_cursor: entries.length > 0 && next < page.total ? String(next) : undefined,
+    };
 }
 
 export async function refreshHostCommandHistory(
@@ -794,6 +800,11 @@ export interface SessionListOpts {
     since?: Date;
     /** Matches the session's id, user and addresses and its host's names. */
     q?: string;
+    host_id?: string;
+    user?: string;
+    /** "connected_at"; without it the newest are first. */
+    sort?: string;
+    desc?: boolean;
     limit?: number;
     cursor?: string;
 }
@@ -806,7 +817,11 @@ export async function listProjectSessions(
     const params = new URLSearchParams();
     if (opts.live !== undefined) params.set("live", String(opts.live));
     if (opts.since) params.set("since", opts.since.toISOString());
-    if (opts.q) params.set("q", opts.q);
+    for (const name of ["q", "host_id", "user", "sort"] as const) {
+        const value = opts[name];
+        if (value) params.set(name, value);
+    }
+    if (opts.desc) params.set("desc", "true");
     const qs = params.toString();
     const path = `/api/v1/projects/${pid}/sessions${qs ? "?" + qs : ""}`;
     const j = await authJSON<{ sessions: SessionRow[]; next_cursor?: string }>(pagePath(path, opts));
@@ -897,6 +912,7 @@ export interface SecurityFinding {
     references?: string[];
     // Present only on the project-level findings endpoint.
     host_id?: string;
+    host_name?: string;
     scanned_at_unix?: number;
 }
 
@@ -985,9 +1001,7 @@ export interface ListProjectFindingsOpts {
 
 // One keyset page. total is sent with the first page only and stops
 // counting at a cap; total_capped marks it as a lower bound.
-export interface ProjectFindingsPage {
-    findings: SecurityFinding[];
-    next_cursor?: string;
+export interface ProjectFindingsPage extends Page<SecurityFinding> {
     total?: number;
     total_capped?: boolean;
 }
@@ -1082,5 +1096,6 @@ export async function listProjectFindings(
     if (opts.limit && opts.limit > 0) params.set("limit", String(opts.limit));
     const qs = params.toString();
     const url = `/api/v1/projects/${pid}/security-findings${qs ? "?" + qs : ""}`;
-    return authJSON<ProjectFindingsPage>(url);
+    const { findings, ...page } = await authJSON<Omit<ProjectFindingsPage, "items"> & { findings: SecurityFinding[] }>(url);
+    return { items: findings, ...page };
 }

@@ -129,6 +129,80 @@ func afterKeyID[K any](cursor, col, idCol string, parse func(string) (K, error))
 	return col + ` <= ? AND (` + col + ` < ? OR (` + col + ` = ? AND ` + idCol + ` < ?))`, []any{at, at, at, key[1]}, nil
 }
 
+// SortOpts is the order a caller asks a list for: Sort is a name the
+// list knows, "" for its default order, which ignores Desc.
+type SortOpts struct {
+	Sort string
+	Desc bool
+}
+
+// listOrder is one order of a list: by expr, ties by id, both in the
+// same direction. parse reads expr's value from a cursor.
+type listOrder struct {
+	name  string
+	expr  string
+	parse func(string) (any, error)
+	desc  bool
+}
+
+// newestFirst is the default order of a list of things that started.
+func newestFirst(name, expr string) listOrder {
+	return listOrder{name: name, expr: expr, parse: anyKey(keyTime), desc: true}
+}
+
+// pickOrder is the order of orders that o asks for, or def.
+func pickOrder(o SortOpts, def listOrder, orders ...listOrder) (listOrder, error) {
+	if o.Sort == "" {
+		return def, nil
+	}
+	for _, by := range append(orders, def) {
+		if by.name == o.Sort {
+			by.desc = o.Desc
+			return by, nil
+		}
+	}
+	return def, fmt.Errorf("%w: %q", ErrInvalidSort, o.Sort)
+}
+
+func (by listOrder) sql() string {
+	if by.desc {
+		return ` ORDER BY ` + by.expr + ` DESC, id DESC`
+	}
+	return ` ORDER BY ` + by.expr + `, id`
+}
+
+// cursor is the key of a row whose expr is value. It names the order, so
+// a cursor cannot resume a list in another one.
+func (by listOrder) cursor(value, id string) []string {
+	return []string{by.name + strconv.FormatBool(by.desc), value, id}
+}
+
+// after is the predicate that a row comes after cursor, "" for the first
+// page.
+func (by listOrder) after(cursor string) (string, []any, error) {
+	if cursor == "" {
+		return "", nil, nil
+	}
+	key, err := decodeCursor(cursor, 3)
+	if err != nil {
+		return "", nil, err
+	}
+	if key[0] != by.cursor("", "")[0] {
+		return "", nil, fmt.Errorf("%w: it is of a list in another order", ErrInvalidCursor)
+	}
+	v, err := by.parse(key[1])
+	if err != nil {
+		return "", nil, err
+	}
+	op := ">"
+	if by.desc {
+		op = "<"
+	}
+	// As in afterKeyID, the implied leading comparison lets an index seek.
+	return by.expr + ` ` + op + `= ? AND (` + by.expr + ` ` + op + ` ? OR (` + by.expr + ` = ? AND id ` + op + ` ?))`,
+		[]any{v, v, v, key[2]}, nil
+}
+
 // queryPage runs q, a SELECT ending in its ORDER BY, for one page of
 // size rows: it reads size+1 rows with scan and cuts them with cutPage.
 func queryPage[T any](ctx context.Context, db *sql.DB, q string, args []any, size int,

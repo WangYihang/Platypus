@@ -1,28 +1,20 @@
-// Logs tab — shared across sys-journald-linux / sys-log-darwin /
-// sys-log-windows. All three plugins implement `query` with the
-// same JournalQueryRequest / JournalQueryResponse shape so one
-// component covers the family. Per-OS variants only differ in
-// the pluginID passed in by the registry.
-//
-// The form's "Unit" knob maps to the source filter (--unit on
-// linux journalctl, process== on darwin `log show`, -ProviderName
-// on windows Get-WinEvent). Priority is the journald 0..7 ladder
-// (windows levels are pre-mapped by the plugin).
-
-import RPCTable, { type Column } from "../shared/RPCTable";
-import type { Tone } from "@/layout/theme";
-import { font, palette } from "../../../../layout/theme";
-import type { PluginUIProps } from "../registry";
+import type { ServerColumn } from "@/components/DataTable";
+import DataTable from "@/components/DataTable";
+import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
+import type { Tone } from "@/layout/theme";
+import type { Page } from "@/lib/api";
+import { invokePluginRPC } from "@/lib/api/agents/plugins";
+import { usePagedList } from "@/lib/queries/paged";
+import { useTableState } from "@/lib/useTableState";
+
+import type { PluginUIProps } from "../registry";
 
 interface Entry {
     timestampUs?: number;
     unit?: string;
     priority?: number;
     message?: string;
-    hostname?: string;
-    pid?: number;
-    uid?: number;
     identifier?: string;
     comm?: string;
     cursor?: string;
@@ -30,164 +22,103 @@ interface Entry {
 
 interface QueryResponse {
     entries?: Entry[];
-    truncated?: boolean;
     error?: string;
+    /** The oldest entry's. */
     prevCursor?: string;
-    nextCursor?: string;
 }
 
-const PRIORITY_TONE: Record<number, Tone> = {
-    0: "danger", // emerg
-    1: "danger", // alert
-    2: "danger", // crit
-    3: "danger", // err
-    4: "warning", // warning
-    5: "warning", // notice
-    6: "neutral", // info
-    7: "neutral", // debug
-};
+const LINES = 200;
+const PRIORITIES = ["Emergency", "Alert", "Critical", "Error", "Warning", "Notice", "Info", "Debug"];
 
-const PRIORITY_LABEL: Record<number, string> = {
-    0: "emerg",
-    1: "alert",
-    2: "crit",
-    3: "err",
-    4: "warn",
-    5: "notice",
-    6: "info",
-    7: "debug",
-};
+const priorityTone = (p: number): Tone => (p <= 3 ? "danger" : p <= 5 ? "warning" : "neutral");
 
-function PriorityBadge({ p }: { p: number | undefined }) {
-    if (p === undefined) return <>—</>;
-    return (
-        <Badge tone={PRIORITY_TONE[p] ?? "neutral"}>
-            {PRIORITY_LABEL[p] ?? String(p)}
-        </Badge>
-    );
-}
-
-function Timestamp({ us }: { us: number | undefined }) {
-    if (!us) return <>—</>;
-    const d = new Date(us / 1000);
-    return (
-        <span
-            style={{
-                fontFamily: font.mono,
-                fontSize: font.size.xs,
-                color: palette.textMuted,
-            }}
-        >
-            {d.toLocaleString()}
-        </span>
-    );
-}
-
-const COLUMNS: ReadonlyArray<Column<Entry>> = [
+const COLUMNS: ServerColumn<Entry>[] = [
     {
-        field: "timestampUs",
-        label: "When",
-        render: (row) => <Timestamp us={row.timestampUs} />,
+        id: "since",
+        header: "When",
+        phone: "left",
+        className: "text-xs text-text-secondary",
+        cell: (e) => (e.timestampUs ? new Date(e.timestampUs / 1000).toLocaleString() : "—"),
+        filter: { chip: "Since", single: true, text: "2026-01-31 08:00" },
     },
     {
-        field: "priority",
-        label: "Pri",
-        render: (row) => <PriorityBadge p={row.priority} />,
+        id: "priority",
+        header: "Priority",
+        phone: "beside",
+        cell: (e) =>
+            e.priority === undefined ? (
+                "—"
+            ) : (
+                <Badge tone={priorityTone(e.priority)}>{PRIORITIES[e.priority] ?? e.priority}</Badge>
+            ),
+        // The host returns those of a priority and all that are worse.
+        filter: {
+            single: true,
+            options: PRIORITIES.map((p, i) => ({ value: String(i), label: i === 0 ? p : `${p} or worse` })),
+        },
     },
     {
-        field: "unit",
-        label: "Unit",
-        mono: true,
-        render: (row) => row.unit ?? row.identifier ?? row.comm ?? "—",
+        id: "unit",
+        header: "Unit",
+        phone: "right",
+        className: "font-mono text-xs text-text-secondary",
+        cell: (e) => e.unit ?? e.identifier ?? e.comm ?? "—",
+        filter: { single: true, mono: true, text: "ssh.service" },
     },
     {
-        field: "message",
-        label: "Message",
-        mono: true,
-        truncate: true,
+        id: "message",
+        header: "Message",
         primary: true,
-        render: (row) => row.message ?? "",
+        className: "min-w-80 whitespace-normal wrap-anywhere",
+        cell: (e) => <span className="font-mono text-xs">{e.message}</span>,
     },
 ];
 
-const PRIORITY_OPTIONS = [
-    { value: "", label: "All" },
-    { value: "0", label: "Emerg" },
-    { value: "1", label: "Alert" },
-    { value: "2", label: "Crit" },
-    { value: "3", label: "Err" },
-    { value: "4", label: "Warn" },
-    { value: "5", label: "Notice" },
-    { value: "6", label: "Info" },
-    { value: "7", label: "Debug" },
-];
+const FILTERS = ["since", "priority", "unit"] as const;
 
-export function SystemLogs({
-    pluginID,
-    projectID,
-    agentID,
-    active,
-}: PluginUIProps) {
+// SystemLogs is the log of the operating system: the journal on Linux, the
+// unified log on macOS, the event log on Windows. The newest entries come
+// first and older ones on request.
+export function SystemLogs({ pluginID, projectID, agentID, active }: PluginUIProps) {
+    const state = useTableState(FILTERS);
+    const { q, filters } = state;
+    const asked = {
+        lines: LINES,
+        grep: q.trim() || undefined,
+        since: filters.since[0],
+        priority: filters.priority[0],
+        unit: filters.unit[0],
+    };
+    const page = usePagedList<Entry>(
+        ["plugin-rpc", projectID, agentID, pluginID, "query", asked],
+        async (cursor): Promise<Page<Entry>> => {
+            const { entries = [], error, prevCursor } = await invokePluginRPC<QueryResponse>(
+                projectID,
+                agentID,
+                pluginID,
+                "query",
+                { ...asked, beforeCursor: cursor },
+            );
+            if (error) throw new Error(error);
+            return {
+                items: entries.toSorted((a, b) => (b.timestampUs ?? 0) - (a.timestampUs ?? 0)),
+                next_cursor: entries.length > 0 ? prevCursor : undefined,
+            };
+        },
+        { enabled: active && agentID !== "", keepPrevious: true },
+    );
     return (
-        <RPCTable<QueryResponse, Entry>
-            projectID={projectID}
-            agentID={agentID}
-            pluginID={pluginID}
-            method="query"
-            active={active}
-            requestForm={[
-                {
-                    field: "priority",
-                    kind: "select",
-                    label: "Priority ≤",
-                    options: PRIORITY_OPTIONS,
-                    default: "",
-                },
-                {
-                    field: "unit",
-                    kind: "search",
-                    label: "Unit",
-                    default: "",
-                    debounceMs: 200,
-                    placeholder: "ssh.service",
-                },
-                {
-                    field: "grep",
-                    kind: "search",
-                    label: "Grep",
-                    default: "",
-                    debounceMs: 300,
-                    placeholder: "regex",
-                },
-                {
-                    field: "since",
-                    kind: "text",
-                    label: "Since",
-                    default: "1h ago",
-                },
-                {
-                    field: "lines",
-                    kind: "number",
-                    label: "Lines",
-                    default: 200,
-                    min: 10,
-                    max: 5000,
-                    step: 50,
-                },
-            ]}
-            buildRequest={(form) => ({
-                ...(form.priority ? { priority: form.priority } : {}),
-                ...(form.unit ? { unit: form.unit } : {}),
-                ...(form.grep ? { grep: form.grep } : {}),
-                ...(form.since ? { since: form.since } : {}),
-                lines: Number(form.lines) || 200,
-            })}
-            rowsFrom={(r) => r.entries ?? []}
-            rowKey={(e, idx) => e.cursor ?? `${e.timestampUs ?? idx}-${idx}`}
+        <DataTable<Entry>
+            mode="server"
+            id="system-log"
+            noun="entry"
+            state={state}
             columns={COLUMNS}
-            refreshMs={0}
-            emptyText="No matching journal entries."
-            pagination={{ kind: "cursor" }}
+            page={page}
+            rowID={(e) => e.cursor ?? `${e.timestampUs} ${e.message}`}
+            search="Search messages, as a pattern"
+            refreshable
+            empty={<StateView state="empty" title="The log is empty" />}
         />
     );
 }

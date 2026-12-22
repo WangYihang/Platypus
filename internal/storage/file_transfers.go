@@ -64,7 +64,10 @@ type FileTransferFilter struct {
 	ProjectID string
 	HostID    string
 	UserID    string
-	Status    string // when set, restricts to one status
+	// Direction is "upload" or "download"; Query a case-insensitive
+	// substring of the paths.
+	Direction, Query string
+	Status           string // when set, restricts to one status
 	PageOpts
 }
 
@@ -241,6 +244,15 @@ func buildTransferWhere(f FileTransferFilter) ([]string, []any) {
 		conds = append(conds, "user_id = ?")
 		args = append(args, f.UserID)
 	}
+	if f.Direction != "" {
+		conds = append(conds, "direction = ?")
+		args = append(args, f.Direction)
+	}
+	if f.Query != "" {
+		conds = append(conds, "LOWER(paths_json) LIKE ? ESCAPE '!'")
+		args = append(args, "%"+escapeLike(strings.ToLower(f.Query))+"%")
+	}
+	// Last: CountActive drops it.
 	if f.Status != "" {
 		conds = append(conds, "status = ?")
 		args = append(args, f.Status)

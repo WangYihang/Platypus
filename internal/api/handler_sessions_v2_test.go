@@ -178,6 +178,29 @@ func TestSessionsV2_ListForProject_FiltersLiveAndSince(t *testing.T) {
 		t.Fatalf("q filter: %+v", found.Sessions)
 	}
 
+	// host_id and user narrow, sort=connected_at turns the order round,
+	// and a row carries its host's name.
+	list := func(query string) (int, []sessionResponse) {
+		w := probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions?"+query, tok, nil)
+		var got struct {
+			Sessions []sessionResponse `json:"sessions"`
+		}
+		_ = json.NewDecoder(w.Body).Decode(&got)
+		return w.Code, got.Sessions
+	}
+	if _, got := list("host_id=" + host.ID + "&user=root"); len(got) != 1 || got[0].ID != "live-now" || got[0].HostName != "host-live-now" {
+		t.Fatalf("host and user filter: %+v", got)
+	}
+	if _, got := list("host_id=other"); len(got) != 0 {
+		t.Fatalf("host filter: %+v", got)
+	}
+	if _, got := list("sort=connected_at"); len(got) != 2 || got[0].ID != "old-closed" {
+		t.Fatalf("oldest first: %+v", got)
+	}
+	if code, _ := list("sort=colour"); code != http.StatusBadRequest {
+		t.Fatalf("unknown sort: %d", code)
+	}
+
 	// The statistics count both windows the dashboard shows.
 	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/sessions/stats", tok, nil)
 	var stats struct {

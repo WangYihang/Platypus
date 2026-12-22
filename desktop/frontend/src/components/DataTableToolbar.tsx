@@ -1,8 +1,10 @@
 import { ChevronDown, Columns3, ListFilter, Menu, Plus, Rows4, X } from "lucide-react";
 import { type ComponentProps, type ReactNode, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
-import type { TableFilter } from "@/components/DataTable";
+import type { FilterOption, TableFilter } from "@/components/DataTable";
+import InlineError from "@/components/InlineError";
 import OptionSelect from "@/components/OptionSelect";
 import Toolbar from "@/components/Toolbar";
 import { Badge } from "@/components/ui/badge";
@@ -15,14 +17,18 @@ import {
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 import { usePreference } from "@/lib/preferences";
-import type { TableState } from "@/lib/useTableState";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { type TableState, toggled } from "@/lib/useTableState";
 
 interface ToolbarColumn {
     id: string;
     header: string;
     primary?: boolean;
+    actions?: boolean;
     sort?: unknown;
 }
 
@@ -35,6 +41,8 @@ interface Props {
     id: string;
     state: TableState;
     phone: boolean;
+    /** The columns and the row height are not worth a choice. */
+    fixed: boolean;
     search?: string;
     columns: readonly ToolbarColumn[];
     visibility: Visibility;
@@ -59,9 +67,9 @@ export default function DataTableToolbar(props: Props) {
                 count={!phone && count}
                 onRefresh={props.onRefresh}
                 refreshing={props.refreshing}
-                actions={!phone && <ViewControls columns={props.columns} visibility={props.visibility} />}
+                actions={!phone && !props.fixed && <ViewControls columns={props.columns} visibility={props.visibility} />}
             >
-                {phone ? (
+                {phone && (filters.length > 0 || props.columns.some((c) => c.sort)) && (
                     <Button
                         size="sm"
                         variant="outline"
@@ -73,9 +81,8 @@ export default function DataTableToolbar(props: Props) {
                         Filters
                         {on > 0 && <Badge className="rounded-full">{on}</Badge>}
                     </Button>
-                ) : (
-                    <FilterMenus filters={filters} state={state} />
                 )}
+                {!phone && <FilterMenus filters={filters} state={state} />}
                 {children}
             </Toolbar>
             {phone && open && <PhoneFilters {...props} />}
@@ -87,10 +94,24 @@ export default function DataTableToolbar(props: Props) {
 
 // optionsOf adds to a filter's options the values that are on but not
 // among them, such as a tag from a link that no row has any more.
-function optionsOf(f: TableFilter, state: TableState) {
-    const known = new Set(f.options.map((o) => o.value));
-    return [...f.options, ...state.filters[f.id].filter((value) => !known.has(value)).map((value) => ({ value, count: 0, label: undefined }))];
+function optionsOf({ options = [], text, find }: TableFilter, on: readonly string[]): FilterOption[] {
+    const known = new Set(options.map((o) => o.value));
+    const count = text || find ? undefined : 0;
+    return [...options, ...on.filter((value) => !known.has(value)).map((value) => ({ value, count }))];
 }
+
+// choose is what is on after value was clicked.
+function choose({ single }: TableFilter, on: readonly string[], value: string) {
+    return toggled(single && !on.includes(value) ? [] : on, value);
+}
+
+interface FilterProps {
+    filter: TableFilter;
+    on: readonly string[];
+    set: (values: readonly string[]) => void;
+}
+
+const typed = (f: TableFilter) => !!(f.text || f.find);
 
 function FilterMenus({ filters, state }: { filters: readonly TableFilter[]; state: TableState }) {
     const more = filters.filter((f) => f.more);
@@ -98,24 +119,9 @@ function FilterMenus({ filters, state }: { filters: readonly TableFilter[]; stat
         <>
             {filters
                 .filter((f) => !f.more)
-                .map((f) => {
-                    const on = state.filters[f.id].length;
-                    return (
-                        <ButtonMenu
-                            key={f.id}
-                            className={cn(on > 0 && "border-border-strong bg-accent dark:bg-accent")}
-                            trigger={
-                                <>
-                                    {f.label}
-                                    {on > 0 && ` (${on})`}
-                                    <ChevronDown className="text-text-muted" />
-                                </>
-                            }
-                        >
-                            <FilterItems filter={f} state={state} />
-                        </ButtonMenu>
-                    );
-                })}
+                .map((f) => (
+                    <FilterMenu key={f.id} filter={f} on={state.filters[f.id]} set={(v) => state.setFilter(f.id, v)} />
+                ))}
             {more.length > 0 && (
                 <ButtonMenu
                     className="border-dashed font-normal text-text-secondary"
@@ -129,12 +135,98 @@ function FilterMenus({ filters, state }: { filters: readonly TableFilter[]; stat
                     {more.map((f) => (
                         <DropdownMenuGroup key={f.id} aria-label={f.label}>
                             <DropdownMenuLabel className="text-xs text-text-secondary">{f.label}</DropdownMenuLabel>
-                            <FilterItems filter={f} state={state} />
+                            <FilterItems filter={f} on={state.filters[f.id]} set={(v) => state.setFilter(f.id, v)} />
                         </DropdownMenuGroup>
                     ))}
                 </ButtonMenu>
             )}
         </>
+    );
+}
+
+// FilterMenu is one filter's button with its menu.
+export function FilterMenu({ filter, on, set }: FilterProps) {
+    const n = on.length;
+    const button = {
+        className: cn(n > 0 && "border-border-strong bg-accent dark:bg-accent"),
+        children: (
+            <>
+                {filter.label}
+                {n > 0 && !filter.single && ` (${n})`}
+                <ChevronDown className="text-text-muted" />
+            </>
+        ),
+    };
+    if (!typed(filter)) {
+        return (
+            <ButtonMenu className={button.className} trigger={button.children}>
+                <FilterItems filter={filter} on={on} set={set} />
+            </ButtonMenu>
+        );
+    }
+    // Not a menu: those take typing for a jump to an item.
+    return (
+        <Popover>
+            <PopoverTrigger asChild>
+                <Button size="sm" variant="outline" {...button} />
+            </PopoverTrigger>
+            <PopoverContent align="start" aria-label={filter.label} className="p-3">
+                <TypedFilter filter={filter} on={on} set={set} />
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+// TypedFilter is a box to type a value in, or to look values up with,
+// above the values to click.
+function TypedFilter({ filter, on, set }: FilterProps) {
+    const { find, text: placeholder, label } = filter;
+    const [text, setText] = useState("");
+    const q = useDebouncedValue(text.trim(), 250);
+    const found = useQuery({
+        ...(find?.(q) ?? { queryKey: ["no filter values"], queryFn: () => [] }),
+        enabled: !!find,
+        placeholderData: keepPreviousData,
+    });
+    const options = optionsOf(filter, on);
+    const known = new Set(options.map((o) => o.value));
+    const rest = (found.data ?? []).filter((o) => !known.has(o.value));
+    const name = placeholder ?? `Find ${label.toLowerCase()}`;
+    return (
+        <div className="grid gap-3">
+            <Input
+                aria-label={name}
+                placeholder={name}
+                className="h-8"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                    const value = text.trim();
+                    if (e.key !== "Enter" || find || !value) return;
+                    e.preventDefault();
+                    if (!on.includes(value)) set(choose(filter, on, value));
+                    setText("");
+                }}
+            />
+            {!find && <p className="text-xs text-text-muted">Press Enter to filter by it</p>}
+            <div className="grid max-h-64 gap-2 overflow-y-auto empty:hidden">
+                {[...options, ...rest].map((o) => (
+                    <FilterBox key={o.value} option={o} filter={filter} on={on} set={set} />
+                ))}
+            </div>
+            <InlineError error={found.error} onRetry={() => void found.refetch()} />
+            {find && q && found.data?.length === 0 && <p className="text-xs text-text-muted">Nothing found</p>}
+        </div>
+    );
+}
+
+function FilterBox({ option: o, filter, on, set }: FilterProps & { option: FilterOption }) {
+    return (
+        <CheckboxLabel checked={on.includes(o.value)} onChange={() => set(choose(filter, on, o.value))}>
+            <span className={cn("min-w-0 truncate text-text-primary", filter.mono && "font-mono text-xs")}>
+                {o.label ?? o.value}
+            </span>
+        </CheckboxLabel>
     );
 }
 
@@ -161,15 +253,15 @@ function ButtonMenu({
 // keepOpen lets several boxes of a menu be ticked in one go.
 const keepOpen = (e: Event) => e.preventDefault();
 
-function FilterItems({ filter, state }: { filter: TableFilter; state: TableState }) {
-    const options = optionsOf(filter, state);
+function FilterItems({ filter, on, set }: FilterProps) {
+    const options = optionsOf(filter, on);
     if (options.length === 0) return <div className="px-2 py-1.5 text-xs text-text-muted">Nothing to choose from</div>;
     return options.map((o) => (
         <DropdownMenuCheckboxItem
             key={o.value}
-            checked={state.filters[filter.id].includes(o.value)}
+            checked={on.includes(o.value)}
             onSelect={keepOpen}
-            onCheckedChange={() => state.toggleFilter(filter.id, o.value)}
+            onCheckedChange={() => set(choose(filter, on, o.value))}
         >
             <span className={cn(filter.mono && "font-mono text-xs")}>{o.label ?? o.value}</span>
             {o.count !== undefined && <span className="ml-auto pl-4 text-xs text-text-muted tabular-nums">{o.count}</span>}
@@ -181,7 +273,7 @@ function Chips({ filters, state }: { filters: readonly TableFilter[]; state: Tab
     return (
         <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
             {filters.flatMap((f) =>
-                optionsOf(f, state)
+                optionsOf(f, state.filters[f.id])
                     .filter((o) => state.filters[f.id].includes(o.value))
                     .map((o) => {
                         const label = o.label ?? o.value;
@@ -228,7 +320,7 @@ function ViewControls({ columns, visibility }: Pick<Props, "columns" | "visibili
                 }
             >
                 {columns
-                    .filter((c) => !c.primary)
+                    .filter((c) => !c.primary && !c.actions)
                     .map((c) => (
                         <DropdownMenuCheckboxItem
                             key={c.id}
@@ -281,24 +373,22 @@ function PhoneFilters({ id, state, columns, filters }: Props) {
                 </div>
             )}
             {filters.map((f) => {
-                const options = optionsOf(f, state);
-                if (options.length === 0) return null;
+                const on = state.filters[f.id];
+                const set = (values: readonly string[]) => state.setFilter(f.id, values);
+                const options = optionsOf(f, on);
+                if (options.length === 0 && !typed(f)) return null;
                 return (
                     <fieldset key={f.id} className="min-w-0">
                         <legend className="mb-2 text-xs text-text-secondary">{f.label}</legend>
-                        <div className="grid grid-cols-2 gap-2">
-                            {options.map((o) => (
-                                <CheckboxLabel
-                                    key={o.value}
-                                    checked={state.filters[f.id].includes(o.value)}
-                                    onChange={() => state.toggleFilter(f.id, o.value)}
-                                >
-                                    <span className={cn("min-w-0 truncate text-text-primary", f.mono && "font-mono text-xs")}>
-                                        {o.label ?? o.value}
-                                    </span>
-                                </CheckboxLabel>
-                            ))}
-                        </div>
+                        {typed(f) ? (
+                            <TypedFilter filter={f} on={on} set={set} />
+                        ) : (
+                            <div className="grid grid-cols-2 gap-2">
+                                {options.map((o) => (
+                                    <FilterBox key={o.value} option={o} filter={f} on={on} set={set} />
+                                ))}
+                            </div>
+                        )}
                     </fieldset>
                 );
             })}

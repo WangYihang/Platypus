@@ -23,21 +23,13 @@ export const OUTCOME_TONE: Record<ActivityOutcome, "success" | "warning" | "dang
     error: "danger",
 };
 
-export type TimeRange = "24h" | "7d" | "30d" | "all";
+const HOUR_MS = 60 * 60 * 1000;
+const WITHIN_MS: Record<string, number> = { "24h": 24 * HOUR_MS, "7d": 7 * 24 * HOUR_MS, "30d": 30 * 24 * HOUR_MS };
 
-// "all" returns null so the server's "no from filter" branch fires.
-export function rangeToFrom(range: TimeRange): Date | null {
-    const now = Date.now();
-    switch (range) {
-        case "24h":
-            return new Date(now - 24 * 60 * 60 * 1000);
-        case "7d":
-            return new Date(now - 7 * 24 * 60 * 60 * 1000);
-        case "30d":
-            return new Date(now - 30 * 24 * 60 * 60 * 1000);
-        case "all":
-            return null;
-    }
+/** The start of the last 24h, 7d or 30d; undefined, all time, for the rest. */
+export function withinToFrom(within?: string): Date | undefined {
+    const ms = WITHIN_MS[within ?? ""];
+    return ms ? new Date(Date.now() - ms) : undefined;
 }
 
 // <1s → ms; 1–60s → seconds (one decimal); >60s → "Nm Ns".
@@ -73,17 +65,4 @@ export function formatClock(iso: string): string {
     const d = new Date(iso);
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-// Header count: "1,234 events", "10,000+ events" when the server capped
-// the total, or how many rows are loaded when no total was asked for.
-export function totalLabel(
-    t: (key: string, opts: Record<string, unknown>) => string,
-    items: ActivityItem[] | null,
-    total: number | null,
-    capped: boolean,
-): string {
-    if (items === null) return t("total.loading", {});
-    if (total === null) return t("total.loaded", { n: items.length.toLocaleString() });
-    return t(capped ? "total.capped" : "total.exact", { n: total.toLocaleString() });
 }

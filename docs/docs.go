@@ -57,7 +57,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Actor user, exact match",
+                        "description": "Actor: username or ID, exact match",
                         "name": "actor",
                         "in": "query"
                     },
@@ -559,7 +559,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Actor user, exact match",
+                        "description": "Actor: username or ID, exact match",
                         "name": "actor",
                         "in": "query"
                     },
@@ -2322,6 +2322,7 @@ const docTemplate = `{
                         "enum": [
                             "hostname",
                             "os",
+                            "first_seen",
                             "last_seen",
                             "cpu",
                             "memory"
@@ -4677,8 +4678,14 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Max rows (default 200)",
+                        "description": "Rows per page (default 200)",
                         "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
@@ -8962,6 +8969,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "actor_ip": {
+                    "type": "string"
+                },
+                "actor_name": {
+                    "description": "ActorName is what to call the actor: the username of a user or of\nan API token's owner, the host's name of an agent. It is ActorUser\nwhen that no longer exists, and ActorType when there is none.",
                     "type": "string"
                 },
                 "actor_token_id": {

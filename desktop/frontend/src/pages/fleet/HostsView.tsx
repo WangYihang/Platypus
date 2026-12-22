@@ -11,7 +11,7 @@ import { hostName } from "@/lib/hostName";
 import { useHostPages, useHostFilters, usePendingHosts } from "@/lib/queries/hosts";
 import { hasRole } from "@/lib/roles";
 import { useProjectRole } from "@/lib/useProjectRole";
-import { type TableSort, useTableState } from "@/lib/useTableState";
+import { sortOf, type TableSort, useTableState } from "@/lib/useTableState";
 
 import AgentUpgradeBanner from "./AgentUpgradeBanner";
 import { useAgentUpgradeSummary } from "./agentUpgrades";
@@ -57,8 +57,7 @@ function HostsTable() {
         [values, upgrades, filters.tag, toggleFilter],
     );
 
-    // An order the server does not know, from an edited link, is by name.
-    const sort = state.sort && columns.some((c) => c.sort && c.id === state.sort?.id) ? state.sort : BY_NAME;
+    const sort = sortOf(state, columns, BY_NAME);
     const query: HostQuery = {
         ...filters,
         q: q.trim(),

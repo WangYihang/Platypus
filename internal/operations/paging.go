@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"context"
 	"errors"
 	"strconv"
 
@@ -43,5 +44,39 @@ func listError(msg string, err error) error {
 	if errors.Is(err, storage.ErrInvalidCursor) {
 		return Errorf(KindInvalidArgument, "invalid cursor")
 	}
+	if errors.Is(err, storage.ErrInvalidSort) {
+		return Errorf(KindInvalidArgument, "the list has no such sort")
+	}
 	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+}
+
+// SortBy is the order a caller asks a list for: Sort is "" for the
+// list's own order, which ignores Desc.
+type SortBy struct {
+	Sort string `json:"-"`
+	Desc bool   `json:"-"`
+}
+
+func (o SortBy) opts() storage.SortOpts { return storage.SortOpts(o) }
+
+// hostNames names the hosts of rows, whatever has an id of one.
+func hostNames[T any](ctx context.Context, s *Service, rows []T, hostID func(T) string) (map[string]string, error) {
+	names, err := s.db.Hosts().Names(ctx, distinct(rows, hostID))
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "name hosts", Err: err}
+	}
+	return names, nil
+}
+
+// distinct are the ids of rows, each once and without "".
+func distinct[T any](rows []T, id func(T) string) []string {
+	seen := map[string]bool{"": true}
+	var ids []string
+	for _, r := range rows {
+		if v := id(r); !seen[v] {
+			seen[v] = true
+			ids = append(ids, v)
+		}
+	}
+	return ids
 }

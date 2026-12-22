@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { Host, listHosts } from "../lib/api";
+import { type Host, listHostPage } from "../lib/api";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Alert } from "@/components/ui/alert";
@@ -16,13 +16,11 @@ import { hostName } from "@/lib/hostName";
 // no signal that we're actively watching, no confirmation when the
 // agent dialled back.
 //
-// Activates only when the URL carries `?await=enroll`. On mount it
-// snapshots the current host count; thereafter it polls listHosts
-// every 3s and switches into a green "X new agent(s) enrolled" state
-// once the count grows. After 90s without any new host the wording
-// gracefully degrades to a "still waiting" message — so a user who
-// walks away comes back to honest copy rather than a cheery green
-// banner that's been lying for an hour.
+// Activates only when the URL carries `?await=enroll`. Every 3s it asks
+// for the newest hosts and switches into a green "agent enrolled" state
+// once one is newer than those there on mount. After 90s without any new
+// host the wording gracefully degrades to a "still waiting" message, so a
+// user who walks away comes back to honest copy.
 //
 // The component intentionally has no fetch error handling beyond
 // silently resetting the spinner — if the API is failing, the rest
@@ -36,67 +34,50 @@ interface Props {
     projectSlug: string;
 }
 
-type State =
-    | { kind: "waiting"; baselineCount: number; startedAt: number }
-    | { kind: "arrived"; baselineCount: number; newHosts: Host[] }
-    | { kind: "stale"; baselineCount: number };
+type State = { kind: "waiting" | "stale" } | { kind: "arrived"; newHosts: Host[] };
+
+const NEWEST = { sort: "first_seen", desc: true };
 
 export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) {
     const [params, setParams] = useSearchParams();
     const active = params.get("await") === "enroll";
 
     const [state, setState] = useState<State | null>(null);
-    const initial = useRef(true);
 
-    // Reset when the active flag flips. We keep the ref so multiple
-    // poll cycles can compare against the same baseline.
     useEffect(() => {
         if (!active) {
             // Synchronising with a polling loop. The reset is the teardown half.
             // oxlint-disable-next-line react/set-state-in-effect
             setState(null);
-            initial.current = true;
             return;
         }
         let cancelled = false;
+        const startedAt = Date.now();
+        // When the newest host there on mount was first seen.
+        let newest: number | undefined;
         const tick = async () => {
             try {
-                const hosts = await listHosts(projectID);
+                const { items } = await listHostPage(projectID, NEWEST);
                 if (cancelled) return;
-                if (initial.current) {
-                    initial.current = false;
-                    setState({
-                        kind: "waiting",
-                        baselineCount: hosts.length,
-                        startedAt: Date.now(),
-                    });
+                const seen = (h: Host) => Date.parse(h.first_seen_at);
+                if (newest === undefined) {
+                    newest = items.length > 0 ? seen(items[0]) : 0;
+                    setState({ kind: "waiting" });
                     return;
                 }
-                setState((prev) => {
-                    if (!prev) return prev;
-                    if (prev.kind === "arrived") return prev;
-                    if (hosts.length > prev.baselineCount) {
-                        const newHosts = hosts.slice(prev.baselineCount);
-                        return {
-                            kind: "arrived",
-                            baselineCount: prev.baselineCount,
-                            newHosts,
-                        };
-                    }
-                    if (
-                        prev.kind === "waiting" &&
-                        Date.now() - prev.startedAt > STALE_AFTER_MS
-                    ) {
-                        return { kind: "stale", baselineCount: prev.baselineCount };
-                    }
-                    return prev;
-                });
+                const newHosts = items.filter((h) => seen(h) > (newest as number));
+                if (newHosts.length > 0) {
+                    setState({ kind: "arrived", newHosts });
+                    window.clearInterval(id);
+                } else if (Date.now() - startedAt > STALE_AFTER_MS) {
+                    setState({ kind: "stale" });
+                }
             } catch {
                 /* network blip — next tick will retry */
             }
         };
+        const id = window.setInterval(() => void tick(), POLL_MS);
         void tick();
-        const id = window.setInterval(tick, POLL_MS);
         return () => {
             cancelled = true;
             window.clearInterval(id);

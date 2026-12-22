@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./ProjectShell", () => ({ useShell: () => ({ project: { id: "p1" } }) }));
 vi.mock("@/lib/queries/hosts", () => ({
-    useProjectHosts: () => ({ data: [{ id: "h-123", hostname: "web" }] }),
+    useHost: (_project: string, id: string) => ({ data: id === "h-123" ? { id, hostname: "web" } : undefined }),
 }));
 
 import { useRouteHost } from "./useRouteHost";

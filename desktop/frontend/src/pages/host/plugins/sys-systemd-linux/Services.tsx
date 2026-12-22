@@ -1,11 +1,11 @@
-// sys-systemd-linux Services tab — the Sprint 3 pilot for the
-// schema-less, TypeScript-typed plugin UI pattern. ~50 LoC of
-// configuration over a generic <RPCTable>.
-
-import RPCTable, { type Column, type RowAction } from "../shared/RPCTable";
-import type { Tone } from "@/layout/theme";
-import type { PluginUIProps } from "../registry";
+import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
+import type { Tone } from "@/layout/theme";
+
+import type { PluginUIProps } from "../registry";
+import { field } from "@/components/tableField";
+import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
+import type { RowAction } from "../shared/RowActions";
 
 interface Unit {
     name: string;
@@ -15,119 +15,65 @@ interface Unit {
     description: string;
 }
 
-interface ListUnitsResponse {
+interface ListUnitsResponse extends PluginAnswer {
     units?: Unit[];
-    error?: string;
-    totalCount?: number;
-    hasMore?: boolean;
 }
-
-const PLUGIN_ID = "com.platypus.sys-systemd-linux";
 
 const STATE_TONE: Record<string, Tone> = {
     active: "success",
-    inactive: "neutral",
     failed: "danger",
     activating: "warning",
     deactivating: "warning",
 };
 
-function StateBadge({ state }: { state: string }) {
-    return <Badge tone={STATE_TONE[state] ?? "neutral"}>{state}</Badge>;
-}
-
-const COLUMNS: ReadonlyArray<Column<Unit>> = [
-    { field: "name", label: "Service", primary: true, mono: true },
-    {
-        field: "active",
-        label: "State",
-        render: (row) => <StateBadge state={row.active} />,
-    },
-    { field: "load", label: "Load" },
-    { field: "sub", label: "Sub" },
-    { field: "description", label: "Description", truncate: true },
+const COLUMNS: readonly CompleteColumn<Unit>[] = [
+    field("name", "Service", { primary: true, mono: true }),
+    field("active", "State", {
+        filter: true,
+        phone: "left",
+        cell: (u) => <Badge tone={STATE_TONE[u.active] ?? "neutral"}>{u.active}</Badge>,
+    }),
+    field("load", "Load", { filter: true, hidden: true }),
+    field("sub", "Sub", { phone: "right" }),
+    field("description", "Description", { cut: true }),
 ];
 
-const ACTIONS: ReadonlyArray<RowAction<Unit>> = [
+const act = (action: string) => ({ method: "unit_action", args: (u: Unit) => ({ name: u.name, action }) });
+
+const ACTIONS: readonly RowAction<Unit>[] = [
     {
         id: "restart",
         label: "Restart",
-        method: "unit_action",
-        args: (u) => ({ name: u.name, action: "restart" }),
+        ...act("restart"),
         confirm: (u) => `Restart ${u.name}? In-flight requests on this unit will be interrupted.`,
     },
-    {
-        id: "start",
-        label: "Start",
-        method: "unit_action",
-        args: (u) => ({ name: u.name, action: "start" }),
-    },
-    {
-        id: "stop",
-        label: "Stop",
-        method: "unit_action",
-        args: (u) => ({ name: u.name, action: "stop" }),
-        confirm: (u) => `Stop ${u.name}?`,
-        danger: true,
-    },
-    {
-        id: "enable",
-        label: "Enable on boot",
-        method: "unit_action",
-        args: (u) => ({ name: u.name, action: "enable" }),
-    },
-    {
-        id: "disable",
-        label: "Disable on boot",
-        method: "unit_action",
-        args: (u) => ({ name: u.name, action: "disable" }),
-        danger: true,
-    },
+    { id: "start", label: "Start", ...act("start") },
+    { id: "stop", label: "Stop", ...act("stop"), confirm: (u) => `Stop ${u.name}?`, danger: true },
+    { id: "enable", label: "Enable on boot", ...act("enable") },
+    { id: "disable", label: "Disable on boot", ...act("disable"), danger: true },
 ];
 
-export function SystemdServices({ projectID, agentID, active }: PluginUIProps) {
+const BY_NAME = { id: "name", desc: false };
+const name = (u: Unit) => u.name;
+const SERVICES = () => ({ unit_type: "service" });
+
+export function SystemdServices(plugin: PluginUIProps) {
     return (
-        <RPCTable<ListUnitsResponse, Unit>
-            projectID={projectID}
-            agentID={agentID}
-            pluginID={PLUGIN_ID}
+        <PluginTable<ListUnitsResponse, Unit>
+            plugin={plugin}
             method="list_units"
-            active={active}
-            requestForm={[
-                {
-                    field: "state",
-                    kind: "select",
-                    label: "State",
-                    options: [
-                        { value: "", label: "All" },
-                        { value: "active", label: "Active" },
-                        { value: "inactive", label: "Inactive" },
-                        { value: "failed", label: "Failed" },
-                    ],
-                    default: "",
-                },
-                {
-                    field: "pattern",
-                    kind: "search",
-                    label: "Search",
-                    default: "",
-                    debounceMs: 200,
-                    placeholder: "ssh.service",
-                },
-            ]}
-            buildRequest={(form) => {
-                const req: Record<string, unknown> = { unit_type: "service" };
-                if (form.state) req.state = form.state;
-                if (form.pattern) req.pattern = form.pattern;
-                return req;
-            }}
-            rowsFrom={(r) => r.units ?? []}
-            rowKey={(u) => u.name}
+            id="services"
+            noun="service"
+            request={SERVICES}
+            paged
+            rowsFrom={(r) => r.units}
+            rowID={name}
             columns={COLUMNS}
+            defaultSort={BY_NAME}
+            search="Search name or description"
             actions={ACTIONS}
-            refreshMs={30000}
-            emptyText="No services match the current filters."
-            pagination={{ kind: "offset" }}
+            refreshMs={30_000}
+            empty="No services"
         />
     );
 }

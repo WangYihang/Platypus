@@ -1,18 +1,10 @@
-// File capabilities tab — sys-file-caps-linux. Companion to the
-// SUID outliers surfaced by sys-security: SUID is the classic
-// privileged-bit, file capabilities are its modern replacement
-// (cap_net_raw on ping, cap_dac_read_search on debug helpers).
-//
-// `list_file_caps` shells `getcap -r <root>` for the standard
-// binary directories and pre-classifies risk. The default view
-// hides allowlisted entries (ping, mtr, …) so operators see
-// outliers up front; toggle to surface every cap'd file.
-
-import RPCTable, { type Column } from "../shared/RPCTable";
-import { palette } from "../../../../layout/theme";
-import type { PluginUIProps } from "../registry";
+import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { severityTone } from "@/lib/severity";
+
+import type { PluginUIProps } from "../registry";
+import { field } from "@/components/tableField";
+import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 
 interface FileCap {
     path?: string;
@@ -21,88 +13,44 @@ interface FileCap {
     risk?: string;
 }
 
-interface ListFileCapsResponse {
+interface ListFileCapsResponse extends PluginAnswer {
     entries?: FileCap[];
-    backend?: string;
-    error?: string;
 }
 
+const risk = (c: FileCap) => c.risk ?? "low";
 
-function RiskBadge({ risk }: { risk: string }) {
-    return (
-        <Badge tone={severityTone(risk)}>
-            {risk || "—"}
-        </Badge>
-    );
-}
-
-const COLUMNS: ReadonlyArray<Column<FileCap>> = [
-    {
-        field: "path",
-        label: "Binary",
-        mono: true,
-        primary: true,
-        truncate: true,
-        render: (row) => row.path || "—",
-    },
-    {
-        field: "caps",
-        label: "Capabilities",
-        mono: true,
-        truncate: true,
-        render: (row) => row.caps || "—",
-    },
-    {
-        field: "risk",
-        label: "Risk",
-        render: (row) => <RiskBadge risk={row.risk ?? "low"} />,
-    },
-    {
-        field: "allowlisted",
-        label: "Known",
-        render: (row) =>
-            row.allowlisted ? (
-                <span style={{ color: palette.textMuted }}>allowlisted</span>
-            ) : (
-                <span style={{ color: palette.warning }}>outlier</span>
-            ),
-    },
+const COLUMNS: readonly CompleteColumn<FileCap>[] = [
+    field("path", "Binary", { primary: true, mono: true, cut: true }),
+    field("caps", "Capabilities", { mono: true, cut: true, phone: "below" }),
+    field("risk", "Risk", {
+        text: risk,
+        filter: true,
+        phone: "beside",
+        cell: (c) => <Badge tone={severityTone(risk(c))}>{risk(c)}</Badge>,
+    }),
+    field("allowlisted", "Known", { filter: true, text: (c) => (c.allowlisted ? "Allowlisted" : "Outlier") }),
 ];
 
-export function FileCaps({ projectID, agentID, active }: PluginUIProps) {
+const TOGGLES = [{ id: "include_allowlisted", label: "Include allowlisted (ping, mtr, …)" }];
+
+// A host has some dozens. The plugin does not say when it leaves some out,
+// so it must not: more than fit an answer is an error.
+const NO_LIMIT = 1_000_000;
+
+export function FileCaps(plugin: PluginUIProps) {
     return (
-        <RPCTable<ListFileCapsResponse, FileCap>
-            projectID={projectID}
-            agentID={agentID}
-            pluginID="com.platypus.sys-file-caps-linux"
+        <PluginTable<ListFileCapsResponse, FileCap>
+            plugin={plugin}
             method="list_file_caps"
-            active={active}
-            requestForm={[
-                {
-                    field: "include_allowlisted",
-                    kind: "toggle",
-                    label: "Include allowlisted (ping, mtr, …)",
-                    default: false,
-                },
-                {
-                    field: "max_results",
-                    kind: "number",
-                    label: "Max",
-                    default: 500,
-                    min: 50,
-                    max: 5000,
-                    step: 50,
-                },
-            ]}
-            buildRequest={(form) => ({
-                include_allowlisted: Boolean(form.include_allowlisted),
-                max_results: Number(form.max_results) || 500,
-            })}
-            rowsFrom={(r) => r.entries ?? []}
-            rowKey={(c, idx) => c.path || `cap-${idx}`}
+            id="file-caps"
+            noun="binary"
+            toggles={TOGGLES}
+            request={(on) => ({ include_allowlisted: on.includes("include_allowlisted"), max_results: NO_LIMIT })}
+            rowsFrom={(r) => r.entries}
+            rowID={(c) => c.path ?? ""}
             columns={COLUMNS}
-            refreshMs={0}
-            emptyText="No cap'd binaries found (or getcap unavailable)."
+            search="Search path or capability"
+            empty="No binary with capabilities out of the ordinary"
         />
     );
 }

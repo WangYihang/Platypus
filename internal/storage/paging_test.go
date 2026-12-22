@@ -280,11 +280,12 @@ func TestPaging_HostSorts(t *testing.T) {
 		return h.LastSeenAt
 	}
 	for sort, compare := range map[storage.HostSort]func(a, b *storage.Host) int{
-		storage.HostSortHostname: func(a, b *storage.Host) int { return cmp.Compare(a.Hostname, b.Hostname) },
-		storage.HostSortOS:       func(a, b *storage.Host) int { return cmp.Compare(platform(a), platform(b)) },
-		storage.HostSortLastSeen: func(a, b *storage.Host) int { return seen(a).Compare(seen(b)) },
-		storage.HostSortCPU:      func(a, b *storage.Host) int { return cmp.Compare(a.NumCPU, b.NumCPU) },
-		storage.HostSortMemory:   func(a, b *storage.Host) int { return cmp.Compare(a.MemTotalBytes, b.MemTotalBytes) },
+		storage.HostSortFirstSeen: func(a, b *storage.Host) int { return a.FirstSeenAt.Compare(b.FirstSeenAt) },
+		storage.HostSortHostname:  func(a, b *storage.Host) int { return cmp.Compare(a.Hostname, b.Hostname) },
+		storage.HostSortOS:        func(a, b *storage.Host) int { return cmp.Compare(platform(a), platform(b)) },
+		storage.HostSortLastSeen:  func(a, b *storage.Host) int { return seen(a).Compare(seen(b)) },
+		storage.HostSortCPU:       func(a, b *storage.Host) int { return cmp.Compare(a.NumCPU, b.NumCPU) },
+		storage.HostSortMemory:    func(a, b *storage.Host) int { return cmp.Compare(a.MemTotalBytes, b.MemTotalBytes) },
 	} {
 		for _, desc := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s desc=%v", sort, desc), func(t *testing.T) {

@@ -1,9 +1,3 @@
-// Direct tests for the shared MetaStrip module. The 4 integration
-// tests in RPCTable.test.tsx already exercise MetaStrip via its
-// only original consumer; these add unit coverage so callers that
-// don't go through RPCTable (Processes / Config / Security tabs)
-// rely on tested primitives.
-
 import { describe, expect, it, beforeEach } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
 

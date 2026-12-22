@@ -1,7 +1,9 @@
 package operations
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -85,6 +87,10 @@ func (e *ActivityExport) Next(ctx context.Context) ([]*storage.Activity, error) 
 		e.done = true
 		return nil, err
 	}
+	if err := nameActors(ctx, e.db, page); err != nil {
+		e.done = true
+		return nil, err
+	}
 	e.filter.Cursor = cursor
 	e.done = cursor == ""
 	return page, nil
@@ -136,10 +142,66 @@ func (s *Service) listAllActivities(ctx context.Context, _ *Call, req *ListAllAc
 	return s.activityPage(ctx, req.Filter, req.IncludeTotal)
 }
 
+// nameActors sets the ActorName of rows: the username of a user and of the
+// owner of an API token, the host's name of an agent. An actor that no
+// longer exists keeps its id, and a row without one says what kind it was.
+// The rows are ones the caller may read, and so may their names be.
+func nameActors(ctx context.Context, db *storage.DB, rows []*storage.Activity) error {
+	idOf := func(agents bool) func(*storage.Activity) string {
+		return func(a *storage.Activity) string {
+			if (a.ActorType == storage.ActorTypeAgent) != agents {
+				return ""
+			}
+			return a.ActorUser
+		}
+	}
+	users, err := db.Users().Names(ctx, distinct(rows, idOf(false)))
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "name users", Err: err}
+	}
+	hosts, err := db.Hosts().NamesByAgent(ctx, distinct(rows, idOf(true)))
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "name agents", Err: err}
+	}
+	for _, a := range rows {
+		name := users[a.ActorUser]
+		if a.ActorType == storage.ActorTypeAgent {
+			name = ""
+			if a.ProjectID != nil {
+				name = hosts[storage.AgentKey(*a.ProjectID, a.ActorUser)]
+			}
+		}
+		a.ActorName = cmp.Or(name, a.ActorUser, a.ActorType)
+	}
+	return nil
+}
+
+// findActor lets f's actor be a username as well as an id.
+func (s *Service) findActor(ctx context.Context, f *storage.ActivityFilter) error {
+	if f.ActorUser == "" {
+		return nil
+	}
+	u, err := s.db.Users().GetByUsername(ctx, f.ActorUser)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return &Error{Kind: KindInternal, Msg: "find the actor", Err: err}
+	}
+	f.ActorUserID = u.ID
+	return nil
+}
+
 func (s *Service) activityPage(ctx context.Context, f storage.ActivityFilter, withTotal bool) (*ActivityPage, error) {
+	if err := s.findActor(ctx, &f); err != nil {
+		return nil, err
+	}
 	items, cursor, err := s.db.Activities().List(ctx, f)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+	}
+	if err := nameActors(ctx, s.db, items); err != nil {
+		return nil, err
 	}
 	page := &ActivityPage{Items: items, NextCursor: cursor}
 	if withTotal {
@@ -155,17 +217,17 @@ func (s *Service) exportActivities(ctx context.Context, c *Call, req *ExportActi
 	if err != nil {
 		return nil, err
 	}
-	return s.export(c, f, req.Format, c.Resource.ProjectID)
+	return s.export(ctx, c, f, req.Format, c.Resource.ProjectID)
 }
 
-func (s *Service) exportAllActivities(_ context.Context, c *Call, req *ExportAllActivitiesRequest) (*ActivityExport, error) {
-	return s.export(c, req.Filter, req.Format, "")
+func (s *Service) exportAllActivities(ctx context.Context, c *Call, req *ExportAllActivitiesRequest) (*ActivityExport, error) {
+	return s.export(ctx, c, req.Filter, req.Format, "")
 }
 
 // export validates the format, describes the export on the call's
 // activity row and returns the pager. Pages are the largest a list
 // allows; their cursors are self-contained.
-func (s *Service) export(c *Call, f storage.ActivityFilter, format, projectID string) (*ActivityExport, error) {
+func (s *Service) export(ctx context.Context, c *Call, f storage.ActivityFilter, format, projectID string) (*ActivityExport, error) {
 	if format != "jsonl" && format != "csv" {
 		return nil, Errorf(KindInvalidArgument, "format must be jsonl or csv")
 	}
@@ -187,6 +249,9 @@ func (s *Service) export(c *Call, f storage.ActivityFilter, format, projectID st
 		"search":      f.Search,
 	} {
 		c.setMeta(k, v)
+	}
+	if err := s.findActor(ctx, &f); err != nil {
+		return nil, err
 	}
 	f.Limit = storage.MaxActivityListLimit
 	return &ActivityExport{Format: format, db: s.db, filter: f}, nil

@@ -1,9 +1,5 @@
 {
     "search.placeholder": "搜索操作 / 目标 / 元数据",
-    "total.loading": "加载中…",
-    "total.exact": "{{n}} 条事件",
-    "total.capped": "{{n}}+ 条事件",
-    "total.loaded": "已加载 {{n}} 条",
     "coalesced.badge": "×{{n}}，{{from}}–{{to}}",
     "coalesced.title": "{{from}} 至 {{to}} 之间的 {{n}} 次相同读取，合并记录为一行",
     "coalesced.count": "调用次数",

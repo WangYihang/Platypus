@@ -1,0 +1,249 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
+
+import type { CompleteColumn } from "@/components/DataTable";
+import { invokePluginRPC } from "@/lib/api/agents/plugins";
+import { pickOption } from "@/testing/dialogs";
+
+import { field } from "@/components/tableField";
+import PluginTable, { MAX_ROWS, type PluginAnswer } from "./PluginTable";
+import type { RowAction } from "./RowActions";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/api/agents/plugins", () => ({ invokePluginRPC: vi.fn() }));
+
+const rpc = vi.mocked(invokePluginRPC);
+
+interface Unit {
+    name: string;
+    state?: string;
+    pid?: number;
+}
+
+const UNITS: Unit[] = [
+    { name: "ssh", state: "active", pid: 30 },
+    { name: "nginx", state: "active", pid: 200 },
+    { name: "broken", state: "failed" },
+];
+const COLUMNS: readonly CompleteColumn<Unit>[] = [
+    field("name", "Service", { primary: true }),
+    field("state", "State", { filter: true, cell: (u) => <em>{u.state}</em> }),
+    field("pid", "PID"),
+];
+const ACTIONS: readonly RowAction<Unit>[] = [
+    { id: "start", label: "Start", method: "act", args: (u) => ({ start: u.name }) },
+    {
+        id: "stop",
+        label: "Stop",
+        method: "act",
+        args: (u) => ({ stop: u.name }),
+        confirm: (u) => `Stop ${u.name}?`,
+        danger: true,
+    },
+];
+const TOGGLES = [{ id: "all", label: "Include disabled" }];
+
+interface Answer extends PluginAnswer {
+    units?: Unit[];
+    cut?: number;
+}
+
+type Extra = Partial<Parameters<typeof PluginTable<Answer, Unit>>[0]>;
+
+function show({ active = true, ...extra }: Extra & { active?: boolean } = {}) {
+    return render(
+        <MemoryRouter>
+            <QueryClientProvider client={new QueryClient()}>
+                <PluginTable<Answer, Unit>
+                    plugin={{ projectID: "p1", agentID: "a1", pluginID: "plug", active }}
+                    method="list"
+                    id="units"
+                    noun="unit"
+                    columns={COLUMNS}
+                    rowsFrom={(r) => r.units}
+                    rowID={(u) => u.name}
+                    search="Search units"
+                    empty="No units"
+                    {...extra}
+                />
+            </QueryClientProvider>
+        </MemoryRouter>,
+    );
+}
+
+// names are the first cells of the rows on screen.
+const names = () =>
+    screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((r) => within(r).getAllByRole("cell")[0].textContent);
+const requests = () => rpc.mock.calls.map((c) => c[4]);
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockReset().mockResolvedValue({ units: UNITS });
+    localStorage.clear();
+});
+
+describe("<PluginTable>", () => {
+    it("lists what the RPC returns", async () => {
+        show();
+        await screen.findByText("ssh");
+        expect(names()).toEqual(["ssh", "nginx", "broken"]);
+        expect(rpc).toHaveBeenCalledWith("p1", "a1", "plug", "list", {}, expect.anything());
+        expect(screen.getByRole("columnheader", { name: "PID" })).toBeInTheDocument();
+        expect(screen.getByText("failed").tagName).toBe("EM");
+        expect(screen.getByText("3 units")).toBeInTheDocument();
+    });
+
+    it("sorts, searches and filters in the browser", async () => {
+        show();
+        await userEvent.click(await screen.findByRole("button", { name: "PID" }));
+        // As numbers, and without one last.
+        expect(names()).toEqual(["ssh", "nginx", "broken"]);
+        await userEvent.type(screen.getByRole("searchbox"), "ng");
+        await waitFor(() => expect(names()).toEqual(["nginx"]));
+        await userEvent.clear(screen.getByRole("searchbox"));
+        // The filter; the other one is the head of the column.
+        await userEvent.click(screen.getAllByRole("button", { name: "State" })[0]);
+        await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: /failed/ }));
+        await userEvent.keyboard("{Escape}");
+        await waitFor(() => expect(names()).toEqual(["broken"]));
+        expect(rpc).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks again when a toggle changes, also from an empty list", async () => {
+        rpc.mockResolvedValue({ units: [] });
+        show({ toggles: TOGGLES, request: (on) => ({ all: on.includes("all") }) });
+        expect(await screen.findByText("No units")).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("checkbox", { name: "Include disabled" }));
+        await waitFor(() => expect(requests()).toEqual([{ all: false }, { all: true }]));
+    });
+
+    it("asks nothing while the view is not shown", () => {
+        show({ active: false });
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("shows why a list could not be read", async () => {
+        rpc.mockRejectedValueOnce(new Error("agent offline")).mockResolvedValue({ error: "getcap_not_installed" });
+        show();
+        expect(await screen.findByText(/agent offline/i)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+        // The plugin answered, with an error in place of rows.
+        expect(await screen.findByText(/getcap_not_installed/i)).toBeInTheDocument();
+        expect(screen.queryByText("No units")).toBeNull();
+    });
+});
+
+describe("<PluginTable> actions", () => {
+    const menu = async (name: string) => {
+        await userEvent.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+        return screen.findAllByRole("menuitem");
+    };
+
+    it("runs one and reads the list again", async () => {
+        show({ actions: ACTIONS });
+        const [start, stop] = await menu("ssh");
+        expect(start).toHaveAttribute("data-variant", "default");
+        expect(stop).toHaveAttribute("data-variant", "destructive");
+        await userEvent.click(start);
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Start ssh: ok"));
+        expect(rpc.mock.calls.slice(1).map((c) => [c[3], c[4]])).toEqual([
+            ["act", { start: "ssh" }],
+            ["list", {}],
+        ]);
+    });
+
+    it("asks before one that needs it", async () => {
+        show({ actions: ACTIONS });
+        await userEvent.click((await menu("nginx"))[1]);
+        const dialog = await screen.findByRole("alertdialog");
+        expect(dialog).toHaveTextContent("Stop nginx?");
+        expect(rpc).toHaveBeenCalledTimes(1);
+        await userEvent.click(within(dialog).getByRole("button", { name: "Stop" }));
+        await waitFor(() => expect(rpc.mock.calls[1][4]).toEqual({ stop: "nginx" }));
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    });
+
+    it("says when the plugin could not do it", async () => {
+        show({ actions: ACTIONS });
+        const [start] = await menu("ssh");
+        rpc.mockResolvedValueOnce({ error: "unit is masked" });
+        await userEvent.click(start);
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/unit is masked/i)));
+        expect(toast.success).not.toHaveBeenCalled();
+    });
+});
+
+describe("<PluginTable> of a long list", () => {
+    // host has n units and answers in pages of what is asked for.
+    const host = (n: number) =>
+        rpc.mockImplementation(async (_p, _a, _i, _m, req) => {
+            const { offset, limit, filter } = req as { offset: number; limit: number; filter?: string };
+            const all = Array.from({ length: n }, (_, i) => ({ name: `unit${i}` })).filter(
+                (u) => !filter || u.name.includes(filter),
+            );
+            const units = all.slice(offset, offset + limit);
+            return { units, totalCount: all.length, hasMore: offset + units.length < all.length };
+        });
+
+    it("reads every page, so the browser has every row", async () => {
+        host(1500);
+        show({ paged: true });
+        expect(await screen.findByText("1,500 units")).toBeInTheDocument();
+        expect(requests()).toEqual([
+            { offset: 0, limit: 1000 },
+            { offset: 1000, limit: 1000 },
+        ]);
+        expect(screen.queryByRole("status")).toBeNull();
+        await userEvent.type(screen.getByRole("searchbox"), "1499");
+        await waitFor(() => expect(names()).toEqual(["unit1499"]), { timeout: 4000 });
+    });
+
+    it("stops at a limit, says so, and leaves the search to the host", async () => {
+        host(MAX_ROWS + 10);
+        show({ paged: true, hostSearch: "filter" });
+        expect(await screen.findByText("5,010 units")).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("The host has 5,010; the first 5,000 are listed");
+        // Neither a sort nor a filter over a part of the list.
+        expect(screen.getByRole("columnheader", { name: "PID" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "PID" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "State" })).toBeNull();
+        await userEvent.type(screen.getByRole("searchbox"), "5009");
+        await waitFor(() => expect(names()).toEqual(["unit5009"]), { timeout: 4000 });
+        expect(requests()).toContainEqual({ filter: "5009", offset: 0, limit: 1000 });
+        expect(screen.getByRole("status")).toHaveTextContent("The host found 1");
+    });
+
+    it("has no search where nobody could answer it", async () => {
+        rpc.mockResolvedValue({ units: UNITS, cut: 9 });
+        show({ cutFrom: (r) => r.cut });
+        expect(await screen.findByText("9 units")).toBeInTheDocument();
+        expect(screen.queryByRole("searchbox")).toBeNull();
+    });
+});
+
+describe("<PluginTable> refresh", () => {
+    it("says when the list was read, and reads it again", async () => {
+        show();
+        const strip = screen.getByTestId("rpc-meta-strip");
+        await within(strip).findByText(/^Updated/);
+        await userEvent.click(within(strip).getByRole("button", { name: "Refresh now" }));
+        await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+    });
+
+    it("keeps the chosen interval for the next visit", async () => {
+        const { unmount } = show({ refreshMs: 15_000 });
+        const interval = () => screen.getByRole("combobox", { name: /auto refresh/i });
+        expect(interval()).toHaveTextContent("15s");
+        await pickOption(interval(), "5s");
+        unmount();
+        show({ refreshMs: 15_000 });
+        expect(interval()).toHaveTextContent("5s");
+    });
+});

@@ -80,7 +80,6 @@ describe("transfers store", () => {
             "/api/v1/projects/p1/transfers?limit=200",
         );
         expect(store.snapshot()).toEqual([baseRow]);
-        expect(store.hasMore()).toBe(false);
     });
 
     it("loads the per-host list when hostId is supplied", async () => {
@@ -97,21 +96,6 @@ describe("transfers store", () => {
         const store = createTransfersStore({});
         await store.load();
         expect(authJSONMock).toHaveBeenCalledWith("/api/v1/transfers?limit=200");
-    });
-
-    it("pages older rows in with loadMore until the last page", async () => {
-        const older: TransferItem = { ...baseRow, id: "ft-0", started_at: "2024-12-31T00:00:00Z" };
-        authJSONMock.mockResolvedValueOnce({ items: [baseRow], next_cursor: "c1" });
-        const store = createTransfersStore({ projectId: "p1" });
-        await store.load();
-        expect(store.hasMore()).toBe(true);
-        authJSONMock.mockResolvedValueOnce({ items: [older] });
-        await store.loadMore();
-        expect(authJSONMock).toHaveBeenLastCalledWith("/api/v1/projects/p1/transfers?limit=200&cursor=c1");
-        expect(store.snapshot().map((r) => r.id)).toEqual([baseRow.id, "ft-0"]);
-        expect(store.hasMore()).toBe(false);
-        await store.loadMore();
-        expect(authJSONMock).toHaveBeenCalledTimes(2);
     });
 
     it("merges incoming WS events into the store and notifies subscribers", async () => {

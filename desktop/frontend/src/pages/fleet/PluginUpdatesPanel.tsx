@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpCircle } from "lucide-react";
+import { toast } from "sonner";
 
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { Button } from "@/components/ui/button";
 import { font, palette, radius, space } from "@/layout/theme";
-import type { Host } from "@/lib/api";
+import { type Host, listHosts } from "@/lib/api";
 import { type PluginUpdate, listPluginUpdates } from "@/lib/api/agents/plugins";
-import { qk } from "@/lib/queryKeys";
+import { humanizeError } from "@/lib/humanizeError";
 import { usePagedList } from "@/lib/queries/paged";
-import { useProjectHostList } from "@/lib/queries/hosts";
+import { qk } from "@/lib/queryKeys";
 import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
 
 import BulkPluginUpgradeDialog from "./bulk/BulkPluginUpgradeDialog";
@@ -24,13 +26,15 @@ type Open = { update: PluginUpdate; hosts: Host[]; key: number };
 export default function PluginUpdatesPanel({ projectID }: { projectID: string }) {
     const list = usePagedList([...qk.pluginUpdates(projectID), "pages"], (cursor) => listPluginUpdates(projectID, cursor));
     const behind = useMemo(() => (list.items ?? []).filter((u) => u.hosts_behind > 0 && u.latest_version), [list.items]);
-    const hosts = useProjectHostList(projectID, { enabled: behind.length > 0 });
+    const qc = useQueryClient();
     const [open, setOpen] = useState<Open | null>(null);
 
     if (behind.length === 0 && !list.hasMore && !open) return null;
 
-    const start = (update: PluginUpdate) => {
+    // The upgrade needs every host that is behind, which may be all of them.
+    const start = async (update: PluginUpdate) => {
         const ids = new Set(update.behind_agent_ids ?? []);
+        const hosts = await qc.fetchQuery({ queryKey: qk.hosts(projectID), queryFn: () => listHosts(projectID) });
         setOpen({ update, hosts: hosts.filter((h) => h.agent_id && ids.has(h.agent_id)), key: Date.now() });
     };
 
@@ -53,7 +57,7 @@ export default function PluginUpdatesPanel({ projectID }: { projectID: string })
                 Plugin updates
             </div>
             {behind.map((u) => (
-                <UpdateRow key={`${u.plugin_id}|${u.publisher_key_id}`} update={u} onUpgrade={() => start(u)} />
+                <UpdateRow key={`${u.plugin_id}|${u.publisher_key_id}`} update={u} onUpgrade={() => void start(u).catch((e) => toast.error(humanizeError(e)))} />
             ))}
             {list.hasMore && <LoadMoreButton loading={list.loadingMore} onClick={list.loadMore} />}
             {open && (

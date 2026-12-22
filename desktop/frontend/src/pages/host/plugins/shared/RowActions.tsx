@@ -1,0 +1,77 @@
+import { useState } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { toast } from "sonner";
+
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { humanizeError } from "@/lib/humanizeError";
+
+/** Something a plugin can do to a row of its list. */
+export interface RowAction<Row> {
+    id: string;
+    label: string;
+    /** The RPC of the plugin to call. */
+    method: string;
+    args: (row: Row) => object;
+    /** Asks this first. */
+    confirm?: (row: Row) => string;
+    danger?: boolean;
+}
+
+interface Props<Row> {
+    row: Row;
+    name: string;
+    actions: readonly RowAction<Row>[];
+    run: (action: RowAction<Row>, row: Row) => Promise<void>;
+}
+
+// RowActions is the menu at the end of a row.
+export default function RowActions<Row>({ row, name, actions, run }: Props<Row>) {
+    const [asking, setAsking] = useState<RowAction<Row> | null>(null);
+    const start = async (action: RowAction<Row>) => {
+        await run(action, row);
+        toast.success(`${action.label} ${name}: ok`);
+    };
+    return (
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`}>
+                        <MoreHorizontal />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    {actions.map((a) => (
+                        <DropdownMenuItem
+                            key={a.id}
+                            onSelect={() => {
+                                if (a.confirm) setAsking(a);
+                                else start(a).catch((e) => toast.error(humanizeError(e)));
+                            }}
+                            variant={a.danger ? "destructive" : "default"}
+                        >
+                            {a.label}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {asking && (
+                <ConfirmDialog
+                    open
+                    onOpenChange={(open) => !open && setAsking(null)}
+                    title={asking.label}
+                    description={asking.confirm?.(row)}
+                    confirmLabel={asking.label}
+                    destructive={asking.danger}
+                    onConfirm={() => start(asking)}
+                />
+            )}
+        </>
+    );
+}

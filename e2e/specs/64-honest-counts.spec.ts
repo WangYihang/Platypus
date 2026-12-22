@@ -67,7 +67,7 @@ test("Overview counts sessions on the server and session search asks it", async 
     await expect(page.locator("tbody tr").first()).toBeVisible();
     const box = page.getByPlaceholder("Search session, host, user");
     await box.fill("no-such-session-anywhere");
-    await expect(page.getByText('No session matches "no-such-session-anywhere".')).toBeVisible();
+    await expect(page.getByText("No sessions match")).toBeVisible();
     await box.fill("");
     await expect(page.locator("tbody tr").first()).toBeVisible();
 });
@@ -75,10 +75,10 @@ test("Overview counts sessions on the server and session search asks it", async 
 test("process search covers every process, not the shown rows", async ({ page }) => {
     await loginAsAdmin(page);
     await openBaselineHost(page);
-    await page.getByTestId("host-view-processes").click();
     const asked = page.waitForRequest((r) => /\/processes\?top=500/.test(r.url()));
-    await page.getByPlaceholder(/filter by pid/).fill("platypus-agent");
+    await page.getByTestId("host-view-processes").click();
     await asked;
+    await page.getByRole("searchbox", { name: "Search PID, name, user or command" }).fill("platypus-agent");
     await expect(page.locator("tbody tr").filter({ hasText: "platypus-agent" }).first()).toBeVisible({
         timeout: 15_000,
     });
@@ -88,11 +88,14 @@ test("Events filters by actor on the server", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginAsAdmin(page);
     await page.goto("/projects/default/activity/events");
-    const actor = page.getByPlaceholder("Actor (username)");
     await expect(page.locator("tbody tr").first()).toBeVisible();
+    await page.getByRole("button", { name: "Actor" }).first().click();
+    const actor = page.getByPlaceholder("User name");
     expect((await actor.boundingBox())!.width).toBeGreaterThan(150);
     const asked = page.waitForRequest((r) => /\/activities\?.*nobody-here/.test(r.url()));
     await actor.fill("nobody-here");
+    await actor.press("Enter");
     await asked;
+    await expect(page.getByText("No events match")).toBeVisible();
     await expect(page.locator("tbody tr")).toHaveCount(0);
 });

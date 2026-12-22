@@ -46,6 +46,20 @@ func TestInventorySearchAndExportRoutes(t *testing.T) {
 		t.Fatalf("env search matches: %+v", env)
 	}
 
+	// Its pages follow next_cursor and end without one.
+	var hosts []string
+	for cursor, pages := "", 0; pages == 0 || cursor != ""; pages++ {
+		w = probeReqWithPath(r, "GET", base+"/env/search?name=db_&limit=1&cursor="+cursor, tok, nil)
+		env = operations.EnvSearchResult{}
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &env) != nil || len(env.Matches) != 1 || pages > 2 {
+			t.Fatalf("env page %d: %d %s", pages, w.Code, w.Body.String())
+		}
+		hosts, cursor = append(hosts, env.Matches[0].HostID), env.NextCursor
+	}
+	if len(hosts) != 2 || hosts[0] == hosts[1] {
+		t.Fatalf("env pages: %v", hosts)
+	}
+
 	w = probeReqWithPath(r, "GET", base+"/command-history/search?q=uptime", tok, nil)
 	var hist operations.HistorySearchResult
 	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &hist) != nil {

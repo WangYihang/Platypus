@@ -351,6 +351,88 @@ func TestActivityVisibility(t *testing.T) {
 	}
 }
 
+// A row names its actor for whoever may read it: the username, also of a
+// token's owner, or the host of an agent of the row's own project. The
+// filter takes the username or the id and widens nothing.
+func TestActivityActorNames(t *testing.T) {
+	f := newJobFixture(t)
+	ctx := context.Background()
+	viewer := f.callers["viewer"]
+	u, err := f.db.Users().GetByID(ctx, viewer.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := f.db.Hosts().GetByID(ctx, f.dbA.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := "A", "B"
+	at := time.Now().UTC()
+	names := map[string]string{}
+	for i, r := range []struct {
+		action, typ, actor, want string
+		project                  *string
+	}{
+		{"a.user", storage.ActorTypeUser, u.ID, u.Username, &a},
+		{"a.token", storage.ActorTypeAPIToken, u.ID, u.Username, &a},
+		{"a.deleted", storage.ActorTypeUser, "u-gone", "u-gone", &a},
+		{"a.agent", storage.ActorTypeAgent, f.dbA.AgentID, h.Hostname, &a},
+		{"a.foreign", storage.ActorTypeAgent, f.dbB.AgentID, f.dbB.AgentID, &a},
+		{"a.system", storage.ActorTypeSystem, "", "system", &a},
+		{"b.user", storage.ActorTypeUser, u.ID, u.Username, &b},
+	} {
+		names[r.action] = r.want
+		if err := f.db.Activities().Record(ctx, &storage.Activity{
+			At: at.Add(time.Duration(i) * time.Second), ProjectID: r.project, ActorType: r.typ, ActorUser: r.actor,
+			Category: storage.CategoryAgent, Action: r.action, Outcome: storage.OutcomeSuccess,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(what string, rows []*storage.Activity, want ...string) {
+		t.Helper()
+		var got []string
+		for _, r := range rows {
+			got = append(got, r.Action)
+			if r.ActorName != names[r.Action] {
+				t.Errorf("%s: %s by %q, want %q", what, r.Action, r.ActorName, names[r.Action])
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", what, got, want)
+		}
+	}
+	for actor, want := range map[string][]string{
+		"":         {"a.agent", "a.deleted", "a.foreign", "a.system", "a.token", "a.user"},
+		u.Username: {"a.token", "a.user"},
+		u.ID:       {"a.token", "a.user"},
+		"u-gone":   {"a.deleted"},
+		"nobody":   nil,
+	} {
+		filter := storage.ActivityFilter{ActorUser: actor}
+		page, err := f.svc.ListActivities.Do(ctx, viewer, &ListActivitiesRequest{Project: "A", Filter: filter, IncludeTotal: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		check("actor "+actor, page.Items, want...)
+		if *page.Total != int64(len(want)) {
+			t.Errorf("actor %s: total %d, want %d", actor, *page.Total, len(want))
+		}
+	}
+	exp, err := f.svc.ExportActivities.Do(ctx, viewer, &ExportActivitiesRequest{
+		Project: "A", Format: "csv", Filter: storage.ActivityFilter{ActorUser: u.Username, Categories: []string{storage.CategoryAgent}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := exp.Next(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("export", rows, "a.token", "a.user")
+}
+
 // An export is audited under its project (the server-wide one under
 // none) with the filter it ran, and refuses an unknown format.
 func TestExportActivitiesAudits(t *testing.T) {

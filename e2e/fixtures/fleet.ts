@@ -153,6 +153,7 @@ const FILTERS: Record<string, (h: FakeHost) => string[]> = {
 const SORTS: Record<string, (h: FakeHost) => string | number> = {
     hostname: (h) => h.hostname,
     os: (h) => `${String(h.platform)} ${String(h.platform_version)}`,
+    first_seen: (h) => String(h.first_seen_at),
     last_seen: (h) => String(h.last_seen_at),
     cpu: (h) => Number(h.num_cpu ?? 0),
     memory: (h) => Number(h.mem_total_bytes ?? 0),
@@ -176,6 +177,36 @@ function hostPage(fleet: FakeHost[], params: URLSearchParams) {
         total: matching.length,
         next_cursor: to < matching.length ? String(to) : undefined,
     };
+}
+
+// Every connection of web-fra-01, one an hour, the newest one open.
+const SESSIONS = Array.from({ length: 70 }, (_, i) => ({
+    id: `session-${String(i + 1).padStart(3, "0")}`,
+    project_id: "p",
+    host_id: i % 7 === 3 ? "host-cache" : "host-web",
+    host_name: i % 7 === 3 ? "cache-fra-01" : "web-fra-01",
+    ingress_addr: "hub.example.com:7332",
+    user: i % 5 === 2 ? "deploy" : "root",
+    remote_addr: `192.0.2.11:${40000 + i}`,
+    version: "2.6.0",
+    connected_at: iso(i * HOUR),
+    ...(i === 0 ? {} : { disconnected_at: iso((i - 1) * HOUR) }),
+}));
+
+// sessionPage answers GET /sessions as the server does.
+function sessionPage(params: URLSearchParams) {
+    const [q, live, host, user] = ["q", "live", "host_id", "user"].map((k) => params.get(k));
+    const matching = SESSIONS.filter(
+        (s) =>
+            (!q || [s.id, s.host_name, s.user].some((v) => v.includes(q))) &&
+            (!live || (live === "true") === !s.disconnected_at) &&
+            (!host || s.host_id === host) &&
+            (!user || s.user === user),
+    );
+    if (params.get("desc") !== "true") matching.reverse();
+    const from = Number(params.get("cursor") ?? 0);
+    const to = from + 50;
+    return { sessions: matching.slice(from, to), next_cursor: to < matching.length ? String(to) : undefined };
 }
 
 function hostFilters(fleet: FakeHost[]) {
@@ -562,6 +593,25 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (id === "pending") return reply(route, rest === "/count" ? { pending: pending.length } : { hosts: pending });
         const host = fleet.find((h) => h.id === id);
         return host ? one(route, host, rest, url) : route.fallback();
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/sessions(\?|$)/, (route) =>
+        reply(route, sessionPage(new URL(route.request().url()).searchParams)),
+    );
+    // What the inventory finds is on web-fra-01.
+    await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/(ssh-keys|auth-events)\/search/, (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        const at = { host_id: "host-web", hostname: "web-fra-01" };
+        if (pathname.includes("/auth-events/")) {
+            if (role === "viewer") return denied(route, "inventory:history");
+            const { events, ...page } = authEvents(searchParams, hidden);
+            return reply(route, { ...page, events: events.map((e) => ({ ...e, ...at })) });
+        }
+        const { keys, redaction } = sshKeys(hidden, role !== "viewer");
+        const [fingerprint, comment] = ["fingerprint", "comment"].map((k) => searchParams.get(k));
+        const found = keys.filter(
+            (k) => (!fingerprint || k.fingerprint === fingerprint) && (!comment || ("comment" in k && String(k.comment).includes(comment))),
+        );
+        return reply(route, { redaction, keys: found.map((k) => ({ ...k, ...at })) });
     });
     // No look-ups of the documentation addresses above.
     await page.route(/\/api\/v1\/ipinfo/, (route) => reply(route, { ip: new URL(route.request().url()).searchParams.get("ip") }));

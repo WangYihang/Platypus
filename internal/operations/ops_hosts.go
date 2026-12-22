@@ -313,9 +313,12 @@ func (s *Service) hostFilters(ctx context.Context, _ *Call, req *ProjectRequest)
 	return out, nil
 }
 
-func (s *Service) getHost(_ context.Context, c *Call, _ *GetHostRequest) (*HostView, error) {
-	v := hostView(c.Host, time.Now())
-	return &v, nil
+func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*HostView, error) {
+	views, err := s.hostViews(ctx, []*storage.Host{c.Host}, true, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return &views[0], nil
 }
 
 func (s *Service) listProcesses(ctx context.Context, c *Call, req *ListProcessesRequest) (*ListProcessesResult, error) {

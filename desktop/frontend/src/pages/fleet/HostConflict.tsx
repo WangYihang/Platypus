@@ -1,4 +1,4 @@
-import { CSSProperties, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -141,10 +141,10 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
 
 // PendingConflict is ConflictBadge on its own line, for a pending host
 // with a conflict only.
-export function PendingConflict({ host, style }: { host: Host; style?: CSSProperties }) {
+export function PendingConflict({ host, className }: { host: Host; className?: string }) {
     if (host.approval_status !== "pending" || !host.conflict_host_id) return null;
     return (
-        <div style={style}>
+        <div className={className}>
             <ConflictBadge host={host} />
         </div>
     );

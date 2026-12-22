@@ -1,10 +1,7 @@
 // <MetaStrip> — the "Updated 12s ago · ⟳ · 30s ▾" strip rendered
-// above any tabular / live data view. Originally lived inside
-// RPCTable; lifted here so the builtin plugin tabs (Processes,
-// Config, Security, …) which don't go through RPCTable can use
-// the same primitive.
+// above any tabular / live data view.
 //
-// Three slots, left → right:
+// Three slots on the right, after the caller's own choices:
 //   - relative "Updated …" indicator, sourced from the caller's
 //     query.dataUpdatedAt and ticked every 5s so the string stays
 //     current between refetches.
@@ -14,10 +11,9 @@
 //     `useRefreshInterval` hook, which transparently persists per
 //     (pluginID, agentID) to localStorage so it survives reloads.
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Label } from "@/components/ui/label";
-import { font, palette, space } from "../../../../layout/theme";
 import OptionSelect from "@/components/OptionSelect";
 import RefreshButton from "@/components/RefreshButton";
 
@@ -130,6 +126,8 @@ export interface MetaStripProps {
     onRefresh: () => void;
     intervalMs: number;
     onIntervalChange: (ms: number) => void;
+    /** What else to choose, on the left. */
+    children?: ReactNode;
 }
 
 export function MetaStrip({
@@ -138,6 +136,7 @@ export function MetaStrip({
     onRefresh,
     intervalMs,
     onIntervalChange,
+    children,
 }: MetaStripProps) {
     // Tick every 5s so the relative time string ("12s ago", "3m
     // ago", …) doesn't go stale between refetches.
@@ -155,23 +154,11 @@ export function MetaStrip({
     return (
         <div
             data-testid="rpc-meta-strip"
-            style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: space[3],
-                fontSize: font.size.xs,
-                color: palette.textMuted,
-            }}
+            className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-xs text-text-muted"
         >
-            <span aria-live="polite">{updatedLabel}</span>
-            <div
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                }}
-            >
+            {children && <div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-2">{children}</div>}
+            <div className="flex items-center gap-2">
+                <span aria-live="polite">{updatedLabel}</span>
                 <RefreshButton iconOnly label="Refresh now" loading={isFetching} onClick={onRefresh} />
                 <Label htmlFor="rpc-refresh-interval" className="text-xs text-text-muted">
                     Auto refresh

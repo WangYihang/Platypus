@@ -86,6 +86,29 @@ export async function listAuthorizedKeys(pid: string, hid: string, cursor?: stri
     return { items: j.keys, next_cursor: j.next_cursor };
 }
 
+export interface SSHKeyMatch extends SSHKey {
+    hostname: string;
+}
+
+export interface SSHKeySearchPage extends Page<SSHKeyMatch>, SSHRedaction {}
+
+/** One of fingerprint (exact) and comment (a part of it) is required. */
+export interface SSHKeySearchOpts {
+    fingerprint?: string;
+    comment?: string;
+    kind?: string;
+    cursor?: string;
+}
+
+export async function searchProjectSSHKeys(pid: string, opts: SSHKeySearchOpts): Promise<SSHKeySearchPage> {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(opts)) if (v) params.set(k, v as string);
+    const { keys, ...page } = await authJSON<Omit<SSHKeySearchPage, "items"> & { keys: SSHKeyMatch[] }>(
+        `/api/v1/projects/${pid}/inventory/ssh-keys/search?${params}`,
+    );
+    return { items: keys, ...page };
+}
+
 export interface SSHAuditRefreshed {
     accounts: number;
     authorized_keys: number;

@@ -1,36 +1,28 @@
-import { useCallback, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { KeyRound, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import Card from "../../components/Card";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import Mono from "../../components/Mono";
 import Toolbar from "../../components/Toolbar";
-import { font, palette, space } from "../../layout/theme";
 import { MCP_DOCS_URL } from "../../lib/docsLinks";
 import { qk } from "../../lib/queryKeys";
-import { fromNow } from "../../lib/time";
+import { FIXED_TABLE } from "../../lib/useTableState";
+import RelativeTime from "@/components/RelativeTime";
 import {
     type AccountPAT,
     type IssueAccountPATResponse,
     listAccountPATs,
     revokeAccountPAT,
 } from "../../lib/api";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
 
 import IssueAccountPATDialog from "./IssueAccountPATDialog";
 import IssuedAccountPATDialog from "./IssuedAccountPATDialog";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import InlineError from "@/components/InlineError";
 import CheckboxLabel from "@/components/CheckboxLabel";
 
 export default function AccountTokensTab() {
@@ -39,22 +31,13 @@ export default function AccountTokensTab() {
     const [lastIssued, setLastIssued] = useState<IssueAccountPATResponse | null>(null);
     const [pendingRevoke, setPendingRevoke] = useState<AccountPAT | null>(null);
 
-    // useQuery rather than a useCallback fetch driven by an effect:
-    // that pairing was a hand-rolled version of exactly this, down to
-    // the loading flag and the try/catch/finally, and it re-fetched on
-    // every identity change of the callback rather than on a change of
-    // what it fetches.
     const tokens = useQuery({
         queryKey: qk.accountPATs(includeRevoked),
         queryFn: () => listAccountPATs(includeRevoked),
         refetchOnWindowFocus: false,
     });
-    const rows = tokens.data ?? null;
-    const loading = tokens.isFetching;
-    const error = tokens.error;
-    const refresh = useCallback(() => {
-        void tokens.refetch();
-    }, [tokens]);
+    const refresh = () => void tokens.refetch();
+    const columns = useMemo(() => tokenColumns(setPendingRevoke), []);
 
     async function confirmRevoke() {
         if (!pendingRevoke) return;
@@ -65,15 +48,7 @@ export default function AccountTokensTab() {
 
     return (
         <>
-            <p
-                style={{
-                    color: palette.textSecondary,
-                    fontSize: font.size.sm,
-                    lineHeight: 1.5,
-                    marginTop: 0,
-                    marginBottom: space[3],
-                }}
-            >
+            <p className="text-sm text-text-secondary">
                 Personal access tokens authenticate API requests as your user.
                 Pass them as <Mono>Authorization: Bearer pat_…</Mono>. In each
                 project, a token may do what its scopes name and your role
@@ -86,7 +61,7 @@ export default function AccountTokensTab() {
             </p>
             <Toolbar
                 onRefresh={refresh}
-                refreshing={loading}
+                refreshing={tokens.isFetching}
                 actions={
                     <Button size="sm" onClick={() => setIssueOpen(true)}>
                         <Plus className="size-3.5" />
@@ -98,20 +73,25 @@ export default function AccountTokensTab() {
                     Show revoked
                 </CheckboxLabel>
             </Toolbar>
-            {rows && <InlineError error={error} onRetry={refresh} />}
-            <Card flush>
-                {rows === null ? (
-                    <StateView state="loading" what="tokens" error={error} onRetry={refresh} />
-                ) : rows.length === 0 ? (
-                    <StateView state="empty"
-                        icon={<KeyRound className="size-7" />}
+            <DataTable<AccountPAT>
+                mode="complete"
+                id="account-tokens"
+                noun="token"
+                state={FIXED_TABLE}
+                columns={columns}
+                rows={tokens.data}
+                error={tokens.error}
+                refetch={refresh}
+                rowID={(t) => t.token_id}
+                empty={
+                    <StateView
+                        state="empty"
+                        icon={<KeyRound />}
                         title="No personal access tokens"
                         description="Tokens you issue will appear here. The plaintext shows once at creation — copy it then."
                     />
-                ) : (
-                    <PATTable rows={rows} onRevoke={(r) => setPendingRevoke(r)} />
-                )}
-            </Card>
+                }
+            />
 
             <IssueAccountPATDialog
                 open={issueOpen}
@@ -148,77 +128,55 @@ export default function AccountTokensTab() {
     );
 }
 
-function PATTable({
-    rows,
-    onRevoke,
-}: {
-    rows: AccountPAT[];
-    onRevoke: (r: AccountPAT) => void;
-}) {
-    return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead className="w-[180px]">Name</TableHead>
-                    <TableHead>Scopes</TableHead>
-                    <TableHead className="w-[140px]">Last used</TableHead>
-                    <TableHead className="w-[140px]">Expires</TableHead>
-                    <TableHead className="w-[60px]" />
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {rows.map((r) => (
-                    <TableRow key={r.token_id} style={{ opacity: r.revoked ? 0.55 : 1 }}>
-                        <TableCell>
-                            <div style={{ fontWeight: 500 }}>{r.name}</div>
-                            {r.description && (
-                                <div
-                                    style={{
-                                        color: palette.textMuted,
-                                        fontSize: font.size.xs,
-                                    }}
-                                >
-                                    {r.description}
-                                </div>
-                            )}
-                        </TableCell>
-                        <TableCell>
-                            <span
-                                style={{
-                                    fontFamily: font.mono,
-                                    fontSize: font.size.xs,
-                                    color: palette.textSecondary,
-                                }}
-                            >
-                                {r.scopes.join(" ")}
-                            </span>
-                        </TableCell>
-                        <TableCell>
-                            {r.last_used_at ? (
-                                fromNow(r.last_used_at)
-                            ) : (
-                                <span className="text-text-muted">never</span>
-                            )}
-                        </TableCell>
-                        <TableCell>
-                            {r.revoked ? "revoked" : fromNow(r.expires_at)}
-                        </TableCell>
-                        <TableCell>
-                            {!r.revoked && (
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    className="text-danger hover:text-danger"
-                                    onClick={() => onRevoke(r)}
-                                    aria-label={`Revoke ${r.name}`}
-                                >
-                                    <Trash2 className="size-3.5" />
-                                </Button>
-                            )}
-                        </TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-        </Table>
-    );
-}
+const tokenColumns = (revoke: (token: AccountPAT) => void): CompleteColumn<AccountPAT>[] => [
+    {
+        id: "name",
+        header: "Name",
+        primary: true,
+        cell: (t) => (
+            <>
+                {t.name}
+                {t.description && <div className="text-xs font-normal text-text-secondary">{t.description}</div>}
+            </>
+        ),
+    },
+    {
+        id: "scopes",
+        header: "Scopes",
+        phone: "below",
+        className: "font-mono text-xs whitespace-normal text-text-secondary",
+        cell: (t) => t.scopes.join(" "),
+    },
+    {
+        id: "last_used",
+        header: "Last used",
+        phone: "left",
+        className: "text-text-secondary",
+        cell: (t) => (t.last_used_at ? <RelativeTime value={t.last_used_at} /> : "Never"),
+    },
+    {
+        id: "expires",
+        header: "Expires",
+        phone: "right",
+        className: "text-text-secondary",
+        cell: (t) => (t.revoked ? <Badge>revoked</Badge> : <RelativeTime value={t.expires_at} />),
+    },
+    {
+        id: "actions",
+        header: "Actions",
+        actions: true,
+        phone: "beside",
+        cell: (t) =>
+            !t.revoked && (
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-danger hover:text-danger"
+                    onClick={() => revoke(t)}
+                    aria-label={`Revoke ${t.name}`}
+                >
+                    <Trash2 />
+                </Button>
+            ),
+    },
+];

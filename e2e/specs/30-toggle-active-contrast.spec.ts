@@ -8,9 +8,9 @@ import { loginAsAdmin } from "../fixtures/auth";
 // background — the active toggle vanished. Assert background and
 // foreground colours differ wherever a ToggleGroup is rendered active.
 test.describe("toggle-group active state contrast", () => {
-    test("the chosen sessions filter has visible text", async ({ page }) => {
+    test("the chosen enrollment filter has visible text", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.goto("/projects/default/activity/sessions");
+        await page.goto("/projects/default/hosts/enrollment/install");
 
         const active = page.getByRole("radio", { checked: true });
         await expect(active).toHaveAttribute("data-state", "on");

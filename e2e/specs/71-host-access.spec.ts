@@ -22,7 +22,7 @@ test("SSH shows findings, settings, host keys and who can log in", async ({ page
     await expect(settings.getByRole("row", { name: /^maxauthtries/ })).toHaveText("maxauthtries63sshd");
     await expect(view.getByRole("region", { name: "Host keys" }).getByRole("row")).toHaveCount(3);
 
-    const keys = view.getByTestId("ssh-authorized-keys").locator("tbody tr");
+    const keys = view.getByTestId("ssh-authorized-keys-table").locator("tbody tr");
     await expect(keys).toHaveCount(3);
     await expect(keys.nth(0)).toContainText("14 minutes ago");
     await expect(keys.nth(1)).toContainText("3 days ago, on another host");
@@ -46,14 +46,19 @@ test("Logins shows the summary, what is missing, and a timeline to filter", asyn
     await expect(coverage).toContainText("1 gap in the timeline");
     await expect(coverage).toContainText("The next collection goes on there.");
 
-    const rows = view.getByTestId("login-timeline").locator("tbody tr");
+    const rows = view.getByTestId("login-timeline-table").locator("tbody tr");
     await expect(rows).toHaveCount(6);
     await expect(rows.nth(3)).toContainText("5 times");
     await expect(rows.nth(4)).toContainText("logged out after 1h");
-    await view.getByRole("combobox", { name: "Result" }).click();
-    await page.getByRole("option", { name: "Failure" }).click();
+    await view.getByRole("button", { name: "Filter", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Failure" }).click();
+    await page.keyboard.press("Escape");
     await expect(rows).toHaveCount(2);
-    await view.getByLabel("User", { exact: true }).fill("nobody");
+    await expect(page).toHaveURL(/\?details=failure$/);
+    await view.getByRole("button", { name: "User", exact: true }).click();
+    await page.getByPlaceholder("User name").fill("nobody");
+    await page.getByPlaceholder("User name").press("Enter");
+    await page.keyboard.press("Escape");
     await expect(view.getByText("No events match")).toBeVisible();
     await view.getByRole("button", { name: "Clear filters" }).click();
     await expect(rows).toHaveCount(6);
@@ -67,8 +72,8 @@ test("what a viewer may not see is called hidden, or refused", async ({ page }) 
     const view = page.getByTestId("host-view-body-ssh");
     await expect(view.getByText(/Commands and key options are hidden: your project role lacks inventory:secrets/)).toBeVisible();
     await expect(view.getByRole("row", { name: /^subsystem/ })).toContainText("Hidden");
-    await expect(view.getByTestId("ssh-authorized-keys").locator("tbody tr").nth(1)).toContainText("from=Hidden");
-    await expect(view.getByTestId("ssh-authorized-keys").locator("tbody tr").first()).toContainText("Hidden");
+    await expect(view.getByTestId("ssh-authorized-keys-table").locator("tbody tr").nth(1)).toContainText("from=Hidden");
+    await expect(view.getByTestId("ssh-authorized-keys-table").locator("tbody tr").first()).toContainText("Hidden");
     await expect(view).not.toContainText("[redacted]");
     await expect(view.getByRole("button", { name: "Collect now" })).toBeDisabled();
 

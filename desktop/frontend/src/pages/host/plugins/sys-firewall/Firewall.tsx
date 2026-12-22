@@ -1,14 +1,10 @@
-// Firewall tab — shared across sys-firewall-{linux,darwin,windows}.
-// Single RPC `list_firewall_rules` returns the unified FirewallRule
-// shape regardless of backend (iptables / nftables / ufw / firewalld
-// on linux, pf on darwin, Get-NetFirewallRule on windows). The
-// detected backend is surfaced in the empty-state line.
-
-import RPCTable, { type Column } from "../shared/RPCTable";
-import type { Tone } from "@/layout/theme";
-import { palette } from "../../../../layout/theme";
-import type { PluginUIProps } from "../registry";
+import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
+import type { Tone } from "@/layout/theme";
+
+import type { PluginUIProps } from "../registry";
+import { field } from "@/components/tableField";
+import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 
 interface FirewallRule {
     id?: string;
@@ -21,18 +17,12 @@ interface FirewallRule {
     srcPort?: string;
     dstPort?: string;
     enabled?: boolean;
-    interface?: string;
     profile?: string;
-    raw?: string;
     chain?: string;
 }
 
-interface ListFirewallRulesResponse {
+interface ListFirewallRulesResponse extends PluginAnswer {
     rules?: FirewallRule[];
-    backend?: string;
-    error?: string;
-    totalCount?: number;
-    hasMore?: boolean;
 }
 
 const ACTION_TONE: Record<string, Tone> = {
@@ -46,116 +36,49 @@ const ACTION_TONE: Record<string, Tone> = {
     masquerade: "warning",
 };
 
-function ActionBadge({ action }: { action: string }) {
-    return (
-        <Badge tone={ACTION_TONE[action.toLowerCase()] ?? "neutral"}>
-            {action || "—"}
-        </Badge>
-    );
-}
+const on = (r: FirewallRule) => (r.enabled === false ? "Off" : "On");
 
-const COLUMNS: ReadonlyArray<Column<FirewallRule>> = [
-    {
-        field: "name",
-        label: "Rule",
-        primary: true,
-        render: (row) => row.name || row.chain || row.id || "—",
-    },
-    {
-        field: "direction",
-        label: "Dir",
-        render: (row) => row.direction || "—",
-    },
-    {
-        field: "action",
-        label: "Action",
-        render: (row) => <ActionBadge action={row.action ?? ""} />,
-    },
-    {
-        field: "protocol",
-        label: "Proto",
-        render: (row) => row.protocol || "—",
-    },
-    {
-        field: "src",
-        label: "Source",
-        mono: true,
-        truncate: true,
-        render: (row) =>
-            joinAddrPort(row.src, row.srcPort),
-    },
-    {
-        field: "dst",
-        label: "Destination",
-        mono: true,
-        truncate: true,
-        render: (row) =>
-            joinAddrPort(row.dst, row.dstPort),
-    },
-    {
-        field: "enabled",
-        label: "On",
-        render: (row) =>
-            row.enabled === false ? (
-                <span style={{ color: palette.textMuted }}>off</span>
-            ) : (
-                <span style={{ color: palette.success }}>on</span>
-            ),
-    },
-    {
-        field: "profile",
-        label: "Profile",
-        render: (row) => row.profile || "—",
-    },
+// Rules apply in the order they come in, so that is the order shown.
+const COLUMNS: readonly CompleteColumn<FirewallRule>[] = [
+    field("name", "Rule", { primary: true, text: (r) => r.name || r.chain || r.id }),
+    field("direction", "Direction", { filter: true }),
+    field("action", "Action", {
+        filter: true,
+        phone: "beside",
+        cell: (r) => <Badge tone={ACTION_TONE[r.action?.toLowerCase() ?? ""] ?? "neutral"}>{r.action || "—"}</Badge>,
+    }),
+    field("protocol", "Protocol", { filter: true }),
+    field("src", "Source", { mono: true, cut: true, phone: "left", text: (r) => addrPort(r.src, r.srcPort) }),
+    field("dst", "Destination", { mono: true, cut: true, phone: "right", text: (r) => addrPort(r.dst, r.dstPort) }),
+    field("enabled", "Enabled", { text: on, filter: true }),
+    field("profile", "Profile", { hidden: true }),
 ];
 
-function joinAddrPort(addr: string | undefined, port: string | undefined) {
-    const a = addr && addr !== "" ? addr : "any";
-    if (!port || port === "" || port === "any") return a;
-    return `${a}:${port}`;
+function addrPort(addr = "", port = "") {
+    const a = addr || "any";
+    return port && port !== "any" ? `${a}:${port}` : a;
 }
 
-export function Firewall({
-    pluginID,
-    projectID,
-    agentID,
-    active,
-}: PluginUIProps) {
+const TOGGLES = [{ id: "include_disabled", label: "Include disabled" }];
+
+export function Firewall(plugin: PluginUIProps) {
     return (
-        <RPCTable<ListFirewallRulesResponse, FirewallRule>
-            projectID={projectID}
-            agentID={agentID}
-            pluginID={pluginID}
+        <PluginTable<ListFirewallRulesResponse, FirewallRule>
+            plugin={plugin}
             method="list_firewall_rules"
-            active={active}
-            requestForm={[
-                {
-                    field: "filter",
-                    kind: "search",
-                    label: "Search",
-                    default: "",
-                    debounceMs: 250,
-                    placeholder: "ssh / docker",
-                },
-                {
-                    field: "include_disabled",
-                    kind: "toggle",
-                    label: "Include disabled",
-                    default: false,
-                },
-            ]}
-            buildRequest={(form) => ({
-                ...(form.filter ? { filter: form.filter } : {}),
-                include_disabled: Boolean(form.include_disabled),
-            })}
-            rowsFrom={(r) => r.rules ?? []}
-            rowKey={(r, idx) =>
-                r.id || `${r.chain ?? ""}-${r.name ?? ""}-${idx}`
-            }
+            id="firewall-rules"
+            noun="rule"
+            toggles={TOGGLES}
+            request={(on) => ({ include_disabled: on.includes("include_disabled") })}
+            paged
+            hostSearch="filter"
+            rowsFrom={(r) => r.rules}
+            rowID={ruleID}
             columns={COLUMNS}
-            refreshMs={0}
-            emptyText="No firewall rules detected (or backend unavailable)."
-            pagination={{ kind: "offset", pageSizeOptions: [50, 100, 200, 500] }}
+            search="Search name, address or port"
+            empty="No firewall rules"
         />
     );
 }
+
+const ruleID = (r: FirewallRule) => JSON.stringify(r);

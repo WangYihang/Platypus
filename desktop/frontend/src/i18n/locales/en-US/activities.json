@@ -1,9 +1,5 @@
 {
     "search.placeholder": "Search action / target / meta",
-    "total.loading": "Loading…",
-    "total.exact": "{{n}} events",
-    "total.capped": "{{n}}+ events",
-    "total.loaded": "{{n}} loaded",
     "coalesced.badge": "×{{n}}, {{from}}–{{to}}",
     "coalesced.title": "{{n}} identical reads between {{from}} and {{to}}, recorded as one row",
     "coalesced.count": "Calls",

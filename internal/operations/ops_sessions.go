@@ -17,9 +17,9 @@ import (
 // session of a project that opted in.
 
 // opts validates the page into storage options.
-func (p ListPage) opts() (storage.SessionListOpts, error) {
+func (p ListPage) sessionOpts() (storage.SessionListOpts, error) {
 	page, err := p.page()
-	return storage.SessionListOpts{Limit: page.Limit, Cursor: page.Cursor}, err
+	return storage.SessionListOpts{PageOpts: page}, err
 }
 
 // ListSessionsRequest lists a project's sessions, newest first.
@@ -34,6 +34,11 @@ type ListSessionsRequest struct {
 	// Query searches the session id, user, addresses and alias, and the
 	// host's hostname and alias.
 	Query string `json:"query,omitempty" jsonschema:"Case-insensitive substring of the session id, user, address or alias, or of the host's hostname or alias."`
+	// HostID and User keep the sessions of one host and one user name.
+	HostID string `json:"host_id,omitempty" jsonschema:"Only this host's sessions."`
+	User   string `json:"user,omitempty" jsonschema:"Only sessions of this user name, exactly."`
+	// Sort is "" (newest first) or connected_at.
+	SortBy
 }
 
 func (r *ListSessionsRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -51,6 +56,8 @@ func (r *ListHostSessionsRequest) scope() Scope { return Scope{Host: &r.HostTarg
 type Sessions struct {
 	Sessions   []*storage.Session `json:"sessions"`
 	NextCursor string             `json:"next_cursor"`
+	// HostNames has the names of the sessions' hosts by id.
+	HostNames map[string]string `json:"-"`
 }
 
 // SessionStatsHours is how many hourly buckets SessionStats covers: the
@@ -149,11 +156,12 @@ func liveOpts(req *ListSessionsRequest, opts *storage.SessionListOpts) error {
 		opts.Since = &t
 	}
 	opts.Query = strings.TrimSpace(req.Query)
+	opts.HostID, opts.User, opts.SortOpts = req.HostID, strings.TrimSpace(req.User), req.opts()
 	return nil
 }
 
 func (s *Service) listSessions(ctx context.Context, c *Call, req *ListSessionsRequest) (*Sessions, error) {
-	opts, err := req.opts()
+	opts, err := req.sessionOpts()
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +190,11 @@ func (s *Service) listSessions(ctx context.Context, c *Call, req *ListSessionsRe
 		}
 		sessions = filtered
 	}
-	return &Sessions{Sessions: sessions, NextCursor: next}, nil
+	names, err := hostNames(ctx, s, sessions, func(x *storage.Session) string { return x.HostID })
+	if err != nil {
+		return nil, err
+	}
+	return &Sessions{Sessions: sessions, NextCursor: next, HostNames: names}, nil
 }
 
 func (s *Service) sessionStats(ctx context.Context, c *Call, _ *SessionStatsRequest) (*SessionStats, error) {
@@ -220,7 +232,7 @@ func (s *Service) sessionStats(ctx context.Context, c *Call, _ *SessionStatsRequ
 }
 
 func (s *Service) listHostSessions(ctx context.Context, c *Call, req *ListHostSessionsRequest) (*Sessions, error) {
-	opts, err := req.opts()
+	opts, err := req.sessionOpts()
 	if err != nil {
 		return nil, err
 	}

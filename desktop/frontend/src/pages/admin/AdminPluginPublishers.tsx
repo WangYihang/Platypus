@@ -1,15 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 
 import Card from "@/components/Card";
-import LoadMoreButton from "@/components/LoadMoreButton";
+import DataTable, { type ServerColumn } from "@/components/DataTable";
 import PageShell from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { listSettings, updateSetting } from "@/lib/api";
 import {
     type PluginPublisher,
@@ -19,6 +18,7 @@ import {
 import { humanizeError } from "@/lib/humanizeError";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
+import { FIXED_TABLE } from "@/lib/useTableState";
 import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
 
 import TrustPublisherDialog from "./TrustPublisherDialog";
@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
+import Section from "@/components/Section";
 import SettingRow from "@/components/SettingRow";
 
 const ALLOW_UNKNOWN = "plugins.allow_unknown_publishers";
@@ -43,7 +44,10 @@ export default function AdminPluginPublishers() {
     const [trusting, setTrusting] = useState<{ keyID?: string; pubkey?: string; name?: string } | null>(null);
     const [untrusting, setUntrusting] = useState<PluginPublisher | null>(null);
     const refresh = () => qc.invalidateQueries({ queryKey: PUBLISHERS_KEY });
-
+    const columns = useMemo(
+        () => publisherColumns((p) => setTrusting({ keyID: p.key_id, pubkey: p.pubkey, name: p.name }), setUntrusting),
+        [],
+    );
 
     return (
         <PageShell
@@ -51,28 +55,26 @@ export default function AdminPluginPublishers() {
             subtitle="Keys that may sign the plugins this server installs · admin only"
         >
             <UnknownPublishersCard />
-            <Card
-                flush
-                data-testid="plugin-publishers"
-                header="Publisher keys"
-                actions={
+            <Section
+                title="Publisher keys"
+                aside={
                     <Button size="sm" onClick={() => setTrusting({})} data-testid="trust-publisher">
-                        <ShieldCheck className="size-3.5" />
+                        <ShieldCheck />
                         Trust a key…
                     </Button>
                 }
             >
-                {!list.items ? (
-                    <StateView state="loading" what="publisher keys" error={list.error} onRetry={refresh} />
-                ) : (
-                    <PublisherTable
-                        rows={list.items}
-                        onTrust={(p) => setTrusting({ keyID: p.key_id, pubkey: p.pubkey, name: p.name })}
-                        onUntrust={setUntrusting}
-                    />
-                )}
-                {list.hasMore && <LoadMoreButton loading={list.loadingMore} onClick={list.loadMore} />}
-            </Card>
+                <DataTable<PluginPublisher>
+                    mode="server"
+                    id="plugin-publishers"
+                    noun="key"
+                    state={FIXED_TABLE}
+                    columns={columns}
+                    page={list}
+                    rowID={(p) => p.key_id}
+                    empty={<StateView state="empty" title="No publisher key was seen yet" />}
+                />
+            </Section>
 
             <TrustPublisherDialog
                 initial={trusting}
@@ -145,48 +147,43 @@ function UnknownPublishersCard() {
     );
 }
 
-function PublisherTable({
-    rows,
-    onTrust,
-    onUntrust,
-}: {
-    rows: PluginPublisher[];
-    onTrust: (p: PluginPublisher) => void;
-    onUntrust: (p: PluginPublisher) => void;
-}) {
-    return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead>Key id</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>First seen</TableHead>
-                    <TableHead>Marketplace plugins</TableHead>
-                    <TableHead className="text-right" />
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {rows.map((p) => (
-                    <TableRow key={p.key_id} data-testid={`publisher-${p.key_id}`}>
-                        <TableCell className="font-mono text-xs">{p.key_id}</TableCell>
-                        <TableCell>{p.name || "—"}</TableCell>
-                        <TableCell>
-                            <PublisherBadge status={p.status} />
-                        </TableCell>
-                        <TableCell className="text-xs text-text-secondary">
-                            <FirstSeen p={p} />
-                        </TableCell>
-                        <TableCell className="text-xs">{(p.marketplace_plugins ?? []).join(", ") || "—"}</TableCell>
-                        <TableCell className="text-right">
-                            <RowAction p={p} onTrust={onTrust} onUntrust={onUntrust} />
-                        </TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-        </Table>
-    );
-}
+const publisherColumns = (
+    onTrust: (p: PluginPublisher) => void,
+    onUntrust: (p: PluginPublisher) => void,
+): ServerColumn<PluginPublisher>[] => [
+    {
+        id: "key",
+        header: "Key ID",
+        primary: true,
+        cell: (p) => (
+            <span className="font-mono" data-testid={`publisher-${p.key_id}`}>
+                {p.key_id}
+            </span>
+        ),
+    },
+    { id: "name", header: "Name", phone: "left", cell: (p) => p.name || "—" },
+    { id: "status", header: "Status", phone: "beside", cell: (p) => <PublisherBadge status={p.status} /> },
+    {
+        id: "first_seen",
+        header: "First seen",
+        phone: "right",
+        className: "text-text-secondary",
+        cell: (p) => <FirstSeen p={p} />,
+    },
+    {
+        id: "plugins",
+        header: "Marketplace plugins",
+        className: "whitespace-normal text-text-secondary",
+        cell: (p) => p.marketplace_plugins?.join(", ") || "—",
+    },
+    {
+        id: "actions",
+        header: "Actions",
+        actions: true,
+        phone: "below",
+        cell: (p) => <RowAction p={p} onTrust={onTrust} onUntrust={onUntrust} />,
+    },
+];
 
 function FirstSeen({ p }: { p: PluginPublisher }) {
     if (!p.first_seen_at_unix) return <>—</>;

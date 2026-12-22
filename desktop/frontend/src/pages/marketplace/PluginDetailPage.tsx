@@ -14,8 +14,11 @@ import {
     MarketplacePlugin,
     pluginVersions,
 } from "../../lib/api/marketplace";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import Mono from "@/components/Mono";
+import Section from "@/components/Section";
 import StateView from "@/components/StateView";
+import { FIXED_TABLE } from "@/lib/useTableState";
 import { severityTone } from "@/lib/severity";
 import { RISK_LABELS } from "@/lib/capabilities";
 import { PageBody } from "@/components/PageShell";
@@ -57,6 +60,8 @@ export default function PluginDetailPage() {
         );
     }, [versions.data]);
 
+    const columns = useMemo(() => versionColumns(latest?.latest_version), [latest]);
+
     if (!versions.data) {
         return (
             <PageBody>
@@ -88,10 +93,18 @@ export default function PluginDetailPage() {
                 </p>
             )}
             <CapabilitiesSection plugin={latest} />
-            <VersionsTable
-                versions={versions.data ?? []}
-                latestVersion={latest.latest_version}
-            />
+            <Section title="Versions">
+                <DataTable<MarketplacePlugin>
+                    mode="complete"
+                    id="plugin-versions"
+                    noun="version"
+                    state={FIXED_TABLE}
+                    columns={columns}
+                    rows={versions.data}
+                    rowID={(v) => v.version}
+                    empty={<StateView state="empty" title="No versions cached" />}
+                />
+            </Section>
         </PageBody>
     );
 }
@@ -251,58 +264,33 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
     );
 }
 
-function VersionsTable({
-    versions,
-    latestVersion,
-}: {
-    versions: MarketplacePlugin[];
-    latestVersion: string;
-}) {
-    return (
-        <section>
-            <h2 style={sectionHeader}>Versions</h2>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: font.size.xs }}>
-                <thead>
-                    <tr style={{ textAlign: "left", color: palette.textMuted }}>
-                        <th style={{ padding: space[2] }}>Version</th>
-                        <th style={{ padding: space[2] }}>Cached</th>
-                        <th style={{ padding: space[2] }}>Capabilities</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {versions.map((v) => (
-                        <tr
-                            key={v.version}
-                            style={{ borderTop: `1px solid ${palette.border}` }}
-                        >
-                            <td style={{ padding: space[2], fontFamily: font.mono }}>
-                                {v.version}
-                                {v.version === latestVersion && (
-                                    <Badge className="ml-2">
-                                        latest
-                                    </Badge>
-                                )}
-                            </td>
-                            <td style={{ padding: space[2], color: palette.textMuted }}>
-                                {new Date(v.fetched_at_unix * 1000).toLocaleString()}
-                            </td>
-                            <td style={{ padding: space[2], color: palette.textMuted }}>
-                                {v.capabilities.length === 0
-                                    ? "—"
-                                    : v.capabilities.join(", ")}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-            {versions.length === 0 && (
-                <div style={{ fontSize: font.size.xs, color: palette.textMuted, padding: space[2] }}>
-                    No versions cached.
-                </div>
-            )}
-        </section>
-    );
-}
+const versionColumns = (latest?: string): CompleteColumn<MarketplacePlugin>[] => [
+    {
+        id: "version",
+        header: "Version",
+        primary: true,
+        cell: (v) => (
+            <>
+                <span className="font-mono">{v.version}</span>
+                {v.version === latest && <Badge className="ml-2">latest</Badge>}
+            </>
+        ),
+    },
+    {
+        id: "cached",
+        header: "Cached",
+        phone: "left",
+        className: "text-text-secondary",
+        cell: (v) => new Date(v.fetched_at_unix * 1000).toLocaleString(),
+    },
+    {
+        id: "capabilities",
+        header: "Capabilities",
+        phone: "below",
+        className: "whitespace-normal text-text-secondary",
+        cell: (v) => v.capabilities.join(", ") || "—",
+    },
+];
 
 function RiskIcon({ risk }: { risk: "low" | "medium" | "high" }) {
     if (risk === "high") return <ShieldAlert className="size-4 text-danger mt-0.5" />;

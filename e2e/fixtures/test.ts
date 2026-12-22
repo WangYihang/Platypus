@@ -53,7 +53,7 @@ function isRefusedCredential(m: Capture): boolean {
 
 // The logins are not a viewer's to read; asking is how the page finds out.
 function isRefusedView(m: Capture): boolean {
-    return /status of 403/.test(m.text) && /\/auth-events\/summary$/.test(m.location ?? "");
+    return /status of 403/.test(m.text) && /\/auth-events\/(summary$|search\?)/.test(m.location ?? "");
 }
 
 function isIgnored(m: Capture): boolean {

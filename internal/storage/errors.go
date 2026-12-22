@@ -30,6 +30,10 @@ var ErrRoleInUse = errors.New("storage: role is still assigned to users or proje
 // caller's cursor does not decode. Handlers map it to a 400.
 var ErrInvalidCursor = errors.New("storage: invalid cursor")
 
+// ErrInvalidSort is returned by list methods asked for an order they do
+// not have.
+var ErrInvalidSort = errors.New("storage: cannot sort by this")
+
 // IsUniqueViolation reports whether err is a UNIQUE or PRIMARY KEY
 // constraint failure, from either backend: SQLSTATE 23505 on PostgreSQL,
 // SQLITE_CONSTRAINT_UNIQUE / _PRIMARYKEY on SQLite. Handlers use it to

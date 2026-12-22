@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 
 vi.mock("sonner", () => ({
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
@@ -24,7 +25,11 @@ function renderActivity() {
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
     function Wrapper({ children }: { children: ReactNode }) {
-        return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+        return (
+            <MemoryRouter>
+                <QueryClientProvider client={client}>{children}</QueryClientProvider>
+            </MemoryRouter>
+        );
     }
     return render(
         <HistoryActivity projectID="p1" hostID="hid-1" agentID="a1" hostOS="linux" pluginID="" active />,
@@ -41,7 +46,7 @@ describe("<HistoryActivity>", () => {
 
     it("renders recorded command history entries unredacted", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
-            entries: [
+            items: [
                 {
                     id: "e1",
                     host_id: "hid-1",
@@ -58,8 +63,6 @@ describe("<HistoryActivity>", () => {
                 },
             ],
             total: 1,
-            limit: 1000,
-            offset: 0,
         });
 
         renderActivity();
@@ -67,15 +70,13 @@ describe("<HistoryActivity>", () => {
         expect(screen.getByText("zsh")).toBeInTheDocument();
         expect(screen.getByText("export TOKEN=raw-secret")).toBeInTheDocument();
         expect(screen.getByText("/home/alice/.zsh_history")).toBeInTheDocument();
-        expect(screen.getByText(/1 recorded/)).toBeInTheDocument();
+        expect(screen.getByText("1 command")).toBeInTheDocument();
     });
 
     it("shows an empty state when nothing has been recorded", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
-            entries: [],
+            items: [],
             total: 0,
-            limit: 1000,
-            offset: 0,
         });
         renderActivity();
         expect(
@@ -94,10 +95,8 @@ describe("<HistoryActivity>", () => {
 
     it("says when the policy masked secrets", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
-            entries: [],
+            items: [],
             total: 0,
-            limit: 1000,
-            offset: 0,
             redaction: "policy",
             masked_values: 3,
         });
@@ -107,10 +106,8 @@ describe("<HistoryActivity>", () => {
 
     it("shows the collection status and the last error", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
-            entries: [],
+            items: [],
             total: 0,
-            limit: 1000,
-            offset: 0,
         });
         const now = Math.floor(Date.now() / 1000);
         vi.mocked(getInventoryStatus).mockResolvedValue({
@@ -141,10 +138,8 @@ describe("<HistoryActivity>", () => {
 
     it("lists what the last collection could not read", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
-            entries: [],
+            items: [],
             total: 0,
-            limit: 1000,
-            offset: 0,
         });
         const now = Math.floor(Date.now() / 1000);
         vi.mocked(getInventoryStatus).mockResolvedValue({
@@ -173,10 +168,8 @@ describe("<HistoryActivity>", () => {
 
     it("explains a collector held back from an old agent", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
-            entries: [],
+            items: [],
             total: 0,
-            limit: 1000,
-            offset: 0,
         });
         vi.mocked(getInventoryStatus).mockResolvedValue({
             host_id: "hid-1",

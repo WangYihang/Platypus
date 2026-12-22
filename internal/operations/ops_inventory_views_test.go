@@ -198,11 +198,11 @@ func TestSearchEnvironmentCursor(t *testing.T) {
 	if len(names) != 251 {
 		t.Fatalf("searched %d variables", len(names))
 	}
-	// REST keeps its single page and gets no cursor.
+	// REST pages the same way, with whole values.
 	rest := *op
 	rest.Origin = OriginREST
 	res, err := f.svc.SearchEnvironment.Do(ctx, &rest, &EnvSearchRequest{Project: "A"})
-	if err != nil || len(res.Matches) != DefaultSearchLimit || res.NextCursor != "" || res.Matches[1].ValueTruncated {
+	if err != nil || len(res.Matches) != DefaultSearchLimit || res.NextCursor == "" || res.Matches[1].ValueTruncated {
 		t.Fatalf("REST search: %d matches, cursor %q, %v", len(res.Matches), res.NextCursor, err)
 	}
 }

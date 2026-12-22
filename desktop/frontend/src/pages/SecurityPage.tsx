@@ -1,437 +1,163 @@
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { useMemo } from "react";
+import type { TFunction } from "i18next";
+import { ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
-import Mono from "../components/Mono";
-import PageShell from "../components/PageShell";
-import RefreshButton from "../components/RefreshButton";
-import { useCurrentProject } from "../layout/ProjectShell";
-import { font, palette, space } from "../layout/theme";
-import { Host, SecurityFinding, Severity } from "../lib/api";
-import { useProjectHosts } from "../lib/queries/hosts";
-import { fromNow } from "../lib/time";
-import { useDebouncedValue } from "../lib/useDebouncedValue";
-
-import FindingsPagination from "./security/FindingsPagination";
-import { type FindingsPager, useFindingsPager } from "./security/useFindingsPager";
-
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
+import HostLink from "@/components/HostLink";
+import Mono from "@/components/Mono";
+import PageShell from "@/components/PageShell";
+import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
-import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
-import InlineError from "@/components/InlineError";
-import { hostHref } from "@/layout/nav";
-import { hostName } from "@/lib/hostName";
+import { useCurrentProject } from "@/layout/ProjectShell";
+import { type ProjectFindingsPage, type SecurityFinding, type Severity, listProjectFindings } from "@/lib/api";
+import { useHostFilter } from "@/lib/queries/hosts";
+import { usePagedList } from "@/lib/queries/paged";
+import { qk } from "@/lib/queryKeys";
+import { severityTone } from "@/lib/severity";
+import { fromNow } from "@/lib/time";
+import { useTableState } from "@/lib/useTableState";
 
+import FindingText from "./host/FindingText";
+
+const FILTERS = ["severity", "category", "host_id"] as const;
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
-const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem"];
+const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem", "accounts", "cron", "network", "audit", "system"];
 
-// SEARCH_DEBOUNCE_MS is how long the search box waits after the last
-// keystroke before it queries the server (#430).
-export const SEARCH_DEBOUNCE_MS = 300;
-
-const isBlank = (s: string) => s === "";
-
-// SecurityPage is the project-level cross-host findings table. The
-// per-host detail tab lives at /hosts/:id/security; this page
-// answers "show me every Critical finding in this project" with a
-// single SQL query (server-side LatestFindings). Filter state is
-// reflected in URL search params so reloads / back-button keep
-// place.
+// SecurityPage is the open findings of every host, from the last scan of
+// each, worst first. A host's own are on its Security view.
 export default function SecurityPage() {
+    const { search } = useLocation();
+    const repeated = oneValueEach(search);
+    if (repeated) return <Navigate replace to={`?${repeated}`} />;
+    return <Findings />;
+}
+
+// oneValueEach is search with the lists of links such as
+// ?severity=critical,high as one parameter per value, null if it has none.
+function oneValueEach(search: string): string | null {
+    const params = new URLSearchParams(search);
+    const lists = (["severity", "category"] as const).filter((id) => params.get(id)?.includes(","));
+    for (const id of lists) {
+        const values = params.getAll(id).flatMap((v) => v.split(","));
+        params.delete(id);
+        for (const v of values) if (v) params.append(id, v);
+    }
+    return lists.length > 0 ? params.toString() : null;
+}
+
+function Findings() {
     const { t } = useTranslation("security");
     const project = useCurrentProject();
-    const projectID = project.id;
-
-    const [params, setParams] = useSearchParams();
-
-    const severity = useMemo(
-        () => splitParam(params.get("severity")) as Severity[],
-        [params],
+    const state = useTableState(FILTERS);
+    const { q, filters } = state;
+    const host = useHostFilter(project.id, filters.host_id);
+    const columns = useMemo(() => findingColumns(t, project.slug, host), [t, project.slug, host]);
+    const query = {
+        q: q.trim(),
+        severity: filters.severity as Severity[],
+        category: [...filters.category],
+        host_id: filters.host_id[0],
+    };
+    const page = usePagedList<SecurityFinding, ProjectFindingsPage>(
+        qk.projectSecurityFindings(project.id, query),
+        (cursor) => listProjectFindings(project.id, { ...query, cursor }),
+        { keepPrevious: true },
     );
-    const category = useMemo(() => splitParam(params.get("category")), [params]);
-    const hostID = params.get("host_id") ?? "";
-    const q = params.get("q") ?? "";
-    // The box (and URL) follow every keystroke; the server sees the
-    // query once typing pauses. Clearing it applies at once.
-    const debouncedQ = useDebouncedValue(q.trim(), SEARCH_DEBOUNCE_MS, isBlank);
-
-    const pager = useFindingsPager(projectID, {
-        severity: severity.length ? severity : undefined,
-        category: category.length ? category : undefined,
-        host_id: hostID || undefined,
-        q: debouncedQ || undefined,
-    });
-    const findings = pager.page?.findings ?? [];
-
-    // Hosts list reused for the host-filter dropdown. React Query
-    // shares the cache with FleetPage so navigating from Fleet →
-    // Security skips the round trip.
-    const hostsQuery = useProjectHosts(projectID);
-
-    const hasFilters =
-        severity.length > 0 || category.length > 0 || hostID !== "" || q !== "";
-
-    function patchParams(next: Record<string, string | string[] | null>) {
-        const p = new URLSearchParams(params);
-        for (const [k, v] of Object.entries(next)) {
-            if (v == null || (Array.isArray(v) && v.length === 0) || v === "") {
-                p.delete(k);
-            } else if (Array.isArray(v)) {
-                p.set(k, v.join(","));
-            } else {
-                p.set(k, v);
-            }
-        }
-        setParams(p, { replace: true });
-    }
-    const clear = () => patchParams({ severity: null, category: null, host_id: null, q: null });
-
     return (
-        <PageShell
-            title={t("page.title")}
-            subtitle={t("page.subtitle")}
-            actions={
-                <RefreshButton loading={pager.isFetching} onClick={pager.refetch} />
-            }
-        >
-            <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                <FilterBar
-                    severity={severity}
-                    category={category}
-                    hostID={hostID}
-                    q={q}
-                    hosts={hostsQuery.data ?? []}
-                    onSeverity={(v) => patchParams({ severity: v })}
-                    onCategory={(v) => patchParams({ category: v })}
-                    onHostID={(v) => patchParams({ host_id: v })}
-                    onQuery={(v) => patchParams({ q: v })}
-                    onClear={clear}
-                    hasFilters={hasFilters}
-                />
-
-                {findings.length > 0 ? (
-                    <InlineError error={pager.error} onRetry={pager.refetch} />
-                ) : (
-                    <NoFindings pager={pager} filtered={hasFilters} onClear={clear} />
-                )}
-
-                {findings.length > 0 && (
-                    <FindingsTable
-                        findings={findings}
-                        hosts={hostsQuery.data ?? []}
-                        projectSlug={project.slug}
+        <PageShell title={t("page.title")} subtitle={t("page.subtitle")}>
+            <DataTable<SecurityFinding>
+                key={project.id}
+                mode="server"
+                id="findings"
+                noun="finding"
+                state={state}
+                columns={columns}
+                page={page}
+                total={page.first?.total}
+                totalCapped={page.first?.total_capped}
+                rowID={(f) => f.id}
+                detail={(f) => <FindingDetail finding={f} />}
+                search={t("filter.search")}
+                refreshable
+                empty={
+                    <StateView
+                        state="empty"
+                        icon={<ShieldCheck />}
+                        title={t("empty.title")}
+                        description={t("empty.subtitle")}
                     />
-                )}
-
-                <FindingsPagination pager={pager} />
-            </div>
+                }
+            />
         </PageShell>
     );
 }
 
-// NoFindings says why there is nothing to list.
-function NoFindings({
-    pager,
-    filtered,
-    onClear,
-}: {
-    pager: FindingsPager;
-    filtered: boolean;
-    onClear: () => void;
-}) {
-    const { t } = useTranslation("security");
-    if (pager.error || pager.isFetching) {
-        return <StateView state="loading" what="security findings" error={pager.error} onRetry={pager.refetch} />;
-    }
-    if (filtered) {
-        return (
-            <StateView
-                state="empty"
-                title={t("empty.noMatch")}
-                action={
-                    <Button type="button" size="sm" variant="outline" onClick={onClear}>
-                        {t("filter.clear")}
-                    </Button>
-                }
-            />
-        );
-    }
-    return <StateView state="empty" title={t("empty.title")} description={t("empty.subtitle")} />;
-}
-
-function FilterBar({
-    severity,
-    category,
-    hostID,
-    q,
-    hosts,
-    onSeverity,
-    onCategory,
-    onHostID,
-    onQuery,
-    onClear,
-    hasFilters,
-}: {
-    severity: Severity[];
-    category: string[];
-    hostID: string;
-    q: string;
-    hosts: Host[];
-    onSeverity: (v: string[]) => void;
-    onCategory: (v: string[]) => void;
-    onHostID: (v: string) => void;
-    onQuery: (v: string) => void;
-    onClear: () => void;
-    hasFilters: boolean;
-}) {
+function FindingDetail({ finding }: { finding: SecurityFinding }) {
     const { t } = useTranslation("security");
     return (
-        <div
-            style={{
-                display: "flex",
-                gap: space[3],
-                flexWrap: "wrap",
-                alignItems: "center",
-                fontSize: font.size.xs,
-                color: palette.textSecondary,
-            }}
-        >
-            <FilterLabel>{t("filter.severity")}:</FilterLabel>
-            <ToggleGroup
-                type="multiple"
-                value={severity}
-                onValueChange={(v) => onSeverity(v as Severity[])}
-                size="sm"
-            >
-                {SEVERITIES.map((s) => (
-                    <ToggleGroupItem key={s} value={s}>
-                        {t(`severity.${s}`)}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-
-            <FilterLabel>{t("filter.category")}:</FilterLabel>
-            <ToggleGroup
-                type="multiple"
-                value={category}
-                onValueChange={onCategory}
-                size="sm"
-            >
-                {CATEGORIES.map((c) => (
-                    <ToggleGroupItem key={c} value={c}>
-                        {t(`category.${c}`, { defaultValue: c })}
-                    </ToggleGroupItem>
-                ))}
-            </ToggleGroup>
-
-            <FilterLabel>{t("filter.host")}:</FilterLabel>
-            <Select value={hostID || "_all"} onValueChange={(v) => onHostID(v === "_all" ? "" : v)}>
-                <SelectTrigger style={{ minWidth: 200 }} size="sm">
-                    <SelectValue placeholder={t("filter.allHosts")} />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="_all">{t("filter.allHosts")}</SelectItem>
-                    {hosts.map((h) => (
-                        <SelectItem key={h.id} value={h.id}>
-                            {hostName(h)}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
-
-            <Input
-                value={q}
-                onChange={(e) => onQuery(e.target.value)}
-                placeholder={t("filter.search")}
-                style={{ flex: "1 1 240px", minWidth: 200, maxWidth: 320 }}
-            />
-
-            {hasFilters && (
-                <Button type="button" size="sm" variant="ghost" onClick={onClear}>
-                    {t("filter.clear")}
-                </Button>
+        <div className="grid max-w-prose gap-2">
+            <FindingText finding={finding} />
+            {!!finding.scanned_at_unix && (
+                <span className="text-xs text-text-muted">
+                    {t("lastScanned", { when: fromNow(new Date(finding.scanned_at_unix * 1000)) })}
+                </span>
             )}
         </div>
     );
 }
 
-function FilterLabel({ children }: { children: React.ReactNode }) {
-    return (
-        <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>{children}</span>
-    );
-}
-
-function FindingsTable({
-    findings,
-    hosts,
-    projectSlug,
-}: {
-    findings: SecurityFinding[];
-    hosts: Host[];
-    projectSlug: string;
-}) {
-    const { t } = useTranslation("security");
-    const hostLookup = useMemo(() => {
-        const m = new Map<string, Host>();
-        for (const h of hosts) m.set(h.id, h);
-        return m;
-    }, [hosts]);
-
-    return (
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead className="w-[110px]">{t("table.severity")}</TableHead>
-                    <TableHead>{t("table.title")}</TableHead>
-                    <TableHead className="w-[200px]">{t("table.host")}</TableHead>
-                    <TableHead className="w-[110px]">{t("table.category")}</TableHead>
-                    <TableHead className="w-[140px]">{t("table.check")}</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {findings.map((f) => (
-                    <FindingRow
-                        key={f.id}
-                        f={f}
-                        host={f.host_id ? hostLookup.get(f.host_id) : undefined}
-                        projectSlug={projectSlug}
-                    />
-                ))}
-            </TableBody>
-        </Table>
-    );
-}
-
-function FindingRow({
-    f,
-    host,
-    projectSlug,
-}: {
-    f: SecurityFinding;
-    host: Host | undefined;
-    projectSlug: string;
-}) {
-    const { t } = useTranslation("security");
-    const [open, setOpen] = useState(false);
-    const href = f.host_id ? hostHref(projectSlug, f.host_id, "security") : null;
-
-    return (
-        <>
-            <TableRow
-                onClick={() => setOpen((v) => !v)}
-                style={{ cursor: "pointer" }}
-                aria-expanded={open}
-            >
-                <TableCell>
-                    <Badge tone={severityTone(f.severity)}>{t(`severity.${f.severity}`)}</Badge>
-                </TableCell>
-                <TableCell>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
-                        {open ? (
-                            <ChevronDown className="size-3.5" />
-                        ) : (
-                            <ChevronRight className="size-3.5" />
-                        )}
-                        <span>{f.title}</span>
-                    </span>
-                </TableCell>
-                <TableCell>
-                    {href ? (
-                        <Link
-                            to={href}
-                            onClick={(e) => e.stopPropagation()}
-                            style={{ color: palette.info }}
-                        >
-                            {host ? hostName(host) : f.host_id}
-                        </Link>
-                    ) : (
-                        <span style={{ color: palette.textMuted }}>—</span>
-                    )}
-                </TableCell>
-                <TableCell>
-                    <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
-                        {t(`category.${f.category}`, { defaultValue: f.category })}
-                    </span>
-                </TableCell>
-                <TableCell>
-                    <Mono>{f.check_id || f.finding_id}</Mono>
-                </TableCell>
-            </TableRow>
-            {open && (
-                <TableRow>
-                    <TableCell colSpan={5} style={{ background: palette.surfaceHover }}>
-                        <div
-                            style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: space[2],
-                                padding: `${space[2]} 0`,
-                                fontSize: font.size.sm,
-                            }}
-                        >
-                            <Block label={t("details.description")} body={f.description} />
-                            <Block label={t("details.evidence")} body={f.evidence} mono />
-                            <Block label={t("details.remediation")} body={f.remediation} />
-                            {f.scanned_at_unix ? (
-                                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                                    {t("lastScanned", {
-                                        when: fromNow(new Date(f.scanned_at_unix * 1000)),
-                                    })}
-                                </span>
-                            ) : null}
-                        </div>
-                    </TableCell>
-                </TableRow>
-            )}
-        </>
-    );
-}
-
-function Block({
-    label,
-    body,
-    mono,
-}: {
-    label: string;
-    body: string;
-    mono?: boolean;
-}) {
-    if (!body) return null;
-    return (
-        <div>
-            <strong style={{ color: palette.textSecondary, fontSize: font.size.xs }}>{label}:</strong>{" "}
-            {mono ? (
-                <Mono>{body}</Mono>
-            ) : (
-                <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
-            )}
-        </div>
-    );
-}
-
-function splitParam(s: string | null): string[] {
-    if (!s) return [];
-    return s
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean);
-}
+const findingColumns = (
+    t: TFunction<"security">,
+    slug: string,
+    host: FilterLook & FilterValues,
+): ServerColumn<SecurityFinding>[] => {
+    const category = (c: string) => t(`category.${c}`, { defaultValue: c });
+    return [
+        {
+            id: "severity",
+            header: t("table.severity"),
+            phone: "beside",
+            cell: (f) => <Badge tone={severityTone(f.severity)}>{t(`severity.${f.severity}`)}</Badge>,
+            filter: { options: SEVERITIES.map((s) => ({ value: s, label: t(`severity.${s}`) })) },
+        },
+        {
+            id: "title",
+            header: t("table.title"),
+            primary: true,
+            className: "whitespace-normal",
+            cell: (f) => <span className="font-medium">{f.title}</span>,
+        },
+        {
+            id: "host_id",
+            header: t("table.host"),
+            phone: "left",
+            cell: (f) =>
+                f.host_id && <HostLink project={slug} id={f.host_id} name={f.host_name} view="security" />,
+            filter: host,
+        },
+        {
+            id: "category",
+            header: t("table.category"),
+            phone: "right",
+            className: "text-text-secondary",
+            cell: (f) => category(f.category),
+            filter: { options: CATEGORIES.map((c) => ({ value: c, label: category(c) })) },
+        },
+        {
+            id: "check",
+            header: t("table.check"),
+            className: "text-text-secondary",
+            cell: (f) => <Mono>{f.check_id || f.finding_id}</Mono>,
+        },
+        {
+            id: "scanned",
+            header: "Scanned",
+            hidden: true,
+            className: "text-text-secondary",
+            cell: (f) => <RelativeTime value={f.scanned_at_unix ? new Date(f.scanned_at_unix * 1000) : null} />,
+        },
+    ];
+};

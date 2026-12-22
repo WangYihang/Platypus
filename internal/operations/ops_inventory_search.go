@@ -289,7 +289,7 @@ func (s *Service) searchEnvironment(export bool) func(context.Context, *Call, *E
 			return nil, err
 		}
 		out.Matches, out.Truncated, out.Redaction = sink.rows, sink.full, reds.level
-		if bounded && sink.full {
+		if sink.full && !export {
 			out.NextCursor = strconv.Itoa(start + len(sink.rows))
 		}
 		c.setMeta("matches", len(out.Matches))

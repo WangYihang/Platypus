@@ -43,6 +43,9 @@ export interface ListRecordingsOpts {
     agentId?: string;
     status?: RecordingStatus | "";
     q?: string;
+    /** "started_at", "duration" or "size"; without it the newest are first. */
+    sort?: string;
+    desc?: boolean;
 }
 
 export interface ListRecordingsResponse {
@@ -67,6 +70,8 @@ export async function listRecordings(
     if (opts.agentId) p.set("agent_id", opts.agentId);
     if (opts.status) p.set("status", opts.status);
     if (opts.q) p.set("q", opts.q);
+    if (opts.sort) p.set("sort", opts.sort);
+    if (opts.desc) p.set("desc", "true");
     const qs = p.toString();
     const path = `/api/v1/projects/${pid}/recordings${qs ? "?" + qs : ""}`;
     return authJSON<ListRecordingsResponse>(path);

@@ -133,7 +133,7 @@ test.describe("plugin publishers and upgrades", () => {
         await page.goto("/admin/plugin-publishers");
         await expect(page.getByRole("link", { name: "Plugin publishers" })).toHaveAttribute("aria-current", "page");
 
-        const table = page.getByTestId("plugin-publishers");
+        const table = page.getByTestId("plugin-publishers-table");
         await expect(table.locator('[data-testid="publisher-badge"][data-status="system"]')).toBeVisible();
         await expect(page.getByTestId("allow-unknown-switch")).toBeEnabled();
 
@@ -145,7 +145,7 @@ test.describe("plugin publishers and upgrades", () => {
         await dialog.getByRole("button", { name: "Trust key" }).click();
         await expect(dialog).toBeHidden();
 
-        const row = page.getByTestId(`publisher-${KEY_ID}`);
+        const row = table.locator("tbody tr").filter({ has: page.getByTestId(`publisher-${KEY_ID}`) });
         await expect(row.getByTestId("publisher-badge")).toHaveAttribute("data-status", "trusted");
         await expect(row).toContainText("Acme e2e");
         await page.screenshot({ path: shotPath("60-admin-plugin-publishers.png") });

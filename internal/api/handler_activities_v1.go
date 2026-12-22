@@ -58,6 +58,10 @@ type activityItem struct {
 	Count   int64     `json:"count"`
 	FirstAt time.Time `json:"first_at"`
 	LastAt  time.Time `json:"last_at"`
+	// ActorName is what to call the actor: the username of a user or of
+	// an API token's owner, the host's name of an agent. It is ActorUser
+	// when that no longer exists, and ActorType when there is none.
+	ActorName string `json:"actor_name"`
 }
 
 type listActivitiesResponse struct {
@@ -76,7 +80,7 @@ type listActivitiesResponse struct {
 //	from / to       RFC3339 timestamps (inclusive)
 //	category        comma-separated list
 //	action          repeated
-//	actor           actor_user exact match
+//	actor           username or actor_user, exact match
 //	actor_type      comma-separated list of raw actor types
 //	                (user|api_token|agent|system|anonymous)
 //	source          high-level alias mapping to actor_type sets:
@@ -111,7 +115,7 @@ type listActivitiesResponse struct {
 // @Param       to             query string false "RFC3339 upper bound (inclusive)"
 // @Param       category       query string false "Comma-separated categories"
 // @Param       action         query string false "Action (repeatable, comma-separated)"
-// @Param       actor          query string false "Actor user, exact match"
+// @Param       actor          query string false "Actor: username or ID, exact match"
 // @Param       actor_type     query string false "Comma-separated: user, api_token, agent, system, anonymous"
 // @Param       source         query string false "Comma-separated: human, agent, system"
 // @Param       outcome        query string false "success | denied | error"
@@ -150,7 +154,7 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 // @Param       to             query string false "RFC3339 upper bound (inclusive)"
 // @Param       category       query string false "Comma-separated categories"
 // @Param       action         query string false "Action (repeatable, comma-separated)"
-// @Param       actor          query string false "Actor user, exact match"
+// @Param       actor          query string false "Actor: username or ID, exact match"
 // @Param       actor_type     query string false "Comma-separated: user, api_token, agent, system, anonymous"
 // @Param       source         query string false "Comma-separated: human, agent, system"
 // @Param       outcome        query string false "success | denied | error"
@@ -293,7 +297,7 @@ func streamCSV(c *gin.Context, exp *operations.ActivityExport) {
 		"actor_ua", "actor_token_id", "category", "action",
 		"target_type", "target_id", "target_label", "outcome", "error",
 		"duration_ms", "request_id", "session_id", "meta",
-		"count", "first_at", "last_at",
+		"count", "first_at", "last_at", "actor_name",
 	}); err != nil {
 		return
 	}
@@ -336,6 +340,7 @@ func activityCSVRow(a *storage.Activity) []string {
 		strconv.FormatInt(activityCount(a), 10),
 		a.At.UTC().Format(time.RFC3339Nano),
 		activityLastAt(a).UTC().Format(time.RFC3339Nano),
+		a.ActorName,
 	}
 }
 
@@ -499,6 +504,7 @@ func toActivityItem(a *storage.Activity) activityItem {
 		Count:        activityCount(a),
 		FirstAt:      a.At.UTC(),
 		LastAt:       activityLastAt(a).UTC(),
+		ActorName:    a.ActorName,
 	}
 	if a.Meta != "" {
 		var decoded any

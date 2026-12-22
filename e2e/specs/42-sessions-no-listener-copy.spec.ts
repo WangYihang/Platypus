@@ -31,17 +31,12 @@ test.describe("sessions panel — no legacy 'listener' copy", () => {
         // No EmptyState description anywhere on the panel may say
         // "listener" / "listeners". Walk the whole rendered DOM as a
         // belt-and-braces check; cheaper than locating each empty
-        // variant. (filter=live and filter=all surface different copy
-        // — only one is on screen at a time, but neither variant should
-        // ever mention listeners.)
-        const liveCopy = (await page.locator("body").textContent()) ?? "";
-        expect(liveCopy).not.toMatch(/listener/i);
-
-        const allToggle = page.getByRole("button", { name: /^all$/i }).first();
-        if (await allToggle.isVisible().catch(() => false)) {
-            await allToggle.click();
-            const allCopy = (await page.locator("body").textContent()) ?? "";
-            expect(allCopy).not.toMatch(/listener/i);
-        }
+        // variant.
+        const table = page.getByTestId("sessions-table");
+        await expect(table.locator("tbody tr").first()).toBeVisible();
+        expect((await page.locator("body").textContent()) ?? "").not.toMatch(/listener/i);
+        await search.fill("no-such-session-anywhere");
+        await expect(page.getByText("No sessions match")).toBeVisible();
+        expect((await page.locator("body").textContent()) ?? "").not.toMatch(/listener/i);
     });
 });

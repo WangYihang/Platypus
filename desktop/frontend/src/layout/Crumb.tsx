@@ -40,11 +40,14 @@ interface Props extends Omit<ComponentProps<typeof Button>, "children"> {
     current: string;
     commands: readonly Command[];
     footer?: (close: () => void) => ReactNode;
-    onOpen?: () => void;
+    /** There are more than commands; onQuery hears what to look for. */
+    more?: boolean;
+    onQuery?: (query: string) => void;
+    onOpenChange?: (open: boolean) => void;
 }
 
 // SwitchCrumb is a step whose alternatives are a searchable list.
-export function SwitchCrumb({ what, current, commands, footer, onOpen, ...button }: Props) {
+export function SwitchCrumb({ what, current, commands, footer, more, onQuery, onOpenChange, ...button }: Props) {
     const [open, setOpen] = useState(false);
     const close = () => setOpen(false);
     return (
@@ -52,7 +55,7 @@ export function SwitchCrumb({ what, current, commands, footer, onOpen, ...button
             open={open}
             onOpenChange={(o) => {
                 setOpen(o);
-                if (o) onOpen?.();
+                onOpenChange?.(o);
             }}
         >
             <PopoverTrigger asChild>
@@ -66,6 +69,8 @@ export function SwitchCrumb({ what, current, commands, footer, onOpen, ...button
                         label={`Switch ${what}`}
                         placeholder={`Find a ${what}…`}
                         commands={commands}
+                        more={more}
+                        onQuery={onQuery}
                         onRun={(c) => {
                             close();
                             c.run();

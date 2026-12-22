@@ -30,6 +30,7 @@ type sessionResponse struct {
 	ProjectID      string       `json:"project_id"`
 	IngressAddr    string       `json:"ingress_addr"`
 	HostID         string       `json:"host_id"`
+	HostName       string       `json:"host_name,omitempty"`
 	Alias          string       `json:"alias,omitempty"`
 	User           string       `json:"user,omitempty"`
 	RemoteAddr     string       `json:"remote_addr,omitempty"`
@@ -67,7 +68,9 @@ func writeSessionsOpError(c *gin.Context, err error) {
 func sessionsResponse(c *gin.Context, res *operations.Sessions) {
 	out := make([]sessionResponse, 0, len(res.Sessions))
 	for _, s := range res.Sessions {
-		out = append(out, toSessionResponse(s))
+		row := toSessionResponse(s)
+		row.HostName = res.HostNames[s.HostID]
+		out = append(out, row)
 	}
 	c.JSON(http.StatusOK, gin.H{"sessions": out, "next_cursor": res.NextCursor})
 }
@@ -119,13 +122,16 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 }
 
 // ListForProject handles GET /projects/:pid/sessions. Returns sessions
-// across the whole project, newest first, with optional filters:
+// across the whole project with optional filters:
 //
 //	?live=true    only currently-connected sessions
 //	?live=false   only closed sessions
 //	?since=ISO    only sessions whose connected_at is >= the timestamp
 //	?q=text       only sessions with text in their id, user, address or
 //	              alias, or in their host's hostname or alias
+//	?host_id=ID   only this host's sessions
+//	?user=name    only sessions of this user name
+//	?sort=connected_at&desc=true   the order; newest first without it
 //	?limit=N      page size (default 50, max 200)
 //	?cursor=…     opaque keyset cursor from a prior page's next_cursor
 //
@@ -137,6 +143,7 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 	res, err := h.ops.ListSessions.Do(c.Request.Context(), restCaller(c), &operations.ListSessionsRequest{
 		Project: c.Param("pid"), ListPage: listPage(c),
 		Live: c.Query("live"), Since: c.Query("since"), Query: c.Query("q"),
+		HostID: c.Query("host_id"), User: c.Query("user"), SortBy: sortBy(c),
 	})
 	if err != nil {
 		writeSessionsOpError(c, err)

@@ -78,6 +78,12 @@ func (r *UserRepo) GetByUsername(ctx context.Context, username string) (*user.Us
 		   FROM users WHERE username = ?`, username)
 }
 
+// Names are the usernames of the given users, by id. Unknown ids, such as
+// those of deleted users, are left out.
+func (r *UserRepo) Names(ctx context.Context, ids []string) (map[string]string, error) {
+	return queryNames(ctx, r.db, `SELECT id, username FROM users WHERE id IN `, ids)
+}
+
 // List returns human users — the "system" pseudo-user seeded at
 // startup for FK targets is always filtered out so UI listings and
 // bootstrap-gate checks don't have to know about the implementation

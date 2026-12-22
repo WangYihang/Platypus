@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 
 import type { HostProcess, HostProcessList } from "@/lib/api";
 
@@ -26,33 +27,46 @@ function host(n: number) {
         return { processes: all.slice(0, cap), total_count: n } as HostProcessList;
     });
     render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <ProcessesTab projectID="p1" hostID="h1" agentID="a1" active />
-        </QueryClientProvider>,
+        <MemoryRouter>
+            <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+                <ProcessesTab projectID="p1" hostID="h1" agentID="a1" active />
+            </QueryClientProvider>
+        </MemoryRouter>,
     );
 }
-const search = (value: string) =>
-    fireEvent.change(screen.getByPlaceholderText(/filter by pid/), { target: { value } });
+const search = (value: string) => fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
 
-// A search covers more than the "top" rows on screen (#526).
+// A search covers more than the rows on screen (#526).
 describe("<ProcessesTab> search", () => {
     beforeEach(() => list.mockReset());
 
-    it("finds a process outside the shown top 100", async () => {
+    it("finds a process outside the shown 100", async () => {
         host(300);
-        expect(await screen.findByText("100 of 300")).toBeInTheDocument();
+        expect(await screen.findByText("300 processes")).toBeInTheDocument();
+        expect(screen.queryByText("needle")).toBeNull();
         search("needle");
-        expect(await screen.findByText("1 of 300")).toBeInTheDocument();
-        expect(list).toHaveBeenLastCalledWith("p1", "h1", { top: MAX_PROCESSES, sort: "cpu" });
+        expect(await screen.findByText("needle")).toBeInTheDocument();
+        expect(screen.getByText("1 of 300 processes")).toBeInTheDocument();
+        expect(list.mock.calls).toEqual([["p1", "h1", { top: MAX_PROCESSES, sort: "cpu" }]]);
         expect(screen.queryByRole("status")).toBeNull();
     });
 
     it("says so when the host runs more than an agent returns", async () => {
         host(812);
-        await screen.findByText("100 of 812");
+        await screen.findByText("812 processes");
+        expect(screen.getByRole("status")).toHaveTextContent(/first 500 of 812 processes/);
         search("needle");
         await waitFor(() =>
             expect(screen.getByRole("status")).toHaveTextContent(/first 500 of 812 processes.*other 312/),
         );
+        expect(screen.getByText(/No processes match/)).toBeInTheDocument();
+    });
+
+    it("lets the agent sort what it cannot return whole", async () => {
+        host(812);
+        await screen.findByText("812 processes");
+        expect(screen.queryByRole("button", { name: "Name" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "RSS" }));
+        await waitFor(() => expect(list).toHaveBeenLastCalledWith("p1", "h1", { top: MAX_PROCESSES, sort: "rss" }));
     });
 });

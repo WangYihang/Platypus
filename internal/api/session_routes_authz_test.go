@@ -126,7 +126,7 @@ func TestSessionTerminalRecordingRoutes_DenialsMatchMiddleware(t *testing.T) {
 		routeCase{role: "viewer", method: "GET", path: recs, status: 200},
 		routeCase{role: "non-member", method: "GET", path: recs, status: 403, want: deniedProjectRole},
 		routeCase{role: "non-member", method: "GET", path: recs + "?cursor=junk", status: 403, want: deniedProjectRole},
-		routeCase{role: "viewer", method: "GET", path: recs + "?cursor=junk", status: 400, want: `{"error":"cursor must be RFC3339Nano"}`},
+		routeCase{role: "viewer", method: "GET", path: recs + "?cursor=junk", status: 400, want: `{"error":"invalid cursor"}`},
 		routeCase{role: "global-admin", method: "GET", path: "/api/v1/projects/nope/recordings", status: 404, want: `{"error":"project not found"}`},
 		routeCase{role: "", method: "GET", path: recs, status: 401},
 		routeCase{role: "viewer", method: "GET", path: recs + "/" + done, status: 200},

@@ -21,8 +21,8 @@ export type CompleteRows<T> = readonly T[] & { readonly [partial]?: never };
 /** What a list takes from usePagedList to show it. */
 export type PagedList<T> = Pick<
     ReturnType<typeof usePagedList<T>>,
-    "items" | "hasMore" | "loadMore" | "loadingMore" | "isPlaceholderData" | "error" | "refetch" | "isFetching"
->;
+    "items" | "hasMore" | "loadMore" | "loadingMore" | "isPlaceholderData" | "error" | "isFetching"
+> & { refetch: () => unknown };
 
 /**
  * usePagedList reads a server-paged list (#518) page by page: the

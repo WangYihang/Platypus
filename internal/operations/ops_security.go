@@ -81,6 +81,8 @@ type FindingsPage struct {
 	Next     string
 	Total    *int
 	Capped   bool
+	// HostNames has the names of the findings' hosts by id.
+	HostNames map[string]string
 }
 
 func scanAudit(action string) *AuditSpec {
@@ -265,13 +267,14 @@ func (s *Service) listSecurityChecks(ctx context.Context, c *Call, _ *GetHostReq
 func (s *Service) listFindings(ctx context.Context, _ *Call, req *ListFindingsRequest) (*FindingsPage, error) {
 	repo := s.db.SecurityScans()
 	findings, next, err := repo.ListFindings(ctx, req.Project, req.Filter)
-	if errors.Is(err, storage.ErrInvalidCursor) {
-		return nil, Errorf(KindInvalidArgument, "invalid cursor")
-	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list findings", Err: err}
+		return nil, listError("list findings", err)
 	}
-	out := &FindingsPage{Findings: findings, Next: next}
+	names, err := hostNames(ctx, s, findings, func(f *storage.SecurityFinding) string { return f.HostID })
+	if err != nil {
+		return nil, err
+	}
+	out := &FindingsPage{Findings: findings, Next: next, HostNames: names}
 	if req.Filter.Cursor == "" {
 		n, capped, err := repo.CountFindings(ctx, req.Project, req.Filter)
 		if err != nil {

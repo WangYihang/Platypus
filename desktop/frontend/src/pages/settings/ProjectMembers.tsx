@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
@@ -6,8 +6,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import Card from "@/components/Card";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
+import { field } from "@/components/tableField";
 import FormDialog from "@/components/FormDialog";
 import InlineError from "@/components/InlineError";
 import OptionSelect from "@/components/OptionSelect";
@@ -19,14 +20,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form, FormRow } from "@/components/ui/form";
 import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import {
     type ProjectMember,
     addProjectMember,
     listProjectMembers,
@@ -37,12 +30,15 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { getSessionUser } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { useProjectRole } from "@/lib/useProjectRole";
+import { useTableState } from "@/lib/useTableState";
 
 import { memberRemovalWarning } from "./memberWarnings";
-import { useProjectRole } from "@/lib/useProjectRole";
 
 const ROLES = ["admin", "operator", "viewer"] as const;
-type Role = (typeof ROLES)[number];
+
+const FILTERS = ["role"] as const;
+const BY_NAME = { id: "username", desc: false };
 
 const addMemberSchema = z.object({
     user_id: z.string().min(1, "pick a user"),
@@ -100,16 +96,6 @@ export default function ProjectMembers() {
         void invalidateMembers();
     }
 
-    async function handleRoleChange(m: ProjectMember, role: Role) {
-        try {
-            await addProjectMember(project.id, m.user_id, role);
-            toast.success(`${m.username} → ${role}`);
-            void invalidateMembers();
-        } catch (e) {
-            toast.error(`role: ${humanizeError(e)}`);
-        }
-    }
-
     async function confirmRemove() {
         if (!pendingRemove) return;
         await removeProjectMember(project.id, pendingRemove.user_id);
@@ -121,13 +107,16 @@ export default function ProjectMembers() {
     const candidates = (usersQuery.data ?? []).filter((u) => !existingIds.has(u.id));
     // Changing members takes a project admin; global admins count as one.
     const canManage = useProjectRole(project.id) === "admin";
+    const columns = useMemo(
+        () => (canManage ? managedColumns(project.id, setPendingRemove) : MEMBER_COLUMNS),
+        [canManage, project.id],
+    );
+    const state = useTableState(FILTERS, BY_NAME);
 
     return (
         <>
             <div className="grid gap-4">
                 <Toolbar
-                    onRefresh={refetch}
-                    refreshing={loading}
                     actions={
                         canAdd && (
                             <Button size="sm" onClick={() => setAddOpen(true)}>
@@ -139,62 +128,23 @@ export default function ProjectMembers() {
                 >
                     {members && <RoleCounts members={members} />}
                 </Toolbar>
-                {members && <InlineError error={error} onRetry={refetch} />}
                 {members && !canAdd && <MembersNote canManage={canManage} />}
-                {!members ? (
-                    <StateView state="loading" what="members" error={error} onRetry={refetch} />
-                ) : members.length === 0 ? (
-                    <NoMembers canAdd={canAdd} />
-                ) : (
-                    <Card flush>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>User</TableHead>
-                                    <TableHead className="w-[180px]">
-                                        Role
-                                        <RoleHelpIcon />
-                                    </TableHead>
-                                    {canManage && <TableHead className="w-[140px] text-right" />}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {members.map((m) => (
-                                    <TableRow key={m.user_id}>
-                                        <TableCell className="font-medium">{m.username}</TableCell>
-                                        <TableCell>
-                                            {canManage ? (
-                                                <OptionSelect
-                                                    size="sm"
-                                                    className="min-w-[130px]"
-                                                    aria-label={`Role of ${m.username}`}
-                                                    value={m.role}
-                                                    options={ROLES}
-                                                    onChange={(v) => void handleRoleChange(m, v as Role)}
-                                                />
-                                            ) : (
-                                                <Badge>{m.role}</Badge>
-                                            )}
-                                        </TableCell>
-                                        {canManage && (
-                                            <TableCell className="text-right">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="text-danger hover:text-danger"
-                                                    onClick={() => setPendingRemove(m)}
-                                                >
-                                                    <Trash2 />
-                                                    Remove
-                                                </Button>
-                                            </TableCell>
-                                        )}
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </Card>
-                )}
+                <DataTable<ProjectMember>
+                    mode="complete"
+                    id="members"
+                    noun="member"
+                    state={state}
+                    columns={columns}
+                    rows={members}
+                    error={error}
+                    refetch={refetch}
+                    refreshing={loading}
+                    refreshable
+                    rowID={(m) => m.user_id}
+                    search="Search members"
+                    toolbar={<RoleHelpIcon />}
+                    empty={<NoMembers canAdd={canAdd} />}
+                />
             </div>
 
             <Form {...addForm}>
@@ -246,6 +196,54 @@ export default function ProjectMembers() {
                 onConfirm={confirmRemove}
             />
         </>
+    );
+}
+
+const MEMBER_COLUMNS: readonly CompleteColumn<ProjectMember>[] = [
+    field("username", "User", { primary: true }),
+    field("role", "Role", { filter: true, phone: "beside", cell: (m) => <Badge>{m.role}</Badge> }),
+];
+
+const managedColumns = (
+    projectID: string,
+    remove: (member: ProjectMember) => void,
+): readonly CompleteColumn<ProjectMember>[] => [
+    MEMBER_COLUMNS[0],
+    { ...MEMBER_COLUMNS[1], cell: (m) => <MemberRole projectID={projectID} member={m} /> },
+    {
+        id: "actions",
+        header: "Actions",
+        actions: true,
+        phone: "below",
+        cell: (m) => (
+            <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => remove(m)}>
+                <Trash2 />
+                Remove
+            </Button>
+        ),
+    },
+];
+
+function MemberRole({ projectID, member }: { projectID: string; member: ProjectMember }) {
+    const queryClient = useQueryClient();
+    const change = async (role: ProjectMember["role"]) => {
+        try {
+            await addProjectMember(projectID, member.user_id, role);
+            toast.success(`${member.username} → ${role}`);
+            void queryClient.invalidateQueries({ queryKey: qk.members(projectID) });
+        } catch (e) {
+            toast.error(`role: ${humanizeError(e)}`);
+        }
+    };
+    return (
+        <OptionSelect
+            size="sm"
+            className="min-w-32"
+            aria-label={`Role of ${member.username}`}
+            value={member.role}
+            options={ROLES}
+            onChange={(v) => void change(v as ProjectMember["role"])}
+        />
     );
 }
 

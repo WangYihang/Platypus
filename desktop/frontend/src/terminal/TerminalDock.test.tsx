@@ -24,7 +24,8 @@ const host = (over: Partial<Host> = {}): Host => ({
 const state = vi.hoisted(() => ({ role: "admin", hosts: [] as unknown[], server: "s1" }));
 vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
-    listHosts: vi.fn(() => Promise.resolve(state.hosts)),
+    getHost: vi.fn(() => Promise.resolve(state.hosts[0])),
+    listHostPage: vi.fn(() => Promise.resolve({ items: state.hosts, total: state.hosts.length })),
     listProjectMembers: vi.fn(() => Promise.resolve([{ user_id: "u1", role: state.role }])),
     listRecordings: vi.fn().mockResolvedValue({ items: [], total: 0, recording_enabled: true }),
 }));

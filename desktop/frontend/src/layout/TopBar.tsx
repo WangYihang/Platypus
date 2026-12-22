@@ -1,4 +1,5 @@
 import { Plus, Search } from "lucide-react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import StatusDot from "@/components/StatusDot";
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { Host, Project } from "@/lib/api";
 import type { SessionUser } from "@/lib/auth";
 import { hostName } from "@/lib/hostName";
-import { useProjectHostList } from "@/lib/queries/hosts";
+import { useHostSuggestions } from "@/lib/queries/hosts";
 import { hostState } from "@/lib/time";
 
 import { CrumbSlash, SwitchCrumb } from "./Crumb";
@@ -134,7 +135,9 @@ export function hostCommand(h: Host, group: string, run: () => void): Command {
 function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
     const navigate = useNavigate();
     const { host, view } = useRouteHost();
-    const hosts = useProjectHostList(project.id);
+    const [open, setOpen] = useState(false);
+    const [typed, setTyped] = useState("");
+    const { hosts, more } = useHostSuggestions(project.id, typed, open);
     return (
         <SwitchCrumb
             what="host"
@@ -143,6 +146,12 @@ function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
                 ...hostCommand(h, "Hosts", () => void navigate(hostHref(project.slug, h.id, view))),
                 current: h.id === hostID,
             }))}
+            more={more}
+            onQuery={setTyped}
+            onOpenChange={(o) => {
+                setOpen(o);
+                setTyped("");
+            }}
             data-testid="host-switcher-trigger"
         />
     );

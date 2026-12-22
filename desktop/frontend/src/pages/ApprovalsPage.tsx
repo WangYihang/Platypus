@@ -1,155 +1,52 @@
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 
-import Mono from "../components/Mono";
-import RemoteAddr from "../components/RemoteAddr";
-import { useCurrentProject } from "../layout/ProjectShell";
-import { font, palette, space } from "../layout/theme";
-import {
-    Host,
-    
-} from "../lib/api";
-import { hasRole } from "../lib/roles";
-import { useProjectRole } from "../lib/useProjectRole";
-import { useApprovalMutations } from "./fleet/useApprovalMutations";
-import { Input } from "@/components/ui/input";
-import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
+import { field } from "@/components/tableField";
+import Mono from "@/components/Mono";
+import RelativeTime from "@/components/RelativeTime";
+import RemoteAddr from "@/components/RemoteAddr";
 import StateView from "@/components/StateView";
-import InlineError from "@/components/InlineError";
 import { Badge } from "@/components/ui/badge";
-import Card from "@/components/Card";
-import Toolbar from "@/components/Toolbar";
+import { Input } from "@/components/ui/input";
+import { useCurrentProject } from "@/layout/ProjectShell";
+import type { Host } from "@/lib/api";
 import { usePendingHosts } from "@/lib/queries/hosts";
+import { hasRole } from "@/lib/roles";
+import { useProjectRole } from "@/lib/useProjectRole";
+import { useTableState } from "@/lib/useTableState";
 
-// ApprovalsPage is the queue of freshly enrolled agents that wait for an
-// admin. Every enrollment lands here unless its token approves by itself.
-// Rejecting asks first: the host can only try again with a new token.
-export default function ApprovalsPage() {
-    const project = useCurrentProject();
+import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
+import { useApprovalMutations } from "./fleet/useApprovalMutations";
 
-    // Polled fast, so a host that just enrolled appears within seconds.
-    const { data: hosts, error, isFetching, refetch } = usePendingHosts(project.id, 5000);
-
-    const canDecide = hasRole(useProjectRole(project.id), "admin");
-    const { approveMu, rejectMu } = useApprovalMutations(project.id);
-
-    return (
-        <div className="grid gap-4">
-            <Toolbar
-                onRefresh={refetch}
-                refreshing={isFetching}
-                refreshLabel="Refresh pending approvals"
-            >
-                <span className="text-xs text-text-muted">
-                    {hosts ? `${hosts.length} pending · ` : ""}auto-expire 24 h
-                </span>
-            </Toolbar>
-            {hosts && <InlineError error={error} onRetry={refetch} />}
-            {!hosts ? (
-                <StateView state="loading" what="pending hosts" error={error} onRetry={refetch} />
-            ) : hosts.length === 0 ? (
-                <StateView
-                    state="empty"
-                    icon={<CheckCircle2 />}
-                    title="No pending hosts"
-                    description="Fresh enrollments land here. New agents that try to open a link before approval are turned away with HTTP 425; they retry on a backoff and connect automatically once you Approve."
-                />
-            ) : (
-                <Card flush>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Hostname</TableHead>
-                                <TableHead>OS</TableHead>
-                                <TableHead>Primary IP</TableHead>
-                                <TableHead>Egress</TableHead>
-                                <TableHead>First seen</TableHead>
-                                <TableHead>Fingerprint</TableHead>
-                                {canDecide && <TableHead className="text-right">Decision</TableHead>}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {hosts.map((h) => (
-                                <ApprovalRow
-                                    key={h.id}
-                                    host={h}
-                                    canDecide={canDecide}
-                                    approving={approveMu.isPending}
-                                    rejecting={rejectMu.isPending}
-                                    onApprove={(reason) =>
-                                        approveMu.mutate({ hid: h.id, reason })
-                                    }
-                                    onReject={(reason) =>
-                                        rejectMu.mutateAsync({ hid: h.id, reason })
-                                    }
-                                />
-                            ))}
-                        </TableBody>
-                    </Table>
-                </Card>
-            )}
-        </div>
-    );
-}
-
-function ApprovalRow({
-    host,
-    canDecide,
-    approving,
-    rejecting,
-    onApprove,
-    onReject,
-}: {
-    host: Host;
-    canDecide: boolean;
-    approving: boolean;
-    rejecting: boolean;
-    onApprove: (reason: string) => void;
-    onReject: (reason: string) => unknown;
-}) {
-    const [reason, setReason] = useState("");
-
-    return (
-        <TableRow>
-            <TableCell style={{ fontWeight: 500 }}>
-                {host.hostname || <span style={{ color: palette.textMuted }}>—</span>}
-                <PendingConflict host={host} style={{ marginTop: 4, fontWeight: 400 }} />
-            </TableCell>
-            <TableCell>
-                {host.os || <span style={{ color: palette.textMuted }}>—</span>}
-            </TableCell>
-            <TableCell>
-                {host.primary_ip ? (
-                    <RemoteAddr addr={host.primary_ip} info={host.primary_ip_info} />
-                ) : (
-                    <span style={{ color: palette.textMuted }}>—</span>
-                )}
-            </TableCell>
-            <TableCell>
-                {host.egress_ip ? (
-                    <RemoteAddr addr={host.egress_ip} info={host.egress_ip_info} />
-                ) : (
-                    <span style={{ color: palette.textMuted }}>—</span>
-                )}
-            </TableCell>
-            <TableCell>
-                <span style={{ color: palette.textMuted }}>
-                    {new Date(host.first_seen_at).toLocaleString()}
-                </span>
-            </TableCell>
-            <TableCell>
-                <Mono style={{ fontSize: font.size.xs }}>
-                    {host.fingerprint.slice(0, 16)}…
-                </Mono>
-                {host.fingerprint_fallback && (
+const COLUMNS: readonly CompleteColumn<Host>[] = [
+    field("hostname", "Hostname", {
+        primary: true,
+        cell: (h) => (
+            <>
+                {h.hostname || "—"}
+                <PendingConflict host={h} className="mt-1 font-normal" />
+            </>
+        ),
+    }),
+    field("os", "OS", { phone: "beside" }),
+    field("primary_ip", "Primary IP", {
+        phone: "left",
+        cell: (h) => (h.primary_ip ? <RemoteAddr addr={h.primary_ip} info={h.primary_ip_info} /> : "—"),
+    }),
+    field("egress_ip", "Egress", {
+        cell: (h) => (h.egress_ip ? <RemoteAddr addr={h.egress_ip} info={h.egress_ip_info} /> : "—"),
+    }),
+    field("first_seen_at", "First seen", {
+        search: undefined,
+        phone: "right",
+        cell: (h) => <RelativeTime value={h.first_seen_at} />,
+    }),
+    field("fingerprint", "Fingerprint", {
+        cell: (h) => (
+            <>
+                <Mono>{h.fingerprint.slice(0, 16)}…</Mono>
+                {h.fingerprint_fallback && (
                     <Badge
                         className="ml-1.5"
                         title="Agent didn't report a stable platform machine_id; identity is hostname + sorted MACs"
@@ -157,40 +54,85 @@ function ApprovalRow({
                         fallback
                     </Badge>
                 )}
-            </TableCell>
-            {canDecide && (
-                <TableCell>
-                    <div
-                        style={{
-                            display: "flex",
-                            gap: space[2],
-                            alignItems: "center",
-                            justifyContent: "flex-end",
-                        }}
-                    >
-                        <Input
-                            placeholder="Reason (optional)"
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            style={{ maxWidth: 220 }}
-                        />
-                        <ApproveButton
-                            host={host}
-                            disabled={approving || rejecting}
-                            approving={approving}
-                            onApprove={() => onApprove(reason.trim())}
-                            reason={reason.trim()}
-                        />
-                        <RejectButton
-                            host={host}
-                            disabled={approving}
-                            rejecting={rejecting}
-                            onReject={() => onReject(reason.trim())}
-                            reason={reason.trim()}
-                        />
-                    </div>
-                </TableCell>
-            )}
-        </TableRow>
+            </>
+        ),
+    }),
+];
+const WITH_DECISION: readonly CompleteColumn<Host>[] = [
+    ...COLUMNS,
+    { id: "decision", header: "Decision", actions: true, phone: "below", cell: (h) => <Decision host={h} /> },
+];
+
+const NO_FILTERS = [] as const;
+const hostID = (h: Host) => h.id;
+
+const Approvals = createContext<ReturnType<typeof useApprovalMutations> | null>(null);
+
+// ApprovalsPage is the queue of freshly enrolled agents that wait for an
+// admin. Every enrollment lands here unless its token approves by itself.
+// Rejecting asks first: the host can only try again with a new token.
+export default function ApprovalsPage() {
+    const project = useCurrentProject();
+    // Polled fast, so a host that just enrolled appears within seconds.
+    const { data: hosts, error, isFetching, refetch } = usePendingHosts(project.id, 5000);
+    const canDecide = hasRole(useProjectRole(project.id), "admin");
+    const state = useTableState(NO_FILTERS);
+    return (
+        <Approvals value={useApprovalMutations(project.id)}>
+            <DataTable<Host>
+                mode="complete"
+                id="approvals"
+                noun="pending host"
+                state={state}
+                columns={canDecide ? WITH_DECISION : COLUMNS}
+                rows={hosts}
+                error={error}
+                refetch={refetch}
+                refreshing={isFetching}
+                refreshable
+                rowID={hostID}
+                search="Search hostname, address or fingerprint"
+                toolbar={<span className="text-xs text-text-muted">Expire after 24 hours</span>}
+                empty={
+                    <StateView
+                        state="empty"
+                        icon={<CheckCircle2 />}
+                        title="No pending hosts"
+                        description="Fresh enrollments land here. New agents that try to open a link before approval are turned away with HTTP 425; they retry on a backoff and connect automatically once you Approve."
+                    />
+                }
+            />
+        </Approvals>
+    );
+}
+
+function Decision({ host }: { host: Host }) {
+    const [text, setText] = useState("");
+    const reason = text.trim();
+    const { approveMu, rejectMu } = useContext(Approvals)!;
+    return (
+        <div className="flex items-center justify-end gap-2 max-md:justify-start">
+            <Input
+                aria-label={`Reason for ${host.hostname}`}
+                placeholder="Reason (optional)"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className="h-8 w-44"
+            />
+            <ApproveButton
+                host={host}
+                disabled={approveMu.isPending || rejectMu.isPending}
+                approving={approveMu.isPending}
+                onApprove={() => approveMu.mutate({ hid: host.id, reason })}
+                reason={reason}
+            />
+            <RejectButton
+                host={host}
+                disabled={approveMu.isPending}
+                rejecting={rejectMu.isPending}
+                onReject={() => rejectMu.mutateAsync({ hid: host.id, reason })}
+                reason={reason}
+            />
+        </div>
     );
 }

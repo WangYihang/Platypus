@@ -14,11 +14,11 @@
 //     with the server's body text on any other status.
 //
 // Designed to be UI-framework agnostic — the React file browser and
-// the future transfers tab both subscribe via the same store.
+// the transfers drawer both subscribe via the same store.
 
 import { authFetch, authJSON } from "./auth";
 import { NotifyEvent, onNotify } from "./notify";
-import { MAX_PAGE_LIMIT, pagePath } from "./api/paging";
+import { MAX_PAGE_LIMIT, type Page, pagePath } from "./api/paging";
 
 export type TransferDirection = "download" | "upload";
 export type TransferKind = "file" | "archive" | "folder";
@@ -28,6 +28,8 @@ export interface TransferItem {
     id: string;
     project_id: string;
     host_id: string;
+    /** Only in a REST list, not in an update event. */
+    host_name?: string;
     user_id: string;
     direction: TransferDirection;
     kind: TransferKind;
@@ -56,11 +58,6 @@ export interface TransfersStore {
     /** Replace the in-memory list with the REST snapshot. Must be
      * called once before subscribers see any data. */
     load(): Promise<void>;
-    /** Append the next (older) page; a no-op when hasMore() is false.
-     * The server pages the list (#518). */
-    loadMore(): Promise<void>;
-    /** Whether the server has older rows than those loaded. */
-    hasMore(): boolean;
     /** Current rows, newest-first. Returned array is a copy — safe
      * to mutate. */
     snapshot(): TransferItem[];
@@ -79,7 +76,6 @@ export interface TransfersStore {
  */
 export function createTransfersStore(opts: TransfersStoreOptions): TransfersStore {
     let rows: TransferItem[] = [];
-    let nextCursor: string | undefined;
     const subscribers = new Set<(rows: TransferItem[]) => void>();
     let unsubWS: (() => void) | null = null;
 
@@ -109,12 +105,6 @@ export function createTransfersStore(opts: TransfersStoreOptions): TransfersStor
         if (opts.projectId && it.project_id !== opts.projectId) return false;
         if (opts.hostId && it.host_id !== opts.hostId) return false;
         return true;
-    }
-
-    function fetchPage(cursor?: string) {
-        return authJSON<{ items?: TransferItem[]; next_cursor?: string }>(
-            pagePath(listURL(), { limit: MAX_PAGE_LIMIT, cursor }),
-        );
     }
 
     // merge upserts items by id and keeps rows newest-first by
@@ -152,22 +142,11 @@ export function createTransfersStore(opts: TransfersStoreOptions): TransfersStor
     return {
         async load() {
             // The newest page, as large as the server gives (#518).
-            const resp = await fetchPage();
+            const resp = await authJSON<{ items?: TransferItem[] }>(pagePath(listURL(), { limit: MAX_PAGE_LIMIT }));
             rows = [];
             merge(resp.items || []);
-            nextCursor = resp.next_cursor;
             ensureSubscribed();
             notifyAll();
-        },
-        async loadMore() {
-            if (!nextCursor) return;
-            const resp = await fetchPage(nextCursor);
-            merge(resp.items || []);
-            nextCursor = resp.next_cursor;
-            notifyAll();
-        },
-        hasMore() {
-            return !!nextCursor;
         },
         snapshot() {
             return rows.slice();
@@ -193,6 +172,20 @@ export function createTransfersStore(opts: TransfersStoreOptions): TransfersStor
             subscribers.clear();
         },
     };
+}
+
+export interface TransferQuery {
+    /** A substring of the paths. */
+    q?: string;
+    host_id?: string;
+    status?: string;
+    direction?: string;
+}
+
+/** One page of a project's transfers, newest first. */
+export async function listTransfers(projectId: string, query: TransferQuery, cursor?: string): Promise<Page<TransferItem>> {
+    const p = new URLSearchParams(Object.entries(query).filter(([, value]) => value));
+    return authJSON(pagePath(`/api/v1/projects/${encodeURIComponent(projectId)}/transfers?${p}`, { cursor }));
 }
 
 export interface CancelTransferOptions {
@@ -268,7 +261,7 @@ export function pruneSamplesOlderThan(
 // below own every render decision so the status bar, drawer, and
 // /transfers page stay consistent.
 
-const TERMINAL_STATUSES: ReadonlySet<TransferStatus> = new Set([
+export const TERMINAL_STATUSES: ReadonlySet<TransferStatus> = new Set([
     "done",
     "failed",
     "canceled",

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import RefreshButton from "@/components/RefreshButton";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/cn";
 
 interface Props {
     search?: { value: string; onChange: (next: string) => void; placeholder?: string };
@@ -22,8 +23,8 @@ interface Props {
 export default function Toolbar({ search, children, count, onRefresh, refreshing, refreshLabel, actions }: Props) {
     const placeholder = search?.placeholder ?? "Search…";
     return (
-        <div className="flex flex-wrap items-center gap-2">
-            <div className="flex min-w-0 grow flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:items-start">
+            <div className={cn("flex min-w-0 grow flex-wrap items-center gap-2", search && "max-md:basis-60")}>
                 {search && (
                     <div className="relative min-w-40 flex-1 md:w-70 md:flex-none">
                         <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-text-muted" />
@@ -42,7 +43,7 @@ export default function Toolbar({ search, children, count, onRefresh, refreshing
             <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {count && <span className="mr-2 text-sm text-text-secondary tabular-nums">{count}</span>}
                 {onRefresh && (
-                    <RefreshButton loading={refreshing} aria-label={refreshLabel} onClick={() => void onRefresh()} />
+                    <RefreshButton shrinks loading={refreshing} aria-label={refreshLabel} onClick={() => void onRefresh()} />
                 )}
                 {actions}
             </div>

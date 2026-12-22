@@ -15,6 +15,7 @@ export interface TableState<F extends string = string> {
     /** The search in force: text, once typing pauses. */
     q: string;
     filters: Readonly<Record<F, readonly string[]>>;
+    setFilter(this: void, id: F, values: readonly string[]): void;
     toggleFilter(this: void, id: F, value: string): void;
     /** Undefined: the order the rows come in. */
     sort: TableSort | undefined;
@@ -34,6 +35,38 @@ function changed(params: URLSearchParams, change: (p: URLSearchParams) => void):
     change(next);
     return next;
 }
+
+/** The order in force: what the URL asks for if a column has it, as one
+ *  from an edited link may not, else fallback. */
+export function sortOf<S extends TableSort | undefined>(
+    { sort }: Pick<TableState, "sort">,
+    columns: readonly { id: string; sort?: unknown }[],
+    fallback: S,
+): TableSort | S {
+    return sort && columns.some((c) => c.sort && c.id === sort.id) ? sort : fallback;
+}
+
+/** values with value added, or without it where it was among them. */
+export const toggled = (values: readonly string[], value: string): readonly string[] =>
+    values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+
+const nothing = () => undefined;
+
+/** The state of a table too small for a search, filters or an order: it
+ *  keeps nothing in the URL. */
+export const FIXED_TABLE: TableState = {
+    text: "",
+    setText: nothing,
+    q: "",
+    filters: {},
+    setFilter: nothing,
+    toggleFilter: nothing,
+    sort: undefined,
+    setSort: nothing,
+    active: false,
+    clear: nothing,
+    key: "",
+};
 
 /**
  * useTableState keeps a table's search, filters and order in the URL, so
@@ -64,7 +97,7 @@ export function useTableState<F extends string>(
             setSent(text);
             const next = changed(params, (p) => (text ? p.set("q", text) : p.delete("q")));
             setParams(next, { replace: true });
-        }, SEARCH_PAUSE_MS);
+        }, text ? SEARCH_PAUSE_MS : 0);
         return () => window.clearTimeout(id);
     }, [text, q, params, setParams]);
 
@@ -72,19 +105,19 @@ export function useTableState<F extends string>(
     const inURL = useMemo(() => {
         const write = (change: (p: URLSearchParams) => void) => setParams(changed(params, change), { replace: true });
         const sortID = params.get("sort");
+        const setFilter = (id: F, values: readonly string[]) =>
+            write((p) => {
+                p.delete(id);
+                for (const v of values) p.append(id, v);
+            });
         return {
             q,
             filters,
             sort: sortID ? { id: sortID, desc: params.get("desc") === "true" } : defaultSort,
             active: q.trim() !== "" || filterIDs.some((id) => filters[id].length > 0),
             key: JSON.stringify([q, ...filterIDs.map((id) => filters[id])]),
-            toggleFilter: (id: F, value: string) =>
-                write((p) => {
-                    const on = p.getAll(id);
-                    p.delete(id);
-                    for (const v of on) if (v !== value) p.append(id, v);
-                    if (!on.includes(value)) p.append(id, value);
-                }),
+            setFilter,
+            toggleFilter: (id: F, value: string) => setFilter(id, toggled(filters[id], value)),
             setSort: ({ id, desc }: TableSort) =>
                 write((p) => {
                     p.delete("sort");

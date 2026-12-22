@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 
 import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
 
@@ -39,7 +40,11 @@ import ProjectMembers from "./ProjectMembers";
 describe("<ProjectMembers> add-member dialog", () => {
     it("exposes both 'Add' and 'Add another' submit buttons", async () => {
         const user = userEvent.setup();
-        renderWithQueryClient(<ProjectMembers />);
+        renderWithQueryClient(
+            <MemoryRouter>
+                <ProjectMembers />
+            </MemoryRouter>,
+        );
 
         // Wait for the initial load and click the "Add member"
         // trigger; jsdom resolves the async members fetch in a

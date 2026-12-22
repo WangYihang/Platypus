@@ -55,9 +55,12 @@ type RecordingFilter struct {
 	UserID    string
 	AgentID   string
 	Status    string
-	Q         string // substring match on title / shell / host_id / agent_id
-	Cursor    *time.Time
-	Limit     int
+	// Q is a case-insensitive substring of the title, shell, host or
+	// agent id, of the host's hostname or alias, or of the operator's name.
+	Q string
+	// Sort is "" (newest first), "started_at", "duration" or "size".
+	SortOpts
+	PageOpts
 }
 
 func (db *DB) TerminalRecordings() *RecordingsRepo {
@@ -198,30 +201,42 @@ func (r *RecordingsRepo) query(ctx context.Context, q string, args ...any) ([]*T
 
 // List returns rows newest-first for the given filter. When Limit is 0
 // it defaults to 50; pass a negative number to disable.
-func (r *RecordingsRepo) List(ctx context.Context, f RecordingFilter) ([]*TerminalRecording, error) {
-	q := "SELECT " + recordingColumns + " FROM terminal_recordings"
-	conds, args := buildRecordingWhere(f)
-	if f.Cursor != nil {
-		conds = append(conds, "started_at < ?")
-		args = append(args, f.Cursor.UTC())
+func (r *RecordingsRepo) List(ctx context.Context, f RecordingFilter) ([]*TerminalRecording, string, error) {
+	by, err := pickOrder(f.SortOpts, newestFirst("started_at", "started_at"), recordingOrders...)
+	if err != nil {
+		return nil, "", err
 	}
+	conds, args := buildRecordingWhere(f)
+	after, afterArgs, err := by.after(f.Cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	if after != "" {
+		conds, args = append(conds, after), append(args, afterArgs...)
+	}
+	q := "SELECT " + recordingColumns + " FROM terminal_recordings"
 	if len(conds) > 0 {
-		// Not interpolation: every element of conds is a literal
-		// fragment ending in a `?`, and the values ride along in
-		// args for the driver to bind.
 		q += " WHERE " + strings.Join(conds, " AND ") //nolint:gosec // G202: literal fragments, values bound via args
 	}
-	q += " ORDER BY started_at DESC"
+	return queryPage(ctx, r.db, q+by.sql(), args, f.Size(),
+		func(row rowScanner) (*TerminalRecording, error) { return scanRecording(row) },
+		func(rec *TerminalRecording) []string { return by.cursor(recordingKey(by, rec), rec.ID) })
+}
 
-	limit := f.Limit
-	if limit == 0 {
-		limit = 50
+var recordingOrders = []listOrder{
+	{name: "duration", expr: "duration_ms", parse: anyKey(keyInt)},
+	{name: "size", expr: "size_bytes", parse: anyKey(keyInt)},
+}
+
+// recordingKey is rec's value of by.expr, for a cursor.
+func recordingKey(by listOrder, rec *TerminalRecording) string {
+	switch by.name {
+	case "duration":
+		return intKey(rec.DurationMs)
+	case "size":
+		return intKey(rec.SizeBytes)
 	}
-	if limit > 0 {
-		q += " LIMIT ?"
-		args = append(args, limit)
-	}
-	return r.query(ctx, q, args...)
+	return timeKey(rec.StartedAt)
 }
 
 // Count returns the total number of rows matching the filter (ignoring
@@ -309,12 +324,18 @@ func buildRecordingWhere(f RecordingFilter) ([]string, []any) {
 		args = append(args, f.Status)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
-		needle := "%" + q + "%"
-		// LOWER on both sides: SQLite's LIKE ignores ASCII case,
-		// PostgreSQL's does not.
-		conds = append(conds, "(LOWER(title) LIKE LOWER(?) OR LOWER(shell) LIKE LOWER(?)"+
-			" OR LOWER(host_id) LIKE LOWER(?) OR LOWER(agent_id) LIKE LOWER(?))")
-		args = append(args, needle, needle, needle, needle)
+		conds = append(conds, recordingSearch)
+		pat := "%" + escapeLike(strings.ToLower(q)) + "%"
+		for range strings.Count(recordingSearch, "?") {
+			args = append(args, pat)
+		}
 	}
 	return conds, args
 }
+
+// recordingSearch is the predicate of RecordingFilter.Q.
+const recordingSearch = `(LOWER(COALESCE(title, '')) LIKE ? ESCAPE '!' OR LOWER(COALESCE(shell, '')) LIKE ? ESCAPE '!'
+	OR LOWER(host_id) LIKE ? ESCAPE '!' OR LOWER(COALESCE(agent_id, '')) LIKE ? ESCAPE '!'
+	OR host_id IN (SELECT id FROM hosts WHERE LOWER(COALESCE(hostname, '')) LIKE ? ESCAPE '!'
+		OR LOWER(COALESCE(primary_alias, '')) LIKE ? ESCAPE '!')
+	OR user_id IN (SELECT id FROM users WHERE LOWER(username) LIKE ? ESCAPE '!'))`

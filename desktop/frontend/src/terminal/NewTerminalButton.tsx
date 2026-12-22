@@ -15,7 +15,7 @@ import { hostHref } from "@/layout/nav";
 import { useShell } from "@/layout/ProjectShell";
 import { useRouteHost } from "@/layout/useRouteHost";
 import { hostName } from "@/lib/hostName";
-import { useProjectHostList } from "@/lib/queries/hosts";
+import { useHostPages } from "@/lib/queries/hosts";
 import { rememberedShell } from "@/lib/terminalShells";
 import { useProjectRole } from "@/lib/useProjectRole";
 
@@ -24,6 +24,7 @@ import { type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
 
 // The palette finds the rest.
 const MAX_HOSTS = 20;
+const ONLINE = { status: ["online"], sort: "hostname" };
 
 // NewTerminalButton opens another terminal: on the active terminal's host,
 // else on the host whose page is open. The arrow beside it picks the shell
@@ -126,18 +127,21 @@ function OtherHosts({ besides }: { besides: string | undefined }) {
     const openShell = useTerminals((s) => s.openShell);
     const { project } = useShell();
     const role = useProjectRole(project?.id);
-    const hosts = useProjectHostList(project?.id).filter((h) => h.id !== besides && !whyNoTerminal(h, role));
+    const online = useHostPages(project?.id ?? "", ONLINE);
+    const hosts = (online.items ?? []).filter((h) => h.id !== besides && !whyNoTerminal(h, role));
     return (
         <>
             <DropdownMenuLabel>Open a terminal on</DropdownMenuLabel>
-            {hosts.length === 0 && <DropdownMenuItem disabled>No other host is online</DropdownMenuItem>}
+            {hosts.length === 0 && (
+                <DropdownMenuItem disabled>{online.items ? "No other host is online" : "Loading…"}</DropdownMenuItem>
+            )}
             {hosts.slice(0, MAX_HOSTS).map((h) => (
                 <DropdownMenuItem key={h.id} onSelect={() => project && openShell({ projectID: project.id, host: h })}>
                     {hostName(h)}
                 </DropdownMenuItem>
             ))}
-            {hosts.length > MAX_HOSTS && (
-                <DropdownMenuItem disabled>{hosts.length - MAX_HOSTS} more: use the search</DropdownMenuItem>
+            {(hosts.length > MAX_HOSTS || online.hasMore) && (
+                <DropdownMenuItem disabled>There are more: use the search</DropdownMenuItem>
             )}
         </>
     );

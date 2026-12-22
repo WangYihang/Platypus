@@ -12,6 +12,8 @@ interface Props {
     label: string;
     placeholder: string;
     commands: readonly Command[];
+    // There are more commands than these, which onQuery brings.
+    more?: boolean;
     // Called with what is typed, for commands that depend on it.
     onQuery?: (query: string) => void;
     onRun: (c: Command) => void;
@@ -21,7 +23,7 @@ interface Props {
 // CommandMenu is a searchable list: the command palette, and the project
 // and host switchers. Without a search it shows the start of each group;
 // with one, the matches, the best first and selected.
-export default function CommandMenu({ label, placeholder, commands, onQuery, onRun, footer }: Props) {
+export default function CommandMenu({ label, placeholder, commands, more, onQuery, onRun, footer }: Props) {
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState("");
     const list = useRef<HTMLDivElement>(null);
@@ -80,7 +82,11 @@ export default function CommandMenu({ label, placeholder, commands, onQuery, onR
                         ))}
                     </CommandGroup>
                 ))}
-                {hidden > 0 && <p className="px-2 py-1.5 text-xs text-text-muted">{hidden} more. Type to find them.</p>}
+                {(hidden > 0 || more) && (
+                    <p className="px-2 py-1.5 text-xs text-text-muted">
+                        {more ? "There are more." : `${hidden} more.`} Type to find them.
+                    </p>
+                )}
             </CommandList>
             {footer && <div className="border-t border-border p-1">{footer}</div>}
         </Cmdk>

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -11,7 +12,6 @@ vi.mock("@/layout/ProjectShell", () => ({
 }));
 vi.mock("@/lib/api", async (orig) => ({
     ...(await orig<typeof import("@/lib/api")>()),
-    listHosts: vi.fn(async () => []),
     listProjectSessions: vi.fn(),
 }));
 
@@ -20,7 +20,7 @@ import SessionsPanel from "./SessionsPanel";
 
 const list = vi.mocked(listProjectSessions);
 const row = (id: string) =>
-    ({ id, host_id: "h1", ingress_addr: "in:1", connected_at: "2026-01-01T00:00:00Z" }) as SessionRow;
+    ({ id, host_id: "h1", host_name: "web-1", ingress_addr: "in:1", connected_at: "2026-01-01T00:00:00Z" }) as SessionRow;
 
 // Sessions are paged and searched on the server, so neither stops at
 // the rows loaded first (#526).
@@ -41,19 +41,32 @@ describe("<SessionsPanel>", () => {
         );
     });
 
-    it("loads further pages", async () => {
-        expect(await screen.findByText("1+ live")).toBeInTheDocument();
+    it("loads further pages and counts honestly", async () => {
+        expect(await screen.findByText("1+ sessions")).toBeInTheDocument();
         fireEvent.click(screen.getByTestId("load-more"));
-        expect(await screen.findByText(/^second-page-row/)).toBeInTheDocument();
-        expect(screen.getByText("2 live")).toBeInTheDocument();
+        expect(await screen.findByText("second-page-row")).toBeInTheDocument();
+        expect(screen.getByText("2 sessions")).toBeInTheDocument();
         expect(screen.queryByTestId("load-more")).toBeNull();
+        expect(screen.getAllByRole("link", { name: "web-1" })).toHaveLength(2);
     });
 
-    it("searches on the server", async () => {
-        await screen.findByText("1+ live");
-        fireEvent.change(screen.getByPlaceholderText("Search session, host, user"), { target: { value: " web " } });
-        await waitFor(() => expect(screen.getByText(/^match-from-page/)).toBeInTheDocument());
-        expect(list).toHaveBeenLastCalledWith("p1", { live: true, q: "web", cursor: undefined });
-        expect(screen.getByText("1 matching")).toBeInTheDocument();
+    it("searches, filters and sorts on the server", async () => {
+        await screen.findByText("1+ sessions");
+        fireEvent.change(screen.getByRole("searchbox", { name: "Search session, host, user" }), {
+            target: { value: " web " },
+        });
+        expect(await screen.findByText("match-from-page-9")).toBeInTheDocument();
+        expect(screen.getByText("1 session")).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole("button", { name: "Status" }));
+        await userEvent.click(screen.getByRole("menuitemcheckbox", { name: "Live" }));
+        await userEvent.keyboard("{Escape}");
+        await userEvent.click(screen.getByRole("button", { name: "Connected" }));
+        await waitFor(() =>
+            expect(list).toHaveBeenLastCalledWith(
+                "p1",
+                expect.objectContaining({ live: true, q: "web", sort: "connected_at", desc: false, cursor: undefined }),
+            ),
+        );
     });
 });
