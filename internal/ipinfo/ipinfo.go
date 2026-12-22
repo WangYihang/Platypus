@@ -260,6 +260,12 @@ func lookupV6(ip string) (string, bool) { return v6.search(ip) }
 //	country|province|city|ISP            before
 //	country|area|province|city|ISP       until 2025; area is almost always 0
 //
+// A record tells its layout by itself: with a code at the end it is a
+// current one, unless the area is empty and the province is not. No
+// record of the pinned databases has a city without a province, which
+// that would misread (0 of 58,911 distinct regions for IPv4 and 0 of
+// 155,032 for IPv6).
+//
 // Missing values are "0" in the dataset and come back empty, as does the
 // whole of a reserved range.
 func parseRegion(region string) (info Info) {
