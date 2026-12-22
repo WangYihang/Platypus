@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"log"
@@ -27,6 +28,7 @@ func main() {
 		Width:            1280,
 		Height:           800,
 		AssetServer:      &assetserver.Options{Assets: assets, Handler: page.Fallback(assets)},
+		OnStartup:        func(context.Context) { askWhereToSave() },
 		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
 	}); err != nil {
 		log.Fatalf("wails: %v", err)

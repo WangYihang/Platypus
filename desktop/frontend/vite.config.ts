@@ -3,12 +3,15 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
+import limits from "./vite/sizeLimits.json" with { type: "json" };
+import { sizeLimits } from "./vite/sizeLimits.ts";
+
 // The desktop window and the browser run the same code. Only the folder
 // differs: dist/ is built into the desktop app (desktop/main.go), and
 // dist-web/ (--mode web) into the server, or served from anywhere.
 export default defineConfig(({ mode }) => {
     return {
-        plugins: [react(), tailwindcss()],
+        plugins: [react(), tailwindcss(), sizeLimits(limits)],
         resolve: {
             alias: { "@": path.resolve(import.meta.dirname, "src") },
         },

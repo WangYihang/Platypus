@@ -12,10 +12,16 @@ numbers of the agent are older (commit `2022dbb`), and #562 works on them.
 ## Measure it yourself
 
 ```sh
-scripts/task perf -- sqlite 1000     # or postgres 1000, or agent
+scripts/task perf -- sqlite 1000     # or postgres 1000, agent, or agent-busy
 scripts/task perf -- -compare build/perf/results/<run>/result.json sqlite 1000
 scripts/task perf -- -hang 20 sqlite 1000   # 20 of them answer nothing
 scripts/task perf -- -sooner 100 sqlite 200 # 100 have a suspicious login at once
+```
+
+The web UI has a measurement of its own, 15 minutes:
+
+```sh
+scripts/task perf:web                # tables, and JSON in build/perf/web
 ```
 
 Linux only; PostgreSQL and the agent need Docker. The first run for a size
@@ -124,21 +130,74 @@ hosts are not measured.
 
 ### One agent
 
-The released agent in a container with few processes and logs. A real host
-costs more, above all when the server collects from it.
+The agent in a container with few processes and logs, and on a busy host:
+2,000 processes, 50 users with 10,000 commands each in their history,
+200,000 files in one home, 4 GB of logs and 1.2 million failed logins a day.
 
-| | Target | Measured |
-|---|---|---|
-| CPU, average of a day | 0.5% of a core | 0.07% |
-| Traffic in a day | 10 MB | 2.0 MB |
-| Memory, nobody works | | 32 MB |
-| Memory, highest | 100 MB | 83 MB |
-| First connect, with its plugins | | 6.9 s of CPU, 7.1 MB, 6.6 s |
-| Later connect, everything collected | | 2.5 s of CPU, 0.07 MB, 2.7 s |
-| A page, first time in 5 minutes | | 0.1 s longer, config audit 0.6 s |
+| | Target | Small | Busy |
+|---|---|---|---|
+| CPU, average of a day | 0.5% of a core | 0.09% | **0.96%** |
+| Traffic in a day | 10 MB | 1.8 MB | **178 MB** |
+| Memory, nobody works | | 32 MB | 33 MB |
+| Memory, highest | 100 MB | 87 to 91 MB | 99 MB |
+| First connect, with its plugins | | 5.3 s of CPU, 9.3 MB, 4.6 s | 86 s, 23 MB, 94 s |
+| Later connect, everything collected | | 4.0 s of CPU, 0.07 MB, 3.7 s | 60 s, 8.3 MB, 63 s |
+| A page, first time in 5 minutes | | 0.1 s longer, config audit 0.6 s | the same |
 
-Measured again after the agent learned to unload plugins that nobody uses
-([how](design/agent-memory.md)); before, it needed 100 MB and 168 MB.
+What the collections cost on the busy host, each alone. While one runs, the
+agent uses about one core:
+
+| | How often | CPU | Traffic | Took |
+|---|---|---|---|---|
+| Logins | hourly | 29 s | 7.0 MB | 36 s |
+| Shell history | daily | 19 s | 0.8 MB | 18 s |
+| Environment | daily | 7.6 s | 0.5 MB | 5.7 s |
+| Network security | daily | 2.6 s | 0 | 1.5 s |
+| Each of the other eight | daily, SSH hourly | under 1 s | under 0.01 MB | 0.1 to 0.5 s |
+
+Only the failed logins miss the targets: they are 0.8% of a core and 168 MB
+a day. A collection reads up to 50,000 events of a log and goes on in the
+next hour, so more failed logins do not cost more. The config audit, which
+only runs when somebody asks for it, takes 52 s on this host.
+
+[What was done](design/agent-memory.md) about memory. Numbers before
+December 2026 (83 MB) were measured without several collectors.
+
+### The web UI
+
+On a slow line (1.4 Mbit/s, 0.56 s for an answer) and with a processor four
+times slower than the machine above, before and after #562. Targets: 5 s for
+a first visit, 3 s after that.
+
+| Until usable | First visit | | Again | | Code sent | |
+|---|---|---|---|---|---|---|
+| | before | now | before | now | before | now |
+| Log in | 10.3 s | 4.2 s | 1.4 s | 1.3 s | 1,441 kB | 319 kB |
+| Overview | 11.1 s | 4.4 s | 2.1 s | 2.2 s | 1,532 kB | 288 kB |
+| Host list | 14.3 s | 5.4 s, over | 3.2 s | 3.3 s, over | 1,785 kB | 393 kB |
+| One host | 17.5 s | 5.9 s, over | 2.7 s | 2.6 s | 2,501 kB | 500 kB |
+| Files of a host | 18.0 s | 6.9 s, over | 3.0 s | 3.4 s, over | 2,501 kB | 500 kB |
+| Alerts | 12.1 s | 4.9 s | 2.5 s | 2.2 s | 1,612 kB | 318 kB |
+
+Opening the first terminal takes 2.6 s there, and a text file of 300 kB
+4.1 s. The browser does not slow down the terminal's own connection, so what
+the line adds to each key is not in these numbers.
+
+With 1,000 hosts and the slow processor, without a line:
+
+| | Target | Before | Now |
+|---|---|---|---|
+| Tick a host, all 1,000 shown | 0.2 s | 1.9 s | 0.3 to 0.5 s, over |
+| A key in the search box, all 1,000 shown | 0.2 s | 2.5 s | 0.3 to 0.5 s, over |
+| The page answers nothing while the first search result replaces them | 1 s | | 1.4 to 1.9 s, over |
+| Topology, until it shows | | froze for minutes | 1.6 s |
+| 1,000 hosts back within a minute: work of the host list | | 10 s | 3.5 to 4.5 s |
+| The same with all 1,000 shown | | 51 s | 13 to 15 s |
+| Its longest pause | 1 s | 2.9 s | 0.2 s |
+| Memory an hour of events adds | 10 MB | 4.3 MB | 2.1 MB |
+
+The host list loads 100 hosts at a time, so all 1,000 show only after ten
+steps. What is left there is the browser's own work on 34,000 elements.
 
 ## The largest costs
 
@@ -167,4 +226,6 @@ What costs most now:
 4. **A metric counts all inventory rows once an hour**, on SQLite over some
    seconds.
 
-For the agent (#562): its highest memory was 168 MB. *Fixed*: 83 MB.
+For the agent (#562): its highest memory was 168 MB, 200 MB on a busy host.
+*Fixed*: 91 and 99 MB. Running plugins is the largest cost left: two thirds
+of their CPU is a check for the time limit in every turn of every loop.

@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -348,32 +349,15 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 	q := `SELECT ` + historyCols + `
 		  FROM host_command_history
 		 WHERE ` + where + `
-		 ORDER BY occurred_at_unix DESC, first_seen_at_unix DESC,
-		          entry_index DESC, id DESC
+		 ORDER BY ` + historyOrder + `
 		 LIMIT ? OFFSET ?`
-	rows, err := r.db.QueryContext(ctx, q, pageArgs...)
+	out, err := queryRows(ctx, r.db, q, pageArgs, limit, scanHistoryValue)
 	if err != nil {
 		return nil, fmt.Errorf("host_command_history: list: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
-
-	out := make([]CommandHistoryEntry, 0, limit)
-	for rows.Next() {
-		e, err := scanHistoryEntry(rows)
-		if err != nil {
-			return nil, fmt.Errorf("host_command_history: scan: %w", err)
-		}
-		out = append(out, *e)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("host_command_history: rows: %w", err)
-	}
-	total := offset + len(out)
-	if len(out) == limit || len(out) == 0 && offset > 0 {
-		if err := r.db.QueryRowContext(ctx,
-			`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
-			return nil, fmt.Errorf("host_command_history: count: %w", err)
-		}
+	total, err := r.total(ctx, where, args, limit, offset, len(out))
+	if err != nil {
+		return nil, err
 	}
 	return &CommandHistoryPage{
 		Entries: out,
@@ -381,6 +365,26 @@ func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any,
 		Limit:   limit,
 		Offset:  offset,
 	}, nil
+}
+
+// total counts what matches where. A page of n rows that is not full is the
+// last one, and says it.
+func (r *CommandHistoryRepo) total(ctx context.Context, where string, args []any, limit, offset, n int) (int, error) {
+	total := offset + n
+	if n == limit || n == 0 && offset > 0 {
+		if err := r.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM host_command_history WHERE `+where, args...).Scan(&total); err != nil {
+			return 0, fmt.Errorf("host_command_history: count: %w", err)
+		}
+	}
+	return total, nil
+}
+
+const historyOrder = "occurred_at_unix DESC, first_seen_at_unix DESC, entry_index DESC, id DESC"
+
+func scanHistoryValue(s rowScanner) (CommandHistoryEntry, error) {
+	e, err := scanHistoryEntry(s)
+	return *e, err
 }
 
 func scanHistoryEntry(s rowScanner) (*CommandHistoryEntry, error) {
@@ -456,6 +460,40 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch)
 	}
 	where, args := f.where()
 	return r.page(ctx, where, args, min(limit, MaxSearchLimit), f.Offset)
+}
+
+// SearchEach is Search with at most MaxPageLimit entries in memory: it
+// gives them to each, in order, and returns the page without them. Which
+// entries these are is decided at the start, so none is left out or comes
+// twice when others are added meanwhile; one deleted meanwhile may be
+// missing.
+func (r *CommandHistoryRepo) SearchEach(ctx context.Context, f CommandHistorySearch, each func([]CommandHistoryEntry) error) (*CommandHistoryPage, error) {
+	if f.ProjectID == "" {
+		return nil, errors.New("host_command_history: search needs a project")
+	}
+	where, args := f.where()
+	limit, offset := min(f.Limit, MaxSearchLimit), max(f.Offset, 0)
+	ids, err := queryRows(ctx, r.db, `SELECT id FROM host_command_history WHERE `+where+` ORDER BY `+historyOrder+` LIMIT ? OFFSET ?`,
+		slices.Concat(args, []any{limit, offset}), 0, func(s rowScanner) (id string, err error) { return id, s.Scan(&id) })
+	if err != nil {
+		return nil, fmt.Errorf("host_command_history: list: %w", err)
+	}
+	total, err := r.total(ctx, where, args, limit, offset, len(ids))
+	if err != nil {
+		return nil, err
+	}
+	for chunk := range slices.Chunk(ids, MaxPageLimit) {
+		in, args := inList(chunk)
+		entries, err := queryRows(ctx, r.db, `SELECT `+historyCols+` FROM host_command_history WHERE id IN (`+in+`) ORDER BY `+historyOrder,
+			args, len(chunk), scanHistoryValue)
+		if err != nil {
+			return nil, fmt.Errorf("host_command_history: read: %w", err)
+		}
+		if err := each(entries); err != nil {
+			return nil, err
+		}
+	}
+	return &CommandHistoryPage{Total: total, Limit: limit, Offset: offset}, nil
 }
 
 // DeleteNotSeenSince deletes history entries last seen by a

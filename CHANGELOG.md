@@ -437,6 +437,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (ui) The web UI loads two to three times faster on a slow line: the terminal,
+  forms and charts load when they are needed (#562).
+- (ui) Large host lists react faster, and need much less work while many hosts
+  reconnect (#562).
+- (ui) The topology of more than 50 hosts shows one dot for each and no longer
+  freezes the page. Up to 1,500 hosts are arranged by their links, more stay in
+  rings around the server (#562).
 - (link) File transfers no longer slow down terminals on the same host, and a
   single transfer over a long distance is up to five times as fast. Both need
   the new version on the server and the agent.
@@ -447,7 +454,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (agent) The agent needs far less memory (#562): it unloads a plugin that
   nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
   you set it). The first use after that takes about 0.1 s longer. A plugin
-  with `max_instances: 1` stays loaded.
+  with `max_instances: 1` stays loaded. It keeps 8 plugins loaded at most,
+  and new agents need about 3 s of CPU less for their first connect.
+- (server) Collected data travels compressed (#562), about a sixth of the size
+  for logins, when server and agent are both up to date. A host that takes
+  longer than a minute to collect from on connect is no longer collected
+  from twice at once.
+- (plugins) The process list of a host with 2,000 processes takes 0.8 s
+  instead of 5 s, and the config audit a third of its memory (#562).
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it
@@ -459,6 +473,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) After an update of the server, an open page whose code is gone loads
+  again and says why (#562).
+- (ui) The link panel of the topology no longer shows rates that were always
+  0 B/s (#562).
 - (server, agent) **An agent can upgrade itself.** It never could: it asked
   for its new binary by a path that the server did not have, and the server
   answered with the web UI, so every upgrade failed (`sha256_mismatch`).

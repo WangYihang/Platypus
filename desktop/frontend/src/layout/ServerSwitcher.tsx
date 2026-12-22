@@ -1,12 +1,6 @@
-import { useCallback, useState } from "react";
+import { Suspense, lazy, useCallback, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Plus, Settings } from "lucide-react";
-import { DndContext, DragEndEvent } from "@dnd-kit/core";
-import {
-    SortableContext,
-    arrayMove,
-    verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
 
 import {
     DropdownMenu,
@@ -17,21 +11,22 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { useDragSensors } from "../lib/dnd";
 import { CrumbButton } from "./Crumb";
 import {
     ServerProfile,
     avatarFor,
-    reorderServers,
 } from "../lib/servers";
 import { switchServer } from "../lib/auth";
 
-import SortableServerRow from "./server-switcher/SortableServerRow";
 import {
     useActiveServer,
     useActiveServerId,
     useServerList,
 } from "./server-switcher/hooks";
+
+// The rows bring the library that drags them.
+const ServerRows = lazy(() => import("./server-switcher/ServerRows"));
+const ROW_HEIGHT = 40;
 
 interface Props {
     onAddServer: () => void;
@@ -47,18 +42,6 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
     const navigate = useNavigate();
     const location = useLocation();
     const [open, setOpen] = useState(false);
-
-    const sensors = useDragSensors();
-
-    const handleDragEnd = (e: DragEndEvent) => {
-        const { active: from, over } = e;
-        if (!over || from.id === over.id) return;
-        const ids = profiles.map((p) => p.id);
-        const fromIdx = ids.indexOf(String(from.id));
-        const toIdx = ids.indexOf(String(over.id));
-        if (fromIdx < 0 || toIdx < 0) return;
-        reorderServers(arrayMove(ids, fromIdx, toIdx));
-    };
 
     const onRowClick = useCallback(
         async (profile: ServerProfile) => {
@@ -101,25 +84,15 @@ export default function ServerSwitcher({ onAddServer, onManageServers }: Props) 
                 <DropdownMenuLabel className="px-2 py-1 text-xs text-text-muted">
                     Servers
                 </DropdownMenuLabel>
-                <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-                    <SortableContext
-                        items={profiles.map((p) => p.id)}
-                        strategy={verticalListSortingStrategy}
-                    >
-                        <div className="flex flex-col gap-0.5">
-                            {profiles.map((p, i) => (
-                                <SortableServerRow
-                                    key={p.id}
-                                    profile={p}
-                                    index={i}
-                                    active={p.id === activeId}
-                                    onActivate={() => void onRowClick(p)}
-                                    onCloseMenu={() => setOpen(false)}
-                                />
-                            ))}
-                        </div>
-                    </SortableContext>
-                </DndContext>
+                {/* As high as the rows that come. */}
+                <Suspense fallback={<div style={{ height: profiles.length * ROW_HEIGHT }} aria-busy />}>
+                    <ServerRows
+                        profiles={profiles}
+                        activeId={activeId}
+                        onActivate={(p) => void onRowClick(p)}
+                        onCloseMenu={() => setOpen(false)}
+                    />
+                </Suspense>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                     onSelect={() => {

@@ -1,7 +1,8 @@
-import { ReactNode, Suspense, lazy } from "react";
+import { type ComponentType, Suspense, lazy, useEffect, useState } from "react";
 import {
     RouteObject,
     createBrowserRouter,
+    matchRoutes,
     useRouteError,
 } from "react-router-dom";
 
@@ -12,100 +13,87 @@ import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
+import { canReload, isMissingCode, reloadForCode, sayReloaded } from "@/lib/staleCode";
 
 // Every page component is code-split into its own chunk. The app shell
 // (RequireAuth + ProjectShell + layout primitives) stays eagerly
 // loaded — Suspense below paints a full-viewport spinner while the
 // page chunk streams in, which on LAN / same-origin is a 50-200ms blip.
-const LoginRoute = lazy(() => import("./routes/LoginRoute"));
-const Onboarding = lazy(() => import("./pages/Onboarding"));
-const ProjectsLanding = lazy(() => import("./pages/ProjectsLanding"));
-const ProjectOverviewRoute = lazy(() => import("./routes/ProjectOverviewRoute"));
-const HostsShell = lazy(() => import("./pages/HostsShell"));
-const SecurityPage = lazy(() => import("./pages/SecurityPage"));
-const SecurityShell = lazy(() => import("./pages/SecurityShell"));
-const InspectionsPage = lazy(() => import("./pages/inspections/InspectionsPage"));
-const InspectionPage = lazy(() => import("./pages/inspections/InspectionPage"));
-const InspectionRunPage = lazy(() => import("./pages/inspections/InspectionRunPage"));
-const InventoryShell = lazy(() => import("./pages/InventoryShell"));
-const InventorySearchPage = lazy(() => import("./pages/InventorySearchPage"));
-const HostComparePage = lazy(() => import("./pages/inventory/HostComparePage"));
-const HostsView = lazy(() => import("./pages/fleet/HostsView"));
-const MapPanel = lazy(() => import("./pages/fleet/MapPanel"));
-const TopologyPanel = lazy(() => import("./pages/fleet/TopologyPanel"));
-const ArchivedHostsPage = lazy(() => import("./pages/fleet/ArchivedHostsPage"));
-const HostViewRoute = lazy(() => import("./routes/HostViewRoute"));
-const AlertsShell = lazy(() => import("./pages/alerts/AlertsShell"));
-const AlertsPage = lazy(() => import("./pages/alerts/AlertsPage"));
-const AlertRulesPage = lazy(() => import("./pages/alerts/AlertRulesPage"));
-const AlertChannelsPage = lazy(() => import("./pages/alerts/AlertChannelsPage"));
-const ActivityShell = lazy(() => import("./pages/ActivityShell"));
-const SessionsPanel = lazy(() => import("./pages/fleet/SessionsPanel"));
-const ActivitiesPage = lazy(() => import("./pages/ActivitiesPage"));
-const RecordingsPage = lazy(() => import("./pages/RecordingsPage"));
-const TasksPage = lazy(() => import("./pages/tasks/TasksPage"));
-const TaskPage = lazy(() => import("./pages/tasks/TaskPage"));
-const TransfersPage = lazy(() => import("./pages/TransfersPage"));
-const EnrollmentPage = lazy(() => import("./pages/enrollment/EnrollmentPage"));
-const ApprovalsPage = lazy(() => import("./pages/ApprovalsPage"));
-const InstallPanel = lazy(() => import("./pages/enrollment/install/InstallPanel"));
-const PATPanel = lazy(() => import("./pages/enrollment/tokens/PATPanel"));
-const SettingsShell = lazy(() => import("./pages/settings/SettingsShell"));
-const GeneralSettings = lazy(() => import("./pages/settings/GeneralSettings"));
-const ProjectMembers = lazy(() => import("./pages/settings/ProjectMembers"));
-const CollectionSettings = lazy(() => import("./pages/settings/CollectionSettings"));
-const Preferences = lazy(() => import("./pages/Preferences"));
-const Account = lazy(() => import("./pages/Account"));
-const ConnectAgentPage = lazy(() => import("./pages/account/agents/ConnectAgentPage"));
-const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
-const MarketplacePage = lazy(() => import("./pages/MarketplacePage"));
-const PluginDetailPage = lazy(() => import("./pages/marketplace/PluginDetailPage"));
-const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
-const AdminPluginPublishers = lazy(() => import("./pages/admin/AdminPluginPublishers"));
-const AdminAccessControl = lazy(() => import("./pages/admin/AdminAccessControl"));
-const AdminServer = lazy(() => import("./pages/admin/AdminServer"));
-const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
-const Servers = lazy(() => import("./pages/Servers"));
+const LoginRoute = page(() => import("./routes/LoginRoute"));
+const Onboarding = page(() => import("./pages/Onboarding"));
+const ProjectsLanding = page(() => import("./pages/ProjectsLanding"));
+const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"));
+const HostsShell = page(() => import("./pages/HostsShell"));
+const SecurityPage = page(() => import("./pages/SecurityPage"));
+const SecurityShell = page(() => import("./pages/SecurityShell"));
+const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"));
+const InspectionPage = page(() => import("./pages/inspections/InspectionPage"));
+const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"));
+const InventoryShell = page(() => import("./pages/InventoryShell"));
+const InventorySearchPage = page(() => import("./pages/InventorySearchPage"));
+const HostComparePage = page(() => import("./pages/inventory/HostComparePage"));
+const HostsView = page(() => import("./pages/fleet/HostsView"));
+const MapPanel = page(() => import("./pages/fleet/MapPanel"));
+const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"));
+const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"));
+const HostViewRoute = page(() => import("./routes/HostViewRoute"));
+const AlertsShell = page(() => import("./pages/alerts/AlertsShell"));
+const AlertsPage = page(() => import("./pages/alerts/AlertsPage"));
+const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"));
+const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"));
+const ActivityShell = page(() => import("./pages/ActivityShell"));
+const SessionsPanel = page(() => import("./pages/fleet/SessionsPanel"));
+const ActivitiesPage = page(() => import("./pages/ActivitiesPage"));
+const RecordingsPage = page(() => import("./pages/RecordingsPage"));
+const TasksPage = page(() => import("./pages/tasks/TasksPage"));
+const TaskPage = page(() => import("./pages/tasks/TaskPage"));
+const TransfersPage = page(() => import("./pages/TransfersPage"));
+const EnrollmentPage = page(() => import("./pages/enrollment/EnrollmentPage"));
+const ApprovalsPage = page(() => import("./pages/ApprovalsPage"));
+const InstallPanel = page(() => import("./pages/enrollment/install/InstallPanel"));
+const PATPanel = page(() => import("./pages/enrollment/tokens/PATPanel"));
+const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
+const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"));
+const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"));
+const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"));
+const Preferences = page(() => import("./pages/Preferences"));
+const Account = page(() => import("./pages/Account"));
+const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"));
+const AdminUsers = page(() => import("./pages/admin/AdminUsers"));
+const MarketplacePage = page(() => import("./pages/MarketplacePage"));
+const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage"));
+const AdminSettings = page(() => import("./pages/admin/AdminSettings"));
+const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"));
+const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"));
+const AdminServer = page(() => import("./pages/admin/AdminServer"));
+const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
+const Servers = page(() => import("./pages/Servers"));
 
-// routeFallback is the placeholder each lazy route renders while its
-// chunk is fetched. Centred spinner over the main surface so it doesn't
-// jank around the sidebar chrome that's already mounted.
-function routeFallback(): ReactNode {
-    return (
-        <StateView state="loading" />
-    );
+// page is a route whose component comes in a chunk of its own, with a
+// spinner until it is there. handle.load lets fetchPages ask for the chunk
+// before the route renders.
+function page(load: () => Promise<{ default: ComponentType }>) {
+    const Page = lazy(load);
+    return {
+        element: (
+            <Suspense fallback={<StateView state="loading" />}>
+                <Page />
+            </Suspense>
+        ),
+        handle: { load },
+    };
 }
 
-// withSuspense wraps a lazy element in a Suspense boundary. Centralising
-// the wrapper keeps the route table readable and guarantees every
-// code-split page renders the same fallback.
-function withSuspense(element: ReactNode): ReactNode {
-    return <Suspense fallback={routeFallback()}>{element}</Suspense>;
-}
-
-// RootErrorBoundary catches rendering and chunk-loading errors.
-// Specifically, it detects "Failed to fetch dynamically imported module"
-// (which happens when a new version is deployed and old chunks are gone)
-// and reloads the page once to pull the fresh index.html.
+// RootErrorBoundary catches rendering errors, and code that could not be
+// loaded: lib/staleCode loads the page again for that.
 function RootErrorBoundary() {
-    const error = useRouteError() as Error;
-
-    const isChunkLoadError =
-        error?.message?.includes("Failed to fetch dynamically imported module") ||
-        error?.message?.includes("Importing a module script failed");
-
-    if (isChunkLoadError) {
-        const hasReloaded = sessionStorage.getItem("app-reloaded-on-error");
-        if (!hasReloaded) {
-            sessionStorage.setItem("app-reloaded-on-error", "true");
-            window.location.reload();
-            return null;
-        }
-    }
-
-    // Clear reload flag if we either successfully reloaded (and now have a
-    // different error) or if this isn't a chunk error at all.
-    sessionStorage.removeItem("app-reloaded-on-error");
+    const error = useRouteError();
+    const stale = isMissingCode(error);
+    const [reloading] = useState(() => stale && canReload());
+    useEffect(() => {
+        if (reloading) reloadForCode();
+    }, [reloading]);
+    if (reloading) return <StateView state="loading" />;
 
     return (
         <div
@@ -123,10 +111,12 @@ function RootErrorBoundary() {
             }}
         >
             <h1 style={{ marginBottom: "1rem", fontSize: font.size.lg, fontWeight: "bold" }}>
-                Unexpected Application Error
+                {stale ? "Part of the page could not be loaded" : "Unexpected Application Error"}
             </h1>
             <p style={{ marginBottom: "2rem", color: palette.textMuted, maxWidth: "600px" }}>
-                {error?.message || "An unknown error occurred while rendering this page."}
+                {stale
+                    ? "The server cannot be reached, or it was updated a moment ago. Reload the page to try again."
+                    : (error as Error | undefined)?.message || "An unknown error occurred while rendering this page."}
             </p>
             <Button onClick={() => window.location.reload()}>Reload page</Button>
         </div>
@@ -142,12 +132,12 @@ const PROJECT = "/projects/:projectSlug";
 export const routeTree: RouteObject[] = [
     {
         path: "/login",
-        element: withSuspense(<LoginRoute />),
+        ...LoginRoute,
         errorElement: <RootErrorBoundary />,
     },
     {
         path: "/onboarding",
-        element: withSuspense(<Onboarding />),
+        ...Onboarding,
         errorElement: <RootErrorBoundary />,
     },
     {
@@ -160,109 +150,109 @@ export const routeTree: RouteObject[] = [
                 // the server's pages must not close the open terminals.
                 element: <ProjectShell />,
                 children: [
-                    { path: "/projects", element: withSuspense(<ProjectsLanding />) },
-                    { path: "/servers", element: withSuspense(<Servers />) },
+                    { path: "/projects", ...ProjectsLanding },
+                    { path: "/servers", ...Servers },
                     {
                         path: "/admin",
-                        element: withSuspense(<AdminLayout />),
+                        ...AdminLayout,
                         children: [
                             { index: true, element: <Redirect to="/admin/users" /> },
-                            { path: "users", element: withSuspense(<AdminUsers />) },
-                            { path: "access-control", element: withSuspense(<AdminAccessControl />) },
-                            { path: "settings", element: withSuspense(<AdminSettings />) },
-                            { path: "plugin-publishers", element: withSuspense(<AdminPluginPublishers />) },
-                            { path: "server", element: withSuspense(<AdminServer />) },
+                            { path: "users", ...AdminUsers },
+                            { path: "access-control", ...AdminAccessControl },
+                            { path: "settings", ...AdminSettings },
+                            { path: "plugin-publishers", ...AdminPluginPublishers },
+                            { path: "server", ...AdminServer },
                         ],
                     },
-                    { path: "/account/:tab?", element: withSuspense(<Account />) },
-                    { path: "/account/ai-agents/connect", element: withSuspense(<ConnectAgentPage />) },
-                    { path: "/preferences", element: withSuspense(<Preferences />) },
-                    { path: "/marketplace", element: withSuspense(<MarketplacePage />) },
-                    { path: "/marketplace/plugins/:pluginID", element: withSuspense(<PluginDetailPage />) },
+                    { path: "/account/:tab?", ...Account },
+                    { path: "/account/ai-agents/connect", ...ConnectAgentPage },
+                    { path: "/preferences", ...Preferences },
+                    { path: "/marketplace", ...MarketplacePage },
+                    { path: "/marketplace/plugins/:pluginID", ...PluginDetailPage },
                     {
                         path: PROJECT,
                         children: [
                             { index: true, element: <Redirect to={`${PROJECT}/overview`} /> },
-                            { path: "overview", element: withSuspense(<ProjectOverviewRoute />) },
+                            { path: "overview", ...ProjectOverviewRoute },
                             {
                                 path: "hosts",
-                                element: withSuspense(<HostsShell />),
+                                ...HostsShell,
                                 children: [
-                                    { index: true, element: withSuspense(<HostsView />) },
+                                    { index: true, ...HostsView },
                                     {
                                         path: "enrollment",
-                                        element: withSuspense(<EnrollmentPage />),
+                                        ...EnrollmentPage,
                                         children: [
                                             {
                                                 index: true,
                                                 element: <Redirect to={`${PROJECT}/hosts/enrollment/approvals`} />,
                                             },
-                                            { path: "approvals", element: withSuspense(<ApprovalsPage />) },
-                                            { path: "install", element: withSuspense(<InstallPanel />) },
-                                            { path: "tokens", element: withSuspense(<PATPanel />) },
+                                            { path: "approvals", ...ApprovalsPage },
+                                            { path: "install", ...InstallPanel },
+                                            { path: "tokens", ...PATPanel },
                                         ],
                                     },
-                                    { path: "topology", element: withSuspense(<TopologyPanel />) },
-                                    { path: "map", element: withSuspense(<MapPanel />) },
-                                    { path: "archived", element: withSuspense(<ArchivedHostsPage />) },
+                                    { path: "topology", ...TopologyPanel },
+                                    { path: "map", ...MapPanel },
+                                    { path: "archived", ...ArchivedHostsPage },
                                     {
                                         path: ":hostId",
                                         element: <Redirect to={`${PROJECT}/hosts/:hostId/${DEFAULT_HOST_VIEW}`} />,
                                     },
-                                    { path: ":hostId/:view", element: withSuspense(<HostViewRoute />) },
+                                    { path: ":hostId/:view", ...HostViewRoute },
                                 ],
                             },
                             {
                                 path: "alerts",
-                                element: withSuspense(<AlertsShell />),
+                                ...AlertsShell,
                                 children: [
                                     // Opens on what nobody has dealt with; the
                                     // list itself has every state.
                                     { index: true, element: <Redirect to={`${PROJECT}/alerts/list`} query="state=open" /> },
-                                    { path: "list", element: withSuspense(<AlertsPage />) },
-                                    { path: "rules", element: withSuspense(<AlertRulesPage />) },
-                                    { path: "channels", element: withSuspense(<AlertChannelsPage />) },
+                                    { path: "list", ...AlertsPage },
+                                    { path: "rules", ...AlertRulesPage },
+                                    { path: "channels", ...AlertChannelsPage },
                                 ],
                             },
                             {
                                 path: "activity",
-                                element: withSuspense(<ActivityShell />),
+                                ...ActivityShell,
                                 children: [
                                     { index: true, element: <Redirect to={`${PROJECT}/activity/sessions`} /> },
-                                    { path: "sessions", element: withSuspense(<SessionsPanel />) },
-                                    { path: "events", element: withSuspense(<ActivitiesPage />) },
-                                    { path: "tasks", element: withSuspense(<TasksPage />) },
-                                    { path: "tasks/:taskId", element: withSuspense(<TaskPage />) },
-                                    { path: "recordings", element: withSuspense(<RecordingsPage />) },
-                                    { path: "transfers", element: withSuspense(<TransfersPage />) },
+                                    { path: "sessions", ...SessionsPanel },
+                                    { path: "events", ...ActivitiesPage },
+                                    { path: "tasks", ...TasksPage },
+                                    { path: "tasks/:taskId", ...TaskPage },
+                                    { path: "recordings", ...RecordingsPage },
+                                    { path: "transfers", ...TransfersPage },
                                 ],
                             },
                             {
                                 path: "security",
-                                element: withSuspense(<SecurityShell />),
+                                ...SecurityShell,
                                 children: [
-                                    { index: true, element: withSuspense(<SecurityPage />) },
-                                    { path: "inspections", element: withSuspense(<InspectionsPage />) },
-                                    { path: "inspections/:inspectionId", element: withSuspense(<InspectionPage />) },
-                                    { path: "inspections/runs/:runId", element: withSuspense(<InspectionRunPage />) },
+                                    { index: true, ...SecurityPage },
+                                    { path: "inspections", ...InspectionsPage },
+                                    { path: "inspections/:inspectionId", ...InspectionPage },
+                                    { path: "inspections/runs/:runId", ...InspectionRunPage },
                                 ],
                             },
                             {
                                 path: "inventory",
-                                element: withSuspense(<InventoryShell />),
+                                ...InventoryShell,
                                 children: [
-                                    { index: true, element: withSuspense(<InventorySearchPage />) },
-                                    { path: "compare", element: withSuspense(<HostComparePage />) },
+                                    { index: true, ...InventorySearchPage },
+                                    { path: "compare", ...HostComparePage },
                                 ],
                             },
                             {
                                 path: "settings",
-                                element: withSuspense(<SettingsShell />),
+                                ...SettingsShell,
                                 children: [
                                     { index: true, element: <Redirect to={`${PROJECT}/settings/general`} /> },
-                                    { path: "general", element: withSuspense(<GeneralSettings />) },
-                                    { path: "members", element: withSuspense(<ProjectMembers />) },
-                                    { path: "collection", element: withSuspense(<CollectionSettings />) },
+                                    { path: "general", ...GeneralSettings },
+                                    { path: "members", ...ProjectMembers },
+                                    { path: "collection", ...CollectionSettings },
                                 ],
                             },
                             ...Object.entries(MOVED_PAGES).map(([from, to]) => ({
@@ -280,3 +270,16 @@ export const routeTree: RouteObject[] = [
 ];
 
 export const router = createBrowserRouter(routeTree);
+
+// fetchPages asks for the chunks of every route at an address together.
+// Left to rendering they come one after the other: a page's only once its
+// frame is there, and that only once the projects are.
+function fetchPages(at: { pathname: string }) {
+    for (const { route } of matchRoutes(routeTree, at) ?? []) {
+        // Rendering asks again, and reports a failure.
+        (route.handle as ReturnType<typeof page>["handle"] | undefined)?.load().catch(() => undefined);
+    }
+}
+fetchPages(window.location);
+router.subscribe(({ location }) => fetchPages(location));
+sayReloaded();

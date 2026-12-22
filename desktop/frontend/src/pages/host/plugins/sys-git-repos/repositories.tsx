@@ -1,6 +1,6 @@
+import Ago from "@/components/Ago";
 import type { ServerColumn } from "@/components/DataTable";
 import type { GitRepository } from "@/lib/api";
-import { fromNow } from "@/lib/time";
 
 import { filterOptions, flagsColumn } from "../shared/flags";
 
@@ -75,7 +75,7 @@ export function repositoryColumns(users: readonly string[]): ServerColumn<GitRep
             header: "Last change",
             phone: "right",
             className: secondary,
-            cell: (r) => (r.changed_unix ? fromNow(new Date(r.changed_unix * 1000)) : "Not known"),
+            cell: (r) => (r.changed_unix ? <Ago at={new Date(r.changed_unix * 1000)} /> : "Not known"),
         },
         {
             id: "type",

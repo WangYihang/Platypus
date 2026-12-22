@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { type ComponentType, lazy } from "react";
 
 import ConfigTab from "../ConfigTab";
 import FilesTab from "../FilesTab";
@@ -7,7 +7,6 @@ import LogsTab from "../logs/LogsTab";
 import PluginsTab from "../PluginsTab";
 import ProcessesTab from "../ProcessesTab";
 import ReportsTab from "../ReportsTab";
-import UsageTab from "../UsageTab";
 import SecurityTab from "../SecurityTab";
 import TimelineTab from "../TimelineTab";
 import type { HostViewKey } from "../views";
@@ -34,6 +33,9 @@ import SSHView from "./sys-ssh-audit/SSHView";
 import { SystemdServices } from "./sys-systemd-linux/Services";
 import { Tasks } from "./sys-tasks-windows/Tasks";
 import { Users } from "./sys-users/Users";
+
+// The only view with charts, whose library is as large as all the others.
+const UsageTab = lazy(() => import("../UsageTab"));
 
 // PluginUIProps is what every host view receives. A view that needs the
 // host itself reads HostContext.

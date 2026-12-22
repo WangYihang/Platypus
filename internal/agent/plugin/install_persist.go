@@ -119,15 +119,9 @@ func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *Manifest, pk 
 		logs: newLogBuffer(opts.LogBufferLines),
 	}
 	l.initRuntime(granted, opts)
-	// Smoke-instantiate so a malformed wasm is caught here, not on
-	// the first invocation. Then unload: a new agent gets all its
-	// plugins at once and does not need them all loaded.
-	inst, err := l.pool.acquire(ctx)
-	if err != nil {
+	if err := l.check(ctx); err != nil {
 		l.close(ctx)
 		return nil, err
 	}
-	l.pool.release(inst, false)
-	l.pool.unload()
 	return l, nil
 }

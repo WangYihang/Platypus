@@ -418,14 +418,9 @@ export const NotifyEvent = {
     HostSeen: "host.seen",
     SessionOpened: "session.opened",
     SessionClosed: "session.closed",
-    TopologyLinkUp: "topology.link_up",
-    TopologyLinkDown: "topology.link_down",
-    TopologyLinkStats: "topology.link_stats",
-    TopologyNodeJoined: "topology.node_joined",
-    TopologyNodeLeft: "topology.node_left",
     FileTransferUpdated: "file_transfer_updated",
     // A project's host list changed (a host row, its latest scan, or
-    // who is online); data is HostsChangedPayload.
+    // who is online); data is ProjectPayload.
     HostsChanged: "hosts.changed",
     // An approved host transitioned offline -> online; data is
     // HostOnlinePayload with enough detail to render a browser
@@ -435,10 +430,10 @@ export const NotifyEvent = {
     // second per task.
     BulkTaskUpdated: "bulk_task_updated",
     // A project's alerts or alert rules changed; data is
-    // AlertsChangedPayload.
+    // ProjectPayload.
     AlertsChanged: "alerts_changed",
     // An inspection changed, or a run of one began or ended; data is
-    // InspectionsChangedPayload.
+    // ProjectPayload.
     InspectionsChanged: "inspections_changed",
 } as const;
 
@@ -448,15 +443,8 @@ export interface BulkTaskUpdatedPayload {
     kind: string;
 }
 
-export interface AlertsChangedPayload {
-    project_id: string;
-}
-
-export interface InspectionsChangedPayload {
-    project_id: string;
-}
-
-export interface HostsChangedPayload {
+/** Says only that something of a project changed: ask the server what. */
+export interface ProjectPayload {
     project_id: string;
 }
 
@@ -490,41 +478,4 @@ export interface HostSeenPayload {
     host_id: string;
     hostname?: string;
     fingerprint_fallback?: boolean;
-}
-
-// --- Topology event payloads ----------------------------------------
-
-export interface TopologyLinkUpPayload {
-    project_id: string;
-    peer: string;
-    remote_addr: string;
-    at: string;
-}
-
-export interface TopologyLinkDownPayload {
-    project_id: string;
-    peer: string;
-    at: string;
-}
-
-export interface TopologyLinkStatsEntry {
-    a: string;
-    b: string;
-    rtt_ns: number;
-    bytes_in: number;
-    bytes_out: number;
-    msgs_in: number;
-    msgs_out: number;
-}
-
-export interface TopologyLinkStatsPayload {
-    project_id: string;
-    tick_at: string;
-    links: TopologyLinkStatsEntry[];
-}
-
-export interface TopologyNodeEventPayload {
-    project_id: string;
-    node_id: string;
-    machine_id?: string;
 }

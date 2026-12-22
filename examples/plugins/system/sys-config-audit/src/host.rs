@@ -273,22 +273,18 @@ mod wasm {
     use extism_pdk::*;
     use std::collections::HashSet;
 
-    #[host_fn("platypus")]
-    extern "ExtismHost" {
-        fn host_fs_read(path: String) -> Json<Envelope>;
-        fn host_fs_listdir_page(req: String) -> Json<Envelope>;
-        fn host_fs_stat(path: String) -> Json<Envelope>;
-        fn host_fs_readlink(path: String) -> Json<Envelope>;
-        fn host_kv_get(key: String) -> Json<Envelope>;
-        fn host_kv_put(key: String, val: String) -> Json<Envelope>;
-    }
-
-    // host_log is the agent's plugin log (shown per plugin in the UI).
-    // It takes (level: i32, msg offset: i64), which #[host_fn] cannot
-    // express (it passes every argument as a memory offset), so it is
-    // declared as a raw import.
+    // Plain imports, not #[host_fn]: that one never frees what the host
+    // returns, and extism goes through all blocks on each call, so many
+    // calls would take quadratic time.
     #[link(wasm_import_module = "platypus")]
     extern "C" {
+        fn host_fs_read(path: u64) -> u64;
+        fn host_fs_listdir_page(req: u64) -> u64;
+        fn host_fs_stat(path: u64) -> u64;
+        fn host_fs_readlink(path: u64) -> u64;
+        fn host_kv_get(key: u64) -> u64;
+        fn host_kv_put(key: u64, val: u64) -> u64;
+        // host_log is the agent's plugin log (shown per plugin in the UI).
         fn host_log(level: i32, msg: u64) -> i32;
     }
 
@@ -311,8 +307,18 @@ mod wasm {
         logged: HashSet<String>,
     }
 
-    fn call(r: Result<Json<Envelope>, Error>) -> Result<serde_json::Value, String> {
-        let env = r.map_err(|e| e.to_string())?.0;
+    fn arg(s: &str) -> Result<ManagedMemory, String> {
+        Memory::new(&s).map(ManagedMemory::new).map_err(|e| e.to_string())
+    }
+
+    fn call(f: unsafe extern "C" fn(u64) -> u64, s: &str) -> Result<serde_json::Value, String> {
+        let s = arg(s)?;
+        reply(unsafe { f(s.offset()) })
+    }
+
+    fn reply(at: u64) -> Result<serde_json::Value, String> {
+        let mem = ManagedMemory::new(Memory::from(at));
+        let env: Envelope = serde_json::from_slice(&mem.0.to_vec()).map_err(|e| e.to_string())?;
         if env.ok {
             Ok(env.data)
         } else {
@@ -322,12 +328,12 @@ mod wasm {
 
     impl Host for WasmHost {
         fn read(&mut self, path: &str) -> Result<String, String> {
-            let v = call(unsafe { host_fs_read(path.to_string()) })?;
+            let v = call(host_fs_read, path)?;
             v.as_str().map(|s| s.to_string()).ok_or_else(|| "fs_read: not a string".to_string())
         }
 
         fn stat(&mut self, path: &str) -> Result<StatInfo, String> {
-            let v = call(unsafe { host_fs_stat(path.to_string()) })?;
+            let v = call(host_fs_stat, path)?;
             Ok(StatInfo {
                 is_dir: v.get("is_dir").and_then(|x| x.as_bool()).unwrap_or(false),
                 size: v.get("size").and_then(|x| x.as_i64()).unwrap_or(0),
@@ -336,7 +342,7 @@ mod wasm {
         }
 
         fn readlink(&mut self, path: &str) -> Result<String, String> {
-            let v = call(unsafe { host_fs_readlink(path.to_string()) })?;
+            let v = call(host_fs_readlink, path)?;
             v.get("target")
                 .and_then(|t| t.as_str())
                 .map(|s| s.to_string())
@@ -351,17 +357,18 @@ mod wasm {
         ) -> Result<ListdirPage<DirEntryJSON>, String> {
             let req = serde_json::to_string(&ListdirPageRequest { path, cursor, limit, order: ORDER_FS, close: limit == 0 })
                 .map_err(|e| e.to_string())?;
-            let v = call(unsafe { host_fs_listdir_page(req) })?;
+            let v = call(host_fs_listdir_page, &req)?;
             serde_json::from_value(v).map_err(|e| format!("decode: {e}"))
         }
 
         fn kv_get(&mut self, key: &str) -> Result<Option<String>, String> {
-            let v = call(unsafe { host_kv_get(key.to_string()) })?;
+            let v = call(host_kv_get, key)?;
             Ok(v.as_str().map(|s| s.to_string()))
         }
 
         fn kv_put(&mut self, key: &str, val: &str) -> Result<(), String> {
-            call(unsafe { host_kv_put(key.to_string(), val.to_string()) }).map(|_| ())
+            let (key, val) = (arg(key)?, arg(val)?);
+            reply(unsafe { host_kv_put(key.offset(), val.offset()) }).map(|_| ())
         }
 
         fn log_warn(&mut self, msg: &str) {
