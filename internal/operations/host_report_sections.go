@@ -3,6 +3,7 @@ package operations
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -27,6 +28,9 @@ const (
 	// cut at MaxInventoryTextBytes.
 	maxReportEvidenceBytes = 4096
 )
+
+// errReportDataGone: data was deleted while the report was made.
+var errReportDataGone = errors.New("the data is gone")
 
 // ReportList is a list in a report, the first rows by Order.
 type ReportList[T any] struct {
@@ -279,71 +283,88 @@ type ReportSSHAccount struct {
 }
 
 func (b *reportBuild) ssh(sec *ReportSection) error {
-	h := b.call.Host
-	audit, _, err := b.s.loadSSHAudit(b.ctx, h.ID)
-	if err != nil || audit == nil {
+	audit, _, err := b.s.loadSSHAudit(b.ctx, b.call.Host.ID)
+	if err != nil {
 		return err
+	}
+	if audit == nil {
+		return errReportDataGone
 	}
 	if audit.Incomplete {
 		sec.incomplete(audit.IncompleteReasons...)
 	}
 	conf := &audit.Config
 	maskSSHConfig(b.red, conf)
-	root := map[string]string{}
-	for _, set := range conf.EffectiveRoot.Settings {
-		root[set.Keyword] = set.Value
-	}
-	cut := &InventoryCut{}
-	settings := make([]ReportSSHSetting, len(conf.Effective.Settings))
-	for i, set := range conf.Effective.Settings {
-		settings[i] = ReportSSHSetting{Keyword: set.Keyword, Value: set.Value}
-		if v, ok := root[set.Keyword]; ok && v != set.Value {
-			settings[i].Root = v
-		}
-		cut.text(MaxInventoryTextBytes, &settings[i].Value, &settings[i].Root)
-	}
-	var accounts []ReportSSHAccount
-	for _, a := range audit.Accounts {
-		if a.LoginShell || a.AuthorizedKeys > 0 || len(a.PrivateKeys) > 0 {
-			accounts = append(accounts, ReportSSHAccount{
-				User: a.User, UID: a.UID, Shell: a.Shell, LoginShell: a.LoginShell,
-				AuthorizedKeys: a.AuthorizedKeys, PrivateKeys: len(a.PrivateKeys),
-			})
-		}
-	}
-	keys, err := reportPages(maxReportRows, func(p storage.PageOpts) ([]SSHKeyView, string, error) {
-		page, next, red, err := b.s.sshKeyPage(b.ctx, b.call, storage.SSHKeyFilter{ProjectID: h.ProjectID, HostID: h.ID},
-			ListPage{Limit: strconv.Itoa(p.Limit), Cursor: p.Cursor})
-		b.masked += red.MaskedValues
-		return page, next, err
-	})
+	settings := reportSSHSettings(conf)
+	keys, err := b.sshKeys()
 	if err != nil {
 		return err
 	}
-	for i := range keys {
-		cut.text(MaxInventoryTextBytes, &keys[i].Comment)
-		for j := range keys[i].Options {
-			cut.text(MaxInventoryTextBytes, keys[i].Options[j].Value)
-		}
-	}
+	fromSSHD := conf.Effective.Source == sshaudit.SourceSSHD
 	b.out.SSH = &ReportSSH{
 		Installed: conf.SSHD.Installed,
+		Derived:   len(settings) > 0 && !fromSSHD,
 		Settings:  reportList(settings, maxReportRows, 0, "as sshd lists them"),
-		Accounts:  reportList(accounts, maxReportRows, 0, "by name"),
+		Accounts:  reportList(reportSSHAccounts(audit.Accounts), maxReportRows, 0, "by name"),
 		Keys:      reportList(keys, maxReportRows, audit.AuthorizedKeys+len(conf.HostKeys), "the host's own first, then by user"),
 	}
 	if conf.SSHD.Version != nil {
 		b.out.SSH.Version = *conf.SSHD.Version
 	}
-	fromSSHD := conf.Effective.Source == sshaudit.SourceSSHD
 	switch note := sshCompareNote(conf, len(settings) > 0, fromSSHD); {
 	case conf.SSHD.Installed != nil && !*conf.SSHD.Installed:
 		sec.Notes = append(sec.Notes, "sshd is not installed.")
 	case note != "":
 		sec.incomplete(strings.ToUpper(note[:1]) + note[1:] + ".")
 	}
-	b.out.SSH.Derived = len(settings) > 0 && !fromSSHD
 	return nil
+}
+
+func reportSSHSettings(conf *sshaudit.Config) []ReportSSHSetting {
+	root := map[string]string{}
+	for _, set := range conf.EffectiveRoot.Settings {
+		root[set.Keyword] = set.Value
+	}
+	cut := &InventoryCut{}
+	out := make([]ReportSSHSetting, len(conf.Effective.Settings))
+	for i, set := range conf.Effective.Settings {
+		out[i] = ReportSSHSetting{Keyword: set.Keyword, Value: set.Value}
+		if v, ok := root[set.Keyword]; ok && v != set.Value {
+			out[i].Root = v
+		}
+		cut.text(MaxInventoryTextBytes, &out[i].Value, &out[i].Root)
+	}
+	return out
+}
+
+func reportSSHAccounts(accounts []*sshaudit.Account) []ReportSSHAccount {
+	var out []ReportSSHAccount
+	for _, a := range accounts {
+		if a.LoginShell || a.AuthorizedKeys > 0 || len(a.PrivateKeys) > 0 {
+			out = append(out, ReportSSHAccount{
+				User: a.User, UID: a.UID, Shell: a.Shell, LoginShell: a.LoginShell,
+				AuthorizedKeys: a.AuthorizedKeys, PrivateKeys: len(a.PrivateKeys),
+			})
+		}
+	}
+	return out
+}
+
+func (b *reportBuild) sshKeys() ([]SSHKeyView, error) {
+	filter := storage.SSHKeyFilter{ProjectID: b.call.Host.ProjectID, HostID: b.call.Host.ID}
+	keys, err := reportPages(maxReportRows, func(p storage.PageOpts) ([]SSHKeyView, string, error) {
+		page, next, red, err := b.s.sshKeyPage(b.ctx, b.call, filter, ListPage{Limit: strconv.Itoa(p.Limit), Cursor: p.Cursor})
+		b.masked += red.MaskedValues
+		return page, next, err
+	})
+	cut := &InventoryCut{}
+	for i := range keys {
+		cut.text(MaxInventoryTextBytes, &keys[i].Comment)
+		for j := range keys[i].Options {
+			cut.text(MaxInventoryTextBytes, keys[i].Options[j].Value)
+		}
+	}
+	return keys, err
 }
 
 // --- logins, history ---
@@ -424,8 +445,11 @@ type ReportEntry struct {
 
 func (b *reportBuild) autostart(sec *ReportSection) error {
 	audit, err := b.s.loadAutostart(b.ctx, b.call.Host.ID)
-	if err != nil || audit == nil {
+	if err != nil {
 		return err
+	}
+	if audit == nil {
+		return errReportDataGone
 	}
 	if audit.Incomplete {
 		sec.incomplete(audit.IncompleteReasons...)
@@ -588,8 +612,11 @@ type ReportItems struct {
 func reportHostList(kind string) func(*reportBuild, *ReportSection) error {
 	return func(b *reportBuild, sec *ReportSection) error {
 		stored, _, err := b.s.hostList(b.ctx, kind, b.call.Host.ID)
-		if err != nil || stored == nil {
+		if err != nil {
 			return err
+		}
+		if stored == nil {
+			return errReportDataGone
 		}
 		if stored.Total > len(stored.Items) {
 			sec.incomplete(strings.ToUpper(kind[:1]) + kind[1:] + ": " + hostListCutNote(stored, kind) + ".")

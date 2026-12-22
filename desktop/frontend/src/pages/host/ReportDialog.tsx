@@ -155,11 +155,11 @@ function SectionRow({
 }) {
     return (
         <li className="flex items-center justify-between gap-2 px-3 py-1.5">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1 gap-3 sm:flex sm:items-center sm:justify-between">
                 <CheckboxLabel checked={on} onChange={onChange} disabled={s.state === "not_permitted"}>
                     <span className={s.state === "not_permitted" ? "text-text-muted" : "text-text-primary"}>{s.title}</span>
                 </CheckboxLabel>
-                <p className="pl-6 text-xs wrap-anywhere text-text-secondary" title={s.notes?.join("\n")}>
+                <p className="pl-6 text-xs wrap-anywhere text-text-secondary sm:pl-0 sm:text-right" title={s.notes?.join("\n")}>
                     <SectionState section={s} />
                 </p>
             </div>

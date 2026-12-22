@@ -91,7 +91,7 @@
 
 <h2>Contents</h2>
 <div class="scroll"><table><thead><tr><th>Section</th><th>Data from</th><th class="n">Shown</th><th>State</th></tr></thead><tbody>
-{{range .Sections}}<tr><td>{{if included .}}<a href="#{{.Section}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td><td>{{template "time" .CollectedAtUnix}}</td><td class="n">{{$.Shown .Section}}</td><td>{{state .}}{{if not (included .)}}{{range .Notes}} {{.}}{{end}}{{end}}</td></tr>
+{{range .Sections}}<tr><td>{{if included .}}<a href="#{{.Section}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td><td>{{template "time" .CollectedAtUnix}}</td><td class="n">{{if included .}}{{$.Shown .Section}}{{end}}</td><td>{{state .}}{{if not (included .)}}{{range .Notes}} {{.}}{{end}}{{end}}</td></tr>
 {{end}}</tbody></table></div>
 
 {{range .Sections}}{{if included .}}

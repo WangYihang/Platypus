@@ -50,7 +50,7 @@ func WriteHTML(w io.Writer, r *operations.HostReport) error {
 	sum := sha256.Sum256([]byte(style))
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, document{
-		HostReport: r, Style: template.CSS(style), StyleHash: "sha256-" + base64.StdEncoding.EncodeToString(sum[:]),
+		HostReport: r, Style: template.CSS(style), StyleHash: "sha256-" + base64.StdEncoding.EncodeToString(sum[:]), //nolint:gosec // G203: our own style sheet
 	}); err != nil {
 		return fmt.Errorf("render host report: %w", err)
 	}
@@ -78,39 +78,33 @@ func showInvisible(s string) string {
 	return out.String()
 }
 
-// Shown is how many rows a section has, of how many when it is cut.
+// Shown is how many rows a section in the report has, of how many when it
+// is cut. Logins have no one list.
 func (d document) Shown(section string) string {
-	of := func(items, total int) string {
-		if total > items {
-			return number(items) + " of " + number(total)
-		}
-		return number(items)
+	count, ok := map[string]func() string{
+		"findings":    func() string { return shown(d.Findings.ReportList) },
+		"alerts":      func() string { return shown(*d.Alerts) },
+		"config":      func() string { return shown(*d.Config) },
+		"ssh":         func() string { return shown(d.SSH.Keys) + " keys" },
+		"autostart":   func() string { return shown(*d.Autostart) },
+		"environment": func() string { return shown(*d.Environment) },
+		"history":     func() string { return shown(d.History.Users) + " users" },
+		"processes":   func() string { return shown(*d.Processes) },
+		"listeners":   func() string { return shown(d.Listeners.ReportList) },
+		"services":    func() string { return shown(d.Services.ReportList) },
+		"packages":    func() string { return shown(d.Packages.ReportList) },
+	}[section]
+	if !ok {
+		return ""
 	}
-	switch {
-	case section == "findings" && d.Findings != nil:
-		return of(len(d.Findings.Items), d.Findings.Total)
-	case section == "alerts" && d.Alerts != nil:
-		return of(len(d.Alerts.Items), d.Alerts.Total)
-	case section == "config" && d.Config != nil:
-		return of(len(d.Config.Items), d.Config.Total)
-	case section == "ssh" && d.SSH != nil:
-		return of(len(d.SSH.Keys.Items), d.SSH.Keys.Total) + " keys"
-	case section == "autostart" && d.Autostart != nil:
-		return of(len(d.Autostart.Items), d.Autostart.Total)
-	case section == "environment" && d.Environment != nil:
-		return of(len(d.Environment.Items), d.Environment.Total)
-	case section == "history" && d.History != nil:
-		return of(len(d.History.Users.Items), d.History.Users.Total) + " users"
-	case section == "processes" && d.Processes != nil:
-		return of(len(d.Processes.Items), d.Processes.Total)
-	case section == "listeners" && d.Listeners != nil:
-		return of(len(d.Listeners.Items), d.Listeners.Total)
-	case section == "services" && d.Services != nil:
-		return of(len(d.Services.Items), d.Services.Total)
-	case section == "packages" && d.Packages != nil:
-		return of(len(d.Packages.Items), d.Packages.Total)
+	return count()
+}
+
+func shown[T any](l operations.ReportList[T]) string {
+	if l.Cut() {
+		return number(len(l.Items)) + " of " + number(l.Total)
 	}
-	return ""
+	return number(len(l.Items))
 }
 
 func state(sec operations.ReportSection) string {

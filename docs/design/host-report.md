@@ -28,7 +28,7 @@ works while the host is offline, and it says how old each part is.
 | Packages, services and listening ports are stored after **Read now** on the comparison page | `host_package_lists` and the like (#473) | They can be in the report of an offline host, with their age. The report asks no agent |
 | Processes are in the environment snapshot | `host_env_snapshots` | They need no agent either |
 | A person without `inventory:secrets` gets masked values through one switch on the caller | `Caller.MaskInventoryValues` | A report without commands is made as for such a person |
-| Host comparison limits how many run at a time | `startComparison` | The same code, with places of its own |
+| Host comparison limits how many run at a time | `places` | The same code, with places of its own |
 
 ## Sections
 

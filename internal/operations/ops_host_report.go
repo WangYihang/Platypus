@@ -273,28 +273,32 @@ func (s *Service) reportContents(ctx context.Context, c *Call, now time.Time, on
 		switch {
 		case errors.As(err, &denied):
 			sec.State, sec.Needs = ReportNotPermitted, kind.needs
-			continue
 		case err != nil:
 			return nil, fromAuthz(err)
 		case len(only) > 0 && !slices.Contains(only, kind.name):
 			sec.State = ReportLeftOut
-			continue
-		}
-		if err := s.reportSource(ctx, c, kind, sec, times, now); err != nil {
-			return nil, err
-		}
-		for _, st := range status.Kinds {
-			if st.Kind == kind.kind {
-				sec.describeCollection(&st)
+		default:
+			if err := s.reportSource(ctx, c, kind, sec, times, now); err != nil {
+				return nil, err
 			}
+			sec.describe(kind, status, now)
 		}
-		sec.State = ReportIncluded
-		if sec.CollectedAtUnix == 0 {
-			sec.State = ReportNotCollected
-		}
-		sec.Old = sec.CollectedAtUnix != 0 && now.Unix()-sec.CollectedAtUnix > int64(reportOldAfter.Seconds())
 	}
 	return out, nil
+}
+
+// describe sets the state of a section that will be in the report.
+func (sec *ReportSection) describe(kind reportSection, status *InventoryStatusResult, now time.Time) {
+	for _, st := range status.Kinds {
+		if st.Kind == kind.kind {
+			sec.describeCollection(&st)
+		}
+	}
+	sec.State = ReportIncluded
+	if sec.CollectedAtUnix == 0 {
+		sec.State = ReportNotCollected
+	}
+	sec.Old = sec.CollectedAtUnix != 0 && now.Unix()-sec.CollectedAtUnix > int64(reportOldAfter.Seconds())
 }
 
 // reportSource sets when the section's data was collected, 0 without
