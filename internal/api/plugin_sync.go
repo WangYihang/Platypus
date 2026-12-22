@@ -141,7 +141,7 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 		latestByID[p.ID] = p
 	}
 	if notSigned > 0 {
-		log.Warn("system plugins: the signatures of %d of %d do not cover plugin.yaml; the next release refuses them", notSigned, len(catalog))
+		log.Warn("system plugins: the signatures of %d of %d do not cover plugin.yaml; a later version refuses them", notSigned, len(catalog))
 	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
 }

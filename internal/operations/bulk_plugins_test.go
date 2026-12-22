@@ -61,6 +61,8 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 	f, fl, p, store := pluginTaskFixture(t, agents[:6]...)
 	mkTestHost(t, f, "A", "off", "ag-off")
 	ctx, admin := context.Background(), f.callers["admin"]
+	var verified atomic.Int32
+	countVerified(t, &verified)
 	rows := recordActivities(t, f.db)
 	for _, id := range agents {
 		if id != "ag-legacy" {
@@ -175,6 +177,10 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 	}
 	if keys := buildKeys(t, store); len(keys) != 1 {
 		t.Errorf("stored builds = %v, want one for four tasks", keys)
+	}
+	// Once for each of the four tasks, also when the build was loaded.
+	if n := verified.Load(); n != 4 {
+		t.Errorf("build verified %d times, want 4", n)
 	}
 	if r := rows("plugin.upgrade.bulk", 4); len(r) != 4 || !strings.Contains(r[0].Meta, `"retry_of":"`+task.ID) {
 		t.Errorf("start rows = %+v", r)

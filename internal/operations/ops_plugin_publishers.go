@@ -140,16 +140,20 @@ var verifyPackage = plugin.VerifyPackage
 // or that is not the version it is offered as. The agent checks again;
 // one built before #568 does not check the manifest.
 func verifyBuild(b *PluginBuild, pk minisign.PublicKey) error {
+	if b.verified {
+		return nil
+	}
 	m, err := verifyPackage(pk, b.Manifest, b.Wasm, b.Signature)
 	switch {
 	case errors.Is(err, plugin.ErrManifestNotSigned):
-		log.Warn("plugin install: the signature of %s@%s does not cover plugin.yaml; the next release refuses it", b.PluginID, b.Version)
+		log.Warn("plugin install: the signature of %s@%s does not cover plugin.yaml; a later version refuses it", b.PluginID, b.Version)
 	case err != nil:
 		return Errorf(apierror.CodeInvalidArgument, "%s@%s: %v", b.PluginID, b.Version, err)
 	}
 	if m.ID != b.PluginID || m.Version != b.Version {
 		return Errorf(apierror.CodeInvalidArgument, "plugin.yaml is %s@%s, not %s@%s", m.ID, m.Version, b.PluginID, b.Version)
 	}
+	b.verified = true
 	return nil
 }
 
