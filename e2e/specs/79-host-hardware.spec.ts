@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin } from "../fixtures/auth";
+import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { fakeFleet } from "../fixtures/fleet";
 
 // The Hardware view (#449).
@@ -46,4 +46,16 @@ test("Hardware says what the host is made of and how its kernel does", async ({ 
     await view.getByRole("button", { name: "Collect now" }).click();
     await expect(page.getByText(/Collected 16 parts, 4 findings/)).toBeVisible();
     expect(fleet.calls).toContain("POST /hosts/host-web/hardware/refresh");
+});
+
+test("a viewer sees that there is a serial number, not which", async ({ page }) => {
+    await fakeFleet(page, { role: "viewer" });
+    await loginAsMember(page, "viewer");
+    await page.goto(URL);
+    const view = page.getByTestId("host-view-body-hardware");
+    await expect(view.getByText(/^Serial numbers, module parameters/)).toBeVisible();
+    await expect(view.getByRole("region", { name: "Machine" })).toContainText("Serial numberHidden");
+    await view.getByTestId("hardware-dimms-table").locator("tbody tr").first().click();
+    await expect(view).not.toContainText("80CE012316045B2F1A");
+    await expect(view.getByRole("button", { name: "Collect now" })).toBeDisabled();
 });
