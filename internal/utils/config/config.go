@@ -69,7 +69,7 @@ type Options struct {
 
 	DatabaseURLFile string `name:"database-url-file" env:"PLATYPUS_DATABASE_URL_FILE" placeholder:"PATH" help:"Read --database-url from this file (trailing newline trimmed), for a Docker/Kubernetes secret that holds the Postgres password inside the URL. Mutually exclusive with --database-url."`
 
-	DatabaseMaxConnections int `name:"database-max-connections" env:"PLATYPUS_DATABASE_MAX_CONNECTIONS" default:"30" placeholder:"N" help:"Most connections this server opens to PostgreSQL; further queries wait for a free one. All replicas together must stay below max_connections of the database (100 by default), also while a rolling update runs one more. Not used with SQLite."`
+	DatabaseMaxConnections int `name:"database-max-connections" env:"PLATYPUS_DATABASE_MAX_CONNECTIONS" default:"30" placeholder:"N" help:"Most connections this server opens to the database; further queries wait for a free one. With PostgreSQL, all replicas together must stay below its max_connections (100 by default), also while a rolling update runs one more."`
 
 	// --- Network ------------------------------------------------------
 
