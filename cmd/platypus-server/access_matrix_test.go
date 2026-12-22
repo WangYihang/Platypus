@@ -343,14 +343,15 @@ func withoutIDs(body string, ids map[string]string) string {
 	return body
 }
 
-// state is what a server admin sees of p's objects, by route.
+// state is what a server admin sees of p's objects, by route, but for what
+// lists this reading itself.
 func (s *accessServer) state(t *testing.T, p *accessProject) map[string]string {
 	t.Helper()
 	token := s.sessionOf(t, s.root.ID)
 	out := map[string]string{}
 	for name := range parseRules(t, routeRules) {
 		route, ok := strings.CutPrefix(name, "GET /api/v1/projects/:pid/")
-		if !ok || strings.HasPrefix(route, "activities") || strings.Contains(route, "crl") {
+		if !ok || strings.HasPrefix(route, "activities") || strings.HasSuffix(route, "/timeline") || strings.Contains(route, "crl") {
 			continue
 		}
 		code, body := s.call(t, name, p.id, p.objects, token)

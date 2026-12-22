@@ -114,6 +114,16 @@ func (s *Service) listInventoryChanges(ctx context.Context, c *Call, req *Projec
 	return s.inventoryChanges(ctx, c, storage.InventoryChangeFilter{ProjectID: c.Resource.ProjectID}, &req.InventoryChangeFilter, req.ListPage)
 }
 
+var severityNames = []string{storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo}
+
+// allIn is an error if got has a value that is not allowed.
+func allIn(name string, got, allowed []string) error {
+	if slices.ContainsFunc(got, func(v string) bool { return !slices.Contains(allowed, v) }) {
+		return Errorf(apierror.CodeInvalidArgument, "unknown %s; use %s", name, strings.Join(allowed, ", "))
+	}
+	return nil
+}
+
 // apply checks r and adds it to f.
 func (r *InventoryChangeFilter) apply(f *storage.InventoryChangeFilter) error {
 	for _, list := range []struct {
@@ -122,10 +132,10 @@ func (r *InventoryChangeFilter) apply(f *storage.InventoryChangeFilter) error {
 	}{
 		{"kind", r.Kinds, changes.Kinds()},
 		{"change", r.Changes, storage.ChangeTypes},
-		{"severity", r.Severities, []string{storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo}},
+		{"severity", r.Severities, severityNames},
 	} {
-		if slices.ContainsFunc(list.got, func(v string) bool { return !slices.Contains(list.allowed, v) }) {
-			return Errorf(apierror.CodeInvalidArgument, "unknown %s; use %s", list.name, strings.Join(list.allowed, ", "))
+		if err := allIn(list.name, list.got, list.allowed); err != nil {
+			return err
 		}
 	}
 	if r.SinceUnix < 0 || r.UntilUnix < 0 {
@@ -171,19 +181,24 @@ func (s *Service) inventoryChanges(
 		if err != nil {
 			return nil, err
 		}
-		maskChange(red, row.Details)
-		if c.Caller.Origin.bounded() {
-			cut.text(MaxInventoryTextBytes, &row.Title, &row.Place, &row.User)
-			for j := range row.Details {
-				cut.text(MaxInventoryTextBytes, &row.Details[j].Before, &row.Details[j].After)
-			}
-		}
-		out.Changes[i] = changeView(row)
+		out.Changes[i] = changeFor(c, red, row, cut)
 	}
 	out.Cut = cut.orNil()
 	out.ValueRedaction = valueRedaction(c, reds.level, reds.masked())
 	setViewMeta(c, out.Redaction, out.MaskedValues, len(rows), cut.Values)
 	return out, nil
+}
+
+// changeFor is row as the call may see it. What is cut is counted in cut.
+func changeFor(c *Call, red *inventory.Redactor, row *storage.InventoryChange, cut *InventoryCut) InventoryChangeView {
+	maskChange(red, row.Details)
+	if c.Caller.Origin.bounded() {
+		cut.text(MaxInventoryTextBytes, &row.Title, &row.Place, &row.User)
+		for j := range row.Details {
+			cut.text(MaxInventoryTextBytes, &row.Details[j].Before, &row.Details[j].After)
+		}
+	}
+	return changeView(row)
 }
 
 func maskChange(red *inventory.Redactor, fields []storage.ChangeDetail) {

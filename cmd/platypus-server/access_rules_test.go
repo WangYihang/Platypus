@@ -229,6 +229,7 @@ hosts:read
 	GET /api/v1/projects/:pid/topology
 	GET /api/v1/projects/:pid/topology/links/:a/:b/stats
 	GET /api/v1/projects/:pid/hosts/:hid/metrics
+	GET /api/v1/projects/:pid/hosts/:hid/timeline
 hosts:scan
 	POST /api/v1/projects/:pid/hosts/:hid/config-audit
 	POST /api/v1/projects/:pid/hosts/:hid/security-scan
@@ -360,6 +361,7 @@ hosts:read
 	host_metrics
 	list_alert_rules
 	list_alerts
+	list_host_timeline
 	list_hosts
 	list_inspection_results
 	list_inspection_runs

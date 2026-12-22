@@ -101,6 +101,8 @@ type AuthEvent struct {
 	Session *AuthSession `json:"-"`
 }
 
+func (e *AuthEvent) key() []string { return []string{intKey(e.TsUs), e.ID} }
+
 // AuthSession is how a login ended: with a logout, with the machine
 // (boot, shutdown) or, for the logs of sshd, session_closed.
 type AuthSession struct {
@@ -368,6 +370,9 @@ type AuthEventFilter struct {
 	// source's, one row per record.
 	Source      string
 	Fingerprint string
+	// Query is a case-insensitive substring of the user, as User matches it,
+	// or of where the login came from.
+	Query string
 	// SinceUs and UntilUs are inclusive; 0 is no limit.
 	SinceUs, UntilUs int64
 }
@@ -410,7 +415,11 @@ func (f AuthEventFilter) where() (string, []any) {
 	if f.UntilUs != 0 {
 		add("e.ts_us <= ?", f.UntilUs)
 	}
-	return where, args
+	user := "e.username"
+	if !f.PrivateNames {
+		user = "CASE WHEN e.name_private = 0 THEN e.username ELSE '' END"
+	}
+	return anyLike(where, args, f.Query, []string{user, "e.remote_ip", "e.remote_host"})
 }
 
 // scope is the part of where that says on which hosts.
@@ -458,6 +467,18 @@ func scanAuthEvent(row rowScanner) (*AuthEvent, error) {
 // cursor of the next page. What another source has of an event is merged
 // into it, unless f names a source.
 func (r *AuthEventRepo) List(ctx context.Context, f AuthEventFilter, cursor string, size int) ([]*AuthEvent, string, error) {
+	events, next, err := r.records(ctx, f, cursor, size)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := r.completeAll(ctx, events, f.Source == ""); err != nil {
+		return nil, "", err
+	}
+	return events, next, nil
+}
+
+// records is List without what other rows know of the events.
+func (r *AuthEventRepo) records(ctx context.Context, f AuthEventFilter, cursor string, size int) ([]*AuthEvent, string, error) {
 	if f.ProjectID == "" && f.HostID == "" {
 		return nil, "", errors.New("host_auth_events: a project or host is required")
 	}
@@ -475,18 +496,20 @@ func (r *AuthEventRepo) List(ctx context.Context, f AuthEventFilter, cursor stri
 		args = append(args, at, key[1])
 	}
 	events, next, err := queryPage(ctx, r.db, authEventSelect+where+` ORDER BY e.ts_us DESC, e.id DESC`, args, size,
-		scanAuthEvent, func(e *AuthEvent) []string { return []string{intKey(e.TsUs), e.ID} })
+		scanAuthEvent, (*AuthEvent).key)
 	if err != nil {
 		return nil, "", fmt.Errorf("host_auth_events: list: %w", err)
 	}
-	for rest := events; len(rest) > 0; {
-		chunk := rest[:min(MaxPageLimit, len(rest))]
-		rest = rest[len(chunk):]
-		if err := r.complete(ctx, chunk, f.Source == ""); err != nil {
-			return nil, "", fmt.Errorf("host_auth_events: complete: %w", err)
+	return events, next, nil
+}
+
+func (r *AuthEventRepo) completeAll(ctx context.Context, events []*AuthEvent, merge bool) error {
+	for chunk := range slices.Chunk(events, MaxPageLimit) {
+		if err := r.complete(ctx, chunk, merge); err != nil {
+			return fmt.Errorf("host_auth_events: complete: %w", err)
 		}
 	}
-	return events, next, nil
+	return nil
 }
 
 // complete adds to events what their duplicates know, and how logins

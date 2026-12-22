@@ -1,6 +1,8 @@
 # Host timeline (#468)
 
-**Status: proposed**, see the [decisions](#decisions-for-the-owner). One list
+**Status: accepted for now**: the coordinator took the
+[decisions](#decisions-for-the-owner) as recommended, the owner can change
+them. Step 1 is built, see [Host timeline](../host-timeline.md). One list
 per host of what happened on it and to it, by time: logins, commands, changes,
 connections, alerts, and what people did through Platypus.
 
@@ -11,25 +13,43 @@ that starts with the host and the time. The server merges the pages by time.
 Nothing is copied.
 
 Measured with 1 million rows per source over 180 days, 900,000 of them of one
-host; one page is 50 rows, median of 15, the sources asked one after the other:
+host; one page is 50 rows, median of 15, the sources asked one after the other, with
+the code of step 1:
 
 | Page of the large host | SQLite | PostgreSQL 16 |
 |---|---|---|
-| First | 3.0 ms | 4.3 ms |
-| Middle (after 90 days) | 2.6 ms | 3.1 ms |
-| Deep (after 178 days) | 2.5 ms | 4.4 ms |
-| First, deep; nothing in memory | 63 ms, 75 ms | not measured |
+| First | 4.9 ms | 6.1 ms |
+| Middle (after 90 days) | 4.9 ms | 5.5 ms |
+| Deep (after 178 days) | 8.3 ms | 5.0 ms |
+| First, with failed logins | 5.8 ms | 5.9 ms |
+| First, deep; nothing in memory, the queries alone | 63 ms, 75 ms | not measured |
 | One copied table, for comparison | 0.2 ms | 0.5 ms |
 
-A copy would save 3 ms. It would cost 1.1 GB for 6 million rows, a second write
+A copy would save about 5 ms. It would cost 1.1 GB for 6 million rows, a second write
 in every source, and a second place for retention, masking and merged
-duplicates. The fast pages need four indexes, each built in 0.3 to 1.5 s there:
+duplicates.
+
+The fast pages need four indexes:
 
 | Index | Without it |
 |---|---|
 | `sessions (host_id, connected_at, id)` and `(host_id, disconnected_at, id)` | only the host is indexed |
 | `alerts (host_id, opened_at, id)` | alerts are indexed by when they were last seen |
-| `activities (target_type, target_id, at, id) WHERE coalesce_key IS NULL` | 0.8 s (SQLite) and 0.4 s (PostgreSQL), when 900,000 rows of a host are views of its pages |
+| `activities (target_type, target_id, at, id) WHERE coalesce_key IS NULL` | a page takes 0.8 s (SQLite) or 0.4 s (PostgreSQL), when 900,000 rows of a host are views of its pages |
+
+What they cost for 1 million rows, SQLite / PostgreSQL. A write is one of 100 in
+a transaction, median of three runs of 20,000, without and with the index:
+
+| Index | Built at the upgrade | Disk | One write |
+|---|---|---|---|
+| `sessions`, both | 3.1 s / 1.6 s | 149 MB / 154 MB | 0.08 to 0.13 ms / 0.10 to 0.11 ms |
+| `alerts` | 1.4 s / 0.8 s | 51 MB / 77 MB | 0.06 to 0.08 ms / 0.10 to 0.11 ms |
+| `activities`, when none is a view | 1.7 s / 1.1 s | 51 MB / 42 MB | 0.12 to 0.15 ms / 0.13 ms, no difference |
+| `activities`, when 9 of 10 are views | 0.3 s / 0.2 s | 5 MB / 5 MB | a view: no difference |
+
+The table of 1 million activities itself has 133 MB / 174 MB. The index
+`sessions (host_id)` is the start of the new ones and no longer needed; a later
+migration can drop it.
 
 ## Sources
 
@@ -54,10 +74,10 @@ duplicates. The fast pages need four indexes, each built in 0.3 to 1.5 s there:
   range is placed at its end, when it was seen.
 - The cursor is the position of the last row shown, not one position per source.
   Every source goes on from it, so a source added later breaks no cursor.
-- **No time:** a command without one is placed when it was first seen and says
-  "between … and …". Those of the first collection are left out, as in Changes:
-  they would be thousands of rows at one moment. The list says so and links to
-  Command history.
+- **No time:** a command counts by when the shell says it ran, else by when it
+  was first seen, and is marked so. The first ones without a time that are kept
+  are left out, as the first collection is in Changes: they would be thousands
+  of rows at one moment. The list says so and links to Command history.
 - **Wrong clock:** rows more than 5 minutes in the future are not in the list. A
   line above it says how many there are and shows them. Every row says whose
   clock it is.
@@ -86,8 +106,8 @@ each source.
   the account of a login or command, the owner of a changed item, or the
   Platypus user.
 - **Search is not indexed.** Without a hit it read the 900,000 rows of each
-  source in 4.0 s (SQLite) and 3.3 s (PostgreSQL), 30 days of them in 0.7 s and
-  0.6 s. So a search looks at 30 days unless a range is given, and offers the 30
+  source in 7.6 s (SQLite) and 5.9 s (PostgreSQL), 30 days of them in 1.3 s and
+  1.0 s. So a search looks at 30 days unless a range is given, and offers the 30
   before.
 
 ## UI: one new page, two fewer
@@ -102,17 +122,20 @@ each source.
 
 - Days as headings; time, icon of the source, title, user, severity. A row opens
   its details, with a link to its place in the source's page.
+- What one can do in Sessions stays as near as it is: play a recording, end a
+  live session, the count of live ones in the menu.
 - Rows of the same kind in a row are folded in the page: "38 failed logins from
   198.51.100.7, 09:00 to 09:12", "Reconnected 4 times".
-- Failed logins are off until switched on: a host on the internet has thousands
+- Failed logins are a source of their own (`failed_logins`), off until switched on: a host on the internet has thousands
   a day. The alert about many of them is shown.
-- Alerts, logins and changes get **Around this time**: the timeline an hour
-  before and after.
+- Alerts, logins and changes get **What happened around this time**: the
+  timeline an hour before and after ([diagnosis](diagnosis.md)).
 
 ## Steps
 
-1. Indexes, merge, API, MCP: about 900 lines with tests.
-2. Page, the two merged views, links, documentation: about 800 lines.
+1. Indexes, merge, API, MCP. Built.
+2. Page, links, documentation; the two merged views as a change of their own, so
+   that it can be taken back.
 
 #466 needs nothing here when it writes to `host_inventory_changes`.
 

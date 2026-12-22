@@ -11,3 +11,9 @@ var OnPostgres = onPostgres
 
 // SkipOnPostgres skips a test of SQLite-only behaviour in a PostgreSQL run.
 var SkipOnPostgres = skipOnPostgres
+
+// EncodeCursorForTest makes a cursor of a key.
+var EncodeCursorForTest = encodeCursor
+
+// TimelineAuthKinds are the kinds of login events a timeline shows.
+var TimelineAuthKinds = append(append([]string{}, authKindsLogins...), authKindsFailed...)
