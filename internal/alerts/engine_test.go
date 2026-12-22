@@ -12,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/autostart"
+	"github.com/WangYihang/Platypus/internal/containers"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
@@ -110,7 +113,7 @@ func (w *world) enable(kind string, on bool) {
 func (w *world) change(r *storage.AlertRule, fn func(r *storage.AlertRule)) {
 	w.Helper()
 	fn(r)
-	w.must(w.db.Alerts().UpdateRule(w.Context(), r, "u-scale", w.now))
+	w.must(w.db.Alerts().UpdateRule(w.Context(), r, nil, "u-scale", w.now))
 }
 
 func (w *world) ack(alerts []*storage.Alert) {
@@ -333,6 +336,146 @@ func TestNewSSHRules(t *testing.T) {
 	w.want(w.titles(), "New SSH key for root")
 	w.sshAudit(audit{keys: keys, version: 2, findings: map[string]string{"ssh_audit.a": "high", "ssh_audit.b": "critical", "ssh_audit.c": "high"}})
 	w.want(w.titles(), "New SSH key for root", "ssh_audit.c")
+}
+
+// collect stores a collection of a kind with findings, by check.
+func (w *world) collect(kind string, head kindHead, findings map[string]string) {
+	w.Helper()
+	// The heads as the collections write them.
+	var cover hostaudit.Coverage
+	for _, reason := range head.IncompleteReasons {
+		cover.Missing(reason)
+	}
+	var audit any = containers.Audit{Coverage: cover, RulesVersion: head.RulesVersion, Runtimes: head.Runtimes}
+	if kind == storage.InventoryKindAutostart {
+		audit = autostart.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
+	}
+	payload, err := json.Marshal(audit)
+	w.must(err)
+	var rows []*storage.AuditFinding
+	for check, severity := range findings {
+		rows = append(rows, &storage.AuditFinding{SecurityFinding: storage.SecurityFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"}})
+	}
+	snap := &storage.HostSnapshot{
+		HostID: w.host.ID, ProjectID: w.host.ProjectID, CollectedAtUnix: w.now.Unix(), Payload: payload, ContentHash: fmt.Sprint(head, findings),
+	}
+	if kind == storage.InventoryKindAutostart {
+		w.must(w.db.Autostart().Save(w.Context(), snap, nil, rows))
+	} else {
+		w.must(w.db.Containers().Save(w.Context(), snap, nil, nil, rows))
+	}
+	w.recorded(kind)
+	w.poll()
+}
+
+func TestKindFindings(t *testing.T) {
+	v1 := kindHead{RulesVersion: 1}
+	partial := kindHead{RulesVersion: 1, IncompleteReasons: []string{"entries left out"}}
+	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers} {
+		t.Run(kind, func(t *testing.T) {
+			w := newWorld(t, 1)
+			w.collect(kind, v1, map[string]string{"old": "critical"})
+			w.want(w.titles()) // the baseline
+			w.collect(kind, v1, map[string]string{"old": "critical", "a": "high", "low": "medium"})
+			w.want(w.titles(storage.AlertOpen), "a")
+			if a := w.alerts()[0]; a.Detail != "Found by the collection of "+kind+"." {
+				t.Fatalf("detail = %q", a.Detail)
+			}
+			w.ack(w.alerts())
+			// The same again, incomplete, and complete once more: neither
+			// gone nor new.
+			w.collect(kind, v1, map[string]string{"old": "critical", "a": "high", "low": "medium"})
+			w.collect(kind, partial, nil)
+			w.collect(kind, partial, map[string]string{"a": "low"})
+			w.collect(kind, v1, map[string]string{"old": "critical", "a": "high"})
+			w.want(w.titles(storage.AlertAcknowledged), "a")
+			w.want(w.titles(storage.AlertOpen, storage.AlertResolved))
+			w.collect(kind, v1, map[string]string{"old": "critical"})
+			w.want(w.titles(storage.AlertResolved), "a")
+			// Other rules: nothing they bring is news, what comes later is.
+			v2 := kindHead{RulesVersion: 2}
+			w.collect(kind, v2, map[string]string{"old": "critical", "b": "critical"})
+			w.want(w.titles(storage.AlertOpen))
+			w.collect(kind, v2, map[string]string{"old": "critical", "b": "critical", "c": "high"})
+			w.want(w.titles(storage.AlertOpen), "c")
+		})
+	}
+}
+
+// What an incomplete first collection left out may be older, and what an
+// agent reports only after an upgrade is no news.
+func TestKindFindingsFirstSeen(t *testing.T) {
+	w := newWorld(t, 1)
+	w.collect(storage.InventoryKindContainers, kindHead{RulesVersion: 1, IncompleteReasons: []string{"entries left out"}}, nil)
+	w.collect(storage.InventoryKindContainers, kindHead{RulesVersion: 1}, map[string]string{"a": "high"})
+	if a := w.alerts(); len(a) != 1 || !strings.Contains(a[0].Detail, "may be older") {
+		t.Fatalf("alerts = %+v", a)
+	}
+	w.collect(storage.InventoryKindAutostart, kindHead{RulesVersion: 1, OwnersMissing: true}, nil)
+	w.collect(storage.InventoryKindAutostart, kindHead{RulesVersion: 1}, map[string]string{"owner": "high"})
+	w.want(w.titles(), "a")
+}
+
+// A runtime that never answers does not keep the findings of the others,
+// one that stops answering does.
+func TestSilentRuntime(t *testing.T) {
+	w := newWorld(t, 1)
+	runtimes := func(docker, podman string, more ...string) kindHead {
+		h := kindHead{RulesVersion: 1, IncompleteReasons: more, Runtimes: []containers.Runtime{
+			{Runtime: "docker", Status: docker}, {Runtime: "podman", Status: podman}, {Runtime: "cri", Status: "stopped"},
+		}}
+		for _, r := range h.Runtimes {
+			if r.Unanswered() {
+				h.IncompleteReasons = append(h.IncompleteReasons, r.Runtime+" does not answer")
+			}
+		}
+		return h
+	}
+	a := map[string]string{"a": "high"}
+	collect := func(h kindHead, findings map[string]string, states ...string) {
+		t.Helper()
+		w.collect(storage.InventoryKindContainers, h, findings)
+		got := []string{}
+		for _, al := range w.alerts() {
+			got = append(got, al.State)
+		}
+		w.want(got, states...)
+	}
+	collect(runtimes("ok", "ok"), nil)
+	collect(runtimes("ok", "ok"), a, storage.AlertOpen)
+	if d := w.alerts()[0].Detail; strings.Contains(d, "may be older") {
+		t.Fatalf("detail = %q: cri is as silent as before", d)
+	}
+	// Docker may have it still, also the second time; then it has not.
+	collect(runtimes("denied", "ok"), nil, storage.AlertOpen)
+	collect(runtimes("denied", "ok", "left out"), nil, storage.AlertOpen)
+	collect(runtimes("denied", "ok"), map[string]string{"a": "low"}, storage.AlertOpen)
+	collect(runtimes("ok", "denied"), nil, storage.AlertOpen)
+	collect(runtimes("ok", "ok"), nil, storage.AlertResolved)
+	// Seen while Docker is silent, so it is not Docker's.
+	w.now = w.now.Add(2 * time.Hour)
+	collect(runtimes("denied", "ok"), a, storage.AlertResolved, storage.AlertOpen)
+	collect(runtimes("denied", "ok", "left out"), nil, storage.AlertResolved, storage.AlertOpen)
+	collect(runtimes("denied", "ok"), nil, storage.AlertResolved, storage.AlertResolved)
+	// Docker is back with one that may be older.
+	collect(runtimes("ok", "ok"), map[string]string{"b": "high"}, storage.AlertResolved, storage.AlertResolved, storage.AlertOpen)
+	if d := w.alerts(storage.AlertOpen)[0].Detail; !strings.Contains(d, "may be older") {
+		t.Fatalf("detail = %q", d)
+	}
+}
+
+// The kinds do not touch each other's findings.
+func TestKindsApart(t *testing.T) {
+	w := newWorld(t, 1)
+	w.collect(storage.InventoryKindAutostart, kindHead{}, nil)
+	w.collect(storage.InventoryKindContainers, kindHead{}, nil)
+	w.sshAudit(audit{})
+	w.collect(storage.InventoryKindAutostart, kindHead{}, map[string]string{"autostart.a": "high"})
+	w.collect(storage.InventoryKindContainers, kindHead{}, map[string]string{"containers.a": "high"})
+	w.sshAudit(audit{findings: map[string]string{"ssh_audit.a": "high"}})
+	w.collect(storage.InventoryKindContainers, kindHead{}, nil)
+	w.want(w.titles(storage.AlertOpen), "autostart.a", "ssh_audit.a")
+	w.want(w.titles(storage.AlertResolved), "containers.a")
 }
 
 type attempt struct {
@@ -729,7 +872,7 @@ func TestChangedRule(t *testing.T) {
 
 	own := NewRule(w.host.ProjectID, KindOf(storage.AlertHostOffline), Params{OfflineMin: 5}, storage.AlertScope{})
 	own.Enabled = true
-	w.must(w.db.Alerts().CreateRule(t.Context(), &own, 10, "u-scale", w.now))
+	w.must(w.db.Alerts().CreateRule(t.Context(), &own, nil, 10, "u-scale", w.now))
 	w.seen(w.host, w.now)
 	w.timer(6 * time.Minute)
 	w.want(w.titles(storage.AlertOpen), "Host is offline", "b")

@@ -38,8 +38,8 @@ const (
 // AlertStates lists every state of an alert.
 var AlertStates = []string{AlertOpen, AlertAcknowledged, AlertResolved}
 
-// Sources of alert_sources: the inventory kinds of the same name, and
-// the security scan.
+// Sources of alert_sources: the inventory kinds of the same name, the
+// security scan, and every kind that HasFindings.
 const (
 	AlertSourceSSHAudit     = InventoryKindSSHAudit
 	AlertSourceAuthEvents   = InventoryKindAuthEvents
@@ -338,8 +338,9 @@ func (r *AlertsRepo) EnabledRules(ctx context.Context) ([]*AlertRule, error) {
 var ErrTooManyAlertRules = errors.New("alert_rules: too many")
 
 // CreateRule stores a new rule, active from now on, and sets its id. The
-// project may have most rules in all.
-func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, most int, by string, now time.Time) error {
+// project may have most rules in all. It is ErrUnknownChannel when one of
+// channels is not the project's.
+func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, channels []string, most int, by string, now time.Time) error {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return err
@@ -349,26 +350,26 @@ func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, most int, 
 		return err
 	}
 	ms := now.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `INSERT INTO alert_rules
-		(id, project_id, kind, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
-		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_rules WHERE project_id = ?) < ?`,
-		id.String(), rule.Kind, rule.Name, boolInt(rule.Enabled), ms, rule.Severity, rule.Params, string(scope), rule.CooldownSec, by, ms, by, ms,
-		rule.ProjectID, rule.ProjectID, most)
-	if err != nil {
-		return fmt.Errorf("alert_rules: create: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return cmp.Or(err, ErrTooManyAlertRules)
-	}
 	rule.ID = id.String()
-	return nil
+	return r.inTx(ctx, "create rule", func(tx *sql.Tx) error {
+		n, err := execCount(ctx, tx, `INSERT INTO alert_rules
+			(id, project_id, kind, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at)
+			SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
+			 WHERE id = ? AND (SELECT COUNT(*) FROM alert_rules WHERE project_id = ?) < ?`,
+			rule.ID, rule.Kind, rule.Name, boolInt(rule.Enabled), ms, rule.Severity, rule.Params, string(scope), rule.CooldownSec, by, ms, by, ms,
+			rule.ProjectID, rule.ProjectID, most)
+		if err != nil || n == 0 {
+			return cmp.Or(err, ErrTooManyAlertRules)
+		}
+		return setRuleChannels(ctx, tx, rule, channels)
+	})
 }
 
 // UpdateRule stores the name, severity, parameters, scope and Enabled of
 // rule. Turning it on is for what happens from now on; turning it off
 // resolves its active alerts. Other changes leave them as they are.
-func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, by string, now time.Time) error {
+// channels replaces where it sends its alerts, unless it is nil.
+func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, channels *[]string, by string, now time.Time) error {
 	scope, err := json.Marshal(rule.Scope)
 	if err != nil {
 		return err
@@ -377,8 +378,16 @@ func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, by string,
 		ms, on := now.UnixMilli(), boolInt(rule.Enabled)
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_rules SET name = ?, severity = ?, params = ?, scope = ?, updated_by = ?, updated_at = ?,
 			active_from = CASE WHEN enabled = 0 AND ? = 1 THEN ? ELSE active_from END, enabled = ? WHERE id = ?`,
-			rule.Name, rule.Severity, rule.Params, string(scope), by, ms, on, ms, on, rule.ID); err != nil || rule.Enabled {
+			rule.Name, rule.Severity, rule.Params, string(scope), by, ms, on, ms, on, rule.ID); err != nil {
 			return err
+		}
+		if channels != nil {
+			if err := setRuleChannels(ctx, tx, rule, *channels); err != nil {
+				return err
+			}
+		}
+		if rule.Enabled {
+			return nil
 		}
 		return resolveRule(ctx, tx, rule.ID, "The rule was turned off.", ms)
 	})
@@ -400,8 +409,7 @@ func (r *AlertsRepo) DeleteRule(ctx context.Context, id string, now time.Time) e
 }
 
 func resolveRule(ctx context.Context, tx *sql.Tx, id, reason string, ms int64) error {
-	_, err := tx.ExecContext(ctx, resolveAlertsSQL+`rule_id = ? AND active_key IS NOT NULL`, ms, reason, id)
-	return err
+	return resolveWhere(ctx, tx, `rule_id = ? AND active_key IS NOT NULL`, []any{id}, reason, ms)
 }
 
 // ---------- alerts ----------
@@ -409,10 +417,12 @@ func resolveRule(ctx context.Context, tx *sql.Tx, id, reason string, ms int64) e
 const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, state, severity, title, detail, count,
 	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason`
 
-func scanAlert(s rowScanner) (*Alert, error) {
+func scanAlertRow(s rowScanner) (*Alert, error) { return scanAlert(s) }
+
+func scanAlert(s rowScanner, extra ...any) (*Alert, error) {
 	a := &Alert{}
-	return a, s.Scan(&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.State, &a.Severity,
-		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason)
+	return a, s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.State, &a.Severity,
+		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason}, extra...)...)
 }
 
 // AlertFilter selects a project's alerts. Kinds are the kinds to list,
@@ -475,7 +485,7 @@ func (r *AlertsRepo) List(ctx context.Context, f AlertFilter) ([]*Alert, string,
 		args = append(args, afterArgs...)
 	}
 	alerts, next, err := queryPage(ctx, r.db,
-		`SELECT `+alertCols+` FROM alerts WHERE `+where+` ORDER BY last_seen_at DESC, id DESC`, args, f.Size(), scanAlert,
+		`SELECT `+alertCols+` FROM alerts WHERE `+where+` ORDER BY last_seen_at DESC, id DESC`, args, f.Size(), scanAlertRow,
 		func(a *Alert) []string { return []string{intKey(a.LastSeenAt), a.ID} })
 	if err != nil {
 		return nil, "", fmt.Errorf("alerts: list: %w", err)
@@ -569,8 +579,16 @@ func (r *AlertsRepo) DeleteFinishedOlderThan(ctx context.Context, cutoff time.Ti
 
 // ---------- evaluation ----------
 
-// resolveAlertsSQL takes the time and the reason, then what follows it.
-const resolveAlertsSQL = `UPDATE alerts SET state = '` + AlertResolved + `', active_key = NULL, finished_at = ?, resolved_reason = ? WHERE `
+// resolveWhere resolves the active alerts that match where, a constant.
+func resolveWhere(ctx context.Context, tx *sql.Tx, where string, args []any, reason string, ms int64) error {
+	if err := noteResolved(ctx, tx, where, args, ms); err != nil {
+		return err
+	}
+	//nolint:gosec // G202: constant fragments, values bound
+	_, err := tx.ExecContext(ctx, `UPDATE alerts SET state = '`+AlertResolved+`', active_key = NULL, finished_at = ?, resolved_reason = ? WHERE `+where,
+		append([]any{ms, reason}, args...)...)
+	return err
+}
 
 // PendingSources returns up to limit sources written since they were
 // evaluated, in key order after the one given (nil: from the start).
@@ -685,8 +703,7 @@ func resolveAlerts(ctx context.Context, tx *sql.Tx, resolved []AlertResolve, now
 	for g, all := range subjects {
 		for chunk := range slices.Chunk(all, historyChunk) {
 			in, args := inList(chunk)
-			if _, err := tx.ExecContext(ctx, resolveAlertsSQL+`rule_id = ? AND active_key IN (`+in+`)`,
-				append([]any{now.UnixMilli(), g.reason, g.rule}, args...)...); err != nil {
+			if err := resolveWhere(ctx, tx, `rule_id = ? AND active_key IN (`+in+`)`, append([]any{g.rule}, args...), g.reason, now.UnixMilli()); err != nil {
 				return err
 			}
 		}
@@ -708,36 +725,51 @@ func raiseAlerts(ctx context.Context, tx *sql.Tx, raised []AlertRaise, now time.
 		return err
 	}
 	var rows [][]any
+	var added []string
 	for _, c := range raised {
-		k, title, detail, n := known[c.Subject], plainText(c.Title), plainText(c.Detail), max(c.Count, 1)
-		switch {
-		case k == nil:
-			id, err := uuid.NewV7()
-			if err != nil {
+		if k := known[c.Subject]; k != nil {
+			if err := continueAlert(ctx, tx, k, c, ms); err != nil {
 				return err
 			}
-			rows = append(rows, []any{
-				id.String(), rule.ProjectID, rule.ID, rule.Name, rule.Kind, c.HostID, plainText(c.Hostname), c.Subject, c.Subject,
-				AlertOpen, c.Severity, title, detail, n, ms, ms,
-			})
-			continue
-		case k.active && c.Once:
 			continue
 		}
-		// An acknowledged alert stays so until it finishes or gets worse.
-		state, unack := AlertOpen, `, acknowledged_at = NULL, acknowledged_by = ''`
-		if k.active && k.state == AlertAcknowledged && severityRank(c.Severity) >= severityRank(k.severity) {
-			state, unack = AlertAcknowledged, ``
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE alerts SET active_key = subject, finished_at = NULL, resolved_reason = '', state = ?,
-			severity = ?, title = ?, detail = ?, count = count + ?, last_seen_at = ?`+unack+` WHERE id = ?`,
-			state, c.Severity, title, detail, n, ms, k.id); err != nil {
+		id, err := uuid.NewV7()
+		if err != nil {
 			return err
 		}
+		rows = append(rows, []any{
+			id.String(), rule.ProjectID, rule.ID, rule.Name, rule.Kind, c.HostID, plainText(c.Hostname), c.Subject, c.Subject,
+			AlertOpen, c.Severity, plainText(c.Title), plainText(c.Detail), max(c.Count, 1), ms, ms,
+		})
+		added = append(added, id.String())
+	}
+	if len(added) == 0 {
+		return nil
 	}
 	_, err = insertRows(ctx, tx, "alerts", `id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key,
 		state, severity, title, detail, count, opened_at, last_seen_at`, "ON CONFLICT DO NOTHING", rows)
-	return err
+	if err != nil {
+		return err
+	}
+	return noteOpened(ctx, tx, added, ms)
+}
+
+// continueAlert stores c on k, and opens k again when it had finished.
+func continueAlert(ctx context.Context, tx *sql.Tx, k *knownAlert, c AlertRaise, ms int64) error {
+	if k.active && c.Once {
+		return nil
+	}
+	// An acknowledged alert stays so until it finishes or gets worse.
+	state, unack := AlertOpen, `, acknowledged_at = NULL, acknowledged_by = ''`
+	if k.active && k.state == AlertAcknowledged && severityRank(c.Severity) >= severityRank(k.severity) {
+		state, unack = AlertAcknowledged, ``
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE alerts SET active_key = subject, finished_at = NULL, resolved_reason = '', state = ?,
+		severity = ?, title = ?, detail = ?, count = count + ?, last_seen_at = ?`+unack+` WHERE id = ?`,
+		state, c.Severity, plainText(c.Title), plainText(c.Detail), max(c.Count, 1), ms, k.id); err != nil || k.active {
+		return err
+	}
+	return noteReopened(ctx, tx, k.id, ms)
 }
 
 type knownAlert struct {
@@ -833,8 +865,7 @@ func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) ([]string, 
 	if err != nil || len(projects) == 0 {
 		return nil, err
 	}
-	if _, err := r.db.ExecContext(ctx, resolveAlertsSQL+gone, now.UnixMilli(), "The host was archived."); err != nil {
-		return nil, fmt.Errorf("alerts: hosts that are gone: %w", err)
-	}
-	return projects, nil
+	return projects, r.inTx(ctx, "hosts that are gone", func(tx *sql.Tx) error {
+		return resolveWhere(ctx, tx, gone, nil, "The host was archived.", now.UnixMilli())
+	})
 }

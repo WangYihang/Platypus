@@ -34,7 +34,8 @@ type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delet
 // is. Admins add, change and delete rules, and turn them on and off.
 export default function AlertRulesPage() {
     const project = useCurrentProject();
-    const mayChange = useAccess(project.id).can("alerts:manage");
+    const access = useAccess(project.id);
+    const mayChange = access.can("alerts:manage");
     const { data, error, refetch } = useQuery({
         queryKey: qk.alertRules(project.id),
         queryFn: () => listAlertRules(project.id),
@@ -77,7 +78,7 @@ export default function AlertRulesPage() {
                     />
                 }
             />
-            {!mayChange && <p className="text-xs text-text-muted">Only an admin can change rules.</p>}
+            {access.known && !mayChange && <p className="text-xs text-text-muted">{access.need("alerts:manage")}.</p>}
             {dialog?.do === "edit" && (
                 <AlertRuleDialog projectID={project.id} rule={dialog.rule} onClose={() => setDialog(null)} onSaved={reload} />
             )}
@@ -112,7 +113,11 @@ function Freshness({ every }: { every: number }) {
                     {every > 0
                         ? `Logins and the SSH audit are collected every ${every === 3600 ? "hour" : formatSeconds(every)}, so an alert on them can be that late.`
                         : "Scheduled collection is off: logins and the SSH audit are only collected when an agent connects or someone asks."}{" "}
-                    A full security scan runs only when someone starts it.
+                    Autostart and containers are collected less often, once a day by default. A full security scan runs only when
+                    someone starts it.
+                </li>
+                <li>
+                    A security finding is one per host and problem: a second container that runs privileged opens no further alert.
                 </li>
                 <li>The first result of a host is only a baseline: the keys and findings it came with open no alerts.</li>
                 <li>
@@ -174,6 +179,13 @@ function ruleColumns(
                 ) : (
                     <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
                 ),
+        },
+        {
+            id: "channels",
+            header: "Sent to",
+            phone: "below",
+            className: `${secondary} whitespace-normal`,
+            cell: (r) => r.channels.map((w) => w.name).join(", ") || "Not sent",
         },
         {
             id: "last_alert",

@@ -20,6 +20,7 @@ import { type TableState, useTableState } from "@/lib/useTableState";
 import { plural } from "@/pages/fleet/agentUpgrades";
 
 import AlertDetail from "./AlertDetail";
+import FailingChannels from "./FailingChannels";
 import { ALERT_FILTERS, alertColumns } from "./alertColumns";
 
 // AlertsPage is every alert of the project, the last seen first. The tab
@@ -41,6 +42,7 @@ export default function AlertsPage() {
     });
     return (
         <PageBody>
+            <FailingChannels />
             <DataTable<Alert>
                 // A new table after acknowledging: what was selected is done.
                 key={`${project.id} ${done}`}

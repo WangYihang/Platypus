@@ -53,6 +53,9 @@ type Deps struct {
 	// Logs is the window of log lines agents forward. Nil disables
 	// host_logs.
 	Logs HostLogSource
+	// Channels checks the addresses of alert channels and sends tests.
+	// Nil disables changing and testing them.
+	Channels *alerts.Channels
 	// Hooks are told about changes other parts of the server must
 	// follow at once.
 	Hooks Hooks
@@ -131,6 +134,7 @@ type Service struct {
 	resumable ResumableRunner
 	logs      HostLogSource
 	hooks     Hooks
+	channels  *alerts.Channels
 	// recordings and presignTTL: see Deps.
 	recordings *recording.Manager
 	presignTTL time.Duration
@@ -399,6 +403,13 @@ type Service struct {
 	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
 	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
+	ListAlertChannels  *Op[ListAlertChannelsRequest, AlertChannelsPage]
+	CreateAlertChannel *Op[CreateAlertChannelRequest, AlertChannelView]
+	UpdateAlertChannel *Op[UpdateAlertChannelRequest, AlertChannelView]
+	DeleteAlertChannel *Op[AlertChannelRequest, DeletedAlertChannel]
+	TestAlertChannel   *Op[AlertChannelRequest, AlertChannelTest]
+	RetryAlertDelivery *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
@@ -413,7 +424,7 @@ func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
 		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
-		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
+		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
@@ -453,6 +464,7 @@ func New(d Deps) *Service {
 	s.registerSecurity()
 	s.registerConfigAudit()
 	s.registerAlerts()
+	s.registerAlertChannels()
 
 	s.registerResumable()
 	s.registerActivities()

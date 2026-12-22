@@ -1,0 +1,157 @@
+package alerts
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/notify"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+const (
+	sendInterval = 5 * time.Second
+	// sendAtOnce is how many channels are sent to at the same time.
+	sendAtOnce = 8
+	// maxListed is how many alerts a message lists. It gives the number of
+	// all of them.
+	maxListed = 50
+)
+
+// Channels sends alerts to the channels of their rules. Run is for the
+// leader replica; two at once do no harm (AlertsRepo.ClaimDelivery).
+type Channels struct {
+	// OnChange, when set, is told of a project after a message of it was
+	// sent or failed. Set it before Run.
+	OnChange func(projectID string)
+
+	db     *storage.DB
+	client *notify.WebhookClient
+	webURL string
+	logger *slog.Logger
+	now    func() time.Time
+}
+
+// NewChannels builds the sender. webURL is the address of the web UI,
+// for links.
+func NewChannels(db *storage.DB, client *notify.WebhookClient, webURL string, logger *slog.Logger) *Channels {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Channels{
+		db: db, client: client, webURL: strings.TrimRight(webURL, "/"),
+		logger: logger.With(slog.String("component", "alert-channels")), now: time.Now,
+	}
+}
+
+// Run sends until ctx is cancelled.
+func (w *Channels) Run(ctx context.Context) {
+	ticker := time.NewTicker(sendInterval)
+	defer ticker.Stop()
+	for {
+		if err := w.Send(ctx); err != nil && ctx.Err() == nil {
+			w.logger.Warn("channels not sent", slog.String("error", err.Error()))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// Send sends at most one message to every channel that has something due.
+func (w *Channels) Send(ctx context.Context) error {
+	due, err := w.db.Alerts().DueChannels(ctx, w.now())
+	if err != nil {
+		return err
+	}
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, sendAtOnce)
+	for _, id := range due {
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			if err := w.sendNext(ctx, id); err != nil && ctx.Err() == nil {
+				w.logger.Warn("channel not sent", slog.String("channel_id", id), slog.String("error", err.Error()))
+			}
+		})
+	}
+	wg.Wait()
+	return nil
+}
+
+func (w *Channels) sendNext(ctx context.Context, channelID string) error {
+	repo := w.db.Alerts()
+	ch, err := repo.Channel(ctx, channelID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.now())
+	if err != nil || delivery == "" {
+		return err
+	}
+	listed, total, err := repo.DeliveryAlerts(ctx, delivery, maxListed)
+	if err != nil {
+		return err
+	}
+	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total})
+	if ctx.Err() != nil {
+		return nil // the server stops: the next leader tries again
+	}
+	res := storage.DeliveryResult{}
+	if err != nil {
+		res.Error = err.Error()
+		var failed *notify.SendError
+		res.Retry = errors.As(err, &failed) && failed.Retry
+	}
+	if err := repo.FinishAttempt(ctx, channelID, delivery, res, w.now()); err != nil {
+		return err
+	}
+	if w.OnChange != nil {
+		w.OnChange(ch.ProjectID)
+	}
+	return nil
+}
+
+// Test sends a message without alerts and stores how it went. The error
+// says why it did not arrive.
+func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel) error {
+	sent := w.post(ctx, ch, message{test: true})
+	reason := ""
+	if sent != nil {
+		reason = sent.Error()
+	}
+	if err := w.db.Alerts().NoteChannelResult(ctx, ch.ID, reason, w.now()); err != nil {
+		return err
+	}
+	return sent
+}
+
+// post sends m. Its error may be shown: it holds neither the settings nor
+// what the receiver said.
+func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message) error {
+	kind, ok := channelKinds[ch.Kind]
+	if !ok {
+		return &notify.SendError{Reason: "this server cannot send to channels of the kind " + ch.Kind}
+	}
+	settings, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
+	if err != nil {
+		w.logger.Warn("channel unreadable", slog.String("channel_id", ch.ID), slog.String("error", err.Error()))
+		return &notify.SendError{Reason: "the stored settings cannot be read with this server's key; enter them again"}
+	}
+	m.project, err = w.db.Projects().GetByID(ctx, ch.ProjectID)
+	if err != nil {
+		return &notify.SendError{Reason: "the project could not be read", Retry: true}
+	}
+	m.web = w.webURL + "/projects/" + url.PathEscape(m.project.Slug) + "/alerts"
+	m.now = w.now()
+	return kind.send(ctx, w.client, settings, m)
+}

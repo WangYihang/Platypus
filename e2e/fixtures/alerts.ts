@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 // A made-up set of alerts and rules, answered in the browser. What a page
 // changes (acknowledging, turning a rule on or off) is kept.
@@ -35,6 +35,7 @@ function rules() {
         params,
         scope: {} as object,
         cooldown_sec: 3600,
+        channels: kind === "ssh_key_added" ? [{ id: "w1", name: "On-call channel" }] : ([] as object[]),
         last_alert_at_ms: ago && Date.now() - ago,
     }));
 }
@@ -87,6 +88,34 @@ function alerts(): FakeAlert[] {
     ];
 }
 
+function channels() {
+    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, settings: ["url"], ...over });
+    return [
+        channel("w1", "On-call channel", "slack", "hooks.slack.example", { last_ok_at_ms: Date.now() - 14 * MIN }),
+        channel("w2", "Ticket system", "json", "tickets.example.com:8443", {
+            settings: ["signing_key", "url"],
+            last_ok_at_ms: Date.now() - DAY,
+            last_error: "the receiver answered HTTP 503",
+            last_error_at_ms: Date.now() - 3 * MIN,
+        }),
+        channel("w3", "Old bot", "feishu", "open.feishu.example", { enabled: false }),
+    ];
+}
+
+const deliveries = () => [
+    { id: "d1", channel_id: "w1", channel_name: "On-call channel", event: "opened", state: "sent", attempts: 1, finished_at_ms: Date.now() - 14 * MIN },
+    {
+        id: "d2",
+        channel_id: "w2",
+        channel_name: "Ticket system",
+        event: "opened",
+        state: "failed",
+        attempts: 8,
+        error: "the receiver answered HTTP 503",
+        finished_at_ms: Date.now() - 3 * MIN,
+    },
+];
+
 const preview = () => ({
     found: 23,
     hosts: 21,
@@ -116,8 +145,10 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
         all.push({ ...all[0], id: `more-${i}`, title: `New SSH key for user-${i}` });
     }
     const allRules = rules();
+    const allChannels = none ? [] : channels();
+    const sent = deliveries();
     const calls: string[] = [];
-    await page.route(/\/api\/v1\/projects\/[^/]+\/(alerts|alert_rules)(\/|\?|$)/, (route) => {
+    await page.route(/\/api\/v1\/projects\/[^/]+\/(alerts|alert_rules|alert_channels|alert_deliveries)(\/|\?|$)/, (route) => {
         const url = new URL(route.request().url());
         const path = url.pathname.replace(/.*\/projects\/[^/]+/, "");
         if (route.request().method() !== "GET") calls.push(`${route.request().method()} ${path} ${route.request().postData()}`);
@@ -125,7 +156,7 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             const open = all.filter((a) => a.state === "open");
             const by_severity: Record<string, number> = {};
             for (const a of open) by_severity[a.severity] = (by_severity[a.severity] ?? 0) + 1;
-            return route.fulfill({ json: { open: open.length, by_severity } });
+            return route.fulfill({ json: { open: open.length, by_severity, failing_channels: allChannels.filter((w) => w.enabled && "last_error" in w && w.last_error).length } });
         }
         if (path === "/alerts/acknowledge") {
             const { ids } = route.request().postDataJSON() as { ids: string[] };
@@ -142,6 +173,15 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             const next = from + 50 < found.length ? String(from + 50) : undefined;
             return route.fulfill({ json: { alerts: found.slice(from, from + 50), next_cursor: next } });
         }
+        if (path.startsWith("/alerts/")) {
+            const alert = all.find((a) => path === `/alerts/${a.id}`);
+            return route.fulfill({ json: { ...alert, deliveries: alert?.id === "a1" ? sent : undefined } });
+        }
+        if (path === "/alert_deliveries/d2/retry") {
+            Object.assign(sent[1], { state: "pending", attempts: 0, error: undefined, next_attempt_at_ms: Date.now() });
+            return route.fulfill({ json: { pending: true } });
+        }
+        if (path.startsWith("/alert_channels")) return channelRoute(route, path, allChannels);
         if (path === "/alert_rules/preview") return route.fulfill({ json: preview() });
         const rule = allRules.find((r) => path === `/alert_rules/${r.id}`);
         if (rule && route.request().method() === "DELETE") {
@@ -149,7 +189,9 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             return route.fulfill({ json: { deleted: true } });
         }
         if (rule) {
-            Object.assign(rule, route.request().postDataJSON());
+            const { channel_ids, ...change } = route.request().postDataJSON() as { channel_ids?: string[] };
+            Object.assign(rule, change);
+            if (channel_ids) rule.channels = allChannels.filter((w) => channel_ids.includes(w.id));
             return route.fulfill({ json: rule });
         }
         if (route.request().method() === "POST") {
@@ -160,4 +202,30 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
         return route.fulfill({ json: { rules: allRules, collection_interval_sec: 3600 } });
     });
     return { calls };
+}
+
+function channelRoute(route: Route, path: string, all: ReturnType<typeof channels>) {
+    const method = route.request().method();
+    const channel = all.find((w) => path.startsWith(`/alert_channels/${w.id}`));
+    if (path.endsWith("/test")) {
+        const error = channel?.id === "w2" ? "the receiver answered HTTP 503" : undefined;
+        return route.fulfill({ json: { ok: !error, error } });
+    }
+    if (channel && method === "DELETE") {
+        all.splice(all.indexOf(channel), 1);
+        return route.fulfill({ json: { deleted: true } });
+    }
+    if (method === "GET") return route.fulfill({ json: { channels: all } });
+    const { settings, ...fields } = route.request().postDataJSON() as { settings?: { url?: string } };
+    const url = settings?.url;
+    if (url?.startsWith("https://10.")) {
+        return route.fulfill({
+            status: 400,
+            json: { error: "the address is internal or reserved. The server's operator can allow it with --alert-channel-allow <address or CIDR range>" },
+        });
+    }
+    const target = channel ?? { ...all[2], id: "w-new", enabled: true };
+    Object.assign(target, fields, url && { target: new URL(url).host });
+    if (!channel) all.push(target);
+    return route.fulfill({ status: channel ? 200 : 201, json: target });
 }
