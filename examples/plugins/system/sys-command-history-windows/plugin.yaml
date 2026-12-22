@@ -1,38 +1,25 @@
 api_version: 1
 id: com.platypus.sys-command-history-windows
 name: Command history (windows)
-version: 1.0.0
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
 license: Apache-2.0
 description: |
-  Windows user command-history collector. RPC-equivalent to
-  sys-command-history-linux (identical JSON wire shapes). Discovers
-  user profiles under C:\Users (skipping Public/Default/All Users) and
-  reads two kinds of command source per user:
+  Windows user command-history collector, with the answers of
+  sys-command-history-linux. Reads what PSReadLine keeps for PowerShell, one
+  file per program with a prompt (the console, Visual Studio Code), for
+  every profile in C:\Users and for the accounts services run as. A command
+  of several lines is one entry. Entries are returned unredacted with user,
+  source path, index, line number and command.
 
-    * PSReadLine's ConsoleHost_history.txt, the PowerShell console
-      history, under
-      AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\
-    * per-user and system PowerShell profile scripts (profile.ps1 and
-      Microsoft.PowerShell_profile.ps1 under Documents\WindowsPowerShell
-      and Documents\PowerShell, plus the system v1.0 profiles)
+  Not there to collect: times, commands with words such as "password" or
+  "token", which PSReadLine leaves out itself, and what was typed into
+  cmd.exe, which keeps no history. Profiles outside C:\Users are not read.
 
-  Each non-blank line is one command (shell "powershell"), returned
-  unredacted with user, source path, stable entry index and line
-  number. Responses are paginated by opaque cursor so each page stays
-  under the agent link frame limit and the server records new entries
-  incrementally.
-
-  Known limitation: PSReadLine stores a multiline command as
-  consecutive physical lines with no escaping, so such a command is
-  recorded as several single-line entries (the convention the
-  PSReadLine history viewer uses).
-
-  Unavailable without native/registry access: cmd.exe AutoRun commands
-  (HKCU/HKLM ...\Command Processor\AutoRun) and the live in-memory
-  PSReadLine buffer not yet flushed to disk are not collected.
+  A file that cannot be read is reported in the page's errors. Reading the
+  profiles of other users needs an administrator or SYSTEM.
 
 runtime:
   type: wasm
@@ -48,7 +35,8 @@ capabilities:
   fs.read:
     paths:
       - "C:\\Users"
-      - "C:\\Windows"
+      - "C:\\Windows\\System32\\config\\systemprofile"
+      - "C:\\Windows\\ServiceProfiles"
 
 resources:
   max_memory_mb: 64
