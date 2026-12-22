@@ -39,11 +39,13 @@ type AgentLinkService struct {
 	// (agent_link_revoke.go), by a per-link id.
 	tracked   map[uint64]*trackedLink
 	trackedID uint64
+
+	displacedLinks displacedLinks // link_displaced.go
 }
 
 // LinkPresence hears this replica's link registrations (#425).
 type LinkPresence interface {
-	Registered(agentID, sessionID string)
+	Registered(agentID, sessionID string, peer LinkPeer)
 	Unregistered(agentID, sessionID string)
 }
 
@@ -72,6 +74,7 @@ type linkRecord struct {
 	sess        *link.Session
 	sessionID   string
 	connectedAt time.Time
+	peer        LinkPeer
 }
 
 // NewAgentLinkService returns an empty registry.
@@ -85,20 +88,31 @@ func NewAgentLinkService() *AgentLinkService {
 // races resolve to "second login wins"; the displaced session is
 // returned (non-nil) so the caller can tear it down.
 func (s *AgentLinkService) Register(agentID string, sess *link.Session) (sessionID string, displaced *link.Session) {
+	return s.RegisterPeer(agentID, sess, LinkPeer{})
+}
+
+// RegisterPeer is Register that also knows where the link comes from.
+func (s *AgentLinkService) RegisterPeer(agentID string, sess *link.Session, peer LinkPeer) (sessionID string, displaced *link.Session) {
 	rec := &linkRecord{
 		sess:        sess,
 		sessionID:   newLinkSessionID(),
 		connectedAt: time.Now().UTC(),
+		peer:        peer,
+	}
+	if sess != nil {
+		sess.SetLinkSessionID(rec.sessionID)
 	}
 	s.mu.Lock()
-	if prev := s.links[agentID]; prev != nil {
-		displaced = prev.sess
-	}
+	prev := s.links[agentID]
 	s.links[agentID] = rec
 	presence := s.presence
 	s.mu.Unlock()
 	if presence != nil {
-		presence.Registered(agentID, rec.sessionID)
+		presence.Registered(agentID, rec.sessionID, peer)
+	}
+	if prev != nil {
+		displaced = prev.sess
+		s.displaced(agentID, prev, peer)
 	}
 	return rec.sessionID, displaced
 }
@@ -125,13 +139,14 @@ func (s *AgentLinkService) Unregister(agentID string, sess *link.Session) {
 
 // CloseIfConnectedBefore closes this replica's link for agentID when
 // it was registered before t: the agent reconnected (to another
-// replica) at t and the old link only lingers until its keepalive
+// replica, from newer) at t and the old link only lingers until its keepalive
 // fails. Its handler's deferred Unregister then removes it.
-func (s *AgentLinkService) CloseIfConnectedBefore(agentID string, t time.Time) {
+func (s *AgentLinkService) CloseIfConnectedBefore(agentID string, t time.Time, newer LinkPeer) {
 	s.mu.RLock()
 	rec, ok := s.links[agentID]
 	s.mu.RUnlock()
 	if ok && rec.connectedAt.Before(t) {
+		s.displaced(agentID, rec, newer)
 		_ = rec.sess.Close()
 	}
 }

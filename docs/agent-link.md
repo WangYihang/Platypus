@@ -286,6 +286,29 @@ The install trust endpoint and install scripts report the CA to trust
 only when system roots would not verify the server's certificate for the
 `--external-addr` host.
 
+### One agent per data directory
+
+An agent locks `agent.lock` in its data directory for as long as it runs. A
+second one started with the same directory, in whatever way, waits up to
+five seconds for the first to exit, then says which process runs and exits
+with code 1. It uses no install token and changes nothing.
+
+So running an install command again on a host with a running agent changes
+nothing. To move the host to another server, or to replace the agent by
+hand, stop the running one first (`kill <pid>`, or stop its service) and run
+the command again. Upgrades from the web UI need none of this. An agent
+whose certificate has expired gives the lock up, so the
+[recovery](#recovering-an-agent-whose-certificate-expired) works beside it.
+
+A second agent on purpose, for another server say, needs its own
+`--data-dir`.
+
+Agents up to v2.0.0-rc.1 do not take the lock. On Linux a starting agent
+looks for one in `/proc` (same user, same data directory) and refuses in the
+same way. Elsewhere, and where the file system cannot lock, a second agent
+starts; the server then
+[notices](terminal.md#when-a-terminal-closes-by-itself).
+
 ### Binary integrity
 
 The install script carries the sha256 of every agent binary the live

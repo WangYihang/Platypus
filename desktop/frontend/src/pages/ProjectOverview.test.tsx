@@ -25,6 +25,7 @@ const ANSWERS: Record<string, () => unknown> = {
         approved: 3, online: 2, offline: 1, recently_offline: 0, recently_offline_days: 7, pending: 1,
         recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
     }),
+    "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2 }, unknown: { hosts: 0, online: 0 }, database: true }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
     "alerts/summary": () => ({ open: 0, by_severity: {}, failing_channels: 0 }),
     "agent_upgrades/summary": () => ({ hosts: [] }),

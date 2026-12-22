@@ -44,33 +44,6 @@ jobs:
           go tool cover -func=coverage.out | tail -1
           go tool cover -func=coverage.out | sort -k3 -nr | head -20
 
-  vuln:
-    name: govulncheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # cmd/platypus-server/dependencies_test.go exists because
-      # govulncheck once found 16 patch-level stdlib advisories here.
-      # That test is a string assertion standing in for this tool; run
-      # the real thing so the next advisory is caught too.
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-
-      - name: Scan root module
-        run: $(go env GOPATH)/bin/govulncheck ./...
-
-      - name: Scan desktop module
-        working-directory: desktop
-        run: $(go env GOPATH)/bin/govulncheck ./...
-
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -15236,6 +15236,10 @@ const docTemplate = `{
                 "current_user": {
                     "type": "string"
                 },
+                "duplicate_agent": {
+                    "description": "DuplicateAgent: two running agents share this host's identity (started\ntwice, or a copied data directory) and have kept cutting each other's\nlink in the last minutes. Single host only, not in the list.",
+                    "type": "boolean"
+                },
                 "egress_ip": {
                     "type": "string"
                 },
