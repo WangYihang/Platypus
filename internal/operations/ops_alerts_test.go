@@ -56,7 +56,7 @@ func alertFixture(t *testing.T) (*fixture, map[string]string) {
 func TestAlertPermissions(t *testing.T) {
 	f, ids := alertFixture(t)
 	ctx := context.Background()
-	viewer := []string{storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostOffline, storage.AlertOomKill, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
+	viewer := []string{storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostOffline, storage.AlertItemNew, storage.AlertOomKill, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
 	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures}, viewer...)
 	slices.Sort(all)
 	for name, want := range map[string][]string{"viewer": viewer, "operator": all, "admin": all, "global-admin": all} {
@@ -139,8 +139,8 @@ func TestAcknowledgeAlerts(t *testing.T) {
 		t.Fatalf("acknowledged alert: %+v, %v", a, err)
 	}
 	page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", State: "open", Severity: "critical,medium"})
-	if err != nil || len(page.Alerts) != 5 {
-		t.Fatalf("filtered: %d alerts, %v; want 5", len(page.Alerts), err)
+	if err != nil || len(page.Alerts) != 6 {
+		t.Fatalf("filtered: %d alerts, %v; want 6", len(page.Alerts), err)
 	}
 	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {ListPage: ListPage{Cursor: "x"}}} {
 		bad.Project = "A"
@@ -155,7 +155,7 @@ func TestAlertsPages(t *testing.T) {
 	ctx, op := context.Background(), f.callers["operator"]
 	seen := map[string]bool{}
 	cursor := ""
-	for range 4 {
+	for range 5 {
 		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
 		if err != nil {
 			t.Fatal(err)
@@ -166,7 +166,7 @@ func TestAlertsPages(t *testing.T) {
 		cursor = page.NextCursor
 	}
 	if len(seen) != len(alerts.Kinds) || cursor != "" {
-		t.Fatalf("four pages of 2 have %d alerts, cursor %q", len(seen), cursor)
+		t.Fatalf("five pages of 2 have %d alerts, cursor %q", len(seen), cursor)
 	}
 	var kinds []string
 	for more := true; more; more = cursor != "" {
@@ -247,6 +247,8 @@ func TestOwnAlertRules(t *testing.T) {
 		"out of range":        {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{OfflineMin: 1}}},
 		"negative":            {storage.AlertLoginFailures, AlertRuleFields{Params: &alerts.Params{Failures: -1}}},
 		"min severity":        {storage.AlertFindingNew, AlertRuleFields{Params: &alerts.Params{MinSeverity: "x"}}},
+		"another's items":     {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{Items: []string{"port"}}}},
+		"unknown item":        {storage.AlertItemNew, AlertRuleFields{Params: &alerts.Params{Items: []string{"port", "key"}}}},
 		"bad tag":             {storage.AlertHostOffline, AlertRuleFields{Scope: &storage.AlertScope{Tag: "a b"}}},
 		"no host":             {storage.AlertHostOffline, AlertRuleFields{Scope: &storage.AlertScope{Tag: "a", NotTag: "a="}}},
 	} {
@@ -258,17 +260,17 @@ func TestOwnAlertRules(t *testing.T) {
 		Name: ptr(" Prod logins "), Enabled: ptr(true), Severity: ptr("critical"), Params: &alerts.Params{Failures: 5}, Scope: &storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"},
 	})
 	want := alerts.Params{Failures: 5, WindowMin: 10}
-	if err != nil || own.Builtin || !own.Enabled || own.Name != "Prod logins" || own.Severity != "critical" || own.Params != want ||
+	if err != nil || own.Builtin || !own.Enabled || own.Name != "Prod logins" || own.Severity != "critical" || !reflect.DeepEqual(own.Params, want) ||
 		own.Scope != (storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"}) || own.UpdatedByName != "a-admin" {
 		t.Fatalf("created %+v, %v", own, err)
 	}
 	// What a change leaves out stays.
 	v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: own.ID, AlertRuleFields: AlertRuleFields{Name: ptr("Prod")}})
-	if err != nil || v.Name != "Prod" || v.Params != want || v.Scope != own.Scope || !v.Enabled || v.ActiveFromMs != own.ActiveFromMs {
+	if err != nil || v.Name != "Prod" || !reflect.DeepEqual(v.Params, want) || v.Scope != own.Scope || !v.Enabled || v.ActiveFromMs != own.ActiveFromMs {
 		t.Fatalf("renamed %+v, %v", v, err)
 	}
 	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
-	if err != nil || len(page.Rules) != 9 || page.Rules[8].ID != own.ID {
+	if err != nil || len(page.Rules) != len(alerts.Kinds)+1 || page.Rules[len(alerts.Kinds)].ID != own.ID {
 		t.Fatalf("rules %+v, %v", page, err)
 	}
 	remove := func(project, id string) error {

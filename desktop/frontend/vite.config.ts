@@ -6,56 +6,17 @@ import path from "path";
 import limits from "./vite/sizeLimits.json" with { type: "json" };
 import { sizeLimits } from "./vite/sizeLimits.ts";
 
-// Two build modes share one source tree:
-//
-//  - default (Wails)          → @wails/* resolves to the bindings
-//                                `wails generate module` writes under
-//                                desktop/frontend/wailsjs/. Output:
-//                                dist/ (consumed by `wails build`).
-//  - --mode web (standalone)  → @wails/* resolves to hand-written
-//                                REST/WebSocket shims under src/platform/.
-//                                Output: dist-web/ (static bundle the user
-//                                serves wherever they want).
-//
-// No page-level code branches on the mode — every page imports from
-// "@wails/go/app/App" / "@wails/runtime/runtime" and the alias below
-// picks the right backend. tsconfig.json paths point @wails/* at the
-// platform shims unconditionally so `tsc` type-checks both modes
-// without the wailsjs/ tree having to exist on disk.
+// The desktop window and the browser run the same code. Only the folder
+// differs: dist/ is built into the desktop app (desktop/main.go), and
+// dist-web/ (--mode web) into the server, or served from anywhere.
 export default defineConfig(({ mode }) => {
-    const isWeb = mode === "web";
-    const platformAliases = isWeb
-        ? [
-              {
-                  find: "@wails/go/app/App",
-                  replacement: path.resolve(import.meta.dirname, "src/platform/App.web.ts"),
-              },
-              {
-                  find: "@wails/runtime/runtime",
-                  replacement: path.resolve(import.meta.dirname, "src/platform/runtime.web.ts"),
-              },
-          ]
-        : [
-              {
-                  find: "@wails/go/app/App",
-                  replacement: path.resolve(import.meta.dirname, "wailsjs/go/app/App"),
-              },
-              {
-                  find: "@wails/runtime/runtime",
-                  replacement: path.resolve(import.meta.dirname, "wailsjs/runtime/runtime"),
-              },
-          ];
-
     return {
-        plugins: [react(), tailwindcss(), isWeb && sizeLimits(limits)],
+        plugins: [react(), tailwindcss(), mode === "web" && sizeLimits(limits)],
         resolve: {
-            alias: [
-                ...platformAliases,
-                { find: "@", replacement: path.resolve(import.meta.dirname, "src") },
-            ],
+            alias: { "@": path.resolve(import.meta.dirname, "src") },
         },
         build: {
-            outDir: isWeb ? "dist-web" : "dist",
+            outDir: mode === "web" ? "dist-web" : "dist",
             // No manualChunks — Vite/rolldown already produces
             // sensible chunks once routes use React.lazy (routes.tsx).
             // Lazy-only deps ride along with their lazy chunks; eager

@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -298,7 +299,7 @@ func TestHostTimelineKnowsSinceWhenNothingChanged(t *testing.T) {
 	seedChanges(t, f, f.dbA)
 	res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
 	if err != nil || len(res.Events) != 0 || res.Sources[0].Source != storage.TimelineChanges || res.Sources[0].SinceUs != 100_000_000 ||
-		!slices.Equal(res.Sources[0].NotCollected, []string{"containers", "environment", "ssh_audit"}) ||
+		!slices.Equal(res.Sources[0].NotCollected, slices.DeleteFunc(changes.Kinds(), func(k string) bool { return k == storage.InventoryKindAutostart })) ||
 		len(res.Sources[0].Limited) != 0 {
 		t.Errorf("%+v, %v", res, err)
 	}

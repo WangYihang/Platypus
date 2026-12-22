@@ -437,6 +437,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (link) File transfers no longer slow down terminals on the same host, and a
+  single transfer over a long distance is up to five times as fast. Both need
+  the new version on the server and the agent.
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
 - (server) The web UI is sent compressed, so the first visit takes about half
@@ -444,7 +447,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (agent) The agent needs far less memory (#562): it unloads a plugin that
   nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
   you set it). The first use after that takes about 0.1 s longer. A plugin
-  with `max_instances: 1` stays loaded.
+  with `max_instances: 1` stays loaded. It keeps 8 plugins loaded at most,
+  and new agents need about 3 s of CPU less for their first connect.
+- (server) Collected data travels compressed (#562), about a sixth of the size
+  for logins, when server and agent are both up to date. A host that takes
+  longer than a minute to collect from on connect is no longer collected
+  from twice at once.
+- (plugins) The process list of a host with 2,000 processes takes 0.8 s
+  instead of 5 s, and the config audit a third of its memory (#562).
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it
@@ -822,16 +832,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   root to name the ended processes; only fields of those records leave the
   host. This adds about 0.1 GB for 1,000 hosts in 7 days.
 - (inventory) Changes: what appeared, went or changed on a host between two
-  collections of autostart, containers, the environment (programs and
-  variables) and the SSH audit (#453), with before and after, in the new **Changes** view of the host page. The first
-  collection after the upgrade is what later ones are compared with. Over
-  REST `GET hosts/{hid}/changes` and `GET inventory/changes` for a project,
-  over MCP `list_host_changes` and `list_inventory_changes`, all with
-  `inventory:read`; commands are masked as in their own views, and of a
-  variable is recorded that its value changed, never the value. Changes are
-  kept for 180 days and at most 20,000 per host
-  (`inventory.changes_retention_days`, `inventory.changes_max_per_host`).
-  See [changes](docs/host-inventory.md#changes).
+  collections of its inventory: programs and variables, ports, autostart,
+  containers, SSH, hardware, credential files, developer tools, Git
+  repositories and package sources (#453), with before and after, in the
+  timeline of the host page. The first collection after the upgrade is what
+  later ones are compared with. Over REST `GET hosts/{hid}/changes` and `GET
+  inventory/changes` for a project, over MCP `list_host_changes` and
+  `list_inventory_changes`, all with `inventory:read`; commands and serial
+  numbers are masked as in their own views, and of a variable is recorded that
+  its value changed, never the value. Changes are kept for 180 days and at
+  most 20,000 per host (`inventory.changes_retention_days`,
+  `inventory.changes_max_per_host`). See
+  [changes](docs/host-inventory.md#changes).
+- (alerts) A rule for what is new on a host (`item_new`): autostart entries,
+  containers and ports, or programs too (#453). It is off by default.
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
   whether hardware and kernel are in order (#449). The new plugin
   `sys-hardware-linux` starts no program; it reads the processor with its

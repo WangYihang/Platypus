@@ -21,7 +21,7 @@
 #   docs     the website (website/)
 #
 # plus a few verb-specific ones (complexity and vulns for check,
-# proto/swagger/config/wails for gen, server/agent/publisher for image).
+# proto/swagger/config for gen, server/agent/publisher for image).
 # `task --summary <verb>` lists them.
 #
 # Builds and generated code declare sources/generates and are skipped
@@ -58,7 +58,7 @@ vars:
   # the CLI pin in .github/workflows/desktop.yaml. webkit2_41 is a no-op
   # on macOS / Windows, required on Linux (only webkit2gtk-4.1 ships on
   # Ubuntu 22.04+ / Fedora 37+ / Debian 12+).
-  WAILS_VERSION: '{{.WAILS_VERSION | default "v2.15.0"}}'
+  WAILS_VERSION: '{{.WAILS_VERSION | default "v2.17.3"}}'
   WAILS_TAGS: '{{.WAILS_TAGS | default "webkit2_41"}}'
   GO_ENV:
     sh: '{{.GO}} env -json GOPATH GOEXE'
@@ -219,7 +219,7 @@ tasks:
                       integration tests load them; vet, golangci-lint, tsc,
                       oxlint, docs typecheck, complexity ratchet
         task test     cargo test, go test -race, desktop Go, vitest
-        web UI        production bundle (vite build)
+        web UI        production bundle (vite build), and the desktop app's
         vulns         known vulnerabilities in the dependencies (see vulns)
       Arguments narrow every step to the same scopes. The slower build-only
       steps (docs site build, desktop package, Docker images) stay separate.
@@ -234,6 +234,8 @@ tasks:
       - task: test
         vars: { SCOPES: '{{.SCOPES}}', FROM_CHECK: '1' }
       - task: _web:bundle
+        if: '{{has "ts" (splitList " " .SCOPES)}}'
+      - task: _desktop:bundle
         if: '{{has "ts" (splitList " " .SCOPES)}}'
       - task: vulns
         if: '{{has "vulns" (splitList " " .SCOPES)}}'
@@ -254,18 +256,17 @@ tasks:
         dir: desktop
 
   gen:
-    desc: 'Protobuf, swagger, config reference, Wails bindings, Helm copies  [-- proto swagger config wails helm]'
+    desc: 'Protobuf, swagger, config reference, Helm copies  [-- proto swagger config helm]'
     summary: |
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
         swagger  docs/swagger.{yaml,json} and docs/docs.go (swag, pinned)
         config   docs/configuration.md from the option structs
-        wails    desktop/frontend/wailsjs bindings (needs the Wails CLI)
         helm     deploy/grafana copied into the Helm chart, and
                  deploy/kustomize/base rendered from it (needs helm)
       Commit what changes.
     vars:
-      ALL: proto swagger config wails helm
+      ALL: proto swagger config helm
       SCOPES: '{{.SCOPES | default .ARGS | default .ALL}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
@@ -523,7 +524,7 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   perf:
-    desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent]'
+    desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent | agent-busy]'
     summary: |
       Measures the binaries of this tree against the targets of
       docs/design/performance.md and prints a table (scripts/loadtest).
@@ -534,6 +535,8 @@ tasks:
                     (needs docker), whose data stays in the volume
                     platypus-perf
         agent       one real agent in a container (needs docker)
+        agent-busy  the same on a host with many processes, files and logs
+                    (needs root and 6 GB of disk)
       The data for a database and N is made once and kept in build/perf:
       minutes for 100 hosts, an hour or more from 1000. A run then takes
       about 10 minutes. Tables, JSON and profiles are in build/perf/results.
@@ -875,6 +878,15 @@ tasks:
     # No fingerprint: it is made from files all over the repository, in seconds.
     cmds:
       - pnpm run build
+
+  # Nobody opens it here: this only proves that it still builds.
+  _desktop:bundle:
+    internal: true
+    label: desktop UI bundle
+    dir: desktop/frontend
+    deps: [_deps:frontend]
+    cmds:
+      - pnpm run build:desktop
 
   _web:bundle:
     internal: true
@@ -1237,16 +1249,6 @@ tasks:
     generates: [docs/configuration.md]
     cmds:
       - '{{.GO}} generate ./internal/utils/config'
-
-  _gen:wails:
-    internal: true
-    label: gen wails
-    dir: desktop
-    sources: ['*.go', internal/**/*.go, go.mod]
-    generates: [frontend/wailsjs/go/**/*]
-    preconditions: *wails
-    cmds:
-      - '{{.WAILS}} generate module'
 
   # release
 

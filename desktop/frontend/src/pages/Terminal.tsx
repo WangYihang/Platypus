@@ -8,8 +8,8 @@ import {
     OpenTerminal,
     ResizeTerminal,
     SendTerminalInput,
-} from "@wails/go/app/App";
-import { EventsOff, EventsOn } from "@wails/runtime/runtime";
+} from "@/platform/App.web";
+import { EventsOff, EventsOn } from "@/platform/runtime.web";
 import { font, palette } from "../layout/theme";
 import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";

@@ -69,6 +69,7 @@ are.
 | `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
 | `host_health` | `finding_new` for the findings about health (kind `hardware`), which that rule leaves out | S (high) | the finding's | no |
 | `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
+| `item_new` (#453, later) | A collection finds an autostart entry, a container, a port or a program that is new on a host. More than 10 of a kind in one collection are one alert | items (all but program) | medium | no |
 
 - **Why three are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops
@@ -102,7 +103,7 @@ for the other two.
   the host returns or a later result no longer has the finding.
   Acknowledging one keeps it quiet until then. If a finding gets more
   severe, the alert opens again.
-- **Events** (`ssh_key_added`, the two login kinds) cannot be undone, so
+- **Events** (`ssh_key_added`, the two login kinds, `item_new`) cannot be undone, so
   they never resolve by themselves. Acknowledging closes them. Removing the
   key does not: an intruder may remove it too.
 - **Deduplication.** `active_key` holds the subject while the alert is

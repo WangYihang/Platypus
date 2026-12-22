@@ -38,7 +38,7 @@ const { PAGE } = vi.hoisted(() => {
     };
 });
 
-vi.mock("@wails/go/app/App", () => ({
+vi.mock("@/platform/App.web", () => ({
     ListDirBrowse: vi.fn(async () => PAGE),
     ListDirPage: vi.fn(async () => PAGE),
     ReadFile: vi.fn(async () => new Uint8Array()),

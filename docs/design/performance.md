@@ -54,7 +54,8 @@ release builds.
 2. **Restart**: the server starts, all agents connect. Time until all are
    online and until what the server collects on connect is over, and how
    much of it was stored.
-3. **Quiet**, 60 s: CPU, memory and traffic with nobody working.
+3. **Quiet**, 60 s, once the server asks the agents for next to nothing:
+   CPU, memory and traffic with nobody working.
 4. **Work**, 90 s: the people of the table open pages, search, ask hosts
    and type in terminals. Then every request 20 times alone, and bulk
    commands on every host while people type in terminals.
@@ -71,7 +72,9 @@ and made-up answers for 1,000 hosts, which come without a line.
 place of the plugin runtime: system info, every inventory collector,
 process list, commands, terminal. The agent's own numbers come from a run
 of their own, `scripts/task perf -- agent`: the real agent, in a container,
-with a small server.
+with a small server. `-- agent-busy` does the same on a host with 2,000
+processes, 50 users, 200,000 files in one home and 4 GB of logs, and
+collects every kind alone. It needs root and 6 GB of disk.
 
 **Data:** a host has 120 processes in its snapshot, 1,500 commands in its
 history and 10 login events a day; one in 100 is open to the internet and

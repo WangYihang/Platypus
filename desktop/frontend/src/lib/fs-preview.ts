@@ -1,11 +1,6 @@
-// Web-mode helper: mint a short-lived signed URL for /fs/read so a
-// browser-native <video src=...> / <audio src=...> / pdf.js fetch can
-// authenticate without an Authorization header. Lives in lib/ rather
-// than under platform/App.web.ts because it's web-mode-only — the
-// Wails desktop binding has no FsReadPreviewURL method, so exporting
-// it from the @wails/* alias would produce a runtime undefined in
-// desktop mode. Viewer components that want to work in both modes
-// branch on import.meta.env.MODE before calling this.
+// Mints a short-lived signed URL for /fs/read so a browser-native
+// <video src=...> / <audio src=...> / pdf.js fetch can authenticate
+// without an Authorization header.
 //
 // The token is bound to (project, agent, path) and expires after 5
 // minutes (server-side default in PreviewSigner). Mint immediately

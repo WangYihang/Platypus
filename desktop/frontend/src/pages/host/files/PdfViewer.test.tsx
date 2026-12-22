@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@wails/go/app/App", () => ({
+vi.mock("@/platform/App.web", () => ({
     ReadFile: vi.fn(),
 }));
 
@@ -46,22 +46,17 @@ vi.mock("react-pdf", () => {
     return { Document, Page, pdfjs };
 });
 
-import { ReadFile } from "@wails/go/app/App";
+import { ReadFile } from "@/platform/App.web";
 import { fsReadPreviewURL } from "@/lib/fs-preview";
 import PdfViewer from "./PdfViewer";
 
-const PDF_BYTES = [37, 80, 68, 70]; // "%PDF" — payload doesn't matter, the mock ignores it.
-
 beforeEach(() => {
     fileProps.length = 0;
-    vi.spyOn(URL, "createObjectURL").mockImplementation(() => "blob:test/pdf");
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 });
 
 afterEach(() => {
     vi.mocked(ReadFile).mockReset();
     vi.mocked(fsReadPreviewURL).mockReset();
-    vi.unstubAllEnvs();
     vi.restoreAllMocks();
 });
 
@@ -78,8 +73,8 @@ describe("<PdfViewer>", () => {
         expect(typeof pdfjs.GlobalWorkerOptions.workerSrc).toBe("string");
     });
 
-    it("loads bytes and renders the first page once load succeeds", async () => {
-        vi.mocked(ReadFile).mockResolvedValueOnce(PDF_BYTES);
+    it("renders the first page once load succeeds", async () => {
+        vi.mocked(fsReadPreviewURL).mockResolvedValueOnce("https://platypus.example/spec.pdf");
 
         render(
             <PdfViewer
@@ -92,11 +87,10 @@ describe("<PdfViewer>", () => {
         await waitFor(() => {
             expect(screen.getByTestId("pdf-page-1")).toBeInTheDocument();
         });
-        expect(ReadFile).toHaveBeenCalledWith("p", "s", "/tmp/spec.pdf", 0, 0);
     });
 
     it("paginates with next/prev controls bounded to numPages", async () => {
-        vi.mocked(ReadFile).mockResolvedValueOnce(PDF_BYTES);
+        vi.mocked(fsReadPreviewURL).mockResolvedValueOnce("https://platypus.example/spec.pdf");
 
         render(
             <PdfViewer
@@ -126,60 +120,6 @@ describe("<PdfViewer>", () => {
         expect(screen.getByText(/page 2 of 3/i)).toBeInTheDocument();
     });
 
-    it("hands <Document> a Blob URL string, not a raw Uint8Array", async () => {
-        // Regression: passing { data: Uint8Array } made pdfjs transfer
-        // the underlying ArrayBuffer to its worker; the second render
-        // then crashed with "ArrayBuffer is already detached". The
-        // contract is now a stable Blob URL string — re-renders reuse
-        // the same URL, no transferables involved.
-        vi.mocked(ReadFile).mockResolvedValueOnce(PDF_BYTES);
-
-        render(
-            <PdfViewer
-                projectID="p"
-                sessionHash="s"
-                path="/tmp/spec.pdf"
-            />,
-        );
-
-        await waitFor(() => {
-            expect(screen.getByTestId("pdf-page-1")).toBeInTheDocument();
-        });
-
-        const seen = fileProps.filter((f) => f != null);
-        expect(seen.length).toBeGreaterThan(0);
-        for (const f of seen) {
-            expect(typeof f).toBe("string");
-            expect(f as string).toMatch(/^blob:/);
-        }
-    });
-
-    it("surfaces a load error when ReadFile rejects", async () => {
-        vi.mocked(ReadFile).mockRejectedValueOnce(new Error("nope"));
-
-        render(
-            <PdfViewer
-                projectID="p"
-                sessionHash="s"
-                path="/tmp/spec.pdf"
-            />,
-        );
-
-        await waitFor(() => {
-            expect(screen.getByText(/nope/i)).toBeInTheDocument();
-        });
-    });
-});
-
-// In web mode pdf.js is fed a server-minted preview URL instead of a
-// local Blob URL — that lets pdfjs do its own Range fetches against
-// /fs/read for lazy-page rendering, so opening a 50 MB PDF doesn't
-// download the whole file before the first page paints.
-describe("<PdfViewer> (web / preview-URL path)", () => {
-    beforeEach(() => {
-        vi.stubEnv("MODE", "web");
-    });
-
     it("hands <Document> the preview URL and skips ReadFile", async () => {
         vi.mocked(fsReadPreviewURL).mockResolvedValueOnce(
             "https://platypus.example/api/v1/projects/p/agents/a/fs/read?path=%2Ftmp%2Fspec.pdf&exp=1&preview_token=t",
@@ -200,7 +140,6 @@ describe("<PdfViewer> (web / preview-URL path)", () => {
         const seen = fileProps.filter((f) => f != null);
         expect(seen.length).toBeGreaterThan(0);
         for (const f of seen) {
-            // Preview URL is an absolute https URL, not a blob:.
             expect(typeof f).toBe("string");
             expect(f as string).toMatch(/^https:/);
             expect(f as string).toContain("preview_token=");

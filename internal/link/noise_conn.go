@@ -26,6 +26,7 @@ const maxPlaintext = noise.MaxMsgLen - noiseTagLen
 // straight to the underlying connection.
 type secureConn struct {
 	net.Conn
+	budget bool // both sides have one, see Hello.Budget
 
 	rmu     sync.Mutex
 	recv    *noise.CipherState

@@ -75,7 +75,7 @@ export function hostTimeline(params: URLSearchParams, role: string, nothing: boo
     const asked = params.getAll("source");
     const sources = Object.entries(NEEDS).map(([source, needs]) => ({
         source, needs, allowed: may(needs), shown: may(needs) && (asked.length > 0 ? asked.includes(source) : source !== "failed_logins"),
-        not_collected: source === "changes" && nothing ? ["autostart", "containers", "environment", "ssh_audit"] : undefined,
+        not_collected: source === "changes" && nothing ? ["autostart", "containers", "credential_files", "developer_tools", "environment", "git_repositories", "hardware", "network_security", "package_audit", "ssh_audit"] : undefined,
         since_us: nothing || source === "failed_logins" ? undefined : (seconds() - 9 * 24 * 3600) * 1e6,
     }));
     const shown = new Set(sources.filter((s) => s.shown).map((s) => s.source));

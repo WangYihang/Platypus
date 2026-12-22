@@ -22,7 +22,7 @@ test("the old address of Changes has the changes, with the filters it had", asyn
     await expect(view.getByText("The values are not kept.")).toBeVisible();
 
     await page.goto(`${HOST}/changes`);
-    await expect(details).toHaveCount(8);
+    await expect(details).toHaveCount(11);
     await view.getByRole("button", { name: "Filter", exact: true }).click();
     await page.getByRole("menuitemcheckbox", { name: "Removed" }).click();
     await page.keyboard.press("Escape");

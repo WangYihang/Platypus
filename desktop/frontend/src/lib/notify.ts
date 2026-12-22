@@ -16,6 +16,7 @@ import {
 } from "./auth";
 import { getActiveServerId, getServer, onServersChange } from "./servers";
 import type { RemoteIpInfo } from "./api";
+import { foreignPage } from "./liveConnections";
 import { wait, waitFor } from "./retryWait";
 
 type Listener = (data: unknown) => void;
@@ -37,6 +38,8 @@ interface Connection {
     /** Failures in a row, and whether the next try is waited for. */
     failures: number;
     waiting: boolean;
+    /** The server does not take this page's WebSocket: no use to try again. */
+    refused: boolean;
 }
 
 const pool = new Map<string, Connection>();
@@ -100,6 +103,7 @@ function getOrCreateConnection(serverId: string): Connection {
         state: "idle",
         failures: 0,
         waiting: false,
+        refused: false,
     };
     pool.set(serverId, c);
     return c;
@@ -152,6 +156,8 @@ async function connect(conn: Connection): Promise<void> {
                 });
             });
         } catch (err) {
+            // It just answered the ticket request, so it is there.
+            conn.refused = foreignPage(profile.url) !== null;
             setState(conn, "errored");
             conn.connecting = null;
             conn.socket = null;
@@ -227,6 +233,7 @@ function disconnect(serverId: string): void {
         conn.socket = null;
     }
     conn.connecting = null;
+    conn.refused = false;
     setState(conn, "closed");
 }
 
@@ -329,7 +336,7 @@ function removeListener(serverId: string, type: string, fn: Listener): void {
 
 async function connectIfPossible(serverId: string): Promise<void> {
     const conn = getOrCreateConnection(serverId);
-    if (conn.socket || conn.connecting) return;
+    if (conn.socket || conn.connecting || conn.refused) return;
     try {
         await connect(conn);
     } catch {
@@ -343,7 +350,7 @@ async function connectIfPossible(serverId: string): Promise<void> {
 // signed in to. What changed in between was not pushed: see
 // onConnectionStateChange.
 async function reconnect(conn: Connection): Promise<void> {
-    if (conn.waiting) return;
+    if (conn.waiting || conn.refused) return;
     conn.waiting = true;
     await wait(waitFor(++conn.failures));
     conn.waiting = false;

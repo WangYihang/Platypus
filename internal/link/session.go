@@ -48,6 +48,10 @@ type Session struct {
 	// set new ones are refused with ErrLinkMoving.
 	active atomic.Int64
 	moving atomic.Bool
+
+	// arrivals, unless nil, keeps the budget of what the streams may send at
+	// once. Both sides have one or neither: see Hello.Budget.
+	arrivals *arrivals
 }
 
 // ErrLinkMoving is returned when opening a stream on a link the server
@@ -81,7 +85,7 @@ func (s *Session) WaitIdle(ctx context.Context) error {
 // openTracked opens a yamux stream counted in active, unless the
 // session is moving. The count goes up before the moving check, so a
 // WaitIdle that started after BeginMove never misses it.
-func (s *Session) openTracked() (io.ReadWriteCloser, error) {
+func (s *Session) openTracked() (net.Conn, error) {
 	s.active.Add(1)
 	if s.moving.Load() {
 		s.active.Add(-1)
@@ -92,7 +96,15 @@ func (s *Session) openTracked() (io.ReadWriteCloser, error) {
 		s.active.Add(-1)
 		return nil, err
 	}
-	return &trackedStream{Stream: st, s: s}, nil
+	return s.budgeted(&trackedStream{Stream: st, s: s}), nil
+}
+
+// budgeted makes the writes of a stream keep to the budget, if there is one.
+func (s *Session) budgeted(st net.Conn) net.Conn {
+	if s.arrivals == nil {
+		return st
+	}
+	return &budgetStream{Conn: st, arrivals: s.arrivals}
 }
 
 // trackedStream is a yamux stream (deadlines included) whose Close
@@ -143,25 +155,29 @@ func (s *Session) OpenRaw() (io.ReadWriteCloser, error) {
 // the yamux layer (which closes conn) — double-closing conn is
 // safe on most net.Conn implementations.
 func NewClientSession(conn net.Conn) (*Session, error) {
-	cfg := yamux.DefaultConfig()
-	cfg.LogOutput = io.Discard // silence yamux's periodic info logs
-	sess, err := yamux.Client(conn, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("link: yamux client: %w", err)
-	}
-	return &Session{sess: sess}, nil
+	return newSession(conn, yamux.Client)
 }
 
 // NewServerSession is the counterpart used on the server side of
 // the connection.
 func NewServerSession(conn net.Conn) (*Session, error) {
+	return newSession(conn, yamux.Server)
+}
+
+func newSession(conn net.Conn, mux func(io.ReadWriteCloser, *yamux.Config) (*yamux.Session, error)) (*Session, error) {
 	cfg := yamux.DefaultConfig()
-	cfg.LogOutput = io.Discard
-	sess, err := yamux.Server(conn, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("link: yamux server: %w", err)
+	cfg.LogOutput = io.Discard // silence yamux's periodic info logs
+	s := &Session{}
+	if c, ok := conn.(*secureConn); ok && c.budget {
+		cfg.MaxStreamWindowSize = sharedWindow
+		s.arrivals = &arrivals{budget: newBudget(), open: s.openArrivals}
 	}
-	return &Session{sess: sess}, nil
+	sess, err := mux(conn, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("link: yamux: %w", err)
+	}
+	s.sess = sess
+	return s, nil
 }
 
 // Ping measures one round trip to the peer, with a ping of the
@@ -270,28 +286,34 @@ func (s *Session) Accept() (*v2pb.StreamHeader, io.ReadWriteCloser, error) {
 	if s.opener != nil {
 		return nil, nil, errors.New("link: Accept on a remote session")
 	}
-	stream, err := s.sess.AcceptStream()
-	if err != nil {
-		if errors.Is(err, yamux.ErrSessionShutdown) {
-			return nil, nil, io.EOF
+	for {
+		stream, err := s.sess.AcceptStream()
+		if err != nil {
+			if errors.Is(err, yamux.ErrSessionShutdown) {
+				return nil, nil, io.EOF
+			}
+			return nil, nil, fmt.Errorf("link: accept stream: %w", err)
 		}
-		return nil, nil, fmt.Errorf("link: accept stream: %w", err)
+		var hdr v2pb.StreamHeader
+		if err := ReadFrame(stream, &hdr); err != nil {
+			_ = stream.Close()
+			return nil, nil, fmt.Errorf("link: read header: %w", err)
+		}
+		// Mirror the link-session id back onto the Session the first time
+		// we see one. Lets the agent side learn its server-assigned id
+		// from the very first stream the server opens — typically the
+		// initial sysinfo refresh, fired right after link.connected
+		// — so subsequent agent-initiated streams (events) carry it too
+		// without a dedicated Hello frame.
+		if id := hdr.GetLinkSessionId(); id != "" && s.LinkSessionID() == "" {
+			s.SetLinkSessionID(id)
+		}
+		if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LINK_ARRIVALS {
+			go answerArrivals(stream)
+			continue
+		}
+		return &hdr, s.budgeted(stream), nil
 	}
-	var hdr v2pb.StreamHeader
-	if err := ReadFrame(stream, &hdr); err != nil {
-		_ = stream.Close()
-		return nil, nil, fmt.Errorf("link: read header: %w", err)
-	}
-	// Mirror the link-session id back onto the Session the first time
-	// we see one. Lets the agent side learn its server-assigned id
-	// from the very first stream the server opens — typically the
-	// initial sysinfo refresh, fired right after link.connected
-	// — so subsequent agent-initiated streams (events) carry it too
-	// without a dedicated Hello frame.
-	if id := hdr.GetLinkSessionId(); id != "" && s.LinkSessionID() == "" {
-		s.SetLinkSessionID(id)
-	}
-	return &hdr, stream, nil
 }
 
 // marshalMeta is a tiny convenience wrapper so callers don't have

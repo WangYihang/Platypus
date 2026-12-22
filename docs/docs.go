@@ -6388,7 +6388,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill, item_new",
                         "name": "kind",
                         "in": "query"
                     },
@@ -9162,7 +9162,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "What appeared, went or changed in the host's autostart, containers, environment and SSH audit\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
+                "description": "What appeared, went or changed in the host's inventory\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -18769,6 +18769,19 @@ const docTemplate = `{
                 "high_min": {
                     "type": "integer"
                 },
+                "items": {
+                    "description": "Items are the types of what is new, of Items.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "entry",
+                            "container",
+                            "port",
+                            "program"
+                        ]
+                    }
+                },
                 "limit_percent": {
                     "type": "integer"
                 },
@@ -20509,7 +20522,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -20624,7 +20638,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -24050,7 +24065,13 @@ const docTemplate = `{
                     "enum": [
                         "autostart",
                         "containers",
+                        "credential_files",
+                        "developer_tools",
                         "environment",
+                        "git_repositories",
+                        "hardware",
+                        "network_security",
+                        "package_audit",
                         "ssh_audit"
                     ]
                 },
@@ -28089,7 +28110,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "name": {
@@ -28132,7 +28154,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "params": {

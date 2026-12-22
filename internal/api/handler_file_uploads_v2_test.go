@@ -89,7 +89,8 @@ func writePlugin(t *testing.T) *agentplugin.Registry {
 	if err := os.WriteFile(paths.PublisherKeyFile(agentplugin.HumanKeyID(pk)), pub, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sig, err := agentplugin.Sign(sk, wasm, agentplugin.DefaultTrustedComment("sys_files_write.wasm"))
+	manifest := agentplugin.SetKeyID(read("plugin.yaml"), pk)
+	sig, err := agentplugin.SignPackage(sk, manifest, wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,10 +99,9 @@ func writePlugin(t *testing.T) *agentplugin.Registry {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { reg.Close(context.Background()) })
-	manifest := bytes.ReplaceAll(read("plugin.yaml"), []byte("REPLACE_WITH_YOUR_KEY_ID"), []byte(agentplugin.HumanKeyID(pk)))
 	if err := reg.InstallFromBytes(context.Background(), agentplugin.InstallParams{
 		PluginID: "com.platypus.sys-files-write", Version: filepath.Base(src[0]), PublisherPubkey: pub,
-		Manifest: manifest, Wasm: wasm, Signature: []byte(agentplugin.EncodeSignature(sig)),
+		Manifest: manifest, Wasm: wasm, Signature: sig,
 		Actor: "test", GrantedCapabilities: []agentplugin.CapabilityID{"fs.write"},
 	}, nil); err != nil {
 		t.Fatal(err)
