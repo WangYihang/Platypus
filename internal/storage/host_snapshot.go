@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"strings"
 )
 
 // HostSnapshot is the latest snapshot of one inventory kind for a
@@ -173,4 +175,43 @@ func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, e
 	}
 	out.Payload = decodeSnapshotPayload(payload, encoding)
 	return &out, nil
+}
+
+// InventoryTimes says when each kind of inventory of a host, by its
+// InventoryKind or HostList name, was last collected. A kind without
+// data is left out.
+func (db *DB) InventoryTimes(ctx context.Context, hostID string) (map[string]int64, error) {
+	tables := map[string]string{
+		InventoryKindEnv: "host_env_snapshots", InventoryKindSSHAudit: sshAuditTable, InventoryKindAutostart: autostartTable,
+		InventoryKindContainers: containersTable,
+	}
+	maps.Copy(tables, hostListTables)
+	parts := []string{
+		`SELECT '` + InventoryKindHistory + `', MAX(last_seen_at_unix) FROM host_command_history WHERE host_id = ?`,
+		`SELECT '` + InventoryKindAuthEvents + `', MAX(read_at_unix) FROM host_auth_sources WHERE host_id = ?`,
+	}
+	for kind, table := range tables {
+		parts = append(parts, `SELECT '`+kind+`', collected_at_unix FROM `+table+` WHERE host_id = ?`)
+	}
+	args := make([]any, len(parts))
+	for i := range args {
+		args[i] = hostID
+	}
+	rows, err := db.QueryContext(ctx, strings.Join(parts, ` UNION ALL `), args...)
+	if err != nil {
+		return nil, fmt.Errorf("inventory times: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]int64{}
+	for rows.Next() {
+		var kind string
+		var at sql.NullInt64
+		if err := rows.Scan(&kind, &at); err != nil {
+			return nil, fmt.Errorf("inventory times: %w", err)
+		}
+		if at.Int64 != 0 {
+			out[kind] = at.Int64
+		}
+	}
+	return out, rows.Err()
 }

@@ -20,11 +20,16 @@ import (
 
 func notCovered(inventory.CompareKey) bool { return false }
 
-// compareFacts has what the agent last reported. Left out is what always
-// differs: the host's name, addresses and boot time.
-func (s *Service) compareFacts(_ context.Context, _ *inventory.Redactor, h *storage.Host) (*compareSide, error) {
-	// A fact that is not there was not reported.
-	side := &compareSide{at: h.LastSeenAt.Unix(), CompareSide: inventory.CompareSide{Collected: true, Covers: notCovered}}
+// HostFact is something the agent reported about its host.
+type HostFact struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// hostFacts has what the agent last reported, without what always
+// differs between hosts: the name, the addresses and the boot time. A
+// fact it did not report is empty.
+func hostFacts(h *storage.Host) []HostFact {
 	cores, memory := "", ""
 	if h.NumCPU > 0 {
 		cores = strconv.Itoa(h.NumCPU)
@@ -33,16 +38,22 @@ func (s *Service) compareFacts(_ context.Context, _ *inventory.Redactor, h *stor
 		// Machines of one size differ by a few pages.
 		memory = fmt.Sprintf("%.1f GiB", float64(h.MemTotalBytes)/(1<<30))
 	}
-	for i, f := range [][2]string{
+	return []HostFact{
 		{"Operating system", h.OS}, {"Platform", h.Platform}, {"Platform version", h.PlatformVersion}, {"Kernel", h.KernelVersion},
 		{"Architecture", h.Arch}, {"Time zone", h.Timezone},
 		{"CPU", h.CPUModel}, {"CPU cores", cores}, {"Memory", memory}, {"GPU", h.GPUSummary},
 		{"Machine type", h.MachineType}, {"Chassis", h.ChassisType}, {"Vendor", h.ProductVendor}, {"Product", h.ProductName},
 		{"BIOS vendor", h.BIOSVendor}, {"BIOS version", h.BIOSVersion},
 		{"Agent version", h.BuildVersion}, {"Agent commit", h.BuildCommit}, {"Agent runs as", h.CurrentUser},
-	} {
-		if f[1] != "" {
-			side.Add(inventory.CompareKey{Order: i, Name: f[0]}, f[1], false, false)
+	}
+}
+
+func (s *Service) compareFacts(_ context.Context, _ *inventory.Redactor, h *storage.Host) (*compareSide, error) {
+	// A fact that is not there was not reported.
+	side := &compareSide{at: h.LastSeenAt.Unix(), CompareSide: inventory.CompareSide{Collected: true, Covers: notCovered}}
+	for i, f := range hostFacts(h) {
+		if f.Value != "" {
+			side.Add(inventory.CompareKey{Order: i, Name: f.Name}, f.Value, false, false)
 		}
 	}
 	return side, nil
@@ -150,6 +161,17 @@ func maskedText(red *inventory.Redactor, mask func() string) (string, bool) {
 	return out, red.Masked() > before
 }
 
+func kernelThread(p *inventory.EnvProcess) bool {
+	return len(p.Cmdline) == 0 && (p.PID == 2 || p.PPID == 2)
+}
+
+func processUser(p *inventory.EnvProcess) string {
+	if p.User == "" {
+		return "uid " + strconv.Itoa(p.UID)
+	}
+	return p.User
+}
+
 // compareProcesses has a row per process name, with the users and
 // command lines it runs as. Kernel threads are left out: how many there
 // are depends on the hardware.
@@ -159,18 +181,14 @@ func (s *Service) compareProcesses(ctx context.Context, red *inventory.Redactor,
 		return side, err
 	}
 	for _, p := range snap.Processes {
-		if len(p.Cmdline) == 0 && (p.PID == 2 || p.PPID == 2) {
+		if kernelThread(&p) {
 			continue
 		}
 		command, masked := maskedText(red, func() string { return strings.Join(red.Cmdline(p.Cmdline), " ") })
 		if command == "" {
 			command = p.Executable
 		}
-		who := p.User
-		if who == "" {
-			who = "uid " + strconv.Itoa(p.UID)
-		}
-		side.Add(inventory.CompareKey{Name: p.Name}, strings.TrimSpace(who+": "+command), masked, snap.Truncated || p.CmdlineTruncated)
+		side.Add(inventory.CompareKey{Name: p.Name}, strings.TrimSpace(processUser(&p)+": "+command), masked, snap.Truncated || p.CmdlineTruncated)
 	}
 	truncated := snap.Truncated
 	side.Covers = func(inventory.CompareKey) bool { return !truncated }
@@ -227,27 +245,41 @@ func sshCompareNote(conf *sshaudit.Config, settings, exact bool) string {
 	return ""
 }
 
+// hostList returns the list last read from the host and when that was,
+// nil when it never was.
+func (s *Service) hostList(ctx context.Context, kind, hostID string) (*inventory.HostList, int64, error) {
+	stored, err := s.db.HostLists().Get(ctx, kind, hostID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, 0, nil
+	}
+	list := &inventory.HostList{}
+	if err == nil {
+		err = json.Unmarshal(stored.Payload, list)
+	}
+	if err != nil {
+		return nil, 0, &Error{Kind: KindInternal, Msg: "load " + kind, Err: err}
+	}
+	return list, stored.CollectedAtUnix, nil
+}
+
+func hostListCutNote(list *inventory.HostList, kind string) string {
+	return fmt.Sprintf("only %d of %d %s were read", len(list.Items), list.Total, kind)
+}
+
 // compareHostList loads a list that was read on request (#473).
 func compareHostList(kind string) func(*Service, context.Context, *inventory.Redactor, *storage.Host) (*compareSide, error) {
 	return func(s *Service, ctx context.Context, _ *inventory.Redactor, h *storage.Host) (*compareSide, error) {
-		stored, err := s.db.HostLists().Get(ctx, kind, h.ID)
-		if errors.Is(err, storage.ErrNotFound) {
-			return &compareSide{}, nil
+		list, at, err := s.hostList(ctx, kind, h.ID)
+		if err != nil || list == nil {
+			return &compareSide{}, err
 		}
-		var list inventory.HostList
-		if err == nil {
-			err = json.Unmarshal(stored.Payload, &list)
-		}
-		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "load " + kind, Err: err}
-		}
-		side := &compareSide{CompareSide: inventory.CompareSide{Collected: true}, at: stored.CollectedAtUnix, source: list.Source}
+		side := &compareSide{CompareSide: inventory.CompareSide{Collected: true}, at: at, source: list.Source}
 		for _, it := range list.Items {
 			side.Add(inventory.CompareKey{Order: it.Order, Name: it.Name}, it.Value, false, false)
 		}
 		if list.Total > len(list.Items) {
 			side.incomplete = true
-			side.notes = []string{fmt.Sprintf("only %d of %d %s were read", len(list.Items), list.Total, kind)}
+			side.notes = []string{hostListCutNote(list, kind)}
 			side.Covers = notCovered
 		}
 		return side, nil

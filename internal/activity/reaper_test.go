@@ -19,6 +19,7 @@ type fakeRetention struct {
 	sessions int
 	bulk     int
 	alerts   int
+	reports  int
 }
 
 func (f fakeRetention) AuditRetentionDays() int         { return f.audit }
@@ -26,6 +27,7 @@ func (f fakeRetention) ResumableJobRetentionDays() int  { return f.jobs }
 func (f fakeRetention) ClosedSessionRetentionDays() int { return f.sessions }
 func (f fakeRetention) BulkTaskRetentionDays() int      { return f.bulk }
 func (f fakeRetention) AlertRetentionDays() int         { return f.alerts }
+func (f fakeRetention) ReportRetentionDays() int        { return f.reports }
 
 // TestReaper_SweepPrunesFinishedJobs proves the existing retention
 // reaper also prunes finished resumable jobs per the setting (#432),
@@ -126,5 +128,38 @@ func TestReaper_SweepPrunesFinishedBulkTasks(t *testing.T) {
 	NewReaper(db, fakeRetention{bulk: 30}, slog.Default()).sweep(ctx)
 	if _, err := db.BulkTasks().Get(ctx, "old"); !errors.Is(err, storage.ErrNotFound) || left() != 2 {
 		t.Errorf("old task: %v, %d left; want it gone and 2 left", err, left())
+	}
+}
+
+// TestReaper_SweepPrunesHostReports: reports older than the setting are
+// deleted; with 0, the default, all are kept (#471).
+func TestReaper_SweepPrunesHostReports(t *testing.T) {
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx, now := context.Background(), time.Now()
+	owner := &user.User{ID: "u-1", Username: "u1", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}
+	if err := db.Users().Create(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Projects().Create(ctx, &storage.Project{ID: "p-1", Slug: "p-1", Name: "p-1", CreatedAt: now, CreatedBy: owner.ID}); err != nil {
+		t.Fatal(err)
+	}
+	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: "p-1", Fingerprint: "f", Hostname: "h"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, days := range map[string]int{"old": 40, "new": 20} {
+		if err := db.HostReports().Create(ctx, &storage.HostReport{ID: id, ProjectID: "p-1", HostID: host.ID, CreatedAtMs: now.AddDate(0, 0, -days).UnixMilli(), Payload: []byte("{}")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ days, left int }{{0, 2}, {30, 1}} {
+		NewReaper(db, fakeRetention{reports: tc.days}, slog.Default()).sweep(ctx)
+		if _, _, total, err := db.HostReports().List(ctx, host.ID, storage.PageOpts{}); err != nil || total != tc.left {
+			t.Errorf("%d days: %d reports left, want %d (%v)", tc.days, total, tc.left, err)
+		}
 	}
 }

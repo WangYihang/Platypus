@@ -612,9 +612,8 @@ and `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`):
   empty means the built-in list: `*TOKEN*`, `*SECRET*`, `*PASSWORD*`,
   `*_KEY`, …) and anything that looks like a secret whatever its name
   (private keys, AWS, GitHub, GitLab, Slack and Platypus tokens, JWTs,
-  passwords in URLs). The same rules mask `NAME=value` and
-  `--flag=value` arguments in recorded commands and process command
-  lines.
+  passwords in URLs). The same rules mask `NAME=value`, `--flag=value`
+  and `--flag value` in recorded commands and process command lines.
 - **`disabled`**: do not collect (on connect or on demand; on demand
   answers `409`). Data already stored stays readable.
 
@@ -680,7 +679,8 @@ Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 (`inventory.compare`, `inventory.compare.export`,
 `inventory.compare.read`), are recorded with their filters, except an
 environment value searched for, recorded only as `value_query`, and the
-user of a login event, recorded only as `user_query`.
+user of a login event, recorded only as `user_query`. [Host
+reports](host-report.md) are recorded as `host.report.*`.
 Repeated identical views within five minutes share one row with a count.
 AI agents read the same data through the [MCP tools](mcp.md#tools), which
 are audited the same way, with `origin: mcp`.

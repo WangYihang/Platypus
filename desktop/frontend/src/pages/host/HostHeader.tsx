@@ -1,4 +1,4 @@
-import { Archive, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
+import { Archive, FileText, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,6 +28,7 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
+import ReportDialog from "./ReportDialog";
 
 interface Props {
     host: Host;
@@ -51,6 +52,7 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     <Badge tone={state.tone} dot className="gap-2 text-sm font-normal">
                         {state.label}
                     </Badge>
+                    {host.archived_at && <Badge tone="neutral">Archived</Badge>}
                     {latency && (
                         <span className="text-sm text-text-secondary" title="Round trip between the server and the agent">
                             <span className="sr-only">Latency </span>
@@ -79,15 +81,32 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                 </p>
                 <HostTags projectID={host.project_id} hostID={host.id} />
             </div>
-            {role === "viewer" ? (
-                <p className="flex min-h-8 items-center gap-2 text-text-secondary">
-                    <Info className="size-3.5 shrink-0" />
-                    Your role is viewer, so you can look but not change anything.
-                </p>
-            ) : (
-                <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+                {role === "viewer" && (
+                    <p className="flex min-h-8 items-center gap-2 text-text-secondary">
+                        <Info className="size-3.5 shrink-0" />
+                        Your role is viewer, so you can look but not change anything.
+                    </p>
+                )}
+                <ReportButton host={host} role={role} live={live} />
+                {role !== "viewer" && (
+                    <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+                )}
+            </div>
         </div>
+    );
+}
+
+function ReportButton({ host, role, live }: Pick<Props, "host" | "role" | "live">) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                <FileText />
+                Report
+            </Button>
+            {open && <ReportDialog host={host} canRefresh={live && hasRole(role, "operator")} onClose={() => setOpen(false)} />}
+        </>
     );
 }
 
@@ -151,7 +170,7 @@ function MoreMenu({ host, role, live, refreshing, onRefresh }: Props) {
                         <RotateCw />
                         Refresh now
                     </DropdownMenuItem>
-                    {hasRole(role, "admin") && (
+                    {hasRole(role, "admin") && !host.archived_at && (
                         <DropdownMenuItem onSelect={() => setArchiving(true)}>
                             <Archive />
                             Archive host…

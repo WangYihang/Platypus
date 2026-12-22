@@ -483,6 +483,19 @@ func (r *AlertsRepo) List(ctx context.Context, f AlertFilter) ([]*Alert, string,
 	return alerts, next, nil
 }
 
+// Count is how many alerts List has over all its pages.
+func (r *AlertsRepo) Count(ctx context.Context, f AlertFilter) (int, error) {
+	if len(f.Kinds) == 0 {
+		return 0, nil
+	}
+	where, args := f.where()
+	n := 0
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alerts WHERE `+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("alerts: count: %w", err)
+	}
+	return n, nil
+}
+
 // Get returns an alert, or ErrNotFound.
 func (r *AlertsRepo) Get(ctx context.Context, id string) (*Alert, error) {
 	a, err := scanAlert(r.db.QueryRowContext(ctx, `SELECT `+alertCols+` FROM alerts WHERE id = ?`, id))
