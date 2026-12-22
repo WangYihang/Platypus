@@ -50,7 +50,7 @@
 </tbody></table></div>{{end}}{{end}}{{end -}}
 
 {{- define "containers"}}{{$commands := .Commands}}{{with .Containers}}<p>{{plural .Images "image" "images"}} on the host.</p>{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>Name</th><th>Image</th><th>State</th><th>Ports</th>{{if $commands}}<th>Command</th>{{end}}<th>Flags</th></tr></thead><tbody>
-{{- range .Items}}<tr><td>{{.Name}}{{with .Pod}}<br><span class="soft">pod {{.}}</span>{{end}}</td><td>{{.Image}}<br><span class="soft">{{.Runtime}}{{with .User}}, user {{.}}{{end}}</span></td><td>{{.State}}</td><td>{{range .Ports}}<code>{{.}}</code><br>{{end}}</td>{{if $commands}}<td><code>{{.Command}}</code></td>{{end}}<td>{{if .Privileged}}<strong>privileged</strong><br>{{end}}{{range .Flags}}{{words .}}<br>{{end}}</td></tr>{{end -}}
+{{- range .Items}}<tr><td>{{.Name}}{{with .Pod}}<br><span class="soft">pod {{.}}</span>{{end}}</td><td>{{.Image}}<br><span class="soft">{{.Runtime}}{{with .User}}, user {{.}}{{end}}</span></td><td>{{.State}}</td><td>{{range .Ports}}<code>{{.}}</code><br>{{end}}</td>{{if $commands}}<td><code>{{.Command}}</code></td>{{end}}<td>{{range .Flags}}{{words .}}<br>{{end}}</td></tr>{{end -}}
 </tbody></table></div>{{end}}{{end}}{{end -}}
 
 {{- define "environment"}}{{$values := .Values}}{{with .Environment}}{{if not $values}}<p class="soft">Names only.</p>{{end}}{{template "cut" .}}{{if and .Items $values}}<div class="scroll"><table><thead><tr><th>Name</th><th>Value</th><th class="n">Processes</th><th class="n">Files</th></tr></thead><tbody>

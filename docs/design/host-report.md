@@ -195,7 +195,7 @@ have is greyed out with the reason. A stale or missing section has the
 refresh action its view has, for those who may use it. **Create report**
 stores it and opens it: two clicks with nothing changed.
 
-**Reports**, a view of the host, is the list. A report opens over it in a
+**Reports**, a view of the host, is the list. A report opens in its place, in a
 frame without scripts and without access to the page around it
 (`sandbox=""`), and has a URL of its own. An archived host has its page too,
 reachable from *Hosts → Archived*.

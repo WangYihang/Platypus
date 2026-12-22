@@ -45,9 +45,8 @@ test("a report is two clicks, is kept, and its file needs nothing else", async (
     await file.close();
 
     // It stays in the list until someone deletes it.
-    await page.keyboard.press("Escape");
+    await viewer(page).getByRole("button", { name: "All reports" }).click();
     await expect(viewer(page)).toBeHidden();
-    await page.reload();
     const rows = page.getByRole("row").filter({ hasText: "Alerts" });
     await expect(rows.first()).toBeVisible();
     const before = await rows.count();

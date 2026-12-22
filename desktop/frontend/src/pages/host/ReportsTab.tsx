@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, FileText, Trash2 } from "lucide-react";
+import { ArrowLeft, Eye, FileText, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -10,14 +10,6 @@ import IconButton from "@/components/IconButton";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import {
     type HostReport,
     type HostReportsPage,
@@ -39,8 +31,7 @@ import type { PluginUIProps } from "./plugins/registry";
 
 const secondary = "text-text-secondary";
 
-// ReportsTab is the reports made on a host. The one named in the URL is
-// open.
+// ReportsTab is the reports made on a host, or the one named in the URL.
 export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) {
     const client = useQueryClient();
     const [params, setParams] = useSearchParams();
@@ -96,6 +87,9 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
     );
     const days = page.first?.retention_days;
 
+    if (opened) {
+        return <ReportViewer key={opened} projectID={projectID} hostID={hostID} id={opened} onClose={() => setParams({})} />;
+    }
     return (
         <>
             <DataTable<HostReport>
@@ -118,9 +112,6 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
                 }
             />
             {!!days && <p className="mt-2 text-xs text-text-secondary">Reports are deleted after {days} days.</p>}
-            {opened && (
-                <ReportViewer key={opened} projectID={projectID} hostID={hostID} id={opened} onClose={() => setParams({})} />
-            )}
             <ConfirmDialog
                 open={deleting !== null}
                 onOpenChange={(open) => !open && setDeleting(null)}
@@ -168,36 +159,30 @@ function ReportViewer({ projectID, hostID, id, onClose }: { projectID: string; h
         }
     }
     return (
-        <Dialog open onOpenChange={onClose}>
-            <DialogContent
-                className="flex h-[calc(100vh-2rem)] flex-col sm:max-w-[min(72rem,calc(100vw-2rem))]"
-                data-testid="host-report-viewer"
-            >
-                <DialogHeader>
-                    <DialogTitle>Report</DialogTitle>
-                    <DialogDescription>For a PDF, download the HTML file, open it and print it.</DialogDescription>
-                </DialogHeader>
-                {page.data ? (
-                    <iframe title="Report" sandbox="" srcDoc={page.data} className="min-h-0 w-full flex-1 rounded-md border bg-white" />
-                ) : (
-                    <div className="flex-1">
-                        <StateView state="loading" what="the report" error={page.error} onRetry={page.refetch} />
-                    </div>
-                )}
-                <DialogFooter>
-                    {(["json", "html"] as const).map((format) => (
-                        <Button
-                            key={format}
-                            variant={format === "html" ? "default" : "outline"}
-                            disabled={!page.data || saving !== null}
-                            loading={saving === format}
-                            onClick={() => void download(format)}
-                        >
-                            Download {format.toUpperCase()}
-                        </Button>
-                    ))}
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <div className="flex flex-col gap-3" data-testid="host-report-viewer">
+            <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="ghost" className="mr-auto" onClick={onClose}>
+                    <ArrowLeft /> All reports
+                </Button>
+                {(["json", "html"] as const).map((format) => (
+                    <Button
+                        key={format}
+                        size="sm"
+                        variant="outline"
+                        disabled={!page.data || saving !== null}
+                        loading={saving === format}
+                        onClick={() => void download(format)}
+                    >
+                        Download {format.toUpperCase()}
+                    </Button>
+                ))}
+            </div>
+            {page.data ? (
+                <iframe title="Report" sandbox="" srcDoc={page.data} className="h-[75vh] w-full rounded-md border" />
+            ) : (
+                <StateView state="loading" what="the report" error={page.error} onRetry={page.refetch} />
+            )}
+            <p className="text-xs text-text-secondary">For a PDF, download the HTML file, open it and print it.</p>
+        </div>
     );
 }
