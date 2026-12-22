@@ -22,7 +22,7 @@ const openButton = (page: Page) =>
 
 // A terminal is a real, recorded and audited shell on the host, so it
 // opens only when asked for (#524); once open it survives view switches
-// and collapsing the drawer.
+// and collapsing the dock.
 test("a terminal opens on click only, and then stays open", async ({ page }) => {
     await loginAsAdmin(page);
     const before = await openShellCount();
@@ -30,7 +30,7 @@ test("a terminal opens on click only, and then stays open", async ({ page }) => 
     // The host is reachable: this is when a shell used to open by itself.
     await expect(openButton(page)).toBeEnabled({ timeout: 15_000 });
     await expect(page.getByText("etc", { exact: true })).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId("host-activity-info").click();
+    await page.getByTestId("host-view-info").click();
     await page.waitForTimeout(1_500);
     await expect(page.locator(".xterm")).toHaveCount(0);
     expect(await openShellCount()).toBe(before);
@@ -42,12 +42,11 @@ test("a terminal opens on click only, and then stays open", async ({ page }) => 
     await page.keyboard.type("echo still-$((40+2))\n");
     await expect(rows).toContainText("still-42", { timeout: 10_000 });
 
-    await page.getByTestId("host-activity-files").click();
+    await page.getByTestId("host-view-files").click();
     await expect(rows).toContainText("still-42");
-    const toggle = page.getByTestId("terminal-toggle-drawer");
-    await toggle.click();
-    await expect(page.getByTestId("terminal-drawer")).toHaveAttribute("data-collapsed", "true");
-    await toggle.click();
+    await page.getByRole("button", { name: "Collapse terminal" }).click();
+    await expect(page.getByTestId("terminal-dock")).toHaveAttribute("data-open", "false");
+    await page.getByRole("button", { name: "Expand terminal" }).click();
     await expect(rows).toContainText("still-42");
     await expect(page.locator(".xterm")).toHaveCount(1);
     expect(await openShellCount()).toBe(before + 1);

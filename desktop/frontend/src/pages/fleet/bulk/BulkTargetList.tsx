@@ -5,7 +5,7 @@ import type { Host } from "@/lib/api";
 import { hostOnline } from "@/lib/time";
 
 import { formatTag } from "../tags/hostTags";
-import { hostLabel } from "./bulkTargets";
+import { hostName } from "@/lib/hostName";
 
 // BulkTargetList previews the hosts a bulk action will go to: the
 // filtered host list as it was when the dialog opened, one tickbox per
@@ -66,10 +66,10 @@ export default function BulkTargetList({
                                 checked={pickable && selected.has(h.id)}
                                 disabled={disabled || !pickable}
                                 onCheckedChange={() => toggle(h.id)}
-                                aria-label={`Include ${hostLabel(h)}`}
+                                aria-label={`Include ${hostName(h)}`}
                             />
                             <StatusDot tone={online ? "success" : "neutral"} title={online ? "Online" : "Offline"} />
-                            <span className="font-medium text-text-primary">{hostLabel(h)}</span>
+                            <span className="font-medium text-text-primary">{hostName(h)}</span>
                             <span className="text-xs text-text-muted">{h.build_version || "unknown build"}</span>
                             {!pickable ? (
                                 <span className="text-xs text-text-muted">no agent: cannot be targeted</span>

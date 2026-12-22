@@ -1,6 +1,5 @@
 import { RefreshCw, KeyRound } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 
 import { font, palette, space } from "../../../layout/theme";
 import type { HostConfigAudit } from "../../../lib/api";
@@ -9,6 +8,7 @@ import { fromNow } from "../../../lib/time";
 import { RISKS, riskTone } from "./riskTone";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
+import { HostActionButton } from "../HostContext";
 
 interface Props {
     audit: HostConfigAudit | null | undefined;
@@ -71,7 +71,7 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
 
             <span style={{ flex: 1 }} />
 
-            <Button
+            <HostActionButton
                 type="button"
                 size="sm"
                 variant="outline"
@@ -80,7 +80,7 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
             >
                 <RefreshCw />
                 {isAnyRunning ? "Auditing…" : audit ? "Re-audit" : "Run audit"}
-            </Button>
+            </HostActionButton>
         </div>
     );
 }

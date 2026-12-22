@@ -1,0 +1,133 @@
+import type { Role } from "@/lib/roles";
+
+// The navigation, once: the tab row, the sub-tabs, the command palette,
+// the project switcher and the redirects of old URLs all read it.
+
+export interface NavPage {
+    // Below /projects/:slug for project pages, below / for global ones.
+    path: string;
+    label: string;
+    // The lowest role that can use the page. The server checks every
+    // request; this only decides what to offer.
+    minRole?: Role;
+    // More words the command palette finds the page by.
+    keywords?: string;
+    // Shows how many hosts wait for approval.
+    pending?: boolean;
+    // The page's sub-tabs. The first one is where the page opens.
+    children?: readonly NavPage[];
+}
+
+export const PROJECT_NAV: readonly NavPage[] = [
+    { path: "overview", label: "Overview", keywords: "dashboard" },
+    {
+        path: "hosts",
+        label: "Hosts",
+        keywords: "fleet machines agents",
+        pending: true,
+        children: [
+            { path: "hosts", label: "Hosts" },
+            {
+                path: "hosts/enrollment",
+                label: "Enrollment",
+                keywords: "enroll",
+                pending: true,
+                children: [
+                    { path: "hosts/enrollment/approvals", label: "Approvals", keywords: "pending approve reject", pending: true },
+                    { path: "hosts/enrollment/install", label: "Install commands", minRole: "admin", keywords: "artifacts curl" },
+                    { path: "hosts/enrollment/tokens", label: "Enrollment tokens", minRole: "admin", keywords: "pat" },
+                ],
+            },
+            { path: "hosts/topology", label: "Topology", keywords: "mesh graph network" },
+            { path: "hosts/archived", label: "Archived", keywords: "restore" },
+        ],
+    },
+    {
+        path: "activity",
+        label: "Activity",
+        keywords: "history log",
+        children: [
+            { path: "activity/sessions", label: "Sessions" },
+            { path: "activity/events", label: "Events", keywords: "audit" },
+            { path: "activity/recordings", label: "Recordings", keywords: "terminal playback" },
+            { path: "activity/transfers", label: "Transfers", keywords: "uploads downloads" },
+        ],
+    },
+    { path: "security", label: "Security", keywords: "findings scan" },
+    { path: "inventory", label: "Inventory", keywords: "environment command history search" },
+    {
+        path: "settings",
+        label: "Settings",
+        keywords: "project",
+        children: [
+            { path: "settings/general", label: "General", keywords: "identity slug delete" },
+            { path: "settings/members", label: "Members", keywords: "team roles users" },
+            { path: "settings/collection", label: "Data collection", minRole: "admin", keywords: "inventory policy log forwarding" },
+        ],
+    },
+];
+
+export const GLOBAL_NAV: readonly NavPage[] = [
+    { path: "projects", label: "Projects" },
+    { path: "servers", label: "Servers" },
+    { path: "marketplace", label: "Marketplace", keywords: "plugins" },
+    {
+        path: "admin",
+        label: "Admin",
+        minRole: "admin",
+        children: [
+            { path: "admin/users", label: "Users", minRole: "admin" },
+            { path: "admin/access-control", label: "Access control", minRole: "admin", keywords: "roles permissions" },
+            { path: "admin/settings", label: "Server settings", minRole: "admin" },
+            { path: "admin/plugin-publishers", label: "Plugin publishers", minRole: "admin", keywords: "trust keys" },
+            { path: "admin/server", label: "Server status", minRole: "admin", keywords: "metrics memory cpu goroutines uptime version" },
+        ],
+    },
+];
+
+// MOVED_PAGES are project pages that used to live elsewhere. What
+// followed the old path, and the query, stay.
+export const MOVED_PAGES: Readonly<Record<string, string>> = {
+    enrollment: "hosts/enrollment",
+    members: "settings/members",
+};
+
+export function projectHref(slug: string, path = "overview"): string {
+    return `/projects/${slug}/${path}`;
+}
+
+export const DEFAULT_HOST_VIEW = "info";
+
+export function hostHref(slug: string, hostID: string, view: string = DEFAULT_HOST_VIEW): string {
+    return projectHref(slug, `hosts/${hostID}/${view}`);
+}
+
+// allPages is a navigation with its sub-tabs, parents first. A sub-tab
+// with its parent's path is the parent.
+export function allPages(pages: readonly NavPage[]): NavPage[] {
+    return pages.flatMap((p) => [p, ...allPages((p.children ?? []).filter((c) => c.path !== p.path))]);
+}
+
+const under = (path: string, page: string) => path === page || path.startsWith(`${page}/`);
+
+// activePage is the page of a list that path is on or below. The longest
+// one wins: "hosts/topology" is not the "hosts" sub-tab.
+export function activePage(pages: readonly NavPage[], path: string): NavPage | undefined {
+    return pages.filter((p) => under(path, p.path)).sort((a, b) => b.path.length - a.path.length)[0];
+}
+
+// pathInProject is what follows /projects/:slug/ in a location.
+export function pathInProject(pathname: string): string {
+    return pathname.split("/").slice(3).join("/");
+}
+
+// sameSectionHref is where another project opens from pathname: the same
+// section, without the host or filters, which are the old project's.
+export function sameSectionHref(slug: string, pathname: string): string {
+    return projectHref(slug, activePage(allPages(PROJECT_NAV), pathInProject(pathname))?.path);
+}
+
+// isHostID is false for the sub-tabs beside /hosts/:hostId.
+export function isHostID(segment: string | undefined): segment is string {
+    return !!segment && !allPages(PROJECT_NAV).some((p) => p.path === `hosts/${segment}`);
+}

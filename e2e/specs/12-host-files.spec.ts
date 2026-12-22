@@ -16,9 +16,7 @@ test.describe("host files", () => {
             .locator("table tbody tr")
             .first()
             .click();
-        // Files is the default landing tab on the host detail; the
-        // ActivityBar entry lives at data-testid="host-activity-files".
-        await page.getByTestId("host-activity-files").click();
+        await page.getByTestId("host-view-files").click();
         await expect(page).toHaveURL(/\/projects\/default\/hosts\/[^/]+\/files$/);
 
         // /etc is on every Linux agent; if the listing rendered at

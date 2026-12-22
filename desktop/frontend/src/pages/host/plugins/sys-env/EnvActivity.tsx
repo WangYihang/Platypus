@@ -1,4 +1,4 @@
-// Environment tab — shows the snapshot collected by sys-env-linux:
+// Environment view: shows the snapshot collected by sys-env-linux:
 // every readable process's environment plus the variables parsed from
 // system / per-user environment and shell startup files.
 //
@@ -9,9 +9,8 @@
 // host's inventory policy redacts; RedactionNotice explains which.
 
 import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +25,6 @@ import {
 import Card from "../../../../components/Card";
 import DataList from "../../../../components/DataList";
 import Mono from "../../../../components/Mono";
-import RefreshButton from "../../../../components/RefreshButton";
 import { font, palette, space } from "../../../../layout/theme";
 import {
     HostEnvFile,
@@ -35,12 +33,12 @@ import {
     getHostEnvironment,
     refreshHostEnvironment,
 } from "../../../../lib/api";
-import { humanizeError } from "../../../../lib/humanizeError";
 import { qk } from "../../../../lib/queryKeys";
 import { fromNow } from "../../../../lib/time";
 
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
+import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { Badge } from "@/components/ui/badge";
@@ -241,7 +239,7 @@ function ProcessesPane({
         <div
             style={{
                 display: "grid",
-                gridTemplateColumns: "minmax(260px, 360px) minmax(0, 1fr)",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
                 gap: space[3],
                 alignItems: "start",
             }}
@@ -361,7 +359,7 @@ function FilesPane({
         <div
             style={{
                 display: "grid",
-                gridTemplateColumns: "minmax(260px, 360px) minmax(0, 1fr)",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
                 gap: space[3],
                 alignItems: "start",
             }}
@@ -430,12 +428,11 @@ function PickRow({ active, onClick, children }: { active: boolean; onClick: () =
 
 function SnapshotSummary({
     snapshot,
-    onRefresh,
-    refreshing,
+    ...ids
 }: {
     snapshot: HostEnvSnapshot;
-    onRefresh: () => void;
-    refreshing: boolean;
+    projectID: string;
+    hostID: string;
 }) {
     return (
         <Card
@@ -450,11 +447,7 @@ function SnapshotSummary({
                     </span>
             }
             actions={
-                    <RefreshButton
-                        loading={refreshing}
-                        onClick={onRefresh}
-                        label="Collect now"
-                    />
+                    <CollectEnv {...ids} />
             }
             data-testid="env-snapshot-summary"
         >
@@ -494,22 +487,11 @@ function snapshotListCount(declared: number | undefined, items?: unknown[]): num
 }
 
 function useEnvSnapshot(projectID: string, hostID: string, active: boolean, query: string) {
-    const queryClient = useQueryClient();
     const envQuery = useQuery({
         queryKey: qk.hostEnvironment(projectID, hostID),
         queryFn: () => getHostEnvironment(projectID, hostID),
         enabled: active,
         refetchOnWindowFocus: false,
-    });
-    const refresh = useMutation({
-        mutationFn: () => refreshHostEnvironment(projectID, hostID),
-        onSuccess: (fresh) => {
-            queryClient.setQueryData(qk.hostEnvironment(projectID, hostID), fresh);
-            toast.success("Environment refreshed");
-        },
-        onError: (e) => toast.error(humanizeError(e)),
-        onSettled: () =>
-            void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
     });
     const snapshot = envQuery.data?.snapshot ?? null;
     const processes = useMemo(
@@ -534,24 +516,22 @@ function useEnvSnapshot(projectID: string, hostID: string, active: boolean, quer
         isLoading: envQuery.isLoading,
         error: envQuery.error,
         refetch: envQuery.refetch,
-        isFetching: envQuery.isFetching,
-        refresh,
         processes,
         files,
     };
 }
 
-function EnvActivityEmpty({ onRefresh, pending }: { onRefresh: () => void; pending: boolean }) {
+function CollectEnv({ projectID, hostID }: { projectID: string; hostID: string }) {
+    const queryClient = useQueryClient();
     return (
-        <StateView state="empty"
-            icon={<KeyRound />}
-            title="No environment snapshot yet"
-            description="The environment is collected automatically when the agent connects. You can also trigger a collection now."
-            action={
-                <Button type="button" size="sm" onClick={onRefresh} loading={pending}>
-                    Collect now
-                </Button>
-            }
+        <CollectNow
+            projectID={projectID}
+            hostID={hostID}
+            collect={() => refreshHostEnvironment(projectID, hostID)}
+            done={(fresh) => {
+                queryClient.setQueryData(qk.hostEnvironment(projectID, hostID), fresh);
+                return "Environment refreshed";
+            }}
         />
     );
 }
@@ -583,9 +563,12 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                     kind="environment"
                     active={active}
                 />
-                <EnvActivityEmpty
-                    onRefresh={() => data.refresh.mutate()}
-                    pending={data.refresh.isPending}
+                <StateView
+                    state="empty"
+                    icon={<KeyRound />}
+                    title="No environment snapshot yet"
+                    description="The environment is collected automatically when the agent connects. You can also trigger a collection now."
+                    action={<CollectEnv projectID={projectID} hostID={hostID} />}
                 />
             </div>
         );
@@ -602,11 +585,7 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                 maxWidth: 1200,
             }}
         >
-            <SnapshotSummary
-                snapshot={snapshot}
-                onRefresh={() => data.refresh.mutate()}
-                refreshing={data.refresh.isPending || data.isFetching}
-            />
+            <SnapshotSummary snapshot={snapshot} projectID={projectID} hostID={hostID} />
             <CollectionStatus projectID={projectID} hostID={hostID} kind="environment" active={active} />
             <RedactionNotice
                 redaction={data.redaction}

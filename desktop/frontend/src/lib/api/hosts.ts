@@ -1,4 +1,5 @@
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
+import type { InventoryKind } from "../inventoryKinds";
 import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
 
 export interface Host {
@@ -429,9 +430,6 @@ export interface HostEnvSnapshot {
 // the inventory:secrets permission. Older servers omit it.
 export type InventoryRedaction = "none" | "policy" | "all";
 
-// The placeholder the server puts in place of a masked value.
-export const INVENTORY_MASK = "[redacted]";
-
 export interface HostEnvResponse {
     host_id: string;
     project_id: string;
@@ -523,8 +521,6 @@ export async function setInventoryPolicy(
 
 // --- Inventory collection status (#461) ---------------------------
 
-export type InventoryKind = "environment" | "command_history";
-
 export interface InventoryKindStatus {
     kind: InventoryKind;
     /** The policy allows connect-time and scheduled collection. */
@@ -540,6 +536,8 @@ export interface InventoryKindStatus {
     next_run_unix: number;
     /** The system plugin that collects this kind. */
     plugin_id?: string;
+    /** The collector is not on the host: another OS, or an older plugin bundle. */
+    collector_missing?: boolean;
     /** Set when the server holds the collector back from this agent (#463). */
     held_back?: PluginHold;
 }

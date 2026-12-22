@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { type Host, listHosts } from "../api";
+import { type Host, listHosts, pendingApprovalCount } from "../api";
 import { qk } from "../queryKeys";
 import { hostPending } from "../time";
 
@@ -16,10 +16,9 @@ function pendingFirst(hosts: Host[]): Host[] {
  * The project's host list, hosts waiting for approval first.
  *
  * This exact query — `qk.hosts(id)` paired with `() => listHosts(id)` —
- * was written out in seven components, and two more (CommandPalette,
- * TerminalDrawer) hand-rolled it as an effect with a cancelled flag and
- * a catch that swallowed the failure into an empty list. Nine call
- * sites, one fetch.
+ * was written out in seven components, and two more hand-rolled it as
+ * an effect with a cancelled flag and a catch that swallowed the
+ * failure into an empty list. Nine call sites, one fetch.
  *
  * Repeating a query declaration is not free: the key and the function
  * have to agree for the cache to work at all, and nothing checks that
@@ -49,4 +48,15 @@ export function useProjectHostList(
     opts: { enabled?: boolean; refetchInterval?: number } = {},
 ): Host[] {
     return useProjectHosts(projectID, opts).data ?? [];
+}
+
+/** How many hosts wait for approval. Every role may read it. */
+export function usePendingHostCount(projectID: string | undefined): number {
+    const { data } = useQuery({
+        queryKey: qk.pendingHostsCount(projectID ?? ""),
+        queryFn: () => pendingApprovalCount(projectID as string),
+        enabled: !!projectID,
+        refetchInterval: 10_000,
+    });
+    return data ?? 0;
 }

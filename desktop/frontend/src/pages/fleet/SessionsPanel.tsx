@@ -31,6 +31,8 @@ import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
 import { PageBody } from "@/components/PageShell";
+import { hostHref } from "@/layout/nav";
+import { hostName } from "@/lib/hostName";
 
 type FilterMode = "live" | "all";
 
@@ -126,19 +128,13 @@ export default function SessionsPanel() {
                         <TableBody>
                             {sessions.map((s) => {
                                 const host = hostsByID[s.host_id];
-                                const primary =
-                                    host?.primary_alias ||
-                                    host?.hostname ||
-                                    host?.machine_id?.slice(0, 8) ||
-                                    "—";
+                                const primary = host ? hostName(host) : "—";
                                 return (
                                     <TableRow
                                         key={s.id}
                                         className="cursor-pointer"
                                         onClick={() =>
-                                            navigate(
-                                                `/projects/${project.slug}/hosts/${s.host_id}/files`,
-                                            )
+                                            navigate(hostHref(project.slug, s.host_id))
                                         }
                                     >
                                         <TableCell>

@@ -37,7 +37,6 @@ import { entryNameAt } from "./useRowDropTarget";
 import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
 import { trashTargetPath, TRASH_ROOT } from "./trash";
-import { useGlobalTerminalSafe } from "../../../terminal/GlobalTerminalContext";
 import {
     ArchiveFormat,
     archiveExtension,
@@ -47,7 +46,7 @@ import FolderArchiveDialog from "./FolderArchiveDialog";
 import { quickPathsForHost } from "./quickPaths";
 import type { Host } from "../../../lib/api";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useTransfersDrawer } from "../../../components/TransfersPill";
+import { useTransfersDrawer } from "../../../components/TransfersDrawer";
 import {
     ChmodDialog,
     DeleteConfirmDialog,
@@ -74,6 +73,9 @@ interface Props {
     projectID: string;
     sessionHash: string;
     host?: Host | null;
+    // Opens a terminal that first runs the command; absent when the caller
+    // cannot.
+    onOpenTerminal?: (command: string) => void;
 }
 
 // shellQuote wraps a path in POSIX single-quotes so a `cd` command
@@ -84,7 +86,7 @@ function shellQuote(s: string): string {
     return "'" + s.replace(/'/g, "'\\''") + "'";
 }
 
-export default function FileBrowser({ projectID, sessionHash, host = null }: Props) {
+export default function FileBrowser({ projectID, sessionHash, host = null, onOpenTerminal }: Props) {
     const { setOpen: setTransfersDrawerOpen } = useTransfersDrawer();
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
@@ -118,7 +120,6 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
     // These were two counters this component incremented for the
     // chrome to watch; see FilesChromeHandle for why that was worse.
     const chromeRef = useRef<FilesChromeHandle>(null);
-    const terminal = useGlobalTerminalSafe();
 
     // The page as shown: sorted, searched and with dot-files hidden by
     // the agent, or — on agents without browse snapshots — here, over
@@ -418,29 +419,13 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
     }
 
     function handleOpenInTerminal(entry?: FileEntryDTO) {
-        if (!terminal) {
-            toast.error("Terminal drawer is not available in this view");
-            return;
-        }
         // Resolve the cd target: a directory entry → that dir; a file
         // entry → its parent (we already cd'd into it to view); no
         // entry → the current path.
         const targetDir = entry && entry.isDir
             ? joinPath(dir.path, entry.name)
             : dir.path;
-        const label = host?.primary_alias || host?.hostname || "shell";
-        terminal.openShell({
-            projectID,
-            // FileBrowser doesn't have direct access to the project
-            // slug, but openShell only uses it as a router URL hint
-            // for "Reopen in tab" actions. The projectID is a safe
-            // fallback for label/hint purposes.
-            projectSlug: projectID,
-            hostId: host?.id || sessionHash,
-            sessionHash,
-            label,
-            initialCommand: `cd ${shellQuote(targetDir)}\n`,
-        });
+        onOpenTerminal?.(`cd ${shellQuote(targetDir)}\n`);
     }
 
     function handleInternalMove(from: FileEntryDTO, toDirName: string) {
@@ -544,7 +529,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                 chmod: () => setShowChmod(true),
                 copyPath: (e) => void copyText(joinPath(dir.path, e.name), "Copied path"),
                 copyName: (e) => void copyText(e.name, "Copied name"),
-                openInTerminal: terminal ? handleOpenInTerminal : undefined,
+                openInTerminal: onOpenTerminal ? handleOpenInTerminal : undefined,
             })}
             onDownload={handleDownloadClick}
             onDelete={() => setShowDelete(true)}

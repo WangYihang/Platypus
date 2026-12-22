@@ -146,3 +146,20 @@ export function formatSeconds(secs: number | null | undefined): string {
     }
     return parts.join(" ") || "0s";
 }
+
+// clockTime is a moment by the clock: "12:18 today", "9 Dec, 12:18", or
+// with its year once that differs. Undefined for no or a broken time.
+export function clockTime(value: string | number | Date | null | undefined, now: Date = new Date()): string | undefined {
+    if (!value) return undefined;
+    const t = dayjs(value);
+    if (!t.isValid()) return undefined;
+    if (t.isSame(now, "day")) return `${t.format("HH:mm")} today`;
+    return t.format(t.isSame(now, "year") ? "D MMM, HH:mm" : "D MMM YYYY, HH:mm");
+}
+
+// dayToUnix parses a yyyy-mm-dd date input to unix seconds (start or end of day, UTC).
+export function dayToUnix(day: string, endOfDay: boolean): number | undefined {
+    if (!day) return undefined;
+    const ms = Date.parse(`${day}T${endOfDay ? "23:59:59" : "00:00:00"}Z`);
+    return Number.isNaN(ms) ? undefined : Math.floor(ms / 1000);
+}

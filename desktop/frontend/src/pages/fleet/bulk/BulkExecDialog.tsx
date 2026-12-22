@@ -36,9 +36,9 @@ import {
     decodeOutput,
     type ExecCounts,
     type ExecOutcome,
-    hostLabel,
     targetsFromHosts,
 } from "./bulkTargets";
+import { hostName } from "@/lib/hostName";
 
 const outcomeTone: Record<ExecOutcome, "success" | "warning" | "danger" | "neutral"> = {
     succeeded: "success",
@@ -109,7 +109,7 @@ export default function BulkExecDialog({
     });
 
     const canRun = !!line.trim() && n > 0 && !tooMany && timeoutOK && confirmed && !run.isPending;
-    const names = useMemo(() => new Map(hosts.filter((h) => h.agent_id).map((h) => [h.agent_id as string, hostLabel(h)])), [hosts]);
+    const names = useMemo(() => new Map(hosts.filter((h) => h.agent_id).map((h) => [h.agent_id as string, hostName(h)])), [hosts]);
 
     return (
         <Dialog open={open} onOpenChange={(o) => !run.isPending && onOpenChange(o)}>

@@ -40,6 +40,6 @@ describe("<ProjectOverview>", () => {
         expect((await tile("Online now")).getByText("1 of 2 hosts reachable")).toBeInTheDocument();
         const pending = await tile("Pending approval");
         expect(pending.getByText("1")).toBeInTheDocument();
-        expect(pending.getByRole("link")).toHaveAttribute("href", "/projects/proj/enrollment/approvals");
+        expect(pending.getByRole("link")).toHaveAttribute("href", "/projects/proj/hosts/enrollment/approvals");
     });
 });

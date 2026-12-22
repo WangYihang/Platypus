@@ -1,5 +1,11 @@
 # Frontend IA Redesign — Vercel Top-Bar + VSCode-style HostView
 
+> **Superseded.** This is the plan of April 2026, kept for its reasoning.
+> Issue #529 replaced the layout described here: six project tabs, a
+> labelled sidebar on the host page, one terminal dock. The routes and tabs
+> are in `desktop/frontend/src/layout/nav.ts`, the host's views in
+> `desktop/frontend/src/pages/host/views.ts`.
+
 ## Status (2026-04)
 
 - ✅ **C1** — replace left sidebar with Vercel-style top bar

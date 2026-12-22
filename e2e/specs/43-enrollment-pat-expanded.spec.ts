@@ -30,7 +30,7 @@ test.describe("enrollment page — enrollment-tokens vocabulary", () => {
         await page.goto("/projects/default/enrollment");
 
         // Wait for the tabs to render so the page-level copy is mounted.
-        const tokensTab = page.getByRole("tab", { name: /enrollment tokens/i });
+        const tokensTab = page.getByRole("link", { name: /enrollment tokens/i });
         await expect(tokensTab).toBeVisible({ timeout: 10_000 });
 
         // The tab label is "Enrollment tokens" — no "PAT" parens, no

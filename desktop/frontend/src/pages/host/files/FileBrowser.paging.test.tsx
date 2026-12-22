@@ -29,7 +29,7 @@ vi.mock("@wails/go/app/App", () => ({
     PickSaveLocation: vi.fn(async () => ""),
 }));
 
-vi.mock("../../../components/TransfersPill", () => ({
+vi.mock("../../../components/TransfersDrawer", () => ({
     useTransfersDrawer: () => ({ setOpen: vi.fn() }),
 }));
 

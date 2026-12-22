@@ -1,0 +1,126 @@
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "../fixtures/test";
+import { loginAsAdmin, openBaselineHost } from "../fixtures/auth";
+import { backendURL } from "../fixtures/env";
+
+// The terminal dock (#529) with the real agent: it opens on its key, starts
+// nothing by itself, and keeps shells running until they are closed.
+const dock = (page: Page) => page.getByTestId("terminal-dock");
+const rows = (page: Page) => page.locator(".xterm-rows").first();
+const openButton = (page: Page) =>
+    page.getByTestId("host-header").getByRole("button", { name: "Open terminal", exact: true });
+
+// Every shell the server starts leaves a recording.
+async function shellsStarted(): Promise<number> {
+    const r = await fetch(`${backendURL}/api/v1/projects/default/recordings?limit=1`, {
+        headers: { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
+    });
+    return ((await r.json()) as { total: number }).total;
+}
+
+test.beforeEach(async ({ page }) => {
+    await loginAsAdmin(page);
+    await openBaselineHost(page);
+    await expect(openButton(page)).toBeEnabled({ timeout: 15_000 });
+});
+
+test("Ctrl+` opens and closes it anywhere, and starts no shell", async ({ page }) => {
+    const before = await shellsStarted();
+    await expect(dock(page)).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Control+Backquote");
+    await expect(dock(page).getByText("No open terminals")).toBeVisible();
+    await page.keyboard.press("Control+Backquote");
+    await expect(dock(page)).toHaveAttribute("data-open", "false");
+
+    // Also where there is no host, and from a field.
+    await page.goto("/projects/default/hosts");
+    await expect(dock(page)).toHaveCount(0);
+    await page.getByPlaceholder("Search hostname, alias, OS", { exact: true }).focus();
+    await page.keyboard.press("Control+Backquote");
+    await expect(dock(page).getByText("Pick a host to open a shell on it.")).toBeVisible();
+    await page.keyboard.press("Control+Backquote");
+    await expect(dock(page)).toHaveCount(0);
+    await expect(page.getByPlaceholder("Search hostname, alias, OS", { exact: true })).toBeFocused();
+    expect(await shellsStarted()).toBe(before);
+});
+
+test("a shell outlives navigation and collapsing, and closing it asks", async ({ page }) => {
+    const before = await shellsStarted();
+    await openButton(page).click();
+    await expect(page.getByTestId("terminal-started-shell")).toBeVisible({ timeout: 15_000 });
+    // The terminal has the keyboard as it opens.
+    await page.keyboard.type("echo alive-$((40+2))\n");
+    await expect(rows(page)).toContainText("alive-42", { timeout: 10_000 });
+
+    // Its own key works from inside; the shell's keys stay the shell's.
+    await page.keyboard.type("half a line");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.press("Control+c");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(rows(page)).toContainText("^C");
+    await page.keyboard.press("Control+Backquote");
+    await expect(dock(page)).toHaveAttribute("data-open", "false");
+    await expect(page.locator(".xterm")).toHaveCount(1);
+
+    // Away to another project page, and out of the project.
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Activity" }).click();
+    await page.getByRole("link", { name: "Platypus, all projects" }).click();
+    await expect(page).toHaveURL("/projects");
+    await page.keyboard.press("Control+Backquote");
+    await expect(rows(page)).toContainText("alive-42");
+    await page.keyboard.type("echo still-$((1+1))\n");
+    await expect(rows(page)).toContainText("still-2");
+    expect(await shellsStarted()).toBe(before + 1);
+
+    await page.getByRole("button", { name: /^Close terminal/ }).click();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText("Its shell ends");
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.locator(".xterm")).toHaveCount(1);
+    await page.getByRole("button", { name: /^Close terminal/ }).click();
+    await ask.getByRole("button", { name: "Close terminal" }).click();
+    await expect(page.locator(".xterm")).toHaveCount(0);
+    await expect(dock(page)).toHaveCount(0);
+});
+
+test("tabs, height and maximize", async ({ page }) => {
+    await openButton(page).click();
+    await expect(page.getByTestId("terminal-started-shell")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "New terminal", exact: true }).click();
+    const tabs = dock(page).getByRole("tab");
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await tabs.nth(1).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(tabs.nth(0)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+
+    const height = async () => (await dock(page).boundingBox())!.height;
+    const before = await height();
+    const seam = (await page.getByRole("separator", { name: "Terminal height" }).boundingBox())!;
+    await page.mouse.move(seam.x + 300, seam.y + seam.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(seam.x + 300, seam.y - 96, { steps: 5 });
+    await page.mouse.up();
+    const after = await height();
+    expect(after).toBeGreaterThan(before + 80);
+
+    await page.getByRole("button", { name: "Maximize terminal" }).click();
+    await expect(page.getByRole("main")).toBeHidden();
+    await page.getByRole("button", { name: "Restore terminal height" }).click();
+    await expect(page.getByRole("main")).toBeVisible();
+    expect(Math.abs((await height()) - after)).toBeLessThanOrEqual(1);
+
+    // A reload ends the shells and opens none; the height is remembered.
+    const started = await shellsStarted();
+    await page.reload();
+    await expect(openButton(page)).toBeEnabled({ timeout: 15_000 });
+    await expect(dock(page)).toHaveAttribute("data-open", "false");
+    await page.waitForTimeout(1_000);
+    await expect(page.locator(".xterm")).toHaveCount(0);
+    expect(await shellsStarted()).toBe(started);
+    await page.keyboard.press("Control+Backquote");
+    expect(Math.abs((await height()) - after)).toBeLessThanOrEqual(1);
+});

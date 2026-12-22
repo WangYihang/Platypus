@@ -17,7 +17,7 @@ test.describe("project creation — navigates into the new project", () => {
         page,
     }) => {
         await loginAsAdmin(page);
-        // Enter the Default project so the top-bar ProjectSwitcher
+        // Enter the Default project so the top-bar project switcher
         // (which hosts the "+ new project" footer action) renders —
         // the trigger is gated on `currentProject != null` and the
         // /projects landing page never mounts it.

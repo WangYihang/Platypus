@@ -15,13 +15,6 @@ import { test as base, expect } from "./test";
 
 export type InventoryTab = "environment" | "history";
 
-// HostView keeps every plugin tab mounted, so a spec scopes its
-// locators to the open tab's body.
-const TAB_PLUGIN: Record<InventoryTab, string> = {
-    environment: "com.platypus.sys-env-linux",
-    history: "com.platypus.sys-command-history-linux",
-};
-
 export interface InventorySeed {
     environment?: "populated" | "empty";
     history?: "populated" | "empty";
@@ -299,12 +292,11 @@ export class InventoryHost {
         await this.page.route(INVENTORY_ROUTE, (route) => fake.handle(route));
         await loginAsAdmin(this.page);
         await openBaselineHost(this.page);
-        await this.page.getByTestId(`host-activity-${tab}`).click();
+        await this.page.getByTestId(`host-view-${tab}`).click();
         await expect(this.page).toHaveURL(new RegExp(`/hosts/[^/]+/${tab}$`));
-        // No shell opens by itself (#524), so the tab has the page to
-        // itself.
-        await expect(this.page.getByTestId("terminal-drawer")).toHaveCount(0);
-        const body = this.page.getByTestId(`host-tab-body-${TAB_PLUGIN[tab]}`);
+        // No shell opens by itself (#524).
+        await expect(this.page.locator(".xterm")).toHaveCount(0);
+        const body = this.page.getByTestId(`host-view-body-${tab}`);
         await expect(body).toBeVisible();
         return body;
     }

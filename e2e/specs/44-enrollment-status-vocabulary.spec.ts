@@ -28,7 +28,7 @@ test.describe("enrollment status — unused / used vocabulary", () => {
         page,
     }) => {
         await loginAsAdmin(page);
-        await page.goto("/projects/default/enrollment");
+        await page.goto("/projects/default/enrollment/install");
 
         // Wait for the install-commands tab to be the active surface.
         await expect(

@@ -6,7 +6,7 @@ import { humanizeError } from "../lib/humanizeError";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import Card from "../components/Card";
 import Mono from "../components/Mono";
@@ -61,6 +61,7 @@ interface Props {
 export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props) {
     const [busy, setBusy] = useState(false);
     const navigate = useNavigate();
+    const { state } = useLocation();
     const { t } = useTranslation("login");
     const { t: tc } = useTranslation("common");
 
@@ -133,7 +134,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                             // active server. Route through /onboarding instead
                             // — that page is unauthenticated and lets the user
                             // probe a different URL or finish first-time setup.
-                            navigate(pinnedProfile ? "/onboarding" : "/projects")
+                            navigate(pinnedProfile ? "/onboarding" : "/projects", { state })
                         }
                     >
                         <ArrowLeft />

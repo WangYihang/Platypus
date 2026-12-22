@@ -1,7 +1,7 @@
 import { expect, test } from "../fixtures/test";
 import { loginAsAdmin, shotPath } from "../fixtures/auth";
 
-test.describe("global terminal drawer", () => {
+test.describe("terminal dock", () => {
     // The baseline agent globalSetup spawns is enrolled and link-
     // connected by the time this spec runs. HostView resolves the
     // pickedSessionID to host.agent_id (NOT session.id) — using the
@@ -10,7 +10,7 @@ test.describe("global terminal drawer", () => {
     // cert's URI SAN. This spec exists to keep that wiring honest:
     // a regression to "session UUID as the route param" would surface
     // here as the xterm prompt never appearing.
-    test("Open terminal mounts xterm in the bottom drawer", async ({ page }) => {
+    test("Open terminal mounts xterm in the dock", async ({ page }) => {
         await loginAsAdmin(page);
         await page.getByRole("button", { name: /Default created/i }).click();
         await page.getByRole("link", { name: /Hosts$/ }).click();
@@ -22,7 +22,7 @@ test.describe("global terminal drawer", () => {
         // After 9748a49 the default host tab is Files, not Info. The
         // "Open terminal" header button is mounted on every tab so we
         // don't need to switch.
-        await expect(page).toHaveURL(/\/projects\/default\/hosts\/[^/]+\/files$/);
+        await expect(page).toHaveURL(/\/projects\/default\/hosts\/[^/]+\/info$/);
 
         // The "Open terminal" header button is enabled once the
         // agent's link-session row exists (`canOpenShell = liveCount

@@ -47,6 +47,7 @@ import StateView from "@/components/StateView";
 import DataList from "@/components/DataList";
 import { toast } from "sonner";
 import { humanizeError } from "@/lib/humanizeError";
+import { hostName } from "@/lib/hostName";
 
 interface Props {
     /** Restrict the list to a single project. Omit for the global view. */
@@ -168,7 +169,7 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
     function hostLabel(it: TransferItem): string {
         const h = hostsByID[it.host_id];
         if (!h) return it.host_id ? `${it.host_id.slice(0, 8)}…` : "—";
-        return h.primary_alias || h.hostname || `${h.id.slice(0, 8)}…`;
+        return hostName(h);
     }
 
     async function onCancel(it: TransferItem) {

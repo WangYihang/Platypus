@@ -1,0 +1,43 @@
+import { screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
+
+vi.mock("@/lib/api", () => ({
+    getServerInfo: vi.fn().mockResolvedValue({
+        version: "v2.6.0",
+        commit: "4be19d2",
+        date: "2026-12-02",
+        started_at: "2026-12-01T00:00:00Z",
+        started_at_unix: Math.floor(Date.now() / 1000) - 7200,
+        public_addr: "hub.example.com:7332",
+        goroutines: 321,
+        mem_alloc_bytes: 64 * 1024 * 1024,
+        cpu_percent: 7.4,
+        session_count: 16,
+        live_session_count: 16,
+        total_session_count: 1200,
+        host_count: 18,
+        live_host_count: 15,
+    }),
+}));
+vi.stubGlobal("__APP_COMMIT__", "abc1234");
+
+import AdminServer, { versionLabel } from "./AdminServer";
+
+describe("AdminServer", () => {
+    it("shows the metrics the status bar used to have", async () => {
+        render(<AdminServer />);
+        expect(await screen.findByText("321")).toBeInTheDocument();
+        expect(screen.getByText("7%")).toBeInTheDocument();
+        expect(screen.getByText("18 in all projects")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "v2.6.0" })).toHaveAttribute(
+            "href",
+            "https://github.com/WangYihang/Platypus/releases/tag/v2.6.0",
+        );
+    });
+
+    it("writes one v before a version", () => {
+        expect(["2.6.0", "v2.6.0", "vv2.6.0"].map(versionLabel)).toEqual(["v2.6.0", "v2.6.0", "v2.6.0"]);
+    });
+});

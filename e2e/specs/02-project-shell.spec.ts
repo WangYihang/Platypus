@@ -3,7 +3,7 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin, shotPath } from "../fixtures/auth";
 
 test.describe("project shell", () => {
-    test("sidebar renders the brand, switcher, nav, and user menu", async ({ page }) => {
+    test("the header has the brand, the switchers, six tabs and the user menu", async ({ page }) => {
         await loginAsAdmin(page);
         // Click into the Default project tile (SPA nav, preserves in-memory
         // session) instead of page.goto which would full-reload and force
@@ -17,26 +17,17 @@ test.describe("project shell", () => {
         // Server switcher lives in the top bar (the standalone server
         // rail column was retired in 2026-04 IA pass).
         await expect(page.getByTestId("server-switcher-trigger")).toBeVisible();
-        await expect(page.getByRole("link", { name: /Overview$/ })).toBeVisible({ timeout: 10_000 });
-
-        // Current nav surface (desktop/frontend/src/layout/NavTabs.tsx).
-        // Fleet was renamed to Hosts in the IA split that promoted
-        // Activity rollups into their own surface; Security is its own
-        // tab (was inside the project surface). Settings is
-        // admin-only (we're logged in as admin so it renders).
-        for (const label of [
+        await expect(page.getByRole("link", { name: "Platypus, all projects" })).toBeVisible();
+        await expect(page.getByTestId("project-switcher-trigger")).toBeVisible();
+        await expect(page.getByTestId("user-menu-trigger")).toBeVisible();
+        await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
             "Overview",
             "Hosts",
             "Activity",
             "Security",
-            "Enrollment",
-            "Members",
+            "Inventory",
             "Settings",
-        ]) {
-            await expect(
-                page.getByRole("link", { name: new RegExp(`${label}$`) }),
-            ).toBeVisible();
-        }
+        ]);
         await page.screenshot({ path: shotPath("03-sidebar.png"), fullPage: false });
     });
 });

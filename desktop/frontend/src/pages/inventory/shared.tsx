@@ -9,6 +9,8 @@ import { humanizeError } from "../../lib/humanizeError";
 
 import { Button } from "@/components/ui/button";
 import OptionSelect from "@/components/OptionSelect";
+import { hostHref } from "@/layout/nav";
+import { hostName } from "@/lib/hostName";
 
 export function HostSelect({
     hosts,
@@ -28,7 +30,7 @@ export function HostSelect({
             onChange={onChange}
             options={[
                 { value: "", label: "All hosts" },
-                ...hosts.map((h) => ({ value: h.id, label: h.primary_alias || h.hostname || h.id })),
+                ...hosts.map((h) => ({ value: h.id, label: hostName(h) })),
             ]}
         />
     );
@@ -128,7 +130,7 @@ export function HostGroupHeader({
 }) {
     return (
         <div style={{ display: "flex", gap: space[2], alignItems: "baseline", padding: `${space[2]} 0` }}>
-            <Link to={`/projects/${projectSlug}/hosts/${group.hostID}/${tab}`} style={{ fontWeight: 600 }}>
+            <Link to={hostHref(projectSlug, group.hostID, tab)} style={{ fontWeight: 600 }}>
                 {group.hostname || group.hostID}
             </Link>
             <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>

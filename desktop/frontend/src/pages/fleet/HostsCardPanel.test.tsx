@@ -11,6 +11,8 @@ vi.mock("../../layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "proj", name: "Proj" }),
 }));
 
+vi.mock("../../lib/useProjectRole", () => ({ useProjectRole: () => "admin" }));
+
 vi.mock("../../lib/api", async (orig) => ({
     ...(await orig<typeof import("../../lib/api")>()),
     listHosts: vi.fn(),

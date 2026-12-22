@@ -1,5 +1,8 @@
 {
-    "tab.label": "日志",
+    "source.system": "系统日志",
+    "source.agent": "Agent 与插件",
+    "source.offline": "系统日志需要从主机实时读取",
+    "source.offlineHint": "服务器不保存这些日志。主机重新上线后即可查看。",
     "view.title": "Agent 与插件日志",
     "view.description": "该主机的 Agent 最近转发到服务器的日志。每 {{seconds}} 秒刷新一次。",
     "view.pluginDescription": "该插件在 Agent 上最近记录并转发到服务器的日志。每 {{seconds}} 秒刷新一次。",

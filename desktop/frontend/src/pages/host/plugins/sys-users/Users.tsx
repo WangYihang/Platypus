@@ -139,7 +139,7 @@ export function Users({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     const [view, setView] = useState<View>("users");
 
     const requestForm = [

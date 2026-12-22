@@ -9,27 +9,27 @@ stored on the server, so the host page shows them while the agent is
 offline. Collection runs after every agent connect and on demand
 ("Collect now").
 
-The host page has a tab for each. **Environment** summarises the
+The host page has a view for each. **Environment** (under *System*) summarises the
 latest snapshot and lists the processes and files it covers; pick one
 to see its variables, and search across names, values, command lines
 and paths:
 
-![Environment tab](screenshots/24-host-environment.png)
+![Environment view](screenshots/24-host-environment.png)
 
-**History** lists the recorded commands newest first, with the user,
+**Command history** (under *Logs & plugins*) lists the recorded commands newest first, with the user,
 shell and the history file each came from; the search matches
 commands, paths and users:
 
-![History tab](screenshots/25-host-history.png)
+![Command history view](screenshots/25-host-history.png)
 
-Before the first collection each tab says so and offers *Collect now*
+Before the first collection each view says so and offers *Collect now*
 ([Environment](screenshots/26-host-environment-empty.png),
-[History](screenshots/27-host-history-empty.png)).
+[Command history](screenshots/27-host-history-empty.png)).
 
 A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
 configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
 its logins, failed logins, sudo and su. They have an API and MCP tools,
-and no tab yet.
+and no view yet.
 
 Both routinely contain credentials, so access is split into separate
 permissions and every view is audited (#460). How the two collector
@@ -85,7 +85,7 @@ included; plus `/root` and every directory under `/home`) the files
 `.csh_history` and `.tcsh_history`, and, in homes under `/home` and
 `/root`, any other top-level file whose name contains `history` and
 `.zsh_sessions/*history*`. A history file that exists but cannot be read
-is not skipped silently: the History tab's status lists it under
+is not skipped silently: the Command history view's status lists it under
 *Not collected* (a home whose files the agent was denied, a history
 file that is a symlink out of the collector's scope such as one to
 `/dev/null`, a file over the read limit), as does `warnings` in the
@@ -377,7 +377,7 @@ Without the collector on the host, everything behaves as for the
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment tab: variable names, values masked; read the SSH audit and search SSH keys, commands masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, commands masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
 | `inventory:refresh` | Collect environment, history, the SSH audit and login events on demand | operator, admin |
@@ -398,8 +398,8 @@ and the web UI names the missing permission.
 
 ## Policy
 
-A project has an inventory policy, and a host may override it (*Project
-settings → Host inventory*, or `PUT /api/v1/projects/{pid}/inventory/policy`
+A project has an inventory policy, and a host may override it (the
+project's *Settings → Data collection*, or `PUT /api/v1/projects/{pid}/inventory/policy`
 and `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`):
 
 - **`full`** (the default): collect, and show values to callers with
@@ -511,8 +511,8 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures, the next scheduled run and `warnings`, what the
 last successful collection could not read (history, SSH audit and login events, at most 20;
-a failed attempt keeps those of the last success); the Environment and
-History tabs show it.
+a failed attempt keeps those of the last success); each kind's view on the
+host page shows it.
 
 ## Older agents
 
@@ -528,9 +528,9 @@ the refusal once per plugin version. For such a host:
   *Collect now* (`409`, "... is held back from this agent: needs
   agent upgrade: missing host_fs_listdir_page; upgrade the agent")
   say why;
-- the Environment and History tabs show the reason with an *Upgrade*
+- the kind's view shows the reason with an *Upgrade*
   button (the agent self-upgrade from the server's distributor), and
-  the Plugins tab names the views a held-back plugin breaks;
+  the Plugins view names the views a held-back plugin breaks;
 - the scheduler skips the kind until the agent is upgraded; the
   upgraded agent reconnects, gets the plugin and is collected on
   connect.
@@ -540,7 +540,7 @@ the refusal once per plugin version. For such a host:
 | Symptom | Cause and fix |
 |---|---|
 | *Collect now* answers `409` "... is held back from this agent" | The agent is too old for the collector: upgrade it ([Older agents](#older-agents)). |
-| `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host, or the collector was disabled or removed on the host's Plugins tab. |
+| `409` with `plugin_not_installed` or `plugin_disabled` | Not a Linux host, or the collector was disabled or removed on the host's Plugins view. |
 | `409` "inventory collection is disabled by policy" | The project's or host's policy mode is `disabled` ([Policy](#policy)). |
 | Only *Collect now* collects | The policy's `collect` map sets that kind to `false` ([Scheduled collection](#scheduled-collection)). |
 | `404` "agent not connected" | The agent is offline; stored data stays readable. |
@@ -582,7 +582,7 @@ project at once. Each search runs when it is submitted, and is audited.
 | `command-history/search`, `command-history/export` | `inventory:history` | `q` (command substring), `user`, `shell`, `since`, `until` (unix seconds; the shell's timestamp, else the first collection), `host`, `offset`, `limit` |
 
 Results carry `host_id` and `hostname`; the UI groups them by host and
-links to the host's tab. Exports take `format=csv` (the default) or
+links to the host's view. Exports take `format=csv` (the default) or
 `json` and return an attachment. A search page holds 200 rows by
 default; a search or export returns at most 10 000. Environment
 searches scan the hosts' latest snapshots in host-name order and stop
@@ -590,7 +590,7 @@ at the limit (`truncated: true`, and `X-Inventory-Truncated` on an
 export); command history is paged with `total`. CSV cells that a
 spreadsheet would read as a formula are prefixed with `'`.
 
-The same redaction applies as on the host tabs, per host and before
+The same redaction applies as on the host's views, per host and before
 matching: a caller without `inventory:secrets` matches environment
 values against the mask only, and a `masked` policy hides secrets from
 value searches. A history entry that the query matched only inside a

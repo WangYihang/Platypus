@@ -97,9 +97,13 @@ test.describe("recording playback", () => {
                 // the server side. The drawer "Close" button finalises
                 // the WS, which triggers Session.Finish.
                 const closeBtn = page.getByRole("button", {
-                    name: /Close terminal|Hide terminal/,
+                    name: /^Close terminal/,
                 });
-                if (await closeBtn.count()) await closeBtn.first().click();
+                await closeBtn.first().click();
+                await page
+                    .getByRole("alertdialog")
+                    .getByRole("button", { name: "Close terminal" })
+                    .click();
                 await page.waitForTimeout(1500);
 
                 // Open Audit > Recordings, find the just-completed
@@ -118,7 +122,7 @@ test.describe("recording playback", () => {
                 });
                 // Post-2466550 IA: /audit/recordings → /activity/recordings.
                 await page.goto(`${origin}/projects/default/activity/recordings`);
-                await expect(page.getByRole("tab", { name: /Recordings/ })).toBeVisible();
+                await expect(page.getByRole("link", { name: "Recordings", exact: true })).toBeVisible();
                 // exact: true matters. Each card also mounts a
                 // thumbnail button labelled "Preview recording", and a
                 // loose /Preview/ matched that first — so the click

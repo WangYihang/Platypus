@@ -20,6 +20,9 @@ import HostsFilterToolbar from "./HostsFilterToolbar";
 import { type HostSearchField, noMatchDescription, useHostListFilter } from "./useHostListFilter";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
+import { hostHref } from "@/layout/nav";
+import { hasRole } from "@/lib/roles";
+import { useProjectRole } from "@/lib/useProjectRole";
 
 const searchFields: readonly HostSearchField[] = ["hostname", "primary_alias", "os", "machine_id", "primary_ip"];
 
@@ -68,11 +71,14 @@ export default function HostsCardPanel() {
     });
     const { data: upgrades } = useAgentUpgradeSummary(project.id);
     const upgradeByHost = useMemo(() => upgradeRowsByHostID(upgrades), [upgrades]);
+    const isAdmin = hasRole(useProjectRole(project.id), "admin");
     const artifactsQuery = useQuery({
         queryKey: artifactsKey,
         // Pending links are the newest: one full page holds them.
         queryFn: () =>
             listInstallArtifacts(project.id, false, { limit: MAX_PAGE_LIMIT }).then((p) => p.items),
+        // Install links are an admin's.
+        enabled: isAdmin,
         refetchInterval: pollMs,
     });
 
@@ -168,12 +174,10 @@ export default function HostsCardPanel() {
                                 approveMu.mutate({ hid: h.id, reason: "" })
                             }
                             onReject={() =>
-                                rejectMu.mutate({ hid: h.id, reason: "" })
+                                rejectMu.mutateAsync({ hid: h.id, reason: "" })
                             }
                             onOpen={() =>
-                                navigate(
-                                    `/projects/${project.slug}/hosts/${h.id}/files`,
-                                )
+                                navigate(hostHref(project.slug, h.id))
                             }
                         />
                     ))}

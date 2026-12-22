@@ -834,7 +834,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// /api/v1/info's session_count reflects actual v2 connections.
 	api.LiveAgentCounter = func() int { return len(agentLinkSvc.IDs()) }
 
-	// Wire the cross-project counts the status bar polls at 1 Hz.
+	// Wire the cross-project counts of the Admin area's Server page.
 	// Online threshold matches the desktop frontend's
 	// lib/time.ts ONLINE_WINDOW_MS (60 s) so a host that's "green"
 	// on the dashboard is also counted in live_host_count.

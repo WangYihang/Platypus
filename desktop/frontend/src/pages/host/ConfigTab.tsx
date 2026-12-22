@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 
 import ResumableJobsPanel from "../../components/ResumableJobsPanel";
 import { space } from "../../layout/theme";
@@ -25,6 +24,7 @@ import {
 } from "./plugins/shared/MetaStrip";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
+import { HostActionButton } from "./HostContext";
 
 interface Props {
     projectID: string;
@@ -178,14 +178,14 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                     title="This host has not been audited yet"
                     description="Run a configuration audit to scan for credentials in environment variables, shell history, and known config files."
                     action={
-                        <Button
+                        <HostActionButton
                             type="button"
                             size="sm"
                             onClick={() => reaudit.mutate({})}
                             loading={isAnyRunning}
                         >
                             Run first audit
-                        </Button>
+                        </HostActionButton>
                     }
                 />
             )}

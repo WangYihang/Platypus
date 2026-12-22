@@ -127,7 +127,7 @@ export function SystemLogs({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     return (
         <RPCTable<QueryResponse, Entry>
             projectID={projectID}

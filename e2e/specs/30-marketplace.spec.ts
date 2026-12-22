@@ -15,7 +15,7 @@ test.describe("marketplace", () => {
     test("global tab loads + shows the empty-catalog state", async ({ page }) => {
         await loginAsAdmin(page);
 
-        // Marketplace lives in globalTabs (NavTabs.tsx) alongside
+        // Marketplace lives in GLOBAL_NAV (layout/nav.ts) alongside
         // Projects / Servers / Admin.
         await page.getByRole("link", { name: /^Marketplace$/ }).click();
         await expect(page).toHaveURL(/\/marketplace$/);

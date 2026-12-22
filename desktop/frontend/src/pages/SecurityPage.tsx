@@ -38,6 +38,8 @@ import StateView from "@/components/StateView";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import InlineError from "@/components/InlineError";
+import { hostHref } from "@/layout/nav";
+import { hostName } from "@/lib/hostName";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem"];
@@ -250,7 +252,7 @@ function FilterBar({
                     <SelectItem value="_all">{t("filter.allHosts")}</SelectItem>
                     {hosts.map((h) => (
                         <SelectItem key={h.id} value={h.id}>
-                            {hostLabel(h)}
+                            {hostName(h)}
                         </SelectItem>
                     ))}
                 </SelectContent>
@@ -330,9 +332,7 @@ function FindingRow({
 }) {
     const { t } = useTranslation("security");
     const [open, setOpen] = useState(false);
-    const hostHref = f.host_id
-        ? `/projects/${projectSlug}/hosts/${f.host_id}/security`
-        : null;
+    const href = f.host_id ? hostHref(projectSlug, f.host_id, "security") : null;
 
     return (
         <>
@@ -355,13 +355,13 @@ function FindingRow({
                     </span>
                 </TableCell>
                 <TableCell>
-                    {hostHref ? (
+                    {href ? (
                         <Link
-                            to={hostHref}
+                            to={href}
                             onClick={(e) => e.stopPropagation()}
                             style={{ color: palette.info }}
                         >
-                            {host ? hostLabel(host) : f.host_id}
+                            {host ? hostName(host) : f.host_id}
                         </Link>
                     ) : (
                         <span style={{ color: palette.textMuted }}>—</span>
@@ -434,8 +434,4 @@ function splitParam(s: string | null): string[] {
         .split(",")
         .map((x) => x.trim())
         .filter(Boolean);
-}
-
-function hostLabel(h: Host): string {
-    return h.primary_alias || h.hostname || h.machine_id?.slice(0, 12) || h.id;
 }

@@ -12,13 +12,35 @@ import {
 // state is authentic for screenshots. Lands on /projects on success.
 export async function loginAsAdmin(page: Page): Promise<void> {
     await page.goto(`${baseURL}/login`);
+    await fillLogin(page);
+    await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });
+}
+
+// fillLogin logs in on the login page that is open, wherever that leads.
+export async function fillLogin(page: Page, username = ADMIN_USERNAME, password = ADMIN_PASSWORD): Promise<void> {
     // Make sure we're on the Log-in tab (default), then fill via labels —
     // antd Input.Password's nested wrapper makes positional input lookups
     // brittle, but the antd Form labels are stable.
     await page.getByLabel("Server URL", { exact: true }).fill(backendURL);
-    await page.getByLabel("Username", { exact: true }).fill(ADMIN_USERNAME);
-    await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
+    await page.getByLabel("Username", { exact: true }).fill(username);
+    await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Log in", exact: true }).click();
+}
+
+// loginAsMember logs in as a user of its own with this role, on the server
+// and in the default project.
+export async function loginAsMember(page: Page, role: "viewer" | "operator"): Promise<void> {
+    const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
+    const project = (await listProjects(backendURL, token)).find((p) => p.slug === "default")!;
+    const username = `${role}-${Date.now().toString(36)}`;
+    const user = await postJSON<{ id: string }>(
+        `${backendURL}/api/v1/users`,
+        { username, password: ADMIN_PASSWORD, role },
+        token,
+    );
+    await postJSON(`${backendURL}/api/v1/projects/${project.id}/members`, { user_id: user.id, role }, token);
+    await page.goto(`${baseURL}/login`);
+    await fillLogin(page, username, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });
 }
 
@@ -26,6 +48,7 @@ export async function loginAsAdmin(page: Page): Promise<void> {
 // given filename. Specs use this so screenshot paths line up with the
 // gallery generator's filename-prefix sort order.
 import { SCREENSHOT_DIR } from "./env";
+import { listProjects, postJSON } from "./api";
 import * as path from "node:path";
 export function shotPath(name: string): string {
     return path.join(SCREENSHOT_DIR, name);

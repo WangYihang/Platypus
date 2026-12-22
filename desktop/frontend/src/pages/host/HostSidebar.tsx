@@ -1,0 +1,119 @@
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+
+import CountBadge from "@/components/CountBadge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
+import type { SeverityCounts } from "@/lib/api";
+import { openFindings } from "@/lib/severity";
+import { useOnValueChange } from "@/lib/useOnValueChange";
+
+import { type HostView, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
+
+interface Props {
+    os: string;
+    active?: HostView;
+    href: (key: string) => string;
+    installed: ReadonlySet<string> | null;
+    liveSessions: number;
+    findings?: SeverityCounts | null;
+    // Nothing but Info works before the host is approved.
+    pending: boolean;
+}
+
+// HostSidebar lists the views of one host in groups that fold.
+export default function HostSidebar({ os, active, ...item }: Props) {
+    const [folded, setFolded] = useState<readonly string[]>([]);
+    // A view reached some other way (a link, the palette) shows where it is.
+    useOnValueChange(active?.key, () => setFolded((f) => f.filter((g) => g !== active?.group)));
+    const views = hostViews(os);
+    return (
+        <nav aria-label="Host views" className="flex flex-col gap-4">
+            {VIEW_GROUPS.map((group) => {
+                const open = !folded.includes(group);
+                const id = `host-views-${group.replace(/\W+/g, "-").toLowerCase()}`;
+                return (
+                    <div key={group}>
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            aria-expanded={open}
+                            aria-controls={id}
+                            onClick={() => setFolded((f) => (open ? [...f, group] : f.filter((g) => g !== group)))}
+                            className="h-7 w-full justify-between px-2 text-text-muted has-[>svg]:px-2"
+                        >
+                            {group}
+                            <ChevronDown className={cn("size-3.5!", !open && "-rotate-90")} />
+                        </Button>
+                        <ul id={id} hidden={!open}>
+                            {views
+                                .filter((v) => v.group === group)
+                                .map((v) => (
+                                    <li key={v.key}>
+                                        <Entry view={v} current={v === active} os={os} {...item} />
+                                    </li>
+                                ))}
+                        </ul>
+                    </div>
+                );
+            })}
+        </nav>
+    );
+}
+
+function Entry({
+    view,
+    current,
+    os,
+    href,
+    pending,
+    ...marks
+}: Omit<Props, "active"> & { view: HostView; current: boolean }) {
+    const look = "flex h-8 items-center justify-between gap-2 rounded-md px-2 whitespace-nowrap";
+    if (pending && view.key !== "info") {
+        return (
+            <span aria-disabled className={cn(look, "text-text-muted")} title="Approve the host first">
+                {view.title}
+            </span>
+        );
+    }
+    return (
+        <Link
+            to={href(view.key)}
+            aria-current={current ? "page" : undefined}
+            data-testid={`host-view-${view.key}`}
+            className={cn(
+                look,
+                "text-text-secondary hover:bg-surface aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-text-primary",
+            )}
+        >
+            {view.title}
+            {!pending && <Mark view={view} os={os} {...marks} />}
+        </Link>
+    );
+}
+
+function Mark({
+    view,
+    os,
+    installed,
+    liveSessions,
+    findings,
+}: Pick<Props, "os" | "installed" | "liveSessions" | "findings"> & { view: HostView }) {
+    if (missingPlugins(view, os, installed).length > 0) {
+        return <span className="text-xs font-normal text-text-muted">Needs plugin</span>;
+    }
+    if (view.key === "sessions" && liveSessions > 0) {
+        return (
+            <span className="text-xs text-text-muted tabular-nums" aria-label={`${liveSessions} live sessions`} role="img">
+                {liveSessions}
+            </span>
+        );
+    }
+    if (view.key === "security") {
+        const { count, tone } = openFindings(findings);
+        return <CountBadge count={count} tone={tone} label={`${count} open findings`} />;
+    }
+    return null;
+}

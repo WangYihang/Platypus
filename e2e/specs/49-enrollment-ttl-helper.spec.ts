@@ -22,7 +22,7 @@ test.describe("enrollment dialogs — friendlier TTL + machine-id labels", () =>
         page,
     }) => {
         await loginAsAdmin(page);
-        await page.goto("/projects/default/enrollment");
+        await page.goto("/projects/default/enrollment/install");
 
         // Open the install-command dialog.
         await page
@@ -54,7 +54,7 @@ test.describe("enrollment dialogs — friendlier TTL + machine-id labels", () =>
     }) => {
         await loginAsAdmin(page);
         await page.goto("/projects/default/enrollment");
-        await page.getByRole("tab", { name: /enrollment tokens/i }).click();
+        await page.getByRole("link", { name: /enrollment tokens/i }).click();
         await page
             .getByRole("button", { name: /issue (an? )?enrollment token/i })
             .click();

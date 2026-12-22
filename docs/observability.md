@@ -227,7 +227,7 @@ else is opened). The server:
   set, and OTLP when [log export](#otlp-log-export) is on), with the
   labels below, so one collector covers the server and every agent;
 * keeps the most recent lines per host in memory, served to the Web
-  UI (host page, bottom panel, **Logs**; and a plugin's **Logs**
+  UI (host page, **Logs & plugins → Logs**; and a plugin's **Logs**
   drawer) by `GET /api/v1/projects/:pid/hosts/:hid/logs`. This window
   is not stored: it is empty after a server restart, and long-term
   storage is the collector's job.
@@ -238,7 +238,7 @@ logs are not forwarded.
 
 **Levels.** Each project has a forwarding level, `warn` by default:
 lines at that level and above are forwarded. Project admins change it
-in **Settings → Log forwarding** (or `PATCH /api/v1/projects/:pid`
+in the project's **Settings → Data collection** (or `PATCH /api/v1/projects/:pid`
 with `{"log_forward_level": "info"}`); the server pushes it to every
 connected agent at once, without a reinstall or restart.
 

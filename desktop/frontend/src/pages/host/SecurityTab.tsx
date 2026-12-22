@@ -35,7 +35,6 @@ import {
     useRefreshInterval,
 } from "./plugins/shared/MetaStrip";
 
-import { Button } from "@/components/ui/button";
 import StateView from "@/components/StateView";
 import { Spinner } from "@/components/ui/spinner";
 import { severityTone } from "@/lib/severity";
@@ -43,6 +42,9 @@ import { Badge } from "@/components/ui/badge";
 import InlineError from "@/components/InlineError";
 import { Alert } from "@/components/ui/alert";
 import Disclosure from "@/components/Disclosure";
+
+import FindingText, { DetailBlock, linkifyReference } from "./FindingText";
+import { HostActionButton } from "./HostContext";
 
 interface Props {
     projectID: string;
@@ -204,14 +206,14 @@ export default function SecurityTab({
                     title={t("neverScanned")}
                     description={t("neverScannedHint")}
                     action={
-                        <Button
+                        <HostActionButton
                             type="button"
                             size="sm"
                             onClick={() => rescan.mutate({})}
                             loading={isAnyRunning}
                         >
                             {t("rescan.first")}
-                        </Button>
+                        </HostActionButton>
                     }
                 />
             )}
@@ -376,7 +378,7 @@ function Header({
             <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                 {scannedAt ? t("lastScanned", { when: fromNow(scannedAt) }) : "—"}
             </span>
-            <Button
+            <HostActionButton
                 type="button"
                 size="sm"
                 variant="default"
@@ -385,7 +387,7 @@ function Header({
             >
                 {scan && <RefreshCw />}
                 {isAnyRunning ? t("rescan.running") : scan ? t("checklist.rerunAll") : t("checklist.runAll")}
-            </Button>
+            </HostActionButton>
         </div>
     );
 }
@@ -505,7 +507,7 @@ function ChecklistRow({
                         )}
                     </span>
                 </span>
-                <Button
+                <HostActionButton
                     type="button"
                     size="icon-sm"
                     variant="ghost"
@@ -518,7 +520,7 @@ function ChecklistRow({
                     aria-label={t("checklist.rerunOne")}
                 >
                     <RefreshCw className="size-3.5" />
-                </Button>
+                </HostActionButton>
             </div>
             {open && expandable && (
                 <div
@@ -608,46 +610,7 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
                 <Badge tone={severityTone(f.severity)}>{t(`severity.${f.severity}`)}</Badge>
                 <strong>{f.title}</strong>
             </div>
-            <DetailBlock label={t("details.description")} body={f.description} />
-            <DetailBlock label={t("details.evidence")} body={f.evidence} mono />
-            <DetailBlock label={t("details.remediation")} body={f.remediation} />
-            {f.references && f.references.length > 0 && (
-                <div style={{ fontSize: font.size.xs }}>
-                    <strong style={{ color: palette.textSecondary }}>
-                        {t("details.references")}:
-                    </strong>{" "}
-                    {f.references.map((r, i) => (
-                        <span key={`${r}-${i}`}>
-                            {i > 0 ? ", " : ""}
-                            {linkifyReference(r)}
-                        </span>
-                    ))}
-                </div>
-            )}
-        </div>
-    );
-}
-
-function DetailBlock({
-    label,
-    body,
-    mono,
-}: {
-    label: string;
-    body: string;
-    mono?: boolean;
-}) {
-    if (!body) return null;
-    return (
-        <div style={{ fontSize: font.size.sm }}>
-            <strong style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
-                {label}:
-            </strong>{" "}
-            {mono ? (
-                <Mono>{body}</Mono>
-            ) : (
-                <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
-            )}
+            <FindingText finding={f} />
         </div>
     );
 }
@@ -739,22 +702,4 @@ function buildRows(
                 findings,
             };
         });
-}
-
-const cveRe = /^CVE-\d{4}-\d+$/;
-function linkifyReference(ref: string) {
-    if (cveRe.test(ref)) {
-        const url = `https://nvd.nist.gov/vuln/detail/${ref}`;
-        return (
-            <a
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: palette.info }}
-            >
-                {ref}
-            </a>
-        );
-    }
-    return <span>{ref}</span>;
 }

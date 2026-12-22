@@ -63,7 +63,7 @@ export function Filesystems({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     return (
         <RPCTable<ListFilesystemsResponse, Filesystem>
             projectID={projectID}

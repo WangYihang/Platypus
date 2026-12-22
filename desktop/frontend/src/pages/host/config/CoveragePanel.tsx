@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { BookOpen, Play } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 
 import Mono from "../../../components/Mono";
 import { font, palette, radius, space } from "../../../layout/theme";
 import type { AuditCoverage, AuditorResult, AvailableAuditor } from "../../../lib/api";
 import { Badge } from "@/components/ui/badge";
 import Disclosure from "@/components/Disclosure";
+import { HostActionButton } from "../HostContext";
 
 interface Props {
     auditors: AvailableAuditor[];
@@ -183,7 +183,7 @@ function AuditorRow({
                 {auditor.title || auditor.description || "—"}
             </span>
             <StatusBadge last={last} running={running} applicable={auditor.applicable} />
-            <Button
+            <HostActionButton
                 type="button"
                 size="xs"
                 variant="ghost"
@@ -196,7 +196,7 @@ function AuditorRow({
                 }
             >
                 <Play className="size-3" />
-            </Button>
+            </HostActionButton>
         </div>
     );
 }

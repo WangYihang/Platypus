@@ -51,8 +51,13 @@ function isRefusedCredential(m: Capture): boolean {
     );
 }
 
+// The logins are not a viewer's to read; asking is how the page finds out.
+function isRefusedView(m: Capture): boolean {
+    return /status of 403/.test(m.text) && /\/auth-events\/summary$/.test(m.location ?? "");
+}
+
 function isIgnored(m: Capture): boolean {
-    return isRefusedCredential(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 export const test = base.extend<{ quietConsole: void }>({

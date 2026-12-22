@@ -27,27 +27,14 @@
     "rawButton": {
         "components/ChoiceCard.tsx": 1,
         "components/Disclosure.tsx": 1,
-        "components/StatusBar.tsx": 1,
-        "components/TransferThroughputPill.tsx": 1,
-        "components/TransfersPill.tsx": 2,
-        "layout/ProjectSwitcher.tsx": 3,
-        "layout/ServerSwitcher.tsx": 1,
-        "layout/TopBar.tsx": 3,
-        "layout/UserMenu.tsx": 3,
         "layout/server-switcher/SortableServerRow.tsx": 2,
-        "pages/fleet/HostsView.tsx": 1,
         "pages/fleet/cards/HostCard.tsx": 1,
         "pages/fleet/tags/HostTagChips.tsx": 1,
-        "pages/host/ActivityBar.tsx": 2,
-        "pages/host/BottomPanel.tsx": 3,
-        "pages/host/HostNotesCard.tsx": 1,
         "pages/host/config/LeaksList.tsx": 1,
         "pages/host/files/Crumb.tsx": 1,
         "pages/host/files/FileGrid.tsx": 1,
         "pages/host/plugins/sys-env/EnvActivity.tsx": 1,
-        "pages/recordings/RecordingThumbnail.tsx": 1,
-        "terminal/TerminalDrawer.tsx": 4,
-        "terminal/TerminalsPill.tsx": 2
+        "pages/recordings/RecordingThumbnail.tsx": 1
     },
     "rawClipboard": {
         "lib/clipboard.ts": 1

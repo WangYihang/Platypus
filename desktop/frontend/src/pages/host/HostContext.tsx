@@ -1,67 +1,50 @@
-// HostContext shares the per-host data that lives in HostView with
-// the activity panes underneath, so first-party tabs migrated to the
-// PLUGIN_UI_REGISTRY (Files, Info, Sessions, …) can pick up `host`,
-// `sysInfo`, `sessions`, etc. without HostView passing them through
-// the registry's PluginUIProps shape.
-//
-// Why a context (not extra PluginUIProps fields):
-//   - PluginUIProps is the contract every plugin tab component sees;
-//     keeping it minimal (projectID / agentID / hostOS / active) lets
-//     pure plugin authors stay decoupled from the host-page chrome.
-//   - First-party-tab adapters opt into this richer view via the
-//     `useHostContext()` hook below; out-of-tree plugins just don't
-//     call it.
+import { type ComponentProps, createContext, useContext } from "react";
 
-import { createContext, ReactNode, useContext } from "react";
+import { Button } from "@/components/ui/button";
+import type { Host, HostSysInfo, SessionRow } from "@/lib/api";
+import { type Role, hasRole } from "@/lib/roles";
 
-import type { Host, HostSysInfo, SessionRow } from "../../lib/api";
-
+// HostContext is what the page of one host shares with its views.
 export interface HostContextValue {
     host: Host;
-    /**
-     * The host's server-side primary key (UUID). Distinct from
-     * agentID (cert-derived public id used for the wire). Several
-     * server routes key off hostID rather than agentID, so the
-     * first-party-tab adapters need both.
-     */
+    // The host's row id. Its agent has an id of its own (host.agent_id).
     hostID: string;
-    sessions: ReadonlyArray<SessionRow>;
-    /** Agent_id when there's at least one live session, null otherwise. */
-    pickedSessionID: string | null;
+    role?: Role;
+    // The host's agent answers now. Without it the views show stored data.
+    live: boolean;
+    // The plugins enabled on the host; null while that is not known.
+    installed: ReadonlySet<string> | null;
+    sessions: readonly SessionRow[];
     sysInfo: HostSysInfo | null;
-    sysInfoError: string | null;
-    sysInfoLoading: boolean;
+    sysInfoError: unknown;
+    // When sysInfo was read, in ms; 0 before the first answer.
+    sysInfoAt: number;
     refreshSysInfo: () => void;
 }
 
 const HostContextInternal = createContext<HostContextValue | null>(null);
 
-export function HostContextProvider({
-    value,
-    children,
-}: {
-    value: HostContextValue;
-    children: ReactNode;
-}) {
-    return (
-        <HostContextInternal.Provider value={value}>
-            {children}
-        </HostContextInternal.Provider>
-    );
-}
+export const HostContextProvider = HostContextInternal.Provider;
 
-/**
- * Reads the current host context. Throws when called outside a
- * HostContextProvider — first-party-tab adapters are mounted by
- * HostView which always wraps in the provider, so a missing context
- * is a programming error, not a runtime branch.
- */
 export function useHostContext(): HostContextValue {
     const ctx = useContext(HostContextInternal);
-    if (!ctx) {
-        throw new Error(
-            "useHostContext must be used inside <HostContextProvider>",
-        );
-    }
+    if (!ctx) throw new Error("useHostContext must be used inside <HostContextProvider>");
     return ctx;
+}
+
+// HostActionButton is a button that makes the host do something. While the
+// host is offline, or the caller's role is too low, it is disabled and says
+// why.
+export function HostActionButton({ min = "operator", ...button }: ComponentProps<typeof Button> & { min?: Role }) {
+    const ctx = useContext(HostContextInternal);
+    let why = "";
+    if (ctx && !ctx.live) why = "The host is offline";
+    if (ctx?.role && !hasRole(ctx.role, min)) why = `You need the ${min} role`;
+    if (!why) return <Button {...button} />;
+    return (
+        // A disabled button has no tooltip of its own.
+        <span title={why} className="inline-flex">
+            <Button {...button} disabled />
+        </span>
+    );
 }

@@ -3,14 +3,15 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin, shotPath } from "../fixtures/auth";
 
 // Dispatch was removed in the UI refactor. The members surface stays
-// under /projects/:slug/members; keep its coverage here so the file
+// under /projects/:slug/settings/members; keep its coverage here so the file
 // name lines up with the existing screenshot gallery entry.
 test.describe("members", () => {
     test("members page renders the empty-state explainer", async ({ page }) => {
         await loginAsAdmin(page);
         await page.getByRole("button", { name: /Default created/i }).click();
-        await page.getByRole("link", { name: /Members$/ }).click();
-        await expect(page).toHaveURL(/\/projects\/default\/members$/);
+        await page.getByRole("link", { name: /Settings$/ }).click();
+        await page.getByRole("link", { name: "Members" }).click();
+        await expect(page).toHaveURL(/\/projects\/default\/settings\/members$/);
 
         // Global admins (the seeded user is one) implicitly see every
         // project — they aren't enrolled as project members. The page

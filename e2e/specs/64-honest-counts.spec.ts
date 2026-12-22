@@ -46,7 +46,7 @@ test("a host waiting for approval is marked, not online, and on Overview", async
         const tile = page.getByTestId("metric-card").filter({ hasText: "Pending approval" });
         await expect(tile).toContainText("1");
         await tile.getByRole("link").click();
-        await expect(page).toHaveURL(new RegExp(`/projects/${slug}/enrollment/approvals$`));
+        await expect(page).toHaveURL(new RegExp(`/projects/${slug}/hosts/enrollment/approvals$`));
     } finally {
         await requireApproval(false);
         await agent?.kill();
@@ -74,7 +74,7 @@ test("Overview counts sessions on the server and session search asks it", async 
 test("process search covers every process, not the shown rows", async ({ page }) => {
     await loginAsAdmin(page);
     await openBaselineHost(page);
-    await page.getByTestId("host-activity-processes").click();
+    await page.getByTestId("host-view-processes").click();
     const asked = page.waitForRequest((r) => /\/processes\?top=500/.test(r.url()));
     await page.getByPlaceholder(/filter by pid/).fill("platypus-agent");
     await asked;

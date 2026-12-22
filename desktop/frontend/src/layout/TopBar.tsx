@@ -1,245 +1,171 @@
-import { useState } from "react";
-import { ChevronDown, Search, SlashIcon } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Plus, Search } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import { Project } from "../lib/api";
-import { SessionUser } from "../lib/auth";
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover";
+import StatusDot from "@/components/StatusDot";
+import { Button } from "@/components/ui/button";
+import type { Host, Project } from "@/lib/api";
+import type { SessionUser } from "@/lib/auth";
+import { hostName } from "@/lib/hostName";
+import { useProjectHostList } from "@/lib/queries/hosts";
+import { hostState } from "@/lib/time";
 
-import { ProjectSwitcherMenu } from "./ProjectSwitcher";
+import { CrumbSlash, SwitchCrumb } from "./Crumb";
+import { hostHref, sameSectionHref } from "./nav";
+import { useShell } from "./ProjectShell";
 import ServerSwitcher from "./ServerSwitcher";
 import UserMenu from "./UserMenu";
-import { font, palette, radius, space } from "./theme";
+import { useRouteHost } from "./useRouteHost";
+import type { Command } from "./commandRank";
 
 interface Props {
     user: SessionUser;
     serverURL: string;
-    projects: Project[];
-    currentProject?: Project | null;
-    onCreateProject?: () => void;
+    onCreateProject: () => void;
     onAddServer: () => void;
     onManageServers: () => void;
+    onSearch: () => void;
 }
 
-// TopBar is the single line of chrome at the top of every authenticated
-// screen. Replaces the previous left-rail sidebar entirely:
-//
-//   ◇ Platypus / <project> ▾ / <server> ▾    [ ⌘K ]    ◐ user ▾
-//
-// `<project>` only renders inside a project context (currentProject != null);
-// in global routes (`/projects`, `/servers`, `/admin/*`, `/account`,
-// `/preferences`) only the server breadcrumb appears.
-//
-// The horizontal nav row (Overview / Fleet / … or Projects / Servers /
-// Admin) is owned by NavTabs.tsx and rendered immediately below this
-// bar — they're separate components on purpose so each can re-render
-// independently when their inputs change.
-export default function TopBar({
-    user,
-    serverURL,
-    projects,
-    currentProject,
-    onCreateProject,
-    onAddServer,
-    onManageServers,
-}: Props) {
+// TopBar is the first row of the header: where you are (server, project,
+// host, each with its switcher), search, and the user menu. On a phone the
+// server is left to the command palette.
+export default function TopBar({ user, serverURL, onCreateProject, onAddServer, onManageServers, onSearch }: Props) {
+    const { project } = useShell();
+    const { hostID } = useRouteHost();
     return (
-        <div
-            data-testid="top-bar"
-            style={{
-                flexShrink: 0,
-                height: 48,
-                display: "flex",
-                alignItems: "center",
-                gap: space[2],
-                padding: `0 ${space[3]}`,
-                background: palette.rail,
-                borderBottom: `1px solid ${palette.border}`,
-            }}
-        >
-            <Brand />
-            <BreadcrumbSep />
-            <ServerBreadcrumb
-                onAddServer={onAddServer}
-                onManageServers={onManageServers}
-            />
-            {currentProject ? (
-                <>
-                    <BreadcrumbSep />
-                    <ProjectBreadcrumb
-                        projects={projects}
-                        currentProject={currentProject}
-                        canCreateProject={user.role === "admin"}
-                        onCreateProject={onCreateProject}
-                    />
-                </>
-            ) : null}
-
-            <div style={{ flex: 1, minWidth: 0 }} />
-
-            <CmdKTrigger />
-            <UserMenu user={user} serverURL={serverURL} variant="compact" />
+        <div data-testid="top-bar" className="flex h-14 items-center justify-between gap-3 px-4 md:px-8">
+            <nav aria-label="Location" className="flex min-w-0 items-center gap-1">
+                <Link
+                    to="/projects"
+                    aria-label="Platypus, all projects"
+                    className="inline-flex h-8 shrink-0 items-center gap-2 pr-2 text-base font-semibold"
+                >
+                    <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                        <path d="M8 2l6 6-6 6-6-6z" />
+                    </svg>
+                    <span className="max-md:hidden">Platypus</span>
+                </Link>
+                <span className="flex min-w-0 items-center gap-1 max-md:hidden">
+                    <CrumbSlash />
+                    <ServerSwitcher onAddServer={onAddServer} onManageServers={onManageServers} />
+                </span>
+                {project && (
+                    <>
+                        <CrumbSlash />
+                        <ProjectCrumb project={project} canCreate={user.role === "admin"} onCreate={onCreateProject} />
+                    </>
+                )}
+                {project && hostID && (
+                    <>
+                        <CrumbSlash />
+                        <HostCrumb project={project} hostID={hostID} />
+                    </>
+                )}
+            </nav>
+            <div className="flex shrink-0 items-center gap-3">
+                <SearchButton onClick={onSearch} />
+                <UserMenu user={user} serverURL={serverURL} />
+            </div>
         </div>
     );
 }
 
-function Brand() {
+function ProjectCrumb({ project, canCreate, onCreate }: { project: Project; canCreate: boolean; onCreate: () => void }) {
+    const { projects } = useShell();
+    const { pathname } = useLocation();
     const navigate = useNavigate();
-    return (
-        <button
-            type="button"
-            onClick={() => navigate("/projects")}
-            data-testid="brand"
-            aria-label="Platypus home"
-            style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "4px 6px",
-                background: "transparent",
-                border: "none",
-                color: palette.textPrimary,
-                cursor: "pointer",
-                fontSize: font.size.sm,
-                fontWeight: 600,
-            }}
-        >
-            <span aria-hidden style={{ fontSize: font.size.base }}>◇</span>
-            <span>Platypus</span>
-        </button>
+    const commands = projects.map(
+        (p): Command => ({
+            id: p.id,
+            group: "Projects",
+            label: p.name,
+            hint: p.slug,
+            current: p.id === project.id,
+            run: () => void navigate(sameSectionHref(p.slug, pathname)),
+        }),
     );
-}
-
-function BreadcrumbSep() {
     return (
-        <SlashIcon
-            aria-hidden
-            className="size-3.5"
-            style={{ color: palette.textMuted, flexShrink: 0 }}
+        <SwitchCrumb
+            what="project"
+            current={project.name}
+            commands={commands}
+            data-testid="project-switcher-trigger"
+            footer={(close) => (
+                <>
+                    <Button asChild variant="ghost" size="sm" className="w-full justify-start px-2 font-normal">
+                        <Link to="/projects" onClick={close}>
+                            All projects
+                        </Link>
+                    </Button>
+                    {canCreate && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="w-full justify-start px-2 font-normal"
+                            onClick={() => {
+                                close();
+                                onCreate();
+                            }}
+                        >
+                            <Plus />
+                            New project
+                        </Button>
+                    )}
+                </>
+            )}
         />
     );
 }
 
-interface ProjectBreadcrumbProps {
-    projects: Project[];
-    currentProject: Project;
-    canCreateProject: boolean;
-    onCreateProject?: () => void;
+// hostCommand is a host as an entry of a searchable list.
+export function hostCommand(h: Host, group: string, run: () => void): Command {
+    return {
+        id: `host-${h.id}`,
+        group,
+        label: hostName(h),
+        hint: h.primary_ip || h.os,
+        keywords: [h.hostname, h.os, h.platform, h.machine_id, h.primary_ip].filter(Boolean).join(" "),
+        icon: <StatusDot tone={hostState(h).tone} title={hostState(h).label} />,
+        run,
+    };
 }
 
-function ProjectBreadcrumb({
-    projects,
-    currentProject,
-    canCreateProject,
-    onCreateProject,
-}: ProjectBreadcrumbProps) {
-    const [open, setOpen] = useState(false);
+// HostCrumb goes to another host, on the same view.
+function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
+    const navigate = useNavigate();
+    const { host, view } = useRouteHost();
+    const hosts = useProjectHostList(project.id);
     return (
-        <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-                <button
-                    type="button"
-                    data-testid="project-switcher-trigger"
-                    className="pl-breadcrumb-pill"
-                >
-                    <span style={{ minWidth: 0, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {currentProject.name}
-                    </span>
-                    <ChevronDown className="size-3 text-text-muted" />
-                </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-[260px] p-1">
-                <ProjectSwitcherMenu
-                    projects={projects}
-                    currentSlug={currentProject.slug}
-                    canCreateProject={canCreateProject}
-                    onCreateProject={onCreateProject}
-                    onClose={() => setOpen(false)}
-                />
-            </PopoverContent>
-        </Popover>
-    );
-}
-
-interface ServerBreadcrumbProps {
-    onAddServer: () => void;
-    onManageServers: () => void;
-}
-
-function ServerBreadcrumb({ onAddServer, onManageServers }: ServerBreadcrumbProps) {
-    return (
-        <ServerSwitcher
-            variant="breadcrumb"
-            onAddServer={onAddServer}
-            onManageServers={onManageServers}
+        <SwitchCrumb
+            what="host"
+            current={host ? hostName(host) : "Host"}
+            commands={hosts.map((h) => ({
+                ...hostCommand(h, "Hosts", () => void navigate(hostHref(project.slug, h.id, view))),
+                current: h.id === hostID,
+            }))}
+            data-testid="host-switcher-trigger"
         />
     );
 }
 
-function CmdKTrigger() {
-    const meta =
-        typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || "")
-            ? "⌘"
-            : "Ctrl";
-    function trigger() {
-        const evt = new KeyboardEvent("keydown", {
-            key: "k",
-            ctrlKey: true,
-            metaKey: true,
-            bubbles: true,
-            cancelable: true,
-        });
-        window.dispatchEvent(evt);
-    }
+export const isMac = /Mac/i.test(navigator.platform);
+
+function SearchButton({ onClick }: { onClick: () => void }) {
     return (
-        <button
-            type="button"
-            onClick={trigger}
-            data-testid="top-bar-cmdk"
-            aria-label="Open command palette"
-            title={`Open command palette (${meta}+K)`}
-            style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: space[2],
-                width: 320,
-                maxWidth: "30vw",
-                height: 28,
-                padding: `0 ${space[2]} 0 10px`,
-                background: palette.surface,
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.md,
-                color: palette.textMuted,
-                fontSize: font.size.xs,
-                cursor: "pointer",
-                textAlign: "left",
-                flexShrink: 0,
-            }}
+        <Button
+            variant="outline"
+            size="sm"
+            onClick={onClick}
+            data-testid="top-bar-search"
+            aria-label="Search or run command"
+            aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
+            className="font-normal text-text-secondary max-md:size-9 max-md:p-0! md:pr-2"
         >
-            <Search className="size-3.5" style={{ color: palette.textMuted, flexShrink: 0 }} />
-            <span style={{ flex: 1, minWidth: 0 }}>Search or run command…</span>
-            <span
-                aria-hidden
-                style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 2,
-                    padding: "1px 6px",
-                    background: palette.main,
-                    border: `1px solid ${palette.border}`,
-                    borderRadius: radius.sm,
-                    color: palette.textMuted,
-                    fontSize: font.size.xs,
-                    lineHeight: 1.4,
-                    flexShrink: 0,
-                }}
-            >
-                {meta}K
-            </span>
-        </button>
+            <Search className="size-3.5!" />
+            <span className="w-44 text-left max-md:hidden">Search or run command…</span>
+            <kbd className="rounded-sm border border-border px-1.5 font-sans text-xs max-md:hidden">
+                {isMac ? "⌘ K" : "Ctrl K"}
+            </kbd>
+        </Button>
     );
 }

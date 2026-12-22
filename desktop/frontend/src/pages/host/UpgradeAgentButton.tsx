@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 
 import { useAgentUpgradeMutation } from "./useAgentUpgrade";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { HostActionButton } from "./HostContext";
 
 // UpgradeAgentButton fires a server-driven self-upgrade against this
 // host. It asks before the mutation runs because the
@@ -40,7 +40,8 @@ export function UpgradeAgentButton({
 
     return (
         <>
-            <Button
+            <HostActionButton
+                min="admin"
                 size="sm"
                 variant={isCurrent ? "outline" : "default"}
                 onClick={() => setOpen(true)}
@@ -48,7 +49,7 @@ export function UpgradeAgentButton({
                 data-testid="host-upgrade-button"
             >
                 {isCurrent ? "Reinstall" : "Upgrade"}
-            </Button>
+            </HostActionButton>
 
             <ConfirmDialog
                 open={open}

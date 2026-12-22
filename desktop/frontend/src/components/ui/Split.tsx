@@ -1,13 +1,13 @@
 import {
     Children,
     ReactNode,
-    useCallback,
     useEffect,
     useRef,
     useState,
 } from "react";
 
 import { cn } from "@/lib/cn";
+import { useSeamDrag } from "@/lib/useSeamDrag";
 
 const STORAGE_PREFIX = "platypus.split.";
 
@@ -108,40 +108,15 @@ export default function Split({
 
     const horizontal = direction === "row";
 
-    const onPointerDown = useCallback(
-        (event: React.PointerEvent<HTMLDivElement>) => {
-            event.preventDefault();
-            const container = containerRef.current;
-            if (!container) return;
-            const seam = event.currentTarget;
-            seam.setPointerCapture(event.pointerId);
-
-            const onMove = (ev: PointerEvent) => {
-                const r = container.getBoundingClientRect();
-                const span = horizontal ? r.width : r.height;
-                if (span <= 0) return;
-                const offset = horizontal ? ev.clientX - r.left : ev.clientY - r.top;
-                const next = Math.max(
-                    minPercent,
-                    Math.min(maxPercent, (offset / span) * 100),
-                );
-                setPct(next);
-                writePersisted(storageKey, next);
-            };
-            const onUp = (ev: PointerEvent) => {
-                if (seam.hasPointerCapture(ev.pointerId)) {
-                    seam.releasePointerCapture(ev.pointerId);
-                }
-                window.removeEventListener("pointermove", onMove);
-                window.removeEventListener("pointerup", onUp);
-                window.removeEventListener("pointercancel", onUp);
-            };
-            window.addEventListener("pointermove", onMove);
-            window.addEventListener("pointerup", onUp);
-            window.addEventListener("pointercancel", onUp);
-        },
-        [horizontal, minPercent, maxPercent, storageKey],
-    );
+    const onPointerDown = useSeamDrag((ev) => {
+        const r = containerRef.current?.getBoundingClientRect();
+        const span = r ? (horizontal ? r.width : r.height) : 0;
+        if (!r || span <= 0) return;
+        const offset = horizontal ? ev.clientX - r.left : ev.clientY - r.top;
+        const next = Math.max(minPercent, Math.min(maxPercent, (offset / span) * 100));
+        setPct(next);
+        writePersisted(storageKey, next);
+    });
 
     // Cross-tab/cross-mount sync via the `storage` event.
     useEffect(() => {

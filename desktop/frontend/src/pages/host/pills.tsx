@@ -3,6 +3,7 @@ import {
     HelpCircle,
     Laptop,
     Layers,
+    type LucideIcon,
     Monitor,
     Server,
 } from "lucide-react";
@@ -55,7 +56,7 @@ export function BuildVersionValue({
     const cmp = !latest ? "unknown" : version === latest ? "match" : "mismatch";
     return (
         <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
-            <Mono>{version}</Mono>
+            <Mono size="sm">{version}</Mono>
             {cmp === "match" && <Badge tone="success">up to date</Badge>}
             {cmp === "mismatch" && (
                 <Badge tone="warning">{`outdated · latest ${latest}`}</Badge>
@@ -64,33 +65,15 @@ export function BuildVersionValue({
     );
 }
 
-// machineTypeMeta maps Host.machine_type to a label + lucide icon.
-// Inlined here (not in lib/icons) because the rendering shape is
-// specific to the inline pill — the standalone Fleet card grid uses
-// a smaller variant in pages/fleet/cards/machineIcons.tsx.
-const machineTypeMeta: Record<
-    string,
-    { label: string; Icon: React.ComponentType<{ className?: string }> }
-> = {
-    container: { label: "container", Icon: Boxes },
-    vm: { label: "virtual machine", Icon: Layers },
-    bare_metal: { label: "bare metal", Icon: Server },
-    laptop: { label: "laptop", Icon: Laptop },
-    desktop: { label: "desktop", Icon: Monitor },
-    unknown: { label: "unknown", Icon: HelpCircle },
+// What a host is, by its machine_type.
+export const MACHINE_TYPES: Record<string, { label: string; Icon: LucideIcon }> = {
+    container: { label: "Container", Icon: Boxes },
+    vm: { label: "Virtual machine", Icon: Layers },
+    bare_metal: { label: "Bare metal", Icon: Server },
+    laptop: { label: "Laptop", Icon: Laptop },
+    desktop: { label: "Desktop", Icon: Monitor },
+    unknown: { label: "Unknown", Icon: HelpCircle },
 };
-
-export function MachineTypePill({ type }: { type?: string }) {
-    const meta = type ? machineTypeMeta[type] : undefined;
-    if (!meta) return <>—</>;
-    const { label, Icon } = meta;
-    return (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
-            <Icon className="size-3.5" />
-            <span>{label}</span>
-        </span>
-    );
-}
 
 function Dim({ children }: { children: React.ReactNode }) {
     return <span style={{ color: palette.textSecondary }}>{children}</span>;

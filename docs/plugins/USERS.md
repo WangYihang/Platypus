@@ -58,7 +58,7 @@ keys and their status, **Trust…** (paste the `.pub`; the dialog reads
 the key id from it and refuses a key whose id is not the listed one),
 **Stop trusting**, and the **Allow unknown publishers** switch.
 
-Everywhere a plugin is shown (the host's Plugins tab, the marketplace,
+Everywhere a plugin is shown (the host's Plugins view, the marketplace,
 and the install dialogs) a badge names its publisher's status:
 **system**, **trusted publisher**, **marketplace** or **unknown
 publisher**. The marketplace dialogs show **marketplace** (the index
@@ -91,7 +91,7 @@ REST. To install on many agents at once, see
 
 ### Web UI
 
-On the host's **Plugins** tab, click **Install from files** and pick
+On the host's **Plugins** view, click **Install from files** and pick
 or drop the four files (all at once or one by one; they are recognised
 by extension). The dialog shows the plugin id, version, publisher key
 id and requested capabilities read from the manifest, and refuses a
@@ -333,7 +333,7 @@ reports `needs_approval` and gets nothing. Hosts that run the same
 version with the same grants share a digest, so one review covers
 them. The activity log records `plugin.upgrade.bulk`.
 
-**Web UI.** On the host's **Plugins** tab a plugin with a newer
+**Web UI.** On the host's **Plugins** view a plugin with a newer
 marketplace version from the same key shows **Update to v…**; the row
 menu's **Change version…** opens the same dialog for any listed
 version (older ones roll back). The dialog previews the version on the

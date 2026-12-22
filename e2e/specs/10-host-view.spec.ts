@@ -2,7 +2,7 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin, shotPath } from "../fixtures/auth";
 
 test.describe("host view", () => {
-    test("click row lands on Info tab with header + tab strip", async ({
+    test("click row lands on Info tab with header and the sidebar", async ({
         page,
     }) => {
         await loginAsAdmin(page);
@@ -21,24 +21,15 @@ test.describe("host view", () => {
             .first();
         await expect(row).toBeVisible({ timeout: 10_000 });
         await row.click();
-        await expect(page).toHaveURL(/\/projects\/default\/hosts\/[^/]+\/files$/);
-        // Hop over to the Info activity — the rest of this spec asserts
-        // on the host header + activity bar, which renders identically
-        // regardless of the active activity. The host tab strip moved
-        // to a vertical ActivityBar with one <button> per entry; each
-        // button carries data-testid="host-activity-<activityKey>".
-        await page.getByTestId("host-activity-info").click();
         await expect(page).toHaveURL(/\/projects\/default\/hosts\/[^/]+\/info$/);
-
-        // Current activity bar — Terminal moved to the global drawer.
         for (const key of ["info", "files", "processes", "sessions"]) {
-            await expect(page.getByTestId(`host-activity-${key}`)).toBeVisible();
+            await expect(page.getByTestId(`host-view-${key}`)).toBeVisible();
         }
         // "Open terminal" button lives in the page header actions
         // row. Match the exact name: role names match by substring
         // unless `exact` is set, so without it the shell-picker
         // chevron joined to it ("Open terminal with a shell", #500)
-        // and the status-bar's terminals pill both resolve too.
+        // resolves too.
         await expect(
             page
                 .getByTestId("shell-content-frame")

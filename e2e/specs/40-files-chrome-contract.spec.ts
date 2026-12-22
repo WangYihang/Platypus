@@ -25,9 +25,7 @@ test.describe("host files chrome + right-click menu contract", () => {
         // and leaves behind host rows for agents it spawned and
         // killed, and those have no system plugins, so /fs/list 502s.
         await openBaselineHost(page);
-        // Files is the host's default landing tab; the ActivityBar
-        // entry lives at data-testid="host-activity-files".
-        await page.getByTestId("host-activity-files").click();
+        await page.getByTestId("host-view-files").click();
         await expect(page).toHaveURL(/\/files$/);
         // Wait for the listing — without it the right-click target
         // is racing against the agent's first /fs/list response.

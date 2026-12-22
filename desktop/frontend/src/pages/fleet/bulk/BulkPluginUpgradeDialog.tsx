@@ -26,8 +26,9 @@ import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
 import { InstallResults } from "./BulkInstallPluginDialog";
 import BulkTargetList from "./BulkTargetList";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
-import { countInstallOutcomes, hostLabel, mergeBulkRows, targetsFromHosts } from "./bulkTargets";
+import { countInstallOutcomes, mergeBulkRows, targetsFromHosts } from "./bulkTargets";
 import { InstallingView } from "@/pages/host/plugins/InstallProgressView";
+import { hostName } from "@/lib/hostName";
 
 function hostsLabel(n: number): string {
     return n === 1 ? "1 host" : `${n} hosts`;
@@ -60,7 +61,7 @@ export default function BulkPluginUpgradeDialog({
     const [results, setResults] = useState<BulkInstallResponse | null>(null);
     const agentIDs = useMemo(() => targetsFromHosts(hosts.filter((h) => selected.has(h.id))), [hosts, selected]);
     const n = agentIDs.length;
-    const names = useMemo(() => new Map(hosts.map((h) => [h.agent_id ?? "", hostLabel(h)])), [hosts]);
+    const names = useMemo(() => new Map(hosts.map((h) => [h.agent_id ?? "", hostName(h)])), [hosts]);
 
     const run = useMutation({
         mutationFn: (v: { agents: string[]; approve?: ScopeApproval }) =>

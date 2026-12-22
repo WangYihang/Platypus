@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { useCurrentProject } from "@/layout/ProjectShell";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -35,18 +36,14 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { isForbidden } from "@/lib/deniedPermission";
 
-interface Props {
-    projectID: string;
-    projectSlug: string;
-}
-
 // InstallPanel is the management view for issued install commands —
 // `curl ... | sh` links an admin can hand out to hosts so they can
 // self-bootstrap. Links are one-shot by default and can allow multiple
 // fetches via max_uses. Lists active (or all) artifacts with an inline
 // revoke control; "Generate install command" opens the issue dialog
 // and on success pops the result dialog with the copyable command.
-export default function InstallPanel({ projectID, projectSlug }: Props) {
+export default function InstallPanel() {
+    const { id: projectID, slug: projectSlug } = useCurrentProject();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState<"active" | "all">("active");
     const [issueOpen, setIssueOpen] = useState(false);

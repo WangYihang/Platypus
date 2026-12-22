@@ -2,7 +2,7 @@ import { expect, test } from "../fixtures/test";
 
 import { loginAsAdmin } from "../fixtures/auth";
 
-// Visiting /members as a global admin shows "0 members" plus a copy
+// Visiting Settings, Members as a global admin shows "0 members" plus a copy
 // like "Add a user to grant them access" — but the admin clearly has
 // access (they're reading the page). The discrepancy reads as a bug
 // ("did my account get demoted?"). Spell out that global admins
@@ -11,7 +11,8 @@ test.describe("members empty state", () => {
     test("explains that global admins have implicit access", async ({ page }) => {
         await loginAsAdmin(page);
         await page.getByRole("button", { name: /Default created/i }).click();
-        await page.getByRole("link", { name: /Members$/ }).click();
+        await page.getByRole("link", { name: /Settings$/ }).click();
+        await page.getByRole("link", { name: "Members" }).click();
         await expect(page).toHaveURL(/\/members$/);
 
         await expect(page.getByText("No members")).toBeVisible();

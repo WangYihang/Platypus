@@ -9,15 +9,17 @@ export function RedactionNotice({
     redaction,
     policyMode,
     masked,
+    hidden = "Values are hidden, only the variable names are shown",
 }: {
     redaction?: InventoryRedaction;
     policyMode?: InventoryPolicyMode;
     masked?: number;
+    // What the caller does not see without inventory:secrets.
+    hidden?: string;
 }) {
     let text: string | null = null;
     if (redaction === "all") {
-        text =
-            "Values are hidden: your project role lacks inventory:secrets. Variable names are shown; ask a project admin for access to see values.";
+        text = `${hidden}: your project role lacks inventory:secrets. Ask a project admin for access.`;
     } else if (redaction === "policy") {
         text = `This host's inventory policy masks secrets${masked ? ` (${masked} masked)` : ""}. Masked values read [redacted].`;
     }

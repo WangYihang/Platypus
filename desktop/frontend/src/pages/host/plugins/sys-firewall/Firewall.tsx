@@ -120,7 +120,7 @@ export function Firewall({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     return (
         <RPCTable<ListFirewallRulesResponse, FirewallRule>
             projectID={projectID}

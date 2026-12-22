@@ -5,7 +5,7 @@ import { caption, clearOverlays, highlight, pause } from "../../fixtures/demo";
 
 // 05-command-palette — Cmd/Ctrl+K opens a global cmdk palette with
 // fuzzy nav: jump between pages, switch project, open a shell on
-// any host without touching the sidebar.
+// any host without the mouse.
 test("walk: Cmd/Ctrl+K command palette", async ({ page }) => {
     await loginAsAdmin(page);
     await pause(page, 500);
@@ -41,12 +41,12 @@ test("walk: Cmd/Ctrl+K command palette", async ({ page }) => {
 
     await caption(
         page,
-        "…or pick the 'Open shell on …' entry to drop a terminal in the bottom drawer.",
+        "…or pick the 'Open terminal on …' entry to open a shell in the dock.",
         1700,
     );
     await page.keyboard.press("Control+k");
     await pause(page, 600);
-    await page.keyboard.type("shell vm", { delay: 70 });
+    await page.keyboard.type("terminal vm", { delay: 70 });
     await pause(page, 800);
     await page.keyboard.press("Enter");
     await pause(page, 1500);

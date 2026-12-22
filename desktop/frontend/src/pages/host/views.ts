@@ -1,0 +1,154 @@
+// The views of one host: what the sidebar, the command palette and the URL
+// know about them. plugins/registry.tsx has the component of each.
+
+export type HostOS = "linux" | "darwin" | "windows";
+
+export const VIEW_GROUPS = [
+    "Overview",
+    "Files & processes",
+    "System",
+    "Security & network",
+    "Logs & plugins",
+] as const;
+
+export interface HostView {
+    // The last segment of /hosts/:hostId/:view.
+    key: string;
+    title: string;
+    group: (typeof VIEW_GROUPS)[number];
+    // The plugins the view needs: on every OS, or per OS. An OS that is
+    // left out does not have the view.
+    plugins: readonly string[] | Partial<Record<HostOS, readonly string[]>>;
+    // Read from the agent each time, so there is nothing to show while the
+    // host is offline. The other views show what the server stored.
+    live?: boolean;
+    // The view says itself what a missing plugin means; the others make
+    // way for the install guide.
+    explainsMissing?: boolean;
+}
+
+const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
+const onEachOS = (name: string) => ({
+    linux: sys(`${name}-linux`),
+    darwin: sys(`${name}-darwin`),
+    windows: sys(`${name}-windows`),
+});
+
+export const HOST_VIEWS = [
+    { key: "info", title: "Info", group: "Overview", plugins: sys("info"), explainsMissing: true },
+
+    { key: "files", title: "Files", group: "Files & processes", plugins: sys("files-read", "files-write"), live: true },
+    {
+        key: "processes",
+        title: "Processes",
+        group: "Files & processes",
+        plugins: {
+            linux: sys("procs-linux", "process"),
+            darwin: sys("procs-darwin", "process"),
+            windows: sys("procs-windows", "process"),
+        },
+        live: true,
+    },
+    { key: "sessions", title: "Sessions", group: "Files & processes", plugins: [] },
+
+    {
+        key: "services",
+        title: "Services",
+        group: "System",
+        plugins: { linux: sys("systemd-linux"), darwin: sys("services-darwin"), windows: sys("services-windows") },
+        live: true,
+    },
+    { key: "packages", title: "Packages", group: "System", plugins: onEachOS("pkg"), live: true },
+    {
+        // On macOS launchd runs them: see Services.
+        key: "tasks",
+        title: "Scheduled tasks",
+        group: "System",
+        plugins: { linux: sys("cron-linux"), windows: sys("tasks-windows") },
+        live: true,
+    },
+    { key: "users", title: "Users", group: "System", plugins: onEachOS("users"), live: true },
+    { key: "disks", title: "Disks", group: "System", plugins: onEachOS("disk"), live: true },
+    { key: "mounts", title: "Mounts", group: "System", plugins: onEachOS("mounts"), live: true },
+    {
+        key: "environment",
+        title: "Environment",
+        group: "System",
+        plugins: { linux: sys("env-linux") },
+        explainsMissing: true,
+    },
+
+    { key: "security", title: "Findings", group: "Security & network", plugins: sys("security") },
+    { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
+    { key: "firewall", title: "Firewall", group: "Security & network", plugins: onEachOS("firewall"), live: true },
+    {
+        key: "file-caps",
+        title: "File capabilities",
+        group: "Security & network",
+        plugins: { linux: sys("file-caps-linux") },
+        live: true,
+    },
+    { key: "config", title: "Config audit", group: "Security & network", plugins: sys("config-audit") },
+
+    {
+        key: "logs",
+        title: "Logs",
+        group: "Logs & plugins",
+        plugins: { linux: sys("journald-linux"), darwin: sys("log-darwin"), windows: sys("log-windows") },
+        // The agent's own log is there without the plugin.
+        explainsMissing: true,
+    },
+    {
+        key: "history",
+        title: "Command history",
+        group: "Logs & plugins",
+        plugins: { linux: sys("command-history-linux") },
+        explainsMissing: true,
+    },
+    { key: "plugins", title: "Plugins", group: "Logs & plugins", plugins: [], live: true },
+] as const satisfies readonly HostView[];
+
+export type HostViewKey = (typeof HOST_VIEWS)[number]["key"];
+
+const VIEWS: readonly HostView[] = HOST_VIEWS;
+
+// viewPlugins is what a view needs on an OS, or undefined when the OS does
+// not have the view. A host that has not said what it runs (os "") gets
+// every view, with the plugins of the first OS.
+export function viewPlugins(view: HostView, os: string): readonly string[] | undefined {
+    const plugins = view.plugins;
+    if (Array.isArray(plugins)) return plugins as readonly string[];
+    const byOS = plugins as Partial<Record<string, readonly string[]>>;
+    return os === "" ? Object.values(byOS)[0] : byOS[os];
+}
+
+export function hostViews(os: string): HostView[] {
+    return VIEWS.filter((v) => viewPlugins(v, os));
+}
+
+// missingPlugins are the ones a view lacks on this host. Nothing is missing
+// while the installed set is unknown (still loading, or not the caller's to
+// see).
+export function missingPlugins(view: HostView, os: string, installed: ReadonlySet<string> | null): string[] {
+    return installed ? (viewPlugins(view, os) ?? []).filter((id) => !installed.has(id)) : [];
+}
+
+const needs = (view: HostView, pluginID: string) =>
+    (Array.isArray(view.plugins) ? [view.plugins] : Object.values(view.plugins)).some((ids) => ids.includes(pluginID));
+
+// viewsNeedingPlugin says what stops working without a plugin (#463).
+export function viewsNeedingPlugin(pluginID: string): string[] {
+    return VIEWS.filter((v) => needs(v, pluginID)).map((v) => v.title);
+}
+
+// Most views used to be addressed by their plugin.
+const OLD_PREFIX = "plugin:";
+
+// findView is the view of a URL segment. `moved` says the segment is an old
+// one, and the view's key the address to use.
+export function findView(segment: string): { view?: HostView; moved: boolean } {
+    const view = VIEWS.find((v) => v.key === segment);
+    if (view || !segment.startsWith(OLD_PREFIX)) return { view, moved: false };
+    const pluginID = segment.slice(OLD_PREFIX.length);
+    return { view: VIEWS.find((v) => needs(v, pluginID)), moved: true };
+}

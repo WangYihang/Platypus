@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import Mono from "../../components/Mono";
+import type { Host } from "@/lib/api";
 
 // Shared formatters for the Host detail surface (Info tab + cards).
 // Local to pages/host/* because the table view (Fleet) renders the
@@ -22,41 +22,6 @@ export function formatBytes(n?: number): string {
     return `${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)} ${units[i]}`;
 }
 
-export function formatPercent(used?: number, total?: number): string {
-    if (!used || !total || total <= 0) return "—";
-    return `${((used / total) * 100).toFixed(1)} %`;
-}
-
-export function renderMemoryLine(
-    used?: number,
-    total?: number,
-    available?: number,
-): ReactNode {
-    if (!total) return "—";
-    const pct = used ? ` · ${((used / total) * 100).toFixed(1)} %` : "";
-    return (
-        <span>
-            {formatBytes(used)} / {formatBytes(total)}
-            {pct}
-            {available ? ` · ${formatBytes(available)} avail` : ""}
-        </span>
-    );
-}
-
-export function renderLoadLine(
-    l1?: number,
-    l5?: number,
-    l15?: number,
-): ReactNode {
-    if (l1 === undefined && l5 === undefined && l15 === undefined) return "—";
-    const fmt = (n?: number) => (n === undefined ? "—" : n.toFixed(2));
-    return (
-        <Mono>
-            {fmt(l1)} · {fmt(l5)} · {fmt(l15)}
-        </Mono>
-    );
-}
-
 export function renderUptime(secs?: number, bootUnix?: number): ReactNode {
     if (!secs && !bootUnix) return "—";
     const s =
@@ -68,6 +33,14 @@ export function renderUptime(secs?: number, bootUnix?: number): ReactNode {
     const parts: string[] = [];
     if (d) parts.push(`${d}d`);
     if (h || d) parts.push(`${h}h`);
-    parts.push(`${m}m`);
+    if (!d) parts.push(`${m}m`);
     return parts.join(" ");
+}
+
+const OS_NAMES: Record<string, string> = { linux: "Linux", darwin: "macOS", windows: "Windows" };
+
+// osName is "Ubuntu 24.04", or as much of it as the agent reported.
+export function osName(host: Pick<Host, "os" | "platform" | "platform_version">): string {
+    const platform = host.platform || OS_NAMES[host.os ?? ""] || host.os || "Unknown OS";
+    return [platform[0].toUpperCase() + platform.slice(1), host.platform_version].filter(Boolean).join(" ");
 }

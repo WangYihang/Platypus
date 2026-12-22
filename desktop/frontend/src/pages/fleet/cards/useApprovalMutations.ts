@@ -5,12 +5,9 @@ import { approveHost, rejectHost } from "../../../lib/api";
 import { humanizeError } from "../../../lib/humanizeError";
 import { qk } from "../../../lib/queryKeys";
 
-// useApprovalMutations centralises the approve / reject mutations
-// HostCard's inline action buttons need. Lifted out of the card so
-// the component file stays tight and so the mutation invalidation
-// list (hosts, pending hosts, pending count) is defined once — drift
-// here would silently leave the approvals badge stale after an
-// inline approval.
+// useApprovalMutations approves and rejects pending hosts, and reloads
+// everything that shows them. RejectButton's dialog shows why a rejection
+// failed.
 export function useApprovalMutations(projectID: string) {
     const qc = useQueryClient();
 
@@ -18,6 +15,7 @@ export function useApprovalMutations(projectID: string) {
         void qc.invalidateQueries({ queryKey: qk.hosts(projectID) });
         void qc.invalidateQueries({ queryKey: qk.pendingHosts(projectID) });
         void qc.invalidateQueries({ queryKey: qk.pendingHostsCount(projectID) });
+        void qc.invalidateQueries({ queryKey: ["host", projectID] });
     }
 
     const approveMu = useMutation({
@@ -37,7 +35,6 @@ export function useApprovalMutations(projectID: string) {
             toast.success("Host rejected");
             invalidate();
         },
-        onError: (e) => toast.error(humanizeError(e)),
     });
 
     return { approveMu, rejectMu };

@@ -1,8 +1,7 @@
-import { Download, Pencil, Play, Trash2 } from "lucide-react";
+import { Download, Pencil, Play, Terminal, Trash2 } from "lucide-react";
 
 import Card from "../../components/Card";
 import Mono from "../../components/Mono";
-import { icons } from "../../lib/icons";
 import { font, palette, radius, space } from "../../layout/theme";
 import { TerminalRecording } from "../../lib/api";
 import { formatBytes } from "../../lib/format";
@@ -33,7 +32,6 @@ export default function RecordingCard({
     const thumbAvailable = rec.status !== "recording" && rec.size_bytes > 0;
     const hostLabel = rec.host_alias || rec.host_hostname || rec.host_id || "—";
     const tone = STATUS_TONE[rec.status] ?? "neutral";
-    const I = icons;
 
     const title =
         rec.title ||
@@ -64,7 +62,7 @@ export default function RecordingCard({
                 }}
             >
                 <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-                    <I.shell className="size-4" style={{ color: palette.textSecondary }} />
+                    <Terminal className="size-4" style={{ color: palette.textSecondary }} />
                     <div
                         style={{
                             fontWeight: 600,

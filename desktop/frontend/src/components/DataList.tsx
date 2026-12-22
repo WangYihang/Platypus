@@ -15,7 +15,7 @@ export default function DataList({ items, className }: { items: DataListItem[]; 
             {items.map((item, i) => (
                 <div
                     key={i}
-                    className="grid grid-cols-[minmax(6rem,9rem)_minmax(0,1fr)] items-baseline gap-4 border-t border-border py-2 first:border-t-0"
+                    className="grid grid-cols-[minmax(6rem,8rem)_minmax(0,1fr)] items-baseline gap-4 border-t border-border py-2 first:border-t-0"
                 >
                     <dt className="text-text-secondary">{item.label}</dt>
                     <dd className="break-words text-text-primary">{item.value ?? "—"}</dd>

@@ -11,6 +11,7 @@ import DownloaderPicker, {
 } from "../../fleet/enroll/DownloaderPicker";
 import SecretDialog from "@/components/SecretDialog";
 import CopyBlock from "@/components/CopyBlock";
+import { projectHref } from "@/layout/nav";
 
 interface Props {
     result: IssueInstallResponse | null;
@@ -53,7 +54,7 @@ export default function IssuedInstallDialog({
         toast("New agents appear under Hosts a few seconds after the command runs.", {
             action: {
                 label: "Open Hosts",
-                onClick: () => void navigate(`/projects/${projectSlug}/hosts?await=enroll`),
+                onClick: () => void navigate(`${projectHref(projectSlug, "hosts")}?await=enroll`),
             },
         });
     }

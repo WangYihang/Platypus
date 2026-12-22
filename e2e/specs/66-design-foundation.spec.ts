@@ -10,7 +10,7 @@ import { BASELINE_HOST_ID } from "../fixtures/env";
 const P = "/projects/default";
 const PAGES = {
     hosts: { url: `${P}/hosts`, ready: "Primary IP" },
-    "host info": { url: `${P}/hosts/${BASELINE_HOST_ID}/info`, ready: "kernel" },
+    "host info": { url: `${P}/hosts/${BASELINE_HOST_ID}/info`, ready: "Kernel" },
     "admin settings": { url: "/admin/settings", ready: "Access token TTL" },
 };
 

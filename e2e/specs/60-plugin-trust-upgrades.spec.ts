@@ -145,7 +145,7 @@ test.describe("plugin publishers and upgrades", () => {
     test("admin trusts and stops trusting a publisher key", async ({ page }) => {
         await loginAsAdmin(page);
         await page.goto("/admin/plugin-publishers");
-        await expect(page.getByRole("tab", { name: "Plugin publishers" })).toHaveAttribute("data-state", "active");
+        await expect(page.getByRole("link", { name: "Plugin publishers" })).toHaveAttribute("aria-current", "page");
 
         const table = page.getByTestId("plugin-publishers");
         await expect(table.locator('[data-testid="publisher-badge"][data-status="system"]')).toBeVisible();

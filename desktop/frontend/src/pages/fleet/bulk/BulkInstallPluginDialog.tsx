@@ -36,7 +36,6 @@ import CopyFailedHostsButton from "./CopyFailedHostsButton";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import {
     countInstallOutcomes,
-    hostLabel,
     type InstallOutcome,
     installStatusLabel,
     mergeBulkRows,
@@ -46,6 +45,7 @@ import { Badge } from "@/components/ui/badge";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Alert } from "@/components/ui/alert";
 import { InstallingView } from "@/pages/host/plugins/InstallProgressView";
+import { hostName } from "@/lib/hostName";
 
 /** The plugin build chosen in the first step. */
 type Picked = { kind: "marketplace"; plugin: MarketplacePlugin } | { kind: "files" };
@@ -129,7 +129,7 @@ export default function BulkInstallPluginDialog({
     });
 
     const names = useMemo(
-        () => new Map(hosts.filter((h) => h.agent_id).map((h) => [h.agent_id as string, hostLabel(h)])),
+        () => new Map(hosts.filter((h) => h.agent_id).map((h) => [h.agent_id as string, hostName(h)])),
         [hosts],
     );
 

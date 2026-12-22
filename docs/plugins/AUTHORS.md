@@ -458,7 +458,7 @@ Distribution paths:
 
 - **Direct install** onto one agent, by you or an operator with
   `plugins:manage`: the three files plus your `me.pub`, either from the
-  host's **Plugins** tab (**Install from files**: pick or drop the four
+  host's **Plugins** view (**Install from files**: pick or drop the four
   files, review the manifest and grant capabilities) or from the
   command line:
 

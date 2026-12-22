@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 // the keyspace flat and namespaced under "platypus.pref." so a future
 // "wipe my settings" button can do a single prefix scan, and so the
 // keys can't collide with the ad-hoc keys other modules already
-// persist (servers, sessions, terminal drawer geometry, …).
+// persist (servers, sessions, …).
 //
 // Every preference must:
 //   · default to a sensible value (so a fresh install never feels
@@ -56,6 +56,8 @@ export interface PreferenceDefs {
     "terminal.fontSize": number;
     "terminal.cursorBlink": boolean;
     "terminal.scrollback": number;
+    // Height of the open terminal dock, in pixels.
+    "terminal.dockHeight": number;
 
     // --- Behaviour
     "ui.confirmDelete": boolean;
@@ -86,6 +88,7 @@ const DEFAULTS: PreferenceDefs = {
     "terminal.fontSize": 13,
     "terminal.cursorBlink": true,
     "terminal.scrollback": 5000,
+    "terminal.dockHeight": 244,
     "ui.confirmDelete": true,
     "notifications.hostOnline": false,
 };

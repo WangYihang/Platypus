@@ -1,4 +1,4 @@
-// Command history tab — shows the entries recorded by
+// Command history view: shows the entries recorded by
 // sys-command-history-linux: shell / REPL history files discovered under
 // /root and /home/*, parsed with zsh extended timestamps, bash
 // timestamp lines and fish entries.
@@ -8,9 +8,8 @@
 // observed so far, not just the latest file contents.
 
 import { useDeferredValue, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ScrollText } from "lucide-react";
-import { toast } from "sonner";
 
 import {
     Table,
@@ -23,18 +22,17 @@ import {
 
 import Card from "../../../../components/Card";
 import Mono from "../../../../components/Mono";
-import RefreshButton from "../../../../components/RefreshButton";
 import { font, palette, space } from "../../../../layout/theme";
 import {
     HostCommandHistoryEntry,
     listHostCommandHistory,
     refreshHostCommandHistory,
 } from "../../../../lib/api";
-import { humanizeError } from "../../../../lib/humanizeError";
 import { qk } from "../../../../lib/queryKeys";
 
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
+import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import StateView from "@/components/StateView";
@@ -128,22 +126,6 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
         enabled: active,
         refetchOnWindowFocus: false,
     });
-    const refresh = useMutation({
-        mutationFn: () => refreshHostCommandHistory(projectID, hostID),
-        onSuccess: (res) => {
-            void queryClient.invalidateQueries({
-                queryKey: ["hostCommandHistory", projectID, hostID],
-            });
-            const skipped = res.warnings?.length
-                ? `; ${res.warnings.length} not collected, see the status`
-                : "";
-            toast.success(`Recorded ${res.recorded} history entries${skipped}`);
-        },
-        onError: (e) => toast.error(humanizeError(e)),
-        onSettled: () =>
-            void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
-    });
-
     if (!historyQuery.data) {
         return (
             <StateView
@@ -190,10 +172,17 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
                         ? ` · showing ${entries.length}`
                         : ""}
                 </span>
-                <RefreshButton
-                    loading={refresh.isPending || historyQuery.isFetching}
-                    onClick={() => refresh.mutate()}
-                    label="Collect now"
+                <CollectNow
+                    projectID={projectID}
+                    hostID={hostID}
+                    collect={() => refreshHostCommandHistory(projectID, hostID)}
+                    done={(res) => {
+                        void queryClient.invalidateQueries({ queryKey: ["hostCommandHistory", projectID, hostID] });
+                        const skipped = res.warnings?.length
+                            ? `; ${res.warnings.length} not collected, see the status`
+                            : "";
+                        return `Recorded ${res.recorded} history entries${skipped}`;
+                    }}
                 />
             </div>
 

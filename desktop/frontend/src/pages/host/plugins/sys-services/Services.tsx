@@ -97,7 +97,7 @@ export function Services({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     return (
         <RPCTable<ListUnitsResponse, Unit>
             projectID={projectID}

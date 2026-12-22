@@ -4,24 +4,24 @@
 // all of it; an older server without the status route shows nothing.
 
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+
+import Mono from "@/components/Mono";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 import { font, palette, space } from "../../../../layout/theme";
 import {
     getInventoryStatus,
-    type InventoryKind,
     type InventoryKindStatus,
     type PluginHold,
 } from "../../../../lib/api";
+import { type InventoryKind, inventoryLabel } from "../../../../lib/inventoryKinds";
 import { qk } from "../../../../lib/queryKeys";
 import { fromNow } from "../../../../lib/time";
 
 import { useHostContext } from "../../HostContext";
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
-
-const FEATURES: Record<InventoryKind, string> = {
-    environment: "Environment",
-    command_history: "Command history",
-};
 
 const TRIGGERS: Record<string, string> = {
     connect: "on connect",
@@ -77,11 +77,14 @@ export default function CollectionStatus({
     hostID,
     kind,
     active,
+    hideWarnings = false,
 }: {
     projectID: string;
     hostID: string;
     kind: InventoryKind;
     active: boolean;
+    // The view says itself what could not be read.
+    hideWarnings?: boolean;
 }) {
     const { data } = useInventoryStatus(projectID, hostID, active);
     const st = data?.kinds.find((k) => k.kind === kind);
@@ -89,7 +92,7 @@ export default function CollectionStatus({
     if (st.held_back) {
         return (
             <HeldBackCollector
-                feature={FEATURES[kind]}
+                feature={inventoryLabel(kind)}
                 pluginID={st.plugin_id ?? kind}
                 hold={st.held_back}
                 projectID={projectID}
@@ -97,6 +100,7 @@ export default function CollectionStatus({
             />
         );
     }
+    if (st.collector_missing) return <MissingCollector status={st} kind={kind} />;
     const parts = statusParts(st, data.schedule_interval_seconds, data.online);
     return (
         <div
@@ -117,7 +121,7 @@ export default function CollectionStatus({
                     {st.last_error}
                 </span>
             )}
-            {st.warnings && st.warnings.length > 0 && <CollectionWarnings warnings={st.warnings} />}
+            {!hideWarnings && st.warnings && st.warnings.length > 0 && <CollectionWarnings warnings={st.warnings} />}
         </div>
     );
 }
@@ -134,6 +138,27 @@ function CollectionWarnings({ warnings }: { warnings: string[] }) {
                 ))}
             </ul>
         </div>
+    );
+}
+
+// MissingCollector says that nothing collects this kind on the host, and
+// that what is stored stays.
+function MissingCollector({ status, kind }: { status: InventoryKindStatus; kind: InventoryKind }) {
+    return (
+        <Alert
+            tone="warning"
+            title={`${inventoryLabel(kind)}: nothing collects this here`}
+            action={
+                <Button asChild size="sm" variant="outline">
+                    <Link to="../plugins" relative="path">
+                        Open Plugins
+                    </Link>
+                </Button>
+            }
+        >
+            The host does not have the plugin <Mono>{status.plugin_id ?? kind}</Mono>, or it is disabled.
+            {status.last_success_unix > 0 && ` What is shown was collected ${unixFromNow(status.last_success_unix)}.`}
+        </Alert>
     );
 }
 

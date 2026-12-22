@@ -47,9 +47,9 @@ const META: Record<string, DemoMeta> = {
             "One Fleet route, three views toggled by URL. Hosts table → Sessions timeline → Mesh topology graph.",
     },
     "04-terminal-persistence": {
-        title: "Global terminal drawer survives navigation",
+        title: "Terminal dock survives navigation",
         caption:
-            "Open a shell on a host, walk through Activities and Settings, drawer keeps streaming — the bug that drove the refactor.",
+            "Open a shell on a host, walk through Activities and Settings, the shell keeps streaming — the bug that drove the refactor.",
     },
     "05-command-palette": {
         title: "Cmd / Ctrl+K command palette",

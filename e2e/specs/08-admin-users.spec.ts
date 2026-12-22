@@ -13,7 +13,7 @@ test.describe("admin users", () => {
         await expect(page).toHaveURL(/\/admin\/users$/);
 
         // Admin row + role select. Scope to the admin-users table so
-        // we don't pick up the "admin" copy in the sidebar pill.
+        // we don't pick up the "admin" copy in the header.
         await expect(
             page.getByRole("cell", { name: "admin" }).first(),
         ).toBeVisible();

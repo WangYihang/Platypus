@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Terminal } from "lucide-react";
 import { toast } from "sonner";
 
 import FilterToolbar from "../components/FilterToolbar";
-import { icons } from "../lib/icons";
 import { useCurrentProject } from "../layout/ProjectShell";
 import { font, palette, space } from "../layout/theme";
 import {
@@ -323,7 +322,7 @@ function NoRecordings({
     return (
         <StateView
             state="empty"
-            icon={<icons.shell className="size-5" />}
+            icon={<Terminal className="size-5" />}
             title="No recordings yet"
             description={emptyRecordingsDescription(policy)}
         />

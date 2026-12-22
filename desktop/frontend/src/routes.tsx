@@ -9,6 +9,8 @@ import {
 import { font, palette } from "./layout/theme";
 import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
+import Redirect from "./layout/Redirect";
+import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 
@@ -33,8 +35,13 @@ const ActivitiesPage = lazy(() => import("./pages/ActivitiesPage"));
 const RecordingsPage = lazy(() => import("./pages/RecordingsPage"));
 const TransfersPage = lazy(() => import("./pages/TransfersPage"));
 const EnrollmentPage = lazy(() => import("./pages/enrollment/EnrollmentPage"));
-const MembersRoute = lazy(() => import("./routes/MembersRoute"));
-const ProjectSettings = lazy(() => import("./pages/ProjectSettings"));
+const ApprovalsPage = lazy(() => import("./pages/ApprovalsPage"));
+const InstallPanel = lazy(() => import("./pages/enrollment/install/InstallPanel"));
+const PATPanel = lazy(() => import("./pages/enrollment/tokens/PATPanel"));
+const SettingsShell = lazy(() => import("./pages/settings/SettingsShell"));
+const GeneralSettings = lazy(() => import("./pages/settings/GeneralSettings"));
+const ProjectMembers = lazy(() => import("./pages/settings/ProjectMembers"));
+const CollectionSettings = lazy(() => import("./pages/settings/CollectionSettings"));
 const Preferences = lazy(() => import("./pages/Preferences"));
 const Account = lazy(() => import("./pages/Account"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
@@ -43,6 +50,7 @@ const PluginDetailPage = lazy(() => import("./pages/marketplace/PluginDetailPage
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
 const AdminPluginPublishers = lazy(() => import("./pages/admin/AdminPluginPublishers"));
 const AdminAccessControl = lazy(() => import("./pages/admin/AdminAccessControl"));
+const AdminServer = lazy(() => import("./pages/admin/AdminServer"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const Servers = lazy(() => import("./pages/Servers"));
 
@@ -112,14 +120,12 @@ function RootErrorBoundary() {
     );
 }
 
-// Top-level route table. Each project-scoped resource maps cleanly to
-// either "fleet inventory" (hosts), "rollup of fleet child resources"
-// (activity), or "project-global concern" (security / members /
-// settings). See the IA decision log in CLAUDE.md.
+const PROJECT = "/projects/:projectSlug";
+
+// The route table. What the pages are called and how they are reached is in
+// layout/nav.ts, with the addresses that moved.
 //
-// Exported as data so tests (src/routes/enrollmentRoute.test.tsx) can
-// mount a memory router from the same source production uses, instead
-// of duplicating the topology.
+// Exported as data so tests can mount the same routes in memory.
 export const routeTree: RouteObject[] = [
     {
         path: "/login",
@@ -135,104 +141,91 @@ export const routeTree: RouteObject[] = [
         element: <RequireAuth />,
         errorElement: <RootErrorBoundary />,
         children: [
-            { path: "/", element: <Navigate to="/projects" replace /> },
+            { path: "/", element: <Redirect to="/projects" /> },
             {
+                // One shell for every page: moving between a project and
+                // the server's pages must not close the open terminals.
                 element: <ProjectShell />,
                 children: [
                     { path: "/projects", element: withSuspense(<ProjectsLanding />) },
                     { path: "/servers", element: withSuspense(<Servers />) },
-                    // /admin gets a sub-tab strip via AdminLayout so
-                    // Users / Access Control / Settings share chrome
-                    // and the Admin top-tab can deep-link into any
-                    // child without each page replicating the strip.
-                    { path: "/admin", element: <Navigate to="/admin/users" replace /> },
                     {
                         path: "/admin",
                         element: withSuspense(<AdminLayout />),
                         children: [
+                            { index: true, element: <Redirect to="/admin/users" /> },
                             { path: "users", element: withSuspense(<AdminUsers />) },
                             { path: "access-control", element: withSuspense(<AdminAccessControl />) },
                             { path: "settings", element: withSuspense(<AdminSettings />) },
                             { path: "plugin-publishers", element: withSuspense(<AdminPluginPublishers />) },
+                            { path: "server", element: withSuspense(<AdminServer />) },
                         ],
                     },
                     { path: "/account", element: withSuspense(<Account />) },
                     { path: "/preferences", element: withSuspense(<Preferences />) },
                     { path: "/marketplace", element: withSuspense(<MarketplacePage />) },
+                    { path: "/marketplace/plugins/:pluginID", element: withSuspense(<PluginDetailPage />) },
                     {
-                        path: "/marketplace/plugins/:pluginID",
-                        element: withSuspense(<PluginDetailPage />),
-                    },
-                ],
-            },
-            {
-                path: "/projects/:projectSlug",
-                element: <ProjectShell requireProject />,
-                children: [
-                    { index: true, element: <Navigate to="overview" replace /> },
-                    { path: "overview", element: withSuspense(<ProjectOverviewRoute />) },
-                    // Hosts is the fleet inventory plus master-detail
-                    // host inspection. Sub-views: List (default), the
-                    // network Topology graph, and per-host detail at
-                    // hosts/:id/:tab. The host-scoped terminal drawer
-                    // is mounted by HostsShell so it only appears
-                    // here, not on /activity, /security, etc.
-                    {
-                        path: "hosts",
-                        element: withSuspense(<HostsShell />),
+                        path: PROJECT,
                         children: [
-                            { index: true, element: withSuspense(<HostsView />) },
-                            { path: "topology", element: withSuspense(<TopologyPanel />) },
-                            // Static siblings of :hostId. Every one of
-                            // these must also be listed in
-                            // RESERVED_HOST_SEGMENTS (terminal/
-                            // useRouteHostId.ts) or the terminal drawer
-                            // treats the segment as a host id.
-                            { path: "archived", element: withSuspense(<ArchivedHostsPage />) },
-                            // hosts/:hostId without an activity lands on
-                            // `files` — the VS-Code-style HostView treats
-                            // the file browser as the centrepiece.
+                            { index: true, element: <Redirect to={`${PROJECT}/overview`} /> },
+                            { path: "overview", element: withSuspense(<ProjectOverviewRoute />) },
                             {
-                                path: ":hostId",
-                                element: <Navigate to="files" replace />,
+                                path: "hosts",
+                                element: withSuspense(<HostsShell />),
+                                children: [
+                                    { index: true, element: withSuspense(<HostsView />) },
+                                    {
+                                        path: "enrollment",
+                                        element: withSuspense(<EnrollmentPage />),
+                                        children: [
+                                            {
+                                                index: true,
+                                                element: <Redirect to={`${PROJECT}/hosts/enrollment/approvals`} />,
+                                            },
+                                            { path: "approvals", element: withSuspense(<ApprovalsPage />) },
+                                            { path: "install", element: withSuspense(<InstallPanel />) },
+                                            { path: "tokens", element: withSuspense(<PATPanel />) },
+                                        ],
+                                    },
+                                    { path: "topology", element: withSuspense(<TopologyPanel />) },
+                                    { path: "archived", element: withSuspense(<ArchivedHostsPage />) },
+                                    {
+                                        path: ":hostId",
+                                        element: <Redirect to={`${PROJECT}/hosts/:hostId/${DEFAULT_HOST_VIEW}`} />,
+                                    },
+                                    { path: ":hostId/:view", element: withSuspense(<HostViewRoute />) },
+                                ],
                             },
                             {
-                                path: ":hostId/:tab",
-                                element: withSuspense(<HostViewRoute />),
+                                path: "activity",
+                                element: withSuspense(<ActivityShell />),
+                                children: [
+                                    { index: true, element: <Redirect to={`${PROJECT}/activity/sessions`} /> },
+                                    { path: "sessions", element: withSuspense(<SessionsPanel />) },
+                                    { path: "events", element: withSuspense(<ActivitiesPage />) },
+                                    { path: "recordings", element: withSuspense(<RecordingsPage />) },
+                                    { path: "transfers", element: withSuspense(<TransfersPage />) },
+                                ],
                             },
+                            { path: "security", element: withSuspense(<SecurityPage />) },
+                            { path: "inventory", element: withSuspense(<InventorySearchPage />) },
+                            {
+                                path: "settings",
+                                element: withSuspense(<SettingsShell />),
+                                children: [
+                                    { index: true, element: <Redirect to={`${PROJECT}/settings/general`} /> },
+                                    { path: "general", element: withSuspense(<GeneralSettings />) },
+                                    { path: "members", element: withSuspense(<ProjectMembers />) },
+                                    { path: "collection", element: withSuspense(<CollectionSettings />) },
+                                ],
+                            },
+                            ...Object.entries(MOVED_PAGES).map(([from, to]) => ({
+                                path: `${from}/*`,
+                                element: <Redirect to={`${PROJECT}/${to}`} />,
+                            })),
                         ],
                     },
-                    // Activity is the project-wide rollup of every
-                    // per-host time-series resource. Each sub-tab is
-                    // the same data the matching per-host tab surfaces,
-                    // unioned across the fleet.
-                    {
-                        path: "activity",
-                        element: withSuspense(<ActivityShell />),
-                        children: [
-                            { index: true, element: <Navigate to="sessions" replace /> },
-                            { path: "sessions", element: withSuspense(<SessionsPanel />) },
-                            { path: "events", element: withSuspense(<ActivitiesPage />) },
-                            { path: "recordings", element: withSuspense(<RecordingsPage />) },
-                            { path: "transfers", element: withSuspense(<TransfersPage />) },
-                        ],
-                    },
-                    { path: "security", element: withSuspense(<SecurityPage />) },
-                    { path: "inventory", element: withSuspense(<InventorySearchPage />) },
-                    // Enrollment is the agent-onboarding hub: install
-                    // commands, raw enrollment tokens, and the
-                    // approval queue for fresh agents waiting to join.
-                    // The page reads :tab from the URL so deep links
-                    // to /enrollment/approvals work from anywhere.
-                    {
-                        path: "enrollment",
-                        children: [
-                            { index: true, element: withSuspense(<EnrollmentPage />) },
-                            { path: ":tab", element: withSuspense(<EnrollmentPage />) },
-                        ],
-                    },
-                    { path: "members", element: withSuspense(<MembersRoute />) },
-                    { path: "settings", element: withSuspense(<ProjectSettings />) },
                 ],
             },
             // Catch-all → projects landing.

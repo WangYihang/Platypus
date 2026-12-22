@@ -6,13 +6,13 @@ import { Button } from "@/components/ui/button";
 
 import Card from "../../components/Card";
 import {
-    InventoryKind,
     InventoryPolicy,
     InventoryPolicyMode,
     getInventoryPolicy,
     setInventoryPolicy,
 } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
+import { INVENTORY_KINDS, type InventoryKind } from "../../lib/inventoryKinds";
 import InlineError from "@/components/InlineError";
 import Field from "@/components/Field";
 import OptionSelect from "@/components/OptionSelect";
@@ -34,31 +34,22 @@ const MODES: Array<{ value: InventoryPolicyMode; label: string; note: string }> 
     {
         value: "disabled",
         label: "Disabled",
-        note: "Stop collecting environment and command history. Data already stored stays readable.",
+        note: "Stop collecting. Data already stored stays readable.",
     },
 ];
 
-// COLLECT_KINDS are the inventory kinds with an automatic collection
-// switch, in display order. A new kind adds a row here.
-const COLLECT_KINDS: Array<{ kind: InventoryKind; label: string }> = [
-    { kind: "environment", label: "Environment" },
-    { kind: "command_history", label: "Command history" },
-];
+type CollectSwitches = Partial<Record<InventoryKind, boolean>>;
 
-type CollectSwitches = Record<InventoryKind, boolean>;
-
-// collectSwitches reads the policy's switches; older servers send
-// only collect_env / collect_history, and a kind missing is on.
+// collectSwitches reads the policy's switches. Only the kinds the server
+// names are offered: it refuses one it does not know. A server without
+// the map has the first two.
 function collectSwitches(policy?: InventoryPolicy): CollectSwitches {
-    const legacy: Partial<CollectSwitches> = {
-        environment: policy?.collect_env,
-        command_history: policy?.collect_history,
-    };
-    const out = {} as CollectSwitches;
-    for (const { kind } of COLLECT_KINDS) {
-        out[kind] = policy?.collect?.[kind] ?? legacy[kind] ?? true;
-    }
-    return out;
+    return (
+        policy?.collect ?? {
+            environment: policy?.collect_env ?? true,
+            command_history: policy?.collect_history ?? true,
+        }
+    );
 }
 
 function parsePatterns(text: string): string[] {
@@ -69,8 +60,7 @@ function parsePatterns(text: string): string[] {
 }
 
 // InventoryPolicyCard edits the project's host inventory policy
-// (#460): whether environment and command history are collected and
-// how values are masked. Hosts inherit it unless they set their own.
+// (#460): what is collected and how values are masked. Hosts inherit it unless they set their own.
 export default function InventoryPolicyCard({ projectID }: { projectID: string }) {
     const policyQuery = useQuery({
         queryKey: ["inventoryPolicy", projectID],
@@ -140,7 +130,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                     Save
                 </Button>
             }
-            footer="Viewing values needs inventory:secrets, the command history inventory:history and collecting on demand inventory:refresh. Every view, collection and policy change is recorded in the activity log."
+            footer="Viewing values needs inventory:secrets, the command history and logins inventory:history, and collecting on demand inventory:refresh. Every view, collection and policy change is recorded in the activity log."
         >
             <SettingRow
                 label="Collection and redaction"
@@ -179,10 +169,10 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                             Collect automatically, when an agent connects and on the server&apos;s schedule.
                             &ldquo;Collect now&rdquo; on a host works either way.
                         </legend>
-                        {COLLECT_KINDS.map(({ kind, label }) => (
+                        {INVENTORY_KINDS.filter(({ kind }) => kind in collect).map(({ kind, label }) => (
                             <CheckboxLabel
                                 key={kind}
-                                checked={collect[kind]}
+                                checked={collect[kind] ?? true}
                                 disabled={locked}
                                 onChange={(on) => setCollect((c) => ({ ...c, [kind]: on }))}
                             >

@@ -9,25 +9,23 @@ import {
     useState,
 } from "react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { Outlet, useNavigate, useParams } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { qk } from "../lib/queryKeys";
+import { cn } from "../lib/cn";
+import { useTerminals } from "../terminal/terminals";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import StatusBar from "../components/StatusBar";
 import TerminalDock from "../terminal/TerminalDock";
-import { TransfersDrawer, TransfersDrawerProvider } from "../components/TransfersPill";
+import { TransfersDrawer, TransfersDrawerProvider } from "../components/TransfersDrawer";
 import { Project, createProject, listProjects } from "../lib/api";
-import { getSessionUser, getSession } from "../lib/auth";
+import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { listServers, setActiveServerId } from "../lib/servers";
-import {
-    GlobalTerminalProvider,
-    useGlobalTerminal,
-} from "../terminal/GlobalTerminalContext";
 // CommandPalette + AddServerDialog mount but don't render contents
 // until their `open` prop flips true — Cmd+K / "add server" click.
 // Code-split them so the always-on shell bundle drops cmdk + the
@@ -36,9 +34,10 @@ import {
 // parallel with the dialog's open animation on first use.
 const CommandPalette = lazy(() => import("./CommandPalette"));
 const AddServerDialog = lazy(() => import("./AddServerDialog"));
-import NavTabs from "./NavTabs";
+import TabRow from "./TabRow";
 import TopBar from "./TopBar";
-import { palette } from "./theme";
+import { projectHref } from "./nav";
+import { useProjectSlug, useRouteHost } from "./useRouteHost";
 
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -69,21 +68,13 @@ export function useCurrentProject(): Project {
     return project;
 }
 
-interface Props {
-    // requireProject is set on routes nested under /projects/:projectSlug; if
-    // the slug doesn't resolve we render a not-found state instead of the
-    // outlet so child pages don't have to defend.
-    requireProject?: boolean;
-}
-
-// ProjectShell is the route outlet for every authenticated screen. Owns
-// the project list (single fetch shared across pages), resolves
-// :projectSlug → Project for nested routes, and renders the top-bar +
-// nav-tabs + outlet vertical layout. The historical left rail was
-// retired in the 2026-04 IA pass — see TopBar / NavTabs for the
-// replacement chrome.
-export default function ProjectShell({ requireProject = false }: Props) {
-    const params = useParams<{ projectSlug?: string }>();
+// ProjectShell is the frame of every signed-in page: the header, the page,
+// the terminal dock and the status bar. It owns the project list (one fetch
+// for every page) and resolves :projectSlug, so a page inside a project can
+// rely on having it. One route mounts it for all pages, so the dock and its
+// terminals survive any navigation.
+export default function ProjectShell() {
+    const slug = useProjectSlug();
     const user = getSessionUser();
     const serverURL = getSession()?.serverURL ?? "";
     // useQuery, not a useCallback fetch triggered by an effect — the
@@ -113,8 +104,8 @@ export default function ProjectShell({ requireProject = false }: Props) {
 
     const projectList = projects ?? [];
     const project =
-        projects && params.projectSlug
-            ? projects.find((p) => p.slug === params.projectSlug) ?? null
+        projects && slug
+            ? projects.find((p) => p.slug === slug) ?? null
             : null;
     const loading = projects === null;
 
@@ -122,25 +113,11 @@ export default function ProjectShell({ requireProject = false }: Props) {
         <ProjectShellContext.Provider
             value={{ projects: projectList, project, refresh, loading }}
         >
-            <GlobalTerminalProvider>
-                <TransfersDrawerProvider>
-                    <ShellChrome
-                        user={user}
-                        serverURL={serverURL}
-                        projects={projectList}
-                        currentProject={project}
-                        currentSlug={params.projectSlug}
-                        refresh={refresh}
-                    >
-                        <ShellContent
-                            projectsQuery={projectsQuery}
-                            slug={params.projectSlug}
-                            requireProject={requireProject}
-                            found={project !== null}
-                        />
-                    </ShellChrome>
-                </TransfersDrawerProvider>
-            </GlobalTerminalProvider>
+            <TransfersDrawerProvider projectID={project?.id}>
+                <ShellChrome user={user} serverURL={serverURL} refresh={refresh}>
+                    <ShellContent projectsQuery={projectsQuery} slug={slug} found={project !== null} />
+                </ShellChrome>
+            </TransfersDrawerProvider>
         </ProjectShellContext.Provider>
     );
 }
@@ -149,17 +126,15 @@ export default function ProjectShell({ requireProject = false }: Props) {
 function ShellContent({
     projectsQuery,
     slug,
-    requireProject,
     found,
 }: {
     projectsQuery: UseQueryResult<Project[]>;
     slug?: string;
-    requireProject: boolean;
     found: boolean;
 }) {
-    // Routes inside a project need the slug resolved first. The others
+    // Pages inside a project need the slug resolved first. The others
     // (ProjectsLanding) render during loading, with their own skeleton.
-    if (requireProject && projectsQuery.isPending) return <StateView state="loading" what="the project" />;
+    if (slug && projectsQuery.isPending) return <StateView state="loading" what="the project" />;
     if (projectsQuery.error && !projectsQuery.data) {
         return (
             <StateView
@@ -170,7 +145,7 @@ function ShellContent({
             />
         );
     }
-    if (requireProject && !found) {
+    if (slug && !found) {
         return (
             <StateView
                 state="empty"
@@ -185,74 +160,58 @@ function ShellContent({
 function ShellChrome({
     user,
     serverURL,
-    projects,
-    currentProject,
-    currentSlug,
     refresh,
     children,
 }: {
-    user: ReturnType<typeof getSessionUser> & {};
+    user: SessionUser;
     serverURL: string;
-    projects: Project[];
-    currentProject: Project | null;
-    currentSlug?: string;
     refresh: () => Promise<void>;
     children: ReactNode;
 }) {
     const [addOpen, setAddOpen] = useState(false);
     const [createOpen, setCreateOpen] = useState(false);
+    const [paletteOpen, setPaletteOpen] = useState(false);
     const navigate = useNavigate();
-    // "Manage all…" used to open ManageServersDialog from inside the
-    // shell. The dialog was promoted to /servers, so the action now
-    // navigates instead. Same callback shape (`onManageServers`) keeps
-    // every existing trigger (TopBar, ServerSwitcher, CommandPalette)
-    // working without an API change.
-    const goToServers = useCallback(() => navigate("/servers"), [navigate]);
-    useGlobalTerminalHotkey();
+    const manageServers = useCallback(() => void navigate("/servers"), [navigate]);
+    usePaletteHotkey(setPaletteOpen);
     useServerSwitchHotkeys();
     return (
-        <div
-            style={{
-                display: "flex",
-                flexDirection: "column",
-                height: "100vh",
-                background: palette.main,
-                color: palette.textPrimary,
-                overflow: "hidden",
-            }}
-        >
-            <TopBar
-                user={user}
-                serverURL={serverURL}
-                projects={projects}
-                currentProject={currentProject}
-                onCreateProject={() => setCreateOpen(true)}
-                onAddServer={() => setAddOpen(true)}
-                onManageServers={goToServers}
-            />
-            <NavTabs user={user} currentSlug={currentSlug} />
-            <div
-                style={{
-                    flex: 1,
-                    minHeight: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    overflow: "hidden",
+        <div className="flex h-dvh flex-col overflow-hidden bg-main text-text-primary">
+            <a
+                href="#main"
+                onClick={(e) => {
+                    // Not a location of its own: keep the URL.
+                    e.preventDefault();
+                    document.getElementById("main")?.focus();
                 }}
+                className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-50 focus:rounded-md focus:bg-brand focus:px-3 focus:py-1.5 focus:font-medium focus:text-brand-fg"
             >
-                {/* TerminalDock wraps the routed page so the terminal
-                    drawer — and the WebSocket behind every open shell —
-                    survives navigating between project sections. It
-                    hides itself off host routes. */}
-                <MainColumn>
-                    <TerminalDock>{children}</TerminalDock>
-                </MainColumn>
+                Skip to content
+            </a>
+            <header className="shrink-0 border-b border-border bg-rail">
+                <TopBar
+                    user={user}
+                    serverURL={serverURL}
+                    onCreateProject={() => setCreateOpen(true)}
+                    onAddServer={() => setAddOpen(true)}
+                    onManageServers={manageServers}
+                    onSearch={() => setPaletteOpen(true)}
+                />
+                <TabRow />
+            </header>
+            {/* Also what the transfers drawer covers. */}
+            <div className="relative flex min-h-0 flex-1 flex-col">
+                <MainColumn>{children}</MainColumn>
+                <TerminalDock />
+                <TransfersDrawer />
             </div>
             <StatusBar />
             <Suspense fallback={null}>
                 <CommandPalette
+                    open={paletteOpen}
+                    onOpenChange={setPaletteOpen}
                     onAddServer={() => setAddOpen(true)}
-                    onManageServers={goToServers}
+                    onManageServers={manageServers}
                 />
                 <AddServerDialog open={addOpen} onOpenChange={setAddOpen} />
             </Suspense>
@@ -265,9 +224,6 @@ function ShellChrome({
     );
 }
 
-// CreateProjectDialog used to live inside ProjectSidebar. Hoisted to
-// the shell so the "+ New project" entry point in TopBar's project
-// breadcrumb can pop the same form without juggling lifted state.
 function CreateProjectDialog({
     open,
     onOpenChange,
@@ -302,7 +258,7 @@ function CreateProjectDialog({
         // Land inside the new project on Hosts — Overview at zero
         // hosts is uninformative; Hosts is the canonical "now
         // enrol your first agent" surface.
-        void navigate(`/projects/${v.slug}/hosts`);
+        void navigate(projectHref(v.slug, "hosts"));
     }
 
     return (
@@ -339,70 +295,36 @@ function CreateProjectDialog({
     );
 }
 
-// MainColumn renders the routed page inside a width-capped column
-// and overlays the TransfersDrawer.
-//
-// The bottom terminal drawer used to live here too, but every shell
-// is host-scoped — it now lives inside HostsShell so it only appears
-// on `/hosts/*` routes. GlobalTerminalProvider stays at this level so
-// open shells survive cross-tab navigation (open a shell, switch to
-// /activity, come back — same shell, same scrollback).
+// MainColumn is the page. Its width is capped so lines stay readable on a
+// wide display; a host's page has a sidebar at the edge and caps its own
+// content. A maximized terminal takes its place.
 function MainColumn({ children }: { children: ReactNode }) {
+    const { hostID } = useRouteHost();
+    const maximized = useTerminals((s) => s.maximized);
     return (
-        <div
-            style={{
-                flex: 1,
-                minWidth: 0,
-                minHeight: 0,
-                display: "flex",
-                flexDirection: "column",
-                // position: relative anchors the absolutely positioned
-                // TransfersDrawer to the main column so it slides in
-                // from the right edge of the outlet (not the viewport).
-                position: "relative",
-            }}
-        >
-            <main style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-                {/* P3: cap the rendered content width on wide displays.
-                    Without the cap, KPI cards, tables and member lists
-                    stretched 1500+ px wide on 1920px monitors — long
-                    lines are readable but tiring to scan. 1280px keeps
-                    text rows in roughly the 80-100 character sweet spot
-                    without leaving big black voids on either side at
-                    narrower widths (the cap is a max, not a fixed
-                    value). */}
-                <div
-                    data-testid="shell-content-frame"
-                    style={{
-                        maxWidth: 1280,
-                        margin: "0 auto",
-                        height: "100%",
-                        display: "flex",
-                        flexDirection: "column",
-                    }}
-                >
-                    {children}
-                </div>
-            </main>
-            <TransfersDrawer />
-        </div>
+        <main id="main" tabIndex={-1} className={cn("min-h-0 flex-1 overflow-auto outline-none", maximized && "hidden")}>
+            <div
+                data-testid="shell-content-frame"
+                className={cn("mx-auto flex h-full flex-col", !hostID && "max-w-360")}
+            >
+                {children}
+            </div>
+        </main>
     );
 }
 
-// Ctrl+` / Cmd+` toggles the global terminal drawer (VSCode parity).
-// Registered at the shell level so the binding is alive on every page.
-function useGlobalTerminalHotkey() {
-    const { toggleDrawer } = useGlobalTerminal();
+// Ctrl+K or Cmd+K opens the command palette. In a terminal Ctrl+K is the
+// shell's: xterm keeps it.
+function usePaletteHotkey(setOpen: (f: (open: boolean) => boolean) => void) {
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "`") {
-                e.preventDefault();
-                toggleDrawer();
-            }
+            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
+            e.preventDefault();
+            setOpen((v) => !v);
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [toggleDrawer]);
+    }, [setOpen]);
 }
 
 // Ctrl+1..9 (Cmd+1..9 on Mac desktop builds) jumps to the Nth server

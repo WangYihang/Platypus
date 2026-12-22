@@ -358,7 +358,39 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
-- (inventory) Login timeline, server side (#445; no UI yet). The new
+- (ui) New navigation, host page and terminal. (#529) The header is two
+  bars: server, project and host with their switchers, the search and the
+  user menu; below it one row of six tabs.
+  - **Moved pages.** Enrollment is under Hosts (`/hosts/enrollment`),
+    pending approvals first, and a waiting host is counted on both tabs.
+    Members is a section of Settings (`/settings/members`), which every
+    member can now open; each section still asks for the role it needs.
+    Old addresses redirect with their query. Logging in returns to the
+    full address, also in a browser that did not know the server yet.
+    Switching project keeps the section.
+  - **Host page.** A labelled sidebar in five groups replaces the icon
+    bar; on a phone it folds into one row. A host opens on Info instead of
+    Files. Views that do not apply to its OS are hidden, those that lack a
+    plugin say so, an unknown address says so. An offline host shows when
+    it was last seen and keeps its stored data; what needs the agent is
+    disabled. A pending host is approved or rejected on its page.
+  - **Terminal dock.** Terminals of all hosts share one dock at the bottom.
+    Ctrl+` (on macOS too) toggles it anywhere, also from inside a shell; a
+    dock opened that way starts no shell. Shells survive navigation and
+    collapsing, closing one asks first, and a reload opens none. The dock's
+    height is remembered per browser. The Processes and Logs panels below
+    the page are gone; both are views in the sidebar.
+  - **Status bar.** It shows the connection, its latency and running
+    transfers. Memory, CPU, goroutines, uptime, version and fleet counts
+    moved to Admin → Server, for server administrators. Members who are no
+    server administrators now see the transfers of the project they are in
+    instead of an error.
+  - **Command palette.** Ctrl/Cmd+K finds every page, host, host view and
+    project, and runs "Open terminal on …" and "Enroll agent", limited to
+    what the role allows.
+  - Landmarks, a skip link, one page heading, a visible keyboard focus and
+    no motion for those who ask for none. No page scrolls sideways at 390px.
+- (inventory) Login timeline, server side (#445). The new
   inventory kind `auth_events` stores a host's logins, logouts, failed
   logins, sudo and su commands, boots and shutdowns from `wtmp`, `btmp`,
   the journal and `auth.log` or `secure`, on connect, on schedule and on
@@ -412,7 +444,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   task ends. Not offered over MCP. Migration 000072. During a rolling
   upgrade an old replica does not know the new routes and ignores
   `async`. See docs/hosts.md, "Bulk tasks".
-- (inventory) SSH audit, server side (#444; no UI yet). The new
+- (inventory) SSH audit, server side (#444). The new
   inventory kind `ssh_audit` stores a host's sshd configuration,
   accounts and SSH keys on connect, on schedule and on demand; the
   policy's `collect.ssh_audit` switches the automatic collection (on by

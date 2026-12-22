@@ -50,7 +50,7 @@ export interface ProjectResp {
     name: string;
 }
 
-async function postJSON<T>(url: string, body: unknown, token?: string): Promise<T> {
+export async function postJSON<T>(url: string, body: unknown, token?: string): Promise<T> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
     const r = await fetch(url, {
@@ -63,7 +63,7 @@ async function postJSON<T>(url: string, body: unknown, token?: string): Promise<
             `${url} → ${r.status}: ${await r.text()}`,
         );
     }
-    return (await r.json()) as T;
+    return (r.status === 204 ? undefined : await r.json()) as T;
 }
 
 export async function bootstrapAdmin(

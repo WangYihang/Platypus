@@ -1,7 +1,6 @@
 import Card from "../../components/Card";
 import Mono from "../../components/Mono";
 import RemoteAddr from "../../components/RemoteAddr";
-import { SessionRow } from "../../lib/api";
 import { fromNow } from "../../lib/time";
 import {
     Table,
@@ -14,19 +13,18 @@ import {
 import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
 
-interface Props {
-    sessions: SessionRow[];
-}
+import { useHostContext } from "./HostContext";
 
 // SessionsTab renders the host's connection log: every session that
 // has dialled this host, including closed ones, ordered by the
-// backend (newest first). Used inside HostView's "Sessions" tab.
+// backend (newest first).
 //
 // Root sessions get a danger pill on the User column so an operator
 // scanning the table notices the privilege level without parsing
 // the entire row. Closed sessions render a neutral "closed Xm ago"
 // pill so the most recent live one is still easy to spot.
-export default function SessionsTab({ sessions }: Props) {
+export default function SessionsTab() {
+    const { sessions } = useHostContext();
     if (sessions.length === 0) {
         return (
             <Card flush>

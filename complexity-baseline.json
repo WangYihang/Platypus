@@ -497,14 +497,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
-      "score": 26
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/ProjectMembers.tsx",
-      "func": "ProjectMembers",
-      "score": 17
+      "score": 23
     },
     {
       "lang": "ts",
@@ -533,41 +526,6 @@
       "file": "desktop/frontend/src/pages/fleet/AgentUpgradeBanner.tsx",
       "func": "AgentUpgradeBanner",
       "score": 18
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/ActivityBar.tsx",
-      "func": "PluginActivityButton",
-      "score": 17
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/HardwareCard.tsx",
-      "func": "HardwareCard",
-      "score": 25
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/InfoKPIStrip.tsx",
-      "func": "collectTiles",
-      "score": 37
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/InfoTab.tsx",
-      "func": "InfoTab",
-      "score": 81
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/InfoTab.tsx",
-      "func": "NetworkCard",
-      "score": 34
     },
     {
       "lang": "ts",

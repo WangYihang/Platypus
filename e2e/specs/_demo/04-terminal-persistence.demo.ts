@@ -3,7 +3,7 @@ import { test } from "@playwright/test";
 import { loginAsAdmin } from "../../fixtures/auth";
 import { caption, clearOverlays, highlight, pause } from "../../fixtures/demo";
 
-// 04-terminal-persistence — the global TerminalDrawer keeps shells
+// 04-terminal-persistence — the terminal dock keeps shells
 // alive across route changes. Open one on a host, navigate elsewhere,
 // the same shell is still streaming.
 test("walk: terminal survives route changes", async ({ page }) => {
@@ -23,15 +23,12 @@ test("walk: terminal survives route changes", async ({ page }) => {
 
     await caption(
         page,
-        "Open a shell with the page-header button — it docks into the global drawer.",
+        "Open a shell with the page-header button — it opens in the dock at the bottom.",
         1500,
     );
-    // Scope the "Open terminal" button to the page header so the
-    // status-bar's terminals-pill (aria-label "N open terminal")
-    // doesn't double-resolve once the drawer is up.
     const openBtn = page
         .getByTestId("shell-content-frame")
-        .getByRole("button", { name: "Open terminal" });
+        .getByRole("button", { name: "Open terminal", exact: true });
     await highlight(page, openBtn);
     await openBtn.click();
     await pause(page, 1800);
@@ -49,7 +46,7 @@ test("walk: terminal survives route changes", async ({ page }) => {
 
     await caption(
         page,
-        "The drawer is still mounted at the bottom; the shell is still streaming.",
+        "The dock is still at the bottom; the shell is still streaming.",
         1500,
     );
     await pause(page, 800);

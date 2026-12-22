@@ -9,11 +9,12 @@ import { humanizeError } from "@/lib/humanizeError";
  * usePagedList reads a server-paged list (#518) page by page: the
  * first page on mount, the next one on loadMore. items are the rows of
  * every page fetched so far; hasMore says the server has another page.
+ * first is the first page, for what comes with it.
  * Invalidating queryKey refetches the pages already shown.
  */
-export function usePagedList<T>(
+export function usePagedList<T, P extends Page<T> = Page<T>>(
     queryKey: readonly unknown[],
-    fetchPage: (cursor?: string) => Promise<Page<T>>,
+    fetchPage: (cursor?: string) => Promise<P & Page<T>>,
     opts: { enabled?: boolean } = {},
 ) {
     const query = useInfiniteQuery({
@@ -35,6 +36,7 @@ export function usePagedList<T>(
     return {
         ...query,
         items,
+        first: query.data?.pages[0],
         hasMore: !!hasNextPage,
         loadingMore: query.isFetchingNextPage,
         loadMore,

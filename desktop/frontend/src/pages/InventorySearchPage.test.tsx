@@ -20,7 +20,7 @@ vi.mock("../lib/api", async (orig) => ({
 import { envSearchParams, historySearchParams, searchProjectCommandHistory, searchProjectEnvironment } from "../lib/api";
 import InventorySearchPage from "./InventorySearchPage";
 import { groupByHost } from "./inventory/shared";
-import { dayToUnix } from "./inventory/HistorySearchPanel";
+import { dayToUnix } from "@/lib/time";
 
 const envSearch = vi.mocked(searchProjectEnvironment);
 const historySearch = vi.mocked(searchProjectCommandHistory);

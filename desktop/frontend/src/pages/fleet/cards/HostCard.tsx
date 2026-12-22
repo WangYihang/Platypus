@@ -18,6 +18,7 @@ import Dim from "./Dim";
 import SecurityBadge from "./SecurityBadge";
 import { MachineTypeIcon } from "./machineIcons";
 import { formatMem, osLabel } from "./format";
+import { hostName } from "@/lib/hostName";
 
 interface Props {
     host: Host;
@@ -64,11 +65,7 @@ export default function HostCard({
     onToggleTag = () => {},
 }: Props) {
     const online = hostOnline(host);
-    const primary =
-        host.primary_alias ||
-        host.hostname ||
-        host.machine_id?.slice(0, 8) ||
-        "unknown";
+    const primary = hostName(host);
     const pending = host.approval_status === "pending";
 
     return (

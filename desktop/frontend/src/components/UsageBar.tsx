@@ -15,7 +15,7 @@ import { font, palette, radius } from "../layout/theme";
 
 interface Props {
     value: number;       // 0–100
-    width?: number;      // default 64 px
+    width?: number | string; // default 64 px
     color?: string;      // instead of the threshold colour
     showText?: boolean;  // default true; renders "{N}%" to the right
     label?: string;      // optional aria-label override (default "Usage")

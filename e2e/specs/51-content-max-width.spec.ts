@@ -7,7 +7,7 @@ import { loginAsAdmin } from "../fixtures/auth";
 // Members list all ran 1500+ pixels wide on 1920px monitors with
 // individual rows of 100+ characters — readable, but eye-fatiguing.
 //
-// Cap the inner content at 1280px so text columns stay within roughly
+// Cap the inner content at 1440px so text columns stay within roughly
 // 80-100 characters across all surfaces. The rail / sidebar / status
 // bar are unaffected; only the <main> body shrinks.
 //
@@ -16,7 +16,7 @@ import { loginAsAdmin } from "../fixtures/auth";
 test.describe("content max-width on wide displays", () => {
     test.use({ viewport: { width: 1920, height: 900 } });
 
-    test("inner content does not stretch edge-to-edge above ~1300px", async ({
+    test("inner content does not stretch edge-to-edge above 1440px", async ({
         page,
     }) => {
         await loginAsAdmin(page);
@@ -29,13 +29,13 @@ test.describe("content max-width on wide displays", () => {
         await expect(frame).toBeVisible();
         const box = await frame.boundingBox();
         expect(box, "shell-content-frame has no bounding box").not.toBeNull();
-        // 1280px cap + 1px slack for sub-pixel rounding. Anything
+        // 1440px cap + 1px slack for sub-pixel rounding. Anything
         // wider means the cap regressed.
-        expect(box!.width).toBeLessThanOrEqual(1281);
+        expect(box!.width).toBeLessThanOrEqual(1441);
         // Not too narrow either — at 1920px viewport with rail (56) +
         // sidebar (240) we expect at least ~1100 of usable width
         // before the cap kicks in if no cap; with the cap, it should
-        // be near the 1280 bound.
+        // be near the 1440 bound.
         expect(box!.width).toBeGreaterThanOrEqual(800);
     });
 });

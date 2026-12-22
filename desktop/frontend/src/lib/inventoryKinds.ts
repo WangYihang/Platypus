@@ -1,0 +1,18 @@
+// Kept out of lib/api, so tests that mock the API still have it.
+
+// INVENTORY_KINDS are the kinds of data collected from a host, in display
+// order.
+export const INVENTORY_KINDS = [
+    { kind: "environment", label: "Environment" },
+    { kind: "command_history", label: "Command history" },
+    { kind: "ssh_audit", label: "SSH configuration and keys" },
+    { kind: "auth_events", label: "Logins" },
+] as const;
+
+export type InventoryKind = (typeof INVENTORY_KINDS)[number]["kind"];
+
+export const inventoryLabel = (kind: InventoryKind): string =>
+    INVENTORY_KINDS.find((k) => k.kind === kind)?.label ?? kind;
+
+// What the server puts in place of a value it hides.
+export const INVENTORY_MASK = "[redacted]";

@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import Card from "../components/Card";
 import CenteredPage from "../components/CenteredPage";
+import { returnTo } from "../layout/Redirect";
 import { font, palette, space } from "../layout/theme";
 import { humanizeError } from "../lib/humanizeError";
 import {
@@ -35,9 +36,11 @@ type Step = "welcome" | "probe" | "login" | "bootstrap";
 
 // /onboarding — full-screen first-run wizard. Welcome → Your server
 // (URL + probe) → Log in OR First-time setup (chosen from probe response).
-// On success the user lands on /projects.
+// On success the user lands on the page they asked for, else /projects.
 export default function Onboarding() {
     const navigate = useNavigate();
+    // A link opened in a browser that knows no server yet leads here first.
+    const { state } = useLocation();
     const { t } = useTranslation("onboarding");
     const [step, setStep] = useState<Step>("welcome");
 
@@ -109,7 +112,7 @@ export default function Onboarding() {
 
     async function finish(profile: ServerProfile) {
         toast.success(t("welcomeToast", { name: profile.name }));
-        void navigate("/projects", { replace: true });
+        void navigate(returnTo(state), { replace: true });
     }
 
     async function doLogin() {
@@ -135,7 +138,7 @@ export default function Onboarding() {
         try {
             await bootstrap(profile, secret, bootstrapUsername, bootstrapPassword);
             showAdminCreatedToast();
-            void navigate("/projects", { replace: true });
+            void navigate(returnTo(state), { replace: true });
         } catch (err) {
             if (err instanceof InvalidCredentialsError) setWrongSecret(true);
             else toast.error(`bootstrap: ${humanizeError(err)}`);
@@ -208,7 +211,7 @@ export default function Onboarding() {
                     fontSize: font.size.xs,
                 }}
             >
-                <Button type="button" variant="link" size="xs" className="text-text-muted" onClick={() => navigate("/login")}>
+                <Button type="button" variant="link" size="xs" className="text-text-muted" onClick={() => navigate("/login", { state })}>
                     {t("classicLogin")}
                 </Button>
             </div>

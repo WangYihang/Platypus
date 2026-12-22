@@ -37,7 +37,7 @@ export default function PluginItem({
                             {badges}
                         </div>
                         {name !== id && <span className="text-xs text-text-muted"><Mono>{id}</Mono></span>}
-                        {description && <p className="text-xs text-text-secondary">{description}</p>}
+                        {description && <p title={description} className="line-clamp-3 text-xs text-text-secondary">{description}</p>}
                         {children}
                         {capabilities.length > 0 && (
                             <div className="flex flex-wrap gap-1">

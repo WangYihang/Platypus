@@ -1,5 +1,5 @@
 import { CSSProperties, useState } from "react";
-import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { Badge } from "@/components/ui/badge";
+import { hostName } from "@/lib/hostName";
 
 // An identity conflict: the agent of a pending host reported the
 // machine id or fingerprint of another host that is bound to a
@@ -43,16 +44,12 @@ function useConflictTarget(host: Host) {
     });
 }
 
-export function hostLabel(h: Pick<Host, "primary_alias" | "hostname" | "id">): string {
-    return h.primary_alias || h.hostname || h.id.slice(0, 8);
-}
-
 // ConflictBadge is the "machine id matches host X" marker on a pending
 // host. Renders nothing for a host without a conflict.
 export function ConflictBadge({ host }: { host: Host }) {
     const target = useConflictTarget(host);
     if (!host.conflict_host_id) return null;
-    const name = target.data ? hostLabel(target.data) : host.conflict_host_id.slice(0, 8);
+    const name = target.data ? hostName(target.data) : host.conflict_host_id.slice(0, 8);
     const field = fieldLabel[host.conflict_field ?? ""] ?? "identity";
     return (
         <Badge
@@ -82,7 +79,7 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
     const qc = useQueryClient();
     const target = useConflictTarget(host);
     const targetID = host.conflict_host_id ?? "";
-    const name = target.data ? hostLabel(target.data) : targetID.slice(0, 8);
+    const name = target.data ? hostName(target.data) : targetID.slice(0, 8);
     const field = fieldLabel[host.conflict_field ?? ""] ?? "identity";
     const replaceMu = useMutation({
         mutationFn: () => replaceHost(host.project_id, host.id, targetID, reason),
@@ -185,7 +182,6 @@ export function ApproveButton({ host, disabled, approving, onApprove, reason, st
                 data-testid={rest["data-testid"]}
                 style={style}
             >
-                <CheckCircle2 className="size-3.5" />
                 {conflicting ? "Approve…" : "Approve"}
             </Button>
             {conflicting && (
@@ -218,8 +214,9 @@ export function RejectButton({ host, disabled, rejecting, onReject, reason, styl
         <>
             <Button
                 type="button"
-                variant="destructive"
+                variant="outline"
                 size="sm"
+                className="text-danger hover:text-danger"
                 disabled={disabled}
                 loading={rejecting}
                 onClick={() => setAsking(true)}
@@ -227,7 +224,6 @@ export function RejectButton({ host, disabled, rejecting, onReject, reason, styl
                 data-testid={rest["data-testid"]}
                 style={style}
             >
-                <XCircle />
                 Reject
             </Button>
             <ConfirmDialog

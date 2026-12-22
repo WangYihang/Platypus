@@ -6,6 +6,8 @@ import { Host, listHosts } from "../lib/api";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Alert } from "@/components/ui/alert";
+import { hostHref } from "@/layout/nav";
+import { hostName } from "@/lib/hostName";
 
 // EnrollmentWaitBanner is the "did my agent show up yet?" affordance
 // shown above Fleet after a user has just generated an install
@@ -111,9 +113,7 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
 
     if (state.kind === "arrived") {
         const first = state.newHosts[0];
-        const label =
-            first.primary_alias || first.hostname || first.machine_id?.slice(0, 12) || "new host";
-        const hostHref = `/projects/${projectSlug}/hosts/${first.id}/files`;
+        const label = hostName(first);
         return (
             <Frame
                 tone="success"
@@ -124,7 +124,7 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
                 }
                 action={
                     <Button asChild size="sm">
-                        <Link to={hostHref}>Open host</Link>
+                        <Link to={hostHref(projectSlug, first.id)}>Open host</Link>
                     </Button>
                 }
                 onDismiss={dismiss}

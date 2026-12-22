@@ -1,13 +1,6 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-    Boxes,
-    HelpCircle,
-    Laptop,
-    Layers,
-    Monitor,
-    Server,
-} from "lucide-react";
+import { Monitor } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import Card from "@/components/Card";
@@ -20,7 +13,8 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { Host } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { useProjectHosts } from "@/lib/queries/hosts";
-import { ApprovalStatusPill } from "@/pages/host/pills";
+import { ApprovalStatusPill, MACHINE_TYPES } from "@/pages/host/pills";
+import { MachineTypeIcon } from "./cards/machineIcons";
 import { hostState, hostOnline } from "@/lib/time";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
@@ -29,7 +23,8 @@ import HostTagChips from "./tags/HostTagChips";
 import HostsFilterToolbar from "./HostsFilterToolbar";
 import { type HostSearchField, noMatchDescription, useHostListFilter } from "./useHostListFilter";
 
-import { belowAdmin, useProjectRole } from "@/lib/useProjectRole";
+import { hasRole } from "@/lib/roles";
+import { useProjectRole } from "@/lib/useProjectRole";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -42,6 +37,8 @@ import {
 } from "@/components/ui/table";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
+import { hostHref } from "@/layout/nav";
+import { hostName } from "@/lib/hostName";
 
 const searchFields: readonly HostSearchField[] = ["hostname", "primary_alias", "os", "machine_id"];
 
@@ -84,9 +81,9 @@ export default function HostsPanel() {
                     title="No hosts yet"
                     description="Hosts appear here once an agent enrolls into this project. Generate an install command or enrollment token, then run the agent on the target machine."
                     action={
-                        !belowAdmin(role) && (
+                        hasRole(role, "admin") && (
                             <Button
-                                onClick={() => navigate(`/projects/${project.slug}/hosts?enroll=1`)}
+                                onClick={() => navigate("?enroll=1")}
                             >
                                 Enroll agent
                             </Button>
@@ -125,23 +122,17 @@ export default function HostsPanel() {
                         </TableHeader>
                         <TableBody>
                             {shown.visible.map((h) => {
-                                const primary =
-                                    h.primary_alias ||
-                                    h.hostname ||
-                                    h.machine_id?.slice(0, 8) ||
-                                    "unknown";
+                                const primary = hostName(h);
                                 return (
                                     <TableRow
                                         key={h.id}
                                         className="cursor-pointer"
                                         onClick={() =>
-                                            navigate(
-                                                `/projects/${project.slug}/hosts/${h.id}/files`,
-                                            )
+                                            navigate(hostHref(project.slug, h.id))
                                         }
                                     >
                                         <TableCell title={machineTypeLabel(h.machine_type)}>
-                                            {renderMachineTypeIcon(h.machine_type)}
+                                            <MachineTypeIcon type={h.machine_type} />
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex flex-col gap-1">
@@ -256,30 +247,9 @@ function formatMem(n?: number): string {
 const machineTypeLegend =
     "Machine type — container / VM / bare metal / laptop / desktop";
 
-const machineTypeIcons: Record<
-    string,
-    { label: string; Icon: React.ComponentType<{ className?: string }> }
-> = {
-    container: { label: "container", Icon: Boxes },
-    vm: { label: "virtual machine", Icon: Layers },
-    bare_metal: { label: "bare metal", Icon: Server },
-    laptop: { label: "laptop", Icon: Laptop },
-    desktop: { label: "desktop", Icon: Monitor },
-    unknown: { label: "unknown", Icon: HelpCircle },
-};
-
 function machineTypeLabel(type?: string): string {
     if (!type) return "unclassified";
-    return machineTypeIcons[type]?.label || type;
-}
-
-function renderMachineTypeIcon(type?: string) {
-    const meta = type ? machineTypeIcons[type] : undefined;
-    if (!meta) {
-        return <span className="text-text-muted">—</span>;
-    }
-    const { Icon } = meta;
-    return <Icon className="size-4 text-text-secondary" />;
+    return MACHINE_TYPES[type]?.label || type;
 }
 
 // HostsTableSkeleton matches the populated table's column widths so

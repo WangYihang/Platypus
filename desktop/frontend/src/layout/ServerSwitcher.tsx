@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Plus, Settings } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import {
     SortableContext,
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { useDragSensors } from "../lib/dnd";
-import { font, radius } from "./theme";
+import { CrumbButton } from "./Crumb";
 import {
     ServerProfile,
     avatarFor,
@@ -36,25 +36,11 @@ import {
 interface Props {
     onAddServer: () => void;
     onManageServers: () => void;
-    // panel (default) — full-width sidebar pill with avatar tile +
-    // server name + chevron. Retained for any consumer still rendering
-    // a vertical layout.
-    // breadcrumb — compact inline pill used in TopBar between the
-    // project name and the cmd-k trigger. Renders the avatar + server
-    // name + chevron without the full-width / heavy borders.
-    variant?: "panel" | "breadcrumb";
 }
 
-// ServerSwitcher is the consolidated server picker. The dropdown
-// content (drag-to-reorder, "Add server…", "Manage all…") is identical
-// in both variants — only the trigger styling differs so the same
-// component can sit inside the top bar's breadcrumb chain or in any
-// future sidebar / panel surface.
-export default function ServerSwitcher({
-    onAddServer,
-    onManageServers,
-    variant = "panel",
-}: Props) {
+// ServerSwitcher is the server step of the location: its menu lists the
+// saved servers (drag to reorder), and adds or manages them.
+export default function ServerSwitcher({ onAddServer, onManageServers }: Props) {
     const profiles = useServerList();
     const activeId = useActiveServerId();
     const active = useActiveServer();
@@ -90,62 +76,21 @@ export default function ServerSwitcher({
         [navigate, location],
     );
 
-    const activeAvatar = active ? avatarFor(active) : null;
-
-    const triggerClassName =
-        variant === "breadcrumb"
-            ? "pl-breadcrumb-pill"
-            : "flex w-full items-center gap-2 rounded-md border border-border bg-surface px-2 py-1 text-left text-xs hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
     return (
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
-                <button
-                    type="button"
+                <CrumbButton
                     data-testid="server-switcher-trigger"
-                    aria-label={active ? `Active server: ${active.name}` : "Select server"}
-                    className={triggerClassName}
+                    aria-label={active ? `Switch server, current ${active.name}` : "Select a server"}
                 >
-                    {activeAvatar ? (
-                        <span
-                            aria-hidden
-                            style={{
-                                width: variant === "breadcrumb" ? 16 : 20,
-                                height: variant === "breadcrumb" ? 16 : 20,
-                                borderRadius: radius.sm,
-                                background: activeAvatar.bg,
-                                color: activeAvatar.fg,
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                fontSize: font.size.xs,
-                                fontWeight: 600,
-                                flexShrink: 0,
-                            }}
-                        >
-                            {activeAvatar.letter}
-                        </span>
-                    ) : (
-                        <span
-                            aria-hidden
-                            className={
-                                variant === "breadcrumb"
-                                    ? "size-4 shrink-0 rounded-sm border border-dashed border-border"
-                                    : "size-5 shrink-0 rounded-sm border border-dashed border-border"
-                            }
-                        />
-                    )}
                     <span
-                        className={
-                            variant === "breadcrumb"
-                                ? "min-w-0 max-w-[160px] truncate font-medium text-text-primary"
-                                : "min-w-0 flex-1 truncate font-medium text-text-primary"
-                        }
+                        aria-hidden
+                        className="grid size-5 shrink-0 place-items-center rounded-sm border border-border-strong text-xs font-semibold"
                     >
-                        {active?.name ?? "No server"}
+                        {active && avatarFor(active).letter}
                     </span>
-                    <ChevronDown className="size-3 shrink-0 text-text-muted" />
-                </button>
+                    <span className="max-w-40 truncate">{active?.name ?? "No server"}</span>
+                </CrumbButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
                 align="start"
@@ -153,7 +98,7 @@ export default function ServerSwitcher({
                 className="w-[280px] p-1"
                 data-testid="server-switcher-menu"
             >
-                <DropdownMenuLabel className="px-2 py-1 text-xs font-medium uppercase tracking-wider text-text-muted">
+                <DropdownMenuLabel className="px-2 py-1 text-xs text-text-muted">
                     Servers
                 </DropdownMenuLabel>
                 <DndContext sensors={sensors} onDragEnd={handleDragEnd}>

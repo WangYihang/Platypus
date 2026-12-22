@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("sonner", () => ({
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
-vi.mock("../../HostContext", () => ({
+vi.mock("../../HostContext", async (original) => ({
+    ...(await original<typeof import("../../HostContext")>()),
     useHostContext: () => ({ hostID: "hid-1" }),
 }));
 vi.mock("../../../../lib/api", () => ({
@@ -26,7 +27,7 @@ function renderActivity() {
         return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     }
     return render(
-        <EnvActivity projectID="p1" agentID="a1" hostOS="linux" active />,
+        <EnvActivity projectID="p1" hostID="hid-1" agentID="a1" hostOS="linux" pluginID="" active />,
         { wrapper: Wrapper },
     );
 }

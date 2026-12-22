@@ -13,72 +13,40 @@ import {
 import { listSystemPlugins, SystemPlugin } from "../../lib/api/system_plugins";
 import { useQuery } from "@tanstack/react-query";
 
-import { Activity } from "./ActivityBar";
-import { missingFor, useInstalledPluginIDs } from "../../lib/activityPlugins";
 import { useHostContext } from "./HostContext";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PluginItem from "./PluginItem";
+import { type HostView, missingPlugins } from "./views";
 
 interface Props {
     projectID: string;
     agentID: string;
-    activity: Activity;
+    view: HostView;
     children: ReactNode;
 }
 
-// RequiresPlugins is the activity-tab guard that swaps the body
-// for an install guide when the operator's allowlist didn't
-// include all plugins the tab needs.
-//
-// Lifecycle:
-//   1. Pulls installed plugins via useInstalledPluginIDs (shared
-//      query-key with PluginsTab so a successful install there
-//      reactively re-renders this tab).
-//   2. Computes missing = required − installed.
-//   3. While the query is loading or all plugins are present,
-//      passes children through unchanged — the tab's own loader
-//      paints during that brief window.
-//   4. Otherwise renders InstallGuide which lists the missing
-//      plugins, surfaces their declared capabilities (so the
-//      operator sees what they're authorising), and provides a
-//      one-click "Install all" button that installs each missing
-//      plugin from the system catalog with the same capabilities
-//      it already declares (system plugins are pre-vetted by the
-//      publisher key, so we don't re-prompt for per-cap approval
-//      — that gate already happened at enroll time when the
-//      operator picked the baseline allowlist).
-export default function RequiresPlugins({
-    projectID,
-    agentID,
-    activity,
-    children,
-}: Props) {
-    const installed = useInstalledPluginIDs(projectID, agentID);
-    const { host } = useHostContext();
-    const missing = missingFor(activity, installed.ids, host.os ?? "");
+// RequiresPlugins stands in front of a view: it shows the view when the host
+// can serve it, else why it cannot. A view of stored data stays when the
+// host is offline; one that needs a plugin the host lacks makes way for the
+// guide that installs it.
+export default function RequiresPlugins({ projectID, agentID, view, children }: Props) {
+    const { host, live, installed } = useHostContext();
+    const missing = missingPlugins(view, host.os ?? "", installed);
 
-    if (installed.error) {
+    if (view.live && !live) {
         return (
             <StateView
-                state="error"
-                what="this host's plugins"
-                error={installed.error}
-                onRetry={installed.refetch}
+                state="empty"
+                title={`“${view.title}” needs the host online`}
+                description="It is read from the host each time and not stored. It is here again once the host is back."
             />
         );
     }
-    if (missing.length === 0) {
-        return <>{children}</>;
+    if (live && missing.length > 0 && !view.explainsMissing) {
+        return <InstallGuide projectID={projectID} agentID={agentID} missingIDs={missing} />;
     }
-    return (
-        <InstallGuide
-            projectID={projectID}
-            agentID={agentID}
-            activity={activity}
-            missingIDs={missing}
-        />
-    );
+    return <>{children}</>;
 }
 
 // InstallGuide is the panel rendered in place of the tab body when
@@ -86,15 +54,13 @@ export default function RequiresPlugins({
 // catalog (so the operator sees the plugin name + capabilities it
 // would grant, not just an opaque id) and lets them install each
 // missing plugin individually OR all at once.
-function InstallGuide({
+export function InstallGuide({
     projectID,
     agentID,
-    activity,
     missingIDs,
 }: {
     projectID: string;
     agentID: string;
-    activity: Activity;
     missingIDs: string[];
 }) {
     const queryClient = useQueryClient();
@@ -167,7 +133,7 @@ function InstallGuide({
 
     return (
         <div
-            data-testid={`requires-plugins-${activity}`}
+            data-testid="requires-plugins"
             style={{
                 display: "flex",
                 flexDirection: "column",
@@ -191,9 +157,8 @@ function InstallGuide({
                         }}
                     >
                         Capabilities here run inside signed wasm plugins. The
-                        agent's baseline didn't include the plugins this tab
-                        depends on — install them below to enable it. You can
-                        also install via the Plugins tab on the left.
+                        agent's baseline didn't include the plugins this view
+                        depends on. Install them below, or on the Plugins view.
                     </p>
                 </div>
             </div>

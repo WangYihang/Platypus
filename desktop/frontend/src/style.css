@@ -158,6 +158,12 @@
         color: var(--color-text-primary);
         font-size: var(--text-sm);
     }
+    /* What a component does not style itself still shows where the keyboard
+       is. */
+    :focus-visible {
+        outline: 2px solid var(--color-ring);
+        outline-offset: 2px;
+    }
     ::selection {
         background: var(--color-brand);
         color: var(--color-brand-fg);
@@ -169,92 +175,6 @@
     * {
         scrollbar-color: var(--color-border-strong) transparent;
     }
-}
-
-.pl-card {
-    transition: border-color 120ms ease;
-}
-.pl-card--interactive {
-    cursor: pointer;
-}
-.pl-card--interactive:hover {
-    border-color: var(--color-border-strong);
-}
-
-.pl-popover-btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 6px 8px;
-    border: none;
-    background: transparent;
-    color: var(--color-text-primary);
-    cursor: pointer;
-    border-radius: var(--radius-sm);
-    font-size: var(--text-sm);
-    text-align: left;
-    transition: background 120ms ease;
-}
-.pl-popover-btn:hover {
-    background: var(--color-surface-hover);
-}
-.pl-popover-btn + .pl-popover-btn {
-    margin-top: 2px;
-}
-
-/* pl-top-tab: horizontal tab in the second row of the top bar
- * (project nav: Overview / Fleet / Operations / History / Members /
- * Settings; global nav: Projects / Servers / Admin). Vercel-style:
- * inactive is muted text with no underline; active gets primary text
- * and a 2-px white bar on the bottom edge that overlaps the row's
- * border. Hover lifts text colour but does not preview the bar. */
-.pl-top-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 12px;
-    height: 36px;
-    color: var(--color-text-secondary);
-    font-size: var(--text-sm);
-    font-weight: 500;
-    text-decoration: none;
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px; /* overlap the row's bottom hairline */
-    transition: color 120ms ease, border-color 120ms ease;
-    user-select: none;
-    white-space: nowrap;
-}
-.pl-top-tab:hover {
-    color: var(--color-text-primary);
-}
-.pl-top-tab--active {
-    color: var(--color-text-primary);
-    border-bottom-color: var(--color-text-primary);
-}
-
-/* pl-breadcrumb-pill: the inline breadcrumb buttons in the top bar
- * (project name, server name). Visually quiet (no border by default),
- * a hover background reveals it as clickable. The chevron is rendered
- * by the consumer. */
-.pl-breadcrumb-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
-    border-radius: var(--radius-md);
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--color-text-primary);
-    font-size: var(--text-sm);
-    font-weight: 500;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background 120ms ease, border-color 120ms ease;
-}
-.pl-breadcrumb-pill:hover {
-    background: var(--color-surface);
-    border-color: var(--color-border);
 }
 
 /* Subtle fade-in for route transitions. */
@@ -289,41 +209,9 @@ main {
 }
 
 /* Command palette (cmdk) -------------------------------------------------- */
-.pl-cmdk-overlay {
-    position: fixed;
-    inset: 0;
-    background: var(--color-overlay);
-    backdrop-filter: blur(2px);
-    z-index: 80;
-    animation: pl-fade-in 120ms ease-out;
-}
-.pl-cmdk-content {
-    position: fixed;
-    top: 18vh;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(560px, calc(100vw - 32px));
-    background: var(--color-main);
-    color: var(--color-text-primary);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-2xl);
-    overflow: hidden;
-    z-index: 90;
-    animation: pl-fade-in 140ms ease-out;
-}
-.pl-cmdk-item[data-selected="true"] {
-    background: var(--color-surface-hover);
-}
-.pl-cmdk-item[data-disabled="true"] {
-    opacity: 0.5;
-    pointer-events: none;
-}
 [cmdk-group-heading] {
     padding: 4px 12px 2px;
     font-size: var(--text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--color-text-muted);
 }
 
@@ -345,8 +233,18 @@ main {
 .transfers-indeterminate {
     animation: pl-transfers-indeterminate 1.4s ease-in-out infinite;
 }
+/* Nothing moves for someone who asked for that; a spinner stays a sign that
+ * something runs. */
 @media (prefers-reduced-motion: reduce) {
+    *:not([data-slot="spinner"]),
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
     .transfers-indeterminate {
-        animation: none;
+        animation: none !important;
     }
 }

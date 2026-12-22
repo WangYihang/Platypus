@@ -1,0 +1,468 @@
+import type { Page, Route } from "@playwright/test";
+
+// A made-up fleet, answered in the browser: hosts in every state (online,
+// offline, waiting for approval) with complete data. The real baseline agent
+// has one state, no sshd and no login logs, and its figures change all the
+// time. What a page changes on the server (approving, tags) is kept.
+
+const now = () => Math.floor(Date.now() / 1000);
+const iso = (secondsAgo: number) => new Date(Date.now() - secondsAgo * 1000).toISOString();
+const GB = 1024 ** 3;
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+
+const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
+// Everything but the config audit, which so "needs a plugin".
+const INSTALLED = sys(
+    "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
+    "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
+    "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+);
+
+type FakeHost = Record<string, unknown> & { id: string; approval_status: string; online: boolean };
+
+function hosts(): FakeHost[] {
+    const base = {
+        project_id: "default",
+        fingerprint: "SHA256:q8Zt4mVx1cN0rLw7Yp2K",
+        fingerprint_fallback: false,
+        os: "linux",
+        arch: "amd64",
+        platform_family: "debian",
+        timezone: "Europe/Berlin",
+        cpu_model: "AMD EPYC 9354P",
+        current_user: "root",
+        build_version: "2.6.0",
+        build_commit: "4be19d2",
+        build_date: "2026-12-02",
+        protocol_version: 7,
+        machine_type: "vm",
+        product_vendor: "QEMU",
+        product_name: "Q35",
+        first_seen_at: iso(120 * DAY),
+        approval_status: "approved",
+        online: true,
+        last_seen_at: iso(2),
+    };
+    return [
+        {
+            ...base,
+            id: "host-web",
+            agent_id: "7c1e4b90-52d3-4f6a-9b0e-2fd81a63c755",
+            hostname: "web-fra-01",
+            platform: "ubuntu",
+            platform_version: "24.04",
+            kernel_version: "6.8.0-51-generic",
+            machine_id: "b2f7d04c9e1843a6a5c07e6d3f918b24",
+            num_cpu: 8,
+            mem_total_bytes: 31.3 * GB,
+            primary_ip: "192.0.2.11",
+            primary_mac: "02:00:5e:10:0b:11",
+            egress_ip: "192.0.2.11",
+            public_ipv4: "192.0.2.11",
+            public_ipv6: "2001:db8:42::11",
+            security_severity_counts: { critical: 0, high: 2, medium: 1, low: 0, info: 4 },
+            tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "shop" }],
+        },
+        {
+            ...base,
+            id: "host-cache",
+            agent_id: "agent-cache",
+            hostname: "cache-fra-01",
+            platform: "alpine",
+            platform_family: "",
+            platform_version: "3.21",
+            kernel_version: "6.12.13-0-virt",
+            machine_id: "5ab93f0e27c1460d8e52b7a9c3f61d04",
+            machine_type: "container",
+            product_vendor: "",
+            product_name: "",
+            num_cpu: 4,
+            mem_total_bytes: 16 * GB,
+            primary_ip: "198.51.100.20",
+            egress_ip: "198.51.100.1",
+            online: false,
+            last_seen_at: iso(2 * HOUR),
+            tags: [{ key: "env", value: "prod" }, { key: "role", value: "cache" }],
+        },
+        {
+            ...base,
+            id: "host-pending",
+            agent_id: "agent-pending",
+            hostname: "edge-sin-03",
+            platform: "debian",
+            platform_family: "",
+            platform_version: "12",
+            arch: "arm64",
+            kernel_version: "6.1.0-28-arm64",
+            machine_id: "71ea0c5fb2984d06b3ac12f7e85d9046",
+            primary_ip: "203.0.113.33",
+            egress_ip: "203.0.113.33",
+            approval_status: "pending",
+            online: false,
+            first_seen_at: iso(12 * 60),
+            last_seen_at: iso(12 * 60),
+        },
+        {
+            ...base,
+            id: "host-ad",
+            agent_id: "agent-ad",
+            hostname: "ad-ams-01",
+            os: "windows",
+            platform: "Windows Server",
+            platform_family: "",
+            platform_version: "2025",
+            primary_ip: "203.0.113.51",
+        },
+    ];
+}
+
+const SYSINFO = {
+    os: "linux",
+    arch: "amd64",
+    platform: "ubuntu",
+    platform_family: "debian",
+    platform_version: "24.04",
+    kernel_version: "6.8.0-51-generic",
+    virtualization: "kvm",
+    cpu_model: "AMD EPYC 9354P",
+    num_cpu: 8,
+    num_cpu_physical: 4,
+    cpu_percent: 37.2,
+    mem_total: 31.3 * GB,
+    mem_used: 18.4 * GB,
+    swap_total: 4 * GB,
+    swap_used: 0.207 * GB,
+    load1: 2.94,
+    load5: 2.61,
+    load15: 2.48,
+    process_count: 214,
+    current_user: "root",
+    timezone: "Europe/Berlin",
+    default_gateway: "192.0.2.1",
+    uptime_seconds: 41 * DAY + 6 * HOUR,
+    build_version: "2.6.0",
+    build_commit: "4be19d2",
+    build_date: "2026-12-02",
+    protocol_version: 7,
+    chassis_type: "virtual",
+    bios_vendor: "SeaBIOS",
+    bios_version: "1.16.3",
+    interfaces: [
+        { name: "eth0", mac: "02:00:5e:10:0b:11", addrs: ["192.0.2.11/24", "2001:db8:42::11/64"], is_up: true },
+        { name: "docker0", mac: "02:42:7d:19:c4:e0", addrs: ["172.17.0.1/16"], is_up: false },
+        { name: "lo", addrs: ["127.0.0.1/8", "::1/128"], is_up: true },
+    ],
+    disks: [
+        { mountpoint: "/", device: "/dev/vda1", fstype: "ext4", total_bytes: 78.6 * GB, used_bytes: 38.4 * GB },
+        { mountpoint: "/var", device: "/dev/vdb1", fstype: "ext4", total_bytes: 199 * GB, used_bytes: 167 * GB },
+        { mountpoint: "/srv/shop", device: "/dev/vdc1", fstype: "xfs", total_bytes: 392 * GB, used_bytes: 61.2 * GB },
+        { mountpoint: "/boot", device: "/dev/vda2", fstype: "ext4", total_bytes: 0.9 * GB, used_bytes: 0.3 * GB },
+    ],
+    users: () => [
+        { user: "deploy", terminal: "pts/0", host: "198.51.100.77", started_at: now() - 2 * HOUR },
+        { user: "ada", terminal: "pts/1", host: "203.0.113.9", started_at: now() - 14 * 60 },
+    ],
+};
+
+const MASK = "[redacted]";
+const KEY = "SHA256:8Qm3vXyT0dJ5kLr2wBz7NfAe9HsUcGp4iRo1tVqYxMk";
+
+function sshAudit(hidden: boolean) {
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: true,
+        incomplete_reasons: ["the home of one account could not be read"],
+        missing_users: ["postgres"],
+        missing_users_total: 1,
+        redaction: hidden ? "all" : "none",
+        masked_values: hidden ? 2 : 0,
+        users_total: 3,
+        authorized_keys: 3,
+        accounts: [],
+        policy_mode: "full",
+        findings: [
+            {
+                check_id: "ssh_audit.root_password_login",
+                severity: "high",
+                confidence: "high",
+                title: "Root can log in with a password",
+                description: "sshd accepts a password for root, the one account every attacker tries.",
+                evidence: "/etc/ssh/sshd_config.d/50-cloud.conf:3",
+                remediation: "Set PermitRootLogin to prohibit-password and reload sshd.",
+            },
+            {
+                check_id: "ssh_audit.max_auth_tries",
+                severity: "low",
+                confidence: "medium",
+                title: "Many attempts per connection",
+                description: "MaxAuthTries is above 4.",
+                evidence: "/etc/ssh/sshd_config:34",
+                remediation: "Set MaxAuthTries to 4 or less.",
+            },
+        ],
+        config: {
+            sshd: { path: "/usr/sbin/sshd", installed: true, version: "OpenSSH_9.6p1", config_present: true },
+            files: [],
+            effective: {
+                source: "sshd",
+                settings: [
+                    { keyword: "port", value: "22", origin: "sshd" },
+                    { keyword: "passwordauthentication", value: "yes", origin: "sshd" },
+                    { keyword: "permitrootlogin", value: "yes", origin: "sshd" },
+                    { keyword: "maxauthtries", value: "6", origin: "sshd" },
+                    { keyword: "subsystem", value: hidden ? MASK : "sftp /usr/lib/openssh/sftp-server", origin: "sshd" },
+                ],
+            },
+            effective_root: {
+                source: "sshd",
+                settings: [{ keyword: "maxauthtries", value: "3", origin: "sshd" }],
+            },
+            host_keys: [
+                { path: "/etc/ssh/ssh_host_ed25519_key.pub", type: "ssh-ed25519", bits: 256, fingerprint: "SHA256:Zk1pWn6TgS3yRb0hXv9QcJm4UeLd8aFo2iKsYt7ErNw" },
+                { path: "/etc/ssh/ssh_host_rsa_key.pub", type: "ssh-rsa", bits: 3072, fingerprint: "SHA256:u5BqHx2MzCw7Ld1NvKf4Yg9RtPa0SjEo8IbTcXi6QmU" },
+            ],
+            warnings: [],
+        },
+    };
+}
+
+function sshKeys(hidden: boolean, history: boolean) {
+    const key = (user: string, over: object) => ({
+        host_id: "host-web",
+        kind: "authorized",
+        user,
+        path: user === "root" ? "/root/.ssh/authorized_keys" : `/home/${user}/.ssh/authorized_keys`,
+        line: 1,
+        key_type: "ssh-ed25519",
+        bits: 256,
+        fingerprint: KEY,
+        ...over,
+    });
+    const used = (last: object) => (history ? { last_login: last } : {});
+    return {
+        host_id: "host-web",
+        collected: true,
+        redaction: hidden ? "all" : "none",
+        keys: [
+            key("ada", { comment: "ada@laptop", ...used({ host_us: (now() - 14 * 60) * 1e6, project_us: (now() - 60) * 1e6 }) }),
+            key("deploy", {
+                comment: "ci",
+                fingerprint: "SHA256:Rw9sPd3KxVn6Hq1ZyTb8GmJc5FuLa0EoXi7QtNk2BvY",
+                options: [
+                    { name: "from", value: hidden ? MASK : "198.51.100.0/24", known: true },
+                    { name: "no-pty", known: true },
+                ],
+                ...used({ project_us: (now() - 3 * DAY) * 1e6 }),
+            }),
+            key("root", { key_type: "ssh-rsa", bits: 1024, fingerprint: "SHA256:Lm4cTe8YoWf2Xp7UbKs0RzVg5DnQa3HiJq9MtBx6CwE", ...used({}) }),
+        ],
+    };
+}
+
+function coverage() {
+    return {
+        complete_from_unix: now() - 26 * DAY,
+        complete_to_unix: now() - 2 * HOUR,
+        sources: [
+            { source: "journal", path: "/var/log/journal", available: true },
+            { source: "wtmp", path: "/var/log/wtmp", available: true },
+            { source: "btmp", path: "/var/log/btmp", available: false, reason: "permission_denied" },
+        ],
+        gaps: [
+            { log: "journal", from_unix: now() - 29 * DAY, to_unix: now() - 26 * DAY, reason: "page limit reached", open: true },
+        ],
+    };
+}
+
+function authSummary(hidden: boolean) {
+    const login = (user: string, ago: number, remote_ip: string) => ({ user, ts_us: (now() - ago) * 1e6, tty: "pts/0", remote_ip });
+    return {
+        host_id: "host-web",
+        since_unix: now() - 29 * DAY,
+        counts: { login: 148, login_failed: 2310, invalid_user: 641, sudo: 86, su: 2, boot: 1 },
+        days: [],
+        top_failed_remotes: [
+            { value: "203.0.113.200", failures: 1204, last_us: (now() - HOUR) * 1e6 },
+            { value: "198.51.100.9", failures: 388, last_us: (now() - DAY) * 1e6 },
+        ],
+        top_failed_users: [{ value: "root", failures: 1893, last_us: (now() - HOUR) * 1e6 }],
+        hidden_name_failures: hidden ? 17 : undefined,
+        sessions: [login("deploy", 2 * HOUR, "198.51.100.77"), login("ada", 14 * 60, "203.0.113.9")],
+        sessions_at_unix: now() - 2 * HOUR,
+        last_logins: [login("ada", 14 * 60, "203.0.113.9"), login("deploy", 2 * HOUR, "198.51.100.77"), login("root", 9 * DAY, "192.0.2.4")],
+        coverage: coverage(),
+        names_hidden: hidden,
+    };
+}
+
+function authEvents(params: URLSearchParams, hidden: boolean) {
+    const at = (ago: number) => (now() - ago) * 1e6;
+    const all = [
+        { id: "e1", kind: "login", success: true, user: "ada", remote_ip: "203.0.113.9", method: "publickey", key_fingerprint: KEY, ts_us: at(14 * 60), sources: ["journal", "wtmp"] },
+        { id: "e2", kind: "sudo", success: true, user: "ada", target_user: "root", command: "/usr/bin/systemctl restart nginx", ts_us: at(12 * 60), sources: ["journal"] },
+        { id: "e3", kind: "invalid_user", success: false, user: hidden ? MASK : "hunter2", user_hidden: hidden, remote_ip: "203.0.113.200", ts_us: at(HOUR), sources: ["journal"] },
+        { id: "e4", kind: "login_failed", success: false, user: "root", remote_ip: "203.0.113.200", method: "password", count: 5, ts_us: at(HOUR + 60), sources: ["journal"] },
+        { id: "e5", kind: "login", success: true, user: "deploy", remote_ip: "198.51.100.77", method: "publickey", ts_us: at(5 * HOUR), sources: ["journal", "wtmp"], session: { ended_us: at(4 * HOUR), seconds: HOUR, end: "logout" } },
+        { id: "e6", kind: "boot", ts_us: at(41 * DAY), sources: ["wtmp"] },
+    ];
+    const [kind, user, result] = ["kind", "user", "result"].map((k) => params.get(k));
+    const events = all.filter(
+        (e) =>
+            (!kind || e.kind === kind) &&
+            (!user || ("user" in e && e.user === user)) &&
+            (!result || ("success" in e && e.success === (result === "success"))),
+    );
+    return { host_id: "host-web", events, redaction: "none", names_hidden: hidden };
+}
+
+export interface FleetOptions {
+    // The caller's role as the server would apply it. The browser's own idea
+    // of the role comes from the login.
+    role?: "viewer" | "operator" | "admin";
+    // The SSH and login collectors are not on the host.
+    noCollectors?: boolean;
+    // Nothing has been collected yet.
+    empty?: boolean;
+}
+
+// fakeFleet answers the host routes of every project on this page.
+export async function fakeFleet(page: Page, options: FleetOptions = {}) {
+    const { role = "admin", noCollectors = false, empty = false } = options;
+    const fleet = hosts();
+    const calls: string[] = [];
+    const hidden = role === "viewer";
+    const reply = (route: Route, body: unknown, status = 200) =>
+        route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    const denied = (route: Route, permission: string) =>
+        reply(route, { error: "insufficient project role", permission }, 403);
+
+    const status = (host: FakeHost) => {
+        const kind = (name: string, plugin: string, missing: boolean) => ({
+            kind: name,
+            auto_collect: true,
+            last_attempt_unix: empty ? 0 : now() - 2 * HOUR,
+            last_success_unix: empty || missing ? 0 : now() - 2 * HOUR,
+            last_trigger: "schedule",
+            last_error: missing ? "plugin_not_installed" : undefined,
+            collector_missing: missing || undefined,
+            consecutive_failures: 0,
+            next_run_unix: host.online ? now() + 22 * HOUR : 0,
+            plugin_id: plugin,
+        });
+        return {
+            host_id: host.id,
+            online: host.online,
+            schedule_interval_seconds: DAY,
+            policy_mode: "full",
+            kinds: [
+                kind("environment", sys("env-linux")[0], false),
+                kind("command_history", sys("command-history-linux")[0], false),
+                kind("ssh_audit", sys("ssh-audit-linux")[0], noCollectors),
+                kind("auth_events", sys("logins-linux")[0], noCollectors),
+            ],
+        };
+    };
+
+    const one = async (route: Route, host: FakeHost, rest: string, url: URL) => {
+        const nothing = empty || noCollectors;
+        switch (rest) {
+            case "":
+                return reply(route, host);
+            case "/approve":
+            case "/reject":
+                host.approval_status = rest === "/approve" ? "approved" : "rejected";
+                host.online = rest === "/approve";
+                return reply(route, {});
+            case "/sysinfo":
+                return host.online
+                    ? reply(route, { ...SYSINFO, users: SYSINFO.users(), hostname: host.hostname })
+                    : reply(route, { error: "agent not connected" }, 404);
+            case "/sessions":
+                return reply(route, {
+                    sessions: [1, 2].map((n) => ({
+                        id: `session-${host.id}-${n}`,
+                        project_id: "p",
+                        host_id: host.id,
+                        ingress_addr: "hub.example.com:7332",
+                        user: "root",
+                        remote_addr: `${String(host.primary_ip)}:4${n}112`,
+                        version: "2.6.0",
+                        connected_at: iso(n * 5 * HOUR),
+                        ...(host.online ? {} : { disconnected_at: host.last_seen_at }),
+                    })),
+                });
+            case "/annotations":
+                return reply(route, {
+                    note:
+                        host.approval_status === "pending"
+                            ? { note: "" }
+                            : {
+                                  note: "Serves the storefront behind the Frankfurt load balancer. Drain it there before restarting nginx.",
+                                  updated_by: "ada",
+                                  updated_at_unix: now() - 3 * DAY,
+                              },
+                    tags: host.tags ?? [],
+                    can_edit: role === "admin",
+                });
+            case "/control-proof":
+                return reply(route, {
+                    token: "pp-3f8a-61cd-e072",
+                    path: "/root/.platypus/proof.json",
+                    issued_at: iso(120 * DAY),
+                    written_at: iso(120 * DAY),
+                    last_error: "",
+                });
+            case "/inventory/status":
+                return reply(route, status(host));
+            case "/ssh-audit":
+                return reply(
+                    route,
+                    nothing
+                        ? { host_id: host.id, collected: false, incomplete: false, redaction: "none", users_total: 0, authorized_keys: 0, accounts: [], policy_mode: "full" }
+                        : sshAudit(hidden),
+                );
+            case "/ssh-keys":
+                return reply(route, sshKeys(hidden, role !== "viewer"));
+            case "/ssh-audit/refresh":
+                return reply(route, { accounts: 3, authorized_keys: 3, host_keys: 2, findings: { critical: 0, high: 1, medium: 0, low: 1, info: 0 } });
+            case "/auth-events":
+                return role === "viewer" ? denied(route, "inventory:history") : reply(route, authEvents(url.searchParams, hidden));
+            case "/auth-events/summary": {
+                if (role === "viewer") return denied(route, "inventory:history");
+                const s = authSummary(hidden);
+                return reply(route, nothing ? { ...s, counts: {}, top_failed_remotes: [], top_failed_users: [], sessions: null, last_logins: [], coverage: { sources: [] } } : s);
+            }
+            case "/auth-events/refresh":
+                return reply(route, { new_events: 4, coverage: coverage() });
+            default:
+                return route.fallback();
+        }
+    };
+
+    await page.route(/\/api\/v1\/projects\/[^/]+\/(hosts|agents)(\/|\?|$)/, async (route) => {
+        const url = new URL(route.request().url());
+        // A plugin asked over the agent link: nothing to report.
+        if (url.pathname.endsWith("/agents/bulk/plugin_call")) return reply(route, { results: [{ ok: true }] });
+        const [, scope, id, rest = ""] = url.pathname.match(/\/(hosts|agents)(?:\/([^/]+)(\/.*)?)?$/) ?? [];
+        if (route.request().method() !== "GET") calls.push(`${route.request().method()} ${url.pathname.replace(/.*\/projects\/[^/]+/, "")}`);
+        const pending = fleet.filter((h) => h.approval_status === "pending");
+        if (scope === "agents") {
+            if (rest === "/plugins") {
+                if (role !== "admin") return denied(route, "plugins:read");
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins/.test(p)) : INSTALLED;
+                return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
+            }
+            return route.fallback();
+        }
+        if (!id) return reply(route, { hosts: fleet.filter((h) => h.approval_status !== "rejected"), total: fleet.length });
+        if (id === "pending") return reply(route, rest === "/count" ? { pending: pending.length } : { hosts: pending });
+        const host = fleet.find((h) => h.id === id);
+        return host ? one(route, host, rest, url) : route.fallback();
+    });
+    // No look-ups of the documentation addresses above.
+    await page.route(/\/api\/v1\/ipinfo/, (route) => reply(route, { ip: new URL(route.request().url()).searchParams.get("ip") }));
+    return { calls };
+}

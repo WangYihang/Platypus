@@ -30,6 +30,8 @@ import { fromNow, hostCounts } from "../lib/time";
 import InlineError from "@/components/InlineError";
 import ChoiceCard from "@/components/ChoiceCard";
 import StateView from "@/components/StateView";
+import { hostHref, projectHref } from "@/layout/nav";
+import { hostName } from "@/lib/hostName";
 
 // RECENT_SESSIONS is how many sessions the activity feed shows.
 const RECENT_SESSIONS = 10;
@@ -64,7 +66,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
         if (!recent || !hosts) return [];
         const hostLabel = (id: string) => {
             const h = hosts.find((x) => x.id === id);
-            return h?.primary_alias || h?.hostname || h?.machine_id?.slice(0, 8) || id.slice(0, 8);
+            return hostName(h ?? { id });
         };
         return recent.map((s) => ({
                 id: s.id,
@@ -74,7 +76,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                 verb: s.disconnected_at ? "closed on" : "opened on",
                 target: <span style={{ color: palette.textPrimary }}>{hostLabel(s.host_id)}</span>,
                 onClick: () =>
-                    navigate(`/projects/${project.slug}/hosts/${s.host_id}/files`),
+                    navigate(hostHref(project.slug, s.host_id)),
             }));
     }, [recent, hosts, navigate, project.slug]);
 
@@ -150,7 +152,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                             <ChoiceCard
                                 icon={<Monitor className="size-4" />}
                                 title="Open Hosts"
-                                onClick={() => navigate(`/projects/${project.slug}/hosts`)}
+                                onClick={() => navigate(projectHref(project.slug, "hosts"))}
                             >
                                 List and topology views of every host in this project.
                             </ChoiceCard>
@@ -251,7 +253,7 @@ function OverviewTiles({ slug, hosts, live }: { slug: string; hosts: Host[]; liv
                     accent="warning"
                     hint={
                         <Link
-                            to={`/projects/${slug}/enrollment/approvals`}
+                            to={projectHref(slug, "hosts/enrollment/approvals")}
                             className="underline underline-offset-2"
                         >
                             Review waiting hosts

@@ -12,6 +12,7 @@ import { getSessionUser } from "../lib/auth";
 import { fromNow } from "../lib/time";
 import { Skeleton } from "@/components/ui/skeleton";
 import StateView from "@/components/StateView";
+import { projectHref } from "@/layout/nav";
 
 // ProjectsLanding is the / and /projects route. Tile grid of every
 // project the user can see; clicking a tile navigates into that
@@ -62,7 +63,7 @@ export default function ProjectsLanding() {
                         <ProjectTile
                             key={p.id}
                             project={p}
-                            onOpen={() => navigate(`/projects/${p.slug}/overview`)}
+                            onOpen={() => navigate(projectHref(p.slug))}
                         />
                     ))}
                 </div>

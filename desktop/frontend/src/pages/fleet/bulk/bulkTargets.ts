@@ -68,11 +68,6 @@ export function commandFromLine(line: string, shell: boolean): { command: string
     return { command, args };
 }
 
-/** A host's display name. */
-export function hostLabel(h: Host): string {
-    return h.primary_alias || h.hostname || h.machine_id?.slice(0, 8) || h.id;
-}
-
 export type InstallOutcome = BulkInstallRow["status"];
 
 export type InstallCounts = Record<InstallOutcome, number>;

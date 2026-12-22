@@ -1,14 +1,4 @@
 {
-    "nav": {
-        "overview": "概览",
-        "fleet": "Fleet",
-        "audit": "审计",
-        "members": "成员",
-        "settings": "设置",
-        "preferences": "偏好",
-        "account": "账号",
-        "admin": "管理员"
-    },
     "addServer": {
         "title": "添加服务器",
         "description": "保存一个 Platypus 服务器，方便从侧栏一键切换。",

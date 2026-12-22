@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { useCurrentProject } from "@/layout/ProjectShell";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -35,15 +36,12 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { isForbidden } from "@/lib/deniedPermission";
 
-interface Props {
-    projectID: string;
-}
-
 // PATPanel is the management view for raw enrollment tokens —
 // long-lived credentials a CI / scripted flow can submit at /enroll
 // without going through the install-command shape. The panel mirrors
 // InstallPanel structurally so the two tabs feel like siblings.
-export default function PATPanel({ projectID }: Props) {
+export default function PATPanel() {
+    const { id: projectID } = useCurrentProject();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState<"active" | "all">("active");
     const [issueOpen, setIssueOpen] = useState(false);

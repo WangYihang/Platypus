@@ -1,447 +1,186 @@
-import { useCallback, useEffect, useState } from "react";
-import { useProjectHosts } from "@/lib/queries/hosts";
+import { CommandDialog } from "cmdk";
+import { Monitor, Plus, Server, Settings2, TerminalSquare } from "lucide-react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-    Clock,
-    CloudDownload,
-    CornerDownLeft,
-    FolderKanban,
-    LayoutGrid,
-    Monitor,
-    Plus,
-    Search,
-    Server,
-    Settings2,
-    TerminalSquare,
-    Users,
-} from "lucide-react";
-import {
-    CommandDialog,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-    CommandSeparator,
-} from "cmdk";
 
-import { font, palette, radius, space } from "./theme";
+import { getSessionUser, switchServer } from "@/lib/auth";
+import type { Host } from "@/lib/api";
+import { hostName } from "@/lib/hostName";
+import { useProjectHostList } from "@/lib/queries/hosts";
+import { type Role, hasRole } from "@/lib/roles";
+import { useProjectRole } from "@/lib/useProjectRole";
+import { hostViews } from "@/pages/host/views";
+import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
+
+import CommandMenu from "./CommandMenu";
+import { type Command, rankCommands } from "./commandRank";
+import { GLOBAL_NAV, type NavPage, PROJECT_NAV, allPages, hostHref, projectHref, sameSectionHref } from "./nav";
 import { useShell } from "./ProjectShell";
-import { ServerProfile, useServersStore } from "../lib/servers";
-import { switchServer } from "../lib/auth";
-import { useGlobalTerminal } from "../terminal/GlobalTerminalContext";
+import { useActiveServerId, useServerList } from "./server-switcher/hooks";
+import { hostCommand } from "./TopBar";
+import { useRouteHost } from "./useRouteHost";
 
 interface Props {
-    onAddServer?: () => void;
-    onManageServers?: () => void;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onAddServer: () => void;
+    onManageServers: () => void;
 }
 
-// CommandPalette is the keyboard-first nav surface (Cmd/Ctrl+K). It
-// lives at the shell level alongside the global terminal provider so
-// it's always reachable. Content is scoped to the current project:
-// page nav, project switch, host navigation, opening a shell on any
-// host, switching between saved servers.
-export default function CommandPalette({ onAddServer, onManageServers }: Props) {
-    const navigate = useNavigate();
-    const { project, projects } = useShell();
-    const { openShell } = useGlobalTerminal();
-    const [open, setOpen] = useState(false);
-    const servers = useServerList();
-    const activeServerId = useActiveServerId();
-
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-                e.preventDefault();
-                setOpen((v) => !v);
-            }
-        };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, []);
-
-    // Hosts are only useful when a project is active; fetch lazily on
-    // each open so freshly-enrolled hosts show up without a page
-    // reload.
-    // Shared with the eight other places that need this list, so the
-    // palette gets whatever the fleet view already fetched instead of
-    // issuing its own request each time it opens.
-    const hostsQuery = useProjectHosts(project?.id, { enabled: open });
-    const hosts = hostsQuery.data ?? [];
-    const loadingHosts = hostsQuery.isFetching;
-
-    const run = useCallback(
-        (fn: () => void) => {
-            setOpen(false);
-            // Defer so CommandDialog's unmount doesn't race the action
-            // (e.g. navigate() triggering a focus flip while the dialog
-            // is still tearing down).
-            setTimeout(fn, 0);
-        },
-        [],
-    );
-
-    const go = (rel: string) => {
-        if (!project) return;
-        run(() => navigate(`/projects/${project.slug}/${rel}`));
-    };
-
+// CommandPalette reaches every page, host, host view, project and server,
+// and runs the actions the caller's role allows.
+export default function CommandPalette({ open, onOpenChange, ...props }: Props) {
     return (
         <CommandDialog
             open={open}
-            onOpenChange={setOpen}
+            onOpenChange={onOpenChange}
             label="Command palette"
-            // cmdk's <Dialog /> renders a Radix Dialog; pass inline
-            // styles on the inner <Command /> content to colour-match
-            // the shell theme.
-            contentClassName="pl-cmdk-content"
-            overlayClassName="pl-cmdk-overlay"
+            shouldFilter={false}
+            contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-border-strong bg-popover shadow-2xl"
+            overlayClassName="fixed inset-0 z-50 bg-overlay"
         >
-            <div
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: `0 ${space[3]}`,
-                    borderBottom: `1px solid ${palette.border}`,
-                }}
-            >
-                <Search className="size-4" style={{ color: palette.textMuted }} />
-                <CommandInput
-                    placeholder={
-                        project
-                            ? "Jump to page, host, or project…"
-                            : "Switch project…"
-                    }
-                    style={{
-                        flex: 1,
-                        height: 44,
-                        border: "none",
-                        outline: "none",
-                        background: "transparent",
-                        color: palette.textPrimary,
-                        fontSize: font.size.base,
-                    }}
-                />
-                <Kbd>Esc</Kbd>
-            </div>
-
-            <CommandList
-                style={{
-                    maxHeight: 360,
-                    overflow: "auto",
-                    padding: space[2],
-                }}
-            >
-                <CommandEmpty
-                    style={{
-                        padding: space[5],
-                        color: palette.textMuted,
-                        textAlign: "center",
-                        fontSize: font.size.sm,
-                    }}
-                >
-                    No matches.
-                </CommandEmpty>
-
-                {project && (
-                    <CommandGroup heading="Navigate">
-                        <PaletteItem
-                            icon={<LayoutGrid className="size-4" />}
-                            label="Overview"
-                            shortcut="overview"
-                            onSelect={() => go("overview")}
-                        />
-                        <PaletteItem
-                            icon={<Monitor className="size-4" />}
-                            label="Hosts"
-                            shortcut="fleet hosts list topology"
-                            onSelect={() => go("hosts")}
-                        />
-                        <PaletteItem
-                            icon={<Clock className="size-4" />}
-                            label="Activity"
-                            shortcut="activity events sessions recordings transfers log"
-                            onSelect={() => go("activity")}
-                        />
-                        <PaletteItem
-                            icon={<CloudDownload className="size-4" />}
-                            label="Enroll agent"
-                            shortcut="enrollment pat install artifacts tokens approvals"
-                            // Enrollment is now a wizard dialog mounted
-                            // on HostsShell — we hop to /hosts with
-                            // `?enroll=1` so the wizard opens on top of
-                            // whichever Hosts view is active.
-                            onSelect={() => go("hosts?enroll=1")}
-                        />
-                        <PaletteItem
-                            icon={<Users className="size-4" />}
-                            label="Members"
-                            shortcut="team"
-                            onSelect={() => go("members")}
-                        />
-                        <PaletteItem
-                            icon={<Settings2 className="size-4" />}
-                            label="Settings"
-                            shortcut="project"
-                            onSelect={() => go("settings")}
-                        />
-                    </CommandGroup>
-                )}
-
-                {project && hosts.length > 0 && (
-                    <>
-                        <CommandSeparator
-                            style={{
-                                height: 1,
-                                background: palette.border,
-                                margin: `${space[2]} 0`,
-                            }}
-                        />
-                        <CommandGroup heading="Hosts">
-                            {hosts.map((h) => {
-                                const label =
-                                    h.primary_alias ||
-                                    h.hostname ||
-                                    h.machine_id?.slice(0, 8) ||
-                                    "unknown";
-                                const keywords = [
-                                    h.hostname,
-                                    h.primary_alias,
-                                    h.os,
-                                    h.platform,
-                                    h.machine_id,
-                                    h.primary_ip,
-                                ]
-                                    .filter(Boolean)
-                                    .map(String);
-                                return (
-                                    <PaletteItem
-                                        key={`host-${h.id}`}
-                                        value={`host ${h.id} ${label}`}
-                                        icon={<Monitor className="size-4" />}
-                                        label={label}
-                                        hint={h.os || h.primary_ip || ""}
-                                        keywords={keywords}
-                                        onSelect={() =>
-                                            run(() =>
-                                                navigate(
-                                                    `/projects/${project.slug}/hosts/${h.id}/files`,
-                                                ),
-                                            )
-                                        }
-                                    />
-                                );
-                            })}
-                        </CommandGroup>
-                        <CommandGroup heading="Open shell on…">
-                            {hosts
-                                .filter((h) => !!h.agent_id)
-                                .map((h) => {
-                                    const label =
-                                        h.primary_alias ||
-                                        h.hostname ||
-                                        h.machine_id?.slice(0, 8) ||
-                                        "unknown";
-                                    return (
-                                        <PaletteItem
-                                            key={`term-${h.id}`}
-                                            value={`terminal ${h.id} ${label}`}
-                                            icon={<TerminalSquare className="size-4" />}
-                                            label={label}
-                                            hint="Open in bottom panel"
-                                            keywords={[label, "shell", "terminal"]}
-                                            onSelect={() =>
-                                                run(() => {
-                                                    if (!h.agent_id) return;
-                                                    openShell({
-                                                        projectID: project.id,
-                                                        projectSlug: project.slug,
-                                                        hostId: h.id,
-                                                        sessionHash: h.agent_id,
-                                                        label,
-                                                    });
-                                                })
-                                            }
-                                        />
-                                    );
-                                })}
-                        </CommandGroup>
-                    </>
-                )}
-
-                {loadingHosts && project && hosts.length === 0 && (
-                    <CommandGroup heading="Hosts">
-                        <div style={{ padding: space[3], color: palette.textMuted, fontSize: font.size.xs }}>
-                            Loading hosts…
-                        </div>
-                    </CommandGroup>
-                )}
-
-                {projects.length > 1 && (
-                    <>
-                        <CommandSeparator
-                            style={{
-                                height: 1,
-                                background: palette.border,
-                                margin: `${space[2]} 0`,
-                            }}
-                        />
-                        <CommandGroup heading="Switch project">
-                            {projects.map((p) => (
-                                <PaletteItem
-                                    key={`proj-${p.id}`}
-                                    value={`project ${p.slug} ${p.name}`}
-                                    icon={<FolderKanban className="size-4" />}
-                                    label={p.name}
-                                    hint={p.slug}
-                                    keywords={[p.slug, p.name]}
-                                    onSelect={() =>
-                                        run(() => navigate(`/projects/${p.slug}/overview`))
-                                    }
-                                />
-                            ))}
-                        </CommandGroup>
-                    </>
-                )}
-
-                <CommandSeparator
-                    style={{
-                        height: 1,
-                        background: palette.border,
-                        margin: `${space[2]} 0`,
-                    }}
-                />
-                <CommandGroup heading="Servers">
-                    {servers
-                        .filter((s) => s.id !== activeServerId)
-                        .map((s) => (
-                            <PaletteItem
-                                key={`srv-${s.id}`}
-                                value={`server ${s.name} ${s.url}`}
-                                icon={<Server className="size-4" />}
-                                label={`Switch to ${s.name}`}
-                                hint={s.url}
-                                keywords={[s.name, s.url]}
-                                onSelect={() => run(() => void switchServer(s.id))}
-                            />
-                        ))}
-                    {onAddServer && (
-                        <PaletteItem
-                            icon={<Plus className="size-4" />}
-                            label="Add server…"
-                            keywords={["new", "add", "server"]}
-                            onSelect={() => run(() => onAddServer())}
-                        />
-                    )}
-                    {onManageServers && (
-                        <PaletteItem
-                            icon={<Settings2 className="size-4" />}
-                            label="Manage servers…"
-                            keywords={["manage", "servers", "rename", "remove"]}
-                            onSelect={() => run(() => onManageServers())}
-                        />
-                    )}
-                </CommandGroup>
-            </CommandList>
-
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: `${space[2]} ${space[3]}`,
-                    borderTop: `1px solid ${palette.border}`,
-                    color: palette.textMuted,
-                    fontSize: font.size.xs,
-                }}
-            >
-                <Kbd>
-                    <CornerDownLeft className="size-3" />
-                </Kbd>
-                <span>to run</span>
-            </div>
+            {open && <PaletteContent {...props} close={() => onOpenChange(false)} />}
         </CommandDialog>
     );
 }
 
-interface PaletteItemProps {
-    value?: string;
-    icon: React.ReactNode;
-    label: string;
-    hint?: string;
-    shortcut?: string;
-    keywords?: string[];
-    onSelect: () => void;
-}
+// Views of this many matching hosts are offered, for "web-01 logs".
+const HOSTS_WITH_VIEWS = 5;
 
-function PaletteItem({
-    value,
-    icon,
-    label,
-    hint,
-    shortcut,
-    keywords,
-    onSelect,
-}: PaletteItemProps) {
+function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
+    const navigate = useNavigate();
+    const go = (href: string) => () => void navigate(href);
+    const { project, projects } = useShell();
+    const role = useProjectRole(project?.id);
+    const hosts = useProjectHostList(project?.id);
+    const { hostID } = useRouteHost();
+    const { openShell } = useTerminals();
+    const servers = useServerList();
+    const activeServer = useActiveServerId();
+    const [typed, setTyped] = useState("");
+    const query = useDeferredValue(typed);
+
+    const commands = useMemo((): Command[] => {
+        const slug = project?.slug;
+        const at = window.location.pathname;
+        const hostCommands = slug ? hosts.map((h) => hostCommand(h, "Hosts", go(hostHref(slug, h.id)))) : [];
+        const near = hosts.filter((h) => h.id === hostID || (query && mentions(h, query))).slice(0, HOSTS_WITH_VIEWS);
+        return [
+            ...(slug ? near.flatMap((h) => hostViewCommands(h, h.id === hostID, (view) => go(hostHref(slug, h.id, view)))) : []),
+            ...(slug ? pageCommands(PROJECT_NAV, "Pages", role, (p) => go(projectHref(slug, p.path))) : []),
+            ...(slug && hasRole(role, "admin")
+                ? [
+                      {
+                          id: "enroll",
+                          group: "Actions",
+                          label: "Enroll agent",
+                          keywords: "add host install",
+                          icon: <Plus className="size-4 text-text-secondary" />,
+                          run: go(`${projectHref(slug, "hosts")}?enroll=1`),
+                      },
+                  ]
+                : []),
+            ...hosts
+                .filter((h) => !whyNoTerminal(h, role))
+                .map((h) => ({
+                    id: `terminal-${h.id}`,
+                    group: "Actions",
+                    label: `Open terminal on ${hostName(h)}`,
+                    keywords: "shell",
+                    icon: <TerminalSquare className="size-4 text-text-secondary" />,
+                    run: () => project && openShell({ projectID: project.id, host: h }),
+                })),
+            ...hostCommands,
+            ...projects
+                .filter((p) => p.id !== project?.id)
+                .map((p) => ({
+                    id: `project-${p.id}`,
+                    group: "Projects",
+                    label: p.name,
+                    hint: "Project",
+                    keywords: p.slug,
+                    run: go(sameSectionHref(p.slug, at)),
+                })),
+            ...pageCommands(GLOBAL_NAV, "Server", getSessionUser()?.role, (p) => go(`/${p.path}`)),
+            { id: "page-account", group: "Server", label: "Account", keywords: "password tokens", run: go("/account") },
+            { id: "page-preferences", group: "Server", label: "Preferences", keywords: "density terminal font", run: go("/preferences") },
+            ...servers
+                .filter((s) => s.id !== activeServer)
+                .map((s) => ({
+                    id: `server-${s.id}`,
+                    group: "Server",
+                    label: `Switch to ${s.name}`,
+                    hint: s.url,
+                    icon: <Server className="size-4 text-text-secondary" />,
+                    run: () => void switchServer(s.id),
+                })),
+            {
+                id: "server-add",
+                group: "Server",
+                label: "Add server…",
+                icon: <Plus className="size-4 text-text-secondary" />,
+                run: onAddServer,
+            },
+            {
+                id: "server-manage",
+                group: "Server",
+                label: "Manage servers…",
+                keywords: "rename remove",
+                icon: <Settings2 className="size-4 text-text-secondary" />,
+                run: onManageServers,
+            },
+        ];
+        // The callbacks only change with the shell around them.
+        // oxlint-disable-next-line react/exhaustive-deps
+    }, [project, projects, role, hosts, hostID, servers, activeServer, query]);
+
     return (
-        <CommandItem
-            value={value ?? `${label} ${shortcut ?? ""}`}
-            keywords={keywords}
-            onSelect={onSelect}
-            className="pl-cmdk-item"
-            style={{
-                display: "flex",
-                alignItems: "center",
-                gap: space[3],
-                padding: `${space[2]} ${space[3]}`,
-                borderRadius: radius.sm,
-                cursor: "pointer",
-                color: palette.textPrimary,
-                fontSize: font.size.sm,
+        <CommandMenu
+            label="Command palette"
+            placeholder={project ? "Go to a page, host or project, or run a command…" : "Go to a page or project…"}
+            commands={commands}
+            onQuery={setTyped}
+            onRun={(c) => {
+                close();
+                // Once the dialog is gone, so it does not take back the
+                // keyboard from what this opens.
+                setTimeout(c.run, 0);
             }}
-        >
-            <span style={{ color: palette.textSecondary }}>{icon}</span>
-            <span style={{ flex: 1 }}>{label}</span>
-            {hint && (
-                <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>{hint}</span>
-            )}
-        </CommandItem>
+        />
     );
 }
 
-// Plain zustand selectors (the previous version-counter dance is in
-// the migration commit history). The `profiles` array reference is
-// replaced on every CRUD mutation; `activeId` is a primitive string;
-// both are Object.is-stable until the underlying data actually
-// changes, so React only re-renders when needed.
-
-function useServerList(): ServerProfile[] {
-    return useServersStore((s) => s.profiles);
+function pageCommands(
+    nav: readonly NavPage[],
+    group: string,
+    role: Role | undefined,
+    run: (p: NavPage) => () => void,
+): Command[] {
+    const parent = new Map(allPages(nav).flatMap((p) => (p.children ?? []).map((c) => [c.path, p.label] as const)));
+    return allPages(nav)
+        .filter((p) => hasRole(role, p.minRole))
+        .map((p) => ({
+            id: `page-${p.path}`,
+            group,
+            label: p.label,
+            hint: parent.get(p.path),
+            keywords: p.keywords,
+            run: run(p),
+        }));
 }
 
-function useActiveServerId(): string | null {
-    return useServersStore((s) => s.activeId);
-}
+const mentions = (h: Host, query: string) =>
+    query.split(/\s+/).some((w) => w && rankCommands([hostCommand(h, "", () => {})], w).length > 0);
 
-function Kbd({ children }: { children: React.ReactNode }) {
-    return (
-        <span
-            style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "1px 6px",
-                background: palette.surface,
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.sm,
-                color: palette.textSecondary,
-                fontSize: font.size.xs,
-                lineHeight: 1.4,
-            }}
-        >
-            {children}
-        </span>
-    );
+function hostViewCommands(h: Host, here: boolean, run: (view: string) => () => void): Command[] {
+    const name = hostName(h);
+    return hostViews(h.os ?? "").map((v) => ({
+        id: `view-${h.id}-${v.key}`,
+        group: name,
+        // On the host's own page the view alone says enough.
+        label: here ? v.title : `${name}: ${v.title}`,
+        hint: here ? name : undefined,
+        icon: <Monitor className="size-4 text-text-secondary" />,
+        run: run(v.key),
+    }));
 }

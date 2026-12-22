@@ -1,9 +1,9 @@
 import { useNavigate, useLocation } from "react-router-dom";
 
+import { returnTo } from "../layout/Redirect";
 import Login from "../pages/Login";
 
 interface LocationState {
-    from?: { pathname: string };
     // When the rail sends the user here to re-auth a signed-out
     // server, it passes the profile id (and URL for display) via
     // location.state so we can pin the form to that server.
@@ -18,11 +18,10 @@ export default function LoginRoute() {
     const navigate = useNavigate();
     const location = useLocation();
     const state = location.state as LocationState | null;
-    const from = state?.from?.pathname || "/projects";
 
     return (
         <Login
-            onLoggedIn={() => navigate(from, { replace: true })}
+            onLoggedIn={() => navigate(returnTo(state), { replace: true })}
             pinnedServerId={state?.serverId}
             initialURL={state?.serverURL}
         />

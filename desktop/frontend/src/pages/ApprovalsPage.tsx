@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { toast } from "sonner";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import Mono from "../components/Mono";
 import RemoteAddr from "../components/RemoteAddr";
@@ -10,12 +9,12 @@ import { useCurrentProject } from "../layout/ProjectShell";
 import { font, palette, space } from "../layout/theme";
 import {
     Host,
-    approveHost,
     listPendingApprovals,
-    rejectHost,
 } from "../lib/api";
-import { humanizeError } from "../lib/humanizeError";
 import { qk } from "../lib/queryKeys";
+import { hasRole } from "../lib/roles";
+import { useProjectRole } from "../lib/useProjectRole";
+import { useApprovalMutations } from "./fleet/cards/useApprovalMutations";
 import { Input } from "@/components/ui/input";
 import { ApproveButton, PendingConflict, RejectButton } from "./fleet/cards/HostConflict";
 import {
@@ -32,23 +31,11 @@ import { Badge } from "@/components/ui/badge";
 import Card from "@/components/Card";
 import Toolbar from "@/components/Toolbar";
 
-// ApprovalsPage is the per-project queue of fresh agent enrollments
-// awaiting an admin decision. Every fresh enroll lands here unless
-// the redeemed install token had auto_approve=true. Operators sanity-
-// check the reported hostname / IP / OS, optionally drop a reason
-// note, and click Approve or Reject.
-//
-// A tab of EnrollmentPage, which owns the heading.
-//
-// Reject is destructive (the agent's cert chain still validates, but
-// the link gate refuses the next reconnect — to retry, the host has
-// to be re-enrolled with a fresh install token), so we wrap it in an
-// AlertDialog confirmation. Approve fires straight through; the worst
-// case is approving something you shouldn't have, which the admin can
-// undo by clicking Reject from Fleet on the host detail.
+// ApprovalsPage is the queue of freshly enrolled agents that wait for an
+// admin. Every enrollment lands here unless its token approves by itself.
+// Rejecting asks first: the host can only try again with a new token.
 export default function ApprovalsPage() {
     const project = useCurrentProject();
-    const qc = useQueryClient();
 
     const { data: hosts, error, isFetching, refetch } = useQuery({
         queryKey: qk.pendingHosts(project.id),
@@ -59,29 +46,8 @@ export default function ApprovalsPage() {
         refetchIntervalInBackground: false,
     });
 
-    function invalidatePending() {
-        void qc.invalidateQueries({ queryKey: qk.pendingHosts(project.id) });
-        void qc.invalidateQueries({ queryKey: qk.pendingHostsCount(project.id) });
-        void qc.invalidateQueries({ queryKey: qk.hosts(project.id) });
-    }
-
-    const approveMu = useMutation({
-        mutationFn: ({ hid, reason }: { hid: string; reason: string }) =>
-            approveHost(project.id, hid, reason),
-        onSuccess: () => {
-            toast.success("Host approved");
-            invalidatePending();
-        },
-        onError: (e) => toast.error(humanizeError(e)),
-    });
-    const rejectMu = useMutation({
-        mutationFn: ({ hid, reason }: { hid: string; reason: string }) =>
-            rejectHost(project.id, hid, reason),
-        onSuccess: () => {
-            toast.success("Host rejected");
-            invalidatePending();
-        },
-    });
+    const canDecide = hasRole(useProjectRole(project.id), "admin");
+    const { approveMu, rejectMu } = useApprovalMutations(project.id);
 
     return (
         <div className="grid gap-4">
@@ -120,7 +86,7 @@ export default function ApprovalsPage() {
                                 <TableHead>Egress</TableHead>
                                 <TableHead>First seen</TableHead>
                                 <TableHead>Fingerprint</TableHead>
-                                <TableHead style={{ textAlign: "right" }}>Decision</TableHead>
+                                {canDecide && <TableHead className="text-right">Decision</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -128,6 +94,7 @@ export default function ApprovalsPage() {
                                 <ApprovalRow
                                     key={h.id}
                                     host={h}
+                                    canDecide={canDecide}
                                     approving={approveMu.isPending}
                                     rejecting={rejectMu.isPending}
                                     onApprove={(reason) =>
@@ -148,12 +115,14 @@ export default function ApprovalsPage() {
 
 function ApprovalRow({
     host,
+    canDecide,
     approving,
     rejecting,
     onApprove,
     onReject,
 }: {
     host: Host;
+    canDecide: boolean;
     approving: boolean;
     rejecting: boolean;
     onApprove: (reason: string) => void;
@@ -202,38 +171,39 @@ function ApprovalRow({
                     </Badge>
                 )}
             </TableCell>
-            <TableCell>
-                <div
-                    style={{
-                        display: "flex",
-                        gap: space[2],
-                        alignItems: "center",
-                        justifyContent: "flex-end",
-                    }}
-                >
-                    <Input
-                        placeholder="Reason (optional)"
-                        value={reason}
-                        onChange={(e) => setReason(e.target.value)}
-                        style={{ maxWidth: 220 }}
-                    />
-                    <ApproveButton
-                        host={host}
-                        disabled={approving || rejecting}
-                        approving={approving}
-                        onApprove={() => onApprove(reason.trim())}
-                        reason={reason.trim()}
-                    />
-                    <RejectButton
-                        host={host}
-                        disabled={approving}
-                        rejecting={rejecting}
-                        onReject={() => onReject(reason.trim())}
-                        reason={reason.trim()}
-                    />
-                </div>
-            </TableCell>
-
+            {canDecide && (
+                <TableCell>
+                    <div
+                        style={{
+                            display: "flex",
+                            gap: space[2],
+                            alignItems: "center",
+                            justifyContent: "flex-end",
+                        }}
+                    >
+                        <Input
+                            placeholder="Reason (optional)"
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                            style={{ maxWidth: 220 }}
+                        />
+                        <ApproveButton
+                            host={host}
+                            disabled={approving || rejecting}
+                            approving={approving}
+                            onApprove={() => onApprove(reason.trim())}
+                            reason={reason.trim()}
+                        />
+                        <RejectButton
+                            host={host}
+                            disabled={approving}
+                            rejecting={rejecting}
+                            onReject={() => onReject(reason.trim())}
+                            reason={reason.trim()}
+                        />
+                    </div>
+                </TableCell>
+            )}
         </TableRow>
     );
 }

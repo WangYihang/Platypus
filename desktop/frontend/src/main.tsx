@@ -11,6 +11,7 @@ import "./i18n";
 import { router } from "./routes";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { isForbidden } from "./lib/deniedPermission";
 
 // Single QueryClient for the whole app — every page uses it via
 // `useQuery` / `useInfiniteQuery` so cross-page reads share the
@@ -25,7 +26,8 @@ const queryClient = new QueryClient({
         queries: {
             staleTime: 30_000,
             refetchOnWindowFocus: true,
-            retry: 1,
+            // A role that may not does not on the second try either.
+            retry: (failures, error) => failures < 1 && !isForbidden(error),
         },
     },
 });
@@ -60,11 +62,11 @@ root.render(
                     Lift the offset to 88 so even with the new internal
                     overhead the effective gap stays comfortably above
                     the 8px AA floor:
-                        88 (offset) − 28 (StatusBar) − ~32 (internal)
-                      = ~28px gap. */}
+                        88 (offset) − 32 (StatusBar) − ~32 (internal)
+                      = ~24px gap. */}
                 <Toaster position="bottom-right" offset={88} richColors closeButton />
             </TooltipProvider>
-            {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
+            {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />}
         </QueryClientProvider>
     </React.StrictMode>,
 );

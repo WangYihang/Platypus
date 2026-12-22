@@ -1,5 +1,8 @@
 {
-    "tab.label": "Logs",
+    "source.system": "System log",
+    "source.agent": "Agent and plugins",
+    "source.offline": "The system log is read from the host",
+    "source.offlineHint": "Nothing of it is stored. It is here again when the host is back online.",
     "view.title": "Agent and plugin logs",
     "view.description": "Most recent lines this host's agent forwarded to the server. Refreshes every {{seconds}}s.",
     "view.pluginDescription": "Most recent lines this plugin logged on the agent, as forwarded to the server. Refreshes every {{seconds}}s.",

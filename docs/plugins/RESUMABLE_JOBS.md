@@ -148,7 +148,7 @@ The pair `com.platypus.sys-config-audit` / `config_audit` goes through
 the typed `ConfigAudit` RPC. The stored request is the protojson form
 of `ConfigAuditRequest`, for example `{"auditor_ids": ["webapp.config"]}`.
 When the job completes, the server saves the final result in
-`host_config_audits`, exactly like a one-shot audit, so the Config tab
+`host_config_audits`, exactly like a one-shot audit, so the Config audit view
 shows it. The audit's start time and elapsed time cover the whole job.
 
 Since sys-config-audit 3.1.0 the plugin spreads a large audit over

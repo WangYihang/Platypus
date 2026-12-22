@@ -40,7 +40,7 @@ export const palette = {
     infoSoft: "var(--color-info-soft)",
     onSolid: "var(--color-on-solid)",
 
-    // Tell servers and hosts apart (lib/colors.ts); accentFg goes on top.
+    // Tell servers apart (lib/servers.ts); accentFg goes on top.
     avatarBgs: [
         "var(--color-hue-blue)",
         "var(--color-hue-violet)",

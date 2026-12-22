@@ -1,0 +1,79 @@
+import { ChevronsUpDown } from "lucide-react";
+import { type ComponentProps, type ReactNode, Suspense, lazy, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/cn";
+
+import type { Command } from "./commandRank";
+
+// cmdk is only needed once a list opens.
+const CommandMenu = lazy(() => import("./CommandMenu"));
+
+// CrumbButton is one step of the location in the top bar. It opens a menu
+// to switch it; other props go to the button.
+export function CrumbButton({ children, className, ...props }: ComponentProps<typeof Button>) {
+    return (
+        <Button
+            variant="ghost"
+            size="sm"
+            className={cn("min-w-0 shrink gap-1 px-1 text-base has-[>svg]:px-1 md:gap-2 md:px-2 md:has-[>svg]:px-2", className)}
+            {...props}
+        >
+            {children}
+            <ChevronsUpDown aria-hidden className="size-3.5 text-text-muted" />
+        </Button>
+    );
+}
+
+export function CrumbSlash({ className }: { className?: string }) {
+    return (
+        <span aria-hidden className={cn("shrink-0 text-lg text-border-strong", className)}>
+            /
+        </span>
+    );
+}
+
+interface Props extends Omit<ComponentProps<typeof Button>, "children"> {
+    // What is switched: "project", "host".
+    what: string;
+    current: string;
+    commands: readonly Command[];
+    footer?: (close: () => void) => ReactNode;
+    onOpen?: () => void;
+}
+
+// SwitchCrumb is a step whose alternatives are a searchable list.
+export function SwitchCrumb({ what, current, commands, footer, onOpen, ...button }: Props) {
+    const [open, setOpen] = useState(false);
+    const close = () => setOpen(false);
+    return (
+        <Popover
+            open={open}
+            onOpenChange={(o) => {
+                setOpen(o);
+                if (o) onOpen?.();
+            }}
+        >
+            <PopoverTrigger asChild>
+                <CrumbButton aria-label={`Switch ${what}, current ${current}`} {...button}>
+                    <span className="truncate">{current}</span>
+                </CrumbButton>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] p-0">
+                <Suspense fallback={null}>
+                    <CommandMenu
+                        label={`Switch ${what}`}
+                        placeholder={`Find a ${what}…`}
+                        commands={commands}
+                        onRun={(c) => {
+                            close();
+                            c.run();
+                        }}
+                        footer={footer?.(close)}
+                    />
+                </Suspense>
+            </PopoverContent>
+        </Popover>
+    );
+}

@@ -44,7 +44,7 @@ import PublisherBadge from "./plugins/PublisherBadge";
 import UpgradePluginDialog, { usePluginLatest } from "./plugins/UpgradePluginDialog";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
-import { viewsNeedingPlugin } from "./plugins/registry";
+import { viewsNeedingPlugin } from "./views";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
@@ -91,17 +91,8 @@ export default function PluginsTab({
 }: Props) {
     const queryClient = useQueryClient();
 
-    // Cache key is shared with `useInstalledPluginIDs`
-    // (lib/activityPlugins.ts) and `<RequiresPlugins>`. Keying on
-    // agentID (the cert-SAN identifier the API actually uses)
-    // means install / uninstall mutations here invalidate the
-    // activity-bar's "which plugins are installed" view AND the
-    // per-tab install-guard, so a fresh install reactively
-    // surfaces the new sidebar icon without a page refresh.
-    //
-    // Earlier this was keyed on hostID (the host row UUID) which
-    // diverged from the `useInstalledPluginIDs(agentID)` consumer
-    // — installs left the activity bar stale.
+    // The key of useInstalledPluginIDs: an install or removal here also
+    // refreshes the marks of the sidebar and the views themselves.
     const queryKey = ["agent-plugins", projectID, agentID] as const;
 
     const plugins = useQuery({

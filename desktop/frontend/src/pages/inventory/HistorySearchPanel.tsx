@@ -22,6 +22,7 @@ import {
     groupByHost,
 } from "./shared";
 
+import { dayToUnix } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -29,13 +30,6 @@ import StateView from "@/components/StateView";
 
 export const HISTORY_SEARCH_LIMIT = 200;
 const MAX_DISPLAYED_COMMAND = 2000;
-
-/** Parses a yyyy-mm-dd date input to unix seconds (start or end of day, UTC). */
-export function dayToUnix(day: string, endOfDay: boolean): number | undefined {
-    if (!day) return undefined;
-    const ms = Date.parse(`${day}T${endOfDay ? "23:59:59" : "00:00:00"}Z`);
-    return Number.isNaN(ms) ? undefined : Math.floor(ms / 1000);
-}
 
 function entryTime(e: HistoryMatch): string {
     const ts = e.occurred_at_unix || e.first_seen_at_unix;

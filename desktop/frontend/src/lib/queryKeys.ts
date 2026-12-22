@@ -40,6 +40,10 @@ export const qk = {
         hostId: string,
         opts: { user?: string; shell?: string; q?: string; limit?: number; offset?: number },
     ) => ["hostCommandHistory", projectId, hostId, opts] as const,
+    hostSSHAudit: (projectId: string, hostId: string) =>
+        ["hostSSHAudit", projectId, hostId] as const,
+    hostAuthEvents: (projectId: string, hostId: string) =>
+        ["hostAuthEvents", projectId, hostId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>
@@ -76,6 +80,8 @@ export const qk = {
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, opts: ListActivitiesOpts) =>
         ["activities", projectId, opts] as const,
+    recordingPolicy: (projectId: string, shellId: string) =>
+        ["recordingPolicy", projectId, shellId] as const,
     members: (projectId: string) => ["members", projectId] as const,
     enrollment: (projectId: string) =>
         ["enrollment", projectId] as const,

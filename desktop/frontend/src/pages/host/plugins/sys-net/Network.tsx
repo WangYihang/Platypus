@@ -95,7 +95,7 @@ export function Network({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     const [view, setView] = useState<View>("listeners");
 
     return (

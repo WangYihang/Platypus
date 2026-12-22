@@ -34,7 +34,7 @@ history ([host inventory](host-inventory.md#permissions)).
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment tab with values masked, fleet environment search; SSH audit with commands masked, SSH key search | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit with commands masked, SSH key search | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
@@ -52,7 +52,7 @@ history ([host inventory](host-inventory.md#permissions)).
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), remove, enable and disable plugins; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy | | | ✓ |
-| `projects:settings` | Project settings and members | | | ✓ |
+| `projects:settings` | Change the project's settings and members (every member may see them) | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |

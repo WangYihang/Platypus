@@ -68,7 +68,7 @@ export function Packages({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     const [view, setView] = useState<View>("installed");
 
     return (

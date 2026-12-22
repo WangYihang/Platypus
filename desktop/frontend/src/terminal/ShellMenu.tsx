@@ -118,13 +118,12 @@ export function ShellPickerButton({ os, hostId, disabled, onOpen }: ShellPickerB
                 <DropdownMenuTrigger asChild>
                     <Button
                         size="icon-sm"
-                        variant="outline"
                         disabled={disabled}
                         aria-label="Open terminal with a shell"
                         title="Choose the shell to open"
-                        className="w-5 rounded-l-none border-l-0"
+                        className="ml-px rounded-l-none"
                     >
-                        <ChevronDown className="size-3" />
+                        <ChevronDown className="size-3.5" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[220px]">

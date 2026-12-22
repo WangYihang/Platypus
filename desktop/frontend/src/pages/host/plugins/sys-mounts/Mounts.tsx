@@ -120,7 +120,7 @@ export function Mounts({
     projectID,
     agentID,
     active,
-}: PluginUIProps & { pluginID: string }) {
+}: PluginUIProps) {
     const [view, setView] = useState<View>("mounts");
 
     const requestForm = [

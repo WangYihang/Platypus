@@ -29,8 +29,8 @@ type Props =
     // The caller's role does not reach this. `role` is the one that does,
     // where the page knows it.
     | { state: "denied"; what: string; role?: string; description?: ReactNode }
-    // The host is away; what follows is what it last reported.
-    | { state: "offline"; lastSeen?: string };
+    // The host is away; what follows is what it reported until dataFrom.
+    | { state: "offline"; lastSeen?: string; dataFrom?: string };
 
 // StateView stands in for a page, panel or table that has no content to
 // show, and says why. Offline is the exception: the old data stays, and
@@ -67,6 +67,7 @@ export default function StateView(props: Props) {
         case "offline":
             return (
                 <Alert
+                    className="border-border-strong"
                     icon={
                         <span className="flex h-5 items-center">
                             <StatusDot tone="neutral" />
@@ -76,7 +77,7 @@ export default function StateView(props: Props) {
                     <strong className="font-medium text-text-primary">
                         Offline{props.lastSeen ? `, last seen ${props.lastSeen}` : ""}.
                     </strong>{" "}
-                    Showing what the host last reported.
+                    {props.dataFrom ? `Showing data from ${props.dataFrom}.` : "Showing what the host last reported."}
                 </Alert>
             );
     }
