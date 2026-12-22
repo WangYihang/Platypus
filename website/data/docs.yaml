@@ -9,7 +9,7 @@ sidebar:
   - title: Deploy
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md]
   - title: Use
-    pages: [hosts.md, host-inventory.md, alerts.md, notifications.md, mcp.md]
+    pages: [hosts.md, terminal.md, host-inventory.md, alerts.md, notifications.md, mcp.md]
   - title: Security
     pages: [agent-link.md, permissions.md]
   - title: Plugins

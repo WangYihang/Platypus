@@ -468,7 +468,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Changes
 
 - (docs) The old documentation site (`docs/platypus`), which described
-  version 1, is removed; a website for version 2 is in `website/`, not
+  version 1, is removed. How to choose a terminal's shell is now in
+  [docs/terminal.md](docs/terminal.md). A website for version 2 is in `website/`, not
   published yet. The icon of the Helm chart is now the one of the website;
   charts already released point to the removed file and show no icon. (#493)
 
