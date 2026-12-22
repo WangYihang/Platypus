@@ -11,10 +11,12 @@ use serde::Serialize;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 const MAX_PROCESSES: usize = 100_000;
-/// Of one process, and of all. The lowest are looked at: a server opens the
-/// sockets it listens on before it accepts anything.
-const MAX_FDS: usize = 65_536;
-const MAX_LINKS: usize = 200_000;
+/// Open files of one process, and of all; one takes about 0.1 ms. The lowest
+/// FIRST_FDS of every process come first: a server opens the sockets it
+/// listens on before it accepts anything.
+const FIRST_FDS: usize = 256;
+const MAX_FDS: usize = 10_000;
+const MAX_LINKS: usize = 50_000;
 /// Of the files read in /proc/<pid>.
 const MAX_TEXT: usize = 64 * 1024;
 const MAX_PASSWD: usize = 4 << 20;
@@ -47,7 +49,7 @@ pub struct Process {
 /// The processes that have each of the sockets asked for.
 #[derive(Default)]
 pub struct Owners {
-    by_inode: HashMap<u64, Vec<u32>>,
+    by_inode: HashMap<u64, BTreeSet<u32>>,
     /// Processes whose open files the agent may not see.
     pub unreadable: u32,
     /// Not every open file was looked at.
@@ -63,13 +65,9 @@ impl Owners {
         let (entries, more) = host.list("/proc", MAX_PROCESSES).unwrap_or_default();
         out.limited = more;
         let mut left = MAX_LINKS;
+        let mut later: Vec<(u32, Vec<u32>)> = Vec::new();
         for pid in numbers(entries.iter().map(|e| &e.name)) {
-            if left == 0 {
-                out.limited = true;
-                break;
-            }
-            let dir = format!("/proc/{pid}/fd");
-            let (fds, more) = match host.list(&dir, MAX_FDS) {
+            let (fds, more) = match host.list(&format!("/proc/{pid}/fd"), MAX_FDS) {
                 Ok(listed) => listed,
                 Err(HostError::NotFound) => continue,
                 Err(_) => {
@@ -77,22 +75,43 @@ impl Owners {
                     continue;
                 }
             };
-            out.limited |= more || fds.len() > left;
-            for fd in numbers(fds.iter().map(|e| &e.name)).into_iter().take(left) {
-                left -= 1;
-                let inode = host
-                    .readlink(&format!("{dir}/{fd}"))
-                    .ok()
-                    .and_then(|l| socket_inode(&l));
-                if let Some(inode) = inode.filter(|i| wanted.contains(i)) {
-                    let pids = out.by_inode.entry(inode).or_default();
-                    if pids.last() != Some(&pid) {
-                        pids.push(pid);
-                    }
-                }
+            // They come by name, 10000 before 9. A process with this many has
+            // the low ones open.
+            let mut fds = match more {
+                true => (0..MAX_FDS as u32).collect(),
+                false => numbers(fds.iter().map(|e| &e.name)),
+            };
+            out.limited |= more;
+            let rest = fds.split_off(fds.len().min(FIRST_FDS));
+            out.look(host, wanted, pid, &fds, &mut left);
+            if !rest.is_empty() {
+                later.push((pid, rest));
             }
         }
+        for (pid, fds) in later {
+            out.look(host, wanted, pid, &fds, &mut left);
+        }
         out
+    }
+
+    /// look follows the links of some open files, as many as are left.
+    fn look(
+        &mut self,
+        host: &dyn Host,
+        wanted: &HashSet<u64>,
+        pid: u32,
+        fds: &[u32],
+        left: &mut usize,
+    ) {
+        self.limited |= fds.len() > *left;
+        for fd in fds.iter().take(*left) {
+            let link = host.readlink(&format!("/proc/{pid}/fd/{fd}"));
+            let inode = link.ok().and_then(|l| socket_inode(&l));
+            if let Some(inode) = inode.filter(|i| wanted.contains(i)) {
+                self.by_inode.entry(inode).or_default().insert(pid);
+            }
+        }
+        *left -= fds.len().min(*left);
     }
 
     /// The first process that has the socket.
@@ -346,6 +365,17 @@ mod tests {
         }
         let mut procs = Processes::new(&host);
         assert_eq!(procs.owners(&(10..20).collect()).len(), MAX_OWNERS);
+    }
+
+    #[test]
+    fn low_files_of_a_process_with_many() {
+        let mut host = FakeHost::new(in_scope).process(10, 1, "proxy", &[]);
+        for fd in 0..=MAX_FDS as u32 {
+            host = host.link(&format!("/proc/10/fd/{fd}"), &format!("socket:[{fd}]"));
+        }
+        let found = Owners::find(&host, &HashSet::from([9, MAX_FDS as u64]));
+        assert_eq!((found.first(9), found.limited), (Some(10), true));
+        assert_eq!(found.first(MAX_FDS as u64), None);
     }
 
     #[test]
