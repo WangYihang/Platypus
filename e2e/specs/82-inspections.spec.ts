@@ -66,6 +66,7 @@ test("an admin adds, runs, changes and deletes one", async ({ page }) => {
     await expect(dialog.getByLabel("Allowed ports: ports")).toHaveValue("22, 53/udp");
     await dialog.getByRole("combobox", { name: "Run it" }).click();
     await page.getByRole("option", { name: "Only by hand" }).click();
+    await expect(dialog.getByText("Its day and time are not kept")).toBeVisible();
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("By hand only")).toBeVisible();
     expect(calls[1]).toContain('"schedule":{}');

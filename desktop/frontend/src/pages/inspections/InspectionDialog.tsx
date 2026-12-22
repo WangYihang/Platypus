@@ -78,7 +78,7 @@ export default function InspectionDialog({
                 except={{ example: "env=test", hint: "For hosts that need not pass." }}
                 onChange={(s) => set({ scope: { ...scope, ...s } })}
             />
-            <ScheduleFields schedule={schedule} onChange={(s) => set({ schedule: s })} />
+            <ScheduleFields schedule={schedule} had={!!inspection?.schedule} onChange={(s) => set({ schedule: s })} />
             <CheckFields checks={checks} onChange={(c) => set({ checks: c })} />
             <div className="grid gap-1 text-sm">
                 <CheckboxLabel checked={only_new_failures} onChange={(on) => set({ only_new_failures: on })}>
@@ -98,7 +98,16 @@ const EVERY = [
 
 const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-function ScheduleFields({ schedule, onChange }: { schedule?: InspectionSchedule; onChange: (s?: InspectionSchedule) => void }) {
+function ScheduleFields({
+    schedule,
+    had,
+    onChange,
+}: {
+    schedule?: InspectionSchedule;
+    /** It has one now, which is lost without a new one. */
+    had: boolean;
+    onChange: (s?: InspectionSchedule) => void;
+}) {
     const zones = useId();
     const choose = (every: string) => {
         if (every !== "day" && every !== "week") return onChange(undefined);
@@ -107,7 +116,7 @@ function ScheduleFields({ schedule, onChange }: { schedule?: InspectionSchedule;
     };
     return (
         <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Run it">
+            <Field label="Run it" hint={had && !schedule ? "Its day and time are not kept: to turn it on again, set them again." : undefined}>
                 <OptionSelect aria-label="Run it" value={schedule?.every ?? ""} onChange={choose} options={EVERY} />
             </Field>
             {schedule?.every === "week" && (
