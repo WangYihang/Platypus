@@ -49,6 +49,8 @@ export const PROJECT_NAV: readonly NavPage[] = [
         children: [
             { path: "activity/sessions", label: "Sessions" },
             { path: "activity/events", label: "Events", keywords: "audit" },
+            // Whoever may run a command on hosts may read what became of it.
+            { path: "activity/tasks", label: "Tasks", minRole: "operator", keywords: "bulk commands upgrades installs running" },
             { path: "activity/recordings", label: "Recordings", keywords: "terminal playback" },
             { path: "activity/transfers", label: "Transfers", keywords: "uploads downloads" },
         ],
@@ -102,11 +104,15 @@ export function hostHref(slug: string, hostID: string, view: string = DEFAULT_HO
     return projectHref(slug, `hosts/${hostID}/${view}`);
 }
 
+export function taskHref(slug: string, taskID: string): string {
+    return projectHref(slug, `activity/tasks/${taskID}`);
+}
+
 // hostsHref is the host list with these filters in its URL, or with the
 // enroll dialog open.
 export function hostsHref(
     slug: string,
-    query: { status?: "offline"; agent?: "outdated"; enroll?: "1" } = {},
+    query: { status?: "online" | "offline"; agent?: "outdated"; sort?: "last_seen"; desc?: "true"; enroll?: "1" } = {},
 ): string {
     const search = new URLSearchParams(query).toString();
     return projectHref(slug, search ? `hosts?${search}` : "hosts");

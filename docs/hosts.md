@@ -205,8 +205,11 @@ to whatever the tag matches later. From the **Bulk actions** menu the
 tag filter is sent along as a `selector` (e.g. `tag:env=prod,tag:role=db`) and only recorded in the
 activity row.
 
-The actions are shown whatever the caller's role; the server checks the
-permission of each action when it runs and answers 403 without it.
+Every action but **Tag…** then leads to the page of the
+[bulk task](#bulk-tasks) it started, which follows each host; closing
+the page stops nothing. An action is only shown to a role that may use
+it: operators run commands, admins do the rest, and viewers cannot tick
+hosts.
 
 | Action | Route | Permission | Activity row |
 |---|---|---|---|
@@ -246,10 +249,8 @@ The dialog takes a command line, run through `sh -c` by default
 (untick it for Windows hosts, or to run the program directly with the
 line split on spaces), and a timeout in seconds (default 30, at most
 300). For more than one host it asks you to type the number of hosts
-before **Run** is enabled. The result counts succeeded (exit 0),
-command failed (non-zero exit), failed (the command did not run) and
-offline, shows each host's output, and **Copy failed hosts** copies
-the names of the hosts that did not succeed.
+before **Run** is enabled. The task's page then shows each host's exit
+code and output.
 
 Over REST:
 
@@ -290,6 +291,23 @@ upgrade is stored as a **bulk task**, one row per host. It goes on, and
 stays readable, after the call, the browser or the server that started
 it is gone.
 
+**In the web UI** they are under *Activity → Tasks*, for operators and
+admins, and what is running shows in the status bar. The list has what
+was done, by whom, when, and how many hosts ended how; it filters by
+kind and by **Running**. A task's page follows it live and lists the
+hosts with their outcome: filter them, copy the names of the failed ones
+(or of those the filter matches), and open one for its whole output.
+
+- **Cancel task…** stops the hosts that have not started. What is running
+  cannot be stopped.
+- **Retry…** starts a new task for the failed and offline hosts. Hosts
+  whose outcome is **Unknown** are offered too but never ticked for you:
+  the command may already have run there. More than one host needs the
+  number typed in again, for a command.
+- A plugin task with hosts that wait for an approval shows their scope
+  changes, one per digest; approving one repeats the task on just those
+  hosts.
+
 | `kind` | Started by | Permission | `request` |
 |---|---|---|---|
 | `exec` | [`agents/bulk/exec`](#run-a-command) | `hosts:exec` | The command, `args`, `cwd`, `timeout_ms`, `env_names` |
@@ -299,9 +317,9 @@ it is gone.
 
 | Route, under `/api/v1/projects/{pid}/bulk_tasks` | Answers |
 |---|---|
-| `GET /` | The project's tasks, newest first (`kind=exec`, `active=true` for unfinished ones; paged with `limit` and `cursor`) |
+| `GET /` | The project's tasks, newest first (`kind=exec,agent_upgrade`, `active=true` for unfinished ones; paged with `limit` and `cursor`) |
 | `GET /{id}` | One task: `state` (`running` or `finished`), `counts` per host state, `codes` per host code, and the `request` |
-| `GET /{id}/hosts` | Its hosts in request order (`state=failed,unknown`, `code=needs_approval`; paged). `upgrade` is how far an agent upgrade got, `plugin` the row of the bulk plugin routes; a command's output is left out |
+| `GET /{id}/hosts` | Its hosts in request order (`state=failed,unknown`, `code=needs_approval`; paged). `upgrade` is how far an agent upgrade got, `plugin` the row of the bulk plugin routes, and a command has its `exit_code` and in `output` the first 200 bytes it printed (of `stderr` if it failed) |
 | `GET /{id}/hosts/{seq}` | One host; for a command, `result` is the row the bulk call returns, output included |
 | `POST /{id}/cancel` | Cancels the hosts not started yet; running ones finish |
 | `POST /{id}/retry` | 202 with a new task for the hosts in `{"states": [...], "codes": [...]}` |
@@ -360,8 +378,8 @@ task changes, about once a second at most; read the task again then.
 
 ### Upgrade agents
 
-The dialog starts an upgrade batch for the ticked agents and follows its
-progress; offline agents are skipped and reported. Over REST:
+The dialog upgrades the ticked agents to the latest published build;
+offline agents are skipped and reported. Over REST:
 
 ```sh
 curl -X POST -H "$H" "$API/agent_upgrades" \
@@ -386,10 +404,10 @@ The dialog installs one build on the ticked hosts: a marketplace
 version, or the four files of a plugin you built and signed
 (`plugin.yaml`, the `.wasm`, its `.minisig` and the publisher's `.pub`,
 as in **Install from files**). You grant the plugin's capabilities once,
-for every host, and confirm. The server takes the build once (uploaded
+for every host, then choose the hosts and confirm. The server takes the build once (uploaded
 or fetched from the marketplace) and installs it on four hosts at a
 time; it keeps going if you close the tab, and after a restart of the
-server. Each host then shows one of:
+server. Over REST each host then has one of:
 
 | Status | Meaning |
 |---|---|
@@ -397,7 +415,7 @@ server. Each host then shows one of:
 | `failed` | The agent refused or failed the install; `code` and `error` say why (for example `signature_mismatch` or `publisher_key_conflict`). |
 | `incompatible` | Nothing was sent: the agent cannot run this build (`code` `needs_agent_upgrade` or `unsupported_plugin`, `missing` lists what it lacks). |
 | `offline` | The agent was not connected; it is not retried. |
-| `in_progress` | The progress stream ended before the install finished; the outcome is unknown (shown as "outcome unknown"). |
+| `in_progress` | The progress stream ended before the install finished; the outcome is unknown. |
 
 Over REST the body is `agent_ids`, `selector`, `source` and the build:
 for `"source": "marketplace"`, `plugin_id` and `version`; for

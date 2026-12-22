@@ -105,7 +105,7 @@ type BulkTaskHost struct {
 	Code  string
 	Error string
 	// Result is the operation's answer as JSON, or how far it got while
-	// the host is running. HostsPage reads it only when asked to.
+	// the host is running.
 	Result string
 	// Runner is the server process that claimed the host.
 	Runner     string
@@ -383,20 +383,13 @@ func scanBulkHostResult(s rowScanner) (*BulkTaskHost, error) {
 type BulkHostFilter struct {
 	States []string
 	Codes  []string
-	// Results reads the hosts' results too, which for a command are its
-	// output.
-	Results bool
 	PageOpts
 }
 
 // HostsPage returns one page of f's hosts of a task in request order and
 // the next cursor.
 func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, f BulkHostFilter) ([]*BulkTaskHost, string, error) {
-	cols, scan := bulkHostCols, scanBulkHostRow
-	if f.Results {
-		cols, scan = bulkHostCols+`, result`, scanBulkHostResult
-	}
-	q, args := `SELECT `+cols+` FROM bulk_task_hosts WHERE task_id = ?`, []any{taskID}
+	q, args := `SELECT `+bulkHostCols+`, result FROM bulk_task_hosts WHERE task_id = ?`, []any{taskID}
 	for col, vals := range map[string][]string{"state": f.States, "code": f.Codes} {
 		if len(vals) > 0 {
 			in, a := inList(vals)
@@ -416,7 +409,7 @@ func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, f BulkHost
 		q += ` AND seq > ?`
 		args = append(args, seq)
 	}
-	hosts, next, err := queryPage(ctx, r.db, q+` ORDER BY seq`, args, f.Size(), scan,
+	hosts, next, err := queryPage(ctx, r.db, q+` ORDER BY seq`, args, f.Size(), scanBulkHostResult,
 		func(h *BulkTaskHost) []string { return []string{intKey(int64(h.Seq))} })
 	if err != nil {
 		return nil, "", fmt.Errorf("bulk_task_hosts: list: %w", err)

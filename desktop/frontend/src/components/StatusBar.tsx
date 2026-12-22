@@ -7,6 +7,7 @@ import { getSession, onActiveChange, onSessionChange } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
 import { hostnameFromURL } from "@/lib/servers";
 
+import RunningTasks from "./RunningTasks";
 import { TransfersButton } from "./TransfersDrawer";
 
 const PING_MS = 5_000;
@@ -22,8 +23,8 @@ function useServerURL(): string {
 }
 
 // StatusBar is the last row of every page: whether the server answers and
-// how fast, and on the right what is running in the background (transfers;
-// bulk tasks go beside them, #533). The server's own metrics are on the
+// how fast, and on the right what is running in the background: bulk
+// tasks and transfers. The server's own metrics are on the
 // Admin page.
 export default function StatusBar() {
     const url = useServerURL();
@@ -64,6 +65,7 @@ export default function StatusBar() {
                 </span>
             )}
             <span className="ml-auto flex items-center gap-4">
+                <RunningTasks />
                 <TransfersButton />
             </span>
         </footer>

@@ -523,13 +523,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/fleet/AgentUpgradeBanner.tsx",
-      "func": "AgentUpgradeBanner",
-      "score": 18
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/host/config/CoveragePanel.tsx",
       "func": "coverageSummary",
       "score": 19

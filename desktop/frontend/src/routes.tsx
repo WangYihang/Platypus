@@ -33,6 +33,8 @@ const ActivityShell = lazy(() => import("./pages/ActivityShell"));
 const SessionsPanel = lazy(() => import("./pages/fleet/SessionsPanel"));
 const ActivitiesPage = lazy(() => import("./pages/ActivitiesPage"));
 const RecordingsPage = lazy(() => import("./pages/RecordingsPage"));
+const TasksPage = lazy(() => import("./pages/tasks/TasksPage"));
+const TaskPage = lazy(() => import("./pages/tasks/TaskPage"));
 const TransfersPage = lazy(() => import("./pages/TransfersPage"));
 const EnrollmentPage = lazy(() => import("./pages/enrollment/EnrollmentPage"));
 const ApprovalsPage = lazy(() => import("./pages/ApprovalsPage"));
@@ -204,6 +206,8 @@ export const routeTree: RouteObject[] = [
                                     { index: true, element: <Redirect to={`${PROJECT}/activity/sessions`} /> },
                                     { path: "sessions", element: withSuspense(<SessionsPanel />) },
                                     { path: "events", element: withSuspense(<ActivitiesPage />) },
+                                    { path: "tasks", element: withSuspense(<TasksPage />) },
+                                    { path: "tasks/:taskId", element: withSuspense(<TaskPage />) },
                                     { path: "recordings", element: withSuspense(<RecordingsPage />) },
                                     { path: "transfers", element: withSuspense(<TransfersPage />) },
                                 ],

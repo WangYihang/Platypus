@@ -104,7 +104,7 @@ test.describe("the host table", () => {
         for (const [action, id, text] of [
             ["Run command…", "bulk-exec-dialog", "2 of 2 hosts selected"],
             ["Upgrade…", "bulk-upgrade-dialog", "2 of 2 hosts selected"],
-            ["Install plugin…", "bulk-install-dialog", "Install a plugin on 2 hosts"],
+            ["Install plugin…", "bulk-install-dialog", "Install a plugin"],
         ]) {
             await bar(page).getByRole("button", { name: action }).click();
             const dialog = page.getByTestId(id);

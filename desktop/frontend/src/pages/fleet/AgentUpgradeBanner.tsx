@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpCircle, ChevronDown, ChevronRight } from "lucide-react";
 
 import StatusDot from "../../components/StatusDot";
@@ -9,96 +8,79 @@ import {
     type BulkAgentUpgradeRequest,
     startBulkAgentUpgrade,
 } from "../../lib/api";
-import { qk } from "../../lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { plural, upgradeReasons, useAgentUpgradeSummary } from "./agentUpgrades";
-import { BatchProgress, useUpgradeBatch } from "./bulk/UpgradeBatchProgress";
+import { UPGRADE_STEPS, plural, upgradeReasons, useAgentUpgradeSummary } from "./agentUpgrades";
 import { Badge } from "@/components/ui/badge";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { hasRole } from "@/lib/roles";
+import { useProjectRole } from "@/lib/useProjectRole";
+import { useOpenTask } from "@/pages/tasks/useOpenTask";
 import { Alert } from "@/components/ui/alert";
 
 // AgentUpgradeBanner is the fleet-level answer to "which agents are
 // too old for the current plugins?" (#408). It sits above the host
 // list, says how many hosts need an agent upgrade and how many plugin
 // updates are waiting on it, expands to the per-host reasons, and
-// runs a bulk upgrade — of the selected hosts or all affected ones —
-// with per-host progress. Hidden when nothing is affected and no
-// batch is on screen.
+// for an admin starts a bulk upgrade of the selected hosts or all
+// affected ones, whose task page takes over. Hidden when nothing is
+// affected.
 //
 // After an upgrade the agent reconnects and the server installs the
 // held-back plugins by itself, so the banner empties on its own as the
 // summary refetches.
 export default function AgentUpgradeBanner({ projectID }: { projectID: string }) {
-    const qc = useQueryClient();
+    const admin = hasRole(useProjectRole(projectID), "admin");
+    const openTask = useOpenTask();
     const { data: summary } = useAgentUpgradeSummary(projectID);
     const [expanded, setExpanded] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [confirm, setConfirm] = useState<null | "all" | "selected">(null);
-    const [batchID, setBatchID] = useState<string | null>(null);
 
-    // Polls the batch; when it finishes, says so once and refreshes
-    // what it changed.
-    const batch = useUpgradeBatch(projectID, batchID);
+    if (!summary || summary.affected_hosts === 0) return null;
 
-    if (!summary) return null;
-    if (summary.affected_hosts === 0 && !batchID) return null;
-
-    const running = !!batchID && !batch?.done;
     const latest = summary.latest_agent_version || undefined;
     async function start(body: BulkAgentUpgradeRequest) {
-        const b = await startBulkAgentUpgrade(projectID, {
-            ...body,
-            target_version: latest,
-            channel: "stable",
-        });
-        qc.setQueryData(qk.agentUpgradeBatch(projectID, b.id), b);
-        setBatchID(b.id);
-        setSelected(new Set());
-        setExpanded(false);
+        openTask(await startBulkAgentUpgrade(projectID, { ...body, target_version: latest, channel: "stable" }));
     }
 
     return (
         <div data-testid="agent-upgrade-banner" className="grid gap-3 [&:not(:has(>*))]:hidden">
-            {summary.affected_hosts > 0 && (
-                <Alert
-                    tone="warning"
-                    icon={<ArrowUpCircle className="text-warning" />}
-                    title={<span data-testid="agent-upgrade-headline">{headline(summary)}</span>}
-                    action={
-                        <div className="flex gap-2">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                aria-expanded={expanded}
-                                onClick={() => setExpanded((v) => !v)}
-                                data-testid="agent-upgrade-toggle"
-                            >
-                                {expanded ? <ChevronDown /> : <ChevronRight />}
-                                {expanded ? "Hide hosts" : "Show hosts"}
-                            </Button>
+            <Alert
+                tone="warning"
+                icon={<ArrowUpCircle className="text-warning" />}
+                title={<span data-testid="agent-upgrade-headline">{headline(summary)}</span>}
+                action={
+                    <div className="flex gap-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            aria-expanded={expanded}
+                            onClick={() => setExpanded((v) => !v)}
+                            data-testid="agent-upgrade-toggle"
+                        >
+                            {expanded ? <ChevronDown /> : <ChevronRight />}
+                            {expanded ? "Hide hosts" : "Show hosts"}
+                        </Button>
+                        {admin && (
                             <Button
                                 size="sm"
                                 onClick={() => setConfirm("all")}
-                                disabled={running || summary.online_affected_hosts === 0}
-                                title={
-                                    summary.online_affected_hosts === 0
-                                        ? "No affected host is online"
-                                        : undefined
-                                }
+                                disabled={summary.online_affected_hosts === 0}
+                                title={summary.online_affected_hosts === 0 ? "No affected host is online" : undefined}
                                 data-testid="agent-upgrade-all"
                             >
                                 Upgrade all affected
                             </Button>
-                        </div>
-                    }
-                >
-                    {detailLine(summary)}
-                </Alert>
-            )}
+                        )}
+                    </div>
+                }
+            >
+                {detailLine(summary)}
+            </Alert>
 
-            {expanded && summary.affected_hosts > 0 && (
+            {expanded && (
                 <HostList
                     summary={summary}
                     selected={selected}
@@ -111,12 +93,8 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                         })
                     }
                     onUpgradeSelected={() => setConfirm("selected")}
-                    disabled={running}
+                    admin={admin}
                 />
-            )}
-
-            {batchID && batch && (
-                <BatchProgress batch={batch} onDismiss={() => setBatchID(null)} />
             )}
 
             <ConfirmDialog
@@ -127,7 +105,7 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                         ? plural(summary.online_affected_hosts, "agent")
                         : plural(selected.size, "selected agent")
                 }${latest ? ` to ${latest}` : ""}?`}
-                description="Each agent fetches the signed manifest, verifies it, replaces its binary and restarts under the new build; a few run at a time. Offline hosts are skipped. Once an agent is back, the server installs the plugin versions held back from it."
+                description={`${UPGRADE_STEPS} Once an agent is back, the server installs the plugin versions held back from it.`}
                 confirmLabel="Upgrade"
                 onConfirm={() =>
                     start(confirm === "all" ? { all_affected: true } : { agent_ids: [...selected] })
@@ -160,13 +138,14 @@ function HostList({
     selected,
     onToggle,
     onUpgradeSelected,
-    disabled,
+    admin,
 }: {
     summary: AgentUpgradeSummary;
     selected: Set<string>;
     onToggle: (agentID: string) => void;
     onUpgradeSelected: () => void;
-    disabled: boolean;
+    /** Whether the caller may upgrade them. */
+    admin: boolean;
 }) {
     const latest = summary.latest_agent_version || undefined;
     return (
@@ -181,15 +160,17 @@ function HostList({
                         gap: space[2],
                         padding: `${space[2]} 0`,
                         borderTop: `1px solid ${palette.border}`,
-                        cursor: h.online ? "pointer" : "default",
+                        cursor: admin && h.online ? "pointer" : "default",
                     }}
                 >
-                    <Checkbox
-                        checked={selected.has(h.agent_id)}
-                        disabled={!h.online || disabled}
-                        onCheckedChange={() => onToggle(h.agent_id)}
-                        aria-label={`Select ${h.hostname || h.agent_id}`}
-                    />
+                    {admin && (
+                        <Checkbox
+                            checked={selected.has(h.agent_id)}
+                            disabled={!h.online}
+                            onCheckedChange={() => onToggle(h.agent_id)}
+                            aria-label={`Select ${h.hostname || h.agent_id}`}
+                        />
+                    )}
                     <StatusDot tone={h.online ? "success" : "neutral"} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: "flex", gap: space[2], alignItems: "center" }}>
@@ -207,17 +188,18 @@ function HostList({
                     </div>
                 </label>
             ))}
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            {admin && (
                 <Button
                     size="sm"
                     variant="outline"
-                    disabled={disabled || selected.size === 0}
+                    className="self-end"
+                    disabled={selected.size === 0}
                     onClick={onUpgradeSelected}
                     data-testid="agent-upgrade-selected"
                 >
                     Upgrade selected ({selected.size})
                 </Button>
-            </div>
+            )}
         </div>
     );
 }

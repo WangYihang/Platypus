@@ -1,0 +1,245 @@
+import type { Page, Route } from "@playwright/test";
+
+// Bulk tasks answered in the browser: one of each kind, with hosts in every
+// state. All agents of a test machine are the same host, so the server
+// itself can only show tasks with one host (73-bulk-tasks.spec.ts).
+// Cancelling and retrying are kept.
+
+type State = "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
+
+interface FakeTaskHost {
+    seq: number;
+    host_id: string;
+    agent_id: string;
+    hostname: string;
+    state: State;
+    code?: string;
+    started_at_ms?: number;
+    finished_at_ms?: number;
+    [key: string]: unknown;
+}
+
+interface FakeTask {
+    id: string;
+    kind: string;
+    title: string;
+    request: Record<string, unknown>;
+    created_by_name?: string;
+    created_at_ms: number;
+    finished_at_ms?: number;
+    cancelled_at_ms?: number;
+    retry_of?: string;
+    selector?: string;
+    rows: FakeTaskHost[];
+}
+
+const now = Date.now();
+const MIN = 60_000;
+const b64 = (s: string) => Buffer.from(s).toString("base64");
+
+const NAMES = ["web-fra-01", "web-fra-02", "web-ams-01", "db-fra-01", "db-fra-02", "cache-fra-01", "edge-sin-03", "mail-ams-01"];
+
+function hosts(at: number, ...rows: ({ state: State } & Record<string, unknown>)[]): FakeTaskHost[] {
+    return rows.map((r, seq) => ({
+        seq,
+        host_id: `host-${seq}`,
+        agent_id: `agent-${seq}`,
+        hostname: NAMES[seq] ?? `host-${seq}`,
+        ...(["succeeded", "failed", "unknown"].includes(r.state) && {
+            started_at_ms: at + seq * 100,
+            finished_at_ms: at + seq * 900 + 1400,
+        }),
+        ...(r.state === "running" && { started_at_ms: at + 100 }),
+        ...r,
+    }));
+}
+
+const scopeChange = (digest: string, path: string) => ({
+    plugin_id: "com.acme.disk-monitor",
+    from_version: "1.4.2",
+    to_version: "1.5.0",
+    known: true,
+    from_key_id: "abcdef1234567890",
+    to_key_id: "abcdef1234567890",
+    added_families: ["net.http"],
+    widened: { "fs.read": [path] },
+    newly_declared: ["net.http"],
+    granted_capabilities: ["fs.read", "net.http"],
+    widens: true,
+    digest,
+});
+const waiting = (digest: string, path: string) => ({
+    state: "failed" as const,
+    code: "needs_approval",
+    plugin: { agent_id: "x", status: "needs_approval", from_version: "1.4.2", scope_change: scopeChange(digest, path) },
+});
+
+const ok = (output: string) => ({ state: "succeeded" as const, exit_code: 0, output });
+const LOG = Array.from({ length: 80 }, (_, i) => `${i + 1}: apt: unpacking package ${i + 1} of 80`).join("\n");
+
+function tasks(): FakeTask[] {
+    const run = (line: string) => ({ command: "sh", args: ["-c", line], timeout_ms: 30_000 });
+    return [
+        {
+            id: "task-upgrade",
+            kind: "agent_upgrade",
+            title: "2.6.0 (stable)",
+            request: { target_version: "2.6.0", channel: "stable" },
+            created_at_ms: now - 2 * MIN,
+            rows: hosts(
+                now - 2 * MIN,
+                { state: "succeeded", upgrade: { phase: "", resolved_version: "2.6.0" } },
+                { state: "succeeded", upgrade: { phase: "", resolved_version: "2.6.0" } },
+                { state: "running", upgrade: { phase: "PHASE_DOWNLOAD", bytes_done: 48, bytes_total: 100 } },
+                { state: "running", upgrade: { phase: "PHASE_VERIFY" } },
+                { state: "queued" },
+                { state: "queued" },
+                { state: "failed", code: "busy" },
+                { state: "offline" },
+            ),
+        },
+        {
+            id: "task-command",
+            kind: "exec",
+            title: "sh -c apt-get update && apt-get -y upgrade openssl",
+            request: run("apt-get update && apt-get -y upgrade openssl"),
+            selector: "tag:env=prod",
+            created_at_ms: now - 26 * MIN,
+            finished_at_ms: now - 25 * MIN,
+            rows: hosts(
+                now - 26 * MIN,
+                ok("Reading package lists..."),
+                ok("Reading package lists..."),
+                {
+                    state: "failed",
+                    code: "exit_nonzero",
+                    exit_code: 100,
+                    output: "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 4711 (unattended-upgr)",
+                    result: {
+                        stdout: b64(LOG),
+                        stderr: b64("E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 4711 (unattended-upgr)\n"),
+                        stdout_truncated: true,
+                        stdout_bytes: 91_234,
+                        stderr_bytes: 97,
+                    },
+                },
+                { state: "failed", code: "agent_error", error: "exec: \"sh\": executable file not found in %PATH%" },
+                { state: "offline" },
+                { state: "offline" },
+                { state: "unknown", code: "no_reply", error: "stream closed before the reply" },
+            ),
+        },
+        {
+            id: "task-plugin",
+            kind: "plugin_upgrade",
+            title: "com.acme.disk-monitor@1.5.0",
+            request: { plugin_id: "com.acme.disk-monitor", version: "1.5.0", publisher_key_id: "abcdef1234567890" },
+            selector: "plugin_updates:com.acme.disk-monitor",
+            created_at_ms: now - 3 * 60 * MIN,
+            finished_at_ms: now - 3 * 60 * MIN + 40_000,
+            rows: hosts(
+                now - 3 * 60 * MIN,
+                { state: "succeeded", plugin: { agent_id: "x", status: "installed", from_version: "1.4.2" } },
+                waiting("3f2a9c1d5e7b8a6f", "/var/log/**"),
+                waiting("3f2a9c1d5e7b8a6f", "/var/log/**"),
+                waiting("77aa9c1d5e7b8a6f", "/etc/fstab"),
+            ),
+        },
+        {
+            id: "task-cancelled",
+            kind: "exec",
+            title: "systemctl restart nginx",
+            request: { command: "systemctl", args: ["restart", "nginx"], timeout_ms: 30_000 },
+            created_at_ms: now - 26 * 60 * MIN,
+            cancelled_at_ms: now - 26 * 60 * MIN + 3000,
+            finished_at_ms: now - 26 * 60 * MIN + 4000,
+            rows: hosts(now - 26 * 60 * MIN, { state: "succeeded", exit_code: 0 }, { state: "cancelled", code: "cancelled" }, {
+                state: "cancelled",
+                code: "cancelled",
+            }),
+        },
+    ];
+}
+
+const count = (values: (string | undefined)[]) => {
+    const out: Record<string, number> = {};
+    for (const v of values) if (v) out[v] = (out[v] ?? 0) + 1;
+    return out;
+};
+
+// view is the task as the server sends it.
+function view({ rows, ...t }: FakeTask) {
+    return {
+        project_id: "default",
+        created_by: "u1",
+        created_by_name: "admin",
+        max_concurrency: 4,
+        ...t,
+        state: rows.some((h) => h.state === "queued" || h.state === "running") ? "running" : "finished",
+        hosts: rows.length,
+        counts: count(rows.map((h) => h.state)),
+        codes: count(rows.map((h) => h.code)),
+    };
+}
+
+const json = (route: Route, body: unknown, status = 200) =>
+    route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+/** Answers the task routes of every project; retries is what was sent. */
+export async function fakeTasks(page: Page) {
+    const all = tasks();
+    const retries: { states?: string[]; confirm_scope_change?: boolean; scope_digest?: string }[] = [];
+    await page.route(/\/api\/v1\/projects\/[^/]+\/bulk_tasks(\/|\?|$)/, async (route) => {
+        const url = new URL(route.request().url());
+        const listed = (name: string) => url.searchParams.get(name)?.split(",");
+        const [id, what, seq] = url.pathname.split("/bulk_tasks")[1]!.split("/").filter(Boolean);
+        if (!id) {
+            const kinds = listed("kind");
+            const list = all
+                .filter((t) => !kinds || kinds.includes(t.kind))
+                .map(view)
+                .filter((t) => url.searchParams.get("active") !== "true" || t.state === "running");
+            return json(route, { tasks: list });
+        }
+        const task = all.find((t) => t.id === id);
+        if (!task) return json(route, { error: "bulk task not found" }, 404);
+        switch (what) {
+            case undefined:
+                return json(route, view(task));
+            case "hosts": {
+                if (seq) return json(route, task.rows[Number(seq)]);
+                const [states, codes] = [listed("state"), listed("code")];
+                return json(route, {
+                    hosts: task.rows
+                        .filter((h) => (!states || states.includes(h.state)) && (!codes || codes.includes(h.code ?? "")))
+                        .map(({ result: _, ...h }) => h),
+                });
+            }
+            case "cancel":
+                task.cancelled_at_ms = Date.now();
+                for (const h of task.rows) if (h.state === "queued") Object.assign(h, { state: "cancelled", code: "cancelled" });
+                return json(route, view(task));
+            default: {
+                const body = route.request().postDataJSON() as (typeof retries)[number];
+                retries.push(body);
+                const again = task.rows.filter(
+                    (h) =>
+                        body.states?.includes(h.state) &&
+                        (!body.scope_digest ||
+                            (h.plugin as { scope_change?: { digest: string } })?.scope_change?.digest === body.scope_digest),
+                );
+                const next: FakeTask = {
+                    ...task,
+                    id: `${task.id}-retry`,
+                    retry_of: task.id,
+                    created_at_ms: Date.now(),
+                    finished_at_ms: undefined,
+                    rows: again.map(({ host_id, agent_id, hostname }, i) => ({ seq: i, host_id, agent_id, hostname, state: "queued" })),
+                };
+                all.unshift(next);
+                return json(route, view(next), 202);
+            }
+        }
+    });
+    return { retries };
+}

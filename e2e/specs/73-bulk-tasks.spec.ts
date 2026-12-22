@@ -1,0 +1,226 @@
+import type { Page } from "@playwright/test";
+
+import { type AgentHandle, spawnAgent } from "../fixtures/agent";
+import { createProject, listProjectHosts } from "../fixtures/api";
+import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
+import { backendURL } from "../fixtures/env";
+import { fakeFleet } from "../fixtures/fleet";
+import { fakeTasks } from "../fixtures/tasks";
+import { expect, test } from "../fixtures/test";
+
+// Bulk tasks (#533): the dialogs start one, its page follows it and the list
+// keeps it. The first part runs commands on a real agent; every agent of a
+// test machine is the same host, so tasks with many hosts are made up.
+
+const TASKS = "/projects/default/activity/tasks";
+const hostRows = (page: Page) => page.getByTestId("task-hosts-table").locator("tbody tr");
+const counts = (page: Page) => page.getByTestId("task-progress").getByTestId("task-counts");
+
+test.describe("on a real host", () => {
+    let agent: AgentHandle;
+    let slug: string;
+    let host: string;
+
+    test.beforeEach(async ({ page }) => {
+        const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
+        slug = `tasks-${Date.now().toString(36)}`;
+        const project = await createProject(backendURL, token, slug, slug);
+        agent = await spawnAgent({ projectID: project.id, labelForLogs: "tasks" });
+        await expect
+            .poll(async () => (await listProjectHosts(backendURL, token, project.id))[0]?.online, { timeout: 15_000 })
+            .toBe(true);
+        host = (await listProjectHosts(backendURL, token, project.id))[0]!.hostname!;
+        await loginAsAdmin(page);
+        await page.goto(`/projects/${slug}/hosts`);
+    });
+    test.afterEach(() => agent.kill());
+
+    // run starts a command from the selection bar and ends on its task.
+    async function run(page: Page, line: string) {
+        await page.getByRole("checkbox", { name: `Select ${host}` }).click();
+        await page.getByTestId("selection-bar").getByRole("button", { name: "Run command…" }).click();
+        const dialog = page.getByTestId("bulk-exec-dialog");
+        await dialog.getByLabel("Command").fill(line);
+        await dialog.getByRole("button", { name: "Run on 1 host" }).click();
+        await expect(page).toHaveURL(/\/activity\/tasks\/[^/]+$/);
+        await expect(page.getByRole("heading", { level: 1, name: line })).toBeVisible();
+    }
+
+    test("a command succeeds, fails, is found again and finds its host offline", async ({ page }) => {
+        await run(page, "echo all good");
+        await expect(counts(page)).toHaveText("1 succeeded");
+        await expect(hostRows(page)).toContainText("all good");
+
+        await page.goto(`/projects/${slug}/hosts`);
+        const line = "echo half done; echo no space left >&2; exit 3";
+        await run(page, line);
+        await expect(counts(page)).toHaveText("1 failed");
+        await expect(hostRows(page)).toContainText("no space left");
+        await hostRows(page).getByRole("link", { name: host }).click();
+        const result = page.getByTestId("host-result");
+        await expect(result).toContainText("It ended with exit code 3.");
+        await expect(result.getByRole("region", { name: "stdout" })).toContainText("half done");
+        await expect(result.getByRole("region", { name: "stderr" })).toContainText("no space left");
+
+        // Leave, and come back through the navigation.
+        await page.goto(`/projects/${slug}/overview`);
+        await page.getByRole("link", { name: "Activity", exact: true }).click();
+        await page.getByRole("link", { name: "Tasks", exact: true }).click();
+        const list = page.getByTestId("tasks-table");
+        await expect(list.locator("tbody tr")).toHaveCount(2);
+        await expect(list.locator("tbody tr").first()).toContainText("1 failed");
+        await list.getByRole("link", { name: line }).click();
+        await expect(counts(page)).toHaveText("1 failed");
+
+        // The host goes away: a retry is a new task that says so.
+        await agent.kill();
+        await expect(async () => {
+            await page.getByRole("button", { name: "Retry…" }).click();
+            await page.getByTestId("retry-dialog").getByRole("button", { name: "Retry on 1 host" }).click();
+            await expect(counts(page)).toHaveText("1 offline", { timeout: 5000 });
+        }).toPass({ timeout: 30_000 });
+        await expect(hostRows(page)).toContainText("The agent was not connected. Nothing was sent.");
+        await page.getByRole("link", { name: "Retry of an earlier task" }).click();
+        await expect(page.getByRole("heading", { level: 1, name: line })).toBeVisible();
+    });
+
+    test("a running command outlives the page, and an agent that dies leaves it unknown", async ({ page }) => {
+        await run(page, "sleep 50");
+        await expect(counts(page)).toHaveText("1 running");
+        const url = page.url();
+        // Another page: the status bar says that something runs, and leads back.
+        await page.goto(`/projects/${slug}/overview`);
+        const running = page.getByTestId("running-tasks");
+        await expect(running).toHaveAccessibleName("1 task running, 0 of 1");
+        await running.click();
+        await expect(page).toHaveURL(url);
+
+        process.kill(agent.pid, "SIGKILL");
+        await expect(counts(page)).toHaveText("1 unknown", { timeout: 20_000 });
+        await expect(hostRows(page)).toContainText("The connection broke before the answer. The command may have run.");
+        await expect(page.getByText("Nobody knows how it ended on 1 host")).toBeVisible();
+        await expect(running).toHaveCount(0);
+
+        await page.getByRole("button", { name: "Retry…" }).click();
+        const dialog = page.getByTestId("retry-dialog");
+        await expect(dialog.getByRole("checkbox", { name: /unknown outcome/ })).not.toBeChecked();
+        await expect(dialog).toContainText("can run it a second time");
+        await expect(dialog.getByRole("button", { name: "Retry on 0 hosts" })).toBeDisabled();
+    });
+});
+
+test.describe("on many hosts", () => {
+    test("filters the hosts by outcome and copies them", async ({ page, context }) => {
+        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+        await fakeTasks(page);
+        await loginAsAdmin(page);
+        await page.goto(`${TASKS}/task-command`);
+        await expect(counts(page)).toHaveText("2 succeeded2 failed1 unknown2 offline");
+        await page.getByRole("button", { name: "Copy failed hosts" }).click();
+        await expect(page.getByText("Copied 2 host names")).toBeVisible();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("web-ams-01\ndb-fra-01");
+
+        await page.getByRole("button", { name: "Status" }).click();
+        await page.getByRole("menuitemcheckbox", { name: /Offline/ }).click();
+        await page.keyboard.press("Escape");
+        await expect(hostRows(page)).toHaveCount(2);
+        await expect(page).toHaveURL(`${TASKS}/task-command?state=offline`);
+        await page.reload();
+        await expect(hostRows(page)).toHaveCount(2);
+    });
+
+    test("cancels what has not started, then retries it", async ({ page }) => {
+        const { retries } = await fakeTasks(page);
+        await loginAsAdmin(page);
+        await page.goto(`${TASKS}/task-upgrade`);
+        await expect(hostRows(page).filter({ hasText: "web-ams-01" })).toContainText("Download, 48%");
+        await page.getByRole("button", { name: "Cancel task…" }).click();
+        const ask = page.getByRole("alertdialog");
+        await expect(ask).toContainText("This stops the hosts that have not started");
+        await expect(ask).toContainText("What is running cannot be stopped");
+        await ask.getByRole("button", { name: "Stop the waiting hosts" }).click();
+        await expect(ask).toBeHidden();
+        await expect(counts(page)).toContainText("2 cancelled");
+        await expect(counts(page)).toContainText("2 running");
+        await expect(page.getByRole("button", { name: "Cancel task…" })).toHaveCount(0);
+
+        await page.goto(`${TASKS}/task-command`);
+        await page.getByRole("button", { name: "Retry…" }).click();
+        const dialog = page.getByTestId("retry-dialog");
+        const go = dialog.getByRole("button", { name: "Retry on 4 hosts" });
+        await expect(go).toBeDisabled();
+        await dialog.getByLabel(/to confirm/).fill("4");
+        await go.click();
+        await expect(page).toHaveURL(`${TASKS}/task-command-retry`);
+        expect(retries).toEqual([{ states: ["failed", "offline"] }]);
+    });
+
+    test("approves one scope change at a time", async ({ page }) => {
+        const { retries } = await fakeTasks(page);
+        await loginAsAdmin(page);
+        await page.goto(`${TASKS}/task-plugin`);
+        const groups = page.getByTestId("scope-approval-groups");
+        await expect(groups).toContainText("2 hosts: web-fra-02, web-ams-01");
+        await expect(groups).toContainText("1 host: db-fra-01");
+        await expect(page.getByRole("button", { name: "Retry…" })).toHaveCount(0);
+        const first = groups.getByTestId("scope-approval-group-3f2a9c1d5e7b");
+        const go = first.getByRole("button", { name: "Approve and upgrade 2 hosts" });
+        await expect(go).toBeDisabled();
+        await first.getByTestId("scope-approval-check").click();
+        await go.click();
+        await expect(page).toHaveURL(`${TASKS}/task-plugin-retry`);
+        expect(retries).toEqual([{ states: ["failed"], confirm_scope_change: true, scope_digest: "3f2a9c1d5e7b8a6f" }]);
+    });
+
+    test("fits a phone", async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await fakeTasks(page);
+        await loginAsAdmin(page);
+        await page.goto(TASKS);
+        const items = page.getByTestId("tasks-table").getByRole("listitem").filter({ has: page.getByRole("link") });
+        await expect(items).toHaveCount(4);
+        const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+        expect(await width()).toBeLessThanOrEqual(390);
+        await items.nth(1).getByRole("link").click();
+        const rows = page.getByTestId("task-hosts-table").getByRole("listitem").filter({ has: page.getByRole("link") });
+        await expect(rows).toHaveCount(7);
+        expect(await width()).toBeLessThanOrEqual(390);
+        // A long line of output leaves the state in view.
+        await expect(rows.filter({ hasText: "web-ams-01" }).getByTestId("host-state")).toBeInViewport({ ratio: 1 });
+        await rows.filter({ hasText: "web-ams-01" }).getByRole("link").click();
+        await expect(page.getByTestId("host-result")).toContainText("the first 16 KiB of 89");
+        expect(await width()).toBeLessThanOrEqual(390);
+    });
+});
+
+test.describe("roles", () => {
+    test("a viewer is offered no task and no bulk action", async ({ page }) => {
+        const asked: string[] = [];
+        page.on("request", (r) => r.url().includes("/bulk_tasks") && asked.push(r.url()));
+        await fakeFleet(page);
+        await loginAsMember(page, "viewer");
+        await page.goto("/projects/default/hosts?tag=env%3Dprod");
+        await expect(page.getByTestId("hosts-table").getByRole("link").first()).toBeVisible();
+        await expect(page.getByRole("checkbox")).toHaveCount(0);
+        await expect(page.getByTestId("bulk-actions")).toHaveCount(0);
+        await page.goto("/projects/default/activity/events");
+        await expect(page.getByRole("link", { name: "Events", exact: true })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Tasks", exact: true })).toHaveCount(0);
+        await page.goto(`${TASKS}/task-command`);
+        await expect(page.getByText("You need the operator role")).toBeVisible();
+        expect(asked).toEqual([]);
+    });
+
+    test("an operator runs commands and sees no other kind", async ({ page }) => {
+        await fakeFleet(page);
+        await loginAsMember(page, "operator");
+        await page.goto("/projects/default/hosts");
+        await page.getByRole("checkbox", { name: "Select web-fra-01" }).click();
+        const bar = page.getByTestId("selection-bar");
+        await expect(bar.getByRole("button", { name: "Run command…" })).toBeVisible();
+        await expect(bar.getByRole("button", { name: /Upgrade|Install|Tag/ })).toHaveCount(0);
+        await page.goto(TASKS);
+        await expect(page.getByTestId("tasks-table").or(page.getByText("No tasks yet")).first()).toBeVisible();
+        await expect(page.getByRole("button", { name: "Kind" })).toHaveCount(0);
+    });
+});

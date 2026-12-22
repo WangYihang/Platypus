@@ -508,7 +508,7 @@ func TestBulkSaveProgress(t *testing.T) {
 	}
 	save("r/1", "half")
 	save("r/2", "not mine")
-	page, _, err := repo.HostsPage(ctx, "t1", BulkHostFilter{Results: true})
+	page, _, err := repo.HostsPage(ctx, "t1", BulkHostFilter{})
 	if err != nil || page[0].Result != "half" {
 		t.Errorf("hosts = %+v, %v", page[0], err)
 	}
@@ -519,8 +519,5 @@ func TestBulkSaveProgress(t *testing.T) {
 	save("r/1", "late")
 	if got, err := repo.Host(ctx, "t1", 0); err != nil || got.Result != "done" {
 		t.Errorf("host = %+v, %v", got, err)
-	}
-	if page, _, _ := repo.HostsPage(ctx, "t1", BulkHostFilter{}); page[0].Result != "" {
-		t.Errorf("result read without asking: %+v", page[0])
 	}
 }

@@ -118,7 +118,13 @@ func TestBulkTaskPermissions(t *testing.T) {
 	if ids, err := list(f.callers["operator"], ListBulkTasksRequest{Active: "true", Kind: "exec"}); err != nil || len(ids) != 0 {
 		t.Errorf("active = %v, %v; want nothing", ids, err)
 	}
-	for _, bad := range []ListBulkTasksRequest{{Active: "maybe"}, {Kind: "nope"}, {ListPage: ListPage{Limit: "x"}}, {ListPage: ListPage{Cursor: "?"}}} {
+	if ids, err := list(f.callers["operator"], ListBulkTasksRequest{Kind: "exec,agent_upgrade"}); err != nil || !slices.Contains(ids, task.ID) {
+		t.Errorf("two kinds, one of them refused = %v, %v; want the commands", ids, err)
+	}
+	if ids, err := list(f.callers["admin"], ListBulkTasksRequest{Kind: "plugin_install,agent_upgrade"}); err != nil || len(ids) != 0 {
+		t.Errorf("other kinds = %v, %v; want nothing", ids, err)
+	}
+	for _, bad := range []ListBulkTasksRequest{{Active: "maybe"}, {Kind: "nope"}, {Kind: "exec,nope"}, {ListPage: ListPage{Limit: "x"}}, {ListPage: ListPage{Cursor: "?"}}} {
 		if _, err := list(f.callers["operator"], bad); KindOf(err) != KindInvalidArgument {
 			t.Errorf("list %+v: %v, want invalid argument", bad, err)
 		}
@@ -295,11 +301,12 @@ func TestBulkTaskHostsListed(t *testing.T) {
 	if err != nil || len(page.Hosts) != 1 || page.NextCursor == "" {
 		t.Fatalf("page 1 = %+v, %v", page, err)
 	}
-	if h := page.Hosts[0]; h.Hostname != "web" || h.State != storage.BulkFailed || h.Code != bulkCodeExitNonzero || h.Error != "exit status 3" || h.StartedAtMs == 0 {
+	if h := page.Hosts[0]; h.Hostname != "web" || h.State != storage.BulkFailed || h.Code != bulkCodeExitNonzero || h.Error != "exit status 3" || h.StartedAtMs == 0 ||
+		h.ExitCode == nil || *h.ExitCode != 3 || h.Output != "out" {
 		t.Errorf("host 0 = %+v", h)
 	}
 	page, err = svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, ListPage: ListPage{Limit: "1", Cursor: page.NextCursor}})
-	if err != nil || len(page.Hosts) != 1 || page.Hosts[0].State != storage.BulkOffline || page.NextCursor != "" {
+	if err != nil || len(page.Hosts) != 1 || page.Hosts[0].State != storage.BulkOffline || page.Hosts[0].ExitCode != nil || page.NextCursor != "" {
 		t.Errorf("page 2 = %+v, %v", page, err)
 	}
 	page, err = svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, State: "offline,unknown"})
@@ -312,6 +319,25 @@ func TestBulkTaskHostsListed(t *testing.T) {
 	for seq, want := range map[string]Kind{"7": KindNotFound, "-1": KindInvalidArgument, "x": KindInvalidArgument} {
 		if _, err := svc.GetBulkTaskHost.Do(ctx, op, &BulkTaskHostRequest{BulkTaskRequest: target, Seq: seq}); KindOf(err) != want {
 			t.Errorf("host %s: %v, want %s", seq, err, want)
+		}
+	}
+}
+
+func TestOutputPreview(t *testing.T) {
+	long := strings.Repeat("é", 200)
+	for _, tc := range []struct {
+		code        int32
+		out, errOut string
+		want        string
+	}{
+		{0, "\n up 3 days\n", "a warning", "up 3 days"},
+		{1, "some", "it broke\n", "it broke"},
+		{1, "some", " \n", "some"},
+		{0, "", "", ""},
+		{0, "x" + long, "", "x" + long[:198]}, // not half a character
+	} {
+		if got := outputPreview(&v2pb.ExecResponse{ExitCode: tc.code, Stdout: []byte(tc.out), Stderr: []byte(tc.errOut)}); got != tc.want {
+			t.Errorf("preview of %d %q %q = %q, want %q", tc.code, tc.out, tc.errOut, got, tc.want)
 		}
 	}
 }

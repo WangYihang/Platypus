@@ -83,8 +83,18 @@ export const qk = {
         ["archivedHosts", projectId] as const,
     agentUpgradeSummary: (projectId: string) =>
         ["agentUpgradeSummary", projectId] as const,
-    agentUpgradeBatch: (projectId: string, batchId: string) =>
-        ["agentUpgradeBatch", projectId, batchId] as const,
+    // The prefix of every list of tasks, and of all about one task.
+    bulkTasks: (projectId: string) =>
+        ["bulkTasks", projectId] as const,
+    bulkTaskPages: (projectId: string, query: object) =>
+        ["bulkTasks", projectId, query] as const,
+    bulkTask: (projectId: string, taskId: string) =>
+        ["bulkTask", projectId, taskId] as const,
+    bulkTaskHosts: (projectId: string, taskId: string, query: object) =>
+        ["bulkTask", projectId, taskId, "hosts", query] as const,
+    // Not below the task: an answer does not change once it is there.
+    bulkTaskHost: (projectId: string, taskId: string, seq: number, state: string) =>
+        ["bulkTaskHost", projectId, taskId, seq, state] as const,
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
 

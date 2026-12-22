@@ -424,7 +424,16 @@ export const NotifyEvent = {
     // HostOnlinePayload with enough detail to render a browser
     // notification without refetching the fleet list.
     HostOnline: "host.online",
+    // A bulk task changed; data is BulkTaskUpdatedPayload. At most one a
+    // second per task.
+    BulkTaskUpdated: "bulk_task_updated",
 } as const;
+
+export interface BulkTaskUpdatedPayload {
+    project_id: string;
+    task_id: string;
+    kind: string;
+}
 
 export interface HostsChangedPayload {
     project_id: string;

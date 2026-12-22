@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+const openTask = vi.hoisted(() => vi.fn());
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => openTask }));
+vi.mock("@/lib/api", async (orig) => ({
+    ...(await orig<typeof import("@/lib/api")>()),
+    startBulkExec: vi.fn(),
+    startBulkAgentUpgrade: vi.fn(),
+    getAgentUpgradeSummary: vi.fn(),
+}));
+vi.mock("@/lib/api/agents/plugins", async (orig) => ({
+    ...(await orig<typeof import("@/lib/api/agents/plugins")>()),
+    startBulkInstall: vi.fn(),
+    startBulkPluginUpgrade: vi.fn(),
+    inspectPluginManifest: vi.fn(),
+}));
+vi.mock("@/lib/api/marketplace", async (orig) => ({
+    ...(await orig<typeof import("@/lib/api/marketplace")>()),
+    searchPlugins: vi.fn(),
+}));
+
+import {
+    type AgentUpgradeSummary,
+    type BulkTask,
+    type Host,
+    getAgentUpgradeSummary,
+    startBulkAgentUpgrade,
+    startBulkExec,
+} from "@/lib/api";
+import {
+    type PluginUpdate,
+    inspectPluginManifest,
+    startBulkInstall,
+    startBulkPluginUpgrade,
+} from "@/lib/api/agents/plugins";
+import { type MarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
+import { confirmWith } from "@/testing/dialogs";
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
+
+import BulkExecDialog from "./BulkExecDialog";
+import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
+import BulkPluginUpgradeDialog from "./BulkPluginUpgradeDialog";
+import BulkUpgradeDialog from "./BulkUpgradeDialog";
+
+const mk = (id: string, agent_id: string | undefined, online: boolean) =>
+    ({ id, agent_id, hostname: id, online, last_seen_at: "2026-01-01T00:00:00Z", build_version: "1.6.0" }) as Host;
+const hosts = [mk("alpha", "a1", true), mk("bravo", "a2", true), mk("charlie", "a3", false), mk("delta", undefined, true)];
+const task = { id: "t1" } as BulkTask;
+
+const props = () => ({ projectID: "p1", hosts, selector: "tag:env=prod", open: true, onOpenChange: vi.fn() });
+
+beforeEach(() => vi.resetAllMocks());
+
+describe("running a command", () => {
+    it("previews the hosts, with offline and agentless ones marked", () => {
+        renderWithQueryClient(<BulkExecDialog {...props()} />);
+        expect(screen.getByTestId("bulk-target-counts")).toHaveTextContent(
+            "3 of 4 hosts selected · 1 offline · 1 without an agent",
+        );
+        expect(screen.getByRole("checkbox", { name: "Include delta" })).toBeDisabled();
+    });
+
+    it("needs the number of hosts, goes to the ticked ones and leads to the task", async () => {
+        vi.mocked(startBulkExec).mockResolvedValue(task);
+        const user = userEvent.setup();
+        const p = props();
+        renderWithQueryClient(<BulkExecDialog {...p} />);
+        await user.type(screen.getByLabelText("Command"), "uptime");
+        await user.click(screen.getByRole("checkbox", { name: "Include bravo" }));
+        const run = screen.getByRole("button", { name: "Run on 2 hosts" });
+        expect(run).toBeDisabled();
+        await user.type(screen.getByLabelText(/to confirm/), "2");
+        await user.click(run);
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
+        expect(p.onOpenChange).toHaveBeenCalledWith(false);
+        expect(startBulkExec).toHaveBeenCalledWith("p1", {
+            agent_ids: ["a1", "a3"],
+            command: "sh",
+            args: ["-c", "uptime"],
+            timeout_ms: 30_000,
+            selector: "tag:env=prod",
+        });
+    });
+
+    it("needs no number for one host", async () => {
+        const user = userEvent.setup();
+        renderWithQueryClient(<BulkExecDialog {...props()} hosts={hosts.slice(0, 1)} />);
+        expect(screen.queryByLabelText(/to confirm/)).toBeNull();
+        await user.type(screen.getByLabelText("Command"), "uptime");
+        expect(screen.getByRole("button", { name: "Run on 1 host" })).toBeEnabled();
+    });
+
+    it("keeps the form when the server refuses", async () => {
+        vi.mocked(startBulkExec).mockRejectedValue(new Error("too many tasks are running"));
+        const user = userEvent.setup();
+        renderWithQueryClient(<BulkExecDialog {...props()} hosts={hosts.slice(0, 1)} />);
+        await user.type(screen.getByLabelText("Command"), "uptime");
+        await user.click(screen.getByRole("button", { name: "Run on 1 host" }));
+        expect(await screen.findByText(/too many tasks are running/i)).toBeInTheDocument();
+        expect(screen.getByLabelText("Command")).toHaveValue("uptime");
+        expect(openTask).not.toHaveBeenCalled();
+    });
+
+    it("refuses more hosts than the server takes", () => {
+        const many = Array.from({ length: 501 }, (_, i) => mk(`h${i}`, `a${i}`, true));
+        renderWithQueryClient(<BulkExecDialog {...props()} hosts={many} />);
+        expect(screen.getByText("At most 500 hosts at once; untick 1.")).toBeInTheDocument();
+    });
+});
+
+it("upgrades agents to the latest build after a normal confirmation", async () => {
+    vi.mocked(getAgentUpgradeSummary).mockResolvedValue({ latest_agent_version: "2.6.0" } as AgentUpgradeSummary);
+    vi.mocked(startBulkAgentUpgrade).mockResolvedValue(task);
+    renderWithQueryClient(<BulkUpgradeDialog {...props()} />);
+    await screen.findByText("2.6.0");
+    expect(screen.queryByLabelText(/to confirm/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade on 3 hosts…" }));
+    await confirmWith("Upgrade");
+    await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
+    expect(startBulkAgentUpgrade).toHaveBeenCalledWith("p1", {
+        agent_ids: ["a1", "a2", "a3"],
+        selector: "tag:env=prod",
+        target_version: "2.6.0",
+        channel: "stable",
+    });
+});
+
+it("upgrades a plugin after a normal confirmation", async () => {
+    vi.mocked(startBulkPluginUpgrade).mockResolvedValue(task);
+    const update = {
+        plugin_id: "com.example.hello",
+        latest_version: "0.3.0",
+        publisher_key_id: "k",
+        publisher_status: "trusted",
+        hosts_behind: 5,
+    } as PluginUpdate;
+    renderWithQueryClient(<BulkPluginUpgradeDialog {...props()} hosts={hosts.slice(0, 2)} update={update} />);
+    expect(screen.getByText(/3 more hosts run an older version/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Upgrade on 2 hosts…" }));
+    await confirmWith("Upgrade");
+    await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
+    expect(startBulkPluginUpgrade).toHaveBeenCalledWith(
+        "p1",
+        ["a1", "a2"],
+        "plugin_updates:com.example.hello",
+        "com.example.hello",
+        "0.3.0",
+    );
+});
+
+describe("installing a plugin", () => {
+    const plugin = {
+        plugin_id: "com.example.hello", version: "0.2.0", name: "Hello", author: "", license: "", homepage: "",
+        description: "says hello", latest_version: "0.2.0", publisher_key_id: "k", wasm_url: "", signature_url: "",
+        wasm_sha256_hex: "", capabilities: ["log", "fs.read"],
+    } as MarketplacePlugin;
+
+    beforeEach(() => void vi.mocked(searchPlugins).mockResolvedValue([plugin]));
+
+    it("takes a marketplace version, one grant, then the hosts", async () => {
+        vi.mocked(startBulkInstall).mockResolvedValue(task);
+        const user = userEvent.setup();
+        renderWithQueryClient(<BulkInstallPluginDialog {...props()} />);
+        await user.click(await screen.findByText("Hello"));
+        await user.click(await screen.findByRole("button", { name: /read-only inspection/i }));
+        await user.click(screen.getByRole("button", { name: /^install$/i }));
+        await user.click(await screen.findByRole("button", { name: "Install on 3 hosts…" }));
+        expect(await screen.findByRole("alertdialog")).toHaveTextContent("Install Hello 0.2.0 on 3 hosts?");
+        await confirmWith("Install");
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
+        const [pid, agents, selector, source] = vi.mocked(startBulkInstall).mock.calls[0]!;
+        expect([pid, agents, selector]).toEqual(["p1", ["a1", "a2", "a3"], "tag:env=prod"]);
+        expect(source).toMatchObject({ kind: "marketplace", pluginID: "com.example.hello", version: "0.2.0" });
+        expect(source.kind === "marketplace" && source.grantedCapabilities.length).toBeGreaterThan(0);
+    });
+
+    it("sends the files of a self-built plugin, and explains a refusal", async () => {
+        vi.mocked(inspectPluginManifest).mockResolvedValue({
+            plugin_id: "com.example.hello", name: "Hello", version: "0.2.0", author: "", description: "",
+            entry: "hello.wasm", sig_file: "hello.wasm.minisig", manifest_key_id: "k", publisher_key_id: "k",
+            capabilities: [{ family: "log" }],
+        });
+        vi.mocked(startBulkInstall).mockRejectedValue(
+            new Error('403: {"error":"forbidden","permission":"plugins:manage"}'),
+        );
+        const user = userEvent.setup();
+        renderWithQueryClient(<BulkInstallPluginDialog {...props()} />);
+        await user.click(screen.getByRole("tab", { name: "From files" }));
+        fireEvent.change(screen.getByLabelText("Plugin files"), {
+            target: {
+                files: [
+                    new File(["id: com.example.hello\n"], "plugin.yaml"),
+                    new File([new Uint8Array([0, 97, 115, 109])], "hello.wasm"),
+                    new File(["sig"], "hello.wasm.minisig"),
+                    new File(["untrusted comment: k\nRWQ"], "me.pub"),
+                ],
+            },
+        });
+        const next = screen.getByRole("button", { name: "Review capabilities" });
+        await waitFor(() => expect(next).toBeEnabled());
+        await user.click(next);
+        await user.click(await screen.findByRole("button", { name: /^install$/i }));
+        await user.click(await screen.findByRole("button", { name: "Install on 3 hosts…" }));
+        await confirmWith("Install");
+        expect(await screen.findByText(/plugins:manage/)).toBeInTheDocument();
+        const source = vi.mocked(startBulkInstall).mock.calls[0]![3];
+        if (source.kind !== "files") throw new Error("not from files");
+        expect(Array.from(source.build.wasm)).toEqual([0, 97, 115, 109]);
+        expect(source.build.publisherPubkey).toBe("untrusted comment: k\nRWQ");
+    });
+});

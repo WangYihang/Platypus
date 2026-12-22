@@ -4,11 +4,12 @@
 // The summary lists the hosts that need an agent upgrade: those the
 // server holds plugin versions back from because their agent is too
 // old (#406), and those whose build trails the distributor's current
-// one. A bulk upgrade runs the single-host upgrade on many agents in
-// the background, a few at a time; poll the batch for progress.
+// one. A bulk upgrade runs the single-host upgrade on many agents as a
+// bulk task (bulk.ts), a few at a time.
 
 import { authJSON } from "../auth";
 import type { PluginInstallBlock } from "./agents/plugins";
+import { postJSON } from "./bulk";
 
 export interface HeldBackPlugin {
     plugin_id: string;
@@ -48,43 +49,6 @@ export interface AgentUpgradeSummary {
     hosts: AgentUpgradeHost[];
 }
 
-export type AgentUpgradeItemState =
-    | "queued"
-    | "running"
-    | "exited"
-    | "failed"
-    | "in_progress"
-    | "skipped_offline"
-    | "skipped_busy"
-    | "error";
-
-export interface AgentUpgradeBatchItem {
-    agent_id: string;
-    host_id: string;
-    hostname: string;
-    state: AgentUpgradeItemState;
-    phase?: string;
-    resolved_version?: string;
-    error_code?: string;
-    error_message?: string;
-    bytes_done?: number;
-    bytes_total?: number;
-    started_at_ms?: number;
-    finished_at_ms?: number;
-}
-
-export interface AgentUpgradeBatch {
-    id: string;
-    project_id: string;
-    target_version: string;
-    channel: string;
-    max_concurrency: number;
-    created_at_ms: number;
-    finished_at_ms?: number;
-    done: boolean;
-    items: AgentUpgradeBatchItem[];
-}
-
 export interface BulkAgentUpgradeRequest {
     agent_ids?: string[];
     all_affected?: boolean;
@@ -106,21 +70,8 @@ export async function getAgentUpgradeSummary(pid: string): Promise<AgentUpgradeS
     };
 }
 
-/** Starts a bulk upgrade. Project admin only. */
-export async function startBulkAgentUpgrade(
-    pid: string,
-    body: BulkAgentUpgradeRequest,
-): Promise<AgentUpgradeBatch> {
-    return authJSON<AgentUpgradeBatch>(base(pid), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-    });
-}
-
-export async function getAgentUpgradeBatch(
-    pid: string,
-    batchID: string,
-): Promise<AgentUpgradeBatch> {
-    return authJSON<AgentUpgradeBatch>(`${base(pid)}/${encodeURIComponent(batchID)}`);
+/** Starts a bulk upgrade, a bulk task; answers with the task's id.
+ *  Project admin only. */
+export function startBulkAgentUpgrade(pid: string, body: BulkAgentUpgradeRequest): Promise<{ id: string }> {
+    return postJSON(base(pid), body);
 }

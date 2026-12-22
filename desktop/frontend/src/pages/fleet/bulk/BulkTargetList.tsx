@@ -15,15 +15,11 @@ export default function BulkTargetList({
     hosts,
     selected,
     onChange,
-    offlineNote = "will be reported offline",
-    disabled = false,
 }: {
     hosts: readonly Host[];
     /** Ticked host ids. */
     selected: ReadonlySet<string>;
     onChange: (next: Set<string>) => void;
-    offlineNote?: string;
-    disabled?: boolean;
 }) {
     const selectable = hosts.filter((h) => h.agent_id);
     const offline = hosts.filter((h) => h.agent_id && !hostOnline(h)).length;
@@ -42,7 +38,7 @@ export default function BulkTargetList({
             <div className="flex items-center gap-2 text-xs text-text-secondary" data-testid="bulk-target-counts">
                 <Checkbox
                     checked={allTicked}
-                    disabled={disabled || selectable.length === 0}
+                    disabled={selectable.length === 0}
                     onCheckedChange={() => onChange(new Set(allTicked ? [] : selectable.map((h) => h.id)))}
                     aria-label={allTicked ? "Untick all hosts" : "Tick all hosts"}
                 />
@@ -64,7 +60,7 @@ export default function BulkTargetList({
                         >
                             <Checkbox
                                 checked={pickable && selected.has(h.id)}
-                                disabled={disabled || !pickable}
+                                disabled={!pickable}
                                 onCheckedChange={() => toggle(h.id)}
                                 aria-label={`Include ${hostName(h)}`}
                             />
@@ -74,7 +70,7 @@ export default function BulkTargetList({
                             {!pickable ? (
                                 <span className="text-xs text-text-muted">no agent: cannot be targeted</span>
                             ) : (
-                                !online && <span className="text-xs text-warning">offline: {offlineNote}</span>
+                                !online && <span className="text-xs text-text-muted">offline: will be reported, not retried</span>
                             )}
                             <span className="ml-auto flex flex-wrap justify-end gap-1">
                                 {(h.tags ?? []).map((t) => (

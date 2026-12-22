@@ -711,7 +711,7 @@ function StackedRow<T>({ row, columns, rowHref }: ListProps<T> & { row: T }) {
             .map((c) => <Cell key={c.id} column={c} row={row} rowHref={rowHref} />);
     const below = at("below");
     return (
-        <div className="grid min-w-0 flex-1 gap-1">
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1">
             {(
                 [
                     ["primary", "beside"],

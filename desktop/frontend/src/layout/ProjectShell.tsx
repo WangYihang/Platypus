@@ -25,6 +25,7 @@ import { TransfersDrawer, TransfersDrawerProvider } from "../components/Transfer
 import { Project, createProject, listProjects } from "../lib/api";
 import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
+import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
 // CommandPalette + AddServerDialog mount but don't render contents
 // until their `open` prop flips true — Cmd+K / "add server" click.
@@ -99,6 +100,7 @@ export default function ProjectShell() {
     // Browser desktop notifications for host.online events while the
     // app is open (phase 1; background Web Push is tracked in #442).
     useEffect(() => startHostOnlineNotifications(), []);
+    useLiveBulkTasks(projects?.find((p) => p.slug === slug)?.id);
 
     if (!user) return null;
 

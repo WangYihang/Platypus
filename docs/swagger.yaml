@@ -443,11 +443,19 @@ definitions:
         type: string
       error:
         type: string
+      exit_code:
+        description: |-
+          ExitCode and Output are those of a host that ran a command: its exit
+          code and the start of what it printed, for a list. A command that
+          failed shows its stderr, if it wrote any.
+        type: integer
       finished_at_ms:
         type: integer
       host_id:
         type: string
       hostname:
+        type: string
+      output:
         type: string
       plugin:
         allOf:
@@ -2296,11 +2304,19 @@ definitions:
         type: string
       error:
         type: string
+      exit_code:
+        description: |-
+          ExitCode and Output are those of a host that ran a command: its exit
+          code and the start of what it printed, for a list. A command that
+          failed shows its stderr, if it wrote any.
+        type: integer
       finished_at_ms:
         type: integer
       host_id:
         type: string
       hostname:
+        type: string
+      output:
         type: string
       plugin:
         allOf:
@@ -4561,7 +4577,8 @@ paths:
         name: pid
         required: true
         type: string
-      - description: 'one kind only: exec, agent_upgrade, plugin_install or plugin_upgrade'
+      - description: 'only these kinds, separated by commas: exec, agent_upgrade,
+          plugin_install, plugin_upgrade'
         in: query
         name: kind
         type: string
@@ -4687,8 +4704,9 @@ paths:
   /api/v1/projects/{pid}/bulk_tasks/{id}/hosts:
     get:
       description: |-
-        In request order. A command's output is left out; an agent upgrade has
-        its progress (upgrade), a plugin install or upgrade its outcome (plugin).
+        In request order. A host that ran a command has its exit_code and the first
+        200 bytes of its output (stderr if it failed and wrote any, else stdout), an
+        agent upgrade its progress (upgrade), a plugin install or upgrade its outcome (plugin).
         Host states: queued, running, succeeded, failed, offline (nothing was
         sent), cancelled (nothing was sent), unknown (the server stopped or lost
         the agent after it may have sent the request, which may have taken effect).

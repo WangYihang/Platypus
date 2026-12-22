@@ -7,10 +7,7 @@
         "components/SecretDialog.tsx": 1,
         "components/StateView.tsx": 1,
         "components/ui/button.tsx": 1,
-        "pages/fleet/bulk/BulkExecDialog.tsx": 1,
         "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
-        "pages/fleet/bulk/BulkPluginUpgradeDialog.tsx": 1,
-        "pages/fleet/bulk/BulkUpgradeDialog.tsx": 1,
         "pages/fleet/HostConflict.tsx": 1,
         "pages/fleet/enroll/EnrollAgentWizard.tsx": 1,
         "pages/host/SecurityTab.tsx": 1,
@@ -49,8 +46,6 @@
     "rawTable": {
         "components/TransferTaskList.tsx": 1,
         "components/ui/table.tsx": 1,
-        "pages/fleet/bulk/BulkExecDialog.tsx": 1,
-        "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
         "pages/marketplace/PluginDetailPage.tsx": 1
     },
     "tokenMaths": {}

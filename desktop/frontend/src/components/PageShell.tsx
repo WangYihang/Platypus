@@ -1,6 +1,10 @@
+import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 interface Props {
+    // The list this page belongs to, linked above the title.
+    back?: { to: string; label: string };
     title: ReactNode;
     subtitle?: ReactNode;
     // Badges beside the title, such as <Badge tone="success" dot>.
@@ -16,6 +20,7 @@ interface Props {
 // PageShell is a page: its heading, its actions and the scrolling content
 // below them.
 export default function PageShell({
+    back,
     title,
     subtitle,
     status,
@@ -26,7 +31,7 @@ export default function PageShell({
 }: Props) {
     return (
         <div className="flex h-full flex-col">
-            <PageHeading title={title} subtitle={subtitle} status={status} actions={actions} tabs={tabs} />
+            <PageHeading back={back} title={title} subtitle={subtitle} status={status} actions={actions} tabs={tabs} />
             {flush ? (
                 <div className="flex min-h-0 flex-1 flex-col">{children}</div>
             ) : (
@@ -50,6 +55,7 @@ export function PageBody({ children }: { children: ReactNode }) {
 
 // PageHeading is the heading alone, for a page inside another page's shell.
 export function PageHeading({
+    back,
     title,
     subtitle,
     status,
@@ -59,6 +65,15 @@ export function PageHeading({
     return (
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-5 pb-4 md:px-8 md:pt-6">
             <div className="min-w-0 grow">
+                {back && (
+                    <Link
+                        to={back.to}
+                        className="mb-1 inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary"
+                    >
+                        <ArrowLeft className="size-3.5" />
+                        {back.label}
+                    </Link>
+                )}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h1>
                     {status}

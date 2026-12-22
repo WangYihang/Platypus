@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { font, palette, radius, space } from "@/layout/theme";
 import type { Host } from "@/lib/api";
 import { type PluginUpdate, listPluginUpdates } from "@/lib/api/agents/plugins";
+import { qk } from "@/lib/queryKeys";
 import { usePagedList } from "@/lib/queries/paged";
 import { useProjectHostList } from "@/lib/queries/hosts";
 import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
@@ -21,7 +22,7 @@ type Open = { update: PluginUpdate; hosts: Host[]; key: number };
 // those hosts. Paged by plugin id like the server; hidden when no
 // plugin is behind.
 export default function PluginUpdatesPanel({ projectID }: { projectID: string }) {
-    const list = usePagedList(["plugin-updates-paged", projectID], (cursor) => listPluginUpdates(projectID, cursor));
+    const list = usePagedList([...qk.pluginUpdates(projectID), "pages"], (cursor) => listPluginUpdates(projectID, cursor));
     const behind = useMemo(() => (list.items ?? []).filter((u) => u.hosts_behind > 0 && u.latest_version), [list.items]);
     const hosts = useProjectHostList(projectID, { enabled: behind.length > 0 });
     const [open, setOpen] = useState<Open | null>(null);

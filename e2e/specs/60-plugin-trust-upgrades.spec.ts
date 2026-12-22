@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { expect, test } from "../fixtures/test";
 import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { fakeTasks } from "../fixtures/tasks";
 import { BASELINE_AGENT_ID, BASELINE_HOST_ID } from "../fixtures/env";
 
 // Plugin publisher trust and upgrades in the web UI (#475).
@@ -46,7 +47,7 @@ function json(route: Route, body: unknown, status = 200) {
 // stubPlugins answers the plugin routes of the baseline agent and the
 // project's updates overview as if it ran disk-monitor 1.4.2 and the
 // marketplace listed 1.5.0 from the same key.
-async function stubPlugins(page: Page, sent: { upgrade?: unknown; bulk?: unknown[] }) {
+async function stubPlugins(page: Page, sent: { upgrade?: unknown; bulk?: unknown }) {
     await page.route(/\/api\/v1\/projects\/[^/]+\/agents\/[^/]+\/plugins$/, (route) =>
         json(route, {
             plugins: [
@@ -119,25 +120,10 @@ async function stubPlugins(page: Page, sent: { upgrade?: unknown; bulk?: unknown
             scope_change: scopeChange,
         });
     });
+    // The task it leads to is one of fakeTasks.
     await page.route(/\/agents\/bulk\/upgrade_plugin$/, (route) => {
-        const body = route.request().postDataJSON() as { confirm_scope_change?: boolean };
-        (sent.bulk ??= []).push(body);
-        const approved = body.confirm_scope_change === true;
-        return json(route, {
-            plugin_id: PLUGIN,
-            version: "1.5.0",
-            results: [
-                approved
-                    ? { agent_id: BASELINE_AGENT_ID, status: "installed", from_version: "1.4.2" }
-                    : {
-                          agent_id: BASELINE_AGENT_ID,
-                          status: "needs_approval",
-                          code: "scope_change_needs_approval",
-                          from_version: "1.4.2",
-                          scope_change: scopeChange,
-                      },
-            ],
-        });
+        sent.bulk = route.request().postDataJSON();
+        return json(route, { id: "task-plugin" }, 202);
     });
 }
 
@@ -196,8 +182,9 @@ test.describe("plugin publishers and upgrades", () => {
 
     test("fleet plugin updates panel upgrades the hosts behind", async ({ page }) => {
         test.skip(!BASELINE_AGENT_ID, "needs the baseline agent");
-        const sent: { bulk?: unknown[] } = {};
+        const sent: { bulk?: unknown } = {};
         await stubPlugins(page, sent);
+        await fakeTasks(page);
         await loginAsAdmin(page);
         await page.goto("/projects/default/hosts");
 
@@ -208,23 +195,20 @@ test.describe("plugin publishers and upgrades", () => {
         await panel.getByTestId(`plugin-update-all-${PLUGIN}`).click();
         const dialog = page.getByTestId("bulk-plugin-upgrade-dialog");
         await expect(dialog.getByTestId(`bulk-target-${BASELINE_HOST_ID}`)).toBeVisible();
-        await dialog.getByTestId("bulk-plugin-upgrade-run").click();
+        await dialog.getByRole("button", { name: "Upgrade on 1 host…" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Upgrade" }).click();
 
-        // The host's change widens: it waits for approval, grouped by digest.
-        const groups = dialog.getByTestId("scope-approval-groups");
-        await expect(groups.getByTestId("scope-change")).toContainText("Newly granted: net.http");
-        await groups.getByTestId("scope-approval-check").click();
+        // A change that widens waits for approval on the task's page
+        // (73-bulk-tasks.spec.ts), grouped by digest.
+        await expect(page).toHaveURL(/\/activity\/tasks\/task-plugin$/);
+        await expect(page.getByTestId("scope-change").first()).toContainText("Newly granted: net.http");
         await page.screenshot({ path: shotPath("60-fleet-plugin-upgrade-approval.png") });
-        await groups.getByTestId("scope-approval-go").click();
-        await expect(dialog).toContainText(/installed/i);
-
-        expect(sent.bulk).toHaveLength(2);
-        expect(sent.bulk?.[0]).toMatchObject({ agent_ids: [BASELINE_AGENT_ID], plugin_id: PLUGIN, version: "1.5.0" });
-        expect(sent.bulk?.[0]).not.toHaveProperty("confirm_scope_change");
-        expect(sent.bulk?.[1]).toMatchObject({
+        expect(sent.bulk).toEqual({
             agent_ids: [BASELINE_AGENT_ID],
-            confirm_scope_change: true,
-            scope_digest: DIGEST,
+            plugin_id: PLUGIN,
+            version: "1.5.0",
+            selector: `plugin_updates:${PLUGIN}`,
+            async: true,
         });
     });
 });
