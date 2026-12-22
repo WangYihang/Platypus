@@ -4,4 +4,4 @@ optional: true
 reads: The output of ps, launchd files and shell startup files.
 limits:
   - on: [darwin]
-    text: Values with spaces are a best guess, because ps does not mark where one ends.
+    text: macOS hides the environment of the programs it protects. Values with spaces are a best guess, because ps does not mark where one ends. Not tried on a real Mac yet.

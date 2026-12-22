@@ -17,6 +17,34 @@ pub fn cut(s: &str, max: usize) -> (&str, bool) {
     (&s[..end], true)
 }
 
+/// The mark some programs of Windows put before UTF-8.
+pub const BOM: &[u8] = b"\xef\xbb\xbf";
+
+/// decode reads text in UTF-8, or in UTF-16 when it starts with that mark, as
+/// Windows PowerShell and Notepad write it.
+pub fn decode(data: &[u8]) -> String {
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = rest.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
+        String::from_utf16_lossy(&units)
+    };
+    match data {
+        [0xff, 0xfe, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xfe, 0xff, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => decode_lossy(data.strip_prefix(BOM).unwrap_or(data)),
+    }
+}
+
+/// decode_lossy puts U+FFFD for each byte that is not UTF-8, as the agent
+/// does. (String::from_utf8_lossy puts one for several.)
+pub fn decode_lossy(data: &[u8]) -> String {
+    let mut out = String::with_capacity(data.len());
+    for chunk in data.utf8_chunks() {
+        out.push_str(chunk.valid());
+        out.extend(chunk.invalid().iter().map(|_| '\u{fffd}'));
+    }
+    out
+}
+
 /// Clean turns untrusted text into output: a tab becomes a space and other
 /// control characters U+FFFD (so JSON escapes at most double its size), text that looks
 /// like a pasted private key is redacted, and each value and the sum of
@@ -153,6 +181,14 @@ mod tests {
         assert_eq!(c.text("éééé", 100), "éé");
         assert!(c.truncated);
         assert_eq!(clean("x -----BEGIN RSA PRIVATE KEY----- y", 100), REDACTED);
+    }
+
+    #[test]
+    fn decode_knows_marks_and_replaces_each_byte() {
+        assert_eq!(decode(b"\xff\xfe\xe9\x00a\x00"), "éa");
+        assert_eq!(decode(b"\xfe\xff\x00\xe9"), "é");
+        assert_eq!(decode(b"\xef\xbb\xbfa"), "a");
+        assert_eq!(decode(b"a\xe6\x97b\xe6"), "a\u{fffd}\u{fffd}b\u{fffd}");
     }
 
     #[test]

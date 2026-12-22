@@ -181,8 +181,12 @@ const (
 			occurred_at_unix   = excluded.occurred_at_unix,
 			last_seen_at_unix  = excluded.last_seen_at_unix`
 	historyConflict = `ON CONFLICT(host_id, source_path, entry_index, command_hash)` + historySeen
-	// historyKnown is for rows that are stored under their id.
-	historyKnown = `ON CONFLICT(id)` + historySeen + `, entry_index = excluded.entry_index`
+	// historyKnown is for rows that are stored under their id. The text only
+	// differs when an older agent read it wrongly.
+	historyKnown = `ON CONFLICT(id)` + historySeen + `,
+			entry_index        = excluded.entry_index,
+			command            = excluded.command,
+			command_hash       = excluded.command_hash`
 )
 
 // historyRows returns the rows to write for entries and the number of

@@ -191,6 +191,8 @@ type envFilePage struct {
 	NextOffset int       `json:"next_offset"`
 	Total      int       `json:"total"`
 	Done       bool      `json:"done"`
+	// Errors says what could not be read. The Linux plugin does not send it.
+	Errors []string `json:"errors,omitempty"`
 }
 
 // EnvFile is one environment or shell startup file and the variables
@@ -489,6 +491,7 @@ func appendNotes(dst, notes []string, max int) []string {
 }
 
 func (s *envCollectState) addFilePage(pg *envFilePage) {
+	s.snapshot.Errors = appendNotes(s.snapshot.Errors, pg.Errors, envMaxErrors)
 	for _, f := range pg.Files {
 		if f.Truncated {
 			s.snapshot.Truncated = true
