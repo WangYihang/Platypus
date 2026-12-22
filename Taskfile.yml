@@ -443,6 +443,32 @@ tasks:
 
   # ---------- Namespaced jobs ----------
 
+  data:places:
+    desc: Rebuild the coordinates and the land mask of the host map
+    summary: |
+      Downloads GeoNames' and Natural Earth's files (about 65 MB, into
+      build/geonames/), and writes internal/geoplace/places.tsv.gz and the
+      web UI's land.json. Only needed when ip2region names new places; the
+      results are committed. Set the date in THIRD_PARTY_NOTICES.md after it.
+    deps: [_data:all]
+    cmds:
+      - mkdir -p build/geonames
+      - for: [cities500.zip, CN.zip, HK.zip, MO.zip, TW.zip, admin1CodesASCII.txt]
+        cmd: curl -fsSL --retry 3 -o build/geonames/{{.ITEM}} https://download.geonames.org/export/dump/{{.ITEM}}
+      - curl -fsSL --retry 3 -o build/geonames/land.zip https://naciscdn.org/naturalearth/50m/physical/ne_50m_land.zip
+      - >-
+        go run ./internal/geoplace/gen -geonames build/geonames
+        -out internal/geoplace/places.tsv.gz
+        -land build/geonames/land.zip
+        -land-out desktop/frontend/src/components/hostmap/land.json
+        internal/ipinfo/data/ip2region_v4.xdb internal/ipinfo/data/ip2region_v6.xdb
+
+  _data:all:
+    internal: true
+    cmds:
+      - task: data
+        vars: { SCOPES: v4 v6 }
+
   bench:inventory:
     desc: 'Host inventory scale benchmarks on SQLite and PostgreSQL  [-- sqlite postgres]'
     summary: |

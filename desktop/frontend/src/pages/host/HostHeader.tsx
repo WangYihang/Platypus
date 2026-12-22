@@ -1,4 +1,4 @@
-import { Archive, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
+import { Archive, FileText, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CopyButton from "@/components/CopyButton";
+import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,9 @@ import { hostState } from "@/lib/time";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
+import { latencyText } from "./format";
 import HostTags from "./HostTags";
-import { osName } from "./format";
+import ReportDialog from "./ReportDialog";
 
 interface Props {
     host: Host;
@@ -41,6 +43,7 @@ interface Props {
 export default function HostHeader({ host, role, live, refreshing, onRefresh }: Props) {
     const state = hostState(host);
     const pending = host.approval_status === "pending";
+    const latency = latencyText(host);
     return (
         <div className="flex flex-wrap items-start justify-between gap-4" data-testid="host-header">
             <div className="min-w-0">
@@ -49,6 +52,13 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     <Badge tone={state.tone} dot className="gap-2 text-sm font-normal">
                         {state.label}
                     </Badge>
+                    {host.archived_at && <Badge tone="neutral">Archived</Badge>}
+                    {latency && (
+                        <span className="text-sm text-text-secondary" title="Round trip between the server and the agent">
+                            <span className="sr-only">Latency </span>
+                            {latency}
+                        </span>
+                    )}
                     {host.approval_status === "rejected" && <Badge tone="danger">Rejected</Badge>}
                     {host.fingerprint_fallback && (
                         <Badge tone="warning" title="The agent did not report a stable machine ID, so another host could be taken for this one">
@@ -57,7 +67,7 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     )}
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-text-secondary">
-                    <span>{osName(host)}</span>
+                    <OsName host={host} />
                     {host.primary_ip && (
                         <span className="flex items-center gap-1">
                             <span className="font-mono">{host.primary_ip}</span>
@@ -71,15 +81,32 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                 </p>
                 <HostTags projectID={host.project_id} hostID={host.id} />
             </div>
-            {role === "viewer" ? (
-                <p className="flex min-h-8 items-center gap-2 text-text-secondary">
-                    <Info className="size-3.5 shrink-0" />
-                    Your role is viewer, so you can look but not change anything.
-                </p>
-            ) : (
-                <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+                {role === "viewer" && (
+                    <p className="flex min-h-8 items-center gap-2 text-text-secondary">
+                        <Info className="size-3.5 shrink-0" />
+                        Your role is viewer, so you can look but not change anything.
+                    </p>
+                )}
+                <ReportButton host={host} role={role} live={live} />
+                {role !== "viewer" && (
+                    <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+                )}
+            </div>
         </div>
+    );
+}
+
+function ReportButton({ host, role, live }: Pick<Props, "host" | "role" | "live">) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                <FileText />
+                Report
+            </Button>
+            {open && <ReportDialog host={host} canRefresh={live && hasRole(role, "operator")} onClose={() => setOpen(false)} />}
+        </>
     );
 }
 
@@ -143,7 +170,7 @@ function MoreMenu({ host, role, live, refreshing, onRefresh }: Props) {
                         <RotateCw />
                         Refresh now
                     </DropdownMenuItem>
-                    {hasRole(role, "admin") && (
+                    {hasRole(role, "admin") && !host.archived_at && (
                         <DropdownMenuItem onSelect={() => setArchiving(true)}>
                             <Archive />
                             Archive host…

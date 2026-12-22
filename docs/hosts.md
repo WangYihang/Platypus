@@ -22,6 +22,9 @@ tags; everyone else with `hosts:read` only sees them. Of the built-in roles only
 control* to let it label hosts without also approving or archiving them
 (`hosts:manage`).
 
+**Report** makes [one document about the host](host-report.md) to hand over
+or print, and **Reports** has those made before.
+
 Rules:
 
 - **Note**: any text, at most 16 384 bytes. Saving replaces the whole
@@ -132,6 +135,7 @@ the web UI that has more rows than it loaded says so in its count
 | `machine_type` | `vm`, `container`, … as the agent reports it |
 | `agent` | `outdated`: the hosts `agent_upgrades/summary` lists, whose agent is older than the current build or too old for a plugin version |
 | `tag` | See [below](#filtering-by-tag) |
+| `place` | The `id` of a place of [the map](#the-host-map), or `no_address` or `unknown` |
 | `sort` | `hostname` (the default), `os`, `first_seen`, `last_seen`, `cpu` or `memory`; hosts that are equal are in name order |
 | `desc` | `true` for the reverse order |
 
@@ -151,9 +155,40 @@ Hosts waiting for approval count in `status` only.
 
 In the web UI the search, the filters and the order are in the URL under
 the same names, so a view can be bookmarked or shared. **Columns** adds
-CPU, memory, egress IP, machine ID, machine type and security to the
-table; the choice is kept in the browser. Hosts waiting for approval are
-above the table, whatever the filter.
+primary IP, CPU, memory, egress IP, machine ID, machine type and security
+to the table; the choice is kept in the browser. Hosts waiting for
+approval are above the table, whatever the filter.
+
+**Public IP** is the address the agent found out for itself (IPv4, else
+IPv6) or, without one, the address its link comes from (the egress IP),
+which behind a reverse proxy or CDN is the proxy's. A private address is
+not shown there. The location and ISP beneath it come from the server's
+own ip2region files, which name most places in Chinese; without those
+files there is only the address. Nothing is asked of an outside service.
+
+### Latency
+
+**Latency** (`latency_ms` in the API, on the host page beside *Online*) is
+the round trip between the server and the host's agent. The server that
+holds the agent's link pings it when it connects and then every 20
+seconds, over the link itself, so agents of every version answer; the
+replicas share the result in the database (`hosts.latency_ms`). The
+number is the shortest of the last five pings: a file transfer that
+fills the link for a moment does not move it, while a path that got
+slower shows after about 100 seconds. A host that is offline, or was not
+measured yet, has none.
+
+It is the time on the agent's own link, all the way to the agent and
+back: a reverse proxy, CDN, VPN or other relay in between is part of it
+(and never answers in the agent's place), while an
+[agent mesh](configuration.md) is not, as every agent has a link of its
+own to the server. With several server replicas it is measured from the
+one the agent is linked to.
+
+The host page is at most about 35 seconds behind. The host list answers
+polls with 304 while nothing but latencies changed, and in full every 2
+minutes, so that a latency there is at most that much older; it cannot be
+sorted by latency.
 
 ### Filtering by tag
 
@@ -179,6 +214,36 @@ The MCP `list_hosts` tool takes the same filters as `tags`
 
 In the web UI, click a tag in the table, or tick tags in the **Tags**
 menu, to filter.
+
+## The host map
+
+*Hosts → Map* shows where the hosts are, on a flat map or a **globe**;
+the browser remembers which. Every place with hosts is a marker with
+their number, in a ring that is green for the share of them that is
+online and grey for the rest. Places too close together share a marker
+until you zoom in. A marker, or a place in the list beside the map,
+opens the hosts there.
+
+A place comes from the host's public address
+and the ip2region database, so it is approximate: usually the city in
+China, often only the province or country elsewhere, which the map says
+and marks with a dashed circle. Behind a proxy or a VPN, a host is where
+its exit is. Hosts without a public address, and those whose place the
+database does not know, are counted under **Not on the map**. Hosts
+waiting for approval and archived ones are left out.
+
+The map asks no other server: the land and the coordinates of the places
+are [part of Platypus](../THIRD_PARTY_NOTICES.md). Without the
+ip2region database, which the server [downloads at its first
+start](quickstart.md), it says so instead.
+
+`GET /api/v1/projects/{pid}/hosts/places` (`hosts:read`) returns the
+places with their coordinates, `precision` (`city`, `province` or
+`country`) and number of `hosts` and those `online`; `no_address` and
+`unknown` count the others, and `database` is `false` when there is
+none. The `id` of a place, `no_address` or `unknown` as `place=` filters
+the host list. The MCP server has no tool for it, and the map takes no
+search or filters yet.
 
 ## The project overview
 

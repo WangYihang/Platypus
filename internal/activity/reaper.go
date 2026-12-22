@@ -24,6 +24,8 @@ type RetentionProvider interface {
 	BulkTaskRetentionDays() int
 	// AlertRetentionDays bounds how long finished alerts are kept (#467).
 	AlertRetentionDays() int
+	// ReportRetentionDays bounds how long host reports are kept (#471).
+	ReportRetentionDays() int
 }
 
 // Reaper runs a background loop that deletes audit rows older than
@@ -89,6 +91,9 @@ func (r *Reaper) sweep(ctx context.Context) {
 	})
 	r.purge("alert_delivery", r.settings.AlertRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.Alerts().DeleteDeliveriesOlderThan(ctx, cutoff)
+	})
+	r.purge("host_report", r.settings.ReportRetentionDays(), func(cutoff time.Time) (int64, error) {
+		return r.db.HostReports().DeleteOlderThan(ctx, cutoff)
 	})
 }
 

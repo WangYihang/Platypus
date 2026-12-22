@@ -25,6 +25,8 @@ export interface PreferenceDefs {
     // The columns a user showed or hid, by table and column id; a column
     // that is not here is as the table defines it.
     "ui.tables.columns": Record<string, Record<string, boolean>>;
+    // The map of the hosts: flat, or a globe.
+    "ui.hosts.map": "flat" | "globe";
     "ui.activities.defaultRange": "24h" | "7d" | "30d" | "all";
     "ui.files.viewMode": "list" | "grid";
     "ui.files.previewOpen": boolean;
@@ -79,6 +81,7 @@ const DEFAULTS: PreferenceDefs = {
     // Preferences UI lets a user flip to "comfortable" once.
     "ui.density": "compact",
     "ui.tables.columns": {},
+    "ui.hosts.map": "flat",
     "ui.activities.defaultRange": "7d",
     "ui.files.viewMode": "list",
     "ui.files.previewOpen": true,

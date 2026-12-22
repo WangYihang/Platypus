@@ -281,6 +281,23 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server) IP locations are right again. With newer ip2region databases
+  every field was shown one place off: the city as the province, the ISP
+  as the city and the country code as the ISP, in the web UI, the API and
+  the host notifications. Databases in the older layouts still work, and
+  the API has the ISO code as `country_code`. Builds now take the
+  database from one pinned upstream commit and check its SHA-256, where
+  they took whatever upstream had that day.
+
+- (inventory) A masked policy now also masks a secret that is an argument of
+  its own in a process command line, as in `--password x`; only
+  `--password=x` was masked (#471). In recorded commands a secret after two
+  flags, as in `--password --token x`, was shown.
+
+- (users) Resetting a user's password or deleting a user now also checks
+  the user's role in each of their projects, and editing a role checks
+  each project where a member has it. Only a global admin makes or
+  changes a global admin.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser
@@ -289,6 +306,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `TERM`, such as an agent started by systemd or in a container: a new
   terminal then gets `xterm-256color`. A `TERM` of the agent or of the
   request is kept. (#493)
+
+- (hosts) *Processes* no longer shows its rows in the wrong order when a
+  process exits while a Linux agent reads the list. The agent had counted
+  it, so the page took the list for a cut one and did not sort, search or
+  filter it, for one refresh. `total_count` of `GET .../processes` and
+  `truncated` of the MCP tool `list_processes` are right too.
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
@@ -458,8 +481,38 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   published yet. The icon of the Helm chart is now the one of the website;
   charts already released point to the removed file and show no icon. (#493)
 
+- (ui) The host list shows each host's public IP with its place and ISP:
+  what the agent found out for itself, else the address its link comes
+  from, never a private one. *Primary IP* is now off until chosen under
+  **Columns**; what you chose before stays. Host page, sessions,
+  approvals and notifications write place and ISP the same way, and the
+  `.PublicAddress` of a notification template is empty where a host has
+  only a private address. See [hosts](docs/hosts.md#searching-filtering-and-sorting).
+
+- (ui) An icon of the operating system stands before its name, in the host
+  list, on the host page, for hosts waiting for approval and in the
+  topology. A Mac reads **macOS**, not Darwin. The marks and their
+  licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+- (ui, api, mcp) The host list and the host page show each online host's
+  latency, the round trip between the server and the agent (`latency_ms`).
+  The server pings the agents on the links they have, with the heartbeat
+  every 20 seconds; agents need no upgrade. The list is at most about two
+  minutes behind. Migration 000078 adds the column `hosts.latency_ms`.
+  See [latency](docs/hosts.md#latency).
+
+- (ui, api) *Hosts → Map*, the third view of the hosts: where they are,
+  by their public addresses, on a flat map or a turning globe. Hosts in
+  one place share a marker with their number and how many are online; it
+  opens the list of them. Hosts without a public address or a known place
+  are counted beside the map. The map and the coordinates are part of
+  Platypus, so it works without internet access; places are as
+  approximate as IP locations are. For the API:
+  `GET /api/v1/projects/:pid/hosts/places`, and `place=` in the host list.
+  See [the host map](docs/hosts.md#the-host-map).
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
-  the host list: **List | Topology** at the start of its toolbar. Its
+  the host list: **List | Topology | Map** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the
   list keeps its filters while you look at the topology.
 
@@ -636,6 +689,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     what the role allows.
   - Landmarks, a skip link, one page heading, a visible keyboard focus and
     no motion for those who ask for none. No page scrolls sideways at 390px.
+- (hosts) **Report** on the page of a host makes one document with what the
+  server has stored about it (#471): findings, alerts, SSH, logins,
+  autostart, containers, processes, packages and more, each with its age
+  and with what is missing. It is stored and never changes; the new view
+  **Reports** lists a host's reports to open, download (HTML that prints
+  well and needs nothing else, or JSON) and delete. Works for offline and
+  archived hosts, whose page *Hosts → Archived* now links to. Commands and
+  environment values are only in it when asked for, with secrets masked
+  whatever the host's policy. A reader never sees more than the views show
+  them. `reports.retention_days` limits how long reports are kept (default:
+  forever). In the activity log as `host.report.*`. Migration 000079. See
+  [host report](docs/host-report.md).
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and
   at jobs, systemd units, init scripts, shell, SSH and desktop startup

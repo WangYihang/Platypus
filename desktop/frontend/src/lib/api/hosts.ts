@@ -17,6 +17,9 @@ export interface Host {
     // window when the list was made). Prefer it via hostOnline(): a 304 from the list
     // keeps last_seen_at as it was while the host stays online.
     online?: boolean;
+    // Round trip between the server and the agent. Absent while the host
+    // is offline or not measured yet; in the list up to two minutes old.
+    latency_ms?: number;
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.
@@ -244,6 +247,7 @@ export interface RemoteIpInfo {
     is_private?: boolean;
     is_loopback?: boolean;
     country?: string;
+    country_code?: string;
     province?: string;
     city?: string;
     isp?: string;
@@ -283,6 +287,8 @@ export interface HostQuery {
     /** "outdated": what agent_upgrades/summary lists. */
     agent?: readonly string[];
     tag?: readonly string[];
+    /** The id of a HostPlace, "no_address" or "unknown". */
+    place?: string;
     sort?: string;
     desc?: boolean;
 }
@@ -316,6 +322,38 @@ function walkHosts(path: string, first: HostListPage): Promise<Host[]> {
         const p = await authJSON<HostListPage>(pagePath(path, { cursor }));
         return { items: p.hosts, next_cursor: p.next_cursor };
     });
+}
+
+export interface HostCount {
+    hosts: number;
+    online: number;
+}
+
+/** A place with hosts, as the location database names it. */
+export interface HostPlace extends HostCount {
+    id: string;
+    country: string;
+    country_code: string;
+    province?: string;
+    city?: string;
+    /** What is known of the place; its coordinates are of that. */
+    precision: "city" | "province" | "country";
+    lat: number;
+    lon: number;
+}
+
+export interface HostPlaces {
+    /** The places with the most hosts first. */
+    places: HostPlace[];
+    no_address: HostCount;
+    unknown: HostCount;
+    /** false: the server has no location database. */
+    database: boolean;
+}
+
+/** Where the project's hosts are, but those waiting for approval. */
+export function listHostPlaces(pid: string): Promise<HostPlaces> {
+    return authJSONRevalidated<HostPlaces>(`/api/v1/projects/${pid}/hosts/places`);
 }
 
 /** One value a host list can be filtered by. */

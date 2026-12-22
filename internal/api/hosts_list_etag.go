@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -34,34 +35,57 @@ var hostListBootNonce = func() string {
 
 // hostListETag fingerprints everything GET /projects/:pid/hosts shows:
 // the project's host-list revision (any host row change and any latest
-// scan change) and which of its hosts are online now. A heartbeat that
-// keeps a host online moves neither, so an idle fleet polls 304s.
+// scan change), which location database is loaded, which of its hosts are
+// online now, and which of those have a latency. A heartbeat that keeps a
+// host online moves none of them, so an idle fleet polls 304s; for the
+// latencies themselves see hostLatencyTick.
 func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	online := make([]string, 0, len(seen))
 	for _, s := range seen {
 		if operations.SeenRecently(s.LastSeenAt, now) {
-			online = append(online, s.ID)
+			online = append(online, s.ID+":"+strconv.FormatBool(s.HasLatency))
 		}
 	}
 	sort.Strings(online)
 	h := sha256.New()
-	h.Write([]byte(hostListBootNonce + "|" + strconv.FormatInt(rev, 10) + "|" + strings.Join(online, ",")))
+	h.Write([]byte(hostListBootNonce + "|" + strconv.FormatInt(rev, 10) + "|" + strconv.FormatInt(ipinfo.Generation(), 10) + "|" + strings.Join(online, ",")))
 	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
+}
+
+// hostLatencyMaxAge is how far the latencies of a polled host list may be
+// behind.
+const hostLatencyMaxAge = 2 * time.Minute
+
+// hostLatencyTick goes up every hostLatencyMaxAge while a host of the list
+// shows a latency, else it is 0. Latencies change all the time: rather
+// than with each change, the list's ETag changes with the tick, so a poll
+// is a full response once per tick. Host list change events (/notify)
+// leave it out.
+func hostLatencyTick(seen []storage.HostSeen, now time.Time) int64 {
+	for _, s := range seen {
+		if s.HasLatency && operations.SeenRecently(s.LastSeenAt, now) {
+			return now.UnixNano() / int64(hostLatencyMaxAge)
+		}
+	}
+	return 0
 }
 
 // hostListUnchanged sends the ETag of a response read from project's
 // host list and reports whether the client has it already, in which case
 // it has answered 304 (or, on an error, that error). The ETag is the
 // list's own (see hostListETag; tag edits move the revision, 000064)
-// salted with the path and query, so two different responses never share
-// one, and a page of an unchanged list keeps its ETag.
+// salted with the latency tick and with the path and query, so two
+// different responses never share one, and a page of an unchanged list
+// keeps its ETag until the next tick.
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
 		writeOpJSONError(c, err)
 		return true
 	}
-	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, time.Now()) + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
+	now := time.Now()
+	tick := strconv.FormatInt(hostLatencyTick(rev.Seen, now), 10)
+	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, now) + "|" + tick + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
 	etag := `"hl-` + hex.EncodeToString(sum[:12]) + `"`
 	c.Header("ETag", etag)
 	c.Header("Cache-Control", "private, no-cache")

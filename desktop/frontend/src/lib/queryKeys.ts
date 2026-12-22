@@ -24,6 +24,8 @@ export const qk = {
         ["hosts", projectId, "suggestions", word] as const,
     hostFilters: (projectId: string) =>
         ["hosts", projectId, "filters"] as const,
+    hostPlaces: (projectId: string) =>
+        ["hosts", projectId, "places"] as const,
     hostSummary: (projectId: string) =>
         ["hosts", projectId, "summary"] as const,
     host: (projectId: string, hostId: string) =>
@@ -42,6 +44,12 @@ export const qk = {
         ["hostEnvironment", projectId, hostId] as const,
     inventoryStatus: (projectId: string, hostId: string) =>
         ["inventoryStatus", projectId, hostId] as const,
+    hostReportContents: (projectId: string, hostId: string) =>
+        ["hostReportContents", projectId, hostId] as const,
+    hostReports: (projectId: string, hostId: string) =>
+        ["hostReports", projectId, hostId] as const,
+    hostReport: (projectId: string, hostId: string, reportId: string) =>
+        ["hostReport", projectId, hostId, reportId] as const,
     hostAnnotations: (projectId: string, hostId: string) =>
         ["hostAnnotations", projectId, hostId] as const,
     hostControlProof: (projectId: string, hostId: string) =>

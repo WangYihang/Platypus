@@ -17,7 +17,7 @@ import {
     listMatchingHosts,
 } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
-import { useHostPages, useHostFilters, usePendingHosts } from "@/lib/queries/hosts";
+import { DECIDED, useHostPages, useHostFilters, usePendingHosts } from "@/lib/queries/hosts";
 import { hasRole } from "@/lib/roles";
 import { useProjectRole } from "@/lib/useProjectRole";
 import { sortOf, type TableSort, useTableState } from "@/lib/useTableState";
@@ -44,8 +44,6 @@ export default function HostsView() {
 }
 
 const BY_NAME: TableSort = { id: "hostname", desc: false };
-// Pending hosts are in the banner, so the list leaves them out.
-const DECIDED = ["online", "offline", "rejected"];
 
 function HostsTable() {
     const project = useCurrentProject();

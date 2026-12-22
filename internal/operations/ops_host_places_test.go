@@ -1,0 +1,168 @@
+package operations
+
+import (
+	"context"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/ipinfo"
+	"github.com/WangYihang/Platypus/internal/ipinfo/ipinfotest"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+const suzhou = "CN|江苏省|苏州市"
+
+func addHost(tb testing.TB, db *storage.DB, project, name, egress string, approval storage.HostApprovalStatus, seen time.Time) *storage.Host {
+	tb.Helper()
+	h, err := db.Hosts().Upsert(context.Background(), &storage.HostIdentity{
+		ProjectID: project, MachineID: "mid-" + name, Fingerprint: "fp-" + name, Hostname: name,
+		SeenAt: seen, InitialApproval: approval,
+	})
+	if err != nil {
+		tb.Fatal(err)
+	}
+	if err := db.Hosts().SetEgressIP(context.Background(), h.ID, egress); err != nil {
+		tb.Fatal(err)
+	}
+	return h
+}
+
+func TestHostPlaces(t *testing.T) {
+	ipinfotest.Install(t, map[string]string{
+		"1.1.1.0/24": "中国|江苏省|苏州市|电信|CN",
+		"1.1.2.0/24": "中国|江苏省|0|电信|CN",
+		"9.9.9.0/24": "Japan|0|0|0|JP",
+	})
+	f := newFixture(t)
+	ctx := context.Background()
+	if _, err := f.db.ExecContext(ctx, `DELETE FROM hosts WHERE project_id = 'A'`); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	approved := storage.HostApprovalApproved
+	addHost(t, f.db, "A", "sz-1", "1.1.1.1", approved, now)
+	addHost(t, f.db, "A", "sz-2", "1.1.1.2", approved, now.Add(-time.Hour))
+	addHost(t, f.db, "A", "js", "1.1.2.1", approved, now)
+	addHost(t, f.db, "A", "jp", "9.9.9.9", approved, now)
+	addHost(t, f.db, "A", "lan", "10.0.0.1", approved, now)
+	addHost(t, f.db, "A", "silent", "", approved, now.Add(-time.Hour))
+	addHost(t, f.db, "A", "nowhere", "8.8.8.8", approved, now)
+	addHost(t, f.db, "A", "waits", "1.1.1.3", storage.HostApprovalPending, now)
+	gone := addHost(t, f.db, "A", "gone", "1.1.1.4", approved, now)
+	if err := f.db.Hosts().Archive(ctx, gone.ID, f.callers["admin"].UserID, "", now); err != nil {
+		t.Fatal(err)
+	}
+	addHost(t, f.db, "B", "other", "1.1.1.5", approved, now)
+
+	viewer := f.callers["viewer"]
+	res, err := f.svc.HostPlaces.Do(ctx, viewer, &ProjectRequest{Project: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, p := range res.Places {
+		got[p.ID] = fmt.Sprintf("%s %d/%d", p.Precision, p.Online, p.Hosts)
+	}
+	want := map[string]string{suzhou: "city 1/2", "CN|江苏省|": "province 1/1", "JP||": "country 1/1"}
+	if fmt.Sprint(got) != fmt.Sprint(want) || res.Places[0].ID != suzhou {
+		t.Errorf("places = %v, want %v with Suzhou first", got, want)
+	}
+	if res.NoAddress != (HostCount{2, 1}) || res.Unknown != (HostCount{1, 1}) || !res.Database {
+		t.Errorf("rest = %+v %+v %v", res.NoAddress, res.Unknown, res.Database)
+	}
+
+	// The host list finds the hosts of each, page by page.
+	for place, want := range map[string][]string{
+		suzhou: {"sz-1", "sz-2"}, "JP||": {"jp"}, PlaceNoAddress: {"lan", "silent"}, PlaceUnknown: {"nowhere"}, "FR||": nil,
+	} {
+		var names []string
+		req := &ListHostsRequest{Project: "A", Place: place, States: []string{"online", "offline"}, Limit: 1}
+		for {
+			page, err := f.svc.ListHosts.Do(ctx, viewer, req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if page.Total != len(want) {
+				t.Errorf("%s: total %d, want %d", place, page.Total, len(want))
+			}
+			for _, h := range page.Hosts {
+				names = append(names, h.Hostname)
+			}
+			if req.Cursor = page.NextCursor; req.Cursor == "" {
+				break
+			}
+		}
+		if !slices.Equal(names, want) {
+			t.Errorf("%s: hosts %v, want %v", place, names, want)
+		}
+	}
+
+	// Who may not see the project's hosts may not see where they are.
+	if _, err := f.svc.HostPlaces.Do(ctx, f.callers["non-member"], &ProjectRequest{Project: "A"}); err == nil {
+		t.Error("an outsider was answered")
+	}
+}
+
+func TestHostPlacesWithoutDatabase(t *testing.T) {
+	ipinfotest.Install(t, nil)
+	f := newFixture(t)
+	addHost(t, f.db, "A", "sz-1", "1.1.1.1", storage.HostApprovalApproved, time.Now().UTC())
+	res, err := f.svc.HostPlaces.Do(context.Background(), f.callers["viewer"], &ProjectRequest{Project: "A"})
+	if err != nil || res.Database || len(res.Places) != 0 || res.Unknown.Hosts != 1 {
+		t.Fatalf("%+v %v, want no database and an unknown place", res, err)
+	}
+}
+
+// BenchmarkHostPlaces is the map of 5,000 hosts at addresses all over the
+// world, with the real database (`task data`): with no lookup cached, as
+// after a start, and as a poll finds them; and one place's page of hosts.
+func BenchmarkHostPlaces(b *testing.B) {
+	path, err := filepath.Abs("../ipinfo/data/ip2region_v4.xdb")
+	if err != nil {
+		b.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		b.Skip("no location database (run `task data`)")
+	}
+	b.Setenv("PLATYPUS_IP2REGION_V4_XDB", path)
+	f := newScaleFixture(b, 5000)
+	ctx := context.Background()
+	rng := rand.New(rand.NewPCG(1, 2))
+	for _, h := range f.hosts() {
+		if err := f.svc.db.Hosts().SetEgressIP(ctx, h.ID, fmt.Sprintf("%d.%d.%d.%d", 1+rng.IntN(222), rng.IntN(256), rng.IntN(256), rng.IntN(256))); err != nil {
+			b.Fatal(err)
+		}
+	}
+	places := func(b *testing.B) *HostPlacesResult {
+		res, err := f.svc.HostPlaces.Do(ctx, f.mcp, &ProjectRequest{Project: f.project()})
+		if err != nil || len(res.Places) < 100 {
+			b.Fatalf("%+v %v", res, err)
+		}
+		return res
+	}
+	top := places(b).Places[0]
+	b.Run("cold", func(b *testing.B) {
+		for b.Loop() {
+			ipinfo.SetDataDir("")
+			places(b)
+		}
+	})
+	b.Run("cached", func(b *testing.B) {
+		for b.Loop() {
+			b.ReportMetric(float64(len(places(b).Places)), "places")
+		}
+	})
+	b.Run("hosts", func(b *testing.B) {
+		for b.Loop() {
+			res, err := f.svc.ListHosts.Do(ctx, f.mcp, &ListHostsRequest{Project: f.project(), Place: top.ID})
+			if err != nil || res.Total != top.Hosts {
+				b.Fatalf("%+v %v", res, err)
+			}
+		}
+	})
+}

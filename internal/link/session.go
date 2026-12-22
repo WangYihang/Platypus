@@ -164,6 +164,16 @@ func NewServerSession(conn net.Conn) (*Session, error) {
 	return &Session{sess: sess}, nil
 }
 
+// Ping measures one round trip to the peer, with a ping of the
+// multiplexer itself: every peer answers it, whatever its version, and
+// no stream is involved.
+func (s *Session) Ping() (time.Duration, error) {
+	if s.opener != nil {
+		return 0, errors.New("link: Ping on a remote session")
+	}
+	return s.sess.Ping()
+}
+
 // SetLinkSessionID stamps the per-link logging id on this session.
 // Called by the server's AgentLinkService once the agent registers;
 // the value is then echoed automatically in every StreamHeader

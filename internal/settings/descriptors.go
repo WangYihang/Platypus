@@ -199,6 +199,13 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Retention (days)",
 		Description: "Delete finished recordings (the cast in the object store and the entry) that started more than this many days ago. Checked hourly; recordings still in progress are never deleted. 0 (the default) = keep forever; 90 is a reasonable bound.",
 	},
+	{
+		Key:         KeyReportRetentionDays,
+		Type:        typeInt,
+		Section:     "reports",
+		Label:       "Host report retention (days)",
+		Description: "Delete reports on hosts made more than this many days ago. Checked hourly. 0 (the default) = keep forever.",
+	},
 }
 
 func descriptor(key string) (descriptorMeta, bool) {
@@ -258,6 +265,7 @@ var intDefaults = map[string]int{
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
+	KeyReportRetentionDays:               DefaultReportRetentionDays,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean
