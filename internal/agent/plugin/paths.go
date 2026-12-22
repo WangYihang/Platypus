@@ -14,6 +14,7 @@
 //	      <entry>.wasm.minisig            detached signature
 //	      state/                          host_kv_* backing store, mode 0700
 //	  quarantine/<plugin_id>/             binaries that failed verification
+//	  uploads/<upload_id>.json            file uploads in parts, unfinished or lately finished
 //
 // All paths are anchored under the agent's identity dir so test isolation
 // (PLATYPUS_IDENTITY_DIR) keeps working unchanged.
@@ -93,3 +94,6 @@ func (p Paths) StateDir(pluginID string) string {
 func (p Paths) QuarantineDir(pluginID string) string {
 	return filepath.Join(p.root, "quarantine", pluginID)
 }
+
+// UploadsDir holds the journal of the file uploads in parts (upload.go).
+func (p Paths) UploadsDir() string { return filepath.Join(p.root, "uploads") }

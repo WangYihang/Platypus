@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
+  plugin.yaml`, and `--comment` is gone (#568). The server verifies the
+  signature of a plugin before it sends it to an agent, and leaves out
+  system plugins that fail. `task plugins:stage` stops when the system key
+  is missing; `-- --new-key` makes one.
 - (server) **Reading files on hosts now needs the role operator** (#570). The
   upgrade takes `files:read` from the built-in viewer role, so a viewer no
   longer lists, previews or downloads files, or sees transfers: not in the
@@ -325,6 +330,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
+  change its permissions, id or version after signing: the CLI, the server
+  and the agent refuse such a plugin (`manifest_changed`) (#568).
 - (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
   a host and the browser from the web terminal (#488). `sz` needs the
   permission `files:read`, `rz` needs `files:write`. Each file shows in
@@ -346,6 +354,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (files) **Uploading a file over 256 KiB with the Upload button, or saving
+  one in the editor, kept only its last piece** (#567). Files now arrive
+  whole, and success is reported only when the host confirms every byte.
+  Files over about 11 MiB were cut on upload; upgraded agents take them, and
+  for older agents a file over 10 MiB is refused before the existing file is
+  touched. `append` on `/fs/write` and `/fs/upload` overwrote the start of
+  the file: it adds to the end now, and is refused with 501 on older agents.
+  The button named the file on the host "1", "2", ... in place of its name.
+- (files) **Large downloads and archives could end early and still be shown
+  as done** (#571). Downloads of any size work, also with older agents; one
+  that is not complete fails in the browser and in the list of transfers.
+  Archives of more than about 70 MiB need an upgraded agent. Aborted
+  downloads no longer block file listings on that host for minutes.
 - (files) A download that is cut off because its server restarts for an
   upgrade now says so in *Transfers*, as an upload does (#488).
 

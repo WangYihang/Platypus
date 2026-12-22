@@ -129,6 +129,14 @@ enum StreamType {
   // HostMetricsControl carrying reject_code, so the agent stops
   // measuring until the next link.
   STREAM_TYPE_HOST_METRICS = 14;
+
+  // server->agent. One step of a file upload in parts (#565,
+  // file_upload.proto); metadata: FileUploadRequest. The agent serves
+  // it itself, within what sys-files-write may write. Agents that have
+  // it advertise the "file_upload_parts" feature; an older one answers
+  // StreamReject, which decodes as a FileUploadReply carrying
+  // error "unsupported_type".
+  STREAM_TYPE_FILE_UPLOAD = 15;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

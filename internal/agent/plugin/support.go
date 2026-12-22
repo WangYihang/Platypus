@@ -63,6 +63,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureFileWriteAppend,
 		// closeWithPeer.
 		plugincompat.FeatureFileReadStops,
+		// STREAM_TYPE_FILE_UPLOAD (internal/agent/plugin/upload.go).
+		plugincompat.FeatureFileUploadParts,
 	}
 }
 

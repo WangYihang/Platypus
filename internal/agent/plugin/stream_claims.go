@@ -89,10 +89,14 @@ func (r *Registry) StreamClaim(t v2pb.StreamType) (claim StreamClaim, ok bool) {
 // it bypasses the per-type claim lookup (no manifest declares the
 // generic slot) and routes straight to DispatchPluginStream, which
 // parses the embedded PluginStreamRequest header to find the target
-// plugin + stream name.
+// plugin + stream name. STREAM_TYPE_FILE_UPLOAD is served by the agent
+// itself (upload.go), so no manifest can claim it either.
 func (r *Registry) DispatchStream(ctx context.Context, t v2pb.StreamType, stream io.ReadWriteCloser, metadata []byte) (handled bool, err error) {
 	if t == v2pb.StreamType_STREAM_TYPE_PLUGIN_STREAM {
 		return true, r.DispatchPluginStream(ctx, stream, metadata)
+	}
+	if t == v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD {
+		return true, r.serveFileUpload(ctx, stream, metadata)
 	}
 	claim, ok := r.StreamClaim(t)
 	if !ok {
