@@ -764,7 +764,7 @@ tasks:
     internal: true
     label: 'plugin {{base .CRATE}}'
     dir: '{{.CRATE}}'
-    sources: [src/**/*, Cargo.toml, Cargo.lock]
+    sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/examples/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/examples/plugins/shared/*/Cargo.toml']
     generates: [target/wasm32-unknown-unknown/release/*.wasm]
     env: { RUSTFLAGS: -D warnings }
     cmds:
@@ -830,7 +830,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/plugin-test-target'
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/'
@@ -1042,7 +1042,7 @@ tasks:
     internal: true
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
     cmds:
       - for: { var: CRATES }
         cmd: cd {{dir .ITEM}} && cargo fmt
@@ -1153,4 +1153,4 @@ tasks:
   _clean:rust:
     internal: true
     cmds:
-      - rm -rf examples/plugins/*/target examples/plugins/system/*/target
+      - rm -rf examples/plugins/*/target examples/plugins/system/*/target examples/plugins/shared/*/target

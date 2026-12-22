@@ -57,6 +57,7 @@ dist/
 # publisher's writable cache via CARGO_TARGET_DIR.
 examples/plugins/*/target/
 examples/plugins/system/*/target/
+examples/plugins/shared/*/target/
 
 # Wails desktop — un-ignore project scaffold under desktop/build/
 # (global build/ rule above would otherwise hide platform configs).

@@ -14,6 +14,7 @@
 // The wasm build still reports real dead code.
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code, unused_imports))]
 
+use collector::cron::{parse_line, strip_comment_marker, Format, Line};
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
 
@@ -129,7 +130,11 @@ pub fn list_cron_jobs(req: Json<ListRequest>) -> FnResult<String> {
 
     // /etc/crontab — system crontab WITH user field.
     if let Some(body) = read_string("/etc/crontab") {
-        jobs.extend(parse_system_crontab("/etc/crontab", &body, "system_crontab"));
+        jobs.extend(parse_system_crontab(
+            "/etc/crontab",
+            &body,
+            "system_crontab",
+        ));
     }
     // /etc/cron.d/* — same shape.
     for_each_dir_entry_sorted("/etc/cron.d", MAX_DIR_ENTRIES, |e| {
@@ -204,43 +209,29 @@ fn read_user_crontabs(dir: &str) -> Vec<CronJob> {
 
 // ---- parsers (pure, host-testable) ----
 
-// parse_system_crontab handles the format used by /etc/crontab and
-// /etc/cron.d/*: each non-comment line is
-//   <minute> <hour> <dom> <mon> <dow> <user> <command>
-// or a shorthand `@<keyword> <user> <command>` (where <keyword>
-// is reboot/yearly/monthly/weekly/daily/hourly). Comments and
-// VAR=value lines are skipped. include_disabled rerouting happens
-// in the caller; the parser sets enabled=true for live lines and
-// scans commented lines as enabled=false (so disabled-job audits
-// can find them).
-fn parse_system_crontab(path: &str, body: &str, kind: &str) -> Vec<CronJob> {
+// parse_crontab returns the jobs of one file, commented-out ones too
+// (enabled=false), so audits can find disabled jobs. The caller drops
+// them unless asked. `user` is for the formats without a user field.
+fn parse_crontab(path: &str, user: &str, body: &str, kind: &str, format: Format) -> Vec<CronJob> {
     let mut out = Vec::new();
     for (i, raw) in body.lines().enumerate() {
         let (text, enabled) = strip_comment_marker(raw);
-        let trimmed = text.trim();
-        if trimmed.is_empty() || is_var_assignment(trimmed) {
+        let Line::Job(job) = parse_line(text, format) else {
             continue;
-        }
-        let (schedule, after) = match split_schedule(trimmed) {
-            Some(p) => p,
-            None => continue,
         };
-        // Next token is user, rest is command.
-        let after = after.trim_start();
-        let space = match after.find(char::is_whitespace) {
-            Some(i) => i,
-            None => continue,
-        };
-        let user = after[..space].to_string();
-        let command = after[space..].trim().to_string();
-        if command.is_empty() {
-            continue;
-        }
         out.push(CronJob {
             source: path.to_string(),
-            user,
-            schedule,
-            command,
+            user: if format == Format::System {
+                job.user
+            } else {
+                user.to_string()
+            },
+            schedule: job.schedule,
+            command: if format == Format::Anacron {
+                format!("[{}] {}", job.name, job.command)
+            } else {
+                job.command
+            },
             kind: kind.to_string(),
             line_no: (i + 1) as u32,
             enabled,
@@ -249,143 +240,16 @@ fn parse_system_crontab(path: &str, body: &str, kind: &str) -> Vec<CronJob> {
     out
 }
 
-// parse_user_crontab is the same as parse_system_crontab minus the
-// user field — the user comes from the filename.
+fn parse_system_crontab(path: &str, body: &str, kind: &str) -> Vec<CronJob> {
+    parse_crontab(path, "", body, kind, Format::System)
+}
+
 fn parse_user_crontab(path: &str, user: &str, body: &str) -> Vec<CronJob> {
-    let mut out = Vec::new();
-    for (i, raw) in body.lines().enumerate() {
-        let (text, enabled) = strip_comment_marker(raw);
-        let trimmed = text.trim();
-        if trimmed.is_empty() || is_var_assignment(trimmed) {
-            continue;
-        }
-        let (schedule, after) = match split_schedule(trimmed) {
-            Some(p) => p,
-            None => continue,
-        };
-        let command = after.trim().to_string();
-        if command.is_empty() {
-            continue;
-        }
-        out.push(CronJob {
-            source: path.to_string(),
-            user: user.to_string(),
-            schedule,
-            command,
-            kind: "crontab".to_string(),
-            line_no: (i + 1) as u32,
-            enabled,
-        });
-    }
-    out
+    parse_crontab(path, user, body, "crontab", Format::User)
 }
 
-// parse_anacrontab handles /etc/anacrontab. Format:
-//   <period_days> <delay_minutes> <job_id> <command>
-// plus VAR=value assignments + comments. Periods can be the
-// symbolic "@daily"/"@weekly"/"@monthly".
 fn parse_anacrontab(body: &str) -> Vec<CronJob> {
-    let mut out = Vec::new();
-    for (i, raw) in body.lines().enumerate() {
-        let (text, enabled) = strip_comment_marker(raw);
-        let trimmed = text.trim();
-        if trimmed.is_empty() || is_var_assignment(trimmed) {
-            continue;
-        }
-        // Anacron lines have at least 4 tokens.
-        let parts: Vec<&str> = trimmed.splitn(4, char::is_whitespace).collect();
-        if parts.len() < 4 {
-            continue;
-        }
-        let schedule = format!("{} (delay {}min)", parts[0], parts[1]);
-        let job_id = parts[2].to_string();
-        let command = parts[3].trim().to_string();
-        if command.is_empty() {
-            continue;
-        }
-        out.push(CronJob {
-            source: "/etc/anacrontab".to_string(),
-            user: "root".to_string(),
-            schedule,
-            command: format!("[{job_id}] {command}"),
-            kind: "anacron".to_string(),
-            line_no: (i + 1) as u32,
-            enabled,
-        });
-    }
-    out
-}
-
-// strip_comment_marker peels a leading `#` off the line if present
-// and reports whether the line was a live entry. Trailing inline
-// comments (after the command) are preserved — cron interprets a
-// `#` mid-command literally, so peeling them would corrupt the
-// command. Returns (text-without-leading-#, enabled).
-fn strip_comment_marker(raw: &str) -> (&str, bool) {
-    let trimmed_start = raw.trim_start();
-    if let Some(rest) = trimmed_start.strip_prefix('#') {
-        // Disabled — return the rest, less the leading whitespace.
-        // Heuristic: if the rest doesn't look like a job
-        // (no schedule), parse_* will skip it anyway.
-        return (rest, false);
-    }
-    (raw, true)
-}
-
-fn is_var_assignment(line: &str) -> bool {
-    // VAR=value lines have an `=` before any whitespace AND no
-    // leading digit / `@` / `*` (which would mark a schedule).
-    let bytes = line.as_bytes();
-    if bytes.is_empty() {
-        return false;
-    }
-    let first = bytes[0];
-    if first == b'@' || first == b'*' || first.is_ascii_digit() {
-        return false;
-    }
-    let eq = match line.find('=') {
-        Some(i) => i,
-        None => return false,
-    };
-    let ws = line.find(char::is_whitespace).unwrap_or(usize::MAX);
-    eq < ws
-}
-
-// split_schedule peels the schedule off the front of a crontab
-// line. Returns (schedule, rest) on success. Handles:
-//   - "@reboot ..." / "@daily ..." / "@yearly ..." etc.
-//   - "M H DOM MON DOW ..." (5 whitespace-separated fields)
-fn split_schedule(line: &str) -> Option<(String, &str)> {
-    let trimmed = line.trim_start();
-    if trimmed.starts_with('@') {
-        // Shorthand: one token, then rest.
-        let space = trimmed.find(char::is_whitespace)?;
-        return Some((trimmed[..space].to_string(), &trimmed[space..]));
-    }
-    // Five fields separated by whitespace. Walk char-by-char so the
-    // schedule string preserves its original spacing.
-    let mut field = 0;
-    let mut prev_was_ws = true;
-    let mut transitions = 0;
-    let bytes = trimmed.as_bytes();
-    let mut split_at = None;
-    for (i, &b) in bytes.iter().enumerate() {
-        let is_ws = b == b' ' || b == b'\t';
-        if is_ws && !prev_was_ws {
-            transitions += 1;
-            field += 1;
-            if field == 5 {
-                split_at = Some(i);
-                break;
-            }
-        }
-        prev_was_ws = is_ws;
-    }
-    let split_at = split_at?;
-    if transitions < 5 {
-        return None;
-    }
-    Some((trimmed[..split_at].to_string(), &trimmed[split_at..]))
+    parse_crontab("/etc/anacrontab", "root", body, "anacron", Format::Anacron)
 }
 
 // ---- host helpers ----
@@ -593,80 +457,6 @@ fn visit_by_name(mut entries: Vec<DirEntryJSON>, mut visit: impl FnMut(DirEntryJ
 mod tests {
     use super::*;
 
-    // ---- split_schedule ----
-
-    #[test]
-    fn split_five_field_schedule() {
-        let (sched, rest) = split_schedule("0 5 * * * root /usr/bin/foo").unwrap();
-        assert_eq!(sched, "0 5 * * *");
-        assert_eq!(rest.trim_start(), "root /usr/bin/foo");
-    }
-
-    #[test]
-    fn split_shorthand_reboot() {
-        let (sched, rest) = split_schedule("@reboot /usr/bin/foo").unwrap();
-        assert_eq!(sched, "@reboot");
-        assert_eq!(rest.trim_start(), "/usr/bin/foo");
-    }
-
-    #[test]
-    fn split_shorthand_daily() {
-        let (sched, rest) = split_schedule("@daily root /usr/bin/foo").unwrap();
-        assert_eq!(sched, "@daily");
-        assert!(rest.contains("root"));
-    }
-
-    #[test]
-    fn split_too_few_fields() {
-        assert!(split_schedule("0 5 * *").is_none());
-    }
-
-    #[test]
-    fn split_compound_schedule_preserves_spacing() {
-        // Crontab fields can contain commas, slashes, ranges.
-        let (sched, _) = split_schedule("*/15 0,12 * * 1-5 root job").unwrap();
-        assert_eq!(sched, "*/15 0,12 * * 1-5");
-    }
-
-    // ---- is_var_assignment ----
-
-    #[test]
-    fn var_assignment_caught() {
-        assert!(is_var_assignment("PATH=/usr/bin"));
-        assert!(is_var_assignment("MAILTO=ops@example.com"));
-        assert!(is_var_assignment("FOO=bar=baz"));
-    }
-
-    #[test]
-    fn schedule_not_var_assignment() {
-        assert!(!is_var_assignment("0 5 * * * root foo"));
-        assert!(!is_var_assignment("@reboot /bin/foo"));
-        assert!(!is_var_assignment("*/5 * * * * foo"));
-    }
-
-    // ---- strip_comment_marker ----
-
-    #[test]
-    fn strip_comment_disabled() {
-        let (text, enabled) = strip_comment_marker("# 0 5 * * * root foo");
-        assert!(!enabled);
-        assert_eq!(text.trim(), "0 5 * * * root foo");
-    }
-
-    #[test]
-    fn strip_comment_indented() {
-        let (text, enabled) = strip_comment_marker("   # 0 5 * * * root foo");
-        assert!(!enabled);
-        assert_eq!(text.trim(), "0 5 * * * root foo");
-    }
-
-    #[test]
-    fn strip_no_comment() {
-        let (text, enabled) = strip_comment_marker("0 5 * * * root foo");
-        assert!(enabled);
-        assert_eq!(text, "0 5 * * * root foo");
-    }
-
     // ---- parse_system_crontab ----
 
     #[test]
@@ -733,11 +523,7 @@ PATH=/usr/bin
 0 8 * * * /home/alice/bin/morning.sh
 @daily /home/alice/bin/cleanup.sh
 ";
-        let jobs = parse_user_crontab(
-            "/var/spool/cron/crontabs/alice",
-            "alice",
-            body,
-        );
+        let jobs = parse_user_crontab("/var/spool/cron/crontabs/alice", "alice", body);
         assert_eq!(jobs.len(), 2);
         for j in &jobs {
             assert_eq!(j.user, "alice");
@@ -832,13 +618,29 @@ mod listdir_page_tests {
     ) -> Result<ListdirPage<String>, String> {
         calls.push((cursor.to_string(), limit));
         if limit == 0 {
-            return Ok(ListdirPage { entries: Vec::new(), next_cursor: String::new(), order: ORDER_FS.to_string() });
+            return Ok(ListdirPage {
+                entries: Vec::new(),
+                next_cursor: String::new(),
+                order: ORDER_FS.to_string(),
+            });
         }
-        let start: usize = if cursor.is_empty() { 0 } else { cursor.trim_start_matches("h:").parse().unwrap() };
+        let start: usize = if cursor.is_empty() {
+            0
+        } else {
+            cursor.trim_start_matches("h:").parse().unwrap()
+        };
         let rev: Vec<String> = names.iter().rev().cloned().collect();
         let end = (start + limit).min(rev.len());
-        let next_cursor = if end < rev.len() { format!("h:{end}") } else { String::new() };
-        Ok(ListdirPage { entries: rev[start..end].to_vec(), next_cursor, order: ORDER_FS.to_string() })
+        let next_cursor = if end < rev.len() {
+            format!("h:{end}")
+        } else {
+            String::new()
+        };
+        Ok(ListdirPage {
+            entries: rev[start..end].to_vec(),
+            next_cursor,
+            order: ORDER_FS.to_string(),
+        })
     }
 
     #[test]
@@ -857,7 +659,10 @@ mod listdir_page_tests {
         .unwrap();
         assert_eq!(cursor, "");
         assert_eq!(calls.len(), 3);
-        assert!(calls.iter().all(|(_, l)| *l > 0), "no release after a full walk");
+        assert!(
+            calls.iter().all(|(_, l)| *l > 0),
+            "no release after a full walk"
+        );
         got.sort();
         assert_eq!(got, all);
     }
@@ -876,14 +681,22 @@ mod listdir_page_tests {
             },
         )
         .unwrap();
-        assert_eq!(calls.last().unwrap(), &(format!("h:{LISTDIR_PAGE_SIZE}"), 0));
+        assert_eq!(
+            calls.last().unwrap(),
+            &(format!("h:{LISTDIR_PAGE_SIZE}"), 0)
+        );
     }
 
     #[test]
     fn fs_order_max_entries_releases_listing() {
         let all = names(LISTDIR_PAGE_SIZE + 50);
         let mut calls = Vec::new();
-        let cursor = walk_dir_pages(LISTDIR_PAGE_SIZE, |c, l| fake_stream(&all, &mut calls, c, l), |_| true).unwrap();
+        let cursor = walk_dir_pages(
+            LISTDIR_PAGE_SIZE,
+            |c, l| fake_stream(&all, &mut calls, c, l),
+            |_| true,
+        )
+        .unwrap();
         assert!(!cursor.is_empty(), "a cut listing still reports more");
         assert_eq!(calls, vec![(String::new(), LISTDIR_PAGE_SIZE), (cursor, 0)]);
     }
@@ -1033,7 +846,10 @@ mod listdir_page_tests {
             close: true,
         })
         .unwrap();
-        assert_eq!(req, r#"{"path":"/etc","cursor":"c","limit":0,"order":"fs","close":true}"#);
+        assert_eq!(
+            req,
+            r#"{"path":"/etc","cursor":"c","limit":0,"order":"fs","close":true}"#
+        );
         let page: ListdirPage<String> =
             serde_json::from_str(r#"{"entries":["a"],"next_cursor":"x"}"#).unwrap();
         assert_eq!(page.entries, vec!["a".to_string()]);

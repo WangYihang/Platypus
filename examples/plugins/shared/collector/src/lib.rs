@@ -1,0 +1,14 @@
+//! Shared parts of the Linux inventory collectors. Everything but wasm.rs
+//! runs natively, so the plugins test their collectors on fake::FakeHost.
+
+pub mod accounts;
+pub mod cron;
+pub mod host;
+pub mod page;
+pub mod text;
+
+#[cfg(any(test, feature = "fake"))]
+pub mod fake;
+
+#[cfg(target_arch = "wasm32")]
+pub mod wasm;

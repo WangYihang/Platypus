@@ -150,6 +150,7 @@ updates:
     directories:
       - "/examples/plugins/*"
       - "/examples/plugins/system/*"
+      - "/examples/plugins/shared/*"
     schedule:
       interval: weekly
       day: monday
