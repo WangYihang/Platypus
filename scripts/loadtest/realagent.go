@@ -136,6 +136,7 @@ func (a *realAgent) measure(ctx context.Context, quiet time.Duration) error {
 		return err
 	}
 	a.add("first connect, with the plugins", first)
+	firstPeak := memoryMB(a.pid, memoryHighest)
 	say("the agent restarts")
 	begin := time.Now()
 	bytes := a.traffic.bytes.Load()
@@ -147,7 +148,6 @@ func (a *realAgent) measure(ctx context.Context, quiet time.Duration) error {
 		return err
 	}
 	a.add("connect, everything collected", again)
-	highest := watchMemory(a.pid)
 	hourly, err := a.spend(func() error {
 		for _, kind := range []string{"ssh-audit", "auth-events"} {
 			if err := a.person.do(ctx, http.MethodPost, "/api/v1/projects/default/hosts/"+a.host+"/"+kind+"/refresh", nil, nil); err != nil {
@@ -175,8 +175,8 @@ func (a *realAgent) measure(ctx context.Context, quiet time.Duration) error {
 	cpu := idle.cpu.Seconds()*perDay + hoursPerDay*hourly.cpu.Seconds() + again.cpu.Seconds()
 	a.res.add("in a day: CPU", "% of a core", 100*cpu/hostDay, 100*agentCPU)
 	a.res.add("in a day: traffic", "MB", idle.mb*perDay+hoursPerDay*hourly.mb+again.mb, agentTrafficMB)
-	a.res.add("memory, quiet", "MB", residentMB(a.pid), 0)
-	a.res.add("memory, highest", "MB", highest(), agentMemoryMB)
+	a.res.add("memory, quiet", "MB", memoryMB(a.pid, memoryNow), 0)
+	a.res.add("memory, highest", "MB", max(firstPeak, memoryMB(a.pid, memoryHighest)), agentMemoryMB)
 	a.res.Notes = append(a.res.Notes, "A day is the quiet use, 24 hourly collections and one of everything. The container has few processes, users and logs: collecting from a real host costs more.")
 	return nil
 }

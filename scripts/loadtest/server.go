@@ -187,15 +187,20 @@ func processCPU(pid int) (time.Duration, error) {
 	return time.Duration(user+system) * jiffy, nil
 }
 
-// residentMB is the memory of a process that is in RAM.
-func residentMB(pid int) float64 {
+// What /proc says about a process: its memory in RAM now, and the highest.
+const (
+	memoryNow     = "VmRSS:"
+	memoryHighest = "VmHWM:"
+)
+
+func memoryMB(pid int, which string) float64 {
 	f, err := os.Open(fmt.Sprintf("/proc/%d/status", pid))
 	if err != nil {
 		return 0
 	}
 	defer func() { _ = f.Close() }()
 	for sc := bufio.NewScanner(f); sc.Scan(); {
-		if rest, ok := strings.CutPrefix(sc.Text(), "VmRSS:"); ok {
+		if rest, ok := strings.CutPrefix(sc.Text(), which); ok {
 			kb, _ := strconv.ParseFloat(strings.Fields(rest)[0], 64)
 			return kb / 1024
 		}
@@ -211,7 +216,7 @@ func watchMemory(pid int) func() float64 {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for {
-			highest = max(highest, residentMB(pid))
+			highest = max(highest, memoryMB(pid, memoryNow))
 			select {
 			case <-stop:
 				return

@@ -257,9 +257,9 @@ func writeHistory(ctx context.Context, p place, st *state) error {
 	}
 	defer func() { _ = db.Close() }()
 	// One connection, tuned for writing: with the server's settings the
-	// data of 1,000 hosts would take hours.
+	// data of 1,000 hosts would take hours. The server sets WAL again.
 	db.SetMaxOpenConns(1)
-	if _, err := db.ExecContext(ctx, `PRAGMA cache_size = -2000000; PRAGMA synchronous = OFF`); err != nil {
+	if _, err := db.ExecContext(ctx, `PRAGMA cache_size = -2000000; PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY`); err != nil {
 		return err
 	}
 	g := &history{db: db, now: time.Now().UTC(), days: st.Days, log: say}
