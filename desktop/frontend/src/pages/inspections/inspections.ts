@@ -35,6 +35,8 @@ export const CHECKS: Readonly<Record<InspectionCheckID, Check>> = {
     allowed_ports: { label: "Allowed ports", about: "A port that others can reach and that is not on your list", view: "network-security", params: { ports: [] } },
     disk: { label: "Disk space", about: "A file system that is too full", view: "usage", params: { percent: 90 } },
     hardware: { label: "Hardware", about: "Findings on hardware and kernel, such as a degraded RAID", view: "hardware", params: severity },
+    updates: { label: "Updates", about: "Security updates or a restart pending, or no recent look for updates", view: "package-audit", params: severity },
+    package_sources: { label: "Package sources", about: "Repositories that are not signed, or that others can change", view: "package-audit", params: severity },
 };
 
 export const CHECK_IDS = Object.keys(CHECKS) as InspectionCheckID[];

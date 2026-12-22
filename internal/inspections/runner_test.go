@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -43,6 +44,7 @@ type snapshot struct {
 	findings   map[string]string // rule -> severity
 	incomplete string
 	listeners  []networksecurity.Listener
+	updates    *packageaudit.Updates
 }
 
 func (w *world) collected(h *storage.Host, s snapshot) {
@@ -70,6 +72,9 @@ func (w *world) collected(h *storage.Host, s snapshot) {
 		var items []*storage.AuditItem
 		for i := range s.listeners {
 			items = append(items, &storage.AuditItem{Seq: int64(i), Type: networksecurity.TypeListener, Item: networksecurity.Item{Type: networksecurity.TypeListener, Listener: &s.listeners[i]}})
+		}
+		if s.updates != nil {
+			items = append(items, &storage.AuditItem{Type: packageaudit.TypeUpdates, Item: packageaudit.Item{Type: packageaudit.TypeUpdates, Updates: s.updates}})
 		}
 		err = w.db.HostAudits(s.kind).Save(ctx, snap, items, findings)
 	}
@@ -265,6 +270,34 @@ func TestAllowedPortsAndDisk(t *testing.T) {
 
 // A check that passed has no row, which must not look like a check that the
 // run did not have, now or before.
+// A host passes only when it is known that no security update is pending.
+func TestUpdates(t *testing.T) {
+	w := newWorld(t, 7)
+	refreshed := w.now.Unix()
+	none, two := 0, 2
+	const pending = "package_audit.security_updates_pending"
+	for i, s := range []snapshot{
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.Known, SecurityTotal: &none, RefreshedUnix: refreshed}},
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.Known, SecurityTotal: &two, RefreshedUnix: refreshed}, findings: map[string]string{pending: "medium"}},
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.NotKnown, SecurityReason: "pacman does not say", RefreshedUnix: refreshed}},
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.PartlyKnown, SecurityTotal: &none, NotMarked: 2, RefreshedUnix: refreshed}},
+		{updates: &packageaudit.Updates{Total: &none, Security: packageaudit.Known, SecurityTotal: &none}},
+		{},
+	} {
+		s.kind = storage.InventoryKindPackageAudit
+		w.collected(w.hosts[i], s)
+	}
+	got := w.results(w.run(w.inspection(storage.InspectionCheck{Check: Updates}, storage.InspectionCheck{Check: PackageSources})), storage.InspectionFilter{})
+	w.want(got, map[string]string{
+		" updates": "passed", "1 updates": "failed", "2 updates": "unknown", "3 updates": "unknown", "4 updates": "unknown", "5 updates": "unknown", "6 updates": "unknown",
+		" package_sources": "passed", "1 package_sources": "passed", "2 package_sources": "passed", "3 package_sources": "passed", "4 package_sources": "passed",
+		"5 package_sources": "passed", "6 package_sources": "unknown",
+	})
+	if r := got["2 updates"]; !strings.HasSuffix(r.Reason, "a security flaw: pacman does not say") {
+		t.Errorf("reason: %q", r.Reason)
+	}
+}
+
 func TestComparison(t *testing.T) {
 	w := newWorld(t, 6)
 	kind, bad := storage.InventoryKindAutostart, map[string]string{"autostart.sudo_everyone": "high"}

@@ -22,7 +22,9 @@ export type InspectionCheckID =
     | "certificates"
     | "allowed_ports"
     | "disk"
-    | "hardware";
+    | "hardware"
+    | "updates"
+    | "package_sources";
 
 /** A check with the parameters it has. */
 export interface InspectionCheck {

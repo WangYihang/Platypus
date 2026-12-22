@@ -18936,7 +18936,7 @@ paths:
       - application/json
       description: |-
         The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,
-        credential_files, exposed_services, certificates, allowed_ports, disk and hardware. Each
+        credential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates and package_sources. Each
         takes max_age_hours (48): older data does not count as passed. Those on findings
         take severity (medium), allowed_ports takes ports, disk takes percent (90).
         Needs alerts:manage, and for each check the permission to read its source.

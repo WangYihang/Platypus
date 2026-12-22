@@ -43,6 +43,8 @@ A check reads stored data and has a parameter or two. Its result is one of:
 | Allowed ports | a listener reachable from outside whose port is not in the list | ports |
 | Disk | a mount at or above P % in the newest minute stored | P (90) |
 | Hardware | findings on hardware and kernel (#449) | severity |
+| Updates | pending security updates, old package lists, a needed restart (#451). Unknown when it is not known which updates fix a security flaw | severity |
+| Package sources | repositories that are not signed, or that others can change (#451) | severity |
 
 A check names its findings by group in Go; a test fails when a new rule is in
 no group, or a new kind of findings has no check. A result keeps up to 5
@@ -50,8 +52,6 @@ findings (id, severity, title) and the total, and the time of the data. **Eviden
 view has it, under that view's permission.
 
 **Not in the first version, though the issue names them:**
-- **Package updates.** No collector knows them: the package list has what is
-  installed and is only read on request. Needs a collector of its own.
 - **Persistence drift.** Only the last collection is stored, so a new cron job
   that no rule objects to is not seen. Recommended as the next step.
 - **Kernel settings, SUID files.** Only the security scan has them, and it
@@ -119,4 +119,5 @@ longer known*. Hosts and checks that only one run has are named.
    for rules, rather than a new permission.
 3. **Exceptions** (this host may allow root login)? Recommended: not yet; an
    excluded tag does it. An exception needs a reason and an end date.
-4. **Package updates:** an issue of its own? Recommended: yes.
+4. **Package updates:** an issue of its own? Recommended: yes. Done: #451 collects
+   them, and two checks judge them.

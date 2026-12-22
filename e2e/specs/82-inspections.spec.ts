@@ -59,7 +59,7 @@ test("an admin adds, runs, changes and deletes one", async ({ page }) => {
     await expect(dialog).toHaveCount(0);
     const added = JSON.parse(calls[0].slice(calls[0].indexOf("{")));
     expect(added.schedule).toEqual({ every: "week", weekday: "monday", at: "03:00", time_zone: "Europe/Berlin" });
-    expect(added.checks).toHaveLength(12);
+    expect(added.checks).toHaveLength(14);
     expect(added.checks.at(-1)).toEqual({ check: "allowed_ports", max_age_hours: 48, ports: ["22", "53/udp"] });
 
     await page.getByRole("button", { name: "Edit Baseline" }).click();
@@ -108,7 +108,7 @@ test("the server runs one and keeps its results", async ({ page }) => {
     await expect(page.getByRole("heading", { name })).toBeVisible();
     await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("There is no earlier run to compare with.")).toBeVisible();
-    await expect(page.getByTestId("inspection-checks-table").locator("tbody tr")).toHaveCount(11);
+    await expect(page.getByTestId("inspection-checks-table").locator("tbody tr")).toHaveCount(13);
     await expect(page.getByTestId("inspection-results-table").locator("tbody tr").first()).toBeVisible();
 
     await page.getByRole("link", { name: "All runs" }).click();

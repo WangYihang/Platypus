@@ -46,11 +46,20 @@ there are; evidence and remediation are on the page of the host.
 | `allowed_ports` | a port that others can reach and that is not in `ports` | `ports`, such as `22`, `8000-8100`, `53/udp` |
 | `disk` | a file system that was at least `percent` full when last measured | `percent`, default 90 |
 | `hardware` | findings on the hardware and the kernel, such as a degraded RAID or memory errors | `severity` |
+| `updates` | pending security updates, package lists that are too old, and a restart that an update needs | `severity` |
+| `package_sources` | repositories whose packages are not checked for who made them, that others than root can change, or that use plain HTTP | `severity` |
 
 `severity` is `medium` unless you give another. Each check also takes
 `max_age_hours`, default 48.
 
-**Not covered:** pending package updates, a change in what starts by itself
+`updates` passes only when it is known that no security update is pending. It
+is `unknown` when the package manager does not say which updates fix a
+security flaw (pacman), when pending updates of other repositories do not say
+so, or when nobody knows how old the package lists are. It does not look up
+known vulnerabilities (CVE), and a restart that cannot be told, as in a
+container, does not count.
+
+**Not covered:** a change in what starts by itself
 that no rule objects to, kernel settings, SUID files, and findings on
 Git repositories.
 
@@ -99,7 +108,7 @@ checks newly failed or were fixed, but no host names. With
 
 | To | Needs |
 |---|---|
-| read inspections, runs and results | `hosts:read`; for `allowed_ports` and `hardware` also `inventory:read` |
+| read inspections, runs and results | `hosts:read`; for `allowed_ports`, `hardware`, `updates` and `package_sources` also `inventory:read` |
 | start a run | `hosts:scan` |
 | create, change and delete | `alerts:manage`, and for each check what reading its results needs |
 

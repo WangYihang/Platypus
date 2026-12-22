@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -29,6 +30,7 @@ var restRules = map[string]string{
 		"resolver_file_writable resolver_unknown",
 	Hardware: "cpu_vulnerable crash_dump disk_offline kernel_oops machine_check memory_corrected memory_uncorrected module_unsigned oom_kills raid_degraded " +
 		"reboot_pending",
+	PackageSources: "repository_not_signed repository_over_http repository_writable",
 }
 
 // leftOut are the kinds of data with findings that no check is about, and
@@ -67,6 +69,7 @@ func TestEveryRuleHasACheck(t *testing.T) {
 		{storage.InventoryKindCredentialFiles, credentialfiles.Category + ".", credentialfiles.Flags()},
 		{storage.InventoryKindHardware, hardware.Category + ".", hardware.Flags()},
 		{storage.InventoryKindNetworkSecurity, networksecurity.Category + ".", networksecurity.Flags()},
+		{storage.InventoryKindPackageAudit, packageaudit.Category + ".", packageaudit.Flags()},
 	} {
 		kinds[src.kind] = true
 		rest := map[string][]string{}
