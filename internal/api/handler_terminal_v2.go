@@ -273,9 +273,10 @@ func runV2Terminal(ctx context.Context, ws *websocket.Conn, term *operations.Ter
 
 	bridge := newTerminalBridge(ctx, ws, stream, term, caller, transfers, recSess)
 
-	// WS → stream pump. Closing the stream unblocks link.ReadFrame on the
-	// main pump, so a silent browser disconnect does not leak the
-	// goroutine and the agent-side PTY.
+	// WS → stream pump. When the browser is gone it stops the main pump,
+	// and with it a transfer; closing the stream ends the agent-side PTY.
+	// So a silent disconnect leaks neither.
+	defer bridge.stop(nil)
 	go func() {
 		defer func() { _ = stream.Close() }()
 		pumpTerminalInput(ctx, ws, bridge, recSess)
@@ -311,6 +312,7 @@ func pumpTerminalInput(ctx context.Context, ws *websocket.Conn, bridge *terminal
 	for {
 		typ, data, err := ws.Read(ctx)
 		if err != nil {
+			bridge.stop(nil)
 			return
 		}
 		if typ != websocket.MessageBinary || len(data) == 0 {

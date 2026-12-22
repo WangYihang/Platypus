@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,10 +49,21 @@ const (
 	maxFileName = 255
 	// heldOutput is how long the start of a header may be kept back.
 	heldOutput = 50 * time.Millisecond
-	ctrlC      = 0x03
+	// maxTyped is how much input is kept while it is not clear whether a
+	// transfer starts.
+	maxTyped = 64 << 10
+	// largeFile is the size from which the browser warns, and asks for
+	// each file: LARGE in terminal/TransferPanel.tsx.
+	largeFile = 1 << 30
+	// grownFile is how much a file, such as a log, may grow meanwhile.
+	grownFile = 16 << 20
+	ctrlC     = 0x03
 )
 
-var errTerminalClosed = errors.New("the terminal was closed")
+var (
+	errTerminalClosed = errors.New("the terminal was closed")
+	errHostBlocked    = errors.New("the host stopped reading")
+)
 
 // Variables so that tests need not wait.
 var (
@@ -59,6 +71,9 @@ var (
 	userDecides = 5 * time.Minute
 	// browserAnswers bounds the wait for a chunk of an upload.
 	browserAnswers = 30 * time.Second
+	// hostReads is how long the host may leave what a transfer sends
+	// unread. More is sent only as it acknowledges, so it has room.
+	hostReads = 10 * time.Second
 )
 
 // TerminalOption adds something to the terminal route.
@@ -95,9 +110,12 @@ func terminalTransfers(ops *operations.Service, opts []TerminalOption) *FileArch
 //	        pick                      choose files for the host
 //	        read {file, offset, size} send this part
 //	        end {error}               the transfer is over
-//	browser: accept, files {files}, cancel {error}
+//	browser: accept, files {files}, cancel
+//
+// offer and pick have an id, which their answer repeats.
 type transferMessage struct {
 	Type   string         `json:"type"`
+	ID     int            `json:"id,omitempty"`
 	Name   string         `json:"name,omitempty"`
 	Size   int64          `json:"size,omitempty"` // -1: unknown
 	File   int            `json:"file,omitempty"`
@@ -115,7 +133,8 @@ type transferFile struct {
 // the transfers in it.
 type terminalBridge struct {
 	ctx    context.Context
-	stream io.Writer
+	stop   context.CancelCauseFunc // ends run
+	stream io.WriteCloser
 	output <-chan []byte
 	toWS   func(op byte, payload []byte) error
 	rec    *recording.Session
@@ -125,8 +144,13 @@ type terminalBridge struct {
 
 	writeMu sync.Mutex // one frame at a time to stream
 
+	questions int // asked so far
+
 	mu     sync.Mutex
 	active *terminalTransfer // nil: input goes to the shell
+	// paused: a start header was not from sz or rz. No other is believed
+	// until the user enters a line, which may start one.
+	paused bool
 }
 
 // send writes one frame to the agent.
@@ -136,9 +160,22 @@ func (b *terminalBridge) send(f *v2pb.ProcessFrame) error {
 	return link.WriteFrame(b.stream, f)
 }
 
-// Write types p into the terminal (zmodem.Link).
+func (b *terminalBridge) typeIn(p []byte) error {
+	return b.send(&v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdin{Stdin: p}})
+}
+
+// Write types p into the terminal (zmodem.Link). A host that does not read
+// it loses the terminal: nothing else ends a write that is under way.
 func (b *terminalBridge) Write(p []byte) (int, error) {
-	if err := b.send(&v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdin{Stdin: p}}); err != nil {
+	timeout := time.AfterFunc(hostReads, func() {
+		b.stop(errHostBlocked)
+		_ = b.stream.Close()
+	})
+	err := b.typeIn(p)
+	if !timeout.Stop() {
+		return 0, errHostBlocked
+	}
+	if err != nil {
 		return 0, err
 	}
 	return len(p), nil
@@ -202,20 +239,28 @@ func (b *terminalBridge) run(stream io.Reader) error {
 			if b.show(det.Flush()) != nil {
 				return nil
 			}
+		case <-b.ctx.Done():
+			return context.Cause(b.ctx)
 		}
 	}
 }
 
-// showOrTransfer shows output and, if a transfer starts in it, runs that.
+// showOrTransfer shows output and runs the transfers that start in it.
 func (b *terminalBridge) showOrTransfer(det *zmodem.Detector, p []byte) error {
-	if b.deps == nil {
-		return b.show(p)
+	for b.deps != nil && !b.isPaused() {
+		show, kind, rest := det.Feed(p)
+		if err := b.show(show); err != nil || kind == zmodem.None {
+			return err
+		}
+		p = b.transfer(kind, det.Start(), rest)
 	}
-	p, kind, rest := det.Feed(p)
-	if err := b.show(p); err != nil || kind == zmodem.None {
-		return err
-	}
-	return b.show(b.transfer(kind, rest))
+	return b.show(append(det.Flush(), p...))
+}
+
+func (b *terminalBridge) isPaused() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.paused
 }
 
 // readProcessOutput passes the output of the agent's process on until it
@@ -247,20 +292,26 @@ func readProcessOutput(stream io.Reader, output chan<- []byte, done <-chan struc
 }
 
 // input takes what the user typed. During a transfer it goes nowhere:
-// Ctrl+C ends the transfer.
+// Ctrl+C ends the transfer. Until sz or rz has answered it is kept, for
+// whatever program is there.
 func (b *terminalBridge) input(p []byte) error {
 	b.mu.Lock()
-	t := b.active
-	b.mu.Unlock()
-	if t != nil {
-		if len(p) == 1 && p[0] == ctrlC {
+	if t := b.active; t != nil {
+		defer b.mu.Unlock()
+		if !t.confirmed {
+			t.typed = append(t.typed, p...)
+		}
+		if bytes.IndexByte(p, ctrlC) >= 0 || len(t.typed) > maxTyped {
 			t.cancel()
 		}
 		return nil
 	}
+	if bytes.ContainsAny(p, "\r\n") {
+		b.paused = false
+	}
+	b.mu.Unlock()
 	b.rec.WriteInput(p)
-	_, err := b.Write(p)
-	return err
+	return b.typeIn(p)
 }
 
 // fromBrowser takes a transfer frame. Without a transfer it is ignored.
@@ -301,23 +352,57 @@ type terminalTransfer struct {
 	hostID  string
 	started int  // files so far
 	asked   bool // the user agreed
+
+	// Under mu of the bridge.
+	confirmed bool   // sz or rz is really there
+	typed     []byte // before that
+}
+
+// confirm notes that sz or rz answered. What was typed meanwhile is not for
+// it, and the shell would run it at some later time: it is dropped.
+func (t *terminalTransfer) confirm() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.confirmed, t.typed = true, nil
+}
+
+// passOn gives the kept input to the program that was there all along, and
+// ends t.
+func (t *terminalTransfer) passOn() {
+	t.mu.Lock()
+	t.paused = true
+	t.mu.Unlock()
+	for {
+		t.mu.Lock()
+		p := t.typed
+		t.typed = nil
+		if len(p) == 0 {
+			t.active = nil
+		}
+		if bytes.ContainsAny(p, "\r\n") {
+			t.paused = false
+		}
+		t.mu.Unlock()
+		if len(p) == 0 {
+			return
+		}
+		t.rec.WriteInput(p)
+		_, _ = t.Write(p)
+	}
 }
 
 // transfer runs a transfer to its end and returns the output that follows.
-func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) []byte {
+// start is its header, output like any other if nothing answers.
+func (b *terminalBridge) transfer(kind zmodem.Kind, start, rest []byte) []byte {
 	ctx, cancel := context.WithCancel(b.ctx)
 	defer cancel()
 	t := &terminalTransfer{
 		terminalBridge: b, ctx: ctx, cancel: cancel, kind: kind,
 		answers: make(chan transferMessage, 1), data: make(chan []byte, uploadAhead),
 	}
-	setActive := func(v *terminalTransfer) {
-		b.mu.Lock()
-		b.active = v
-		b.mu.Unlock()
-	}
-	setActive(t)
-	defer setActive(nil)
+	b.mu.Lock()
+	b.active = t
+	b.mu.Unlock()
 
 	var after []byte
 	var err error
@@ -326,9 +411,15 @@ func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) []byte {
 	} else {
 		after, err = zmodem.Send(ctx, b, rest, t.pick)
 	}
-	if errors.Is(err, zmodem.ErrNoPeer) {
-		return after // ordinary output
+	if !t.confirmed { // only this goroutine sets it
+		t.passOn()
+		return append(bytes.Clone(start), after...)
 	}
+	defer func() {
+		b.mu.Lock()
+		b.active = nil
+		b.mu.Unlock()
+	}()
 	end := transferMessage{Type: "end"}
 	if err != nil {
 		end.Error = t.reason(err)
@@ -345,6 +436,7 @@ func (t *terminalTransfer) reason(err error) string {
 		return "download refused: needs the permission files:read"
 	case operations.KindOf(err) == operations.KindForbidden:
 		return "upload refused: needs the permission files:write"
+	case errors.Is(err, errHostBlocked):
 	case t.ctx.Err() != nil, errors.Is(err, context.Canceled):
 		return "file transfer canceled"
 	}
@@ -359,7 +451,8 @@ func (t *terminalTransfer) tell(m transferMessage) error {
 	return t.toWS(termOpcodeTransfer, b)
 }
 
-// authorize asks for the permission of the file manager, once per run.
+// authorize asks for the permission of the file manager. It is asked for
+// each file: a run and its question may take long.
 func (t *terminalTransfer) authorize(op *operations.Op[operations.HostFilesRequest, operations.HostFiles]) error {
 	files, err := op.Do(t.ctx, t.caller, &operations.HostFilesRequest{HostTarget: t.host})
 	if err != nil {
@@ -371,6 +464,8 @@ func (t *terminalTransfer) authorize(op *operations.Op[operations.HostFilesReque
 
 // ask sends a question and waits for the user.
 func (t *terminalTransfer) ask(ctx context.Context, m transferMessage, want string) (transferMessage, error) {
+	t.questions++
+	m.ID = t.questions
 	if err := t.tell(m); err != nil {
 		return m, err
 	}
@@ -379,7 +474,7 @@ func (t *terminalTransfer) ask(ctx context.Context, m transferMessage, want stri
 	for {
 		select {
 		case a := <-t.answers:
-			if a.Type == want {
+			if a.Type == want && a.ID == m.ID {
 				return a, nil
 			}
 		case <-timeout.C:
@@ -392,10 +487,9 @@ func (t *terminalTransfer) ask(ctx context.Context, m transferMessage, want stri
 
 // receive decides on a file that sz offers.
 func (t *terminalTransfer) receive(ctx context.Context, f zmodem.File) (zmodem.Sink, error) {
-	if t.started == 0 && !t.asked {
-		if err := t.authorize(t.deps.ops.FsDownload); err != nil {
-			return nil, err
-		}
+	t.confirm()
+	if err := t.authorize(t.deps.ops.FsDownload); err != nil {
+		return nil, err
 	}
 	if t.started++; t.started > maxTransferFiles {
 		return nil, fmt.Errorf("more than %d files", maxTransferFiles)
@@ -405,26 +499,46 @@ func (t *terminalTransfer) receive(ctx context.Context, f zmodem.File) (zmodem.S
 		t.notice("%s: too large for sz, use the file manager", name)
 		return nil, zmodem.ErrSkip
 	}
-	if !t.asked {
+	if !t.asked || f.Size >= largeFile {
 		if _, err := t.ask(ctx, transferMessage{Type: "offer", Name: name, Size: f.Size}, "accept"); err != nil {
 			return nil, err
 		}
 		t.asked = true
+		if err := t.authorize(t.deps.ops.FsDownload); err != nil {
+			return nil, err
+		}
 	}
 	if err := t.tell(transferMessage{Type: "file", Name: name, Size: f.Size}); err != nil {
 		return nil, err
 	}
-	return &terminalDownload{t: t, row: t.begin(storage.TransferDirectionDownload, name, f.Size)}, nil
+	return &terminalDownload{t: t, size: f.Size, row: t.begin(storage.TransferDirectionDownload, name, f.Size)}, nil
 }
 
 // terminalDownload is one file from the host to the browser.
 type terminalDownload struct {
-	t   *terminalTransfer
-	row *transferRow
-	buf []byte
+	t    *terminalTransfer
+	row  *transferRow
+	size int64 // as announced, -1 when unknown
+	got  int64
+	buf  []byte
+}
+
+// maxDownload is how much is taken of a file announced with size. The user
+// agreed to that size, and was warned of a large one.
+func maxDownload(size int64) int64 {
+	switch {
+	case size < 0:
+		return largeFile
+	case size < largeFile:
+		return min(size+grownFile, largeFile)
+	}
+	return min(size+grownFile, zmodem.MaxSize)
 }
 
 func (d *terminalDownload) Write(p []byte) (int, error) {
+	if d.got += int64(len(p)); d.got > maxDownload(d.size) {
+		return 0, errors.New("the file is larger than announced")
+	}
 	d.buf = append(d.buf, p...)
 	if len(d.buf) < downloadChunk {
 		return len(p), nil
@@ -443,6 +557,9 @@ func (d *terminalDownload) flush() error {
 }
 
 func (d *terminalDownload) Close(err error) error {
+	if err == nil && d.got < d.size {
+		err = errors.New("the file is shorter than announced")
+	}
 	if err == nil {
 		err = d.flush()
 	}
@@ -455,6 +572,7 @@ func (d *terminalDownload) Close(err error) error {
 
 // pick asks the user for the files that rz waits for.
 func (t *terminalTransfer) pick(ctx context.Context) ([]zmodem.Source, error) {
+	t.confirm()
 	if err := t.authorize(t.deps.ops.FsUpload); err != nil {
 		return nil, err
 	}
@@ -490,9 +608,13 @@ type terminalUpload struct {
 	buf   []byte
 }
 
-func (u *terminalUpload) File() zmodem.File {
+// Open is the first check after the user's answer.
+func (u *terminalUpload) Open() (zmodem.File, error) {
+	if err := u.t.authorize(u.t.deps.ops.FsUpload); err != nil {
+		return u.file, err
+	}
 	u.row = u.t.begin(storage.TransferDirectionUpload, u.file.Name, u.file.Size)
-	return u.file
+	return u.file, nil
 }
 
 func (u *terminalUpload) Read(p []byte) (int, error) {
@@ -590,7 +712,9 @@ func (r *transferRow) finish(err error) {
 	status, msg := storage.TransferStatusDone, ""
 	switch {
 	case errors.Is(err, errTerminalClosed):
-		status, msg = storage.TransferStatusCanceled, err.Error()
+		status, msg = storage.TransferStatusCanceled, errTerminalClosed.Error()
+	case errors.Is(err, errHostBlocked):
+		status, msg = storage.TransferStatusFailed, err.Error()
 	case err != nil:
 		status, msg = statusFromCtx(r.t.ctx, storage.TransferStatusFailed), err.Error()
 	default:
@@ -647,16 +771,21 @@ func fileSize(n int64) string {
 
 // newTerminalBridge returns the bridge of one terminal. deps is nil when
 // transfers are off.
-func newTerminalBridge(ctx context.Context, ws *websocket.Conn, stream io.Writer, term *operations.Terminal, caller *operations.Caller, deps *FileArchiveDeps, rec *recording.Session) *terminalBridge {
+func newTerminalBridge(ctx context.Context, ws *websocket.Conn, stream io.WriteCloser, term *operations.Terminal, caller *operations.Caller, deps *FileArchiveDeps, rec *recording.Session) *terminalBridge {
 	var wsMu sync.Mutex
+	runCtx, stop := context.WithCancelCause(ctx)
 	return &terminalBridge{
-		ctx: ctx, stream: stream, rec: rec, deps: deps, caller: caller,
+		ctx: runCtx, stop: stop, stream: stream, rec: rec, deps: deps, caller: caller,
 		host: operations.HostTarget{Project: term.Host.ProjectID, AgentID: term.Host.AgentID},
 		// toWS serialises the single browser-facing write stream.
 		toWS: func(op byte, payload []byte) error {
 			wsMu.Lock()
 			defer wsMu.Unlock()
-			return ws.Write(ctx, websocket.MessageBinary, append([]byte{op}, payload...))
+			// With ctx: ending a write drops the connection.
+			if err := ws.Write(ctx, websocket.MessageBinary, append([]byte{op}, payload...)); err != nil {
+				return fmt.Errorf("%w: %w", errTerminalClosed, err)
+			}
+			return nil
 		},
 	}
 }

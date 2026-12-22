@@ -29,7 +29,7 @@ const GiB = 1 << 30;
 describe("useTransfers", () => {
     it("asks once, shows the progress and gives the keyboard back", async () => {
         const { send, shell, receive } = setup();
-        await receive({ type: "offer", name: "a.txt", size: 2048 });
+        await receive({ type: "offer", id: 7, name: "a.txt", size: 2048 });
         const dialog = await screen.findByRole("dialog", { name: "File transfer" });
         expect(dialog.textContent).toContain("Save a.txt (2.0 KiB)?");
         expect(dialog.textContent).not.toContain("in memory");
@@ -37,17 +37,18 @@ describe("useTransfers", () => {
         await waitFor(() => expect(document.activeElement).toBe(dialog));
 
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
-        expect(send).toHaveBeenCalledWith({ type: "accept" });
+        expect(send).toHaveBeenCalledWith({ type: "accept", id: 7 });
         await receive({ type: "file", name: "a.txt", size: 2048 });
         expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
         await receive({ type: "end" });
         expect(screen.queryByRole("dialog")).toBeNull();
         expect(document.activeElement).toBe(shell);
+        expect(screen.getByRole("status").textContent).toBe("File transfer complete");
     });
 
-    it("says that a large file stays in memory", async () => {
+    it.each([GiB, -1])("says that a file of %d bytes stays in memory", async (size) => {
         const { receive } = setup();
-        await receive({ type: "offer", name: "disk.img", size: GiB });
+        await receive({ type: "offer", id: 7, name: "disk.img", size });
         expect((await screen.findByRole("dialog")).textContent).toContain("in memory until it is complete");
     });
 
@@ -56,7 +57,7 @@ describe("useTransfers", () => {
         ["Ctrl+C", { key: "c", ctrlKey: true }],
     ])("%s cancels only in the panel", async (_, key) => {
         const { send, shell, receive } = setup();
-        await receive({ type: "pick" });
+        await receive({ type: "pick", id: 8 });
         const dialog = await screen.findByRole("dialog");
         fireEvent.keyDown(shell, key);
         expect(send).not.toHaveBeenCalled();

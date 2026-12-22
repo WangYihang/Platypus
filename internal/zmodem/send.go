@@ -8,10 +8,11 @@ import (
 	"strings"
 )
 
-// Source is one file for rz. Done gets the outcome: nil, ErrSkip when rz
-// did not want the file, or the error that ended it.
+// Source is one file for rz. Open is called when it is its turn. Done gets
+// the outcome: nil, ErrSkip when rz did not want the file, or the error that
+// ended it, also one of Open or of an earlier file.
 type Source interface {
-	File() File
+	Open() (File, error)
 	io.Reader
 	Done(err error)
 }
@@ -43,7 +44,7 @@ func (s *session) sendAll(pick func(context.Context) ([]Source, error)) error {
 	if _, err := s.expect(zack); err != nil {
 		return err
 	}
-	s.answered = true
+	s.confirm()
 	files, err := await(s, probe, pick)
 	for i, f := range files {
 		if err == nil || errors.Is(err, ErrSkip) {
@@ -79,7 +80,10 @@ func (s *session) expect(types ...byte) (header, error) {
 }
 
 func (s *session) sendFile(f Source, left int) error {
-	info := f.File()
+	info, err := f.Open()
+	if err != nil {
+		return err
+	}
 	name := strings.ReplaceAll(info.Name, "\x00", "")
 	// Size, modification time (0: unknown), mode, serial number, files left.
 	line := fmt.Sprintf("%s\x00%d 0 0 0 %d\x00", name, info.Size, left)
@@ -134,7 +138,7 @@ func (s *session) sendData(r io.Reader, size int64) error {
 		}
 		at = stop
 		for at < size && at-acked > window {
-			if acked, err = s.acknowledged(); err != nil {
+			if acked, err = s.acknowledged(acked, at); err != nil {
 				return err
 			}
 		}
@@ -142,10 +146,11 @@ func (s *session) sendData(r io.Reader, size int64) error {
 	return nil
 }
 
-// acknowledged waits for how much rz has got.
-func (s *session) acknowledged() (int64, error) {
+// acknowledged waits for how much rz has got: more than before, and no
+// more than was sent.
+func (s *session) acknowledged(before, sent int64) (int64, error) {
 	h, err := s.expect(zack, zrpos, zskip)
-	if err == nil && h.typ != zack {
+	if err == nil && (h.typ != zack || h.pos() <= before || h.pos() > sent) {
 		err = errProtocol
 	}
 	return h.pos(), err

@@ -31,10 +31,10 @@ beforeEach(() => {
 describe("Transfer", () => {
     it("saves every file of a run after one question", async () => {
         const { transfer, sent, views } = setup();
-        transfer.receive({ type: "offer", name: "a.txt", size: 5 });
-        expect(views.at(-1)).toEqual({ step: "offer", name: "a.txt", size: 5 });
-        transfer.accept();
-        expect(sent).toEqual([{ type: "accept" }]);
+        transfer.receive({ type: "offer", id: 7, name: "a.txt", size: 5 });
+        expect(views.at(-1)).toEqual({ step: "offer", id: 7, name: "a.txt", size: 5 });
+        transfer.accept(7);
+        expect(sent).toEqual([{ type: "accept", id: 7 }]);
 
         transfer.receive({ type: "file", name: "a.txt", size: 5 });
         transfer.receive(bytes("he"));
@@ -66,10 +66,10 @@ describe("Transfer", () => {
 
     it("sends the parts the server asks for, in order", async () => {
         const { transfer, sent, views } = setup();
-        transfer.receive({ type: "pick" });
-        expect(views.at(-1)).toEqual({ step: "pick" });
-        transfer.choose([new File(["hello"], "a.txt"), new File(["xyz"], "b.txt")]);
-        expect(sent.shift()).toEqual({ type: "files", files: [{ name: "a.txt", size: 5 }, { name: "b.txt", size: 3 }] });
+        transfer.receive({ type: "pick", id: 8 });
+        expect(views.at(-1)).toEqual({ step: "pick", id: 8 });
+        transfer.choose(8, [new File(["hello"], "a.txt"), new File(["xyz"], "b.txt")]);
+        expect(sent.shift()).toEqual({ type: "files", id: 8, files: [{ name: "a.txt", size: 5 }, { name: "b.txt", size: 3 }] });
 
         transfer.receive({ type: "read", size: 3 });
         transfer.receive({ type: "read", offset: 3, size: 2 });
@@ -87,7 +87,7 @@ describe("Transfer", () => {
         file.slice = () => {
             throw new Error("NotReadableError");
         };
-        transfer.choose([file]);
+        transfer.choose(8, [file]);
         transfer.receive({ type: "read", size: 5 });
         await vi.waitFor(() => expect(sent.at(-1)).toEqual({ type: "cancel" }));
         expect(errors).toEqual(["gone.txt cannot be read"]);
@@ -95,7 +95,7 @@ describe("Transfer", () => {
 
     it("refuses more files than the server takes", () => {
         const { transfer, sent } = setup();
-        transfer.choose(Array.from({ length: 1001 }, () => new File([], "f")));
+        transfer.choose(8, Array.from({ length: 1001 }, () => new File([], "f")));
         expect(sent).toEqual([]);
         expect(errors).toEqual(["Choose at most 1000 files"]);
     });

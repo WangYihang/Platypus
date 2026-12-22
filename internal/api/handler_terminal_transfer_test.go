@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -62,6 +64,7 @@ type transferTerminal struct {
 	typed    chan string // all the host got, once the terminal closed
 	casts    string
 	shown    strings.Builder
+	revoke   func() // takes the file permissions away
 }
 
 // openTransferTerminal opens a terminal on a host that follows steps, as a
@@ -78,6 +81,11 @@ func openTransferTerminal(t *testing.T, steps []hostStep, perms ...string) *tran
 	token := f.Token
 	if len(perms) > 0 {
 		token = shellUserToken(t, f, perms)
+		tt.revoke = func() {
+			if err := f.DB.Roles().Update(context.Background(), &storage.Role{Slug: "shell", Name: "Shell", IsProject: true, UpdatedAt: time.Now().UTC()}, []string{"hosts:exec"}); err != nil {
+				t.Error(err)
+			}
+		}
 	}
 
 	links := core.NewAgentLinkService()
@@ -183,7 +191,8 @@ func (tt *transferTerminal) next(t *testing.T) (m transferMessage, data []byte) 
 
 func (tt *transferTerminal) want(t *testing.T, want transferMessage) {
 	t.Helper()
-	if m, data := tt.next(t); data != nil || m.Type != want.Type || m.Name != want.Name || m.Size != want.Size || m.Error != want.Error {
+	m, data := tt.next(t)
+	if data != nil || m.Type != want.Type || m.Name != want.Name || m.Size != want.Size || m.Error != want.Error {
 		t.Fatalf("frame = %+v, %d bytes; want %+v", m, len(data), want)
 	}
 }
@@ -236,7 +245,8 @@ func TestTerminalTransfer_Download(t *testing.T) {
 	tt := openTransferTerminal(t, szSends)
 	tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
 	tt.write(t, "0ignored during a transfer\r")
-	tt.write(t, `2{"type":"accept"}`)
+	tt.write(t, `2{"type":"accept","id":99}`) // of another question
+	tt.write(t, `2{"type":"accept","id":1}`)
 	tt.want(t, transferMessage{Type: "file", Name: "hello.txt", Size: 6})
 	if _, data := tt.next(t); string(data) != "hello\n" {
 		t.Fatalf("data = %q", data)
@@ -262,7 +272,7 @@ func TestTerminalTransfer_Download(t *testing.T) {
 func TestTerminalTransfer_Upload(t *testing.T) {
 	tt := openTransferTerminal(t, rzTakes)
 	tt.want(t, transferMessage{Type: "pick"})
-	tt.write(t, `2{"type":"files","files":[{"name":"C:\\dir\\up.txt","size":3}]}`)
+	tt.write(t, `2{"type":"files","id":1,"files":[{"name":"C:\\dir\\up.txt","size":3}]}`)
 	tt.want(t, transferMessage{Type: "read", Size: 3})
 	tt.write(t, "3a\nb")
 	tt.want(t, transferMessage{Type: "end"})
@@ -315,7 +325,7 @@ func TestTerminalTransfer_Cancel(t *testing.T) {
 	}{
 		"offer refused":     {szOffer, "offer", `2{"type":"cancel"}`},
 		"picker closed":     {rzWaits, "pick", `2{"type":"cancel"}`},
-		"no file picked":    {rzWaits, "pick", `2{"type":"files"}`},
+		"no file picked":    {rzWaits, "pick", `2{"type":"files","id":1}`},
 		"Ctrl+C":            {szOffer, "offer", "0\x03"},
 		"damaged message":   {szOffer, "offer", "2{"},
 		"unasked file data": {szOffer, "offer", "3xx"},
@@ -341,7 +351,7 @@ func TestTerminalTransfer_Cancel(t *testing.T) {
 func TestTerminalTransfer_CancelDuringUpload(t *testing.T) {
 	tt := openTransferTerminal(t, append(rzTakes[:3:3], hostStep{zAbort, "\r\n$ "}))
 	tt.want(t, transferMessage{Type: "pick"})
-	tt.write(t, `2{"type":"files","files":[{"name":"up.txt","size":300000}]}`)
+	tt.write(t, `2{"type":"files","id":1,"files":[{"name":"up.txt","size":300000}]}`)
 	tt.want(t, transferMessage{Type: "read", Size: uploadChunk})
 	tt.write(t, "3"+strings.Repeat("x", uploadChunk))
 	tt.write(t, `2{"type":"cancel"}`)
@@ -359,6 +369,219 @@ func TestTerminalTransfer_CancelDuringUpload(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].Action != "upload.file" {
 		t.Errorf("activity = %+v", rows)
+	}
+}
+
+// The permission counts when a file moves, not when the question came.
+func TestTerminalTransfer_PermissionTakenAway(t *testing.T) {
+	for name, c := range map[string]struct {
+		steps          []hostStep
+		answer, reason string
+	}{
+		"sz": {szOffer, `2{"type":"accept","id":1}`, "download refused: needs the permission files:read"},
+		"rz": {rzWaits, `2{"type":"files","id":1,"files":[{"name":"up.txt","size":3}]}`, "upload refused: needs the permission files:write"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt := openTransferTerminal(t, append(c.steps[:2:2], hostStep{zAbort, "\r\n$ "}), "hosts:exec", "files:read", "files:write")
+			tt.next(t)
+			tt.revoke()
+			tt.write(t, c.answer)
+			tt.want(t, transferMessage{Type: "end", Error: c.reason})
+			if tt.end(t); len(tt.recorder.finals) != 0 {
+				t.Errorf("transfer rows: %+v", tt.recorder.finals)
+			}
+		})
+	}
+}
+
+// A closed tab cancels the file under way.
+func TestTerminalTransfer_ClosedTab(t *testing.T) {
+	tt := openTransferTerminal(t, rzTakes[:3])
+	tt.want(t, transferMessage{Type: "pick"})
+	tt.write(t, `2{"type":"files","id":1,"files":[{"name":"up.txt","size":300000}]}`)
+	tt.want(t, transferMessage{Type: "read", Size: uploadChunk})
+	_ = tt.ws.CloseNow()
+	if f := tt.recorder.waitFinals(t, 1); f[0].Status != storage.TransferStatusCanceled {
+		t.Errorf("transfer row = %+v", f[0])
+	}
+}
+
+// "sz a; sz b": the second starts in the output that follows the first.
+func TestTerminalTransfer_OneAfterAnother(t *testing.T) {
+	steps := append(szSends[:4:4], hostStep{"**\x18B08", "OO" + strings.TrimPrefix(szSends[0].print, "$ ")})
+	tt := openTransferTerminal(t, append(steps, szSends[1:]...))
+	for id := range 2 {
+		tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+		tt.write(t, fmt.Sprintf(`2{"type":"accept","id":%d}`, id+1))
+		tt.want(t, transferMessage{Type: "file", Name: "hello.txt", Size: 6})
+		tt.next(t)
+		tt.want(t, transferMessage{Type: "saved"})
+		tt.want(t, transferMessage{Type: "end"})
+	}
+	if _, _, rows := tt.end(t); len(rows) != 2 || strings.Contains(tt.shown.String(), "B0") {
+		t.Errorf("%d rows, shown %q", len(rows), tt.shown.String())
+	}
+}
+
+func TestTerminalDownload_AnnouncedSize(t *testing.T) {
+	const kib = 1 << 10
+	for name, c := range map[string]struct {
+		size, sent int64
+		ok         bool
+	}{
+		"exact": {10, 10, true}, "shorter": {10, 9, false}, "a log that grew": {10, 50 * kib, true},
+		"much longer": {10, 10 + grownFile + 1, false}, "unknown": {-1, 50 * kib, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := &terminalBridge{
+				ctx: t.Context(), toWS: func(byte, []byte) error { return nil }, caller: &operations.Caller{},
+				deps: &FileArchiveDeps{Recorder: &FakeTransferRecorder{}, Cancels: NewTransferCancelRegistry(), IDGenerator: func() string { return "id" }},
+			}
+			tr := &terminalTransfer{terminalBridge: b, ctx: t.Context(), cancel: func() {}}
+			d := &terminalDownload{t: tr, size: c.size, row: tr.begin(storage.TransferDirectionDownload, "f", c.size)}
+			n, err := io.Copy(struct{ io.Writer }{d}, io.LimitReader(zeros{}, c.sent))
+			if err = d.Close(err); (err == nil) != c.ok {
+				t.Errorf("%d bytes of %d: %v", n, c.size, err)
+			}
+		})
+	}
+	// Nothing passes the size of the warning without it.
+	for size, want := range map[int64]int64{-1: largeFile, largeFile - 1: largeFile, largeFile: largeFile + grownFile, 1<<32 - 1: 1<<32 - 1} {
+		if got := maxDownload(size); got != want {
+			t.Errorf("maxDownload(%d) = %d, want %d", size, got, want)
+		}
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+// pipeHost is a host under a bridge without a server.
+type pipeHost struct {
+	*terminalBridge
+	prints *io.PipeWriter
+	typed  *io.PipeReader
+	shown  chan string
+	done   chan error
+}
+
+type pipeStream struct {
+	io.Reader
+	*io.PipeWriter
+}
+
+func newPipeHost(t *testing.T) *pipeHost {
+	out, prints := io.Pipe()
+	typed, in := io.Pipe()
+	ctx, stop := context.WithCancelCause(t.Context())
+	h := &pipeHost{prints: prints, typed: typed, shown: make(chan string, 1<<12), done: make(chan error, 1)}
+	h.terminalBridge = &terminalBridge{ctx: ctx, stop: stop, stream: pipeStream{out, in}, deps: &FileArchiveDeps{}, toWS: func(op byte, p []byte) error {
+		h.shown <- string(append([]byte{op}, p...))
+		return nil
+	}}
+	go func() { h.done <- h.run(out) }()
+	t.Cleanup(func() { stop(nil); _ = in.Close(); _ = prints.Close() })
+	return h
+}
+
+func (h *pipeHost) print(s string) {
+	_ = link.WriteFrame(h.prints, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte(s)}})
+}
+
+func (h *pipeHost) wait(t *testing.T, within time.Duration, want string) (all string) {
+	t.Helper()
+	timeout := time.After(within)
+	for !strings.Contains(all, want) {
+		select {
+		case s := <-h.shown:
+			if s[0] != termOpcodeInput {
+				t.Fatalf("the browser got %q", s)
+			}
+			all += s[1:]
+		case <-timeout:
+			t.Fatalf("no %q within %v, only %q", want, within, all)
+		}
+	}
+	return all
+}
+
+// "cat capture.log; ping host": the header in the log holds the terminal up
+// for a moment only, and loses neither output nor keys, Ctrl+C included.
+func TestTerminalBridge_HeaderInALog(t *testing.T) {
+	const header = "**\x18B00000000000000"
+	for name, c := range map[string]struct {
+		keys   []string
+		within time.Duration
+	}{
+		"keys": {[]string{"a", "b"}, 4 * time.Second}, "Ctrl+C": {[]string{"a", "\x03"}, time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newPipeHost(t)
+			typed := make(chan string, 1<<10)
+			go func() {
+				for {
+					var f v2pb.ProcessFrame
+					if link.ReadFrame(h.typed, &f) != nil {
+						return
+					}
+					typed <- string(f.GetStdin())
+				}
+			}()
+			h.print("log " + header + "\r\nend\r\n")
+			<-typed // the answer: a probe is under way
+			for _, k := range c.keys {
+				if err := h.input([]byte(k)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h.print("64 bytes")
+			if out := h.wait(t, c.within, "64 bytes"); out != "log "+header+"\r\nend\r\n64 bytes" {
+				t.Errorf("output = %q", out)
+			}
+			want, got := strings.Join(c.keys, ""), ""
+			for !strings.HasSuffix(got, want) {
+				select {
+				case s := <-typed:
+					got += s
+				case <-time.After(2 * time.Second):
+					t.Fatalf("the program got %q, want %q at its end", got, want)
+				}
+			}
+			// No second probe until a line is entered.
+			h.print(header + "again")
+			h.wait(t, 200*time.Millisecond, "again")
+			if err := h.input([]byte("sz f\r")); err != nil {
+				t.Fatal(err)
+			}
+			<-typed
+			h.print(header)
+			select {
+			case s := <-typed:
+				if !strings.HasPrefix(s, "**\x18B01") {
+					t.Errorf("typed %q", s)
+				}
+			case <-time.After(time.Second):
+				t.Error("no probe after a new line")
+			}
+		})
+	}
+}
+
+// A host that reads nothing loses the terminal instead of blocking it.
+func TestTerminalBridge_HostStopsReading(t *testing.T) {
+	old := hostReads
+	hostReads = 100 * time.Millisecond
+	t.Cleanup(func() { hostReads = old })
+	h := newPipeHost(t)
+	h.print("**\x18B00000000000000")
+	select {
+	case err := <-h.done:
+		if !errors.Is(err, errHostBlocked) {
+			t.Errorf("err = %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("still blocked")
 	}
 }
 

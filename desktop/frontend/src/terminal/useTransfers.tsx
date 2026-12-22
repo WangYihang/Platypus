@@ -19,6 +19,8 @@ export function useTransfers(focusTerminal: () => void): {
     stop: () => void;
 } {
     const [view, setView] = useState<TransferView | null>(null);
+    // Announced by screen readers; the terminal shows it too.
+    const [result, setResult] = useState("");
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     // One promise for all events, so that they keep their order.
     const loading = useRef<Promise<Transfer> | null>(null);
@@ -26,7 +28,10 @@ export function useTransfers(focusTerminal: () => void): {
     const onMessage = useCallback((message: Message, send: SendTransfer) => {
         loading.current ??= Promise.all([import("./transfer"), import("./TransferPanel")]).then(
             ([{ Transfer }, { default: Panel }]) => {
-                const transfer = new Transfer(send, setView);
+                const transfer = new Transfer(send, (next, outcome = "") => {
+                    setView(next);
+                    setResult(outcome);
+                });
                 setLoaded({ transfer, Panel });
                 return transfer;
             },
@@ -44,8 +49,13 @@ export function useTransfers(focusTerminal: () => void): {
         void loading.current?.then((transfer) => transfer.stop(), () => {});
     }, []);
 
-    const panel = view && loaded && (
-        <loaded.Panel view={view} transfer={loaded.transfer} onLeave={focusTerminal} />
+    const panel = loaded && (
+        <>
+            {view && <loaded.Panel view={view} transfer={loaded.transfer} onLeave={focusTerminal} />}
+            <span role="status" className="sr-only">
+                {result}
+            </span>
+        </>
     );
     return { panel, onMessage, stop };
 }

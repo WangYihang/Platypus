@@ -158,6 +158,26 @@ test.describe("as an admin", () => {
         await expectUsable(page);
     });
 
+    test("a header in a log starts nothing, and two commands on a line both work", async ({ page }) => {
+        writeFileSync(path.join(dir, "capture.log"), "before\r\n**\x18B00000000000000\r\nafter\r\n");
+        makeFile("a.txt", 10);
+        await run(page, "cat capture.log");
+        await run(page, "echo typed-$((40+1))"); // while the server probes
+        await expect(rows(page)).toContainText("typed-41", { timeout: 5_000 });
+        await expect(rows(page)).toContainText("after");
+        await expect(panel(page)).toHaveCount(0);
+
+        await run(page, "clear; sz a.txt; sz a.txt");
+        for (let i = 0; i < 2; i++) {
+            await expect(panel(page)).toContainText("Save a.txt", { timeout: 15_000 });
+            const download = page.waitForEvent("download");
+            await button(page, "Save").click();
+            await download;
+        }
+        await expectUsable(page);
+        await expect(rows(page)).not.toContainText("B0000");
+    });
+
     test("the code for transfers is loaded with the first one", async ({ page }) => {
         makeFile("a.txt", 10);
         const loaded: string[] = [];

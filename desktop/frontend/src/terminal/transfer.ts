@@ -9,24 +9,24 @@ import { saveBlob } from "@/lib/saveBlob";
 // ServerMessage and the answers mirror transferMessage in
 // internal/api/handler_terminal_transfer.go.
 export type ServerMessage =
-    | { type: "offer"; name: string; size?: number }
+    | { type: "offer"; id: number; name: string; size?: number }
     | { type: "file"; name: string; size?: number }
     | { type: "saved" }
-    | { type: "pick" }
+    | { type: "pick"; id: number }
     | { type: "read"; file?: number; offset?: number; size: number }
     | { type: "end"; error?: string };
 
 type Answer =
-    | { type: "accept" }
-    | { type: "files"; files: { name: string; size: number }[] }
+    | { type: "accept"; id: number }
+    | { type: "files"; id: number; files: { name: string; size: number }[] }
     | { type: "cancel" };
 
 export type SendTransfer = (message: Answer | Uint8Array) => void;
 
 // What the panel shows. size is null while it is unknown.
 export type TransferView =
-    | { step: "offer"; name: string; size: number | null }
-    | { step: "pick" }
+    | { step: "offer"; id: number; name: string; size: number | null }
+    | { step: "pick"; id: number }
     | { step: "running"; upload: boolean; name: string; done: number; size: number | null };
 
 // MAX_FILES is maxTransferFiles of the server.
@@ -44,10 +44,11 @@ export class Transfer {
     private files: File[] = [];
     private sending: Promise<void> = Promise.resolve();
 
-    // show gets what to show next, null at the end.
+    // show gets what to show next, null at the end with the result to
+    // announce.
     constructor(
         private readonly send: SendTransfer,
-        private readonly show: (view: TransferView | null) => void,
+        private readonly show: (view: TransferView | null, result?: string) => void,
     ) {}
 
     receive(message: ServerMessage | Uint8Array<ArrayBuffer>) {
@@ -57,10 +58,10 @@ export class Transfer {
         }
         switch (message.type) {
             case "offer":
-                this.show({ step: "offer", name: message.name, size: known(message.size) });
+                this.show({ step: "offer", id: message.id, name: message.name, size: known(message.size) });
                 break;
             case "pick":
-                this.show({ step: "pick" });
+                this.show({ step: "pick", id: message.id });
                 break;
             case "file":
                 this.start(message.name, known(message.size));
@@ -75,23 +76,25 @@ export class Transfer {
                 this.sending = this.sending.then(() => this.sendPart(message.file ?? 0, message.offset ?? 0, message.size));
                 break;
             case "end":
-                this.stop();
+                this.stop(message.error || "File transfer complete");
                 break;
         }
     }
 
-    accept() {
-        this.send({ type: "accept" });
+    // id is that of the question on the screen, not of the latest: the
+    // server ignores an answer to an older one.
+    accept(id: number) {
+        this.send({ type: "accept", id });
     }
 
-    choose(files: File[]) {
+    choose(id: number, files: File[]) {
         if (files.length === 0) return;
         if (files.length > MAX_FILES) {
             toast.error(`Choose at most ${MAX_FILES} files`);
             return;
         }
         this.files = files;
-        this.send({ type: "files", files: files.map(({ name, size }) => ({ name, size })) });
+        this.send({ type: "files", id, files: files.map(({ name, size }) => ({ name, size })) });
         this.start(files[0].name, files[0].size);
         this.running(true);
     }
@@ -102,10 +105,10 @@ export class Transfer {
     }
 
     // stop forgets the transfer, also when the terminal closes.
-    stop() {
+    stop(result?: string) {
         this.start("", null);
         this.files = [];
-        this.show(null);
+        this.show(null, result);
     }
 
     private start(name: string, size: number | null) {

@@ -17,7 +17,7 @@ const MaxSize = 1<<32 - 1
 
 // Timing. Variables so that tests need not wait.
 var (
-	probeTimeout = 5 * time.Second        // for the first answer
+	probeTimeout = 2 * time.Second        // for the first answer, in all
 	idleTimeout  = 30 * time.Second       // between two answers
 	keepAlive    = 15 * time.Second       // while the user decides
 	quietAfter   = 700 * time.Millisecond // a canceled sender has stopped
@@ -31,6 +31,8 @@ const (
 	probeText = 4096
 	// maxSubpacket bounds one subpacket; lrzsz sends at most 8 KiB.
 	maxSubpacket = 64 << 10
+	// maxProbe is how much output is held back before the first answer.
+	maxProbe = 32 << 10
 )
 
 // Link is the terminal under a transfer.
@@ -54,24 +56,28 @@ type session struct {
 	link Link
 	buf  []byte // read from link, not consumed
 	// seen is the end of what was consumed since the last header, to find
-	// the shell's prompt in after a failure.
+	// the shell's prompt in after a failure. Before the first answer it is
+	// all that was consumed: it may turn out to be ordinary output.
 	seen     []byte
 	answered bool
+	probeEnd time.Time // of the wait for the first answer
 	heard    time.Time // when the last header came
 }
 
 // run runs f as a transfer. It returns the output to show after it: what
-// the shell printed once sz or rz had ended.
+// the shell printed once sz or rz had ended. If nothing answered, that is
+// all of the output since the start header.
 func run(ctx context.Context, link Link, rest []byte, f func(*session) error) ([]byte, error) {
-	s := &session{ctx: ctx, link: link, buf: bytes.Clone(rest)}
+	s := &session{ctx: ctx, link: link, buf: bytes.Clone(rest), probeEnd: time.Now().Add(probeTimeout)}
 	err := f(s)
 	switch {
+	case !s.answered:
+		if err != nil {
+			s.abort()
+		}
+		return append(s.seen, s.buf...), err
 	case err == nil:
 		return bytes.TrimLeft(s.buf, "\r\x8a\x11"), nil
-	case !s.answered:
-		// Not a transfer: all of it was ordinary output.
-		s.abort()
-		return append(s.seen, s.buf...), err
 	case errors.Is(err, ErrHostCanceled):
 		return lastText(s.drain()), err
 	}
@@ -118,8 +124,21 @@ func lastText(b []byte) []byte {
 	return b[start:]
 }
 
+// confirm notes that sz or rz is really there.
+func (s *session) confirm() {
+	s.answered = true
+	s.seen = nil
+}
+
 // more reads the next output into buf.
 func (s *session) more(timeout time.Duration) error {
+	// Next may prefer waiting output to an end that has come.
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	if timeout <= 0 {
+		return ErrTimeout
+	}
 	ctx, cancel := context.WithTimeout(s.ctx, timeout)
 	defer cancel()
 	p, err := s.link.Next(ctx)
@@ -146,14 +165,17 @@ func (s *session) fill(timeout time.Duration) error {
 func (s *session) readByte() (byte, error) {
 	timeout := idleTimeout
 	if !s.answered {
-		timeout = probeTimeout
+		timeout = time.Until(s.probeEnd)
 	}
 	if err := s.fill(timeout); err != nil {
 		return 0, err
 	}
+	if !s.answered && len(s.seen) >= maxProbe {
+		return 0, ErrNoPeer
+	}
 	b := s.buf[0]
 	s.buf = s.buf[1:]
-	if len(s.seen) >= 2*probeText {
+	if s.answered && len(s.seen) >= 2*probeText {
 		s.seen = append(s.seen[:0], keepEnd(s.seen, probeText)...)
 	}
 	s.seen = append(s.seen, b)
@@ -167,7 +189,9 @@ func (s *session) readHeader() (header, error) {
 		return h, ErrNoPeer
 	}
 	if err == nil {
-		s.seen = s.seen[:0]
+		if s.answered {
+			s.seen = s.seen[:0]
+		}
 		s.heard = time.Now()
 		if h.typ == zcan || h.typ == zabort || h.typ == zferr {
 			err = ErrHostCanceled

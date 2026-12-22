@@ -6,7 +6,8 @@ import { formatBytes } from "@/lib/format";
 
 import type { Transfer, TransferView } from "./transfer";
 
-// From this size on the offer says where the browser keeps the file.
+// From this size on, and when it is not known, the offer says where the
+// browser keeps the file. The server's largeFile.
 const LARGE = 1 << 30;
 
 interface Props {
@@ -64,7 +65,7 @@ export default function TransferPanel({ view, transfer, onLeave }: Props) {
                     Cancel
                 </Button>
                 {view.step === "offer" && (
-                    <Button size="sm" onClick={() => transfer.accept()}>
+                    <Button size="sm" onClick={() => transfer.accept(view.id)}>
                         Save
                     </Button>
                 )}
@@ -79,7 +80,7 @@ export default function TransferPanel({ view, transfer, onLeave }: Props) {
                             multiple
                             className="hidden"
                             aria-label="Files to upload"
-                            onChange={(e) => transfer.choose(Array.from(e.target.files ?? []))}
+                            onChange={(e) => transfer.choose(view.id, Array.from(e.target.files ?? []))}
                         />
                     </>
                 )}
@@ -97,11 +98,11 @@ function Content({ view }: { view: TransferView }) {
                 <div className="flex flex-col gap-1">
                     <p className="break-words">
                         Save <strong className="font-medium">{view.name}</strong>
-                        {view.size !== null && ` (${formatBytes(view.size)})`}?
+                        {view.size === null ? " (size unknown)" : ` (${formatBytes(view.size)})`}?
                     </p>
                     <p className="text-xs text-muted-foreground">
                         Other files sent by the same command are saved too.
-                        {view.size !== null && view.size >= LARGE && " The browser holds this large file in memory until it is complete."}
+                        {(view.size === null || view.size >= LARGE) && " The browser holds the file in memory until it is complete."}
                     </p>
                 </div>
             );

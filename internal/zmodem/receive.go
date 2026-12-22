@@ -14,6 +14,10 @@ type Sink interface {
 	Close(err error) error
 }
 
+// maxInits is how many ZSINIT are answered: sz sends one, and repeats it
+// when the answer is late.
+const maxInits = 5
+
 // Receive takes the files sz sends. rest is the output after the start
 // header. open is asked for each file; it may take its time, and return
 // ErrSkip to pass over the file. Receive returns the output to show next.
@@ -26,6 +30,7 @@ func (s *session) receive(open func(context.Context, File) (Sink, error)) error 
 	if err := s.send(ready); err != nil {
 		return err
 	}
+	inits := 0
 	for {
 		h, err := s.readHeader()
 		if err != nil {
@@ -35,15 +40,13 @@ func (s *session) receive(open func(context.Context, File) (Sink, error)) error 
 		case zfile:
 			var info []byte
 			if info, _, err = s.readSubpacket(h.wide); err == nil {
-				s.answered = true
+				s.confirm()
 				err = s.receiveFile(ready, parseFile(info), open)
 			}
 		case zsinit:
-			if _, _, err = s.readSubpacket(h.wide); err == nil {
-				err = s.send(hexHeader(zack, [4]byte{}))
-			}
+			inits++
+			err = s.acceptInit(h, inits)
 		case zfin:
-			s.answered = true
 			return s.goodbye()
 		}
 		// A repeated ZRQINIT was sent before our answer arrived.
@@ -51,6 +54,17 @@ func (s *session) receive(open func(context.Context, File) (Sink, error)) error 
 			return err
 		}
 	}
+}
+
+// acceptInit answers the nth ZSINIT, whose content does not matter.
+func (s *session) acceptInit(h header, n int) error {
+	if n > maxInits {
+		return errProtocol
+	}
+	if _, _, err := s.readSubpacket(h.wide); err != nil {
+		return err
+	}
+	return s.send(hexHeader(zack, [4]byte{}))
 }
 
 // goodbye answers the ZFIN of sz, which then sends "OO".

@@ -52,5 +52,6 @@ log. A recording of the terminal keeps the name and the size, not the
 content.
 
 Limits: less than 4 GiB a file and 1000 files a command. The browser holds
-a download in memory until it is complete. It does not work on Windows
+a download in memory until it is complete. A file whose size is not known
+(`sz -`) may have 1 GiB. It does not work on Windows
 hosts, nor inside `tmux` or `screen`.

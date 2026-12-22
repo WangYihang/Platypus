@@ -24,6 +24,7 @@ const startLen = 16
 // Detector finds the start of a transfer in a terminal's output.
 type Detector struct {
 	held []byte  // an incomplete header, kept back
+	head []byte  // see Start
 	last [2]byte // the two bytes before held
 }
 
@@ -59,12 +60,17 @@ func (d *Detector) Feed(p []byte) (show []byte, kind Kind, rest []byte) {
 		}
 		if kind = startKind(head); kind != None {
 			d.last = [2]byte{}
-			return bytes.TrimSuffix(buf[:at], []byte("**")), kind, buf[at+startLen:]
+			show = bytes.TrimSuffix(buf[:at], []byte("**"))
+			d.head = bytes.Clone(buf[len(show) : at+startLen])
+			return show, kind, buf[at+startLen:]
 		}
 	}
 	d.remember(buf)
 	return buf, None, nil
 }
+
+// Start is the last start header that Feed found and did not show.
+func (d *Detector) Start() []byte { return d.head }
 
 // before is the two bytes in front of buf[at].
 func (d *Detector) before(buf []byte, at int) [2]byte {

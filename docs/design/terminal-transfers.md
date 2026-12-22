@@ -21,14 +21,19 @@ can end the transfer with Ctrl+C.
 ## What the server enforces
 
 - `files:read` for `sz`, `files:write` for `rz`, asked through the
-  operations of the file manager (`fs_download`, `fs_upload`) when the
-  transfer starts, on top of `hosts:exec`. Refused: a line in the terminal,
+  operations of the file manager (`fs_download`, `fs_upload`) before the
+  question, after its answer and before each further file, on top of `hosts:exec`. Refused: a line in the terminal,
   and the denied row in the activity log.
 - Each file is a row in *Transfers* (progress, cancel) and one
   `download.file` / `upload.file` row with `origin: terminal`.
 - Size: the file manager has no limit, so there is none here but
   ZMODEM's own, less than 4 GiB. A download is held by the browser until
-  it is saved, as in the file manager.
+  it is saved, as in the file manager. A file that ends short of the
+  announced size is an error; one that grew, such as a log, may be 16 MiB
+  longer.
+- The host gets no more than it can take: 96 KiB ahead of what `rz`
+  acknowledged, and an acknowledgement of bytes never sent is an error. If
+  it leaves what is sent unread for 10 s, the terminal closes.
 
 **What this does not stop.** Who may open a shell can move any file as
 text (`base64`, `curl`, `nc`, or a changed `sz` the server does not
@@ -40,14 +45,17 @@ file manager; they are not a wall against someone with `hosts:exec`.
 - **Start**: the complete start header with a correct checksum, also when
   it is split over reads. Then the server probes; only a program that
   answers is shown to the user, so a file that contains the header does
-  nothing visible. The beginning of a header is held back for 50 ms at
+  nothing visible. The probe takes 2 s at most in all; output and keys wait
+  and are then passed on, and Ctrl+C ends it at once. After a probe without
+  an answer no header is believed until the user enters a line. The beginning of a header is held back for 50 ms at
   most, so a prompt is never late. Of the control characters the server
   types only CAN, Ctrl+U and BEL, never CR or LF: if it reaches a shell,
   no command runs. Upload data is escaped the same way.
 - **The user decides**: *Save* or *Choose files*, asked once for a run of
   several files, 1000 at most. Without it no file leaves or reaches the
-  host. From 1 GiB on the question says that the browser holds the file in
-  memory.
+  host. A file of 1 GiB or more has a question of its own, which says that
+  the browser holds it in memory. A file of unknown size (`sz -`) gets the
+  same text, and no more than 1 GiB of it is taken.
 - **Cancel** (button, *Transfers*, closed tab, Ctrl+C in the terminal,
   Escape or Ctrl+C in the panel), an error or 30 s of silence: the server sends the cancel sequence, drops what is
   left of the stream and shows the prompt again. No resume, no retry.

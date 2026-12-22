@@ -56,8 +56,8 @@ type memSource struct {
 	done bool
 }
 
-func (m *memSource) File() File     { return m.file }
-func (m *memSource) Done(err error) { m.err, m.done = err, true }
+func (m *memSource) Open() (File, error) { return m.file, nil }
+func (m *memSource) Done(err error)      { m.err, m.done = err, true }
 
 func source(name string, data []byte) *memSource {
 	return &memSource{Reader: bytes.NewReader(data), file: File{Name: name, Size: int64(len(data))}}
@@ -269,6 +269,90 @@ func TestNoPeer(t *testing.T) {
 	}
 }
 
+// Output that goes on, or that repeats the header, must not hold back the
+// terminal for longer than a probe, nor lose any of it.
+func TestProbeEnds(t *testing.T) {
+	fast(t)
+	for name, chunk := range map[string]string{"text": "64 bytes from host\r\n", "headers": "a " + szStart, "sinit": "**\x18B0200000000", "flood": strings.Repeat("x", 3000)} {
+		for side, run := range map[string]func(Link) ([]byte, error){
+			"sz": func(l Link) ([]byte, error) { return Receive(t.Context(), l, nil, nil) },
+			"rz": func(l Link) ([]byte, error) { return Send(t.Context(), l, nil, nil) },
+		} {
+			t.Run(side+" "+name, func(t *testing.T) {
+				link, host := pipe()
+				ctx, stop := context.WithCancel(t.Context())
+				done := make(chan string, 1)
+				go func() {
+					var printed strings.Builder
+					for ctx.Err() == nil {
+						_, _ = host.Write([]byte(chunk))
+						printed.WriteString(chunk)
+						time.Sleep(10 * time.Millisecond)
+					}
+					done <- printed.String()
+				}()
+				began := time.Now()
+				out, err := run(link)
+				took := time.Since(began)
+				stop()
+				if !errors.Is(err, ErrNoPeer) || took > 2*probeTimeout {
+					t.Errorf("err %v after %v", err, took)
+				}
+				if printed := <-done; len(out) == 0 || !strings.HasPrefix(printed, string(out)) {
+					t.Errorf("output lost: %d bytes given back", len(out))
+				}
+			})
+		}
+	}
+}
+
+// openSource calls opened when it is the file's turn.
+type openSource struct {
+	*memSource
+	opened func()
+}
+
+func (o *openSource) Open() (File, error) {
+	o.opened()
+	return o.memSource.Open()
+}
+
+// A host cannot get more sent, or answered, than the protocol needs.
+func TestHostCannotFlood(t *testing.T) {
+	fast(t)
+	for name, acks := range map[string][]int64{"above": {1 << 31}, "back": {16 << 10, 16 << 10}, "zero": {0}} {
+		t.Run("ack "+name, func(t *testing.T) {
+			link, host := pipe()
+			_, _ = host.Write(hexHeader(zack, [4]byte{}))
+			src := &openSource{source("f", make([]byte, 5_000_000)), func() {
+				_, _ = host.Write(hexHeader(zrpos, [4]byte{}))
+				for _, a := range acks {
+					_, _ = host.Write(hexHeader(zack, posArg(a)))
+				}
+			}}
+			_, err := Send(t.Context(), link, nil, func(context.Context) ([]Source, error) { return []Source{src}, nil })
+			if left := src.Reader.(*bytes.Reader).Len(); !errors.Is(err, errProtocol) || 5_000_000-left > 2*window {
+				t.Errorf("err %v after %d bytes", err, 5_000_000-left)
+			}
+		})
+	}
+	t.Run("sinit", func(t *testing.T) {
+		link, host := pipe()
+		init := append(binHeader(zsinit, [4]byte{}), subpacket([]byte{0}, crcW)...)
+		_, _ = host.Write(bytes.Repeat(init, 100))
+		_, _ = Receive(t.Context(), link, nil, nil)
+		answers := 0
+		for range len(link.out) {
+			if p, _ := host.Next(t.Context()); bytes.Contains(p, []byte("B03")) {
+				answers++
+			}
+		}
+		if answers > maxInits {
+			t.Errorf("%d answers", answers)
+		}
+	})
+}
+
 func TestDamagedDataEndsTheTransfer(t *testing.T) {
 	fast(t)
 	link, host := pipe()
@@ -355,14 +439,19 @@ func FuzzDetector(f *testing.F) {
 		}
 		var whole, split Detector
 		_, want, _ := whole.Feed(bytes.Clone(data))
-		show, kind, _ := split.Feed(bytes.Clone(data[:cut]))
+		show, kind, rest := split.Feed(bytes.Clone(data[:cut]))
 		shown := bytes.Clone(show)
 		if kind == None {
-			show, kind, _ = split.Feed(bytes.Clone(data[cut:]))
+			show, kind, rest = split.Feed(bytes.Clone(data[cut:]))
 			shown = append(shown, show...)
+		} else {
+			rest = append(bytes.Clone(rest), data[cut:]...)
 		}
 		if kind != want {
 			t.Fatalf("cut at %d: kind %v, want %v", cut, kind, want)
+		}
+		if kind != None && !bytes.Equal(slices.Concat(shown, split.Start(), rest), data) {
+			t.Fatalf("cut at %d: output is lost at the start", cut)
 		}
 		if kind == None && !bytes.Equal(append(shown, split.Flush()...), data) {
 			t.Fatalf("cut at %d: the output changed", cut)
