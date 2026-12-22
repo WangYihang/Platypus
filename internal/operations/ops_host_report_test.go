@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -272,7 +273,9 @@ func TestHostReportWithoutData(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.report(t, c, CreateHostReportRequest{})
-	if asJSON(contents.Sections) != asJSON(r.Sections) {
+	// The two were made one after the other, perhaps in another second.
+	times := regexp.MustCompile(`"collected_at_unix":\d+`)
+	if times.ReplaceAllString(asJSON(contents.Sections), "") != times.ReplaceAllString(asJSON(r.Sections), "") {
 		t.Errorf("contents %s\nreport %s", asJSON(contents.Sections), asJSON(r.Sections))
 	}
 	for _, sec := range r.Sections {
