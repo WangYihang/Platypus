@@ -10,8 +10,8 @@ import {
     tableFeatures,
     useTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { type MouseEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown } from "lucide-react";
+import { Fragment, type MouseEvent, type ReactNode, useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import DataTableToolbar from "@/components/DataTableToolbar";
@@ -27,7 +27,7 @@ import { usePreference } from "@/lib/preferences";
 import type { CompleteRows, PagedList } from "@/lib/queries/paged";
 import { useShowMore } from "@/lib/queries/showMore";
 import { useIsPhone } from "@/lib/useMediaQuery";
-import type { TableState } from "@/lib/useTableState";
+import { FIXED_TABLE, type TableState, toggled } from "@/lib/useTableState";
 
 interface BaseColumn<T> {
     /** Also the column's name in the URL (?sort=, and its filter). */
@@ -38,19 +38,24 @@ interface BaseColumn<T> {
     hidden?: boolean;
     /** What the row is: links to rowHref and cannot be hidden. */
     primary?: boolean;
+    /** The row's buttons: they cannot be hidden, and only screen readers
+     *  get the header. */
+    actions?: boolean;
     className?: string;
     /** Where a stacked row on a phone shows it: beside the primary column,
      *  under it on the left or right, or on a line of its own. */
     phone?: "beside" | "left" | "right" | "below";
 }
 
-interface FilterLook {
+export interface FilterLook {
     /** The name on a chip, where it is not the header: "Tag" for "Tags". */
     chip?: string;
     /** Under "+ Filter" instead of a button of its own. */
     more?: boolean;
     /** The values are machine values. */
     mono?: boolean;
+    /** One value at a time: another one takes its place. */
+    single?: boolean;
 }
 
 export interface FilterOption {
@@ -73,14 +78,23 @@ export interface CompleteColumn<T> extends BaseColumn<T> {
  *  and filters, so there is nothing to compute from a row. */
 export interface ServerColumn<T> extends BaseColumn<T> {
     sort?: true;
-    filter?: FilterLook & { options: readonly FilterOption[] };
+    filter?: FilterLook & FilterValues;
+}
+
+/** What a filter offers when the browser does not have every row. */
+export interface FilterValues {
+    /** The values to choose from, and the names of those that are on. */
+    options?: readonly FilterOption[];
+    /** Takes any value; this is the placeholder of its box. */
+    text?: string;
+    /** Looks values up as the user types, for more than fit a menu. */
+    find?: (text: string) => { queryKey: readonly unknown[]; queryFn: () => Promise<FilterOption[]> };
 }
 
 /** One column's filter, as the toolbar shows it. */
-export interface TableFilter extends FilterLook {
+export interface TableFilter extends FilterLook, FilterValues {
     id: string;
     label: string;
-    options: readonly FilterOption[];
 }
 
 export interface TableSelection<T> {
@@ -93,12 +107,14 @@ export interface TableSelection<T> {
 interface CommonProps<T> {
     /** Names the table in the preferences and in test ids. */
     id: string;
-    /** One row, in lower case: "host". The plural adds an s. */
+    /** One row, in lower case: "host". */
     noun: string;
-    /** From useTableState. */
+    /** From useTableState, or FIXED_TABLE. */
     state: TableState;
     rowID: (row: T) => string;
     rowHref?: (row: T) => string;
+    /** What a row opens beneath itself, for a list without rowHref. */
+    detail?: (row: T) => ReactNode;
     /** The placeholder of the search box; without it there is none. */
     search?: string;
     selection?: TableSelection<T>;
@@ -129,8 +145,11 @@ interface ServerProps<T> {
     columns: readonly ServerColumn<T>[];
     /** From usePagedList, fetched with what state asks for. */
     page: PagedList<T>;
-    /** How many rows match, over all pages. */
+    /** How many rows match, over all pages. Without it the count is of
+     *  the rows loaded so far, and says so. */
     total?: number;
+    /** The server stopped counting at total. */
+    totalCapped?: boolean;
     /** How many there are without search and filters. */
     totalUnfiltered?: number;
     /** Every matching row, over all pages: offers "Select all matching". */
@@ -170,7 +189,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
     const selected = useSelection(state.key, rowID, data.settled ? all : null);
     const [density] = usePreference("ui.density");
 
-    if (all?.length === 0 && !state.active && !data.error) {
+    if (all?.length === 0 && !state.active && !data.error && !data.more) {
         return (
             <div data-testid={`${id}-table`}>
                 <Box>
@@ -190,6 +209,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
                     id={id}
                     state={state}
                     phone={phone}
+                    fixed={state === FIXED_TABLE}
                     search={props.search}
                     columns={props.columns}
                     visibility={data.visibility}
@@ -236,12 +256,12 @@ interface RowsProps<T> extends ListProps<T> {
 
 // Rows are the rows, or what stands in for them.
 function Rows<T>({ noun, phone, loaded, error, refetch, of, ...list }: RowsProps<T>) {
-    if (!loaded && error) return <StateView state="error" what={`${noun}s`} error={error} onRetry={refetch} />;
+    if (!loaded && error) return <StateView state="error" what={plural(noun)} error={error} onRetry={refetch} />;
     if (loaded && list.rows.length === 0) {
         return (
             <StateView
                 state="no-match"
-                what={`${noun}s`}
+                what={plural(noun)}
                 description={of ? `None of the ${many(of, noun)} fits all of the search and filters.` : undefined}
                 onClear={list.state.clear}
             />
@@ -251,15 +271,28 @@ function Rows<T>({ noun, phone, loaded, error, refetch, of, ...list }: RowsProps
     return loaded ? <StackedRows {...list} /> : <StackedSkeleton id={list.id} />;
 }
 
-const many = (n: number, noun: string) => `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
+const plural = (noun: string) => (noun.endsWith("s") ? `${noun}es` : `${noun.replace(/([^aeiou])y$/, "$1ie")}s`);
+const many = (n: number, noun: string) => `${n.toLocaleString("en-US")} ${n === 1 ? noun : plural(noun)}`;
+
+interface Counted {
+    all: readonly unknown[] | null;
+    total?: number;
+    /** total is only as far as the server counted. */
+    capped?: boolean;
+    /** How many there are without search and filters. */
+    of?: number;
+    error: unknown;
+    more: unknown;
+}
 
 function countLabel(
     noun: string,
-    { all, total, of, error }: { all: unknown; total?: number; of?: number; error: unknown },
+    { all, total, of, error, more, capped }: Counted,
     active: boolean,
 ) {
-    if (!all) return error ? null : `Loading ${noun}s…`;
-    if (total === undefined) return null;
+    if (!all) return error ? null : `Loading ${plural(noun)}…`;
+    if (total === undefined) return more ? `${all.length.toLocaleString("en-US")}+ ${plural(noun)}` : many(all.length, noun);
+    if (capped) return `${total.toLocaleString("en-US")}+ ${plural(noun)}`;
     return active && of !== undefined ? `${total.toLocaleString("en-US")} of ${many(of, noun)}` : many(total, noun);
 }
 
@@ -276,7 +309,7 @@ function useRows<T extends object>(props: DataTableProps<T>) {
     const [stored, setStored] = usePreference("ui.tables.columns");
     const chosen = stored[id];
     const visibility = useMemo(
-        () => Object.fromEntries(columns.map((c) => [c.id, c.primary || (chosen?.[c.id] ?? !c.hidden)])),
+        () => Object.fromEntries(columns.map((c) => [c.id, c.primary || c.actions || (chosen?.[c.id] ?? !c.hidden)])),
         [columns, chosen],
     );
     const { filters: on, sort } = state;
@@ -342,11 +375,12 @@ function useRows<T extends object>(props: DataTableProps<T>) {
             },
         };
     }
-    const { page, total, totalUnfiltered, loadAll } = props;
+    const { page, total, totalCapped, totalUnfiltered, loadAll } = props;
     return {
         ...common,
         visible: rows,
         total,
+        capped: totalCapped,
         of: totalUnfiltered,
         error: page.error,
         refetch: page.refetch,
@@ -386,9 +420,8 @@ function compare(a: string | number | undefined, b: string | number | undefined)
 // row here the values are counted; else the page got them from the server.
 function filterOf<T>(c: Column<T>, rows: readonly T[] | null): TableFilter | undefined {
     if (!c.filter) return undefined;
-    const { chip, more, mono } = c.filter;
-    const look = { id: c.id, label: c.header, chip, more, mono };
-    if ("options" in c.filter) return { ...look, options: c.filter.options };
+    const look = { ...c.filter, id: c.id, label: c.header };
+    if (!("values" in c.filter)) return look;
     const { values, label } = c.filter;
     const counts = new Map<string, number>();
     for (const row of rows ?? []) for (const v of values(row)) counts.set(v, (counts.get(v) ?? 0) + 1);
@@ -464,7 +497,7 @@ function SelectionBar<T>({
         <div className="grid gap-2">
             <div
                 role="group"
-                aria-label={`Selected ${noun}s`}
+                aria-label={`Selected ${plural(noun)}`}
                 data-testid="selection-bar"
                 className="flex min-h-8 flex-wrap items-center gap-2"
             >
@@ -509,15 +542,17 @@ interface ListProps<T> {
     rows: readonly T[];
     rowID: (row: T) => string;
     rowHref?: (row: T) => string;
+    detail?: (row: T) => ReactNode;
     selection?: TableSelection<T>;
     selected: Selected<T>;
     dense: boolean;
 }
 
 function WideTable<T>(props: ListProps<T>) {
-    const { id, state, columns, rows, rowID, rowHref, selection, selected, dense } = props;
+    const { id, state, columns, rows, rowID, rowHref, detail, selection, selected, dense } = props;
     const { ref, overflows } = useOverflows();
-    const open = useOpenRow(rowHref);
+    const { opened, toggle, open } = useOpenRow(props);
+    const width = columns.length + (selection ? 1 : 0) + (detail ? 1 : 0);
     const pad = "px-3 first:pl-4 last:pr-4";
     const loading = rows.length === 0;
     return (
@@ -533,34 +568,52 @@ function WideTable<T>(props: ListProps<T>) {
                                 <SelectLoaded rows={rows} selected={selected} />
                             </TableHead>
                         )}
+                        {detail && (
+                            <TableHead className={cn("h-9 w-8", pad)}>
+                                <span className="sr-only">Details</span>
+                            </TableHead>
+                        )}
                         {columns.map((c) => (
                             <HeaderCell key={c.id} column={c} state={state} className={cn("h-9 text-xs", pad)} />
                         ))}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {loading && <SkeletonRows id={id} columns={columns.length + (selection ? 1 : 0)} />}
+                    {loading && <SkeletonRows id={id} columns={width} />}
                     {rows.map((row) => (
-                        <TableRow
-                            key={rowID(row)}
-                            data-state={selected.has(row) ? "selected" : undefined}
-                            className={cn(rowHref && "cursor-pointer")}
-                            onClick={(e) => open(e, row)}
-                        >
-                            {selection && (
-                                <TableCell className={pad}>
-                                    <SelectRow row={row} selection={selection} selected={selected} />
-                                </TableCell>
+                        <Fragment key={rowID(row)}>
+                            <TableRow
+                                data-state={selected.has(row) ? "selected" : undefined}
+                                className={cn((rowHref || detail) && "cursor-pointer")}
+                                onClick={(e) => open(e, row)}
+                            >
+                                {selection && (
+                                    <TableCell className={pad}>
+                                        <SelectRow row={row} selection={selection} selected={selected} />
+                                    </TableCell>
+                                )}
+                                {detail && (
+                                    <TableCell className={cn("pr-0", pad)}>
+                                        <DetailButton open={opened(row)} onClick={() => toggle(row)} />
+                                    </TableCell>
+                                )}
+                                {columns.map((c) => (
+                                    <TableCell
+                                        key={c.id}
+                                        className={cn(dense ? "h-10 py-0" : "h-12 py-1", pad, c.className)}
+                                    >
+                                        <Cell column={c} row={row} rowHref={rowHref} />
+                                    </TableCell>
+                                ))}
+                            </TableRow>
+                            {detail && opened(row) && (
+                                <TableRow className="hover:bg-transparent">
+                                    <TableCell colSpan={width} className="p-4 whitespace-normal">
+                                        {detail(row)}
+                                    </TableCell>
+                                </TableRow>
                             )}
-                            {columns.map((c) => (
-                                <TableCell
-                                    key={c.id}
-                                    className={cn(dense ? "h-10 py-0" : "h-12 py-1", pad, c.className)}
-                                >
-                                    <Cell column={c} row={row} rowHref={rowHref} />
-                                </TableCell>
-                            ))}
-                        </TableRow>
+                        </Fragment>
                     ))}
                 </TableBody>
             </Table>
@@ -584,21 +637,41 @@ function useOverflows() {
     return { ref, overflows };
 }
 
-// useOpenRow opens a row's page from a click anywhere on it. The keyboard
-// and screen readers have the link in the primary column.
-function useOpenRow<T>(rowHref?: (row: T) => string) {
+// useOpenRow opens a row's page, or its detail, from a click anywhere on
+// it. The keyboard and screen readers have the link in the primary column,
+// or the detail's button.
+function useOpenRow<T>({ rowID, rowHref, detail }: Pick<ListProps<T>, "rowID" | "rowHref" | "detail">) {
     const navigate = useNavigate();
-    return (e: MouseEvent<HTMLElement>, row: T) => {
+    const [shown, setShown] = useState<readonly string[]>([]);
+    const toggle = (row: T) => setShown(toggled(shown, rowID(row)));
+    const open = (e: MouseEvent<HTMLElement>, row: T) => {
         const target = e.target as Element;
-        if (!rowHref || !e.currentTarget.contains(target)) return;
+        if (!(rowHref || detail) || !e.currentTarget.contains(target)) return;
         if (target.closest("a, button, input, label") || window.getSelection()?.toString()) return;
-        void navigate(rowHref(row));
+        if (rowHref) void navigate(rowHref(row));
+        else toggle(row);
     };
+    return { opened: (row: T) => shown.includes(rowID(row)), toggle, open };
+}
+
+function DetailButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+    return (
+        <Button size="icon-xs" variant="ghost" aria-label="Details" aria-expanded={open} onClick={onClick}>
+            <ChevronRight className={cn("transition-transform", open && "rotate-90")} />
+        </Button>
+    );
 }
 
 const ARIA_SORT: Record<SortDirection, "ascending" | "descending"> = { asc: "ascending", desc: "descending" };
 
 function HeaderCell<T>({ column, state, className }: { column: Column<T>; state: TableState; className: string }) {
+    if (column.actions) {
+        return (
+            <TableHead className={cn("w-0", className)}>
+                <span className="sr-only">{column.header}</span>
+            </TableHead>
+        );
+    }
     if (!column.sort) return <TableHead className={cn("text-text-secondary", className)}>{column.header}</TableHead>;
     const dir = state.sort?.id === column.id ? (state.sort.desc ? "desc" : "asc") : undefined;
     const Icon = dir ? (dir === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
@@ -681,8 +754,8 @@ function StackedSkeleton({ id }: { id: string }) {
 // StackedRows is the table on a phone: the primary column with the ones
 // that have a place in a stacked row, whatever columns are chosen.
 function StackedRows<T>(props: ListProps<T>) {
-    const { rows, rowID, rowHref, selection, selected } = props;
-    const open = useOpenRow(rowHref);
+    const { rows, rowID, detail, selection, selected } = props;
+    const { opened, toggle, open } = useOpenRow(props);
     return (
         <ul>
             {rows.map((row) => (
@@ -697,14 +770,15 @@ function StackedRows<T>(props: ListProps<T>) {
                             <SelectRow row={row} selection={selection} selected={selected} />
                         </div>
                     )}
-                    <StackedRow {...props} row={row} />
+                    <StackedRow {...props} row={row} opened={opened(row)} />
+                    {detail && <DetailButton open={opened(row)} onClick={() => toggle(row)} />}
                 </li>
             ))}
         </ul>
     );
 }
 
-function StackedRow<T>({ row, columns, rowHref }: ListProps<T> & { row: T }) {
+function StackedRow<T>({ row, columns, rowHref, detail, opened }: ListProps<T> & { row: T; opened: boolean }) {
     const at = (place: BaseColumn<T>["phone"] | "primary") =>
         columns
             .filter((c) => (c.primary ? "primary" : c.phone) === place)
@@ -724,6 +798,7 @@ function StackedRow<T>({ row, columns, rowHref }: ListProps<T> & { row: T }) {
                 </div>
             ))}
             {below.length > 0 && <div className="empty:hidden">{below}</div>}
+            {detail && opened && <div className="cursor-auto py-2">{detail(row)}</div>}
         </div>
     );
 }

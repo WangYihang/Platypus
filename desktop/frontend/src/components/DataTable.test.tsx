@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 import DataTable, { type CompleteColumn, type DataTableProps, type ServerColumn } from "@/components/DataTable";
 import type { PagedList, PartialRows } from "@/lib/queries/paged";
-import { useTableState } from "@/lib/useTableState";
+import { FIXED_TABLE, useTableState } from "@/lib/useTableState";
 
 interface Pet {
     id: string;
@@ -320,4 +321,126 @@ describe("states", () => {
         expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
         expect(screen.queryByTestId("load-more")).toBeNull();
     });
+});
+
+describe("a list whose filters take what is typed", () => {
+    interface Event {
+        id: string;
+        who: string;
+    }
+    const EVENTS: Event[] = [{ id: "e1", who: "ada" }];
+    const TYPED = ["who", "host", "state"] as const;
+    const find = vi.fn((text: string) => ({
+        queryKey: ["find", text],
+        queryFn: () => Promise.resolve(text === "we" ? [{ value: "h1", label: "web-1" }] : []),
+    }));
+    const columns: ServerColumn<Event>[] = [
+        { id: "who", header: "User", primary: true, cell: (e) => e.who, filter: { text: "User name", single: true } },
+        { id: "host", header: "Host", cell: () => "—", filter: { find, single: true } },
+        {
+            id: "state",
+            header: "State",
+            cell: () => "—",
+            filter: { single: true, options: [{ value: "live" }, { value: "closed" }] },
+        },
+    ];
+
+    function Events({ more = false, capped = false }) {
+        const state = useTableState(TYPED);
+        return (
+            <>
+                <output data-testid="url">{useLocation().search}</output>
+                <DataTable<Event>
+                    mode="server"
+                    id="events"
+                    noun="activity"
+                    state={state}
+                    columns={columns}
+                    page={{ ...page({ hasMore: more }), items: EVENTS } as unknown as PagedList<Event>}
+                    total={capped ? 10_000 : undefined}
+                    totalCapped={capped}
+                    rowID={(e) => e.id}
+                    detail={(e) => <p>Details of {e.id}</p>}
+                    empty="None"
+                />
+            </>
+        );
+    }
+    const showEvents = (props = {}) =>
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <MemoryRouter>
+                    <Events {...props} />
+                </MemoryRouter>
+            </QueryClientProvider>,
+        );
+
+    it("puts the typed value in the URL, one at a time", async () => {
+        const user = userEvent.setup();
+        showEvents();
+        await user.click(screen.getByRole("button", { name: "User" }));
+        await user.type(screen.getByRole("textbox", { name: "User name" }), "ada{Enter}bob{Enter}");
+        expect(screen.getByTestId("url")).toHaveTextContent("?who=bob");
+    });
+
+    it("looks values up and lets one be chosen", async () => {
+        const user = userEvent.setup();
+        showEvents();
+        await user.click(screen.getByRole("button", { name: "Host" }));
+        await user.type(screen.getByRole("textbox", { name: "Find host" }), "we");
+        await user.click(await screen.findByRole("checkbox", { name: "web-1" }));
+        expect(screen.getByTestId("url")).toHaveTextContent("?host=h1");
+    });
+
+    it("replaces the value of a filter that takes one", async () => {
+        const user = userEvent.setup();
+        showEvents();
+        await user.click(screen.getByRole("button", { name: "State" }));
+        await user.click(screen.getByRole("menuitemcheckbox", { name: "live" }));
+        await user.click(screen.getByRole("menuitemcheckbox", { name: "closed" }));
+        expect(screen.getByTestId("url")).toHaveTextContent("?state=closed");
+    });
+
+    it("never counts the loaded rows as all of them", () => {
+        const { unmount } = showEvents({ more: true });
+        expect(screen.getByText("1+ activities")).toBeInTheDocument();
+        unmount();
+        const { unmount: end } = showEvents();
+        expect(screen.getByText("1 activity")).toBeInTheDocument();
+        end();
+        showEvents({ capped: true });
+        expect(screen.getByText("10,000+ activities")).toBeInTheDocument();
+    });
+
+    it("opens a row's detail beneath it", async () => {
+        const user = userEvent.setup();
+        showEvents();
+        const button = screen.getByRole("button", { name: "Details" });
+        await user.click(button);
+        expect(screen.getByText("Details of e1")).toBeInTheDocument();
+        expect(button).toHaveAttribute("aria-expanded", "true");
+        await user.click(screen.getByText("ada"));
+        expect(screen.queryByText("Details of e1")).not.toBeInTheDocument();
+    });
+});
+
+const nameOnly = completeColumns.filter((c) => c.id === "name");
+
+it("offers no columns to choose on a fixed table", () => {
+    render(
+        <MemoryRouter initialEntries={["/pets?q=nothing"]}>
+            <DataTable<Pet>
+                mode="complete"
+                id="pets"
+                noun="pet"
+                state={FIXED_TABLE}
+                columns={nameOnly}
+                rows={PETS}
+                rowID={petID}
+                empty="None"
+            />
+        </MemoryRouter>,
+    );
+    expect(screen.getByText("Rex")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Columns" })).not.toBeInTheDocument();
 });
