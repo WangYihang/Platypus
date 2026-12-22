@@ -84,12 +84,6 @@ export interface LinkHistoryPoint {
     rtt_ns?: number;
 }
 
-export interface MachineHistoryPoint {
-    at: string;
-    cpu_percent?: number;
-    mem_percent?: number;
-}
-
 export interface HistoryOpts {
     since?: Date;
     until?: Date;
@@ -113,17 +107,6 @@ export async function fetchLinkHistory(
 ): Promise<LinkHistoryPoint[]> {
     const j = await authJSON<{ points: LinkHistoryPoint[] }>(
         `/api/v1/projects/${pid}/topology/links/${encodeURIComponent(a)}/${encodeURIComponent(b)}/stats${buildHistoryParams(opts)}`,
-    );
-    return j.points;
-}
-
-export async function fetchMachineHistory(
-    pid: string,
-    hid: string,
-    opts: HistoryOpts = {},
-): Promise<MachineHistoryPoint[]> {
-    const j = await authJSON<{ points: MachineHistoryPoint[] }>(
-        `/api/v1/projects/${pid}/topology/machines/${encodeURIComponent(hid)}/stats${buildHistoryParams(opts)}`,
     );
     return j.points;
 }

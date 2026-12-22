@@ -686,6 +686,44 @@ items, 2 000 listeners, 50 resolvers of one file, 1 000 entries of one
 directory, 50 000 open files looked at for the programs, files of 256 KiB,
 2 000 warnings, 32 MiB, 400 pages, and no new page after 75 seconds.
 
+## Network
+
+The Network view shows what a host listens on **now**, and on Linux the
+process behind each port with its user, systemd service and container
+(#447). It is read from the host each time and not stored, so there is no
+policy switch and nothing to see while the host is offline.
+
+- One row per protocol, address and port. Of processes that share a socket,
+  those whose parent does not have it are listed, at most 5: the master of
+  nginx, not its workers. `processes` counts all.
+- **Reachable on** says what the socket is bound to. The firewall is not
+  considered.
+- A UDP socket is listed when it has no peer, as `ss -lu` does. That includes
+  the short-lived ones of clients: **UDP client** (`client_port`) marks a port
+  from the range that the kernel gives out
+  (`/proc/sys/net/ipv4/ip_local_port_range`) when a process has it. A service
+  set to a port in that range is marked too.
+- **Login session** instead of a service: someone started it by hand.
+- The port that Docker publishes belongs to `docker-proxy`; the container is
+  found by its port in the last [container collection](#containers).
+- Command lines follow the host's [policy](#policy): `masked` masks secrets.
+- **Not found**: no process that the agent can see has the socket. As another
+  user than root it sees only its own; the view says how many processes it
+  could not look into.
+
+`GET hosts/{hid}/listeners` (`port`, `exposure`: `loopback`, `any`,
+`address`) needs `rpc:invoke`, the names of containers `inventory:read` too.
+
+The plugin is `com.platypus.sys-net-linux` from 1.1.0 on. An older one, and
+those of macOS and Windows, list the ports without processes
+(`owners_supported` is false). It looks at 50 000 open files at most, first
+at the lowest 256 of every process; `owners_limited` says when it stopped
+there. A host with 1 000 processes and 210 000 open files took 9 seconds.
+
+**Not covered**: sockets in other network namespaces, such as the ports a
+container does not publish; ports that only the firewall forwards (Docker
+without `userland-proxy`, Kubernetes NodePort); Unix and raw sockets.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
@@ -747,7 +785,7 @@ and `PUT /api/v1/projects/{pid}/hosts/{hid}/inventory/policy`):
   passwords in URLs). The same rules mask `NAME=value`, `--flag=value`
   and `--flag value` in recorded commands and process command lines.
 - **`disabled`**: do not collect (on connect or on demand; on demand
-  answers `409`). Data already stored stays readable.
+  answers `409`), and do not record [usage](hosts.md#usage). Data already stored stays readable.
 
 `{"inherit": true}` removes a host's override (or resets the project to
 the default). Values are stored unredacted and masked when read, so a
@@ -863,7 +901,8 @@ A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
 `"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files` or `network_security` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`auth_events`, `autostart`, `containers`, `credential_files` or `network_security` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -926,7 +965,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files) and [network security](#network-security) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -944,7 +983,8 @@ fingerprint, or by a part of the comment) and logins. Each opens on its
 first page, newest first where there is a time. A list or a host chosen
 narrows it down at once; what is typed, dates and *Exact* apply when
 **Search** is pressed. Each search is audited, the one on opening
-included, and nothing searches again by itself. What was typed is not
+included, and nothing searches again by itself; the refresh button in the
+top bar repeats the search and is audited like it. What was typed is not
 kept in the URL, as it may be a secret.
 
 | Route (`/api/v1/projects/{pid}/inventory/…`) | Permission | Filters |

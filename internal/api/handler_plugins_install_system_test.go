@@ -26,7 +26,7 @@ import (
 //      status="installed".
 //   2. WithSystemBundle was never called → 503.
 //   3. data-dir exists but the requested plugin isn't staged → 404.
-//   4. data-dir exists but publisher.pub is missing → 424.
+//   4. data-dir exists but publisher.pub is missing → 503.
 
 const systemTestManifest = `api_version: 1
 id: com.platypus.sys-test
@@ -219,11 +219,11 @@ func TestInstallFromSystem_NotStagedReturns404(t *testing.T) {
 	}
 }
 
-// TestInstallFromSystem_NoPublisherKeyReturns424 — the system
+// TestInstallFromSystem_NoPublisherKeyReturns503 — the system
 // bundle directory exists but its trust anchor (publisher.pub at
 // the catalog root) is missing. Without it the agent would refuse
 // every install with signature_mismatch, so we short-circuit.
-func TestInstallFromSystem_NoPublisherKeyReturns424(t *testing.T) {
+func TestInstallFromSystem_NoPublisherKeyReturns503(t *testing.T) {
 	dataDir := t.TempDir()
 	// Stage the plugin but NOT the publisher.pub.
 	pluginRoot := filepath.Join(dataDir, "system-plugins", "com.platypus.sys-test", "1.0.0")
@@ -250,8 +250,8 @@ func TestInstallFromSystem_NoPublisherKeyReturns424(t *testing.T) {
 	body := `{"plugin_id":"com.platypus.sys-test","version":"1.0.0"}`
 	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins/install_system", body)
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusFailedDependency {
+	if resp.StatusCode != http.StatusServiceUnavailable {
 		b, _ := io.ReadAll(resp.Body)
-		t.Errorf("status = %d, want 424; body = %s", resp.StatusCode, b)
+		t.Errorf("status = %d, want 503; body = %s", resp.StatusCode, b)
 	}
 }

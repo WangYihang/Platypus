@@ -18,31 +18,32 @@ role's permissions under *Admin → Access control*.
   changes a global admin.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it.
-- A refused call answers 403. The host inventory, note and tag routes
-  also name the missing permission
-  (`{"error": "...", "permission": "hosts:annotate"}`).
+- A refused call answers 403 and names the missing permission
+  (`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`),
+  unless the caller is not in the project at all.
 
 ## Built-in roles
 
 As seeded on a new server (`internal/storage/migrations`). A
 permission added by an upgrade goes to the roles that could already do
-the same thing, so existing roles keep their access; the one deliberate
-exception is the viewer tier losing environment values and command
-history ([host inventory](host-inventory.md#permissions)).
+the same thing, so existing roles keep their access. There are two
+deliberate exceptions: the viewer tier lost environment values and command
+history ([host inventory](host-inventory.md#permissions)), and the viewer
+role lost [reading files](#reading-files).
 
 | Permission | Allows | viewer | operator | admin |
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read); make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read and download files on hosts | ✓ | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files and network security; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
-| `files:write` | Upload, edit, rename, chmod files | | ✓ | ✓ |
+| `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
-| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison | | ✓ | ✓ |
+| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |
@@ -77,6 +78,23 @@ agent runs as root or is in the `docker` group is in
 `enrollment:issue` and `enrollment:revoke` are still seeded (operator
 and admin hold them) but no operation checks them; enrollment needs
 `hosts:enroll`.
+
+## Reading files
+
+Reading files on hosts starts at operator. An agent often runs as root, so
+who may read files may read keys and passwords. A viewer keeps the host
+details, alerts and reports, and has no *Files* view and no *Transfers*.
+
+An upgrade to this version takes `files:read` from the built-in viewer role
+and changes nothing else:
+
+- **A role you made** keeps `files:read` if it names it, also one that you
+  copied from viewer. Look through them under *Admin → Access control*.
+- **A token** keeps its scopes. It can still do only what its owner's role
+  allows, so a viewer's token that names `files:read` no longer reads
+  files; an operator's does.
+- To let viewers read files again, give `files:read` back to the role under
+  *Admin → Access control*, or better, make a role for those who need it.
 
 ## Give someone one project
 

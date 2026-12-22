@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -105,7 +106,7 @@ func TestHostReportHasEverySection(t *testing.T) {
 			t.Errorf("no data of %s", name)
 		}
 	}
-	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 5 || r.Alerts.Total != 5 ||
+	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 6 || r.Alerts.Total != 6 ||
 		len(r.Config.Items) != 1 || len(r.SSH.Keys.Items) != 3 || len(r.Autostart.Items) != 3 || len(r.Containers.Items) != 3 || r.Containers.Images != 3 ||
 		len(r.Packages.Items) != 2 || r.Packages.Source != "dpkg" || r.History.Users.Items[0].Commands != 120 || len(r.Logins.LastLogins) == 0 {
 		t.Errorf("report: %s", asJSON(r))
@@ -214,7 +215,7 @@ func TestHostReportValues(t *testing.T) {
 			t.Errorf("%s: %+v %v", role, contents, err)
 		}
 		_, err = f.svc.CreateHostReport.Do(ctx, f.callers[role], &CreateHostReportRequest{HostTarget: target, Values: true})
-		if (err == nil) != may || !may && KindOf(err) != KindForbidden {
+		if (err == nil) != may || !may && KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s: %v", role, err)
 		}
 	}
@@ -236,7 +237,7 @@ func TestHostReportPermissions(t *testing.T) {
 	if r.Logins != nil || r.History != nil || r.Packages != nil || r.Autostart != nil || r.Findings != nil {
 		t.Errorf("viewer's report: %s", asJSON(r))
 	}
-	if raw := asJSON(r); len(r.Alerts.Items) != 3 || r.Alerts.Total != 3 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
+	if raw := asJSON(r); len(r.Alerts.Items) != 4 || r.Alerts.Total != 4 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
 		strings.Contains(raw, `"last_login"`) {
 		t.Errorf("viewer sees too much: %s", raw)
 	}
@@ -255,7 +256,7 @@ func TestHostReportPermissions(t *testing.T) {
 	}
 	if _, err := f.svc.CreateHostReport.Do(ctx, f.callers["admin"], &CreateHostReportRequest{
 		HostTarget: HostTarget{Host: f.hostA.ID}, Sections: []string{"ssh", "x"},
-	}); KindOf(err) != KindInvalidArgument {
+	}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("unknown section: %v", err)
 	}
 }
@@ -358,7 +359,7 @@ func TestHostReportsWaitForAPlace(t *testing.T) {
 		defer done()
 	}
 	_, err := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
-	if KindOf(err) != KindUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
+	if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
 		t.Errorf("busy: %v", err)
 	}
 }

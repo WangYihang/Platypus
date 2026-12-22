@@ -24,7 +24,7 @@ import IssueInstallDialog from "./IssueInstallDialog";
 import IssuedInstallDialog from "./IssuedInstallDialog";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { isForbidden } from "@/lib/deniedPermission";
+import { isForbidden } from "@/lib/apiError";
 
 // InstallPanel is the management view for issued install commands —
 // `curl ... | sh` links an admin can hand out to hosts so they can
@@ -56,8 +56,6 @@ export default function InstallPanel() {
     return (
         <>
             <Toolbar
-                onRefresh={refresh}
-                refreshing={page.isFetching}
                 actions={
                     !isForbidden(page.error) && (
                         <Button size="sm" onClick={() => setIssueOpen(true)}>

@@ -1,13 +1,14 @@
 package api
 
 import (
-	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -92,7 +93,7 @@ func (r *RBAC) bearerCheck(c *gin.Context) bool {
 		return false
 	}
 	if r.verifier == nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "auth verifier not wired"})
+		writeCode(c, apierror.CodeInternal, "auth verifier not wired")
 		return false
 	}
 	if _, _, isOpaque := optoken.DetectKind(parts[1]); !isOpaque {
@@ -101,7 +102,7 @@ func (r *RBAC) bearerCheck(c *gin.Context) bool {
 	}
 	p, reason, err := r.verifier.Verify(c.Request.Context(), parts[1])
 	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "auth lookup"})
+		writeError(c, &operations.Error{Kind: apierror.CodeInternal, Msg: "auth lookup", Err: err})
 		return false
 	}
 	if reason != "success" || p == nil {
@@ -185,7 +186,7 @@ func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 }
 
 func abortUnauthorized(c *gin.Context, reason string) {
-	c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": reason})
+	writeCode(c, apierror.CodeUnauthenticated, "%s", reason)
 }
 
 // RequireFsReadAuth authenticates GET /fs/read with a dual-path

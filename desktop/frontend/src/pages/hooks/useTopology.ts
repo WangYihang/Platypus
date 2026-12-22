@@ -6,9 +6,6 @@
 //      same shape.
 //   3. For link_stats events, compute per-edge instantaneous rate by
 //      diffing against the previous observation (wrap-tolerant).
-//   4. Keep a short client-side ring buffer of recent CPU / memory
-//      samples per machine so the detail panel can render a
-//      sparkline without hitting the history API.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,22 +23,15 @@ import {
     NotifyEvent,
     onNotify,
     TopologyLinkStatsPayload,
-    TopologyMachineStatsPayload,
     TopologyLinkUpPayload,
     TopologyLinkDownPayload,
 } from "../../lib/notify";
-
-// RingSize is how many samples we retain per entity for sparkline
-// rendering. 60 * 1 Hz = 60 seconds of history, which matches the
-// sparklines in the detail panels.
-const RingSize = 60;
 
 export interface TopologyState {
     snapshot: TopologySnapshot | null;
     // Derived, per-edge rates: bytes/s and msgs/s, keyed by canonical
     // "a|b" pair. Computed from successive link_stats frames.
     linkRates: Map<string, LinkRate>;
-    machineHistory: Map<string, MachineSeries>;
     loading: boolean;
     error: unknown;
     refetch: () => unknown;
@@ -54,12 +44,6 @@ export interface LinkRate {
     msgsOutPerSec: number;
     rttMs: number;
     at: number; // unix ms of the most recent observation
-}
-
-export interface MachineSeries {
-    // Most recent 60 samples, oldest first.
-    cpu: Array<{ t: number; v: number }>;
-    mem: Array<{ t: number; v: number }>;
 }
 
 function edgeKey(a: string, b: string): string {
@@ -99,7 +83,6 @@ export function useTopology(projectId: string): TopologyState {
         [queryClient, snapshotKey],
     );
     const [linkRates, setLinkRates] = useState<Map<string, LinkRate>>(() => new Map());
-    const [machineHistory, setMachineHistory] = useState<Map<string, MachineSeries>>(() => new Map());
 
     // Per-edge last cumulative observation. Ref so updating doesn't
     // trigger a rerender — we only push the derived rate to state.
@@ -184,47 +167,6 @@ export function useTopology(projectId: string): TopologyState {
         );
 
         unsubs.push(
-            onNotify(NotifyEvent.TopologyMachineStats, (data) => {
-                const payload = data as TopologyMachineStatsPayload;
-                if (payload.project_id !== projectId) return;
-                const now = Date.now();
-                setMachineHistory((prev) => {
-                    const next = new Map(prev);
-                    const s = next.get(payload.host_id) ?? { cpu: [], mem: [] };
-                    const append = (arr: Array<{ t: number; v: number }>, v: number) => {
-                        const out = [...arr, { t: now, v }];
-                        return out.length > RingSize ? out.slice(out.length - RingSize) : out;
-                    };
-                    next.set(payload.host_id, {
-                        cpu: append(s.cpu, payload.cpu_percent),
-                        mem: append(s.mem, payload.mem_percent),
-                    });
-                    return next;
-                });
-                // Stamp the latest sysinfo / percentages onto the
-                // snapshot machine so detail panels reflect them
-                // without waiting for the next snapshot refresh.
-                setSnapshot((prev) => {
-                    if (!prev) return prev;
-                    const machines = (prev.machines ?? []).map((m) => {
-                        if (m.host_id !== payload.host_id) return m;
-                        return {
-                            ...m,
-                            sys_info: {
-                                ...m.sys_info,
-                                cpu_percent: payload.cpu_percent,
-                                mem_percent: payload.mem_percent,
-                                ...payload.sys_info,
-                                sampled_at_unix: payload.sampled_at,
-                            },
-                        } satisfies TopologyMachine;
-                    });
-                    return { ...prev, machines };
-                });
-            }),
-        );
-
-        unsubs.push(
             onNotify(NotifyEvent.TopologyLinkUp, (data) => {
                 const payload = data as TopologyLinkUpPayload;
                 if (payload.project_id !== projectId) return;
@@ -263,12 +205,11 @@ export function useTopology(projectId: string): TopologyState {
         () => ({
             snapshot,
             linkRates,
-            machineHistory,
             loading,
             error,
             refetch,
         }),
-        [snapshot, linkRates, machineHistory, loading, error, refetch],
+        [snapshot, linkRates, loading, error, refetch],
     );
     return state;
 }

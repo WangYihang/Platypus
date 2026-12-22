@@ -3,6 +3,7 @@ package docs
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -180,5 +181,36 @@ func TestSwagger_InventoryRedactionFields(t *testing.T) {
 func TestSwagger_HostListTags(t *testing.T) {
 	if _, ok := loadSpec(t).Definitions["internal_api.hostResponse"].Properties["tags"]; !ok {
 		t.Error("hostResponse lacks tags")
+	}
+}
+
+// Every error a client may get has the one shape, {error, code}, with
+// the list of codes (#547).
+func TestSwagger_ErrorsHaveOneShape(t *testing.T) {
+	spec := loadSpec(t)
+	const codes = "github_com_WangYihang_Platypus_internal_apierror.Code"
+	if _, ok := spec.Definitions[codes]; !ok {
+		t.Fatalf("no definition of %s", codes)
+	}
+	for path, methods := range spec.Paths {
+		for method, op := range methods {
+			for status, raw := range op.Responses {
+				if status < "400" {
+					continue
+				}
+				var r struct {
+					Schema struct {
+						Ref string `json:"$ref"`
+					} `json:"schema"`
+				}
+				if err := json.Unmarshal(raw, &r); err != nil {
+					t.Fatal(err)
+				}
+				props := spec.Definitions[strings.TrimPrefix(r.Schema.Ref, "#/definitions/")].Properties
+				if props["error"] == nil || !strings.Contains(string(props["code"]), codes) {
+					t.Errorf("%s %s: %s has no error and code: use errorJSON, or a type that embeds apierror.Body", method, path, status)
+				}
+			}
+		}
 	}
 }

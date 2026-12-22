@@ -219,7 +219,8 @@ connected. What each side promises:
   renamed or given a new meaning, so a page loaded from the new replica
   works against the old one and the other way round. A field to retire
   is deprecated first (and documented in the changelog) and removed in
-  a later major version.
+  a later major version. The full promise is in
+  [Using the REST API](api.md#what-stays-stable).
 * **Agents.** A server keeps accepting agents of the previous protocol
   version: `MinSupportedProtocolVersion` may trail `ProtocolVersion` by
   at most one and never rises in the same release

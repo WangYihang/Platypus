@@ -2,10 +2,13 @@ package operations
 
 import (
 	"context"
+	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -76,7 +79,7 @@ func TestFileOperationsRoleMatrix(t *testing.T) {
 	f.seedTransfer(t, "ft-A", "A")
 	all := append(slices.Clone(fileReadOps), fileWriteOps...)
 	want := map[string][]string{
-		"viewer":       fileReadOps,
+		"viewer":       nil,
 		"operator":     all,
 		"admin":        all,
 		"global-admin": all,
@@ -88,7 +91,7 @@ func TestFileOperationsRoleMatrix(t *testing.T) {
 			if got, exp := allowed(err), slices.Contains(allowedOps, op); got != exp {
 				t.Errorf("%s %s: allowed=%v want %v (err %v)", role, op, got, exp, err)
 			}
-			if !allowed(err) && (KindOf(err) != KindForbidden || !Refused(err)) {
+			if !allowed(err) && (KindOf(err) != apierror.CodeForbidden || !Refused(err)) {
 				t.Errorf("%s %s: denial %v (kind %s, refused %v), want a forbidden refusal", role, op, err, KindOf(err), Refused(err))
 			}
 		}
@@ -103,26 +106,26 @@ func TestFileOperationsCrossProjectDenied(t *testing.T) {
 		// RequireAgentInProject closed.
 		err := f.fileCall(op, f.callers["operator"], "A", f.dbB)
 		if op != "list_transfers" && op != "cancel_transfer" {
-			if KindOf(err) != KindForbidden || err.Error() != "agent not in project" {
+			if KindOf(err) != apierror.CodeForbidden || err.Error() != "agent not in project" {
 				t.Errorf("%s on A with B's agent: %v, want forbidden agent not in project", op, err)
 			}
 		}
 		// Naming B outright: not a member.
 		err = f.fileCall(op, f.callers["operator"], "B", f.dbB)
-		if KindOf(err) != KindForbidden || err.Error() != "insufficient project role" {
+		if KindOf(err) != apierror.CodeForbidden || err.Error() != "insufficient project role" {
 			t.Errorf("%s on B: %v, want insufficient project role", op, err)
 		}
 	}
 	// An unknown agent: forbidden for members, not found for a global
 	// admin, as the middleware answered.
 	ghost := &storage.Host{AgentID: "ag-ghost"}
-	if err := f.fileCall("fs_stat", f.callers["operator"], "A", ghost); KindOf(err) != KindForbidden {
+	if err := f.fileCall("fs_stat", f.callers["operator"], "A", ghost); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("ghost agent, member: %v", err)
 	}
-	if err := f.fileCall("fs_stat", f.callers["global-admin"], "A", ghost); KindOf(err) != KindNotFound || err.Error() != "agent not found" {
+	if err := f.fileCall("fs_stat", f.callers["global-admin"], "A", ghost); KindOf(err) != apierror.CodeNotFound || err.Error() != "agent not found" {
 		t.Errorf("ghost agent, global admin: %v", err)
 	}
-	if err := f.fileCall("fs_stat", f.callers["global-admin"], "nope", f.dbA); KindOf(err) != KindNotFound || err.Error() != "project not found" {
+	if err := f.fileCall("fs_stat", f.callers["global-admin"], "nope", f.dbA); KindOf(err) != apierror.CodeNotFound || err.Error() != "project not found" {
 		t.Errorf("unknown project, global admin: %v", err)
 	}
 }
@@ -140,23 +143,23 @@ func TestTransferOwnership(t *testing.T) {
 	// and for a global admin alike.
 	for _, role := range []string{"operator", "global-admin"} {
 		err := cancel(f.callers[role], "A", "ft-B")
-		if KindOf(err) != KindNotFound || err.Error() != "transfer not found" || !Refused(err) {
+		if KindOf(err) != apierror.CodeNotFound || err.Error() != "transfer not found" || !Refused(err) {
 			t.Errorf("%s cancels B's transfer via A: %v", role, err)
 		}
 	}
-	if err := cancel(f.callers["operator"], "A", "ft-none"); KindOf(err) != KindNotFound {
+	if err := cancel(f.callers["operator"], "A", "ft-none"); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("unknown transfer: %v", err)
 	}
 	// The project is checked before the transfer is looked up: a
 	// non-member learns nothing about B's transfers.
-	if err := cancel(f.callers["operator"], "B", "ft-B"); KindOf(err) != KindForbidden {
+	if err := cancel(f.callers["operator"], "B", "ft-B"); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("non-member cancels in B: %v", err)
 	}
-	if err := cancel(f.callers["viewer"], "A", "ft-A"); KindOf(err) != KindForbidden {
+	if err := cancel(f.callers["viewer"], "A", "ft-A"); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("viewer cancels: %v", err)
 	}
 	// Authorized, but nothing runs it (no canceler wired).
-	if err := cancel(f.callers["operator"], "A", "ft-A"); KindOf(err) != KindUnsupported {
+	if err := cancel(f.callers["operator"], "A", "ft-A"); KindOf(err) != apierror.CodeNotConfigured {
 		t.Errorf("operator cancels own project's transfer: %v", err)
 	}
 	f.svc = New(Deps{DB: f.db, Cancels: cancelerFunc(func(id string, inFlight bool) bool { return id == "ft-A" && inFlight })})
@@ -165,13 +168,13 @@ func TestTransferOwnership(t *testing.T) {
 	}
 
 	// Lists: a project's rows only; the global list is for admins.
-	res, err := f.svc.ListTransfers.Do(ctx, f.callers["viewer"], &ListTransfersRequest{Project: "A"})
+	res, err := f.svc.ListTransfers.Do(ctx, f.callers["operator"], &ListTransfersRequest{Project: "A"})
 	if err != nil || len(res.Transfers) != 1 || res.Transfers[0].ID != "ft-A" {
-		t.Fatalf("viewer lists A: %+v %v", res, err)
+		t.Fatalf("operator lists A: %+v %v", res, err)
 	}
 	for _, role := range []string{"viewer", "operator", "admin"} {
 		_, err := f.svc.ListAllTransfers.Do(ctx, f.callers[role], &ListAllTransfersRequest{})
-		if KindOf(err) != KindForbidden || err.Error() != "insufficient role" {
+		if KindOf(err) != apierror.CodeForbidden || err.Error() != "insufficient role" {
 			t.Errorf("%s lists every transfer: %v", role, err)
 		}
 	}
@@ -207,7 +210,7 @@ func TestPreviewGrant(t *testing.T) {
 	_, cases["list transfers"] = f.svc.ListTransfers.Do(ctx, grant, &ListTransfersRequest{Project: "A"})
 	_, cases["global list"] = f.svc.ListAllTransfers.Do(ctx, grant, &ListAllTransfersRequest{})
 	for name, err := range cases {
-		if KindOf(err) != KindForbidden {
+		if KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("grant, %s: %v, want forbidden", name, err)
 		}
 	}
@@ -218,10 +221,19 @@ func TestRefusedOnlyBeforeRun(t *testing.T) {
 	_, err := f.svc.FsChmod.Do(context.Background(), f.callers["operator"], &FsChmodRequest{
 		HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}, Path: "/x", Mode: "rw",
 	})
-	if KindOf(err) != KindInvalidArgument || Refused(err) {
+	if KindOf(err) != apierror.CodeInvalidArgument || Refused(err) {
 		t.Fatalf("bad mode: %v (refused %v), want an invalid argument from the run", err, Refused(err))
 	}
-	if _, err := f.svc.FsStat.Do(context.Background(), nil, &FsStatRequest{}); !Refused(err) || KindOf(err) != KindUnauthenticated {
+	// The agent cannot set these bits; no caller is told it did (#566).
+	for _, mode := range []uint64{0o4755, 0o2755, 0o1777, 0o100644, 0o755 | uint64(os.ModeSetuid)} {
+		_, err := f.svc.FsChmod.Do(context.Background(), f.callers["operator"], &FsChmodRequest{
+			HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}, Path: "/x", Mode: strconv.FormatUint(mode, 10),
+		})
+		if KindOf(err) != apierror.CodeInvalidArgument {
+			t.Errorf("mode %o: %v, want an invalid argument", mode, err)
+		}
+	}
+	if _, err := f.svc.FsStat.Do(context.Background(), nil, &FsStatRequest{}); !Refused(err) || KindOf(err) != apierror.CodeUnauthenticated {
 		t.Fatalf("no caller: %v", err)
 	}
 }

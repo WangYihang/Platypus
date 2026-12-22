@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -231,7 +232,7 @@ func TestUpgradeBatchBusy(t *testing.T) {
 		t.Errorf("old batch of a dead replica = %+v, %v", old, err)
 	}
 	for _, c := range [][2]string{{"B", "old-live"}, {"B", first.ID}, {"A", "nope"}} {
-		if _, err := get(c[0], c[1]); KindOf(err) != KindNotFound {
+		if _, err := get(c[0], c[1]); KindOf(err) != apierror.CodeNotFound {
 			t.Errorf("get %v: %v, want not found", c, err)
 		}
 	}

@@ -36,16 +36,5 @@ func setupLogging(format, hostname string) (*slog.Logger, *logship.Shipper) {
 // returned function is called (when the link ends). Lines still
 // buffered then go out on the next link.
 func startLogShipping(ctx context.Context, link logship.Opener, shipper *logship.Shipper) func() {
-	ctx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if err := shipper.Serve(ctx, link); err != nil {
-			log.L.Debug("log forwarding stopped on this link", slog.String("error", err.Error()))
-		}
-	}()
-	return func() {
-		cancel()
-		<-done
-	}
+	return whileLinked(ctx, "log forwarding", func(ctx context.Context) error { return shipper.Serve(ctx, link) })
 }

@@ -24,7 +24,7 @@ import IssuePATDialog from "./IssuePATDialog";
 import IssuedPATDialog from "./IssuedPATDialog";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { isForbidden } from "@/lib/deniedPermission";
+import { isForbidden } from "@/lib/apiError";
 
 // PATPanel is the management view for raw enrollment tokens —
 // long-lived credentials a CI / scripted flow can submit at /enroll
@@ -55,8 +55,6 @@ export default function PATPanel() {
     return (
         <>
             <Toolbar
-                onRefresh={refresh}
-                refreshing={page.isFetching}
                 actions={
                     !isForbidden(page.error) && (
                         <Button size="sm" onClick={() => setIssueOpen(true)}>

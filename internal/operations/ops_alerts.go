@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/settings"
@@ -28,7 +29,7 @@ type ListAlertsRequest struct {
 	Project  string `json:"project" jsonschema:"Project id."`
 	State    string `json:"state,omitempty" jsonschema:"Only these states, separated by commas: open, acknowledged, resolved. Default: all."`
 	Severity string `json:"severity,omitempty" jsonschema:"Only these severities, separated by commas: critical, high, medium, low, info."`
-	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline."`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high."`
 	HostID   string `json:"host_id,omitempty" jsonschema:"Only alerts about this host."`
 	RuleID   string `json:"rule_id,omitempty" jsonschema:"Only alerts of this rule."`
 	// SeenFromMs and SeenBeforeMs bound when an alert was last seen.
@@ -47,7 +48,7 @@ type AlertView struct {
 	RuleID    string `json:"rule_id"`
 	// RuleName and Hostname are the names when the alert opened.
 	RuleName string `json:"rule_name"`
-	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high"`
 	HostID   string `json:"host_id"`
 	Hostname string `json:"hostname"`
 	// State is open until someone acknowledges the alert or what it is
@@ -127,7 +128,7 @@ func (r *ListAlertRulesRequest) scope() Scope { return Scope{Project: r.Project}
 type AlertRuleView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high"`
 	// Builtin rules cannot be deleted.
 	Builtin bool   `json:"builtin"`
 	Name    string `json:"name"`
@@ -197,7 +198,7 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 	if f.Name != nil {
 		r.Name = strings.TrimSpace(*f.Name)
 		if r.Name == "" || utf8.RuneCountInString(r.Name) > maxAlertRuleName || strings.ContainsFunc(r.Name, unicode.IsControl) {
-			return Errorf(KindInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+			return Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
 		}
 	}
 	if f.Enabled != nil {
@@ -212,7 +213,7 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 	if f.Params != nil {
 		p, err := k.Check(*f.Params)
 		if err != nil {
-			return Errorf(KindInvalidArgument, "params: %v", err)
+			return Errorf(apierror.CodeInvalidArgument, "params: %v", err)
 		}
 		r.Params = p.JSON()
 	}
@@ -231,10 +232,10 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 
 func checkAlertSeverity(k *alerts.Kind, severity string) error {
 	if k.Name == storage.AlertFindingNew {
-		return Errorf(KindInvalidArgument, "a rule on findings has no severity: its alerts have that of their finding")
+		return Errorf(apierror.CodeInvalidArgument, "a rule on findings has no severity: its alerts have that of their finding")
 	}
 	if !slices.Contains(alerts.Severities, severity) {
-		return Errorf(KindInvalidArgument, "severity %q is not one of %s", severity, strings.Join(alerts.Severities, ", "))
+		return Errorf(apierror.CodeInvalidArgument, "severity %q is not one of %s", severity, strings.Join(alerts.Severities, ", "))
 	}
 	return nil
 }
@@ -250,13 +251,13 @@ func checkAlertScope(scope storage.AlertScope) (storage.AlertScope, error) {
 		*tag = ""
 		for _, t := range tags {
 			if err := validateTagValue(t.Value); err != nil {
-				return scope, Errorf(KindInvalidArgument, "tag %q: value: %v", t.Key, err)
+				return scope, Errorf(apierror.CodeInvalidArgument, "tag %q: value: %v", t.Key, err)
 			}
 			*tag = strings.TrimSuffix(t.Key+"="+t.Value, "=")
 		}
 	}
 	if scope.Tag != "" && scope.Tag == scope.NotTag {
-		return scope, Errorf(KindInvalidArgument, "no host is with the tag %s and without it", scope.Tag)
+		return scope, Errorf(apierror.CodeInvalidArgument, "no host is with the tag %s and without it", scope.Tag)
 	}
 	return scope, nil
 }
@@ -359,7 +360,7 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 func (s *Service) alertKindVisible(ctx context.Context, c *Call, kind, object string) error {
 	kinds, err := s.visibleAlertKinds(ctx, c, kind)
 	if err == nil && len(kinds) == 0 {
-		return Errorf(KindNotFound, "%s not found", object)
+		return Errorf(apierror.CodeNotFound, "%s not found", object)
 	}
 	return err
 }
@@ -372,7 +373,7 @@ func oneOf(name, list string, allowed []string) ([]string, error) {
 	terms := strings.Split(list, ",")
 	for _, term := range terms {
 		if !slices.Contains(allowed, term) {
-			return nil, Errorf(KindInvalidArgument, "%s %q is not one of %s", name, term, strings.Join(allowed, ", "))
+			return nil, Errorf(apierror.CodeInvalidArgument, "%s %q is not one of %s", name, term, strings.Join(allowed, ", "))
 		}
 	}
 	return terms, nil
@@ -443,7 +444,7 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 	v := s.alertView(ctx, a, map[string]string{})
 	rows, total, err := s.db.Alerts().AlertDeliveries(ctx, a.ID, maxAlertDeliveries)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list deliveries", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list deliveries", Err: err}
 	}
 	for _, d := range rows {
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
@@ -459,13 +460,13 @@ func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest)
 	}
 	out := &AlertsSummary{}
 	if out.BySeverity, err = s.db.Alerts().OpenBySeverity(ctx, c.Resource.ProjectID, kinds); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count alerts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count alerts", Err: err}
 	}
 	for _, n := range out.BySeverity {
 		out.Open += n
 	}
 	if out.FailingChannels, err = s.db.Alerts().FailingChannels(ctx, c.Resource.ProjectID); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count channels", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count channels", Err: err}
 	}
 	return out, nil
 }
@@ -479,7 +480,7 @@ func (s *Service) alertsChanged(c *Call) {
 func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *AcknowledgeAlertsRequest) (*AcknowledgedAlerts, error) {
 	ids := distinct(req.IDs, func(id string) string { return id })
 	if len(ids) == 0 || len(ids) > MaxAcknowledge {
-		return nil, Errorf(KindInvalidArgument, "ids must name 1 to %d alerts", MaxAcknowledge)
+		return nil, Errorf(apierror.CodeInvalidArgument, "ids must name 1 to %d alerts", MaxAcknowledge)
 	}
 	c.setMeta("alert_ids", ids)
 	kinds, err := s.visibleAlertKinds(ctx, c)
@@ -488,10 +489,10 @@ func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *Acknowled
 	}
 	n, err := s.db.Alerts().Acknowledge(ctx, c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "alert not found: nothing was acknowledged, because an id names no alert of this project")
+		return nil, Errorf(apierror.CodeNotFound, "alert not found: nothing was acknowledged, because an id names no alert of this project")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "acknowledge alerts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "acknowledge alerts", Err: err}
 	}
 	c.setMeta("acknowledged", n)
 	s.alertsChanged(c)
@@ -510,7 +511,7 @@ func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRul
 	// The engine does this too, but a new project should not look as if
 	// it had no rules until then.
 	if err := s.db.Alerts().EnsureBuiltinRules(ctx, c.Resource.ProjectID, alerts.BuiltinRules(), s.now()); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "create the built-in alert rules", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create the built-in alert rules", Err: err}
 	}
 	rows, next, err := s.db.Alerts().RulesPage(ctx, c.Resource.ProjectID, kinds, page)
 	if err != nil {
@@ -518,7 +519,7 @@ func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRul
 	}
 	views, err := s.db.Alerts().RuleChannels(ctx, distinct(rows, func(r *storage.AlertRule) string { return r.ID }))
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list the channels of alert rules", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the channels of alert rules", Err: err}
 	}
 	names := map[string]string{}
 	every := inventory.Interval(settings.New(s.db, nil), storage.InventoryKindSSHAudit)
@@ -536,7 +537,7 @@ func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRul
 func (s *Service) alertRuleView(ctx context.Context, r *storage.AlertRule, views []storage.AlertChannel, names map[string]string) (*AlertRuleView, error) {
 	params, err := alerts.RuleParams(r)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read alert rule", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read alert rule", Err: err}
 	}
 	channels := make([]AlertRuleChannel, len(views))
 	for i, w := range views {
@@ -557,7 +558,7 @@ func (s *Service) updateAlertRule(ctx context.Context, c *Call, req *UpdateAlert
 	}
 	c.setTarget("alert_rule", r.ID, r.Name)
 	if req.AlertRuleFields == (AlertRuleFields{}) {
-		return nil, Errorf(KindInvalidArgument, "nothing to change")
+		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
 	if err := req.apply(alerts.KindOf(r.Kind), r); err != nil {
 		return nil, err
@@ -568,7 +569,7 @@ func (s *Service) updateAlertRule(ctx context.Context, c *Call, req *UpdateAlert
 		return nil, unknownChannel()
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "update alert rule", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "update alert rule", Err: err}
 	}
 	return s.changedAlertRule(ctx, c, r.ID)
 }
@@ -582,7 +583,7 @@ func (s *Service) changedAlertRule(ctx context.Context, c *Call, id string) (*Al
 	}
 	views, err := s.db.Alerts().RuleChannels(ctx, []string{id})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list the channels of the alert rule", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list the channels of the alert rule", Err: err}
 	}
 	return s.alertRuleView(ctx, r, views[id], map[string]string{})
 }
@@ -592,7 +593,7 @@ func (s *Service) changedAlertRule(ctx context.Context, c *Call, id string) (*Al
 func (s *Service) newAlertRule(ctx context.Context, c *Call, kind string, fields *AlertRuleFields) (*storage.AlertRule, error) {
 	k := alerts.KindOf(kind)
 	if k == nil {
-		return nil, Errorf(KindInvalidArgument, "kind %q is not one of %s", kind, strings.Join(alertKindNames(), ", "))
+		return nil, Errorf(apierror.CodeInvalidArgument, "kind %q is not one of %s", kind, strings.Join(alertKindNames(), ", "))
 	}
 	if err := s.mayInProject(ctx, c.Caller, k.Reads, c.Resource.ProjectID); err != nil {
 		return nil, fromAuthz(err)
@@ -612,17 +613,17 @@ func (s *Service) createAlertRule(ctx context.Context, c *Call, req *CreateAlert
 	}
 	// The built-in ones come first, in age too.
 	if err := s.db.Alerts().EnsureBuiltinRules(ctx, c.Resource.ProjectID, alerts.BuiltinRules(), s.now()); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "create the built-in alert rules", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create the built-in alert rules", Err: err}
 	}
 	err = s.db.Alerts().CreateRule(ctx, r, channels, MaxAlertRules, c.Caller.UserID, s.now())
 	if errors.Is(err, storage.ErrUnknownChannel) {
 		return nil, unknownChannel()
 	}
 	if errors.Is(err, storage.ErrTooManyAlertRules) {
-		return nil, Errorf(KindConflict, "the project has %d alert rules, which is the most it may have: delete one first", MaxAlertRules)
+		return nil, Errorf(apierror.CodeConflict, "the project has %d alert rules, which is the most it may have: delete one first", MaxAlertRules)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "create alert rule", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create alert rule", Err: err}
 	}
 	c.setTarget("alert_rule", r.ID, r.Name)
 	c.setMeta("kind", r.Kind)
@@ -637,7 +638,7 @@ func (s *Service) deleteAlertRule(ctx context.Context, c *Call, _ *AlertRuleRequ
 	}
 	c.setTarget("alert_rule", r.ID, r.Name)
 	if r.Builtin {
-		return nil, Errorf(KindConflict, "a built-in rule cannot be deleted: turn it off instead")
+		return nil, Errorf(apierror.CodeConflict, "a built-in rule cannot be deleted: turn it off instead")
 	}
 	if err := s.db.Alerts().DeleteRule(ctx, r.ID, s.now()); err != nil {
 		return nil, lookupError(err, ObjectAlertRule, "delete alert rule")
@@ -651,9 +652,9 @@ func (s *Service) previewAlertRule(ctx context.Context, c *Call, req *PreviewAle
 	if err != nil {
 		return nil, err
 	}
-	out, err := alerts.PreviewRule(ctx, s.db, *r, s.now())
+	out, err := alerts.PreviewRule(ctx, s.db, *r, s.now(), s.metricsEvery())
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "preview alert rule", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "preview alert rule", Err: err}
 	}
 	return out, nil
 }

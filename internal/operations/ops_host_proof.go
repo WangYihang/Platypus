@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -58,7 +59,7 @@ func (s *Service) getControlProof(ctx context.Context, c *Call, _ *GetHostReques
 		return &ControlProofResult{Host: c.Host}, nil
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load control proof", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load control proof", Err: err}
 	}
 	return &ControlProofResult{Host: c.Host, Proof: proof}, nil
 }
@@ -72,7 +73,7 @@ func (s *Service) rotateControlProof(ctx context.Context, c *Call, _ *GetHostReq
 	host := c.Host
 	proof, err := rotateHostControlProof(ctx, s.db, host)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "rotate control proof token", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "rotate control proof token", Err: err}
 	}
 	if s.links != nil && host.AgentID != "" {
 		if _, connected := s.links.Get(host.AgentID); connected {

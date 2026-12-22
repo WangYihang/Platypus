@@ -165,10 +165,10 @@ func TestHostInventory_RefreshRequiresLiveAgent(t *testing.T) {
 	host := seedHostForSecurityTest(t, db, proj, "alpha")
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 
-	// No AgentLinkService wired → 501.
+	// No AgentLinkService wired → 503.
 	w := probeReqWithPath(r, "POST", "/api/v1/projects/"+proj.ID+"/hosts/"+host.ID+"/env/refresh", tok, nil)
-	if w.Code != http.StatusNotImplemented {
-		t.Fatalf("no-svc refresh status=%d; want 501", w.Code)
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("no-svc refresh status=%d; want 503", w.Code)
 	}
 
 	// Wire a live service; host has no agent_id → 404.
@@ -226,8 +226,8 @@ func TestHostInventory_RoleBoundaries(t *testing.T) {
 	}{
 		{"GET", hostBase + "/env", nil, map[string]int{"viewer": 200, "operator": 200, "admin": 200, "non-member": 403}},
 		{"GET", hostBase + "/command-history", nil, map[string]int{"viewer": 403, "operator": 200, "admin": 200, "non-member": 403}},
-		{"POST", hostBase + "/env/refresh", nil, map[string]int{"viewer": 403, "operator": 501, "admin": 501, "non-member": 403}},
-		{"POST", hostBase + "/command-history/refresh", nil, map[string]int{"viewer": 403, "operator": 501, "admin": 501, "non-member": 403}},
+		{"POST", hostBase + "/env/refresh", nil, map[string]int{"viewer": 403, "operator": 503, "admin": 503, "non-member": 403}},
+		{"POST", hostBase + "/command-history/refresh", nil, map[string]int{"viewer": 403, "operator": 503, "admin": 503, "non-member": 403}},
 		{"GET", base + "/inventory/policy", nil, map[string]int{"viewer": 200, "operator": 200, "admin": 200, "non-member": 403}},
 		{"PUT", base + "/inventory/policy", policy, map[string]int{"viewer": 403, "operator": 403, "admin": 200, "non-member": 403}},
 		{"PUT", hostBase + "/inventory/policy", gin.H{"inherit": true}, map[string]int{"viewer": 403, "operator": 403, "admin": 200, "non-member": 403}},

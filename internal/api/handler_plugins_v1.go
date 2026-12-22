@@ -2,10 +2,7 @@ package api
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io/fs"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 
@@ -93,59 +90,6 @@ func (h *AgentPluginsHandler) WithBulkTasks(tasks *operations.BulkTasks) *AgentP
 	h.tasks = tasks
 	tasks.ListedKey = h.listedKey
 	return h
-}
-
-// pluginReply is an install source's own answer, status and
-// {"error": msg}, passed back through the install operation unchanged
-// so the routes answer as they always have.
-type pluginReply struct {
-	status int
-	msg    string
-}
-
-func (r *pluginReply) Error() string { return r.msg }
-
-func replyf(status int, format string, args ...any) error {
-	return &pluginReply{status: status, msg: fmt.Sprintf(format, args...)}
-}
-
-// writePluginError writes a plugin operation's error: a refusal as the
-// middleware did, an incompatible build as incompatibleJSON (409), a
-// build whose publisher key is refused as publisherRefusedJSON (409),
-// a scope change that needs approval as scopeChangeJSON (409),
-// an install source's answer as is, anything else as {"error": msg}.
-func writePluginError(c *gin.Context, err error) {
-	if writeOpRefusal(c, err) {
-		return
-	}
-	var inc *operations.PluginIncompatible
-	if errors.As(err, &inc) {
-		c.JSON(http.StatusConflict, incompatibleJSON{
-			Error: inc.Error(), Code: inc.Code, PluginID: inc.PluginID, Version: inc.Version, Missing: inc.Missing,
-		})
-		return
-	}
-	var refused *operations.PluginPublisherRefused
-	if errors.As(err, &refused) {
-		c.JSON(http.StatusConflict, publisherRefusedJSON{
-			Error: refused.Error(), Code: refused.Code, PluginID: refused.PluginID, Version: refused.Version, KeyID: refused.KeyID,
-		})
-		return
-	}
-	var scope *operations.PluginScopeChangeNeedsApproval
-	if errors.As(err, &scope) {
-		c.JSON(http.StatusConflict, scopeChangeJSON{
-			Error: scope.Error(), Code: operations.CodeScopeChangeNeedsApproval,
-			PluginID: scope.Change.PluginID, Version: scope.Change.ToVersion, ScopeChange: scope.Change,
-		})
-		return
-	}
-	var reply *pluginReply
-	if errors.As(err, &reply) {
-		c.JSON(reply.status, gin.H{"error": reply.msg})
-		return
-	}
-	writeOpJSONError(c, err)
 }
 
 // RegisterV1AgentPluginRoutes mounts the per-agent plugin endpoints.

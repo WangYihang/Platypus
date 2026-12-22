@@ -5,7 +5,7 @@ import StatusDot from "@/components/StatusDot";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { isForbidden } from "@/lib/deniedPermission";
+import { isForbidden } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 
 interface Message {

@@ -116,7 +116,7 @@ func result[Res any](summary string, res *Res) (*mcp.CallToolResult, *Res, error
 // toolError reports an operation error as a tool error (isError) the
 // model can read: "<kind>: <message>".
 func toolError(err error) error {
-	return fmt.Errorf("%s: %s", operations.KindOf(err), err.Error())
+	return fmt.Errorf("%s: %s", operations.KindOf(err), operations.PublicText(err))
 }
 
 // NewServer builds the MCP server with the tools opts enables.

@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,8 +15,12 @@ vi.mock("@/lib/useAccess", async () => {
 vi.mock("@/lib/auth", async (orig) => ({
     ...(await orig<typeof import("@/lib/auth")>()),
     authJSON: api.authJSON,
+    authJSONRevalidated: api.authJSON,
     getSessionUser: () => ({ id: "me", role: "viewer" }),
 }));
+
+import RefreshButton from "@/components/RefreshButton";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 import ProjectOverview from "./ProjectOverview";
 
@@ -45,9 +50,12 @@ function open(role: string, failing = "") {
     api.failing = failing;
     render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <MemoryRouter>
-                <ProjectOverview project={{ id: "p1", slug: "proj", name: "Proj" } as Project} />
-            </MemoryRouter>
+            <TooltipProvider>
+                <MemoryRouter>
+                    <RefreshButton />
+                    <ProjectOverview project={{ id: "p1", slug: "proj", name: "Proj" } as Project} />
+                </MemoryRouter>
+            </TooltipProvider>
         </QueryClientProvider>,
     );
     return screen.findByRole("region", { name: "Needs attention" });
@@ -58,7 +66,7 @@ beforeEach(() => {
     api.authJSON.mockImplementation(async (url: string) => {
         if (url === "/api/v1/info") return { public_addr: "s:9443" };
         const path = url.replace("/api/v1/projects/p1/", "").replace(/\?.*/, "");
-        if (path === api.failing) throw new Error("500: boom");
+        if (path === api.failing) throw new ApiError(500, "boom");
         const answer = ANSWERS[path];
         if (!answer) throw new Error(`unexpected request ${url}`);
         return answer();
@@ -103,5 +111,18 @@ describe("<ProjectOverview>", () => {
         await open("viewer", "sessions/stats");
         await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(3));
         expect(within(screen.getByRole("region", { name: "Fleet" })).getByText("Could not load")).toBeInTheDocument();
+    });
+
+    it("loads everything it shows again with the top bar's button, the map but not the graph behind it", async () => {
+        await open("admin");
+        const asked = () => api.authJSON.mock.calls.map(([url]) => (url as string).replace(/\?.*/, "")).sort();
+        // The map's code is loaded first, which a busy machine stretches.
+        await waitFor(() => expect(asked()).toContain("/api/v1/projects/p1/hosts/places"), { timeout: 4000 });
+        await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-busy"));
+        const first = asked();
+        api.authJSON.mockClear();
+        await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+        await waitFor(() => expect(asked()).toEqual(first));
+        expect(first.filter((url) => url.endsWith("/topology"))).toEqual([]);
     });
 });

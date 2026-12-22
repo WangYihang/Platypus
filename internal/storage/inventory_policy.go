@@ -59,6 +59,10 @@ func (p *InventoryPolicy) AutoCollects(kind string) bool {
 	return !p.Skip[kind]
 }
 
+// PolicyKindMetrics is the usage of a host over time (#553). It is no
+// inventory kind: agents send it, and only the policy knows it.
+const PolicyKindMetrics = "metrics"
+
 // inventoryPolicyColumns maps each inventory kind to its
 // inventory_policies switch column (1 collects automatically, 0 does
 // not). A new kind adds its column in a migration (INTEGER NOT NULL
@@ -75,6 +79,7 @@ var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindContainers, "collect_containers"},
 	{InventoryKindCredentialFiles, "collect_credential_files"},
 	{InventoryKindNetworkSecurity, "collect_network_security"},
+	{PolicyKindMetrics, "collect_metrics"},
 }
 
 // InventoryPolicyKinds lists the kinds the policy has a switch for.
@@ -197,6 +202,17 @@ func scanInventoryPolicy(row rowScanner) (*InventoryPolicy, error) {
 		}
 	}
 	return &p, nil
+}
+
+// Hosts lists the hosts that have a policy of their own.
+func (p InventoryPolicies) Hosts() []string {
+	var out []string
+	for key := range p {
+		if key[1] != "" {
+			out = append(out, key[1])
+		}
+	}
+	return out
 }
 
 // Effective returns the policy that applies to a host: its own row,

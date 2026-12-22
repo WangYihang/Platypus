@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
 // RegisterWebSocketRoutes mounts GET /notify, the one-way event push
@@ -46,7 +48,7 @@ func wsAuthMiddleware(auth *Auth) gin.HandlerFunc {
 				return
 			}
 		}
-		c.AbortWithStatusJSON(401, gin.H{"error": "websocket auth required (Bearer header or ?ticket=)"})
+		writeCode(c, apierror.CodeUnauthenticated, "websocket auth required (Bearer header or ?ticket=)")
 	}
 }
 

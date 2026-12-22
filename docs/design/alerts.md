@@ -64,6 +64,7 @@ are.
 | `finding_new` | A finding of at least severity S appears, or an existing one becomes more severe | S (high) | the finding's | **yes** |
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
+| `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
 
 - **Why two are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops

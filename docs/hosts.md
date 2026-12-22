@@ -190,6 +190,72 @@ polls with 304 while nothing but latencies changed, and in full every 2
 minutes, so that a latency there is at most that much older; it cannot be
 sorted by latency.
 
+### Usage
+
+Agents measure what their host uses and send it once a minute: CPU, memory,
+swap, load (not on Windows), how full each file system is, and network
+traffic. The server keeps the average and the maximum of each minute for 7
+days, and then those of each hour for ever.
+
+The host page shows it under *Usage*, for the last hour, 24 hours, 7 days or
+30 days: the line is the average, the shade reaches up to the maximum, and
+where nothing was recorded the line is broken. The four fullest file systems
+are drawn, the others named with their last value. The host list has the
+columns *CPU used*, *Memory used* and *Fullest disk* (under *Columns*, hidden at
+first) with the last minute recorded, up to two minutes late; they are empty
+while a host is offline or its last record is older than 3 minutes. Deleting a
+host deletes its records; an archived host keeps them.
+
+`GET /api/v1/projects/{pid}/hosts/{hid}/metrics` (`hosts:read`; `since` and
+`until` in Unix seconds, an hour by default) and the
+[MCP](mcp.md) tool `host_metrics` return it, oldest first, as at most `max`
+points (500, up to 2,000) of `step_seconds` each. More than 48 hours come
+from the hours. A value the host could not report is absent, not zero, and
+so is a point for a time in which nothing was recorded: the agent was off, or
+offline for more than 10 minutes. After a shorter break it sends what it held.
+
+| Setting (Admin → Settings → metrics) | Default | |
+|---|---|---|
+| `metrics.interval_minutes` | 1 | Minutes between two records, 60 at most. `0` records nothing. |
+| `metrics.minutes_retention_days` | 7 | After this many days only the hours are left. `0` keeps every minute. |
+| `metrics.hours_retention_days` | 0 | Days the hours are kept. `0` keeps them for ever. |
+
+A project or a host can be left out: *Usage* under the project's *Settings →
+Data collection*, or `"collect": {"metrics": false}` in the
+[policy](host-inventory.md#policy). Changes reach the agents within a minute.
+
+An [alert rule](alerts.md#rules) can watch disks, memory or CPU.
+
+What the values are:
+
+- **CPU** is of all processors together; waiting for a disk is not in it.
+  **Memory** is what is not available to programs; the ZFS cache counts as
+  used.
+- **Disks** are the 16 largest file systems, as `df` shows them. Network file
+  systems are left out: one whose server is gone would block the agent.
+- **Network** is the sum of the physical network cards, so bridges and VPNs do
+  not count twice. A host without any has no value.
+- **In a container** the kernel shows the CPU, memory and load of the whole
+  machine; limits of the container are not taken into account.
+
+What it costs:
+
+| Hosts | Rows a second | 7 days of minutes (SQLite / PostgreSQL) | Hours, per year |
+|---|---|---|---|
+| 100 | 1.7 | 0.12 / 0.30 GB | 0.10 / 0.26 GB |
+| 1,000 | 17 | 1.2 / 3.0 GB | 1.0 / 2.6 GB |
+| 5,000 | 83 | 5.8 / 15 GB | 5.1 / 13 GB |
+
+The server writes every 10 seconds: with 5,000 hosts 830 rows, in about 20 ms
+on SQLite and 27 ms on PostgreSQL, while 99 % of the other writes of the server
+take under 1.3 ms (0.5 ms on SQLite, 0.2 ms without the recording). Putting an hour of 5,000 hosts
+together takes 2 and 4 seconds, in the background. An agent uses about 1 ms of
+processor time a minute and sends about 110 bytes, before encryption; all
+its traffic, heartbeats and encryption included, was 3.3 KB a minute.
+
+An agent that does not know this keeps working and has no history until it is
+[upgraded](#upgrade-agents).
+
 ### Filtering by tag
 
 The host list returns each host's `tags`
@@ -256,7 +322,7 @@ one thing to do about it.
 |---|---|---|
 | Security findings | Critical and high findings of each host's current results | everyone |
 | Awaiting approval | Hosts an admin has not approved or rejected | admins |
-| Offline | Approved hosts away for more than a minute and at most 7 days | everyone |
+| Offline | Approved hosts that are [not online](agent-link.md#online-or-offline) and were seen within 7 days | everyone |
 | Agents | Online agents older than the current release or too old for a plugin version | admins |
 | Plugins | Plugins with a newer version by the same publisher that at least one online host is behind | admins |
 
@@ -285,6 +351,26 @@ The page reads these besides the upgrade summaries, all with `hosts:read`:
 | `GET hosts/places` | [The places of the hosts](#the-host-map), while the map is shown. |
 | `GET topology` | The agents and mesh links, while the topology is shown. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
+
+## Refreshing a page
+
+Pages follow what the server announces, such as a host that goes offline,
+and read most of the rest again every few seconds to a minute. The refresh
+button in the top bar, left of your initials, loads everything the open
+page shows again at once; its tooltip says how old the page is. Filters,
+the scroll position, ticked rows, unsaved input and terminals stay.
+
+- On a host's live views, such as *Services*, *Files* and *Processes*, it
+  asks the host again.
+- On [*Inventory*](host-inventory.md#fleet-search-and-export) it repeats
+  the search, which is audited like any other.
+- The map stays where you moved it; only its counts and places change.
+- The latencies in the host list may still be up to
+  [2 minutes](#latency) old. The host's page has the newest.
+- Data the server stores, such as the environment or a security scan, is
+  only read again. **Collect now** and **Re-run all** make the host report
+  anew, and **Sync index** on *Marketplace* fetches the plugin index from
+  its source.
 
 ## Bulk actions
 

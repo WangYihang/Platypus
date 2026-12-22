@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"time"
 
@@ -36,23 +35,6 @@ func (h *RecordingsHandler) WithPresignedDownloads(ttl time.Duration) *Recording
 	return h
 }
 
-// writeRecordingOpError writes an operation error as the JSON
-// {"error": ...} body these routes have always used. A cast gone from
-// the store is 410, a server without recordings 503.
-func writeRecordingOpError(c *gin.Context, err error) {
-	if writeOpRefusal(c, err) {
-		return
-	}
-	status := operations.HTTPStatus(err)
-	switch {
-	case errors.Is(err, operations.ErrRecordingFileRemoved):
-		status = http.StatusGone
-	case operations.KindOf(err) == operations.KindUnsupported:
-		status = http.StatusServiceUnavailable
-	}
-	c.JSON(status, gin.H{"error": err.Error()})
-}
-
 // recordingReq names the :id recording of :pid.
 func recordingReq(c *gin.Context) operations.RecordingRequest {
 	return operations.RecordingRequest{Project: c.Param("pid"), ID: c.Param("id")}
@@ -64,6 +46,29 @@ func recordingReq(c *gin.Context) operations.RecordingRequest {
 // Optional query params: ?host_id=, ?user_id=, ?agent_id=, ?status=,
 // ?q= (free text), ?sort=started_at|duration|size with ?desc=true
 // (newest first without it), ?limit= (default 24, capped at 200).
+//
+// @Summary     List the recordings of terminals
+// @Description total counts all that match. recording_enabled and retention_days tell how
+// @Description the server records now. Needs recordings:read.
+// @ID          list_recordings
+// @Tags        recordings
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       host_id query string false "Only this host"
+// @Param       user_id query string false "Only of this user"
+// @Param       agent_id query string false "Only this agent"
+// @Param       status query string false "Only with this status"
+// @Param       q query string false "Text in the title, shell, host or agent"
+// @Param       sort query string false "Order by this column (default: newest first)" Enums(started_at, duration, size)
+// @Param       desc query bool false "Reverse the order"
+// @Param       limit query int false "Page size (default 24, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} operations.RecordingPage
+// @Failure     400 {object} errorJSON "invalid cursor"
+// @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings [get]
 func (h *RecordingsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListRecordings.Do(c.Request.Context(), restCaller(c), &operations.ListRecordingsRequest{
 		Project: c.Param("pid"),
@@ -73,7 +78,7 @@ func (h *RecordingsHandler) List(c *gin.Context) {
 		SortBy: sortBy(c),
 	})
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	resp := gin.H{
@@ -88,11 +93,24 @@ func (h *RecordingsHandler) List(c *gin.Context) {
 
 // Get handles GET /projects/:pid/recordings/:id. Returns the row
 // metadata; use Download to stream the actual cast bytes.
+//
+// @Summary     Get a recording
+// @Description Needs recordings:read.
+// @ID          get_recording
+// @Tags        recordings
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     200 {object} operations.RecordingView
+// @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     404 {object} errorJSON "no such project or recording"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id} [get]
 func (h *RecordingsHandler) Get(c *gin.Context) {
 	req := recordingReq(c)
 	res, err := h.ops.GetRecording.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -102,12 +120,30 @@ func (h *RecordingsHandler) Get(c *gin.Context) {
 // raw asciinema v2 cast file with text/plain content-type — players
 // like asciinema-player consume it as a UTF-8 stream of newline-
 // delimited JSON. Browser-side <a download> works.
+//
+// @Summary     Download a recording
+// @Description An asciinema v2 file. Takes a Range header. Needs recordings:read.
+// @ID          open_recording_cast
+// @Tags        recordings
+// @Produce     application/x-asciicast,json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     200 {file} file
+// @Success     206 {file} file "the range"
+// @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     404 {object} errorJSON "no such project or recording"
+// @Failure     409 {object} errorJSON "still being recorded"
+// @Failure     410 {object} errorJSON "the file is gone"
+// @Failure     416 {object} errorJSON "the range is not in the file"
+// @Failure     503 {object} errorJSON "the server does not record"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id}/cast [get]
 func (h *RecordingsHandler) Download(c *gin.Context) {
 	req := recordingReq(c)
 	ctx := c.Request.Context()
 	cast, err := h.ops.OpenRecordingCast.Do(ctx, restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	filename := cast.Filename()
@@ -133,11 +169,27 @@ type downloadURLResponse = operations.RecordingURL
 // presigned URL the browser can navigate to (an attachment download
 // straight from the bucket, no CORS needed); otherwise 404, and the
 // client falls back to /cast?download=1.
+//
+// @Summary     Get a link to a recording in the object store
+// @Description The link needs no token and expires. It exists only on servers that are
+// @Description set up for it (option objects-presign-ttl). Needs recordings:read.
+// @ID          recording_download_url
+// @Tags        recordings
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     200 {object} operations.RecordingURL
+// @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     404 {object} errorJSON "no such project or recording, or the server does not make such links"
+// @Failure     409 {object} errorJSON "still being recorded"
+// @Failure     410 {object} errorJSON "the file is gone"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id}/download_url [get]
 func (h *RecordingsHandler) DownloadURL(c *gin.Context) {
 	req := recordingReq(c)
 	res, err := h.ops.RecordingDownloadURL.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Header("Cache-Control", "no-store")
@@ -153,18 +205,33 @@ type updateRecordingRequest struct {
 // Update handles PATCH /projects/:pid/recordings/:id. Currently only
 // the operator-editable title is mutable. A body that does not decode
 // is answered 400, unless the caller would be refused.
+//
+// @Summary     Change the title of a recording
+// @Description Needs recordings:manage.
+// @ID          update_recording
+// @Tags        recordings
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Param       body body updateRecordingRequest true "The title"
+// @Success     200 {object} operations.RecordingView
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     403 {object} deniedJSON "missing recordings:manage"
+// @Failure     404 {object} errorJSON "no such project or recording"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id} [patch]
 func (h *RecordingsHandler) Update(c *gin.Context) {
 	req := operations.UpdateRecordingRequest{RecordingRequest: recordingReq(c)}
 	var body updateRecordingRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		writeUnparsed(c, h.ops.UpdateRecording.Check(c.Request.Context(), restCaller(c), &req),
-			http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.UpdateRecording.Check(c.Request.Context(), restCaller(c), &req), "invalid body")
 		return
 	}
 	req.Title = body.Title
 	res, err := h.ops.UpdateRecording.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -174,10 +241,23 @@ func (h *RecordingsHandler) Update(c *gin.Context) {
 // row and the stored cast. Best-effort on the file: a missing or
 // unreadable file is ignored so a botched recording can still be
 // cleaned out of the list.
+//
+// @Summary     Delete a recording
+// @Description Needs recordings:manage.
+// @ID          delete_recording
+// @Tags        recordings
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing recordings:manage"
+// @Failure     404 {object} errorJSON "no such project or recording"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id} [delete]
 func (h *RecordingsHandler) Delete(c *gin.Context) {
 	req := recordingReq(c)
 	if _, err := h.ops.DeleteRecording.Do(c.Request.Context(), restCaller(c), &req); err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -67,7 +68,7 @@ func (s *Service) enrollAgent(ctx context.Context, c *Call, req *EnrollAgentRequ
 	})
 	if err != nil {
 		log.Error("enroll: IssueAgentLeafFromCSR: agent=%s project=%s err=%v", red.AgentID, red.ProjectID, err)
-		return nil, &Error{Kind: KindInternal, Msg: "enroll: issue cert: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "enroll: issue cert: " + err.Error(), Err: err}
 	}
 	// The hosts row lets the web UI show the machine before its first
 	// link. Best effort: the link's own refresh catches up.

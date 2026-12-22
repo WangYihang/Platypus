@@ -206,6 +206,27 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Host report retention (days)",
 		Description: "Delete reports on hosts made more than this many days ago. Checked hourly. 0 (the default) = keep forever.",
 	},
+	{
+		Key:         KeyMetricsIntervalMinutes,
+		Type:        typeInt,
+		Section:     "metrics",
+		Label:       "Interval (minutes)",
+		Description: "Record the CPU, memory, disk and network usage of each host this often, 60 at most. 0 = record nothing.",
+	},
+	{
+		Key:         KeyMetricsMinutesRetentionDays,
+		Type:        typeInt,
+		Section:     "metrics",
+		Label:       "Detailed usage retention (days)",
+		Description: "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
+	},
+	{
+		Key:         KeyMetricsHoursRetentionDays,
+		Type:        typeInt,
+		Section:     "metrics",
+		Label:       "Hourly usage retention (days)",
+		Description: "Delete hourly usage older than this many days. 0 = keep forever.",
+	},
 }
 
 func descriptor(key string) (descriptorMeta, bool) {
@@ -266,6 +287,9 @@ var intDefaults = map[string]int{
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
 	KeyReportRetentionDays:               DefaultReportRetentionDays,
+	KeyMetricsIntervalMinutes:            DefaultMetricsIntervalMinutes,
+	KeyMetricsMinutesRetentionDays:       DefaultMetricsMinutesRetentionDays,
+	KeyMetricsHoursRetentionDays:         DefaultMetricsHoursRetentionDays,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean

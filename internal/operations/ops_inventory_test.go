@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -154,7 +155,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			if got, exp := allowed(err), slices.Contains(allowedOps, op); got != exp {
 				t.Errorf("%s %s: allowed=%v want %v (err %v)", role, op, got, exp, err)
 			}
-			if !allowed(err) && KindOf(err) != KindForbidden && KindOf(err) != KindNotFound {
+			if !allowed(err) && KindOf(err) != apierror.CodeForbidden && KindOf(err) != apierror.CodeNotFound {
 				t.Errorf("%s %s: denial kind %s (%v)", role, op, KindOf(err), err)
 			}
 		}
@@ -268,7 +269,7 @@ func TestInventoryPolicyValidation(t *testing.T) {
 		{InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: "open"},
 		{InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked, RedactPatterns: []string{"[bad"}},
 	} {
-		if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], req); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%+v: %v, want invalid argument", req, err)
 		}
 	}
@@ -281,7 +282,7 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 	op := f.callers["operator"]
 	target := &RefreshRequest{HostTarget: HostTarget{Host: f.dbA.ID}}
 	// No agent connected.
-	if _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); KindOf(err) != KindOffline {
+	if _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); KindOf(err) != apierror.CodeOffline {
 		t.Fatalf("offline refresh: %v", err)
 	}
 	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 1}); err != nil {
@@ -297,7 +298,7 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 		"credentials": func() error { _, err := svc.RefreshHostCredentialFiles.Do(ctx, op, target); return err },
 		"network":     func() error { _, err := svc.RefreshHostNetworkSecurity.Do(ctx, op, target); return err },
 	} {
-		if err := do(); KindOf(err) != KindConflict || !strings.Contains(err.Error(), "disabled by policy") {
+		if err := do(); KindOf(err) != apierror.CodeConflict || !strings.Contains(err.Error(), "disabled by policy") {
 			t.Errorf("%s refresh under disabled policy: %v", name, err)
 		}
 	}
@@ -328,7 +329,7 @@ func TestInventoryAuditRows(t *testing.T) {
 	rec.Close()
 	// A REST denial names the missing permission.
 	_, err := f.svc.ListCommandHistory.Do(ctx, rest("viewer"), &CommandHistoryRequest{HostTarget: target})
-	if KindOf(err) != KindForbidden || authz.PermissionOf(err) != authz.InventoryHistory {
+	if KindOf(err) != apierror.CodeForbidden || authz.PermissionOf(err) != authz.InventoryHistory {
 		t.Fatalf("viewer history denial: %v (permission %q)", err, authz.PermissionOf(err))
 	}
 
@@ -401,7 +402,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	if _, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
 		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull,
 		Collect: map[string]bool{"bogus": true},
-	}); KindOf(err) != KindInvalidArgument {
+	}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("unknown kind: %v", err)
 	}
 	if _, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
@@ -480,11 +481,11 @@ func TestInventoryHeldBackCollector(t *testing.T) {
 	// A refresh that finds the collector missing says why.
 	c := &Call{Host: f.dbA}
 	err = f.svc.collectFailure(ctx, c, storage.InventoryKindHistory, errors.New("plugin_not_installed: "+inventory.HistoryPluginID))
-	if KindOf(err) != KindConflict || !strings.Contains(err.Error(), "needs agent upgrade") || !strings.Contains(err.Error(), "upgrade the agent") {
+	if KindOf(err) != apierror.CodeNeedsAgentUpgrade || !strings.Contains(err.Error(), "needs agent upgrade") || !strings.Contains(err.Error(), "upgrade the agent") {
 		t.Fatalf("held back refresh error = %v", err)
 	}
 	err = f.svc.collectFailure(ctx, c, storage.InventoryKindEnv, errors.New("plugin_not_installed: "+inventory.EnvPluginID))
-	if KindOf(err) != KindConflict || strings.Contains(err.Error(), "upgrade") {
+	if KindOf(err) != apierror.CodeConflict || strings.Contains(err.Error(), "upgrade") {
 		t.Fatalf("plain missing plugin error = %v", err)
 	}
 }

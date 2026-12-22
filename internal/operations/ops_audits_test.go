@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -72,7 +73,7 @@ func TestHostAuditViews(t *testing.T) {
 	}
 	for name, req := range map[string]AuditItemsRequest{"type": {Types: []string{"nope"}}, "cursor": {ListPage: ListPage{Cursor: "nope"}}} {
 		req.HostTarget = target
-		if _, err := f.svc.ListHostCredentialFiles.Do(ctx, &rest, &req); KindOf(err) != KindInvalidArgument {
+		if _, err := f.svc.ListHostCredentialFiles.Do(ctx, &rest, &req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("bad %s: %v", name, err)
 		}
 	}

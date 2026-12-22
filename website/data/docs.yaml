@@ -11,6 +11,6 @@ sidebar:
   - title: Use
     pages: [hosts.md, terminal.md, host-inventory.md, alerts.md, notifications.md, mcp.md]
   - title: Security
-    pages: [agent-link.md, permissions.md]
+    pages: [hardening.md, agent-link.md, permissions.md]
   - title: Plugins
-    pages: [plugins/USERS.md, plugins/SECURITY.md, plugins/AUTHORS.md, plugins/COLLECTORS.md, plugins/CONFIG_AUTHORING.md, plugins/STREAMING_ABI.md, plugins/RESUMABLE_JOBS.md]
+    pages: [plugins/USERS.md, plugins/SECURITY.md, plugins/AUTHORS.md, plugins/PUBLISHING.md, plugins/COLLECTORS.md, plugins/CONFIG_AUTHORING.md, plugins/STREAMING_ABI.md, plugins/RESUMABLE_JOBS.md]

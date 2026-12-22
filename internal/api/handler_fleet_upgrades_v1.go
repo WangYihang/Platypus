@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -50,21 +51,23 @@ func (h *FleetUpgradesHandler) WithBulkTasks(tasks *operations.BulkTasks) *Fleet
 // @Description Aggregates the plugin versions held back from each host because its agent
 // @Description is too old (#406) and the hosts whose agent build trails the distributor's
 // @Description current build. Lists only affected hosts.
+// @ID          upgrade_summary
 // @Tags        agents
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.UpgradeSummary
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agent_upgrades/summary [get]
 func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if h.db == nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "database not configured"})
+			writeCode(c, apierror.CodeNotConfigured, "database not configured")
 			return
 		}
 		out, err := ops.UpgradeSummary.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, out)
@@ -81,31 +84,33 @@ func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc 
 // @Description selector (e.g. "tag:env=prod") is recorded in the activity log only.
 // @Description The batch is a stored bulk task of kind agent_upgrade with the same id,
 // @Description see /projects/{pid}/bulk_tasks: it goes on when the server stops.
+// @ID          start_upgrade_batch
 // @Tags        agents
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                                  true "Project ID"
 // @Param       body body operations.StartUpgradeBatchRequest     true "Agents and target"
 // @Success     202 {object} operations.UpgradeBatch
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string "agent not in project"
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agent_upgrades [post]
 func (h *FleetUpgradesHandler) bulkUpgrade(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if h.db == nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "database not configured"})
+			writeCode(c, apierror.CodeNotConfigured, "database not configured")
 			return
 		}
 		var req operations.StartUpgradeBatchRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		req.Project = c.Param("pid")
 		b, err := ops.StartUpgradeBatch.Do(c.Request.Context(), restCaller(c), &req)
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusAccepted, b)
@@ -115,12 +120,13 @@ func (h *FleetUpgradesHandler) bulkUpgrade(ops *operations.Service) gin.HandlerF
 // getBatch handles GET /api/v1/projects/:pid/agent_upgrades/:batch_id.
 //
 // @Summary     Progress of a bulk agent upgrade
+// @ID          get_upgrade_batch
 // @Tags        agents
 // @Produce     json
 // @Param       pid      path string true "Project ID"
 // @Param       batch_id path string true "Batch ID"
 // @Success     200 {object} operations.UpgradeBatch
-// @Failure     404 {object} map[string]string
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agent_upgrades/{batch_id} [get]
 func getBatch(ops *operations.Service) gin.HandlerFunc {
@@ -129,7 +135,7 @@ func getBatch(ops *operations.Service) gin.HandlerFunc {
 			Project: c.Param("pid"), BatchID: c.Param("batch_id"),
 		})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, b)

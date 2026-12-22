@@ -65,7 +65,7 @@ function renderBrowser(may = { canWrite: true, canDelete: true }) {
     return render(
         <QueryClientProvider client={qc}>
             <TooltipProvider>
-                <FileBrowser projectID="default" sessionHash="h1" host={null} {...may} />
+                <FileBrowser active projectID="default" sessionHash="h1" host={null} {...may} />
             </TooltipProvider>
         </QueryClientProvider>,
     );

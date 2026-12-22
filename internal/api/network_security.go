@@ -22,13 +22,14 @@ func registerNetworkSecurityRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Description items by type, the findings about them, and what could not be looked at. It is
 // @Description read from files and the kernel: the host looks nothing up and connects to nothing.
 // @Description incomplete and incomplete_reasons say what the collection did not cover.
+// @ID          get_host_network_security
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostAudit
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/network-security [get]
 func (h *HostsHandler) GetHostNetworkSecurity(c *gin.Context) {
@@ -43,6 +44,7 @@ func (h *HostsHandler) GetHostNetworkSecurity(c *gin.Context) {
 // @Description One page of what listens for others, what the firewall does with the rest, who
 // @Description answers DNS questions, and the TLS certificates in the usual places of servers.
 // @Description Each item has a type and the field of that name.
+// @ID          list_host_network_security
 // @Tags        inventory
 // @Produce     json
 // @Param       pid     path  string true  "Project ID"
@@ -54,9 +56,9 @@ func (h *HostsHandler) GetHostNetworkSecurity(c *gin.Context) {
 // @Param       limit   query int    false "Items per page (default 50, max 200)"
 // @Param       cursor  query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.AuditItems[networksecurity.Item]
-// @Failure     400 {object} map[string]string "invalid filter, limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid filter, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/network-security/items [get]
 func (h *HostsHandler) ListHostNetworkSecurity(c *gin.Context) {
@@ -70,15 +72,16 @@ func (h *HostsHandler) ListHostNetworkSecurity(c *gin.Context) {
 // @Description Runs the collector on the host, stores the result and answers with the number
 // @Description of items, the number of findings by severity and what could not be looked at.
 // @Description Rate limited.
+// @ID          refresh_host_network_security
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.AuditRefreshed
-// @Failure     403 {object} map[string]string "missing inventory:refresh"
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "collector missing, or collection disabled by policy"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     403 {object} deniedJSON "missing inventory:refresh"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "collector missing, or collection disabled by policy"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/network-security/refresh [post]
 func (h *HostsHandler) RefreshHostNetworkSecurity(c *gin.Context) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -73,18 +74,18 @@ func TestBulkTaskPermissions(t *testing.T) {
 			}
 		}
 		for who, c := range map[string]*Caller{"viewer": f.callers["viewer"], "non-member": f.callers["non-member"], "token without hosts:exec": readToken} {
-			if err := call(c, target); KindOf(err) != KindForbidden {
+			if err := call(c, target); KindOf(err) != apierror.CodeForbidden {
 				t.Errorf("%s by %s: %v, want forbidden", name, who, err)
 			}
 		}
-		if err := call(f.callers["admin"], BulkTaskRequest{Project: "A", ID: "nope"}); KindOf(err) != KindNotFound {
+		if err := call(f.callers["admin"], BulkTaskRequest{Project: "A", ID: "nope"}); KindOf(err) != apierror.CodeNotFound {
 			t.Errorf("%s of an unknown task: %v, want not found", name, err)
 		}
-		if err := call(f.callers["non-member"], BulkTaskRequest{Project: "A", ID: "nope"}); KindOf(err) != KindForbidden {
+		if err := call(f.callers["non-member"], BulkTaskRequest{Project: "A", ID: "nope"}); KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("%s of an unknown task by a non-member: %v, want forbidden", name, err)
 		}
 		// Named through another project, even one the caller sees.
-		if err := call(f.callers["global-admin"], BulkTaskRequest{Project: "B", ID: task.ID}); KindOf(err) != KindNotFound {
+		if err := call(f.callers["global-admin"], BulkTaskRequest{Project: "B", ID: task.ID}); KindOf(err) != apierror.CodeNotFound {
 			t.Errorf("%s through project B: %v, want not found", name, err)
 		}
 	}
@@ -112,7 +113,7 @@ func TestBulkTaskPermissions(t *testing.T) {
 			t.Errorf("list by %s = %v, %v; want nothing", who, ids, err)
 		}
 	}
-	if _, err := list(f.callers["non-member"], ListBulkTasksRequest{}); KindOf(err) != KindForbidden {
+	if _, err := list(f.callers["non-member"], ListBulkTasksRequest{}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("list by non-member: %v", err)
 	}
 	if ids, err := list(f.callers["operator"], ListBulkTasksRequest{Active: "true", Kind: "exec"}); err != nil || len(ids) != 0 {
@@ -125,7 +126,7 @@ func TestBulkTaskPermissions(t *testing.T) {
 		t.Errorf("other kinds = %v, %v; want nothing", ids, err)
 	}
 	for _, bad := range []ListBulkTasksRequest{{Active: "maybe"}, {Kind: "nope"}, {Kind: "exec,nope"}, {ListPage: ListPage{Limit: "x"}}, {ListPage: ListPage{Cursor: "?"}}} {
-		if _, err := list(f.callers["operator"], bad); KindOf(err) != KindInvalidArgument {
+		if _, err := list(f.callers["operator"], bad); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("list %+v: %v, want invalid argument", bad, err)
 		}
 	}
@@ -136,7 +137,7 @@ func TestBulkTaskPermissions(t *testing.T) {
 	}, "", []*storage.BulkTaskHost{{HostID: f.hostA.ID, AgentID: f.hostA.AgentID}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := calls["get"](f.callers["admin"], BulkTaskRequest{Project: "A", ID: "future"}); KindOf(err) != KindNotFound {
+	if err := calls["get"](f.callers["admin"], BulkTaskRequest{Project: "A", ID: "future"}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("a kind this server does not know: %v, want not found", err)
 	}
 	if ids, _ := list(f.callers["admin"], ListBulkTasksRequest{}); slices.Contains(ids, "future") {
@@ -165,7 +166,7 @@ func TestBulkTaskCancel(t *testing.T) {
 	}
 	<-agents.started
 	req := &BulkTaskRequest{Project: "A", ID: task.ID}
-	if _, err := svc.RetryBulkTask.Do(ctx, f.callers["admin"], &RetryBulkTaskRequest{BulkTaskRequest: *req}); KindOf(err) != KindConflict {
+	if _, err := svc.RetryBulkTask.Do(ctx, f.callers["admin"], &RetryBulkTaskRequest{BulkTaskRequest: *req}); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("retry of a running task: %v, want conflict", err)
 	}
 	for range 2 { // twice changes nothing
@@ -250,15 +251,15 @@ func TestBulkTaskRetry(t *testing.T) {
 	}
 	mu.Unlock()
 
-	if _, err := retry(first.ID, storage.BulkSucceeded); KindOf(err) != KindInvalidArgument {
+	if _, err := retry(first.ID, storage.BulkSucceeded); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("retry of succeeded hosts: %v, want invalid argument", err)
 	}
-	if _, err := retry(first.ID, storage.BulkCancelled); KindOf(err) != KindConflict {
+	if _, err := retry(first.ID, storage.BulkCancelled); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("retry of no host: %v, want conflict", err)
 	}
 	withEnv := asyncExec(t, svc, operator, BulkExecRequest{BulkRequest: BulkRequest{Agents: []string{"ag-bad"}}, Env: map[string]string{"TOKEN": "s3cret"}})
 	ended(t, f.db, withEnv.ID)
-	if _, err := retry(withEnv.ID); KindOf(err) != KindConflict || !strings.Contains(err.Error(), "send it again") || strings.Contains(err.Error(), "s3cret") {
+	if _, err := retry(withEnv.ID); KindOf(err) != apierror.CodeConflict || !strings.Contains(err.Error(), "send it again") || strings.Contains(err.Error(), "s3cret") {
 		t.Errorf("retry of a command with environment values: %v", err)
 	}
 	v, err := svc.GetBulkTask.Do(ctx, operator, &BulkTaskRequest{Project: "A", ID: withEnv.ID})
@@ -283,7 +284,7 @@ func TestBulkTaskRetryRateLimited(t *testing.T) {
 	task := asyncExec(t, svc, f.callers["operator"], BulkExecRequest{BulkRequest: BulkRequest{Agents: []string{f.hostA.AgentID}}})
 	ended(t, f.db, task.ID)
 	_, err := svc.RetryBulkTask.Do(context.Background(), f.callers["operator"], &RetryBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}})
-	if KindOf(err) != KindRateLimited {
+	if KindOf(err) != apierror.CodeRateLimited {
 		t.Errorf("retry past the budget: %v, want rate limited", err)
 	}
 }
@@ -313,10 +314,10 @@ func TestBulkTaskHostsListed(t *testing.T) {
 	if err != nil || len(page.Hosts) != 1 || page.Hosts[0].Seq != 1 {
 		t.Errorf("offline or unknown = %+v, %v", page, err)
 	}
-	if _, err = svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, State: "nope"}); KindOf(err) != KindInvalidArgument {
+	if _, err = svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, State: "nope"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("bad state: %v", err)
 	}
-	for seq, want := range map[string]Kind{"7": KindNotFound, "-1": KindInvalidArgument, "x": KindInvalidArgument} {
+	for seq, want := range map[string]apierror.Code{"7": apierror.CodeNotFound, "-1": apierror.CodeInvalidArgument, "x": apierror.CodeInvalidArgument} {
 		if _, err := svc.GetBulkTaskHost.Do(ctx, op, &BulkTaskHostRequest{BulkTaskRequest: target, Seq: seq}); KindOf(err) != want {
 			t.Errorf("host %s: %v, want %s", seq, err, want)
 		}

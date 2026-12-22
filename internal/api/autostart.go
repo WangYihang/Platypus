@@ -21,13 +21,14 @@ func registerAutostartRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Description the number of entries by kind, the findings, the files and lines that
 // @Description could not be read, and what was left out on purpose. incomplete and
 // @Description incomplete_reasons say what the collection did not cover.
+// @ID          get_host_autostart
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostAutostart
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/autostart [get]
 func (h *HostsHandler) GetHostAutostart(c *gin.Context) {
@@ -44,6 +45,7 @@ func (h *HostsHandler) GetHostAutostart(c *gin.Context) {
 // @Description rules, as collected. Startup files and scripts come without their text:
 // @Description flags name the lines that look suspicious. Commands are masked unless
 // @Description the caller holds inventory:secrets.
+// @ID          list_host_autostart
 // @Tags        inventory
 // @Produce     json
 // @Param       pid     path  string true  "Project ID"
@@ -57,9 +59,9 @@ func (h *HostsHandler) GetHostAutostart(c *gin.Context) {
 // @Param       limit   query int    false "Entries per page (default 50, max 200)"
 // @Param       cursor  query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.HostAutostartEntries
-// @Failure     400 {object} map[string]string "invalid filter, limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid filter, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/autostart/entries [get]
 func (h *HostsHandler) ListHostAutostart(c *gin.Context) {
@@ -76,15 +78,16 @@ func (h *HostsHandler) ListHostAutostart(c *gin.Context) {
 // @Description Runs the autostart collector on the host, stores the result and answers
 // @Description with the number of entries, the number of findings by severity and what
 // @Description could not be read. Rate limited.
+// @ID          refresh_host_autostart
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.AutostartRefreshed
-// @Failure     403 {object} map[string]string "missing inventory:refresh"
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "collector missing, or collection disabled by policy"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     403 {object} deniedJSON "missing inventory:refresh"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "collector missing, or collection disabled by policy"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/autostart/refresh [post]
 func (h *HostsHandler) RefreshHostAutostart(c *gin.Context) {

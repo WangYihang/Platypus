@@ -100,7 +100,6 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
                 columns={columns}
                 page={page}
                 total={page.first?.total}
-                refreshable
                 rowID={(r) => r.id}
                 empty={
                     <StateView

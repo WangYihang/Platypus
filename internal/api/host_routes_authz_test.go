@@ -73,7 +73,7 @@ func setupHostAuthzEnv(t *testing.T) *hostAuthzEnv {
 	RegisterV1HostsRoutes(r, NewHostsHandler(db).WithAgentLinks(svc), f.RBAC)
 	RegisterV2AgentRPCRoutes(r, svc, f.RBAC)
 	RegisterV2BulkRPCRoutes(r, svc, f.RBAC)
-	RegisterV1TopologyRoutes(r, NewTopologyHandler(db).WithAgentLinks(svc), f.RBAC)
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(db), f.RBAC)
 	RegisterV1AgentUpgradeRoutes(r, NewAgentUpgradeHandler(svc), f.RBAC)
 	RegisterV1FleetUpgradeRoutes(r, fleetHandlerForAuthzTest(db, svc), f.RBAC)
 	e.srv = httptest.NewServer(r)
@@ -118,7 +118,7 @@ func (e *hostAuthzEnv) check(t *testing.T, cases []routeCase) {
 			}
 			continue
 		}
-		if status != tc.status || (tc.want != "" && body != tc.want) {
+		if status != tc.status || (tc.want != "" && !isAnswer(status, body, tc.want)) {
 			t.Errorf("%s %s %s: %d %s, want %d %s", tc.role, tc.method, tc.path, status, body, tc.status, tc.want)
 		}
 	}
@@ -231,8 +231,8 @@ func TestTopologyAndUpgradeRoutes_DenialsMatchMiddleware(t *testing.T) {
 		{role: "non-member", method: "GET", path: proj + "/topology", status: 403, want: deniedProjectRole},
 		{role: "viewer", method: "GET", path: proj + "/topology/links/server/agent:x/stats", allowed: true},
 		{role: "non-member", method: "GET", path: proj + "/topology/links/server/agent:x/stats", status: 403, want: deniedProjectRole},
-		{role: "viewer", method: "GET", path: proj + "/topology/machines/" + e.hostID + "/stats", allowed: true},
-		{role: "non-member", method: "GET", path: proj + "/topology/machines/" + e.hostID + "/stats", status: 403, want: deniedProjectRole},
+		{role: "viewer", method: "GET", path: proj + "/hosts/" + e.hostID + "/metrics", allowed: true},
+		{role: "non-member", method: "GET", path: proj + "/hosts/" + e.hostID + "/metrics", status: 403, want: deniedProjectRole},
 		{role: "operator", method: "POST", path: e.fixture.URL("/upgrade"), status: 403, want: deniedProjectRole},
 		{role: "admin", method: "POST", path: e.fixture.URL("/upgrade"), status: 404, want: `{"error":"agent not connected"}`},
 		{role: "viewer", method: "GET", path: upgrades + "/summary", allowed: true},

@@ -93,10 +93,20 @@ type updateRoleRequest struct {
 // ListPermissions handles GET /api/v1/admin/permissions. Returns the
 // canonical catalogue ordered by (resource, slug) so the UI can group
 // without an in-app sort.
+//
+// @Summary     List all permissions
+// @Description Every permission a role can have. Needs admin:roles.
+// @ID          list_permissions
+// @Tags        roles
+// @Produce     json
+// @Success     200 {object} object{permissions=[]permissionDTO}
+// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/permissions [get]
 func (h *AdminRolesHandler) ListPermissions(c *gin.Context) {
 	res, err := h.ops.ListPermissions.Do(c.Request.Context(), restCaller(c), &operations.ListPermissionsRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]permissionDTO, 0, len(res.Permissions))
@@ -124,11 +134,24 @@ func boolQuery(c *gin.Context, key string) *bool {
 	return nil
 }
 
+// ListRoles handles GET /admin/roles.
+//
+// @Summary     List roles
+// @Description Without their permissions; get one role for those. Needs admin:roles.
+// @ID          list_roles
+// @Tags        roles
+// @Produce     json
+// @Param       is_global query bool false "Only roles that can (true) or cannot (false) be given on the server"
+// @Param       is_project query bool false "Only roles that can (true) or cannot (false) be given in a project"
+// @Success     200 {object} object{roles=[]roleDTO}
+// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/roles [get]
 func (h *AdminRolesHandler) ListRoles(c *gin.Context) {
 	f := storage.RoleFilter{IsGlobal: boolQuery(c, "is_global"), IsProject: boolQuery(c, "is_project")}
 	res, err := h.ops.ListRoles.Do(c.Request.Context(), restCaller(c), &operations.ListRolesRequest{Filter: f})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]roleDTO, 0, len(res.Roles))
@@ -138,20 +161,47 @@ func (h *AdminRolesHandler) ListRoles(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"roles": out})
 }
 
+// GetRole handles GET /admin/roles/{slug}.
+//
+// @Summary     Get a role with its permissions
+// @Description Needs admin:roles.
+// @ID          get_role
+// @Tags        roles
+// @Produce     json
+// @Param       slug path string true "Role slug"
+// @Success     200 {object} roleDTO
+// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Failure     404 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/admin/roles/{slug} [get]
 func (h *AdminRolesHandler) GetRole(c *gin.Context) {
 	res, err := h.ops.GetRole.Do(c.Request.Context(), restCaller(c), &operations.RoleRequest{Slug: c.Param("slug")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toRoleDTO(res.Role))
 }
 
+// CreateRole handles POST /admin/roles.
+//
+// @Summary     Create a role
+// @Description The caller must hold every permission they put into it. Needs admin:roles.
+// @ID          create_role
+// @Tags        roles
+// @Accept      json
+// @Produce     json
+// @Param       body body createRoleRequest true "The role"
+// @Success     201 {object} roleDTO
+// @Failure     400 {object} errorJSON "invalid body or unknown permission"
+// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Failure     409 {object} errorJSON "the slug is taken"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/roles [post]
 func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 	var req createRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil),
-			http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), "invalid body")
 		return
 	}
 	res, err := h.ops.CreateRole.Do(c.Request.Context(), restCaller(c), &operations.CreateRoleRequest{
@@ -159,17 +209,33 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toRoleDTO(res.Role))
 }
 
+// UpdateRole handles PATCH /admin/roles/{slug}.
+//
+// @Summary     Change a role
+// @Description permissions, if given, replaces all of them. A built-in role keeps its
+// @Description name and where it can be given. Needs admin:roles.
+// @ID          update_role
+// @Tags        roles
+// @Accept      json
+// @Produce     json
+// @Param       slug path string true "Role slug"
+// @Param       body body updateRoleRequest true "What changes"
+// @Success     200 {object} roleDTO
+// @Failure     400 {object} errorJSON "invalid body, unknown permission or not allowed for a built-in role"
+// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Failure     404 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/admin/roles/{slug} [patch]
 func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	var req updateRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}),
-			http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "invalid body")
 		return
 	}
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{
@@ -177,15 +243,29 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toRoleDTO(res.Role))
 }
 
+// DeleteRole handles DELETE /admin/roles/{slug}.
+//
+// @Summary     Delete a role
+// @Description Needs admin:roles.
+// @ID          delete_role
+// @Tags        roles
+// @Produce     json
+// @Param       slug path string true "Role slug"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "a built-in role, or one that somebody still has"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/roles/{slug} [delete]
 func (h *AdminRolesHandler) DeleteRole(c *gin.Context) {
 	if _, err := h.ops.DeleteRole.Do(c.Request.Context(), restCaller(c), &operations.DeleteRoleRequest{Slug: c.Param("slug")}); err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

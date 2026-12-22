@@ -58,6 +58,10 @@ const (
 	KeyAlertRetentionDays = "alerts.retention_days"
 	// Host report retention (#471).
 	KeyReportRetentionDays = "reports.retention_days"
+	// Resource usage of hosts over time (#553).
+	KeyMetricsIntervalMinutes      = "metrics.interval_minutes"
+	KeyMetricsMinutesRetentionDays = "metrics.minutes_retention_days"
+	KeyMetricsHoursRetentionDays   = "metrics.hours_retention_days"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -94,6 +98,11 @@ const (
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0
+	// Usage is measured each minute. Minutes are condensed into hours,
+	// and only the hours are kept until an admin sets a limit.
+	DefaultMetricsIntervalMinutes      = 1
+	DefaultMetricsMinutesRetentionDays = 7
+	DefaultMetricsHoursRetentionDays   = 0
 	// Command history entries not seen on their host for this many
 	// days are pruned by the inventory GC (#465). 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180

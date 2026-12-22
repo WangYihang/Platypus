@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -62,7 +63,7 @@ func (s *Service) compareFacts(_ context.Context, _ *inventory.Redactor, h *stor
 func (s *Service) compareTags(ctx context.Context, _ *inventory.Redactor, h *storage.Host) (*compareSide, error) {
 	tags, err := s.db.HostAnnotations().Tags(ctx, h.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load host tags", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host tags", Err: err}
 	}
 	side := &compareSide{CompareSide: inventory.CompareSide{Collected: true}}
 	for _, t := range tags {
@@ -79,7 +80,7 @@ func (s *Service) environmentSide(ctx context.Context, h *storage.Host) (*compar
 		return &compareSide{}, nil, nil
 	}
 	if err != nil {
-		return nil, nil, &Error{Kind: KindInternal, Msg: "load environment snapshot", Err: err}
+		return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "load environment snapshot", Err: err}
 	}
 	snap := &inventory.Snapshot{}
 	if json.Unmarshal(stored.Payload, snap) != nil {
@@ -257,7 +258,7 @@ func (s *Service) hostList(ctx context.Context, kind, hostID string) (*inventory
 		err = json.Unmarshal(stored.Payload, list)
 	}
 	if err != nil {
-		return nil, 0, &Error{Kind: KindInternal, Msg: "load " + kind, Err: err}
+		return nil, 0, &Error{Kind: apierror.CodeInternal, Msg: "load " + kind, Err: err}
 	}
 	return list, stored.CollectedAtUnix, nil
 }

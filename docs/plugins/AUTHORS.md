@@ -482,9 +482,9 @@ Distribution paths:
   list (**Install plugin…**), or on every host with a tag:
   see [USERS.md](USERS.md#installing-on-many-agents).
 
-- **Marketplace** (forthcoming): publish to the
-  `WangYihang/platypus-plugins` git index repo via PR; operators
-  browse + install through the desktop UI.
+- **Marketplace** (not open yet): a pull request adds your plugin to the
+  directory of the Platypus website, after a check and a review; see
+  [PUBLISHING.md](PUBLISHING.md).
 
 - **System plugin** (you're a Platypus maintainer): drop the three
   files under

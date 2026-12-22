@@ -3,7 +3,7 @@ import Base from "../../layouts/Base.astro";
 import Risk from "../../components/Risk.astro";
 import { directory, levels, short } from "../../lib/directory.mjs";
 
-const examples = directory.filter((p) => !p.builtin), builtin = directory.filter((p) => p.builtin);
+const [builtin, others, examples] = ["builtin", "registry", "example"].map((kind) => directory.filter((p) => p.kind === kind));
 const categories = ["Core", "Look", "Manage", "Audit", "Other", "Examples"].filter((c) => directory.some((p) => p.category === c));
 const systems = ["Linux", "macOS", "Windows"];
 const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.flatMap((q) => [q.name, q.id, q.description])].join(" ").toLowerCase();
@@ -12,7 +12,7 @@ const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.fla
   <div class="wrap page">
     <div class="page-head">
       <h1>Plugins</h1>
-      <p class="lead">Most of what an agent reads or does on a host is a plugin. The server brings the plugins for {builtin.length} functions, often one per operating system: {builtin.flatMap((p) => p.packages).length} packages. {examples.length > 0 ? `${examples.length} examples show what a package looks like.` : ""} Nobody else has published one yet. <a href="#publish">How publishing will work</a></p>
+      <p class="lead">Most of what an agent reads or does on a host is a plugin. The server brings the plugins for {builtin.length} functions, often one per operating system: {builtin.flatMap((p) => p.packages).length} packages. {examples.length > 0 ? `${examples.length} examples show what a package looks like.` : ""} {others.length > 0 ? `${others.length} ${others.length === 1 ? "is" : "are"} by other people, reviewed.` : "Nobody else has published one yet."} <a href="#publish">How publishing will work</a></p>
     </div>
 
     <form class="filters" role="search" hidden>
@@ -31,7 +31,7 @@ const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.fla
     <ul class="list">
       {directory.map((p) => (
         <li data-os={p.systems.join()} data-category={p.category} data-text={text(p)}>
-          <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {!p.builtin && <span class="badge info">Example</span>}<span class="mono soft">{p.packages.map((q) => <><span class="id">{short(q.id)}</span>{" "}</>)}</span></div>
+          <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {p.kind !== "builtin" && <span class="badge info">{p.kind === "registry" ? "By others" : "Example"}</span>}<span class="mono soft">{p.packages.map((q) => <><span class="id">{short(q.id)}</span>{" "}</>)}</span></div>
           <div class="soft">{p.sources.map((s) => <p>{s.systems.length > 0 && <span class="os">{s.systems.join(", ")}: </span>}{s.text}</p>)}</div>
           <div><Risk risk={p.risk} /></div>
         </li>
@@ -41,7 +41,7 @@ const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.fla
 
     <section id="publish">
       <h2>Publish a plugin</h2>
-      <p class="soft">Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check verifies the signature, the checksum and the manifest and lists what the plugin asks for, and a person reviews it. Until then you can write one with the <a href="/docs/plugins/authors/">guide for authors</a> and install it from its files.</p>
+      <p class="soft">Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check compares the checksums, verifies the signature and lists what the plugin asks for, and a person reviews every version. <a href="/docs/plugins/publishing/">How to publish a plugin</a> has the steps. Until then you can write one with the <a href="/docs/plugins/authors/">guide for authors</a> and install it from its files.</p>
       <p class="soft">There is no official marketplace yet, so a server’s marketplace is empty until its operator names an index.</p>
     </section>
   </div>

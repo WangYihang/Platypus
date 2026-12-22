@@ -9,7 +9,7 @@ import (
 // HostSummaryOpts are the times that split the approved hosts of a
 // HostSummary.
 type HostSummaryOpts struct {
-	// OnlineAfter: a host seen later than this is online.
+	// OnlineAfter is the start of the online window.
 	OnlineAfter time.Time
 	// RecentAfter: an offline host seen later than this went away
 	// recently.
@@ -51,8 +51,8 @@ func (r *HostRepo) Summary(ctx context.Context, projectID string, o HostSummaryO
 	online, recent := o.OnlineAfter.UTC(), o.RecentAfter.UTC()
 	if err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(CASE WHEN approval_status = 'approved' THEN 1 END),
-		       COUNT(CASE WHEN approval_status = 'approved' AND last_seen_at > ? THEN 1 END),
-		       COUNT(CASE WHEN approval_status = 'approved' AND last_seen_at <= ? AND last_seen_at > ? THEN 1 END),
+		       COUNT(CASE WHEN `+hostOnlineSQL("hosts")+` THEN 1 END),
+		       COUNT(CASE WHEN approval_status = 'approved' AND NOT `+hostOnlineSQL("hosts")+` AND last_seen_at > ? THEN 1 END),
 		       COUNT(CASE WHEN approval_status = 'pending' THEN 1 END)
 		  FROM hosts WHERE project_id = ? AND archived_at IS NULL`,
 		online, online, recent, projectID,
@@ -63,7 +63,7 @@ func (r *HostRepo) Summary(ctx context.Context, projectID string, o HostSummaryO
 	var err error
 	if out.RecentlyOffline > 0 {
 		if out.RecentlyOfflineHosts, err = r.hostRefs(ctx, `
-			approval_status = 'approved' AND last_seen_at <= ? AND last_seen_at > ? ORDER BY last_seen_at, id`,
+			approval_status = 'approved' AND NOT `+hostOnlineSQL("hosts")+` AND last_seen_at > ? ORDER BY last_seen_at, id`,
 			projectID, o.Names, online, recent); err != nil {
 			return nil, err
 		}

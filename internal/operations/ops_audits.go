@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
@@ -140,7 +141,7 @@ func (s *Service) getHostAudit(kind string) func(context.Context, *Call, *HostAu
 		}
 		findings, err := s.db.HostAudits(kind).Findings(ctx, c.Host.ID)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "load the findings", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the findings", Err: err}
 		}
 		out.Findings = inventoryFindings(findings)
 		out.ItemsTotal, out.Types, out.Users = audit.ItemsTotal, audit.Types, audit.Users
@@ -171,7 +172,7 @@ func listAuditItems[T any](
 		}
 		for _, t := range req.Types {
 			if !slices.Contains(types, t) {
-				return nil, Errorf(KindInvalidArgument, "unknown type; use %s", strings.Join(types, ", "))
+				return nil, Errorf(apierror.CodeInvalidArgument, "unknown type; use %s", strings.Join(types, ", "))
 			}
 		}
 		setSearchMeta(c, map[string]string{
@@ -204,7 +205,7 @@ func decodeItems[T any](stored []*storage.AuditItem, cut bool, texts func(*T) []
 	for i, it := range stored {
 		items[i] = new(T)
 		if err := json.Unmarshal(it.Item.(json.RawMessage), items[i]); err != nil {
-			return nil, nil, &Error{Kind: KindInternal, Msg: "read an item", Err: err}
+			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "read an item", Err: err}
 		}
 		if cut {
 			left.text(MaxInventoryTextBytes, texts(items[i])...)
@@ -226,7 +227,7 @@ func (s *Service) refreshHostAudit(kind string) func(context.Context, *Call, *Re
 		}
 		findings, err := s.db.HostAudits(kind).Findings(ctx, c.Host.ID)
 		if err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "load the findings", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the findings", Err: err}
 		}
 		c.setMeta("items", audit.ItemsTotal)
 		c.setMeta("incomplete", audit.Incomplete)

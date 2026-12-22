@@ -23,6 +23,7 @@ import {
     type Project,
     type TopologySnapshot,
 } from "@/lib/api";
+import { ApiError } from "@/lib/apiError";
 import { readPreference, writePreference } from "@/lib/preferences";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -139,7 +140,7 @@ describe("<HostsCard>", () => {
     it.each(["map", "topology"] as const)("says that the %s could not be loaded, and tries again", async (view) => {
         writePreference("ui.overview.hosts", view);
         const asked = view === "map" ? vi.mocked(listHostPlaces) : vi.mocked(fetchTopologySnapshot);
-        asked.mockRejectedValueOnce(new Error("500: boom"));
+        asked.mockRejectedValueOnce(new ApiError(500, '{"error":"boom"}'));
         const user = show();
         expect(await screen.findByRole("alert", {}, { timeout: 5000 })).toHaveTextContent("Could not load");
         await user.click(screen.getByRole("button", { name: "Retry" }));

@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -56,7 +57,7 @@ type FileEntry struct {
 	Name          string    `json:"name"`
 	Type          string    `json:"type" jsonschema:"file, dir, symlink or other."`
 	Size          int64     `json:"size"`
-	Mode          string    `json:"mode" jsonschema:"Unix mode, e.g. -rw-r--r--."`
+	Mode          string    `json:"mode,omitempty" jsonschema:"Unix mode, e.g. -rw-r--r--. Absent when the host did not report permissions."`
 	ModTime       time.Time `json:"mod_time"`
 	SymlinkTarget string    `json:"symlink_target,omitempty"`
 }
@@ -178,23 +179,50 @@ func listDirAuditMeta(req *v2pb.ListDirRequest) map[string]any {
 func listDirReplyError(req *v2pb.ListDirRequest, needsSnapshot bool, ld *v2pb.ListDirResponse) error {
 	switch {
 	case strings.HasPrefix(ld.Error, ListDirCannotPagePrefix), strings.HasPrefix(ld.Error, ListDirCannotBrowsePrefix):
-		return Errorf(KindUnsupported, "%s", ld.Error)
+		return Errorf(apierror.CodeUnsupported, "%s", ld.Error)
 	case ld.Error != "":
-		return Errorf(KindUpstream, "%s", ld.Error)
+		return AgentError(ld.Error)
 	case req.GetCursor() != "" && !ld.Paged:
 		// An agent built before #409 drops the cursor and answers with
 		// the first page again; passing that on would duplicate what
 		// the caller already has.
-		return Errorf(KindUnsupported, "%s: this agent cannot continue a directory listing; upgrade the agent", ListDirCannotPagePrefix)
+		return Errorf(apierror.CodeUnsupported, "%s: this agent cannot continue a directory listing; upgrade the agent", ListDirCannotPagePrefix)
 	case needsSnapshot && !ld.Browse:
 		// Likewise an agent built before #414 drops snapshot/offset.
-		return Errorf(KindUnsupported, "%s: this agent cannot page a directory by offset; upgrade the agent", ListDirCannotBrowsePrefix)
+		return Errorf(apierror.CodeUnsupported, "%s: this agent cannot page a directory by offset; upgrade the agent", ListDirCannotBrowsePrefix)
 	}
 	return nil
 }
 
+// ModeKnown reports whether the permission bits of e.Mode are real.
+// Hosts that never set mode_known (before #566) either sent the real
+// bits or none at all.
+func ModeKnown(e *v2pb.FileEntry) bool {
+	return e.GetModeKnown() || e.GetMode()&0o7777 != 0
+}
+
+// GoFileMode converts FileEntry.mode. sys-files-read sends st_mode;
+// agents older than it sent os.FileMode, whose type bits do not overlap
+// with those and are kept.
+func GoFileMode(mode uint32) os.FileMode {
+	const typeMask, typeDir, typeLink = 0o170000, 0o040000, 0o120000
+	out := os.FileMode(mode &^ uint32(typeMask|0o7000))
+	switch mode & typeMask {
+	case typeDir:
+		out |= os.ModeDir
+	case typeLink:
+		out |= os.ModeSymlink
+	}
+	for bit, special := range map[uint32]os.FileMode{0o4000: os.ModeSetuid, 0o2000: os.ModeSetgid, 0o1000: os.ModeSticky} {
+		if mode&bit != 0 {
+			out |= special
+		}
+	}
+	return out
+}
+
 func fileEntry(e *v2pb.FileEntry) FileEntry {
-	mode := os.FileMode(e.GetMode())
+	mode := GoFileMode(e.GetMode())
 	typ := "other"
 	switch {
 	case mode.IsDir():
@@ -204,20 +232,24 @@ func fileEntry(e *v2pb.FileEntry) FileEntry {
 	case mode.IsRegular():
 		typ = "file"
 	}
-	return FileEntry{
-		Name: e.GetName(), Type: typ, Size: e.GetSize(), Mode: mode.String(),
+	out := FileEntry{
+		Name: e.GetName(), Type: typ, Size: e.GetSize(),
 		ModTime: time.Unix(0, e.GetMtimeUnixNano()).UTC(), SymlinkTarget: e.GetSymlinkTarget(),
 	}
+	if ModeKnown(e) {
+		out.Mode = mode.String()
+	}
+	return out
 }
 
 func (s *Service) fsRead(ctx context.Context, c *Call, req *FsReadRequest) (*FsReadResult, error) {
 	c.setMeta("path", req.Path)
 	c.setMeta("offset", req.Offset)
 	if req.Path == "" {
-		return nil, Errorf(KindInvalidArgument, "path required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "path required")
 	}
 	if req.Offset < 0 || req.Length < 0 {
-		return nil, Errorf(KindInvalidArgument, "offset and length must not be negative")
+		return nil, Errorf(apierror.CodeInvalidArgument, "offset and length must not be negative")
 	}
 	n := req.Length
 	if n == 0 || n > MaxReadBytes {
@@ -257,16 +289,16 @@ func isText(b []byte) bool {
 // req.Length bytes.
 func (s *Service) readFile(ctx context.Context, agentID string, req *v2pb.FileReadRequest) (*v2pb.FileReadResponse, []byte, error) {
 	if s.links == nil {
-		return nil, nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
-		return nil, nil, Errorf(KindOffline, "agent %s not connected", agentID)
+		return nil, nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	meta, _ := proto.Marshal(req)
 	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-op-"+agentID)
 	if err != nil {
-		return nil, nil, &Error{Kind: KindUpstream, Msg: "open stream: " + err.Error(), Err: err}
+		return nil, nil, &Error{Kind: apierror.CodeUpstream, Msg: "open stream: " + err.Error(), Err: err}
 	}
 	done := make(chan struct{})
 	defer close(done)
@@ -287,7 +319,7 @@ func collectFile(ctx context.Context, stream io.ReadWriter, limit int64) (*v2pb.
 		return nil, nil, readErr(ctx, "read header", err)
 	}
 	if hdr.Error != "" {
-		return nil, nil, Errorf(KindUpstream, "agent: %s", hdr.Error)
+		return nil, nil, AgentError(hdr.Error)
 	}
 	var data []byte
 	for int64(len(data)) < limit {
@@ -311,7 +343,7 @@ func collectFile(ctx context.Context, stream io.ReadWriter, limit int64) (*v2pb.
 
 func readErr(ctx context.Context, what string, err error) error {
 	if ctx.Err() != nil {
-		return &Error{Kind: KindTimeout, Msg: what + ": " + ctx.Err().Error(), Err: ctx.Err()}
+		return &Error{Kind: apierror.CodeTimeout, Msg: what + ": " + ctx.Err().Error(), Err: ctx.Err()}
 	}
-	return &Error{Kind: KindUpstream, Msg: what + ": " + err.Error(), Err: err}
+	return &Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}
 }

@@ -4,7 +4,7 @@ Auto-generated from `e2e/specs/_demo/*.demo.ts`. Re-run with `pnpm run demos` fr
 
 ## Plugin Marketplace tab
 
-Global Marketplace tab opens, Refresh syncs the SQLite catalog from the platypus-plugins git index, search filters by plugin name, capability chips disclose what each plugin asks for.
+Global Marketplace tab opens, Sync index fills the SQLite catalog from the platypus-plugins git index, search filters by plugin name, capability chips disclose what each plugin asks for.
 
 <video src="07-marketplace.webm" controls width="900"></video>
 

@@ -9,6 +9,7 @@
 // invalidates the row on logout / password-change. Without refresh
 // rotation, this module is a lot simpler than the old one.
 
+import { ApiError, statusOf } from "./apiError";
 import {
     ServerProfile,
     addServer,
@@ -167,7 +168,7 @@ async function postJSON<T>(url: string, body: unknown): Promise<T> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
-    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
+    if (!r.ok) throw new ApiError(r.status, await r.text());
     return (await r.json()) as T;
 }
 
@@ -271,7 +272,7 @@ export class InvalidCredentialsError extends Error {
 // becomes an InvalidCredentialsError, any other error is passed on.
 function refusedCredential(status: number, message: string) {
     return (err: unknown): never => {
-        if (err instanceof Error && err.message.startsWith(`${status}:`)) throw new InvalidCredentialsError(message);
+        if (statusOf(err) === status) throw new InvalidCredentialsError(message);
         throw err;
     };
 }
@@ -447,8 +448,7 @@ export async function authFetch(path: string, init: RequestInit = {}): Promise<R
     // 304 only answers a request that sent If-None-Match; the caller
     // that sent it handles it (see authJSONRevalidated).
     if (!r.ok && r.status !== 304) {
-        const body = await r.text();
-        throw new Error(`${r.status}: ${body}`);
+        throw new ApiError(r.status, await r.text());
     }
     return r;
 }

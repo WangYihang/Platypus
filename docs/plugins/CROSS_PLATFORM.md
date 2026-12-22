@@ -35,32 +35,46 @@ on every reconnect. Operators add OS-specific ids to their
 `baseline_plugin_ids`; the reconciler installs only the matching
 ones per host.
 
-## RPC parity matrix
+## What each plugin does
 
-Each row is one operator-visible RPC. Cells show which plugin
-provides it on each OS, and the underlying tool / file the
-plugin reads from.
+The methods of each system plugin and what it reads, by function. What was
+tested where, and the limits, are on the website's platform page
+([its data](../design/website.md#the-platform-matrix)).
 
-| RPC | Linux | macOS | Windows |
-|---|---|---|---|
-| **Process list** (`process_list`) | `sys-procs-linux` /proc | `sys-procs-darwin` `/bin/ps -axwwo` | `sys-procs-windows` Get-CimInstance Win32_Process |
-| **Filesystem usage** (`list_filesystems`) | `sys-disk-linux` `df -B1 -T -P` | `sys-disk-darwin` `df -k -P` | `sys-disk-windows` Get-PSDrive |
-| **Network listeners** (`list_listeners`) | `sys-net-linux` /proc/net/tcp, udp, with the process from /proc/<pid> | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
-| **Network connections** (`list_connections`) | `sys-net-linux` /proc/net/tcp, with the process | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
-| **Service list / control** (`list_units` / `unit_action`) | `sys-systemd-linux` `systemctl` | `sys-services-darwin` `/bin/launchctl` | `sys-services-windows` Get-Service / Start-Service / Stop-Service / Restart-Service / Suspend-Service / Resume-Service |
-| **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
-| **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |
-| **Firewall rules** (`list_firewall_rules`) | `sys-firewall-linux` `nft list ruleset`, `iptables-save`, else `ufw` or `firewall-cmd`. Rules of iptables-legacy are missing where `iptables-save` is the nftables variant | `sys-firewall-darwin` `pfctl` | `sys-firewall-windows` Get-NetFirewallRule |
-| **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | `sys-log-darwin` `log show` | `sys-log-windows` Get-WinEvent |
-| **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | `sys-env-darwin` (in the server, not installed by default) | `sys-env-windows` (in the server, not installed by default) |
-| **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | `sys-command-history-darwin` (in the server, not installed by default) | `sys-command-history-windows` (in the server, not installed by default) |
-| **SSH audit** (`collect_ssh_config` / `collect_ssh_keys`) | `sys-ssh-audit-linux` /etc/ssh, `~/.ssh`, `sshd -T` | — | — |
-| **Logins** (`collect_auth_events`) | `sys-logins-linux` wtmp, btmp, utmp, `journalctl`, auth.log/secure | — | — |
-| **Autostart** (`collect_autostart`) | `sys-autostart-linux` cron, at, systemd, init, shell, SSH, desktop and sudoers files | — | — |
-| **Containers** (`collect_containers`) | `sys-containers-linux` `docker`, `podman`, `crictl` | — | — |
-| **Credential files** (`collect_credential_files`) | `sys-credential-files-linux` owner and mode of known files | — | — |
-| **Network security** (`collect_network_security`) | `sys-net-security-linux` /proc/net, resolver files, certificates; `sys-firewall-linux` `firewall_state` | — | — |
-| **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
+<!-- matrix: written by `pnpm docs:matrix` in website/, do not edit -->
+
+|  | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| Open a web terminal | **sys-process**: `exec`, `open`. | the same | the same |
+| Run a command | **sys-process**: `exec`, `open`. | the same | the same |
+| Browse and move files | **sys-files-read**: `list_dir`, `stat`, `read`, `scan`, `archive`.<br>**sys-files-write**: `mkdir`, `chmod`, `delete`, `rename`, `write`. | the same | the same |
+| Come back after a reboot | **sys-cron-reboot-linux**: `install_reboot`. | — | — |
+| See system information | **sys-info**: `sys_info`. /proc, /sys and /etc. | the same | the same |
+| See processes | **sys-procs-linux**: `process_list`. /proc. | **sys-procs-darwin**: `process_list`. The output of ps. | **sys-procs-windows**: `process_list`. Win32_Process, through PowerShell. |
+| See disk usage | **sys-disk-linux**: `list_filesystems`. The output of df. | **sys-disk-darwin**: `list_filesystems`. The output of df. | **sys-disk-windows**: `list_filesystems`. Get-PSDrive, through PowerShell. |
+| See mounts and volumes | **sys-mounts-linux**: `list_mounts`. /proc/mounts and /etc/fstab. | **sys-mounts-darwin**: `list_mounts`. The output of mount. | **sys-mounts-windows**: `list_mounts`. Get-Volume, through PowerShell. |
+| See open ports and connections | **sys-net-linux**: `list_listeners`, `list_connections`. /proc/net/tcp, tcp6, udp and udp6, and /proc/<pid> for the process behind a socket. Connections are TCP only. | **sys-net-darwin**: `list_listeners`, `list_connections`. The output of netstat. TCP only. | **sys-net-windows**: `list_listeners`, `list_connections`. Get-NetTCPConnection, through PowerShell. TCP only. |
+| See local accounts | **sys-users-linux**: `list_users`. /etc/passwd, /etc/group and the sudoers files. | **sys-users-darwin**: `list_users`. dscl and the sudoers files. | **sys-users-windows**: `list_users`. Get-LocalUser and Get-LocalGroup, through PowerShell. |
+| See packages and updates | **sys-pkg-linux**: `list_installed`, `list_upgradable`. The package manager of the host, one of apt, dnf, yum, zypper or pacman. | **sys-pkg-darwin**: `list_installed`, `list_upgradable`. Homebrew. | **sys-pkg-windows**: `list_installed`, `list_upgradable`. Get-Package and winget, through PowerShell. |
+| Read system logs | **sys-journald-linux**: `query`. The systemd journal, with journalctl. | **sys-log-darwin**: `query`. The unified log, with log show. | **sys-log-windows**: `query`. The event log, with Get-WinEvent. |
+| See and control services | **sys-systemd-linux**: `list_units`, `show_unit`, `unit_action`. systemctl. Starts, stops, restarts, enables and disables units. | **sys-services-darwin**: `list_units`, `unit_action`. launchctl. Starts, stops, enables and disables jobs. | **sys-services-windows**: `list_units`, `unit_action`. Get-Service, through PowerShell. Starts, stops, restarts, pauses and resumes services. |
+| See scheduled jobs | **sys-cron-linux**: `list_cron_jobs`. The crontab files of the system and of each user. | — | **sys-tasks-windows**: `list_tasks`. Get-ScheduledTask, through PowerShell. |
+| See firewall rules | **sys-firewall-linux**: `list_firewall_rules`. nft, iptables-save, ufw or firewall-cmd, the first one there is. | **sys-firewall-darwin**: `list_firewall_rules`. The rules of pf, with pfctl. | **sys-firewall-windows**: `list_firewall_rules`. Get-NetFirewallRule, through PowerShell. |
+| Scan for security problems | **sys-security**: `security_scan`, `list_security_checks`. /proc, /sys, /etc and the usual program directories. | the same | the same |
+| Find secrets in configuration files | **sys-config-audit**: `config_audit`, `list_config_auditors`. Homes, /etc, /srv, /opt, /var/www and the directories of running programs. | the same | the same |
+| Audit SSH settings and keys | **sys-ssh-audit-linux**: `collect_ssh_config`, `collect_ssh_keys`. The sshd configuration, host keys and authorized keys, and sshd -T. | — | — |
+| Follow logins and sudo | **sys-logins-linux**: `collect_auth_events`. wtmp, btmp, utmp, the journal, and auth.log or secure. | — | — |
+| See what starts by itself | **sys-autostart-linux**: `collect_autostart`. cron, at, systemd units, init scripts, shell startup files, desktop autostart and sudoers. | — | — |
+| Collect environment variables | **sys-env-linux**: `collect_env`, `collect_env_files`. /proc for each process, and the environment and shell startup files. | **sys-env-darwin**, not installed by default: `collect_env`, `collect_env_files`. The output of ps, launchd files and shell startup files. | **sys-env-windows**, not installed by default: `collect_env`, `collect_env_files`. The machine and user environment, and PowerShell profiles. |
+| Collect command history | **sys-command-history-linux**: `collect_history`. The history files of shells, databases and language prompts in each home. | **sys-command-history-darwin**, not installed by default: `collect_history`. The history files of shells, databases and language prompts in each home. | **sys-command-history-windows**, not installed by default: `collect_history`. The PSReadLine history and PowerShell profiles of each user. |
+| Find files with extra capabilities | **sys-file-caps-linux**: `list_file_caps`. getcap on the program directories. | — | — |
+| See containers and their risks | **sys-containers-linux**: `collect_containers`. docker, podman, or crictl for containerd and CRI-O. | — | — |
+| Prove control of a host | **sys-home-proof**: `write_proof`. Nothing. It writes a token to ~/.platypus/proof.json, so that you can check that a host is the one you think. | the same | the same |
+
+<!-- /matrix -->
+
+Rules of iptables-legacy are missing where `iptables-save` is the nftables
+variant.
 
 The environment, history, SSH audit, logins, autostart, containers, credential files and network security rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).

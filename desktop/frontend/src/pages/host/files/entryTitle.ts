@@ -4,7 +4,7 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 import { humanize } from "../../../lib/format";
 import { fromNow } from "../../../lib/time";
 import { extKeyOf } from "./fileIcons";
-import { formatMode, formatModeOctal } from "./paths";
+import { formatModeDetail } from "./paths";
 
 // entryTitleText renders the same metadata bundle as <EntryTooltip>
 // into a multi-line plain-text string suitable for an HTMLElement's
@@ -33,9 +33,7 @@ export function entryTitleText(entry: FileEntryDTO, fullPath: string): string {
     if (!entry.isDir) {
         lines.push(`Size: ${humanize(entry.size)}`);
     }
-    lines.push(
-        `Mode: ${formatMode(entry.mode, entry.isDir, entry.isSymlink)} (${formatModeOctal(entry.mode)})`,
-    );
+    lines.push(`Mode: ${formatModeDetail(entry)}`);
     if (entry.modTimeUnix) {
         const m = dayjs(entry.modTimeUnix / 1_000_000);
         lines.push(
