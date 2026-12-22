@@ -156,7 +156,9 @@ func TestMovingQueryAnswersKnownMoves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	until := time.Now().UTC().Add(5 * time.Second)
+	// Longer than it takes to open the second database below, which is 5 s
+	// with the race detector.
+	until := time.Now().UTC().Add(time.Hour)
 	n.noteMoving(agentsMoving{ReplicaID: "a", AgentIDs: []string{"x", "y"}, Until: until})
 	n.noteMoving(agentsMoving{ReplicaID: "c", AgentIDs: []string{"z"}, Until: until})
 	n.noteMoving(agentsMoving{ReplicaID: "d", AgentIDs: []string{"gone"}, Until: time.Now().Add(-time.Second)})
