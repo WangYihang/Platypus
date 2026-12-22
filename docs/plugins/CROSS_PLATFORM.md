@@ -48,8 +48,8 @@ plugin reads from.
 | **Network listeners** (`list_listeners`) | `sys-net-linux` /proc/net/tcp, udp, with the process from /proc/<pid> | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
 | **Network connections** (`list_connections`) | `sys-net-linux` /proc/net/tcp, with the process | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
 | **Service list / control** (`list_units` / `unit_action`) | `sys-systemd-linux` `systemctl` | `sys-services-darwin` `/bin/launchctl` | `sys-services-windows` Get-Service / Start-Service / Stop-Service / Restart-Service / Suspend-Service / Resume-Service |
-| **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
-| **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |
+| **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman/apk auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
+| **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend, from the lists the host has; also `pending_updates`) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |
 | **Firewall rules** (`list_firewall_rules`) | `sys-firewall-linux` `nft list ruleset`, `iptables-save`, else `ufw` or `firewall-cmd`. Rules of iptables-legacy are missing where `iptables-save` is the nftables variant | `sys-firewall-darwin` `pfctl` | `sys-firewall-windows` Get-NetFirewallRule |
 | **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | `sys-log-darwin` `log show` | `sys-log-windows` Get-WinEvent |
 | **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | `sys-env-darwin` (in the server, not installed by default) | `sys-env-windows` (in the server, not installed by default) |

@@ -15,7 +15,7 @@ Two plugins, as the network security audit has with the firewall:
 
 | | Needs | Gives |
 |---|---|---|
-| `sys-pkg-linux` 1.2.0, new method `pending_updates` | `exec`, which it has; adds `/usr/bin/apt-config`, `/usr/bin/rpm`, `/bin/rpm`, `/sbin/apk`, `/usr/bin/apk` | updates, the keys in the RPM database, apt's automatic updates |
+| `sys-pkg-linux` 1.2.0, new method `pending_updates` | `exec`, which it has; adds `/usr/bin/apt-config`, `/usr/bin/apt-cache`, `/usr/bin/rpm`, `/usr/bin/setpriv`, `/sbin/apk` | updates, the keys in the RPM database, apt's settings for automatic updates and unsigned repositories |
 | `com.platypus.sys-pkg-audit-linux`, new | `fs.read` only | repositories, key files, age of the lists, restart, automatic updates elsewhere |
 
 Why not one: `sys-pkg-linux` already finds the package manager and parses
@@ -38,12 +38,18 @@ network, lists refreshed before; "user" is uid 65534.
 |---|---|---|---|---|---|
 | apt | `apt -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= list --upgradable -a` | no | none | temporary file | works |
 | dnf 4 | `dnf -C -q --setopt=exit_on_lock=True list --upgrades`, `... updateinfo list --updates` | no, also with expired lists | its metadata lock, about 1 s | its logs in `/var/log` | works; logs in `/var/tmp` |
-| dnf 5 | `dnf -C -q list --upgrades`, `dnf -C -q advisory list --updates --json` | no | that of the RPM database, shared with readers (to be checked) | its log | **not run**, see below |
-| zypper | `ZYPP_READONLY_HACK=1 zypper --non-interactive --no-refresh --xmlout list-updates`, `... list-patches` | no | none with that variable; without it, one that stops every other zypper | temporary keyring | works |
+| dnf 5 | `dnf -C -q list --upgrades`, `dnf -C -q advisory list --updates --json` | no | none that others wait for: with the RPM database locked by another process it answers in 1 s, and `rpm --import` works while it runs | its log | **not run**, see below |
+| zypper | as nobody: `ZYPP_READONLY_HACK=1 zypper --non-interactive --no-refresh --xmlout list-updates`, `... list-patches` | no | none with that variable; without it, one that stops every other zypper | temporary keyring | works |
 | pacman | `pacman -Qu` | no | none | nothing | works |
 | apk | `apk --no-network list --upgradable` | no | none | nothing | works |
 | rpm | `rpm -q gpg-pubkey --qf <version, release, key>` | no | as a reader | nothing | works |
-| apt | `apt-config dump` | no | none | nothing | works |
+| apt | `apt-config dump`, `apt-cache policy` | no | none | nothing | works |
+| yum on RHEL 7 | `yum -C -q check-update` | no | not measured | not measured | not measured |
+
+- As root zypper asks the servers for their mirrors even with `--no-refresh`
+  (30 attempts a command). As another user it does not, with the same answer.
+  So root runs it through `setpriv --reuid=65534 --regid=65534
+  --clear-groups`. Without `setpriv` the updates are "not known".
 
 - Without the two `Dir::Cache` options apt writes 110 MB of cache as root.
   `apt-get -s dist-upgrade` is not used: on Ubuntu 24.04 it replaces a log.
@@ -51,7 +57,8 @@ network, lists refreshed before; "user" is uid 65534.
   and fails when there is no home. Updates are then "not known".
 - If dnf 4 is busy, it answers at once with `exit_on_lock`: "not known, the
   package manager is busy". While ours runs, another dnf waits about 1 s.
-- yum on RHEL 7 is not covered; from 8 on it is dnf.
+- yum on RHEL 7 gives updates, but does not say which are for security; from 8
+  on it is dnf. Only tried without lists.
 
 ## "None" and "not known"
 
@@ -122,7 +129,7 @@ for all repositories are shown, not judged. Findings name the command, e.g.
 2 000 updates listed, counted beyond; 500 repositories, 500 keys, 256 KiB a
 key file; 4 MiB of output and 25 s a command, 60 s together; then "not known",
 never a partial count shown as whole. Slowest measured, with strace: zypper
-6.8 s.
+6.8 s a command, 12.9 s for both.
 
 ## Storage, API, view
 
