@@ -31,12 +31,13 @@ nothing
 	GET /api/v1/install/:token
 	GET /api/v1/version
 	GET /assets/*filepath
+	HEAD /assets/*filepath
 	GET /favicon.ico
 	GET /healthz
 	GET /livez
 	GET /readyz
 	GET /swagger/*any
-	GET /v1/artifacts/:os/:arch/:version
+	GET /v1/artifacts/:os/:arch/*ref
 	GET /v1/manifest/:channel
 	GET /v1/manifest/:channel/signature
 agent certificate

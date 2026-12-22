@@ -442,6 +442,29 @@ describe("a list whose filters take what is typed", () => {
     });
 });
 
+const nameColumn = serverColumns.slice(0, 1);
+
+it.each([false, true])("puts a heading where a group of rows starts (phone: %s)", (phone) => {
+    vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { matches: phone, media }) as MediaQueryList);
+    render(
+        <MemoryRouter>
+            <DataTable<Pet>
+                mode="server"
+                id="pets"
+                noun="pet"
+                state={FIXED_TABLE}
+                columns={nameColumn}
+                page={page()}
+                rowID={petID}
+                group={(p) => `All ${p.kind}`}
+                empty={null}
+            />
+        </MemoryRouter>,
+    );
+    expect(screen.getAllByText(/^(All |Rex|Tom|ada)/).map((e) => e.textContent)).toEqual(["All dog", "Rex", "All cat", "Tom", "All dog", "ada"]);
+    vi.restoreAllMocks();
+});
+
 const nameOnly = completeColumns.filter((c) => c.id === "name");
 
 it("offers no columns to choose on a fixed table", () => {

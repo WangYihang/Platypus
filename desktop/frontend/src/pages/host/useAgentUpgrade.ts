@@ -43,8 +43,8 @@ export function useAgentUpgradeMutation(
             if (resp.status === "exited") {
                 toast.success(
                     resp.resolved_version
-                        ? `Agent upgrading to ${resp.resolved_version}; supervisor will restart it shortly`
-                        : "Agent upgrading; supervisor will restart it shortly",
+                        ? `Agent installed ${resp.resolved_version} and is restarting`
+                        : "Agent installed the new version and is restarting",
                 );
             } else if (resp.status === "in_progress") {
                 toast.info(

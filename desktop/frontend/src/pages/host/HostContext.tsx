@@ -1,7 +1,7 @@
 import { type ComponentProps, createContext, useContext } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { Host, HostSysInfo, SessionRow } from "@/lib/api";
+import type { Host, HostSysInfo } from "@/lib/api";
 import type { Access, Permission } from "@/lib/permissions";
 
 // HostContext is what the page of one host shares with its views.
@@ -14,7 +14,6 @@ export interface HostContextValue {
     live: boolean;
     // The plugins enabled on the host; null while that is not known.
     installed: ReadonlySet<string> | null;
-    sessions: readonly SessionRow[];
     sysInfo: HostSysInfo | null;
     sysInfoError: unknown;
     // When sysInfo was read, in ms; 0 before the first answer.

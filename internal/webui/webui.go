@@ -54,7 +54,8 @@ var stubHTML []byte
 var apiPrefixes = []string{
 	"/api/",
 	"/swagger/",
-	"/v1/manifest/",
+	"/v1/",          // manifests and agent binaries: an agent must never get a page
+	"/.well-known/", // MCP clients look for JSON here
 	"/notify",
 	"/ws/",
 	"/install/",

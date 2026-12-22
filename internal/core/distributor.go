@@ -56,12 +56,15 @@ type DistributorSettings interface {
 	DistributorPresignedTTL() time.Duration
 }
 
-// Distributor is the HTTP facade in front of the release artifact store.
-// It never serves binary bytes itself — it returns the signed manifest
-// and 302-redirects to short-lived presigned URLs for artifact downloads.
+// Distributor is the HTTP facade in front of the release artifact store:
+// the signed manifest, its signature and the agent binaries it names.
 type Distributor struct {
 	Settings DistributorSettings `json:"-"`
 	Store    artifact.Store      `json:"-"`
+	// Fallback, if set, has the agents of the same version for the
+	// platforms that Store lacks. Each keeps its own signed manifest;
+	// they are never merged into one that nobody signed.
+	Fallback artifact.Store `json:"-"`
 }
 
 // RegisterDistributorRoutes mounts the distributor + installer routes
@@ -79,6 +82,7 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 	d := &Distributor{
 		Settings: cfg.Settings,
 		Store:    cfg.Store,
+		Fallback: cfg.Fallback,
 	}
 	if Ctx != nil {
 		Ctx.Distributor = d
@@ -86,7 +90,9 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 
 	engine.GET("/v1/manifest/:channel", d.handleManifest)
 	engine.GET("/v1/manifest/:channel/signature", d.handleManifestSignature)
-	engine.GET("/v1/artifacts/:os/:arch/:version", d.handleArtifact)
+	// A catch-all, because the key of a manifest entry has slashes and
+	// agents up to v2.0.0-rc.1 ask by it.
+	engine.GET("/v1/artifacts/:os/:arch/*ref", d.handleArtifact)
 
 	// GET /api/v1/install/<dl-token> returns a runnable shell script
 	// with the minted PAT hard-coded into the agent command line.
@@ -104,6 +110,7 @@ func RegisterDistributorRoutes(engine *gin.Engine, cfg DistributorArgs) *Distrib
 type DistributorArgs struct {
 	Settings DistributorSettings
 	Store    artifact.Store
+	Fallback artifact.Store
 }
 
 // currentChannel resolves the live release channel. The distributor
@@ -123,39 +130,86 @@ func (d *Distributor) currentChannel() string {
 // handleManifest returns the raw manifest JSON for the requested
 // channel. It's small, so we forward the bytes directly rather than
 // issuing a presigned URL — the agent needs the bytes anyway to verify
-// the signature.
+// the signature. ?os= and ?arch= say which agent it is for: when only
+// Fallback has that one, the manifest and the signature are Fallback's.
 func (d *Distributor) handleManifest(c *gin.Context) {
-	channel := c.Param("channel")
-	if channel == "" {
-		apierror.Write(c, apierror.CodeInvalidArgument, "channel is required")
-		return
-	}
-	key := fmt.Sprintf(artifact.ManifestKeyFmt, channel)
-	data, err := d.Store.GetObject(c.Request.Context(), key)
-	if err != nil {
-		log.Error("distributor: fetch manifest %s: %s", channel, err)
-		storeError(c, err, apierror.CodeNotFound, "manifest not found")
-		return
-	}
-	c.Data(http.StatusOK, "application/json", data)
+	d.serveSigned(c, artifact.ManifestKeyFmt, "application/json", "manifest")
 }
 
 // handleManifestSignature returns the detached Ed25519 signature that
 // authenticates the manifest bytes.
 func (d *Distributor) handleManifestSignature(c *gin.Context) {
+	d.serveSigned(c, artifact.ManifestSigKeyFmt, "application/octet-stream", "signature")
+}
+
+func (d *Distributor) serveSigned(c *gin.Context, keyFmt, contentType, what string) {
 	channel := c.Param("channel")
 	if channel == "" {
 		apierror.Write(c, apierror.CodeInvalidArgument, "channel is required")
 		return
 	}
-	key := fmt.Sprintf(artifact.ManifestSigKeyFmt, channel)
-	data, err := d.Store.GetObject(c.Request.Context(), key)
+	ctx, store := c.Request.Context(), d.Store
+	if osName, arch := c.Query("os"), c.Query("arch"); osName != "" && arch != "" {
+		// Not found, or no manifest at all: the main store's answer says so.
+		if a, err := d.findAgent(ctx, channel, osName, arch); err == nil {
+			store = a.store
+		}
+	}
+	data, err := store.GetObject(ctx, fmt.Sprintf(keyFmt, channel))
 	if err != nil {
-		log.Error("distributor: fetch manifest signature %s: %s", channel, err)
-		storeError(c, err, apierror.CodeNotFound, "signature not found")
+		log.Error("distributor: fetch %s %s: %s", what, channel, err)
+		storeError(c, err, apierror.CodeNotFound, what+" not found")
 		return
 	}
-	c.Data(http.StatusOK, "application/octet-stream", data)
+	c.Data(http.StatusOK, contentType, data)
+}
+
+// agentBinary is the agent for one platform, and where it comes from.
+type agentBinary struct {
+	store   artifact.Store
+	version string
+	ManifestArtifact
+}
+
+// noAgentError is findAgent's for a platform that no manifest has.
+type noAgentError struct{ msg string }
+
+func (e *noAgentError) Error() string { return e.msg }
+
+// findAgent looks for the platform's agent in Store, then in Fallback.
+func (d *Distributor) findAgent(ctx context.Context, channel, osName, arch string) (*agentBinary, error) {
+	m, err := loadManifest(ctx, d.Store, channel)
+	if err != nil {
+		return nil, err
+	}
+	if a := m.findArtifact(osName, arch); a != nil {
+		return &agentBinary{d.Store, m.Version, *a}, nil
+	}
+	msg := fmt.Sprintf("no artifact for %s/%s", osName, arch)
+	more, err := d.fallbackManifest(ctx, channel, m.Version)
+	if err != nil {
+		return nil, &noAgentError{msg + "; " + err.Error()}
+	}
+	if a := more.findArtifact(osName, arch); a != nil {
+		return &agentBinary{d.Fallback, m.Version, *a}, nil
+	}
+	return nil, &noAgentError{msg}
+}
+
+// fallbackManifest is Fallback's manifest if it is of the given version,
+// one without artifacts if there is no Fallback.
+func (d *Distributor) fallbackManifest(ctx context.Context, channel, version string) (*Manifest, error) {
+	if d.Fallback == nil {
+		return &Manifest{}, nil
+	}
+	m, err := loadManifest(ctx, d.Fallback, channel)
+	if err != nil {
+		return nil, err
+	}
+	if m.Version != version {
+		return nil, fmt.Errorf("the release has version %s, this server offers %s", m.Version, version)
+	}
+	return m, nil
 }
 
 // versionNotServedJSON is the 404 for a version that is not the current one.
@@ -166,49 +220,45 @@ type versionNotServedJSON struct {
 	Channel        string `json:"channel"`
 }
 
-// handleArtifact resolves (os, arch, version) through the default
-// channel's manifest and redirects to a presigned download URL. The
-// Distributor never streams artifact bytes itself. `version` may be
-// the literal "latest", in which case it resolves to whatever the
-// current channel manifest pins.
+// handleArtifact serves the agent that the default channel's manifest
+// names for (os, arch). ref says which one the caller expects: that
+// manifest's version, "latest", or the key of its entry. It is only
+// compared, never used to open anything, so no other object of the store
+// can be asked for.
 func (d *Distributor) handleArtifact(c *gin.Context) {
-	osName := c.Param("os")
-	archName := c.Param("arch")
-	version := c.Param("version")
-	if osName == "" || archName == "" || version == "" {
-		apierror.Write(c, apierror.CodeInvalidArgument, "os, arch, version are required")
-		return
-	}
+	osName, archName := c.Param("os"), c.Param("arch")
+	ref := strings.TrimPrefix(c.Param("ref"), "/")
 
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
 	defer cancel()
 
 	channel := d.currentChannel()
-	m, err := d.loadManifest(ctx, channel)
+	art, err := d.findAgent(ctx, channel, osName, archName)
+	if none := (*noAgentError)(nil); errors.As(err, &none) {
+		apierror.Write(c, apierror.CodeNotFound, none.msg)
+		return
+	}
 	if err != nil {
 		log.Error("distributor: load manifest: %s", err)
 		storeError(c, err, apierror.CodeInternal, "manifest unavailable")
 		return
 	}
-	if version != latestVersionSentinel && m.Version != version {
+	if ref != latestVersionSentinel && ref != art.version && ref != art.Key {
 		apierror.WriteBody(c, versionNotServedJSON{
 			Body:      apierror.New(apierror.CodeNotFound, "version not served by current channel"),
-			Requested: version, ChannelVersion: m.Version, Channel: channel,
+			Requested: ref, ChannelVersion: art.version, Channel: channel,
 		})
 		return
 	}
-	art := m.findArtifact(osName, archName)
-	if art == nil {
-		apierror.Write(c, apierror.CodeNotFound, fmt.Sprintf("no artifact for %s/%s", osName, archName))
-		return
-	}
-	reader, size, contentType, err := d.Store.GetObjectReader(ctx, art.Key)
+	// Not under the timeout above: a slow host takes minutes for the
+	// binary, and a store in S3 stops reading when its context ends.
+	reader, size, contentType, err := art.store.GetObjectReader(c.Request.Context(), art.Key)
 	if err != nil {
 		log.Error("distributor: open artifact %s: %s", art.Key, err)
 		storeError(c, err, apierror.CodeInternal, "artifact unavailable")
 		return
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
@@ -226,28 +276,58 @@ func storeError(c *gin.Context, err error, code apierror.Code, msg string) {
 	apierror.Write(c, code, msg)
 }
 
+// Platforms is what the live channel offers.
+type Platforms struct {
+	Channel, Version string
+	// Artifacts are those of Store and what Fallback has beyond them.
+	Artifacts []ManifestArtifact
+	// Limited says why those of Fallback are missing, "" if none are.
+	Limited string
+}
+
 // LivePlatforms loads the active channel's manifest and returns the
 // (os, arch) pairs it pins, alongside the channel name and version.
-// A missing or unreadable manifest yields an empty Artifacts slice and
-// nil error so the install dialog can render an explicit "publish first"
+// A missing or unreadable manifest yields no Artifacts and
+// no error so the install dialog can render an explicit "publish first"
 // hint instead of failing the request — matches the rest of the
 // distributor's "best-effort, never block the UI" stance. The
 // underlying error is still logged for operator visibility.
-func (d *Distributor) LivePlatforms(ctx context.Context) (channel, version string, artifacts []ManifestArtifact) {
-	channel = d.currentChannel()
-	m, err := d.loadManifest(ctx, channel)
+func (d *Distributor) LivePlatforms(ctx context.Context) Platforms {
+	p := Platforms{Channel: d.currentChannel()}
+	m, err := loadManifest(ctx, d.Store, p.Channel)
 	if err != nil {
 		log.Warn("distributor: live platforms: %s", err)
-		return channel, "", nil
+		return p
 	}
-	return channel, m.Version, m.Artifacts
+	p.Version, p.Artifacts = m.Version, m.Artifacts
+	more, err := d.fallbackManifest(ctx, p.Channel, m.Version)
+	if err != nil {
+		p.Limited = err.Error()
+		return p
+	}
+	for _, a := range more.Artifacts {
+		if m.findArtifact(a.OS, a.Arch) == nil {
+			p.Artifacts = append(p.Artifacts, a)
+		}
+	}
+	return p
+}
+
+// LiveVersion is the version the live channel offers, "" if unknown.
+func (d *Distributor) LiveVersion(ctx context.Context) string {
+	m, err := loadManifest(ctx, d.Store, d.currentChannel())
+	if err != nil {
+		log.Warn("distributor: live version: %s", err)
+		return ""
+	}
+	return m.Version
 }
 
 // loadManifest fetches the channel's manifest and parses it. The
 // signature is not verified here — the agent is the party that needs
 // to trust it, so it fetches and verifies the signature independently.
-func (d *Distributor) loadManifest(ctx context.Context, channel string) (*Manifest, error) {
-	data, err := d.Store.GetObject(ctx, fmt.Sprintf(artifact.ManifestKeyFmt, channel))
+func loadManifest(ctx context.Context, store artifact.Store, channel string) (*Manifest, error) {
+	data, err := store.GetObject(ctx, fmt.Sprintf(artifact.ManifestKeyFmt, channel))
 	if err != nil {
 		return nil, err
 	}
@@ -356,8 +436,7 @@ func (d *Distributor) installPlatforms(ctx context.Context) []ManifestArtifact {
 	}
 	timeoutCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	_, _, artifacts := d.LivePlatforms(timeoutCtx)
-	return artifacts
+	return d.LivePlatforms(timeoutCtx).Artifacts
 }
 
 // consumeOutcomeStatus maps a consume outcome to an HTTP status and

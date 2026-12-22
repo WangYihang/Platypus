@@ -103,6 +103,21 @@ func TestRegisterRoutes_APIPrefixDoesNotShadowRealRoute(t *testing.T) {
 	}
 }
 
+// An agent that asks for a path the server does not have must get an
+// error, not the web UI: it would take the page for its new binary.
+func TestRegisterRoutes_MachinePathsNeverGetThePage(t *testing.T) {
+	e := newTestEngine(t)
+	for _, path := range []string{
+		"/v1/artifacts/linux/amd64/a%2Fb", "/v1/nothing", "/v1/", "/.well-known/oauth-protected-resource",
+	} {
+		w := httptest.NewRecorder()
+		e.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if ct := w.Header().Get("Content-Type"); w.Code != http.StatusNotFound || !strings.HasPrefix(ct, "application/json") {
+			t.Errorf("%s = %d %s; want a 404 in JSON", path, w.Code, ct)
+		}
+	}
+}
+
 func TestRegisterRoutes_SwaggerPrefixReturnsJSON404(t *testing.T) {
 	e := newTestEngine(t)
 	w := httptest.NewRecorder()

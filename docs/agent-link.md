@@ -272,7 +272,8 @@ static key is its existing Ed25519 identity key, converted to X25519.
 
 The agent stores the pinned server keys in `server_keys` and the extra TLS
 CA, if any, in `tls_ca.crt`, next to its key and certificate in the active
-identity directory.
+identity directory. The address of the server is in `server` in the data
+directory: an enrolled agent that is started without one uses it.
 
 ## Install commands
 
@@ -353,7 +354,24 @@ export PLATYPUS_SERVER='host:port'; exec '/root/.platypus/agent/bin/platypus-age
 Nothing is downloaded at boot. Self-upgrade replaces that installed
 binary only after verifying the signed release manifest and the
 binary's sha256, and only with a strictly newer version (no
-downgrades); a detached agent then re-executes the new binary in place.
+downgrades). Before it changes anything the agent starts the new binary
+once, to see that it runs on this host. Then it replaces the file in one
+step, keeping the old one as `.bak`, and goes on as the new binary with
+the same process id. So the host comes back by itself however its agent
+was started: in the background, in a terminal, by systemd or as a
+container. If any step fails, the old agent stays.
+
+Two kinds of agents are not upgraded this way, and say so without changing
+anything:
+
+* one that may not write where its binary is, such as the
+  `ghcr.io/wangyihang/platypus-agent` image, which runs as a normal user.
+  Start a container of the new image instead, and keep its data directory
+  on a volume. A container of your own whose agent may write its binary is
+  upgraded, but has the old agent again when it is created anew;
+* one on Windows, where nothing would start the new agent. Stop the agent
+  and run a new install command on the host.
+
 An agent installed some other way (a systemd unit, a package) runs
 from where it is installed, and an existing `reboot-command` is pointed
 at that binary.

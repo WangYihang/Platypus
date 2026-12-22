@@ -7,8 +7,8 @@ const titles = (os: string, may = true) => hostViews(os, { can: () => may }).map
 describe("host views", () => {
     it("come in the order of the sidebar", () => {
         expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
-            ["Info", "Usage", "Reports", "Changes"],
-            ["Files", "Processes", "Sessions"],
+            ["Info", "Timeline", "Usage", "Reports"],
+            ["Files", "Processes"],
             ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
             ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
@@ -53,7 +53,7 @@ describe("host views", () => {
     });
 
     it("keep their old addresses", () => {
-        for (const key of ["files", "info", "sessions", "processes", "security", "config", "environment", "history", "plugins"]) {
+        for (const key of ["files", "info", "timeline", "processes", "security", "config", "environment", "history", "plugins"]) {
             expect(findView(key)).toMatchObject({ view: { key }, moved: false });
         }
         const old = {
@@ -74,6 +74,9 @@ describe("host views", () => {
         for (const [plugin, key] of Object.entries(old)) {
             expect(findView(`plugin:com.platypus.${plugin}`)).toMatchObject({ view: { key }, moved: true });
         }
+        expect(findView("changes")).toMatchObject({ view: { key: "timeline" }, moved: true, source: "changes" });
+        expect(findView("sessions")).toMatchObject({ view: { key: "timeline" }, moved: true, source: "connections" });
+        expect(findView("constructor").view).toBeUndefined();
         expect(findView("nonsense").view).toBeUndefined();
         expect(findView("plugin:com.example.x").view).toBeUndefined();
     });

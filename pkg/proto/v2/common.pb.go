@@ -62,8 +62,8 @@ const (
 	// signed binary from the distributor over HTTPS. Header metadata
 	// is AgentUpgradeRequest. The stream body carries UpgradeProgress
 	// events from agent->server until the agent either reports
-	// success (and exits with EX_TEMPFAIL so the supervisor restarts
-	// it) or reports a terminal failure.
+	// success (and restarts as the new binary) or reports a terminal
+	// failure.
 	//
 	// Trust model: the agent verifies the manifest's detached
 	// Ed25519 signature against a public key baked into the agent

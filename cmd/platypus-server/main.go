@@ -658,7 +658,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 
 	// Distributor (manifest + installer): agent binaries come from
 	// <data_dir>/releases/ when an operator (or `task release:dev`)
-	// populated it, else from the binaries embedded in a "full" build,
+	// populated it, else from the container image, else from the
+	// binaries embedded in a "full" build,
 	// else lazily from the official GitHub Release of this version.
 	// See agent_releases.go.
 	registerDistributor(rest, cfg, settingsReg, objects)

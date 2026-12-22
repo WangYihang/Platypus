@@ -906,8 +906,8 @@ export interface AgentUpgradeRequest {
 // runs the install, then returns the terminal phase + any error.
 //
 // status:
-//   "exited"      — agent reached PHASE_EXITING; supervisor will
-//                   restart it under the new binary
+//   "exited"      — agent reached PHASE_EXITING and restarts as
+//                   the new binary
 //   "failed"      — agent reported PHASE_FAILED (see error_code /
 //                   error_message for the kind)
 //   "in_progress" — server timed out waiting for terminal frame
