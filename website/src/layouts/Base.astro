@@ -1,10 +1,10 @@
 ---
 import "../styles/site.css";
 import { tokens } from "../lib/tokens.mjs";
-import { REPOSITORY } from "../../site.config.mjs";
+import { BASE, REPOSITORY } from "../../site.config.mjs";
 
 const { title, description, crumb, index = true } = Astro.props;
-const path = Astro.url.pathname;
+const path = Astro.url.pathname.slice(BASE.length);
 const tabs = [["/", "Overview"], ["/platforms/", "Platforms"], ["/plugins/", "Plugins"], ["/docs/quickstart/", "Docs"]];
 const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${href.split("/")[1]}/`));
 ---
@@ -17,7 +17,7 @@ const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${hre
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    {index ? <link rel="canonical" href={new URL(path, Astro.site)} /> : <meta name="robots" content="noindex" />}
+    {index ? <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} /> : <meta name="robots" content="noindex" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style is:inline set:html={tokens} />
   </head>
@@ -73,8 +73,8 @@ const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${hre
       open.hidden = false;
       const show = () => {
         dialog.showModal();
-        const file = "/pagefind/pagefind.js";
-        index ??= import(/* @vite-ignore */ file).catch(() => { status.textContent = "Search needs a full build: pnpm build."; });
+        const base = import.meta.env.BASE_URL;
+        index ??= import(/* @vite-ignore */ `${base}pagefind/pagefind.js`).then(async (p) => (await p.options({ baseUrl: base }), p)).catch(() => { status.textContent = "Search needs a full build: pnpm build."; });
       };
       open.addEventListener("click", show);
       document.addEventListener("keydown", (e) => {

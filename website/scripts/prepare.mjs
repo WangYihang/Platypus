@@ -22,7 +22,6 @@ const OUT = path.join(WEB, "public/plugins");
 for (const p of systemPlugins()) verify(p, path.join(EMBEDDED, "publisher.pub"));
 
 rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
 const plugins = [];
 for (const latest of readTree(PACKAGES)) {
     for (const version of latest.versions) {
@@ -43,7 +42,8 @@ for (const latest of readTree(PACKAGES)) {
         });
     }
 }
-writeFileSync(path.join(OUT, "index.json"), JSON.stringify({ generated_at_unix: Math.floor(Date.now() / 1000), plugins }, null, 2) + "\n");
+// No package, no index: a server must not be pointed at an empty one.
+if (plugins.length) writeFileSync(path.join(OUT, "index.json"), JSON.stringify({ generated_at_unix: Math.floor(Date.now() / 1000), plugins }, null, 2) + "\n");
 
 // ---- the docs of each version ----
 
@@ -55,6 +55,9 @@ for (const v of versions) {
         docs = path.join(dir, "docs");
         if (!existsSync(docs)) {
             mkdirSync(dir, { recursive: true });
+            const git = (...args) => execFileSync("git", ["-C", REPO, ...args], { stdio: ["ignore", "pipe", "pipe"] });
+            // A shallow clone, as in CI, has no tags.
+            try { git("rev-parse", "--verify", `refs/tags/${v.tag}`); } catch { git("fetch", "--depth=1", "origin", "tag", v.tag); }
             const tar = execFileSync("git", ["-C", REPO, "archive", v.tag, "docs"], { maxBuffer: 1 << 30 });
             execFileSync("tar", ["-x", "-C", dir], { input: tar });
         }

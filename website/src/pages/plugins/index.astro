@@ -42,7 +42,7 @@ const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.fla
     <section id="publish">
       <h2>Publish a plugin</h2>
       <p class="soft">Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check verifies the signature, the checksum and the manifest and lists what the plugin asks for, and a person reviews it. Until then you can write one with the <a href="/docs/plugins/authors/">guide for authors</a> and install it from its files.</p>
-      <p class="soft">A server reads its marketplace from an index file. The one behind this page is <a class="mono" href="/plugins/index.json">/plugins/index.json</a>.</p>
+      <p class="soft">There is no official marketplace yet, so a server’s marketplace is empty until its operator names an index.</p>
     </section>
   </div>
   <script>

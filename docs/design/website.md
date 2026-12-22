@@ -1,13 +1,15 @@
 # The website
 
-The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). A working draft is in `website/`. Nothing is published.
+The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Nothing is published yet.
 
 ```sh
 cd website
 pnpm install
 sh scripts/example-packages.sh   # optional: two example plugins, signed with a throwaway key; needs Rust
-pnpm build && pnpm check && pnpm preview
+pnpm build && pnpm check && pnpm preview   # http://localhost:4321/Platypus/
 ```
+
+The address is in one place, `website/site.config.mjs`. It has the path of GitHub Pages, `/Platypus/`, until there is a domain. Pages link from the root (`/docs/…`); `src/middleware.mjs` puts the path in front.
 
 ## Pages
 
@@ -16,7 +18,7 @@ pnpm build && pnpm check && pnpm preview
 | `/` | What Platypus is, how to install it, what it cannot do yet | Written by hand; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `.goreleaser.yaml` |
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the index |
-| `/plugins/index.json` | The marketplace index a server reads | The same packages |
+| `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
 
@@ -98,22 +100,40 @@ The build is a folder of static files, so every option works and moving later is
 | Cloudflare | Previews, headers, redirects | Another account to look after |
 | Vercel | Previews; version 1's site was there | Another account; the free plan is for non-commercial use |
 
-## Decisions for the owner
+**Publishing** is a workflow that somebody starts by hand, `.github/workflows/pages.yaml`. It takes main, builds and checks it with `website.yaml` and deploys it. Before the first run, set *Settings > Pages > Source* to *GitHub Actions*.
 
-| Question | Recommendation |
+## Decisions
+
+Made by the owner on 2026-12-22.
+
+| Question | Decision |
 | --- | --- |
-| Hosting | GitHub Pages. Until Actions has runners, a local build can be pushed to a `gh-pages` branch |
-| Domain | A domain you control, before the first server uses the index: the address ends up in servers' settings. A subdomain you already have is enough |
-| Languages | English only at first. A Chinese landing page and quickstart later, if someone keeps them up to date |
-| Official index on by default | No, until steps 1 to 3 above are done. Until then the operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which should be the operator's choice |
-| Who may submit plugins | Anyone, by pull request; a maintainer reviews every version |
-| Light mode | Not now. The web UI and its pictures are dark only |
-| Old site | Remove `docs/platypus` and its workflow. If you still have the Vercel project, redirect it to `/v1/` |
+| Hosting | GitHub Pages |
+| Domain | One the owner controls, not named yet. No server is told to use the index before that: the address ends up in servers' settings |
+| Languages | English only at first |
+| Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
+| Who may submit plugins | Anyone, by pull request; the owner reviews every version |
+| Light mode | No. The web UI and its pictures are dark only |
+| Old site | `docs/platypus` and its workflow are removed |
+
+## The old site on Vercel
+
+`platypus-reverse-shell.vercel.app` still shows the documentation of version 1. To redirect it once the new site is live, with the account that owns the Vercel project (not tried):
+
+1. In the project, *Settings > Git*: disconnect the repository, so that no push replaces the redirect.
+2. In an empty folder, write `vercel.json`:
+
+   ```json
+   { "redirects": [{ "source": "/(.*)", "destination": "https://wangyihang.github.io/Platypus/v1/", "permanent": false }] }
+   ```
+
+3. In that folder run `npx vercel link`, choose the existing project, then `npx vercel deploy --prod`.
+4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. When the domain is chosen, change the address and deploy again; `"permanent": true` can wait until then.
 
 ## Build order
 
-1. Decide the above. Remove the old site, add `website/` to Dependabot and a CI job for `pnpm build && pnpm check`.
-2. Publish the landing page, the docs and the matrix. The docs are ready; the README and the plugin docs have stale parts to fix first.
+1. Done: decisions, the CI job, Dependabot, the workflow for GitHub Pages.
+2. Publish, when the owner has seen the pages. Then the domain.
 3. Matrix results from real machines, with #489.
 4. Manifest checksum and index signature in the server.
 5. Registry, its check and the first outside plugins. Then reconsider the default.

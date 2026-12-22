@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { REPO } from "./plugins.mjs";
-import { SITE } from "../site.config.mjs";
+import { BASE, SITE } from "../site.config.mjs";
 
 const DIST = path.join(REPO, "website/dist");
 const files = readdirSync(DIST, { recursive: true });
@@ -19,7 +19,7 @@ let links = 0;
 
 for (const page of pages) {
     const html = read(page);
-    const base = new URL(`/${page.replace(/index\.html$/, "")}`, SITE);
+    const base = new URL(`${BASE}/${page.replace(/index\.html$/, "")}`, SITE);
     for (const [, tag, attrs] of html.matchAll(/<(a|img|script|link|source|iframe|video)\b([^>]*)>/g)) {
         const get = (n) => attrs.match(new RegExp(`\\s${n}="([^"]*)"`))?.[1]?.replaceAll("&amp;", "&");
         if (tag === "img" && get("alt") === undefined) wrong.add(`${page}: image without alt: ${get("src")}`);
@@ -32,7 +32,8 @@ for (const page of pages) {
                 continue;
             }
             links++;
-            let file = decodeURIComponent(url.pathname).slice(1);
+            if (!url.pathname.startsWith(`${BASE}/`)) { wrong.add(`${page}: ${ref} is outside of ${BASE}/`); continue; }
+            let file = decodeURIComponent(url.pathname).slice(BASE.length + 1);
             if (file === "" || file.endsWith("/")) file += "index.html";
             const full = path.join(DIST, file);
             if (!existsSync(full) || statSync(full).isDirectory()) wrong.add(`${page}: ${ref} does not exist`);

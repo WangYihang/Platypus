@@ -1,12 +1,11 @@
 ---
 import Base from "../../layouts/Base.astro";
-import Command from "../../components/Command.astro";
 import Mark from "../../components/Mark.astro";
 import Risk from "../../components/Risk.astro";
 import { directory, short } from "../../lib/directory.mjs";
 import { STATUS, targets } from "../../lib/matrix.mjs";
 import { RISK_LABELS } from "../../../../desktop/frontend/src/lib/capabilities.ts";
-import { REPOSITORY, SITE } from "../../../site.config.mjs";
+import { REPOSITORY } from "../../../site.config.mjs";
 
 export const getStaticPaths = () => directory.map((p) => ({ params: { id: p.slug }, props: { p } }));
 const { p } = Astro.props;
@@ -30,12 +29,7 @@ const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
           {p.builtin ? (
             <p class="note">{some.length < p.systems.length && <><strong>There is nothing to install{some.length > 0 && ` on ${p.systems.filter((s) => !some.includes(s)).join(" and ")}`}.</strong> The server brings the plugin and puts it on every host it is meant for. </>}{some.length > 0 && <>On {some.join(" and ")} the server has it, but does not install it by itself: add it in the host’s Plugins view.</>}</p>
           ) : (
-            <>
-              <p class="soft">1. Point your server at an index that lists the plugin, and restart it. A server without one shows an empty marketplace.</p>
-              <Command text={`platypus-server --plugin-index ${SITE}/plugins/index.json`} />
-              <p class="soft">2. Open a host, go to Plugins and choose Install from Marketplace. Pick {p.title} and grant what it asks for.</p>
-              <p class="note"><strong>This is an example for this draft.</strong> It is signed with a key made for the test, not with a key of the project.</p>
-            </>
+            <p class="note"><strong>This is an example.</strong> There is no official marketplace yet. The <a href="/docs/plugins/authors/">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.</p>
           )}
         </section>
 
