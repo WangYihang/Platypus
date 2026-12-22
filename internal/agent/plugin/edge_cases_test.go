@@ -52,14 +52,14 @@ func TestEdge_VersionMismatchTriggersReinstall(t *testing.T) {
 
 	mustInstall := func(version string, manifest []byte) {
 		t.Helper()
-		sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+		sig, _ := SignPackage(sk, manifest, edgeNoopWasm)
 		if err := reg.InstallFromBytes(context.Background(), InstallParams{
 			PluginID:        "com.example.upgrade",
 			Version:         version,
 			PublisherPubkey: pubBytes,
 			Manifest:        manifest,
 			Wasm:            edgeNoopWasm,
-			Signature:       []byte(EncodeSignature(sig)),
+			Signature:       sig,
 		}, nil); err != nil {
 			t.Fatalf("install %s: %v", version, err)
 		}
@@ -86,7 +86,7 @@ func TestEdge_InstallPersistsPublisherKeyAcrossRestart(t *testing.T) {
 	sk, pk, _ := GenerateKeyPair()
 	const id = "com.example.restart"
 	manifest := installManifestFor(id, "1.0.0", HumanKeyID(pk))
-	sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -98,7 +98,7 @@ func TestEdge_InstallPersistsPublisherKeyAcrossRestart(t *testing.T) {
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
-		Signature:       []byte(EncodeSignature(sig)),
+		Signature:       sig,
 	}, nil); err != nil {
 		t.Fatalf("install: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestEdge_ConcurrentInvokesSerialisePerPlugin(t *testing.T) {
 	paths := NewPaths(root)
 	sk, pk, _ := GenerateKeyPair()
 	manifest := installManifestFor("com.example.concurrent", "1.0.0", HumanKeyID(pk))
-	sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -157,7 +157,7 @@ func TestEdge_ConcurrentInvokesSerialisePerPlugin(t *testing.T) {
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
-		Signature:       []byte(EncodeSignature(sig)),
+		Signature:       sig,
 	}, nil); err != nil {
 		t.Fatalf("install: %v", err)
 	}
@@ -240,14 +240,14 @@ func TestEdge_ListSortedByID(t *testing.T) {
 	defer reg.Close(context.Background())
 	for _, id := range []string{"com.example.zebra", "com.example.alpha", "com.example.middle"} {
 		manifest := installManifestFor(id, "1.0.0", HumanKeyID(pk))
-		sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+		sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
 		if err := reg.InstallFromBytes(context.Background(), InstallParams{
 			PluginID:        id,
 			Version:         "1.0.0",
 			PublisherPubkey: pubBytes,
 			Manifest:        []byte(manifest),
 			Wasm:            edgeNoopWasm,
-			Signature:       []byte(EncodeSignature(sig)),
+			Signature:       sig,
 		}, nil); err != nil {
 			t.Fatalf("install %s: %v", id, err)
 		}
@@ -273,7 +273,7 @@ func TestEdge_NonSystemRemoveSucceeds(t *testing.T) {
 	paths := NewPaths(root)
 	sk, pk, _ := GenerateKeyPair()
 	manifest := installManifestFor("com.example.user-installable", "1.0.0", HumanKeyID(pk))
-	sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -286,7 +286,7 @@ func TestEdge_NonSystemRemoveSucceeds(t *testing.T) {
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
-		Signature:       []byte(EncodeSignature(sig)),
+		Signature:       sig,
 	}, nil); err != nil {
 		t.Fatalf("install: %v", err)
 	}

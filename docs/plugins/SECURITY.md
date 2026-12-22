@@ -206,9 +206,9 @@ the plugin is not loaded and the agent logs why; its files stay where
 they are.
 
 **Signed the old way.** Up to v2.0.0-rc.1 the signature covered the wasm
-only. Such plugins still install, with a warning in the log of the server
-and the agent; **a later version refuses them** (`manifest_not_signed`).
-Those already installed keep running; the agent names them once at start
+only. The CLI, the server and the agent refuse to install such a plugin
+(`manifest_not_signed`); its author has to sign it again. Those already
+installed keep running; the agent names them once at start
 (`plugin.load.manifest_not_signed`). Agents of v2.0.0-rc.1 run plugins
 signed the new way, but do not compare the manifest: the server does it
 for them.

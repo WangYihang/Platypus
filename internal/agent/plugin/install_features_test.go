@@ -21,7 +21,7 @@ func installWithFeatures(t *testing.T, id string, features ...string) (*v2pb.Plu
 			manifest += "  - " + f + "\n"
 		}
 	}
-	sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
 	reg, err := New(Options{Paths: NewPaths(t.TempDir())})
 	if err != nil {
 		t.Fatalf("registry: %v", err)
@@ -35,7 +35,7 @@ func installWithFeatures(t *testing.T, id string, features ...string) (*v2pb.Plu
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
 		Manifest:        []byte(manifest),
 		Wasm:            edgeNoopWasm,
-		Signature:       []byte(EncodeSignature(sig)),
+		Signature:       sig,
 	}, func(p *v2pb.PluginInstallProgress) {
 		if p.GetPhase() == v2pb.PluginInstallProgress_PHASE_FAILED {
 			failed = p

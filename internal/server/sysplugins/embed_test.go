@@ -3,8 +3,11 @@ package sysplugins
 import (
 	"errors"
 	"io/fs"
+	"path"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 )
 
 // TestPrebuiltFSContainsExpectedShape asserts the staged tree
@@ -130,5 +133,46 @@ func TestResolveRefusesCustomKeyWithoutFlag(t *testing.T) {
 				t.Fatalf("Resolve with flag: pub=%q err=%v, want the override", pub, err)
 			}
 		})
+	}
+}
+
+// Every plugin that ships is signed together with its plugin.yaml, by
+// the system key; the server leaves out any other (#568).
+func TestPrebuiltPackagesVerify(t *testing.T) {
+	fsys := PrebuiltFS()
+	pub, err := fs.ReadFile(fsys, "publisher.pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pk, _, err := plugin.LoadPublicKeyFromBytes(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifests, err := fs.Glob(fsys, "*/*/plugin.yaml")
+	if err != nil || len(manifests) == 0 {
+		t.Fatalf("no plugins: %v", err)
+	}
+	for _, file := range manifests {
+		dir := path.Dir(file)
+		raw, err := fs.ReadFile(fsys, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := plugin.ParseManifest(raw)
+		if err != nil {
+			t.Errorf("%s: %v", dir, err)
+			continue
+		}
+		wasm, err := fs.ReadFile(fsys, path.Join(dir, m.Runtime.Entry))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sig, err := fs.ReadFile(fsys, path.Join(dir, m.Signature.SigFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := plugin.VerifyPackage(pk, raw, wasm, sig); err != nil {
+			t.Errorf("%s: %v (run `task plugins:stage`)", dir, err)
+		}
 	}
 }

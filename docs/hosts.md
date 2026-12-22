@@ -549,7 +549,7 @@ task changes, about once a second at most; read the task again then.
 |---|---|
 | `queued`, `running` | Not started yet; started |
 | `succeeded` | The command exited 0; the agent installed the new build and restarts; the plugin is installed, or already was (`up_to_date`) |
-| `failed` | A non-zero exit (`exit_nonzero`) or an error from the agent (`agent_error`). With any other code nothing ran: `not_sent` (also a plugin build that did not get through whole, which an agent does not install), `request_unreadable` (another [KEK](configuration.md#the-ca-key-encryption-key), or a plugin build that is gone), `busy` (another batch is upgrading the agent), `needs_approval`, `incompatible`, `plugin_not_installed`, `publisher_not_trusted` or `publisher_key_conflict` |
+| `failed` | A non-zero exit (`exit_nonzero`) or an error from the agent (`agent_error`). With any other code nothing ran: `not_sent` (also a plugin build that did not get through whole, which an agent does not install), `request_unreadable` (another [KEK](configuration.md#the-ca-key-encryption-key), or a plugin build that is gone), `busy` (another batch is upgrading the agent), `needs_approval`, `incompatible`, `plugin_not_installed`, `publisher_not_trusted`, `publisher_key_conflict` or `manifest_not_signed` |
 | `offline` | The agent was not connected; nothing was sent |
 | `cancelled` | Nothing was sent: the task was cancelled, its creator lost the permission (`forbidden`), or the host was archived, rejected or moved |
 | `unknown` | The server stopped (`server_stopped`), or the connection broke or timed out (`no_reply`), after the request may have been sent. **The command may have run; the upgrade or install may still finish.** |

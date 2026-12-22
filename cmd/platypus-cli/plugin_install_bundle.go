@@ -143,10 +143,8 @@ func (b *pluginBundle) verifyLocally() error {
 	case err == nil:
 		return nil
 	case errors.Is(err, plugin.ErrManifestNotSigned):
-		fmt.Fprintf(os.Stderr, "Warning: %s was signed the old way and does not cover %s. "+
-			"A later version refuses such plugins: sign again with `platypus-cli plugin sign --manifest`.\n",
-			b.SigPath, b.ManifestPath)
-		return nil
+		return fmt.Errorf("signature check failed: %s was signed the old way and does not cover %s; "+
+			"sign again with `platypus-cli plugin sign --manifest`: %w", b.SigPath, b.ManifestPath, err)
 	case errors.Is(err, plugin.ErrManifestChanged):
 		return fmt.Errorf("signature check failed: %s changed after signing: %w", b.ManifestPath, err)
 	case errors.Is(err, plugin.ErrSignatureMismatch):

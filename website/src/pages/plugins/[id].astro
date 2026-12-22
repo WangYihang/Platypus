@@ -63,7 +63,7 @@ const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
             <details><summary>What the author says</summary><p class="author soft">{q.description}</p></details>
           </section>
         ))}
-        <p class="small soft">The permissions are taken from the manifest in the package. {p.kind === "builtin" ? "The server grants a built-in plugin all of them." : "The server shows you this list again when you install, and the agent enforces what you grant."} A risk says what a hostile plugin could do with a permission (<a href="/plugins/#risk">more</a>). {p.packages.every((q) => q.manifestSigned) ? "The signature of the publisher covers the code and this list." : "The signature covers the code of a plugin, not yet its manifest."}</p>
+        <p class="small soft">The permissions are taken from the manifest in the package. {p.kind === "builtin" ? "The server grants a built-in plugin all of them." : "The server shows you this list again when you install, and the agent enforces what you grant."} A risk says what a hostile plugin could do with a permission (<a href="/plugins/#risk">more</a>). The signature of the publisher covers the code and this list.</p>
       </div>
 
       <aside>
