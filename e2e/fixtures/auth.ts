@@ -7,9 +7,10 @@ import {
     backendURL,
     baseURL,
 } from "./env";
+import { listProjects, postJSON } from "./api";
 
 // loginAsAdmin drives the login UI (NOT the API) so the post-login
-// state is authentic for screenshots. Lands on /projects on success.
+// state is authentic. Lands on /projects on success.
 export async function loginAsAdmin(page: Page): Promise<void> {
     await page.goto(`${baseURL}/login`);
     await fillLogin(page);
@@ -42,16 +43,6 @@ export async function loginAsMember(page: Page, role: "viewer" | "operator"): Pr
     await page.goto(`${baseURL}/login`);
     await fillLogin(page, username, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });
-}
-
-// shotPath returns the absolute path inside docs/screenshots/ for the
-// given filename. Specs use this so screenshot paths line up with the
-// gallery generator's filename-prefix sort order.
-import { SCREENSHOT_DIR } from "./env";
-import { listProjects, postJSON } from "./api";
-import * as path from "node:path";
-export function shotPath(name: string): string {
-    return path.join(SCREENSHOT_DIR, name);
 }
 
 // openBaselineHost navigates to the baseline agent's host page.

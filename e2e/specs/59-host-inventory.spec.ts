@@ -1,4 +1,3 @@
-import { shotPath } from "../fixtures/auth";
 import { expect, test } from "../fixtures/inventory";
 
 // Host Environment and History tabs (#479): populated and empty
@@ -29,9 +28,6 @@ test.describe("host Environment tab", () => {
         await gunicorn.getByRole("button", { name: "Details" }).click();
         await expect(processes).toContainText("deploy (uid 1000, gid 1000)");
         await expect(detail.getByRole("row", { name: /SENTRY_RELEASE/ })).toContainText("shop@4.2.1");
-
-        await summary.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: shotPath("24-host-environment.png") });
 
         // Search narrows the process list and the variables shown.
         const search = tab.getByRole("searchbox", { name: "Search names, commands, variables and values" });
@@ -78,7 +74,6 @@ test.describe("host Environment tab", () => {
         await expect(tab.getByText("No environment snapshot yet")).toBeVisible();
         await expect(tab.getByLabel("Collection status")).toContainText("Not collected yet");
         await expect(tab.getByTestId("env-snapshot-summary")).toHaveCount(0);
-        await page.screenshot({ path: shotPath("26-host-environment-empty.png") });
 
         await tab.getByRole("button", { name: "Collect now" }).click();
         await expect(tab.getByRole("tab", { name: "Processes (6)" })).toBeVisible();
@@ -101,8 +96,6 @@ test.describe("host History tab", () => {
         await expect(tab.getByLabel("Collection status")).toContainText(
             "Last collected 5 minutes ago on connect",
         );
-
-        await page.screenshot({ path: shotPath("25-host-history.png") });
 
         // Search runs on the server (q=) and matches commands, paths and users.
         const search = tab.getByRole("searchbox", { name: "Search commands, paths or users" });
@@ -135,6 +128,5 @@ test.describe("host History tab", () => {
         await expect(tab.getByText("No command history recorded yet")).toBeVisible();
         await expect(tab.getByLabel("Collection status")).toContainText("Not collected yet");
         await expect(tab.getByTestId("history-table").locator("table")).toHaveCount(0);
-        await page.screenshot({ path: shotPath("27-host-history-empty.png") });
     });
 });

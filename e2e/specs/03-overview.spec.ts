@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("project overview dashboard", () => {
     test("attention, fleet and activity render", async ({ page }) => {
@@ -13,10 +13,5 @@ test.describe("project overview dashboard", () => {
         }
         await expect(page.getByTestId("overview-skeleton")).toHaveCount(0);
         await expect(page.getByTestId("attention-checking")).toHaveCount(0);
-
-        await page.screenshot({
-            path: shotPath("04-project-overview.png"),
-            fullPage: true,
-        });
     });
 });

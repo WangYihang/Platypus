@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("audit logs", () => {
     // Full coverage (exec command → activity row appears) needs the
@@ -19,11 +19,6 @@ test.describe("audit logs", () => {
         await page.getByRole("link", { name: /^Activity$/ }).click();
         await expect(page).toHaveURL(/\/projects\/default\/activity\/sessions$/);
         await expect(page.getByRole("link", { name: /^Activity$/ })).toBeVisible();
-
-        await page.screenshot({
-            path: shotPath("23-activity-audit.png"),
-            fullPage: false,
-        });
     });
 
     test("Events name who acted, and filter by that name", async ({ page }) => {

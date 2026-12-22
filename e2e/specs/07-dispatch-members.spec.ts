@@ -1,10 +1,9 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 // Dispatch was removed in the UI refactor. The members surface stays
-// under /projects/:slug/settings/members; keep its coverage here so the file
-// name lines up with the existing screenshot gallery entry.
+// under /projects/:slug/settings/members; its coverage is here.
 test.describe("members", () => {
     test("members page renders the empty-state explainer", async ({ page }) => {
         await loginAsAdmin(page);
@@ -22,10 +21,5 @@ test.describe("members", () => {
             page.getByText(/Global admins.*don.?t need to be members/i),
         ).toBeVisible();
         await expect(page.getByRole("button", { name: /Add member/ })).toBeVisible();
-
-        await page.screenshot({
-            path: shotPath("11-members.png"),
-            fullPage: false,
-        });
     });
 });
