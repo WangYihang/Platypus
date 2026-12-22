@@ -503,6 +503,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (agent) The install command says when the agent will not come back after a
   reboot: without cron, not as root, or not on Linux. See
   [as a systemd service](docs/agent-link.md#as-a-systemd-service).
+- (server) Without `--external-addr`, the setup link and the install commands
+  named port 9443 also when `--listen` had another one. They take the address
+  of `--listen` now.
+- (web) **Reinstall** for an agent that has the newest version always failed:
+  agents refuse their own version and older ones. The button is gone, and
+  **Upgrade** is offered only for a newer version. `rc.10` counts as newer
+  than `rc.9` there and in the list of plugin versions.
+- (server) No warning and no activity entry `plugin.system.scope_widened` when
+  nothing is known to have changed, and a failing mDNS search logs one error
+  instead of one every 30 seconds.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored

@@ -1,18 +1,27 @@
 import { useState } from "react";
 
-
 import { useAgentUpgradeMutation } from "./useAgentUpgrade";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import RC1AgentNote from "../fleet/RC1AgentNote";
 import { HostActionButton } from "./HostContext";
+import { compareVersions } from "./plugins/pluginVersions";
+
+// offered reports whether the agent would take latest: it refuses its own
+// version and older ones, so that nobody can walk it back to a release with
+// known bugs. A development build takes its own version again
+// (checkUpgradeVersion in internal/agent).
+function offered(current: string | undefined, latest: string): boolean {
+    if (!current) return true;
+    const c = compareVersions(latest, current);
+    return c > 0 || (c === 0 && /-.*dev/.test(current));
+}
 
 // UpgradeAgentButton fires a server-driven self-upgrade against this
 // host. It asks before the mutation runs because the
 // agent will exit + restart — destructive in the systemd-level sense
 // even though the binary is rolled back on rename failure. The
 // button hides itself when there's no manifest to upgrade *to*
-// (distributor disabled), keeping the row uncluttered for self-
-// hosted setups that don't ship releases.
+// (distributor disabled), or none that the agent would take.
 //
 // Lives outside pills.tsx (its sibling, holding BuildVersionValue +
 // other purely-presentational helpers) because this component owns
@@ -36,26 +45,24 @@ export function UpgradeAgentButton({
     const [open, setOpen] = useState(false);
     const upgradeMu = useAgentUpgradeMutation(projectID, hostID, agentID ?? hostID);
 
-    if (!latestVersion) return null;
-    const isCurrent = currentVersion === latestVersion;
+    if (!latestVersion || !offered(currentVersion, latestVersion)) return null;
 
     return (
         <>
             <HostActionButton
                 needs="hosts:upgrade"
                 size="sm"
-                variant={isCurrent ? "outline" : "default"}
                 onClick={() => setOpen(true)}
                 loading={upgradeMu.isPending}
                 data-testid="host-upgrade-button"
             >
-                {isCurrent ? "Reinstall" : "Upgrade"}
+                Upgrade
             </HostActionButton>
 
             <ConfirmDialog
                 open={open}
                 onOpenChange={setOpen}
-                title={isCurrent ? `Reinstall agent ${latestVersion}?` : `Upgrade agent to ${latestVersion}?`}
+                title={`Upgrade agent to ${latestVersion}?`}
                 description={
                     <>
                         The agent downloads the new version, checks its signature, replaces itself and restarts. The
@@ -64,7 +71,7 @@ export function UpgradeAgentButton({
                         <RC1AgentNote builds={[currentVersion]} />
                     </>
                 }
-                confirmLabel={isCurrent ? "Reinstall" : "Upgrade"}
+                confirmLabel="Upgrade"
                 onConfirm={() =>
                     upgradeMu.mutateAsync({ target_version: latestVersion, channel: "stable" })
                 }

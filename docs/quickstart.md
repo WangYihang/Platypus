@@ -35,8 +35,9 @@ No flags are needed. On first start the server:
 - creates `./data/` (mode 0700) with the SQLite database;
 - generates the CA key-encryption-key at `./data/ca.kek`, the project
   CA, the server's TLS certificate and its agent-link (Noise) key;
-- picks `--external-addr` as this host's primary IP on port 9443 and
-  logs it (`external_addr_defaulted`);
+- picks `--external-addr` as this host's primary IP on port 9443, or
+  the address of `--listen` if you gave one, and logs it
+  (`external_addr_defaulted`);
 - downloads the ip2region geo databases from the release into
   `./data/geo/` in the background (checksum and signature verified).
   Without them everything works; geo / ISP columns stay empty;
@@ -130,7 +131,9 @@ The whole list, with TLS and network access, is in [hardening](hardening.md).
 
 - **Container images**: `ghcr.io/wangyihang/platypus-server` and
   `ghcr.io/wangyihang/platypus-agent` (linux/amd64, linux/arm64), tagged
-  with the release version; `latest` follows final releases only.
+  with the release version; `latest` follows final releases only. The agent
+  image and the Helm chart can be pulled from v2.0.0-rc.2 on, which is not
+  released yet.
   [Docker Compose](deploy-compose.md) runs the server image with an
   optional observability stack and reverse proxy.
 - **Kubernetes**: the Helm chart `oci://ghcr.io/wangyihang/charts/platypus`
