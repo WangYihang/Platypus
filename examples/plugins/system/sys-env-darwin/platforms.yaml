@@ -1,8 +1,7 @@
 # See docs/design/website.md for the format.
 feature: environment
+optional: true
 reads: The output of ps, launchd files and shell startup files.
 limits:
   - on: [darwin]
     text: Values with spaces are a best guess, because ps does not mark where one ends.
-  - on: [darwin]
-    text: Not installed by default. Add it in the host's Plugins view.

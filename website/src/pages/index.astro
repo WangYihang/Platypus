@@ -38,7 +38,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
     </a>
   </div>
 
-  <div class="wrap shot"><Image src={overview} alt="The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity" widths={[700, 1200, 2400]} sizes={size} loading="eager" /></div>
+  <div class="wrap shot"><Image src={overview} alt="The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity" widths={[700, 1200, 2400]} sizes={size} loading="eager" /><p class="small soft">The hosts, users and findings in this and the other pictures are examples.</p></div>
 
   <section class="wrap split">
     <div>
@@ -106,6 +106,7 @@ const size = "(max-width: 700px) 100vw, 1200px";
   .dots .pass { background: var(--color-success); border-color: var(--color-success); }
   .dots .fail { background: var(--color-warning); border-color: var(--color-warning); }
   .proof:hover u { text-decoration-thickness: 2px; }
+  .shot p { margin-top: 12px; }
   .shot img { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   /* Cropped to the part that matters, so that it can be read. */
   .crop { overflow: hidden; aspect-ratio: 16 / 11; display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }

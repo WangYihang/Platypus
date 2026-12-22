@@ -2,3 +2,16 @@
 feature: containers
 reads: docker, podman, or crictl for containerd and CRI-O.
 needs: [a container runtime]
+probe:
+  # A container that is created but not started, from an image with one file.
+  seed: |
+    if podman info 2>&1 | grep -q "Cgroups v1 not supported"; then
+      echo "skip: Podman 6 does not start on the test machine, which has cgroups v1"
+      exit
+    fi
+    tar -cf /tmp/matrix.tar -C /etc hostname
+    podman import /tmp/matrix.tar localhost/matrix
+    podman create --name matrix-box localhost/matrix /none
+  method: collect_containers
+  expect: items
+  contains: matrix-box

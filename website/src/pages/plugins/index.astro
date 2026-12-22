@@ -1,19 +1,18 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { directory, short } from "../../lib/directory.mjs";
-import { RISK_LABELS } from "../../../../desktop/frontend/src/lib/capabilities.ts";
-import { REPOSITORY } from "../../../site.config.mjs";
+import Risk from "../../components/Risk.astro";
+import { directory, levels, short } from "../../lib/directory.mjs";
 
-const examples = directory.filter((p) => p.example);
+const examples = directory.filter((p) => !p.builtin), builtin = directory.filter((p) => p.builtin);
 const categories = ["Core", "Look", "Manage", "Audit", "Other", "Examples"].filter((c) => directory.some((p) => p.category === c));
 const systems = ["Linux", "macOS", "Windows"];
-const risk = (p) => p.permissions[0]?.risk;
+const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.flatMap((q) => [q.name, q.id, q.description])].join(" ").toLowerCase();
 ---
 <Base title="Plugins for Platypus" description="The plugins that come with Platypus and the packages of its marketplace, with the permissions each one asks for." crumb="Plugins">
   <div class="wrap page">
     <div class="page-head">
       <h1>Plugins</h1>
-      <p class="lead">Most of what an agent reads or does on a host is a plugin. {directory.filter((p) => p.builtin).length} come with the server and need no installation. {examples.length > 0 ? `${examples.length} examples show what a package looks like.` : ""} Nobody else has published one yet. <a href="#publish">How publishing will work</a></p>
+      <p class="lead">Most of what an agent reads or does on a host is a plugin. The server brings the plugins for {builtin.length} functions, often one per operating system: {builtin.flatMap((p) => p.packages).length} packages. {examples.length > 0 ? `${examples.length} examples show what a package looks like.` : ""} Nobody else has published one yet. <a href="#publish">How publishing will work</a></p>
     </div>
 
     <form class="filters" role="search" hidden>
@@ -23,13 +22,18 @@ const risk = (p) => p.permissions[0]?.risk;
       <span class="soft small" role="status"></span>
     </form>
 
+    <details class="risk" id="risk" open>
+      <summary>What the risk means</summary>
+      <p>It is the highest risk of the permissions a plugin asks for, in the words the web interface uses when you grant them. It says what a hostile plugin could do with such a permission, not that this one is dangerous. “See disk usage” is high because it runs commands: df on Linux and macOS, PowerShell on Windows. The page of each plugin names every command and path it may use.</p>
+      <dl>{levels.map((l) => <><dt><span class={`badge ${l.level}`}>{l.label}</span></dt><dd>{l.permissions.join(", ")}</dd></>)}</dl>
+    </details>
+
     <ul class="list">
       {directory.map((p) => (
-        <li data-os={p.where} data-category={p.category} data-text={`${p.name} ${p.id} ${p.summary} ${p.description}`.toLowerCase()}>
-          <div class="what"><a href={`/plugins/${p.id}/`}>{p.name}</a> <span class={`badge ${p.example ? "info" : ""}`}>{p.builtin ? "Built in" : "Example"}</span><span class="mono soft">{short(p.id)}</span></div>
-          <p class="soft">{p.summary}</p>
-          <span class="small soft">{p.where}</span>
-          <span>{risk(p) ? <span class={`badge ${risk(p)}`}>{RISK_LABELS[risk(p)]}</span> : <span class="badge">No permissions</span>}</span>
+        <li data-os={p.systems.join()} data-category={p.category} data-text={text(p)}>
+          <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {!p.builtin && <span class="badge info">Example</span>}<span class="mono soft">{p.packages.map((q) => <><span class="id">{short(q.id)}</span>{" "}</>)}</span></div>
+          <div class="soft">{p.sources.map((s) => <p>{s.systems.length > 0 && <span class="os">{s.systems.join(", ")}: </span>}{s.text}</p>)}</div>
+          <div><Risk risk={p.risk} /></div>
         </li>
       ))}
     </ul>
@@ -72,12 +76,17 @@ const risk = (p) => p.permissions[0]?.risk;
   .filters input { width: 300px; }
   .filters [role="status"] { margin-left: auto; }
   .list { list-style: none; padding: 0; border-bottom: 1px solid var(--color-border); }
-  .list li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) 170px 130px; gap: 4px 24px; align-items: start; padding: 14px 8px; border-top: 1px solid var(--color-border); font-size: 15px; }
+  .list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 190px; gap: 4px 24px; align-items: start; padding: 14px 8px; border-top: 1px solid var(--color-border); font-size: 15px; }
   .list li:hover { background: var(--color-surface); }
   .what a { font-weight: 500; text-decoration: none; margin-right: 6px; }
   .what a:hover { text-decoration: underline; }
   .what .mono { display: block; font-size: 13px; }
-  .list li > span:last-child { text-align: right; }
+  .os { color: var(--color-text-primary); }
+  .risk { margin-bottom: 24px; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); font-size: 15px; color: var(--color-text-secondary); }
+  .risk summary { cursor: pointer; font-weight: 500; color: var(--color-text-primary); }
+  .risk p { margin-block: 10px 14px; max-width: 80ch; }
+  .risk dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; }
+  .id { display: inline-block; margin-right: 8px; }
   .none { padding: 32px 0; }
   section { margin-top: 88px; display: grid; gap: 16px; }
   section p { max-width: 75ch; }
@@ -85,7 +94,6 @@ const risk = (p) => p.permissions[0]?.risk;
     .filters label { flex: 1 1 40%; }
     .filters label:first-child { flex-basis: 100%; }
     .filters input, .filters select { width: 100%; font-size: 16px; }
-    .list li { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 0; }
-    .list li p, .what { grid-column: 1 / -1; }
+    .list li { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 0; }
   }
 </style>

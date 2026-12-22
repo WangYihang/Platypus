@@ -4,10 +4,7 @@
 //
 //   node scripts/test-platforms.mjs [name ...]     default: every target
 //
-// Build first, the agent as a release does it: linked to glibc it does not
-// start on Alpine.
-//   scripts/task build -- go
-//   CGO_ENABLED=0 go build -trimpath -o build/platypus-agent ./cmd/platypus-agent
+// Build first: scripts/task build -- go
 //
 // Nothing is simulated: a real server (build/platypus-server) installs the
 // signed plugins it embeds on a real agent in a container, and every check is
@@ -15,7 +12,10 @@
 // `probe:` in examples/plugins/system/<plugin>/platforms.yaml.
 //
 // A probe puts something known on the host (`seed`), calls the plugin and looks
-// for it in the answer (`contains`), so that an empty list does not pass.
+// for it in the answer (`contains`), so that an empty list does not pass. A
+// seed that prints "skip: <reason>" says that this machine cannot run the test.
+//
+// The host may use NET_ADMIN for nftables and SYS_ADMIN for Podman.
 //
 // A container shares the kernel of this machine and runs no init system, so a
 // plugin with `needs: systemd` is recorded as "skip", never as tested.
@@ -50,6 +50,15 @@ async function until(what, seconds, fn) {
 // at reads "a.b" from an object.
 const at = (o, dotted) => dotted.split(".").reduce((v, k) => v?.[k], o);
 const filled = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== "" && v !== 0);
+
+// Podman's usual storage does not work in a container. The server asks for the
+// containers as soon as a host connects, so this is there before the agent.
+const STORAGE = `mkdir -p /etc/containers && cat > /etc/containers/storage.conf <<'END'
+[storage]
+driver = "vfs"
+runroot = "/run/containers/storage"
+graphroot = "/var/lib/containers/storage"
+END`;
 
 class Server {
     async start() {
@@ -139,8 +148,11 @@ const core = {
     },
 };
 
+class Skip extends Error {}
+
 async function plugin(s, agentID, id, probe, sh) {
-    if (probe.seed) await sh(probe.seed);
+    const skip = probe.seed && (await sh(probe.seed)).match(/^skip: (.*)$/m);
+    if (skip) throw new Skip(skip[1]);
     let got, text = "", cursor;
     // A paged answer is read to its end: a first page may well be empty.
     for (let page = 0; page < 50; page++) {
@@ -173,17 +185,17 @@ async function testTarget(s, target) {
             const detail = await fn();
             results[key] = { result: "pass", ...(detail && { detail }) };
         } catch (e) {
-            results[key] = { result: "fail", detail: e.message.split("\n")[0].slice(0, 240) };
+            results[key] = { result: e instanceof Skip ? "skip" : "fail", detail: (e.stderr?.trim().split("\n").at(-1) || e.message.split("\n")[0]).slice(0, 240) };
         }
         console.log(`${target.id.padEnd(7)} ${results[key].result}  ${key}  ${results[key].detail ?? ""}`);
     };
     const env = { PLATYPUS_INSTALL_TOKEN: token, PLATYPUS_SERVER_KEY: trust.server_key, PLATYPUS_TLS_CA: btoa(trust.tls_ca_pem ?? "") };
     try {
         await docker("run", "--name", name, ...JSON.parse(process.env.MATRIX_DOCKER_ARGS ?? "[]"), target.image,
-            "sh", "-c", `set -e\n${process.env.MATRIX_PRE ?? ""}\n${target.setup}`);
+            "sh", "-c", `set -e\n${process.env.MATRIX_PRE ?? ""}\n${target.setup}\n${STORAGE}`);
         await docker("commit", name, `${name}:prepared`);
         await docker("rm", name);
-        await docker("run", "-d", "--name", name, "--hostname", name, "--cap-add", "NET_ADMIN", ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
+        await docker("run", "-d", "--name", name, "--hostname", name, "--cap-add", "NET_ADMIN", "--cap-add", "SYS_ADMIN", ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
             "-v", `${path.join(REPO, "build/platypus-agent")}:/usr/local/bin/platypus-agent:ro`,
             `${name}:prepared`, "/usr/local/bin/platypus-agent", "--server", `${s.host}:${PORT}`, "--data-dir", "/var/lib/platypus");
         const release = await sh('. /etc/os-release; echo "$PRETTY_NAME"');

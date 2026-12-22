@@ -40,5 +40,9 @@ for (const [id, run] of Object.entries(runs)) {
         if (r.result === "fail" && !limits.some((l) => l.on.includes(id) || l.on.includes(target.os))) wrong.push(`${key}: the test on ${id} failed, say why in its limits`);
     }
 }
+// The list of the server is the truth about what it installs by itself.
+const list = readFileSync(path.join(REPO, "internal/api/plugin_sync.go"), "utf8").match(/^var mandatorySystemPlugins = .*?^}/ms)[0].match(/^\t["\w.-]+,$/gm).length;
+const automatic = plugins.filter((p) => !p.platforms.optional).length;
+if (list !== automatic) wrong.push(`the server installs ${list} plugins by itself (mandatorySystemPlugins), the platforms.yaml files say ${automatic}: "optional: true" marks the others`);
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
 console.log(`data: ${plugins.length} signed plugins, ${features.length} features, ${Object.keys(runs).length} test runs, all consistent`);

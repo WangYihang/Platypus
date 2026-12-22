@@ -1,4 +1,5 @@
 ---
+import { pageOf } from "../lib/directory.mjs";
 import Base from "../layouts/Base.astro";
 import Mark from "../components/Mark.astro";
 import { OS, STATUS, architectures, count, groups, runs, short, targets } from "../lib/matrix.mjs";
@@ -41,7 +42,7 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
                   {r.sources.filter((s) => s.reads).map((s) => <><dt>{s.os?.length ? s.os.map((o) => OS[o]).join(", ") : "How"}</dt><dd>{s.reads}{s.needs && <> Needs {s.needs.join(", ")}.</>}</dd></>)}
                   {notes(r).map((n) => <><dt>{n.on}</dt><dd>{n.text}</dd></>)}
                   {tested(r).length > 0 && <><dt>Tested on</dt><dd>{[...new Set(tested(r).map((t) => r.cells[t.id].test.release))].join(", ")}.</dd></>}
-                  {r.plugins.length > 0 && <><dt>Plugin</dt><dd>{r.plugins.map((p, i) => <>{i > 0 && ", "}<a class="mono" href={`/plugins/${p.id}/`}>{short(p.id)}</a></>)}</dd></>}
+                  {r.plugins.length > 0 && <><dt>Plugin</dt><dd>{r.plugins.map((p, i) => <>{i > 0 && ", "}<a class="mono" href={`${pageOf(p.id)}#${short(p.id)}`}>{short(p.id)}</a></>)}</dd></>}
                 </dl>
               </td></tr>
             </>
@@ -52,7 +53,7 @@ const tested = (row) => targets.filter((t) => row.cells[t.id].test);
 
     <section>
       <h2>How this was tested</h2>
-      <p class="soft">A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal, reboots and upgrades stay untested until they run on a real machine (<a href={`${REPOSITORY}/issues/489`}>issue 489</a>).</p>
+      <p class="soft">A script starts a real server, connects a real agent in a container of each distribution, lets the server install its signed plugins, and calls each one. Before a call it puts something known on the host, such as a cron job or an SSH key, and looks for it in the answer. Containers are tested with Podman, not with Docker or containerd. A container has no systemd and does not reboot, and it shares the kernel of the machine it runs on, so services, the journal, reboots and upgrades stay untested until they run on a real machine (<a href={`${REPOSITORY}/issues/489`}>issue 489</a>).</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Test runs"><table class="plain">
         <thead><tr><th scope="col">System</th><th scope="col">CPU</th><th scope="col">Where</th><th scope="col">Passed</th><th scope="col">Agent</th><th scope="col">Date</th></tr></thead>
         <tbody>{targets.filter((t) => runs[t.id]).map((t) => { const r = runs[t.id], all = Object.values(r.results); return (

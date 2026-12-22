@@ -1,8 +1,7 @@
 # See docs/design/website.md for the format.
 feature: history
+optional: true
 reads: The PSReadLine history and PowerShell profiles of each user.
 limits:
   - on: [windows]
     text: A command over several lines is stored as several commands.
-  - on: [windows]
-    text: Not installed by default. Add it in the host's Plugins view.

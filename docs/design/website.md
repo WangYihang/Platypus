@@ -15,7 +15,7 @@ pnpm build && pnpm check && pnpm preview
 | --- | --- | --- |
 | `/` | What Platypus is, how to install it, what it cannot do yet | Written by hand; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
 | `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `.goreleaser.yaml` |
-| `/plugins/`, `/plugins/<id>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the index |
+| `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the index |
 | `/plugins/index.json` | The marketplace index a server reads | The same packages |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
@@ -66,11 +66,15 @@ probe:                       # how to test it; may be a list
   contains: something        # must be in the answer
 ```
 
-Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". `pnpm check` fails when a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, or a failed test has no written reason.
+Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". `pnpm check` fails when a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, the plugins marked `optional: true` are not those the server leaves out by default, or a failed test has no written reason.
 
-**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The run in the draft (2026-12-22, amd64, seven distributions) recorded 151 passed checks, 3 failed and 14 skipped. The skipped ones are systemd and the journal, which a container does not run. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
+**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The run in the draft (2026-12-22, amd64, seven distributions) recorded 153 passed checks, 7 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The failed ones are the packages of openSUSE and Alpine, and the firewall on hosts that have iptables as well. openSUSE and the firewall are fixed in the source of the plugins; the tests pass only once the new versions are signed and staged. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
 
 ## The plugin directory
+
+One entry is one function, such as "See disk usage", with its packages for each system: plugins with the same `feature` are one entry. Its page shows each package with its own permissions.
+
+The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilities.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries.
 
 The index keeps the server's format (`internal/core/plugin/catalog.go`) with two more fields, `manifest_sha256_hex` and `os_targets`, which today's servers ignore. Built-in plugins are shown on the site but are **not in the index**: a server would offer to install what it already has. Permissions come from each manifest, in the words of the web UI, whose `capabilities.ts` is imported.
 

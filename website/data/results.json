@@ -20,7 +20,7 @@
         },
         "com.platypus.sys-autostart-linux": {
           "result": "pass",
-          "detail": "68 items",
+          "detail": "73 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-command-history-linux": {
@@ -32,6 +32,11 @@
           "result": "pass",
           "detail": "1 leaks",
           "version": "3.1.1"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "5 items",
+          "version": "1.0.0"
         },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
@@ -54,8 +59,8 @@
           "version": "1.0.1"
         },
         "com.platypus.sys-firewall-linux": {
-          "result": "pass",
-          "detail": "1 rules",
+          "result": "fail",
+          "detail": "\"rules\" is empty",
           "version": "1.0.1"
         },
         "com.platypus.sys-home-proof": {
@@ -88,7 +93,7 @@
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
-          "detail": "144 packages",
+          "detail": "153 packages",
           "version": "1.1.0"
         },
         "com.platypus.sys-procs-linux": {
@@ -103,7 +108,7 @@
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
-          "detail": "24 items",
+          "detail": "22 items",
           "version": "1.0.1"
         },
         "com.platypus.sys-systemd-linux": {
@@ -113,14 +118,14 @@
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
-          "detail": "22 users",
+          "detail": "20 users",
           "version": "1.0.4"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "90c7382e6dbc",
+      "commit": "777e60a9d4c9",
       "by": "website/scripts/test-platforms.mjs"
     },
     "alpine": {
@@ -155,6 +160,11 @@
           "result": "pass",
           "detail": "1 leaks",
           "version": "3.1.1"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "5 items",
+          "version": "1.0.0"
         },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
@@ -243,7 +253,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "90c7382e6dbc",
+      "commit": "777e60a9d4c9",
       "by": "website/scripts/test-platforms.mjs"
     },
     "rhel": {
@@ -279,6 +289,11 @@
           "detail": "1 leaks",
           "version": "3.1.1"
         },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "5 items",
+          "version": "1.0.0"
+        },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
           "detail": "2 jobs",
@@ -300,8 +315,8 @@
           "version": "1.0.1"
         },
         "com.platypus.sys-firewall-linux": {
-          "result": "pass",
-          "detail": "1 rules",
+          "result": "fail",
+          "detail": "\"rules\" is empty",
           "version": "1.0.1"
         },
         "com.platypus.sys-home-proof": {
@@ -334,7 +349,7 @@
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
-          "detail": "164 packages",
+          "detail": "180 packages",
           "version": "1.1.0"
         },
         "com.platypus.sys-procs-linux": {
@@ -366,7 +381,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "90c7382e6dbc",
+      "commit": "777e60a9d4c9",
       "by": "website/scripts/test-platforms.mjs"
     },
     "fedora": {
@@ -389,7 +404,7 @@
         },
         "com.platypus.sys-autostart-linux": {
           "result": "pass",
-          "detail": "130 items",
+          "detail": "93 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-command-history-linux": {
@@ -401,6 +416,11 @@
           "result": "pass",
           "detail": "1 leaks",
           "version": "3.1.1"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "5 items",
+          "version": "1.0.0"
         },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
@@ -457,7 +477,7 @@
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
-          "detail": "186 packages",
+          "detail": "179 packages",
           "version": "1.1.0"
         },
         "com.platypus.sys-procs-linux": {
@@ -472,7 +492,7 @@
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
-          "detail": "25 items",
+          "detail": "21 items",
           "version": "1.0.1"
         },
         "com.platypus.sys-systemd-linux": {
@@ -482,14 +502,14 @@
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
-          "detail": "21 users",
+          "detail": "17 users",
           "version": "1.0.4"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "90c7382e6dbc",
+      "commit": "777e60a9d4c9",
       "by": "website/scripts/test-platforms.mjs"
     },
     "suse": {
@@ -525,6 +545,11 @@
           "detail": "1 leaks",
           "version": "3.1.1"
         },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "5 items",
+          "version": "1.0.0"
+        },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
           "detail": "2 jobs",
@@ -546,8 +571,8 @@
           "version": "1.0.1"
         },
         "com.platypus.sys-firewall-linux": {
-          "result": "pass",
-          "detail": "1 rules",
+          "result": "fail",
+          "detail": "\"rules\" is empty",
           "version": "1.0.1"
         },
         "com.platypus.sys-home-proof": {
@@ -612,7 +637,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "90c7382e6dbc",
+      "commit": "777e60a9d4c9",
       "by": "website/scripts/test-platforms.mjs"
     },
     "ubuntu": {
@@ -635,7 +660,7 @@
         },
         "com.platypus.sys-autostart-linux": {
           "result": "pass",
-          "detail": "79 items",
+          "detail": "38 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-command-history-linux": {
@@ -647,6 +672,11 @@
           "result": "pass",
           "detail": "1 leaks",
           "version": "3.1.1"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "pass",
+          "detail": "5 items",
+          "version": "1.0.0"
         },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
@@ -669,8 +699,8 @@
           "version": "1.0.1"
         },
         "com.platypus.sys-firewall-linux": {
-          "result": "pass",
-          "detail": "1 rules",
+          "result": "fail",
+          "detail": "\"rules\" is empty",
           "version": "1.0.1"
         },
         "com.platypus.sys-home-proof": {
@@ -703,7 +733,7 @@
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
-          "detail": "195 packages",
+          "detail": "147 packages",
           "version": "1.1.0"
         },
         "com.platypus.sys-procs-linux": {
@@ -718,7 +748,7 @@
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
-          "detail": "26 items",
+          "detail": "22 items",
           "version": "1.0.1"
         },
         "com.platypus.sys-systemd-linux": {
@@ -728,14 +758,14 @@
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
-          "detail": "24 users",
+          "detail": "20 users",
           "version": "1.0.4"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "90c7382e6dbc",
+      "commit": "777e60a9d4c9",
       "by": "website/scripts/test-platforms.mjs"
     },
     "arch": {
@@ -770,6 +800,11 @@
           "result": "pass",
           "detail": "1 leaks",
           "version": "3.1.1"
+        },
+        "com.platypus.sys-containers-linux": {
+          "result": "skip",
+          "detail": "Podman 6 does not start on the test machine, which has cgroups v1",
+          "version": "1.0.0"
         },
         "com.platypus.sys-cron-linux": {
           "result": "pass",
@@ -826,7 +861,7 @@
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
-          "detail": "139 packages",
+          "detail": "164 packages",
           "version": "1.1.0"
         },
         "com.platypus.sys-procs-linux": {
@@ -858,7 +893,7 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-22",
-      "commit": "90c7382e6dbc",
+      "commit": "777e60a9d4c9",
       "by": "website/scripts/test-platforms.mjs"
     }
   }

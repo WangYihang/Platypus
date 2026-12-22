@@ -2,64 +2,79 @@
 import Base from "../../layouts/Base.astro";
 import Command from "../../components/Command.astro";
 import Mark from "../../components/Mark.astro";
+import Risk from "../../components/Risk.astro";
 import { directory, short } from "../../lib/directory.mjs";
 import { STATUS, targets } from "../../lib/matrix.mjs";
 import { RISK_LABELS } from "../../../../desktop/frontend/src/lib/capabilities.ts";
 import { REPOSITORY, SITE } from "../../../site.config.mjs";
 
-export const getStaticPaths = () => directory.map((p) => ({ params: { id: p.id }, props: { p } }));
+export const getStaticPaths = () => directory.map((p) => ({ params: { id: p.slug }, props: { p } }));
 const { p } = Astro.props;
 const everything = (scope) => scope.length === 1 && (scope[0] === "*" || scope[0] === "/");
+// Two packages for the same systems are told apart by their names.
+const bySystem = new Set(p.packages.map((q) => q.systems.join())).size === p.packages.length && p.systems.length > 0;
+const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
 ---
-<Base title={`${p.name} (${short(p.id)}), a plugin for Platypus`} description={p.summary} crumb="Plugins">
+<Base title={`${p.title}, a plugin for Platypus`} description={p.sources[0].text} crumb="Plugins">
   <div class="wrap page">
     <div class="page-head">
       <p class="small"><a href="/plugins/">All plugins</a></p>
-      <h1>{p.name}</h1>
-      <p class="ids"><span class="mono soft">{p.id}</span> <span class={`badge ${p.example ? "info" : ""}`}>{p.builtin ? "Built in" : "Example"}</span></p>
-      <p class="lead">{p.summary}{p.builtin ? "." : ""}{p.reads && <> Source: {p.reads}</>}</p>
+      <h1>{p.title}</h1>
+      <p class="ids"><span class={`badge ${p.builtin ? "" : "info"}`}>{p.builtin ? "Built in" : "Example"}</span> <span class="soft">{p.systems.join(", ")}</span></p>
+      {!p.builtin && <p class="lead">{p.sources[0].text}</p>}
     </div>
     <div class="cols">
       <div class="body">
         <section>
           <h2>{p.builtin ? "Installation" : "Install"}</h2>
           {p.builtin ? (
-            <p class="note"><strong>There is nothing to install.</strong> The server brings this plugin and puts it on every host it is meant for.</p>
+            <p class="note">{some.length < p.systems.length && <><strong>There is nothing to install{some.length > 0 && ` on ${p.systems.filter((s) => !some.includes(s)).join(" and ")}`}.</strong> The server brings the plugin and puts it on every host it is meant for. </>}{some.length > 0 && <>On {some.join(" and ")} the server has it, but does not install it by itself: add it in the host’s Plugins view.</>}</p>
           ) : (
             <>
               <p class="soft">1. Point your server at an index that lists the plugin, and restart it. A server without one shows an empty marketplace.</p>
               <Command text={`platypus-server --plugin-index ${SITE}/plugins/index.json`} />
-              <p class="soft">2. Open a host, go to Plugins and choose Install from Marketplace. Pick {p.name} and grant what it asks for.</p>
+              <p class="soft">2. Open a host, go to Plugins and choose Install from Marketplace. Pick {p.title} and grant what it asks for.</p>
               <p class="note"><strong>This is an example for this draft.</strong> It is signed with a key made for the test, not with a key of the project.</p>
             </>
           )}
         </section>
 
-        <section>
-          <h2>What it may do</h2>
-          {p.permissions.length === 0 ? (
-            <p class="soft">Nothing on the host: no files, no commands, no network. It can only answer calls.</p>
-          ) : (
-            <ul class="perms">
-              {p.permissions.map((c) => (
-                <li>
-                  <h3>{c.label} <span class={`badge ${c.risk}`}>{RISK_LABELS[c.risk]}</span></h3>
-                  <p class="soft">{c.summary}</p>
-                  {c.scope.length > 0 && (everything(c.scope) ? <p>Everything the agent’s user can reach: <code>{c.scope[0]}</code></p> : <ul class="scope">{c.scope.map((s) => <li><code>{s}</code></li>)}</ul>)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p class="small soft">Taken from the manifest in the package. {p.builtin ? "The server grants a built-in plugin all of it." : "The server shows you this list again when you install, and the agent enforces what you grant."} The signature covers the code of a plugin, not yet its manifest.</p>
-        </section>
-
-        <section>
-          <h2>What the author says</h2>
-          <p class="author soft">{p.description}</p>
-        </section>
+        {p.packages.map((q) => (
+          <section id={short(q.id)}>
+            <h2>{bySystem ? q.systems.join(", ") : q.name}</h2>
+            {q.reads && <p>{q.reads}</p>}
+            <h3>What it may do</h3>
+            {q.permissions.length === 0 ? (
+              <p class="soft">Nothing on the host: no files, no commands, no network. It can only answer calls.</p>
+            ) : (
+              <ul class="perms">
+                {q.permissions.map((c) => (
+                  <li>
+                    <h4>{c.label} <span class={`badge ${c.risk}`}>{RISK_LABELS[c.risk]}</span></h4>
+                    <p class="soft">{c.summary}</p>
+                    {c.scope.length > 0 && (everything(c.scope) ? <p>Everything the agent’s user can reach: <code>{c.scope[0]}</code></p> : <ul class="scope">{c.scope.map((s) => <li><code>{s}</code></li>)}</ul>)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <dl>
+              <dt>Package</dt><dd class="mono">{q.id}</dd>
+              <dt>Version</dt><dd>{q.version}{q.versions.length > 1 && `, older: ${q.versions.slice(1).join(", ")}`}</dd>
+              <dt>Publisher</dt><dd>{q.author} <span class="mono">{q.keyID}</span></dd>
+              <dt>License</dt><dd>{q.license}</dd>
+              <dt>Source</dt><dd><a href={`${REPOSITORY}/tree/main/examples/plugins/${q.builtin ? `system/${short(q.id)}` : short(q.id).replace("example-", "")}`}>On GitHub</a></dd>
+            </dl>
+            <details><summary>What the author says</summary><p class="author soft">{q.description}</p></details>
+          </section>
+        ))}
+        <p class="small soft">The permissions are taken from the manifest in the package. {p.builtin ? "The server grants a built-in plugin all of them." : "The server shows you this list again when you install, and the agent enforces what you grant."} A risk says what a hostile plugin could do with a permission (<a href="/plugins/#risk">more</a>). The signature covers the code of a plugin, not yet its manifest.</p>
       </div>
 
       <aside>
+        <section>
+          <h2 class="side">Risk</h2>
+          <Risk risk={p.risk} />
+        </section>
         {p.rows.map((r) => (
           <section>
             <h2 class="side">{r.title}</h2>
@@ -67,17 +82,6 @@ const everything = (scope) => scope.length === 1 && (scope[0] === "*" || scope[0
           </section>
         ))}
         {p.rows.length > 0 && <p class="small"><a href="/platforms/">Limits and test runs</a></p>}
-        <section>
-          <h2 class="side">Package</h2>
-          <dl>
-            <dt>Version</dt><dd>{p.version}</dd>
-            {p.versions.length > 1 && <><dt>Older</dt><dd>{p.versions.slice(1).join(", ")}</dd></>}
-            <dt>Meant for</dt><dd>{p.where}</dd>
-            <dt>Publisher</dt><dd>{p.author}<br /><span class="mono">{p.keyID}</span></dd>
-            <dt>License</dt><dd>{p.license}</dd>
-            <dt>Source</dt><dd><a href={`${REPOSITORY}/tree/main/examples/plugins/${p.builtin ? `system/${short(p.id)}` : short(p.id).replace("example-", "")}`}>On GitHub</a></dd>
-          </dl>
-        </section>
       </aside>
     </div>
   </div>
@@ -92,12 +96,15 @@ const everything = (scope) => scope.length === 1 && (scope[0] === "*" || scope[0
   .where { list-style: none; padding: 0; }
   .where li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--color-border); }
   .where li span { margin-left: auto; }
-  dl { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px 12px; }
+  .body h3 { font-size: 16px; }
+  details summary { cursor: pointer; font-weight: 500; font-size: 15px; }
+  details p { margin-top: 12px; }
+  dl { font-size: 15px; display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 12px; }
   dt { color: var(--color-text-secondary); }
   .perms { list-style: none; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .perms > li { padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .perms > li + li { border-top: 1px solid var(--color-border); }
-  .perms h3 { display: flex; gap: 10px; align-items: center; font-size: 16px; }
+  .perms h4 { display: flex; gap: 10px; align-items: center; font-size: 16px; }
   .scope { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .scope li { min-width: 0; }
   .scope code { background: var(--color-surface); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 13px; overflow-wrap: anywhere; }

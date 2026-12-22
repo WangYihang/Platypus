@@ -54,6 +54,9 @@ function cell(t, { os, needs = [], limits = [], keys }) {
 const embedded = new Set(systemPlugins().map((p) => short(p.id)));
 const unsigned = sourcePlugins().filter((p) => !embedded.has(p.name));
 
+// A server puts every plugin on the hosts it is meant for, but the optional ones.
+const limitsOf = ({ os, platforms }) => [...(platforms.limits ?? []), ...(platforms.optional ? [{ on: os, text: "Not installed by default. Add it in the host's Plugins view." }] : [])];
+
 const RANK = ["tested", "limited", "expected", "none"];
 
 function build() {
@@ -64,7 +67,7 @@ function build() {
         const cells = Object.fromEntries(targets.map((t) => {
             // A core row speaks for itself; another row is as good as its best plugin.
             if (f.os) return [t.id, cell(t, { ...f, keys: f.check ? [f.check] : [] })];
-            const each = mine.map((p) => cell(t, { os: p.os, needs: p.platforms.needs, limits: p.platforms.limits, keys: [p.id] }));
+            const each = mine.map((p) => cell(t, { os: p.os, needs: p.platforms.needs, limits: limitsOf(p), keys: [p.id] }));
             return [t.id, each.sort((a, b) => RANK.indexOf(a.status) - RANK.indexOf(b.status))[0] ?? { status: "none", notes: waiting ? [waiting] : [] }];
         }));
         return {
