@@ -56,6 +56,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a time and the others wait for their turn, so with 1,000 hosts the
   inventory can take some minutes to be complete.
 
+- (server) With SQLite, writes wait in line instead of giving up after 5
+  seconds under load, and the log file beside the database
+  (`platypus.db-wal`) stays small (#561). With 1,000 new hosts it grew to
+  7.7 GB before the server was stopped; now to 25 MB.
+
 - (server) A server opens at most 30 connections to PostgreSQL (#561); set
   `--database-max-connections` to change it. Before, there was no limit, and
   many hosts connecting at once could use up all that the database allows.

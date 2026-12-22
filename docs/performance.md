@@ -122,7 +122,7 @@ costs more, above all when the server collects from it.
 
 ## The largest costs
 
-For the server and the database (#561). The first two are fixed since the
+For the server and the database (#561). The first three are fixed since the
 runs above; the tables still show the numbers from before.
 
 1. **PostgreSQL connections have no limit.** With 1,000 agents returning,
@@ -143,7 +143,9 @@ runs above; the tables still show the numbers from before.
    7.7 GB in 5 minutes, beside a database of 1.9 GB. The file stays that
    large until the server stops. No long read holds it back: each checkpoint
    copies almost everything, but new writes arrive before it ends, so the
-   log never starts from its beginning again.
+   log never starts from its beginning again. *Fixed*: the server's writes
+   wait in line, so a checkpoint can finish between two of them. The same
+   run now needs 25 MB, and no write gives up.
 4. **PostgreSQL runs one write transaction at a time.** Each takes the same
    lock (`internal/storage/pgdriver.go`). While 10 people worked, 3,474
    transactions waited 107 ms for it on average.
