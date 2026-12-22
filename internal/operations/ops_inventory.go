@@ -139,6 +139,7 @@ func (s *Service) registerInventory() {
 	s.registerInventorySearch()
 	s.registerSSHAudit()
 	s.registerAuthEvents()
+	s.registerInventoryCompare()
 }
 
 // canSeeValues reports whether the caller may see inventory values on
@@ -227,6 +228,8 @@ func redactPayload(red *inventory.Redactor, payload []byte) json.RawMessage {
 	return data
 }
 
+var errCollectionDisabled = Errorf(KindConflict, "inventory collection is disabled by policy")
+
 // collectTarget checks that the call's host can be collected from now:
 // agent links wired, an agent registered, collection not disabled.
 func (s *Service) collectTarget(ctx context.Context, c *Call) error {
@@ -240,8 +243,8 @@ func (s *Service) collectTarget(ctx context.Context, c *Call) error {
 	if err != nil {
 		return &Error{Kind: KindInternal, Msg: "load inventory policy", Err: err}
 	}
-	if pol != nil && pol.Mode == storage.InventoryModeDisabled {
-		return Errorf(KindConflict, "inventory collection is disabled by policy")
+	if policyMode(pol) == storage.InventoryModeDisabled {
+		return errCollectionDisabled
 	}
 	return nil
 }

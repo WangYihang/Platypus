@@ -23,6 +23,7 @@ var inventoryOps = []string{
 	"search_command_history", "export_command_history", "get_host_environment_summary", "list_host_env_variables",
 	"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
 	"list_auth_events", "get_auth_events_summary", "search_auth_events", "export_auth_events", "refresh_auth_events",
+	"compare_hosts", "export_host_comparison", "read_host_lists",
 }
 
 func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
@@ -77,6 +78,12 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ExportAuthEvents.Do(ctx, c, &AuthEventSearchRequest{Project: h.ProjectID})
 	case "refresh_auth_events":
 		_, err = f.svc.RefreshAuthEvents.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "compare_hosts":
+		_, err = f.svc.CompareHosts.Do(ctx, c, &CompareHostsRequest{Project: h.ProjectID, Section: "environment", HostIDs: f.hostIDs(h.ProjectID)})
+	case "export_host_comparison":
+		_, err = f.svc.ExportHostComparison.Do(ctx, c, &CompareHostsRequest{Project: h.ProjectID, Section: "facts", HostIDs: f.hostIDs(h.ProjectID)})
+	case "read_host_lists":
+		_, err = f.svc.ReadHostLists.Do(ctx, c, &ReadHostListsRequest{Project: h.ProjectID, Section: "packages", HostIDs: []string{h.ID}})
 	default:
 		panic(name)
 	}
@@ -90,6 +97,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_environment", "get_inventory_policy", "get_inventory_status", "search_environment", "export_environment",
 			"get_host_environment_summary", "list_host_env_variables",
 			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys",
+			"compare_hosts", "export_host_comparison",
 		},
 		"operator": {
 			"get_host_environment", "get_inventory_policy", "get_inventory_status", "list_command_history", "refresh_host_environment",
@@ -97,6 +105,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_environment_summary", "list_host_env_variables",
 			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
 			"list_auth_events", "get_auth_events_summary", "search_auth_events", "export_auth_events", "refresh_auth_events",
+			"compare_hosts", "export_host_comparison", "read_host_lists",
 		},
 		"admin":        inventoryOps,
 		"global-admin": inventoryOps,

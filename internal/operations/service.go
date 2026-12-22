@@ -221,6 +221,10 @@ type Service struct {
 	ExportCommandHistory *Op[HistorySearchRequest, HistorySearchResult]
 	GetInventoryStatus   *Op[InventoryStatusRequest, InventoryStatusResult]
 
+	CompareHosts         *Op[CompareHostsRequest, Comparison]
+	ExportHostComparison *Op[CompareHostsRequest, Comparison]
+	ReadHostLists        *Op[ReadHostListsRequest, HostListsRead]
+
 	GetHostSSHAudit     *Op[HostSSHAuditRequest, HostSSHAudit]
 	ListHostSSHKeys     *Op[HostSSHKeysRequest, HostSSHKeys]
 	SearchSSHKeys       *Op[SSHKeySearchRequest, SSHKeySearchResult]

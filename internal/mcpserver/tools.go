@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -163,6 +164,24 @@ func inventoryTools(ops *operations.Service) []Tool {
 			func(_ *operations.SSHKeySearchRequest, r *operations.SSHKeySearchResult) string {
 				return fmt.Sprintf("%d matches, redaction %s%s", len(r.Keys), r.Redaction, more(r.NextCursor))
 			}),
+		toolFor(ops.CompareHosts,
+			fmt.Sprintf("Compare 2 to 10 hosts of a project side by side, one section at a time: facts, tags, environment, processes, ssh (sshd settings in effect), packages, services or listeners. One row per item, one cell per host in the order of hosts. Data collected at different times, incomplete or not there is said in hosts and never counted as a difference; masked values are not compared (hidden). Packages, services and listeners are there once read_host_lists has read them. Paginated: pass next_cursor back as cursor. Values are cut at %d bytes (value_truncated) and %d a cell (values_omitted).", operations.MaxInventoryValueBytes, operations.MaxMCPCompareValues)+masked+untrusted+untrustedNotes,
+			func(_ *operations.CompareHostsRequest, r *operations.Comparison) string {
+				return fmt.Sprintf("%s: %d different, %d missing, %d hidden, %d unknown, %d same%s", r.Section, r.Counts[inventory.CompareDifferent],
+					r.Counts[inventory.CompareMissing], r.Counts[inventory.CompareHidden], r.Counts[inventory.CompareUnknown], r.Counts[inventory.CompareSame], more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.ReadHostLists,
+			"Read the installed packages, services or listening ports of up to 10 hosts now and store them for compare_hosts. Answers with the outcome of each host. Rate limited and recorded in the activity log. The hosts must be online.",
+			func(q *operations.ReadHostListsRequest, r *operations.HostListsRead) string {
+				failed := 0
+				for _, h := range r.Hosts {
+					if h.Error != "" {
+						failed++
+					}
+				}
+				return fmt.Sprintf("read %s of %d hosts, %d failed", q.Section, len(r.Hosts)-failed, failed)
+			}),
+			actionsGate, actionsEnabled),
 		withGate(toolFor(ops.RefreshHostSSHAudit,
 			"Collect a host's SSH audit now and store it; answers with the number of accounts, keys and findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			func(_ *operations.RefreshRequest, r *operations.SSHAuditRefreshed) string {

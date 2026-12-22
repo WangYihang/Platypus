@@ -296,6 +296,7 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.PUT("/hosts/:hid/inventory/policy", h.PutInventoryPolicy)
 	g.GET("/hosts/:hid/inventory/status", h.GetInventoryStatus)
 	registerInventorySearchRoutes(g, h)
+	registerInventoryCompareRoutes(g, h)
 	registerSSHAuditRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }
