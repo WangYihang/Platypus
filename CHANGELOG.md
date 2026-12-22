@@ -473,6 +473,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (plugins, server) A collection takes successful logins and sudo first when
+  sshd's log has more than fits (#562). Failed logins that are left out are
+  read later, as before. Needs `sys-logins-linux` 1.1.0.
 - (ui) After an update of the server, an open page whose code is gone loads
   again and says why (#562).
 - (ui) The link panel of the topology no longer shows rates that were always

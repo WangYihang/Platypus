@@ -26,6 +26,8 @@ type loginAgent struct {
 	calls    int
 	// fail makes the nth call fail.
 	fail map[int]string
+	// old does not know without_failed.
+	old bool
 	// forgets drops every cursor.
 	forgets bool
 }
@@ -45,6 +47,7 @@ func (a *loginAgent) handle(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse
 		Since   map[string]int64
 		Now     int64
 		Cursor  string
+		Without bool `json:"without_failed"`
 	}
 	_ = json.Unmarshal(pc.GetPayload(), &req)
 	var n, at int
@@ -71,7 +74,11 @@ func (a *loginAgent) handle(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse
 	}
 	l := a.listings[n]
 	end := min(at+a.perPage, len(l.events))
-	resp := item{"events": l.events[at:end], "done": end == len(l.events), "errors": []string{}, "sources_status": []item{}}
+	events := slices.Clone(l.events[at:end])
+	if req.Without && !a.old {
+		events = slices.DeleteFunc(events, func(e item) bool { return e["kind"] == "login_failed" })
+	}
+	resp := item{"events": events, "done": end == len(l.events), "errors": []string{}, "sources_status": []item{}}
 	if end < len(l.events) {
 		resp["next_cursor"] = fmt.Sprintf("%d:%d", n, end)
 		return pluginResp(resp)

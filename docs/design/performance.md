@@ -86,3 +86,15 @@ then calculated from the bytes per row, and the report says so.
 **Left out:** the browser and the plugins' own cost (#562), a slow network,
 the first push of plugins to a new host, file transfers, several server
 replicas, Windows and macOS hosts, and mesh links between agents.
+
+## Where the plugins' CPU time goes
+
+About two thirds of it is one check. Every plugin call has a time limit, and
+for that wazero compiles a look at "was this cancelled?" into **every turn of
+every loop**. Without it, the process list took 1.3 s instead of 6.5, and
+shell history was 3.3 times as fast, logins 2.7 times.
+
+It stays: machine code that loops cannot be stopped from outside, so without
+the check a plugin that hangs would keep a core busy until the agent
+restarts. wazero has no setting to check only every so many turns; that needs
+a change there, and a fork is not worth keeping. Measured with wazero 1.12.0.
