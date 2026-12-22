@@ -416,6 +416,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server, agent) **An agent can upgrade itself.** It never could: it asked
+  for its new binary by a path that the server did not have, and the server
+  answered with the web UI, so every upgrade failed (`sha256_mismatch`).
+  The server now also takes the path that agents of v2.0.0-rc.1 ask for, and
+  a new agent asks in a way that older servers know. Unknown paths below
+  `/v1/` are a 404 in JSON, and an agent that gets a web page or a wrong
+  number of bytes says so (`artifact_not_a_binary`, `size_mismatch`). A
+  download that takes more than 10 seconds is no longer cut when the
+  binaries come from S3 or, the first time, from GitHub.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
