@@ -37,6 +37,19 @@ export interface Alert {
     resolved_reason?: string;
 }
 
+export interface AlertRuleParams {
+    failures?: number;
+    window_min?: number;
+    min_severity?: Severity;
+    offline_min?: number;
+}
+
+/** The hosts with tag, without those with not_tag: a key, or key=value. */
+export interface AlertRuleScope {
+    tag?: string;
+    not_tag?: string;
+}
+
 export interface AlertRule {
     id: string;
     kind: AlertKind;
@@ -44,8 +57,8 @@ export interface AlertRule {
     name: string;
     enabled: boolean;
     severity: Severity;
-    params: { failures?: number; window_min?: number; min_severity?: Severity; offline_min?: number };
-    scope: { tag?: string; not_tag?: string };
+    params: AlertRuleParams;
+    scope: AlertRuleScope;
     last_alert_at_ms?: number;
 }
 
@@ -106,10 +119,46 @@ export async function listAlertRules(pid: string): Promise<AlertRules> {
     return { rules, collection_interval_sec: first.collection_interval_sec };
 }
 
-export function setAlertRuleEnabled(pid: string, id: string, enabled: boolean): Promise<AlertRule> {
-    return authJSON(`${base(pid)}/alert_rules/${encodeURIComponent(id)}`, {
+const rulePath = (pid: string, id: string) => `${base(pid)}/alert_rules/${encodeURIComponent(id)}`;
+
+/** Changes what change names; params and scope as a whole. */
+export function updateAlertRule(
+    pid: string,
+    id: string,
+    change: Partial<Pick<AlertRule, "name" | "enabled" | "severity" | "params" | "scope">>,
+): Promise<AlertRule> {
+    return authJSON(rulePath(pid, id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify(change),
     });
+}
+
+export function createAlertRule(
+    pid: string,
+    rule: Pick<AlertRule, "kind" | "name" | "enabled" | "params" | "scope"> & { severity?: Severity },
+): Promise<AlertRule> {
+    return postJSON(`${base(pid)}/alert_rules`, rule);
+}
+
+export function deleteAlertRule(pid: string, id: string): Promise<{ deleted: boolean }> {
+    return authJSON(rulePath(pid, id), { method: "DELETE" });
+}
+
+/** What a rule finds in the data the server has now. */
+export interface AlertRulePreview {
+    /** Alerts since from_ms for the login kinds, hosts offline that long
+     *  now, current findings, or known SSH keys. */
+    found: number;
+    hosts: number;
+    hosts_in_scope: number;
+    examples: { host_id: string; hostname: string; title: string; detail?: string }[];
+    from_ms?: number;
+    /** There was too much to read: only hosts_checked were looked at. */
+    truncated?: boolean;
+    hosts_checked: number;
+}
+
+export function previewAlertRule(pid: string, rule: Pick<AlertRule, "kind" | "params" | "scope">): Promise<AlertRulePreview> {
+    return postJSON(`${base(pid)}/alert_rules/preview`, rule);
 }

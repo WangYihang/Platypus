@@ -2,7 +2,7 @@
 
 **Status: accepted** (2026-12-22), with the
 [decisions](#decisions) recorded below. Built so far: steps 1 (engine), 2
-(UI) and 5 (faster collection).
+(UI), 3 (rule editor) and 5 (faster collection).
 For users: [alerts](../alerts.md).
 
 An alert rule watches data the server already stores and opens an alert
@@ -75,6 +75,9 @@ are.
 - **Built-in rules** are one row per kind and project. They can be edited
   and turned off, not deleted. Admins can add more rules of the same kinds,
   for example `host_offline` after 5 minutes for `env=prod`.
+- **At most 50 rules** in a project, since each is evaluated for every host.
+- **Changing a rule** leaves its active alerts. A finding that is gone ends
+  its alert also when the rule no longer covers its severity.
 - **Scope:** all hosts of the project, or those with a tag, optionally
   without those that have another tag (`TagFilter`). Tagging a host
   `alerts=off` and excluding that tag silences one host.
@@ -342,6 +345,9 @@ examples.
 | `host_offline` | Hosts that are offline that long now |
 | `finding_new` | Findings of that severity now. It says that only later ones would alert |
 | `ssh_key_added` | The number of keys and hosts in scope. Older states are not stored, so the past cannot be replayed, and it says so |
+
+For 5,000 hosts with more login records than it reads, a preview takes
+0.4 s on SQLite and up to 1.5 s on PostgreSQL.
 
 **Overview.** "Needs attention" gets one row, for example "3 open alerts,
 1 critical", linking to the tab. The findings and offline rows stay: they

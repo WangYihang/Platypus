@@ -433,6 +433,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
 
+- (alerts) Alert rules can be changed and added (#467): admins set the
+  name, limits, severity and hosts (by tag) of a rule under *Alerts →
+  Rules*, add rules of the same kinds, up to 50 in a project, and preview
+  a rule on the stored data before saving it. New: `POST` and `DELETE
+  /api/v1/projects/:pid/alert_rules`, `POST .../alert_rules/preview`, and
+  more fields in `PATCH .../alert_rules/:id`.
+
 - (alerts) Alerts in the web UI (#467): a new project tab, *Alerts*, with
   the number of open ones. It lists them with filters by state, severity,
   rule and host, links each to the page of the host it is about, and lets

@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -365,6 +366,9 @@ type Service struct {
 	AcknowledgeAlerts *Op[AcknowledgeAlertsRequest, AcknowledgedAlerts]
 	ListAlertRules    *Op[ListAlertRulesRequest, AlertRulesPage]
 	UpdateAlertRule   *Op[UpdateAlertRuleRequest, AlertRuleView]
+	CreateAlertRule   *Op[CreateAlertRuleRequest, AlertRuleView]
+	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
+	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]

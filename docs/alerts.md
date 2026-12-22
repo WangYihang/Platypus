@@ -20,6 +20,24 @@ Every project has five built-in rules:
 The last two are off because hosts reachable from the internet see failed
 logins all day, and laptops and nightly shutdowns go offline every day.
 
+### Change and add rules
+
+Admins can change the name, the limits, the severity and the hosts of
+every rule, and add rules of the same kinds, up to 50 in a project: host
+offline after 5 minutes for `env=prod`, for example. A built-in rule can
+be turned off but not deleted.
+
+- **Hosts:** all of the project, or those with a tag, and without those
+  with another tag. A tag is a key or `key=value`. To keep a single host
+  quiet, tag it `alerts=off` and exclude that tag in the rules.
+- **A changed rule leaves its open alerts as they are**, also those it
+  would no longer open. They end as they would have.
+- **Preview** runs a rule on the data the server has, without storing
+  anything. The login rules run on the last 7 days, over at most 200,000
+  login records; it says so when there are more. For findings and SSH keys
+  it counts what is there now, which is the baseline and opens no alert.
+- A finding has its own severity, so a rule on findings has none.
+
 ### What does not open an alert
 
 - **The first result of a host is only a baseline.** A new host does not
@@ -62,8 +80,9 @@ minutes for the agents to reconnect.
   the host it is about. Operators acknowledge one alert, or several ticked
   ones.
 - *Alerts → Rules* says what each rule watches, how often the data behind
-  it is collected and when it last opened an alert. Admins turn rules on
-  and off there. Turning one off resolves its alerts, so it asks first.
+  it is collected and when it last opened an alert. Admins
+  [change the rules](#change-and-add-rules) there. Turning one off resolves
+  its alerts, so it asks first.
 - *Overview* has open alerts at the top of *Needs attention*.
 
 ## Alerts
@@ -116,7 +135,10 @@ most 200, and `cursor`).
 | `GET /alerts/summary` | Open alerts by severity |
 | `POST /alerts/acknowledge` | `{"ids": [...]}`, 1 to 200, all or none |
 | `GET /alert_rules` | Also `collection_interval_sec`: how often logins and the SSH audit are collected, 0 for never on a schedule |
-| `PATCH /alert_rules/{id}` | `{"enabled": true}` turns a rule on. Turning it off resolves its alerts |
+| `POST /alert_rules` | `kind`, and optionally `name`, `enabled`, `severity`, `params` (`failures`, `window_min`, `min_severity`, `offline_min`) and `scope` (`tag`, `not_tag`). What is left out is as in the built-in rule of the kind |
+| `PATCH /alert_rules/{id}` | The same fields but `kind`. `params` and `scope` are replaced as a whole. Turning a rule off resolves its alerts |
+| `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
+| `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
 
 The `/notify` WebSocket sends `alerts_changed` with the `project_id` when
 alerts or rules of a project change, at most once per round of

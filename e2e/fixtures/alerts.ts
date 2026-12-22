@@ -33,7 +33,7 @@ function rules() {
         severity,
         enabled: enabled as boolean,
         params,
-        scope: {},
+        scope: {} as object,
         cooldown_sec: 3600,
         last_alert_at_ms: ago && Date.now() - ago,
     }));
@@ -87,6 +87,21 @@ function alerts(): FakeAlert[] {
     ];
 }
 
+const preview = () => ({
+    found: 23,
+    hosts: 21,
+    hosts_in_scope: 184,
+    hosts_checked: 121,
+    truncated: true,
+    from_ms: Date.now() - 7 * DAY,
+    examples: Array.from({ length: 20 }, (_, i) => ({
+        host_id: `h${i}`,
+        hostname: `web-fra-${String(i + 1).padStart(2, "0")}`,
+        title: `deploy logged in from 203.0.113.${i + 10} after ${i + 5} failed logins`,
+        detail: "The login was at 2026-12-21 05:11 UTC by the host's clock.",
+    })),
+});
+
 export interface AlertOptions {
     // The project never had an alert.
     none?: boolean;
@@ -127,10 +142,20 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
             const next = from + 50 < found.length ? String(from + 50) : undefined;
             return route.fulfill({ json: { alerts: found.slice(from, from + 50), next_cursor: next } });
         }
+        if (path === "/alert_rules/preview") return route.fulfill({ json: preview() });
         const rule = allRules.find((r) => path === `/alert_rules/${r.id}`);
+        if (rule && route.request().method() === "DELETE") {
+            allRules.splice(allRules.indexOf(rule), 1);
+            return route.fulfill({ json: { deleted: true } });
+        }
         if (rule) {
-            rule.enabled = (route.request().postDataJSON() as { enabled: boolean }).enabled;
+            Object.assign(rule, route.request().postDataJSON());
             return route.fulfill({ json: rule });
+        }
+        if (route.request().method() === "POST") {
+            const added = { ...allRules[0], ...(route.request().postDataJSON() as object), id: "rule-own", builtin: false, last_alert_at_ms: undefined };
+            allRules.push(added);
+            return route.fulfill({ status: 201, json: added });
         }
         return route.fulfill({ json: { rules: allRules, collection_interval_sec: 3600 } });
     });

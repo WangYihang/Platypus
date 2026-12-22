@@ -85,6 +85,25 @@ func BenchmarkFleet(b *testing.B) {
 	open(storage.AlertHostOffline, benchHosts)
 	per("still offline", func() { must(e.Timer(ctx)) })
 
+	// 5 failed logins an hour on every host for the last week: more than
+	// a preview reads.
+	const week = 7 * 24
+	if storagetest.Engine() == "postgres" {
+		exec(`INSERT INTO host_auth_events (id, event_key, host_id, project_id, source, kind, ts_us, remote_ip, times, collected_at_unix)
+			SELECT h.id || '-' || n, CAST(n AS TEXT), h.id, h.project_id, 'journal', 'login_failed', EXTRACT(EPOCH FROM now())::BIGINT * 1000000 - n * 3600000000::BIGINT, '203.0.113.9', 5, 0
+			  FROM hosts h, generate_series(1, ` + fmt.Sprint(week) + `) n`)
+	} else {
+		exec(`WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < ` + fmt.Sprint(week) + `)
+			INSERT INTO host_auth_events (id, event_key, host_id, project_id, source, kind, ts_us, remote_ip, times, collected_at_unix)
+			SELECT h.id || '-' || n, CAST(n AS TEXT), h.id, h.project_id, 'journal', 'login_failed', unixepoch() * 1000000 - n * 3600000000, '203.0.113.9', 5, 0 FROM hosts h, s`)
+	}
+	for _, k := range Kinds {
+		per("preview "+k.Name, func() {
+			_, err := PreviewRule(ctx, db, NewRule(hosts[0].ProjectID, &k, k.Params, storage.AlertScope{}), e.now())
+			must(err)
+		})
+	}
+
 	on := ""
 	if storagetest.Engine() == "postgres" {
 		on = " ON host_inventory_status"

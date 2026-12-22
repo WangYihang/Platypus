@@ -349,6 +349,14 @@ func (e *Engine) returned(ctx context.Context, r rule) error {
 	return err
 }
 
+// offline is the alert about h.
+func (r rule) offline(h storage.OfflineHost) storage.AlertRaise {
+	return storage.AlertRaise{
+		Rule: r.AlertRule, HostID: h.ID, Hostname: h.Name, Subject: subject(h.ID, ""), Severity: r.Severity,
+		Title: "Host is offline", Detail: "Last seen " + utc(h.LastSeenAt) + ".", Once: true,
+	}
+}
+
 // offline opens an alert for each host that went quiet after r was
 // turned on.
 func (e *Engine) offline(ctx context.Context, r rule) error {
@@ -365,10 +373,7 @@ func (e *Engine) offline(ctx context.Context, r rule) error {
 		}
 		var changes storage.AlertChanges
 		for _, h := range hosts {
-			changes.Raise = append(changes.Raise, storage.AlertRaise{
-				Rule: r.AlertRule, HostID: h.ID, Hostname: h.Name, Subject: subject(h.ID, ""), Severity: r.Severity,
-				Title: "Host is offline", Detail: "Last seen " + utc(h.LastSeenAt) + ".", Once: true,
-			})
+			changes.Raise = append(changes.Raise, r.offline(h))
 		}
 		if err := e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now)); err != nil {
 			return err

@@ -58,7 +58,9 @@ func (in *input) endedFindings(r rule, old severities, now map[string]currentFin
 	var out []storage.AlertResolve
 	for id, was := range old {
 		is := now[id].severity
-		if !r.wants(was) || r.wants(is) {
+		// One that is gone ends its alert also when the rule was changed
+		// and no longer wants it.
+		if r.wants(is) || is != "" && !r.wants(was) {
 			continue
 		}
 		reason := "The finding is gone."

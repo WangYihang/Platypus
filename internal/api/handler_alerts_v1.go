@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -16,10 +17,17 @@ type AlertAcknowledgeRequest struct {
 	IDs []string `json:"ids"`
 }
 
-// AlertRuleUpdateRequest is the body of a change of a rule; absent
-// fields stay as they are.
-type AlertRuleUpdateRequest struct {
-	Enabled *bool `json:"enabled,omitempty"`
+// AlertRuleCreateRequest is the body of POST .../alert_rules.
+type AlertRuleCreateRequest struct {
+	Kind string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	operations.AlertRuleFields
+}
+
+// AlertRulePreviewRequest is the body of POST .../alert_rules/preview.
+type AlertRulePreviewRequest struct {
+	Kind   string              `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	Params *alerts.Params      `json:"params,omitempty"`
+	Scope  *storage.AlertScope `json:"scope,omitempty"`
 }
 
 // AlertsNotifyEvent is the /notify event type pushed when a project's
@@ -45,7 +53,10 @@ func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, chang
 	g.POST("/alerts/acknowledge", acknowledgeAlerts(ops))
 	g.GET("/alerts/:id", getAlert(ops))
 	g.GET("/alert_rules", listAlertRules(ops))
+	g.POST("/alert_rules", createAlertRule(ops))
+	g.POST("/alert_rules/preview", previewAlertRule(ops))
 	g.PATCH("/alert_rules/:id", updateAlertRule(ops))
+	g.DELETE("/alert_rules/:id", deleteAlertRule(ops))
 }
 
 // queryMs reads an optional time in Unix milliseconds.
@@ -199,17 +210,18 @@ func listAlertRules(ops *operations.Service) gin.HandlerFunc {
 	}
 }
 
-// updateAlertRule turns a rule on or off.
+// updateAlertRule changes a rule.
 //
 // @Summary     Change an alert rule
-// @Description Needs alerts:manage. Turning a rule on never reports what happened before;
-// @Description turning it off resolves its active alerts.
+// @Description Needs alerts:manage. Absent fields stay; params and scope are replaced as a
+// @Description whole. Turning a rule on never reports what happened before; turning it off
+// @Description resolves its active alerts. Other changes leave them as they are.
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                 true "Project ID"
 // @Param       id   path string                 true "Alert rule ID"
-// @Param       body body AlertRuleUpdateRequest true "What to change"
+// @Param       body body operations.AlertRuleFields true "What to change"
 // @Success     200 {object} operations.AlertRuleView
 // @Failure     400 {object} map[string]string
 // @Failure     403 {object} map[string]string
@@ -218,13 +230,99 @@ func listAlertRules(ops *operations.Service) gin.HandlerFunc {
 // @Router      /api/v1/projects/{pid}/alert_rules/{id} [patch]
 func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var body AlertRuleUpdateRequest
+		var body operations.AlertRuleFields
 		if err := c.ShouldBindJSON(&body); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
 			return
 		}
 		res, err := ops.UpdateAlertRule.Do(c.Request.Context(), restCaller(c), &operations.UpdateAlertRuleRequest{
-			Project: c.Param("pid"), ID: c.Param("id"), Enabled: body.Enabled,
+			Project: c.Param("pid"), ID: c.Param("id"), AlertRuleFields: body,
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// createAlertRule adds a rule.
+//
+// @Summary     Create an alert rule
+// @Description Needs alerts:manage and the permission to read what the kind watches. What is
+// @Description absent is as in the built-in rule of the kind, so a kind whose built-in rule is
+// @Description off starts off. A project may have 50 rules.
+// @Tags        alerts
+// @Accept      json
+// @Produce     json
+// @Param       pid  path string                 true "Project ID"
+// @Param       body body AlertRuleCreateRequest true "The rule"
+// @Success     201 {object} operations.AlertRuleView
+// @Failure     400 {object} map[string]string
+// @Failure     403 {object} map[string]string
+// @Failure     409 {object} map[string]string "the project has as many rules as it may have"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alert_rules [post]
+func createAlertRule(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body AlertRuleCreateRequest
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			return
+		}
+		res, err := ops.CreateAlertRule.Do(c.Request.Context(), restCaller(c), &operations.CreateAlertRuleRequest{
+			Project: c.Param("pid"), Kind: body.Kind, AlertRuleFields: body.AlertRuleFields,
+		})
+		writeOpResult(c, http.StatusCreated, res, err)
+	}
+}
+
+// previewAlertRule runs a rule on stored data.
+//
+// @Summary     Preview an alert rule
+// @Description Needs alerts:manage and the permission to read what the kind watches. Stores
+// @Description nothing. Login rules are run on the last 7 days, over at most 200,000 login
+// @Description records (truncated says that there were more). For findings and SSH keys it
+// @Description counts what is there now, which is the baseline and opens no alerts.
+// @Tags        alerts
+// @Accept      json
+// @Produce     json
+// @Param       pid  path string                  true "Project ID"
+// @Param       body body AlertRulePreviewRequest true "The rule"
+// @Success     200 {object} alerts.Preview
+// @Failure     400 {object} map[string]string
+// @Failure     403 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alert_rules/preview [post]
+func previewAlertRule(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body AlertRulePreviewRequest
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			return
+		}
+		res, err := ops.PreviewAlertRule.Do(c.Request.Context(), restCaller(c), &operations.PreviewAlertRuleRequest{
+			Project: c.Param("pid"), Kind: body.Kind, Params: body.Params, Scope: body.Scope,
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// deleteAlertRule deletes a rule.
+//
+// @Summary     Delete an alert rule
+// @Description Needs alerts:manage. Its active alerts are resolved; its alerts stay in the
+// @Description list. A built-in rule cannot be deleted, only turned off.
+// @Tags        alerts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id  path string true "Alert rule ID"
+// @Success     200 {object} operations.DeletedAlertRule
+// @Failure     403 {object} map[string]string
+// @Failure     404 {object} map[string]string
+// @Failure     409 {object} map[string]string "a built-in rule"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alert_rules/{id} [delete]
+func deleteAlertRule(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.DeleteAlertRule.Do(c.Request.Context(), restCaller(c), &operations.AlertRuleRequest{
+			Project: c.Param("pid"), ID: c.Param("id"),
 		})
 		writeOpResult(c, http.StatusOK, res, err)
 	}

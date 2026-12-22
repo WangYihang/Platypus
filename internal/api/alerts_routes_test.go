@@ -78,9 +78,17 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "operator", method: "PATCH", path: rule, body: `{"enabled":false}`, status: 403},
 		routeCase{role: "admin", method: "PATCH", path: rule, body: `{}`, status: 400},
 		routeCase{role: "admin", method: "PATCH", path: rule, body: `{"enabled":false}`, status: 200},
+		routeCase{role: "admin", method: "PATCH", path: rule, body: `{"params":{"failures":3}}`, status: 400},
+		routeCase{role: "operator", method: "POST", path: base + "/alert_rules", body: `{"kind":"host_offline"}`, status: 403},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_rules", body: `{"kind":"host_offline","name":"Prod","scope":{"tag":"env=prod"}}`, status: 201},
+		routeCase{role: "operator", method: "POST", path: base + "/alert_rules/preview", body: `{"kind":"host_offline"}`, status: 403},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_rules/preview", body: `{"kind":"host_offline","params":{"offline_min":1}}`, status: 400},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_rules/preview", body: `{"kind":"ssh_key_added"}`, status: 200},
+		routeCase{role: "operator", method: "DELETE", path: rule, status: 403},
+		routeCase{role: "admin", method: "DELETE", path: rule, status: 409},
 		routeCase{role: "admin", method: "PATCH", path: base + "/alert_rules/x", body: `{"enabled":false}`, status: 404},
 	))
-	if changed != 2 {
-		t.Fatalf("%d changes announced, want one for the acknowledgement and one for the rule", changed)
+	if changed != 3 {
+		t.Fatalf("%d changes announced, want one for the acknowledgement, the rule turned off and the new one", changed)
 	}
 }

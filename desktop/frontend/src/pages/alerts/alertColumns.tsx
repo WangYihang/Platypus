@@ -7,7 +7,7 @@ import type { Tone } from "@/layout/theme";
 import type { Alert, AlertState } from "@/lib/api";
 import { severityTone } from "@/lib/severity";
 
-import { ALERT_KINDS, kindOf } from "./kinds";
+import { ALERT_KINDS, SEVERITIES, kindOf } from "./kinds";
 
 export const ALERT_FILTERS = ["state", "severity", "kind", "host_id"] as const;
 
@@ -16,7 +16,6 @@ const STATES: Record<AlertState, { label: string; tone: Tone }> = {
     acknowledged: { label: "Acknowledged", tone: "neutral" },
     resolved: { label: "Resolved", tone: "neutral" },
 };
-const SEVERITIES = ["critical", "high", "medium", "low", "info"];
 
 const secondary = "text-text-secondary";
 const options = (all: Record<string, { label: string }>) =>

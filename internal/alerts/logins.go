@@ -63,7 +63,7 @@ func (e *Engine) logins(ctx context.Context, in *input, base *loginBaseline, out
 	}
 	// What is new can complete a pattern with what was there, before it
 	// or after it: the logs of a host are not read in step.
-	attempts, err := e.db.AuthEvents().LoginAttempts(ctx, in.host.ID, first-window.Microseconds(), last+window.Microseconds())
+	attempts, err := e.db.AuthEvents().LoginAttempts(ctx, in.host.ID, first-window.Microseconds(), last+window.Microseconds(), 0)
 	if err != nil {
 		return err
 	}
