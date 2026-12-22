@@ -295,6 +295,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (terminal) `clear`, `less` and editors work on hosts whose agent has no
+  `TERM`, such as an agent started by systemd or in a container: a new
+  terminal then gets `xterm-256color`. A `TERM` of the agent or of the
+  request is kept. (#493)
+
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
@@ -310,10 +315,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   64 MiB, manifest 1 MiB, signature 8 KiB) is refused with 400 and the
   limit before anything is sent. (#534)
 
+- (plugins) **Packages** shows the packages of an openSUSE or SLES host
+  (`sys-pkg-linux` 1.1.1). The list was empty, or an error without a
+  network. (#493)
+
 - (terminal) A terminal whose agent link is cut while its server drains
   now always closes with code 1012 `connection_moved`. Sometimes the
   connection was dropped without a close frame instead, because the
   server cancelled its own read before it sent the reason (#532).
+
+- (plugins) **Firewall** shows native nftables rules on a host that has
+  iptables too (`sys-firewall-linux` 1.0.2). They were hidden, and a rule
+  for some source addresses could look open to everybody. Rules that begin
+  with a counter are listed, and rules below a set keep their table. Rules
+  of iptables on top of nftables are now shown the way `nft` prints them.
+  (#493)
 
 - (projects) A new project now gets its certificate authority when it
   is created, in the same transaction, so agents can enroll into it
@@ -323,12 +339,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   already exists without a CA gets one, owned by the `system` user,
   with its first enrollment. (#523)
 
+- (ui) The permission `net.listen` has a name and an explanation in the
+  plugin permission dialog, and full access includes it. (#493)
+
 - (auth) A wrong current password on Account > Change password no longer
   signs you out: `PATCH /api/v1/auth/password` answers it with 403
   `current password is incorrect` (was 401 `invalid credentials`, which
   clients read as a lost session) and the form says so under the field.
   A wrong server secret when creating the first admin is reported under
   its field too, instead of "Session expired". (#531)
+
+- (build) `scripts/task build` makes static binaries, like the releases,
+  so an agent built from a checkout starts on Alpine too. (#493)
 
 - (ui) Opening a host's page no longer opens a terminal by itself. A
   terminal is a real shell on the host, recorded and audited, so it now
