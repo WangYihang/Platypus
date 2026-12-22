@@ -425,6 +425,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   number of bytes says so (`artifact_not_a_binary`, `size_mismatch`). A
   download that takes more than 10 seconds is no longer cut when the
   binaries come from S3 or, the first time, from GitHub.
+- (server) **After an upgrade with Docker Compose the server offered the old
+  agent**: no upgrade for the hosts, and the old agent for new ones. The
+  image had its agents in the data directory, which Docker copies into the
+  volume once. They are outside of it now, and agents in the data directory
+  or the bucket are passed over when they are of a release before the
+  server's (`agent_releases_outdated` in the log). See
+  [which agents the server offers](docs/upgrading.md#which-agents-the-server-offers).
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
