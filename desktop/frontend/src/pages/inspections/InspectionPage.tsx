@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { History, Pencil, Play, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -51,7 +50,6 @@ function Runs({ inspection }: { inspection: Inspection }) {
         (cursor) => listInspectionRuns(project.id, inspection.id, cursor),
         { refetchInterval: running ? RUN_POLL_MS : undefined },
     );
-    const columns = useMemo(runColumns, []);
     return (
         <PageShell
             back={{ to: inspectionHref(project.slug), label: "Inspections" }}
@@ -85,7 +83,7 @@ function Runs({ inspection }: { inspection: Inspection }) {
                 id="inspection-runs"
                 noun="run"
                 state={FIXED_TABLE}
-                columns={columns}
+                columns={RUN_COLUMNS}
                 page={page}
                 rowID={(r) => r.id}
                 rowHref={(r) => inspectionRunHref(project.slug, r.id, NOT_PASSED)}
@@ -122,23 +120,21 @@ function About({ inspection: i }: { inspection: Inspection }) {
 
 const secondary = "text-text-secondary";
 
-function runColumns(): ServerColumn<InspectionRun>[] {
-    return [
-        {
-            id: "started",
-            header: "Started",
-            primary: true,
-            cell: (r) => <span className="font-medium tabular-nums">{new Date(r.started_at_ms).toLocaleString()}</span>,
-        },
-        { id: "result", header: "Result", phone: "below", className: "whitespace-normal", cell: (r) => <RunSummary run={r} /> },
-        { id: "hosts", header: "Hosts", className: `${secondary} tabular-nums`, cell: (r) => r.hosts },
-        { id: "by", header: "Started by", phone: "left", className: secondary, cell: startedBy },
-        {
-            id: "took",
-            header: "Took",
-            hidden: true,
-            className: `${secondary} tabular-nums`,
-            cell: (r) => (r.finished_at_ms ? formatSeconds(Math.max(1, (r.finished_at_ms - r.started_at_ms) / 1000)) : "—"),
-        },
-    ];
-}
+const RUN_COLUMNS: ServerColumn<InspectionRun>[] = [
+    {
+        id: "started",
+        header: "Started",
+        primary: true,
+        cell: (r) => <span className="font-medium tabular-nums">{new Date(r.started_at_ms).toLocaleString()}</span>,
+    },
+    { id: "result", header: "Result", phone: "below", className: "whitespace-normal", cell: (r) => <RunSummary run={r} /> },
+    { id: "hosts", header: "Hosts", className: `${secondary} tabular-nums`, cell: (r) => r.hosts },
+    { id: "by", header: "Started by", phone: "left", className: secondary, cell: startedBy },
+    {
+        id: "took",
+        header: "Took",
+        hidden: true,
+        className: `${secondary} tabular-nums`,
+        cell: (r) => (r.finished_at_ms ? formatSeconds(Math.max(1, (r.finished_at_ms - r.started_at_ms) / 1000)) : "—"),
+    },
+];

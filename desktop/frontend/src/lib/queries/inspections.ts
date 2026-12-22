@@ -1,9 +1,21 @@
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getInspectionRun, listInspections } from "@/lib/api";
+import { type Inspection, getInspectionRun, listInspections } from "@/lib/api";
 import { type InspectionsChangedPayload, NotifyEvent, onNotify } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
+
+/** reloadInspections reads what is shown of them again: the list first,
+ *  so that nothing asks for the runs of an inspection that is gone. */
+export async function reloadInspections(client: QueryClient, projectID: string) {
+    const queryKey = qk.inspections(projectID);
+    await client.invalidateQueries({ queryKey, exact: true });
+    const left = client.getQueryData<Inspection[]>(queryKey);
+    await client.invalidateQueries({
+        queryKey,
+        predicate: ({ queryKey: [, , what, id] }) => !!what && (what !== "runs" || !left || left.some((i) => i.id === id)),
+    });
+}
 
 /** useLiveInspections keeps what is shown of a project's inspections
  *  current. */
@@ -13,7 +25,7 @@ export function useLiveInspections(projectID: string) {
         () =>
             onNotify(NotifyEvent.InspectionsChanged, (data) => {
                 const { project_id } = data as InspectionsChangedPayload;
-                if (project_id === projectID) void client.invalidateQueries({ queryKey: qk.inspections(project_id) });
+                if (project_id === projectID) void reloadInspections(client, project_id);
             }),
         [client, projectID],
     );

@@ -7,7 +7,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { inspectionRunHref } from "@/layout/nav";
 import { type Inspection, type Project, deleteInspection, runInspection } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
-import { qk } from "@/lib/queryKeys";
+import { reloadInspections } from "@/lib/queries/inspections";
 import { useAccess } from "@/lib/useAccess";
 
 import InspectionDialog from "./InspectionDialog";
@@ -22,7 +22,7 @@ export function useInspectionActions(project: Pick<Project, "id" | "slug">, onDe
     const access = useAccess(project.id);
     const [open, setOpen] = useState<Open | null>(null);
     const close = () => setOpen(null);
-    const reload = () => client.invalidateQueries({ queryKey: qk.inspections(project.id) });
+    const reload = () => reloadInspections(client, project.id);
     const run = useMutation({
         mutationFn: (id: string) => runInspection(project.id, id),
         onSuccess: (started) => navigate(inspectionRunHref(project.slug, started.id)),

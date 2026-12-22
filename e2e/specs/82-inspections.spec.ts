@@ -90,3 +90,31 @@ test("a viewer reads and changes nothing", async ({ page }) => {
     await expect(page.getByTestId("inspections-table").locator("tbody tr")).toHaveCount(2);
     await expect(page.getByRole("button", { name: /Run|Edit|Delete|Add/ })).toHaveCount(0);
 });
+
+test("the server runs one and keeps its results", async ({ page }) => {
+    const name = `e2e ${Date.now().toString(36)}`;
+    await loginAsAdmin(page);
+    await page.goto(URL);
+    await page.getByRole("button", { name: "Add inspection" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill(name);
+    await dialog.getByRole("combobox", { name: "Run it" }).click();
+    await page.getByRole("option", { name: "Every day" }).click();
+    await dialog.getByRole("button", { name: "Add inspection" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByRole("button", { name: `Run ${name} now` }).click();
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Export CSV" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("There is no earlier run to compare with.")).toBeVisible();
+    await expect(page.getByTestId("inspection-checks-table").locator("tbody tr")).toHaveCount(11);
+    await expect(page.getByTestId("inspection-results-table").locator("tbody tr").first()).toBeVisible();
+
+    await page.getByRole("link", { name: "All runs" }).click();
+    await expect(page.getByText(/^Next: /)).toBeVisible();
+    await expect(page.getByTestId("inspection-runs-table").locator("tbody tr")).toHaveCount(1);
+    await page.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete inspection" }).click();
+    await expect(page).toHaveURL(URL);
+    await expect(page.getByText(name, { exact: true })).toHaveCount(0);
+});
