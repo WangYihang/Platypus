@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -43,6 +44,7 @@ type snapshot struct {
 	findings   map[string]string // rule -> severity
 	incomplete string
 	listeners  []networksecurity.Listener
+	updates    *packageaudit.Updates
 }
 
 func (w *world) collected(h *storage.Host, s snapshot) {
@@ -70,6 +72,9 @@ func (w *world) collected(h *storage.Host, s snapshot) {
 		var items []*storage.AuditItem
 		for i := range s.listeners {
 			items = append(items, &storage.AuditItem{Seq: int64(i), Type: networksecurity.TypeListener, Item: networksecurity.Item{Type: networksecurity.TypeListener, Listener: &s.listeners[i]}})
+		}
+		if s.updates != nil {
+			items = append(items, &storage.AuditItem{Type: packageaudit.TypeUpdates, Item: packageaudit.Item{Type: packageaudit.TypeUpdates, Updates: s.updates}})
 		}
 		err = w.db.HostAudits(s.kind).Save(ctx, snap, items, findings)
 	}
@@ -265,6 +270,34 @@ func TestAllowedPortsAndDisk(t *testing.T) {
 
 // A check that passed has no row, which must not look like a check that the
 // run did not have, now or before.
+// A host passes only when it is known that no security update is pending.
+func TestUpdates(t *testing.T) {
+	w := newWorld(t, 7)
+	refreshed := w.now.Unix()
+	none, two := 0, 2
+	const pending = "package_audit.security_updates_pending"
+	for i, s := range []snapshot{
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.Known, SecurityTotal: &none, RefreshedUnix: refreshed}},
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.Known, SecurityTotal: &two, RefreshedUnix: refreshed}, findings: map[string]string{pending: "medium"}},
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.NotKnown, SecurityReason: "pacman does not say", RefreshedUnix: refreshed}},
+		{updates: &packageaudit.Updates{Total: &two, Security: packageaudit.PartlyKnown, SecurityTotal: &none, NotMarked: 2, RefreshedUnix: refreshed}},
+		{updates: &packageaudit.Updates{Total: &none, Security: packageaudit.Known, SecurityTotal: &none}},
+		{},
+	} {
+		s.kind = storage.InventoryKindPackageAudit
+		w.collected(w.hosts[i], s)
+	}
+	got := w.results(w.run(w.inspection(storage.InspectionCheck{Check: Updates}, storage.InspectionCheck{Check: PackageSources})), storage.InspectionFilter{})
+	w.want(got, map[string]string{
+		" updates": "passed", "1 updates": "failed", "2 updates": "unknown", "3 updates": "unknown", "4 updates": "unknown", "5 updates": "unknown", "6 updates": "unknown",
+		" package_sources": "passed", "1 package_sources": "passed", "2 package_sources": "passed", "3 package_sources": "passed", "4 package_sources": "passed",
+		"5 package_sources": "passed", "6 package_sources": "unknown",
+	})
+	if r := got["2 updates"]; !strings.HasSuffix(r.Reason, "a security flaw: pacman does not say") {
+		t.Errorf("reason: %q", r.Reason)
+	}
+}
+
 func TestComparison(t *testing.T) {
 	w := newWorld(t, 6)
 	kind, bad := storage.InventoryKindAutostart, map[string]string{"autostart.sudo_everyone": "high"}
@@ -304,7 +337,7 @@ func TestComparison(t *testing.T) {
 	if r := all["4 sudo"]; r.Previous != "passed" {
 		t.Errorf("host 4 passed before too, not %q", r.Previous)
 	}
-	if n := second.Counts[Sudo]; n != (storage.InspectionCounts{Failed: 2, Unknown: 1, NewlyFailed: 1, Fixed: 1}) {
+	if n := second.Counts[Sudo]; n != (storage.InspectionCounts{Failed: 2, Unknown: 1, NewlyFailed: 1, StillFailing: 1, Fixed: 1}) {
 		t.Errorf("counts: %+v", n)
 	}
 	// The first run still has what it had, though the inspection changed.
@@ -521,4 +554,88 @@ func benchRun(b *testing.B, n int) {
 	begin := time.Now()
 	w.must(w.db.Inspections().Delete(b.Context(), i.ID))
 	b.ReportMetric(float64(time.Since(begin).Milliseconds())/2, "delete_run_ms")
+}
+
+func (w *world) runs(i *storage.Inspection) []*storage.InspectionRun {
+	w.Helper()
+	runs, _, err := w.db.Inspections().Runs(w.Context(), i.ID, storage.PageOpts{Limit: 50})
+	w.must(err)
+	return runs
+}
+
+func (w *world) again(i *storage.Inspection) *storage.Inspection {
+	w.Helper()
+	i, err := w.db.Inspections().Get(w.Context(), i.ID)
+	w.must(err)
+	return i
+}
+
+func TestSchedule(t *testing.T) {
+	w := newWorld(t, 1)
+	i := w.inspection(storage.InspectionCheck{Check: Sudo})
+	repo, changed := w.db.Inspections(), 0
+	r := w.runner()
+	r.OnChange = func(string) { changed++ }
+	set := func() {
+		t.Helper()
+		next, err := Next(i.Schedule, w.now)
+		w.must(err)
+		i.NextRunAt = next.UnixMilli()
+		w.must(repo.Update(t.Context(), i, "u-scale", w.now))
+	}
+	w.must(r.Sweep(t.Context()))
+	if len(w.runs(i)) != 0 {
+		t.Fatal("ran without a schedule")
+	}
+	i.Schedule = storage.InspectionSchedule{Every: storage.EveryDay, At: w.now.UTC().Add(time.Hour).Format(timeOfDay), TimeZone: "UTC"}
+	set()
+	w.must(r.Sweep(t.Context()))
+	if len(w.runs(i)) != 0 {
+		t.Fatal("ran before its time")
+	}
+
+	// Down for more than three days: one run, and the next one is ahead.
+	w.now = w.now.Add(80 * time.Hour)
+	stale := w.again(i)
+	w.must(r.Sweep(t.Context()))
+	w.must(r.Sweep(t.Context()))
+	runs := w.runs(i)
+	if len(runs) != 1 || runs[0].FinishedAt == 0 || runs[0].StartedBy != "" || changed != 2 {
+		t.Fatalf("after three days: %d runs, %d changes, %+v", len(runs), changed, runs)
+	}
+	moved := w.again(i)
+	if wait := time.UnixMilli(moved.NextRunAt).Sub(w.now); wait <= 0 || wait > 24*time.Hour {
+		t.Errorf("the next one is in %s", wait)
+	}
+
+	// Another server that saw it due as well, and a user who changes the
+	// name of what they read before.
+	if started, err := repo.StartDue(t.Context(), stale, w.now.Add(time.Hour), w.now); err != nil || started {
+		t.Errorf("started twice: %v, %v", started, err)
+	}
+	stale.Name = "renamed"
+	w.must(repo.Update(t.Context(), stale, "u-scale", w.now))
+	if got := w.again(i); got.NextRunAt != moved.NextRunAt || got.Name != "renamed" {
+		t.Errorf("renaming moved the next run: %+v", got)
+	}
+
+	// One that is not finished stands for the one that is due.
+	i = w.again(i)
+	w.now = time.UnixMilli(i.NextRunAt)
+	_, err := repo.StartRun(t.Context(), i, "u-scale", w.now)
+	w.must(err)
+	w.must(r.Sweep(t.Context()))
+	w.must(r.Sweep(t.Context()))
+	if got := w.runs(i); len(got) != 2 || w.again(i).NextRunAt <= w.now.UnixMilli() {
+		t.Errorf("while one ran: %d runs", len(got))
+	}
+
+	i.Schedule = storage.InspectionSchedule{}
+	i.NextRunAt = 0
+	w.must(repo.Update(t.Context(), i, "u-scale", w.now))
+	w.now = w.now.Add(80 * time.Hour)
+	w.must(r.Sweep(t.Context()))
+	if got := w.runs(i); len(got) != 2 {
+		t.Errorf("by hand only: %d runs", len(got))
+	}
 }

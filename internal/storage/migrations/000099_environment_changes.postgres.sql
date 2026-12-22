@@ -1,4 +1,4 @@
--- PostgreSQL body of 000098_environment_changes.sql.
+-- PostgreSQL body of 000099_environment_changes.sql.
 
 ALTER TABLE host_inventory_status ADD COLUMN collector TEXT NOT NULL DEFAULT '';
 

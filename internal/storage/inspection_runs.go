@@ -29,26 +29,71 @@ func scanInspectionRun(s rowScanner) (*InspectionRun, error) {
 // StartRun begins a run of i, for the leader to do. It is
 // ErrInspectionRunning while another one is not finished.
 func (r *InspectionsRepo) StartRun(ctx context.Context, i *Inspection, by string, now time.Time) (*InspectionRun, error) {
-	checks, scope, err := definition(i.Checks, i.Scope)
+	id, err := startRun(ctx, r.db, i, by, now)
 	if err != nil {
 		return nil, err
+	}
+	return r.Run(ctx, id)
+}
+
+func startRun(ctx context.Context, db execer, i *Inspection, by string, now time.Time) (string, error) {
+	checks, scope, err := definition(i.Checks, i.Scope)
+	if err != nil {
+		return "", err
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	res, err := r.db.ExecContext(ctx, `INSERT INTO inspection_runs (id, inspection_id, project_id, name, checks, scope, previous_id, started_by, started_at)
+	res, err := db.ExecContext(ctx, `INSERT INTO inspection_runs (id, inspection_id, project_id, name, checks, scope, previous_id, started_by, started_at)
 		VALUES (?, ?, ?, ?, ?, ?, COALESCE((SELECT id FROM inspection_runs WHERE inspection_id = ? AND finished_at IS NOT NULL AND error = ''
 			ORDER BY started_at DESC, id DESC LIMIT 1), ''), ?, ?)
 		ON CONFLICT DO NOTHING`,
 		id.String(), i.ID, i.ProjectID, i.Name, checks, scope, i.ID, by, now.UnixMilli())
 	if err != nil {
-		return nil, fmt.Errorf("inspection_runs: start: %w", err)
+		return "", fmt.Errorf("inspection_runs: start: %w", err)
 	}
 	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return nil, errors.Join(err, ErrInspectionRunning)
+		return "", errors.Join(err, ErrInspectionRunning)
 	}
-	return r.Run(ctx, id.String())
+	return id.String(), nil
+}
+
+// Due are the inspections of every project whose time has come, the longest
+// waiting first.
+func (r *InspectionsRepo) Due(ctx context.Context, now time.Time) ([]*Inspection, error) {
+	due, _, err := queryPage(ctx, r.db, `SELECT `+inspectionCols+` FROM inspections WHERE next_run_at > 0 AND next_run_at <= ? ORDER BY next_run_at, id`,
+		[]any{now.UnixMilli()}, MaxPageLimit, scanInspection, func(*Inspection) []string { return nil })
+	if err != nil {
+		return nil, fmt.Errorf("inspections: due: %w", err)
+	}
+	return due, nil
+}
+
+// StartDue begins the run that due waits for and sets the time of the next
+// one. It says false when another server did, a user changed the schedule
+// meanwhile, or a run is not finished, which then stands for this one.
+func (r *InspectionsRepo) StartDue(ctx context.Context, due *Inspection, next, now time.Time) (started bool, err error) {
+	err = inTx(ctx, r.db, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE inspections SET next_run_at = ? WHERE id = ? AND next_run_at = ?`, next.UnixMilli(), due.ID, due.NextRunAt)
+		if err != nil {
+			return fmt.Errorf("inspections: next run: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		i, err := scanInspection(tx.QueryRowContext(ctx, `SELECT `+inspectionCols+` FROM inspections WHERE id = ?`, due.ID))
+		if err != nil {
+			return fmt.Errorf("inspections: get: %w", err)
+		}
+		_, err = startRun(ctx, tx, i, "", now)
+		if errors.Is(err, ErrInspectionRunning) {
+			return nil
+		}
+		started = err == nil
+		return err
+	})
+	return started && err == nil, err
 }
 
 // Run returns a run, or ErrNotFound.
@@ -179,8 +224,8 @@ func (r *InspectionsRepo) AddHosts(ctx context.Context, runID string, hosts []In
 }
 
 // FinishRun counts what the run found, compared with the one before, and
-// ends it. problem says why it was given up, "" when it was not. A run that
-// is finished stays as it is.
+// ends it, and tells the channels. problem says why it was given up, "" when
+// it was not. A run that is finished stays as it is.
 func (r *InspectionsRepo) FinishRun(ctx context.Context, run *InspectionRun, problem string, now time.Time) error {
 	q, args, err := r.compare(ctx, run, nil)
 	if err != nil {
@@ -200,13 +245,18 @@ func (r *InspectionsRepo) FinishRun(ctx context.Context, run *InspectionRun, pro
 	if err != nil {
 		return err
 	}
-	_, err = r.db.ExecContext(ctx, `UPDATE inspection_runs SET finished_at = ?, error = ?, counts = ?,
+	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE inspection_runs SET finished_at = ?, error = ?, counts = ?,
 		hosts_failed = (SELECT COUNT(DISTINCT host_id) FROM inspection_results WHERE run_id = inspection_runs.id AND result = '`+InspectionFailed+`')
 		WHERE id = ? AND finished_at IS NULL`, now.UnixMilli(), problem, string(raw), run.ID)
-	if err != nil {
-		return fmt.Errorf("inspection_runs: finish: %w", err)
-	}
-	return nil
+		if err != nil {
+			return fmt.Errorf("inspection_runs: finish: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		return noteInspection(ctx, tx, run.ID, now)
+	})
 }
 
 func scanInspectionCounts(rows *sql.Rows) (map[string]InspectionCounts, error) {
@@ -221,7 +271,7 @@ func scanInspectionCounts(rows *sql.Rows) (map[string]InspectionCounts, error) {
 		c := counts[check]
 		for value, to := range map[string]*int{
 			InspectionFailed: &c.Failed, InspectionWarning: &c.Warning, InspectionUnknown: &c.Unknown, InspectionNotApplicable: &c.NotApplicable,
-			InspectionNewlyFailed: &c.NewlyFailed, InspectionFixed: &c.Fixed,
+			InspectionNewlyFailed: &c.NewlyFailed, InspectionStillFailing: &c.StillFailing, InspectionFixed: &c.Fixed,
 		} {
 			if value == result || value == change {
 				*to += n

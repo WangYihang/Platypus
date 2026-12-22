@@ -20,6 +20,7 @@ var eventWords = map[string][2]string{
 	storage.EventPluginInstalled:        {"plugin installed", "plugins installed"},
 	storage.EventPluginUpgraded:         {"plugin upgraded", "plugins upgraded"},
 	storage.EventEnrollmentTokenCreated: {"enrollment token created", "enrollment tokens created"},
+	storage.EventInspectionEnded:        {"inspection ended", "inspections ended"},
 }
 
 func countedEvents(parts []string, events []storage.ChannelEvent) []string {
@@ -58,6 +59,9 @@ func eventLine(e storage.ChannelEvent) string {
 	if e.Token != nil {
 		about = append(about, strings.ReplaceAll(e.Token.Type, "_", " ")+" "+e.Token.ID)
 	}
+	if i := e.Inspection; i != nil {
+		about = append(about, inspectionWords(i)...)
+	}
 	if e.Host != nil {
 		about = append(about, e.Host.Name)
 	}
@@ -74,6 +78,15 @@ func eventLine(e storage.ChannelEvent) string {
 	return "[" + eventWords[e.Event][0] + "] " + strings.Join(about, ", ")
 }
 
+func inspectionWords(i *storage.EventInspection) []string {
+	words := []string{fmt.Sprintf("%s: %d of %d hosts failed", i.Name, i.HostsFailed, i.Hosts)}
+	if i.Result == "failed" {
+		words = append(words, "given up before the last host")
+	}
+	words = counted(words, i.NewlyFailed, "check newly failed", "checks newly failed")
+	return counted(words, i.Fixed, "fixed", "fixed")
+}
+
 // eventPath is the page of the project that shows more.
 func eventPath(e storage.ChannelEvent) string {
 	switch {
@@ -81,6 +94,8 @@ func eventPath(e storage.ChannelEvent) string {
 		return "/hosts/enrollment/approvals"
 	case e.Task != nil:
 		return "/activity/tasks/" + url.PathEscape(e.Task.ID)
+	case e.Inspection != nil:
+		return "/security/inspections/runs/" + url.PathEscape(e.Inspection.RunID)
 	case e.Token != nil && e.Token.Type == "install_command":
 		return "/hosts/enrollment/install"
 	case e.Token != nil:

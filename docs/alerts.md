@@ -237,6 +237,7 @@ All are off until then, and every kind of channel may have them.
 | `terminal.opened` | Someone opens a terminal on a connected host |
 | `plugin.installed`, `plugin.upgraded` | A host confirms a plugin that someone sent to it |
 | `enrollment_token.created` | Someone creates an enrollment token or an install command |
+| `inspection.ended` | A run of an [inspection](inspections.md) is done or was given up. The inspection can leave out runs without new failures |
 
 - They tell who did it, but never commands, output, tokens, IP addresses of
   people, or the reasons and descriptions people typed. A user name with an
@@ -251,8 +252,9 @@ All are off until then, and every kind of channel may have them.
   message; none is left out.**
 - If the server crashes, events of the last moment can be lost, together
   with their rows in the activity log.
-- To add an event to a channel you also need `activity:read`, and
-  `hosts:enroll` for `enrollment_token.created`.
+- To add an event to a channel you also need `activity:read`; for
+  `enrollment_token.created` it is `hosts:enroll`, and for
+  `inspection.ended` `inventory:read`.
 
 ### Kinds
 
@@ -347,6 +349,7 @@ the lists rather than this field:
 | `task` | `bulk_task.ended`. `result` is `succeeded` (all hosts), `partial`, `failed` (none) or `cancelled`; `hosts` counts them by state |
 | `plugin` (`id`, `version`, `from_version`) | `plugin.*` |
 | `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token` or `install_command` |
+| `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
 
 **Ignore fields and events you do not know: more can be added at any time.**
 `version` is raised only when a field goes away or changes its meaning.

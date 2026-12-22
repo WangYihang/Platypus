@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -30,6 +31,9 @@ const (
 	Certificates    = "certificates"
 	AllowedPorts    = "allowed_ports"
 	Disk            = "disk"
+	Hardware        = "hardware"
+	Updates         = "updates"
+	PackageSources  = "package_sources"
 )
 
 const (
@@ -53,6 +57,8 @@ type Check struct {
 	// a check that judges something else.
 	rules  []string
 	others bool
+	// items is the type of the kind's items that it reads, "" for none.
+	items string
 }
 
 // Checks lists them in the order they are shown.
@@ -73,8 +79,12 @@ var Checks = []Check{
 	{ID: ExposedServices, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.HostsRead, others: true},
 	{ID: Certificates, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.HostsRead, rules: prefixed(networksecurity.Category+".",
 		"certificate_expired", "certificate_expires_soon", "weak_certificate")},
-	{ID: AllowedPorts, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.InventoryRead},
+	{ID: AllowedPorts, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.InventoryRead, items: networksecurity.TypeListener},
 	{ID: Disk, Kind: storage.PolicyKindMetrics, Reads: authz.HostsRead},
+	{ID: Hardware, Kind: storage.InventoryKindHardware, Reads: authz.InventoryRead, others: true},
+	{ID: Updates, Kind: storage.InventoryKindPackageAudit, Reads: authz.InventoryRead, items: packageaudit.TypeUpdates, rules: prefixed(packageaudit.Category+".",
+		"security_updates_pending", "lists_outdated", "restart_needed")},
+	{ID: PackageSources, Kind: storage.InventoryKindPackageAudit, Reads: authz.InventoryRead, others: true},
 }
 
 func prefixed(prefix string, ids ...string) []string {
