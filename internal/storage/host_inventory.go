@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -156,7 +157,9 @@ func historyRowArgs(
 	}
 	id := e.ID
 	if id == "" {
-		id = uuid.NewString()
+		// In the order of time, so new rows go to the end of the index and
+		// not each to a page of its own.
+		id = uuid.Must(uuid.NewV7()).String()
 	}
 	occurred := max(e.OccurredAtUnix, 0)
 	return []any{
@@ -176,6 +179,27 @@ const (
 			occurred_at_unix   = excluded.occurred_at_unix,
 			last_seen_at_unix  = excluded.last_seen_at_unix`
 )
+
+// touchHistory marks those of rows, all of one host, as seen again that
+// are stored as they are, and returns how many. That is most of them, and
+// an upsert would write every index of each: it sets occurred_at_unix.
+func touchHistory(ctx context.Context, tx execer, hostID string, rows [][]any, nowUnix int64) (int64, error) {
+	args := make([]any, 0, 7*len(rows)+2)
+	args = append(args, nowUnix)
+	for _, r := range rows {
+		// source_path, entry_index, command_hash, username, shell, line_no, occurred_at_unix
+		args = append(args, r[5], r[6], r[10], r[3], r[4], r[7], r[8])
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE host_command_history AS h SET last_seen_at_unix = ?
+		FROM (VALUES `+valuesList(len(rows), "(?, CAST(? AS BIGINT), ?, ?, ?, CAST(? AS BIGINT), CAST(? AS BIGINT))")+`) AS v
+		WHERE h.host_id = ? AND h.source_path = v.column1 AND h.entry_index = v.column2 AND h.command_hash = v.column3
+			AND h.username = v.column4 AND h.shell = v.column5 AND h.line_no = v.column6 AND h.occurred_at_unix = v.column7`,
+		append(args, hostID)...)
+	if err != nil {
+		return 0, fmt.Errorf("host_command_history: touch %d rows: %w", len(rows), err)
+	}
+	return res.RowsAffected()
+}
 
 // historyRows returns the rows to write for entries and the number of
 // valid entries. An entry whose key comes twice in the batch is one
@@ -226,8 +250,17 @@ func (r *CommandHistoryRepo) UpsertEntries(
 		return 0, fmt.Errorf("host_command_history: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := insertRows(ctx, tx, "host_command_history", historyCols, historyConflict, rows); err != nil {
-		return 0, err
+	for chunk := range slices.Chunk(rows, historyChunk) {
+		seen, err := touchHistory(ctx, tx, hostID, chunk, nowUnix)
+		if err != nil {
+			return 0, err
+		}
+		if seen == int64(len(chunk)) {
+			continue
+		}
+		if _, err := insertRows(ctx, tx, "host_command_history", historyCols, historyConflict, chunk); err != nil {
+			return 0, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("host_command_history: commit: %w", err)
