@@ -297,7 +297,34 @@ func TestHostTimelineKnowsSinceWhenNothingChanged(t *testing.T) {
 	f := newFixture(t)
 	seedChanges(t, f, f.dbA)
 	res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
-	if err != nil || len(res.Events) != 0 || res.Sources[0].Source != storage.TimelineChanges || res.Sources[0].SinceUs != 100_000_000 {
+	if err != nil || len(res.Events) != 0 || res.Sources[0].Source != storage.TimelineChanges || res.Sources[0].SinceUs != 100_000_000 ||
+		!slices.Equal(res.Sources[0].NotCollected, []string{"containers", "ssh_audit"}) {
 		t.Errorf("%+v, %v", res, err)
+	}
+}
+
+func TestHostTimelineChangeFilters(t *testing.T) {
+	f := newFixture(t)
+	seedTimeline(t, f, f.dbA, time.Now().Add(-time.Hour).Unix())
+	for _, tc := range []struct {
+		kinds, changes []string
+		want           string
+	}{
+		{[]string{"autostart"}, nil, "changes:changed"},
+		{[]string{"containers"}, nil, ""},
+		{nil, []string{"changed", "added"}, "changes:changed"},
+		{nil, []string{"added"}, ""},
+	} {
+		req := &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Kinds: tc.kinds, Changes: tc.changes}
+		res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["operator"], req)
+		if err != nil || timelineSummary(res.Events) != tc.want || res.Ahead != 0 {
+			t.Errorf("%v %v: %+v, %v; want %q", tc.kinds, tc.changes, res, err, tc.want)
+		}
+	}
+	for _, req := range []*HostTimelineRequest{{Kinds: []string{"x"}}, {Changes: []string{"x"}}} {
+		req.Host = f.dbA.ID
+		if _, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["operator"], req); KindOf(err) != apierror.CodeInvalidArgument {
+			t.Errorf("%+v: %v", req, err)
+		}
 	}
 }

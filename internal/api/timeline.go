@@ -23,6 +23,8 @@ import (
 // @Param       hid      path  string   true  "Host ID"
 // @Param       source   query []string false "changes | logins | failed_logins | commands | connections | alerts | platypus; may be repeated. Default: all that may be read but failed_logins" collectionFormat(multi)
 // @Param       severity query []string false "critical | high | medium | low | info; may be repeated. Leaves only changes and alerts" collectionFormat(multi)
+// @Param       kind     query []string false "autostart | containers | ssh_audit; may be repeated. Leaves only changes" collectionFormat(multi)
+// @Param       change   query []string false "added | removed | changed | many; may be repeated. Leaves only changes" collectionFormat(multi)
 // @Param       user     query string   false "Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts"
 // @Param       q        query string   false "Substring. Looks at the 30 days before until unless since is given"
 // @Param       since    query int      false "At this time or later, Unix seconds"
@@ -38,6 +40,7 @@ import (
 func (h *HostsHandler) ListHostTimeline(c *gin.Context) {
 	req := &operations.HostTimelineRequest{
 		HostTarget: restHostTarget(c), Sources: c.QueryArray("source"), Severities: c.QueryArray("severity"),
+		Kinds: c.QueryArray("kind"), Changes: c.QueryArray("change"),
 		User: c.Query("user"), Query: c.Query("q"), ListPage: listPage(c),
 	}
 	var err error

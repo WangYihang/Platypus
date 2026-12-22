@@ -61,6 +61,7 @@ permission each needs. Rows are masked as in the source's own list.
 |---|---|
 | `source` | Only these sources, repeated for several. One you may not read is refused |
 | `severity` | `critical`, `high`, `medium`, `low`, `info`. Leaves only changes and alerts |
+| `kind`, `change` | As in the [changes](host-inventory.md#changes). Leaves only changes. In the MCP tool `change_kinds`, `changes` |
 | `user` | Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts |
 | `q` | Part of a title, path, command, name or address, in upper or lower case. Looks at 30 days unless `since` is given: no index serves a search |
 | `since`, `until` | From, and before, a time in Unix seconds |

@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -50,6 +51,8 @@ type HostTimelineRequest struct {
 	HostTarget
 	Sources    []string `json:"sources,omitempty" jsonschema:"Only these: changes, logins, failed_logins, commands, connections, alerts, platypus (what people did through Platypus). Default: all you may read but failed_logins."`
 	Severities []string `json:"severities,omitempty" jsonschema:"critical, high, medium, low or info. Leaves only changes and alerts."`
+	Kinds      []string `json:"change_kinds,omitempty" jsonschema:"Only changes of these inventory kinds: autostart, containers, ssh_audit."`
+	Changes    []string `json:"changes,omitempty" jsonschema:"Only changes of these: added, removed, changed, many (more than are listed)."`
 	User       string   `json:"user,omitempty" jsonschema:"Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts."`
 	Query      string   `json:"query,omitempty" jsonschema:"Case-insensitive substring. Looks at the 30 days before until unless since_unix is given."`
 	SinceUnix  int64    `json:"since_unix,omitempty" jsonschema:"At this time or later, Unix seconds."`
@@ -98,6 +101,9 @@ type TimelineSource struct {
 	AlsoNeeds []string `json:"also_needs,omitempty"`
 	// SinceUs is how far back it goes, absent when it has nothing.
 	SinceUs int64 `json:"since_us,omitempty" jsonschema:"How far back it goes; before that nothing is known. Only on the first page."`
+	// NotCollected are the inventory kinds of changes that nothing was
+	// collected of, so that their changes are not known.
+	NotCollected []string `json:"not_collected,omitempty" jsonschema:"Of changes: the inventory kinds that were not collected yet. Only on the first page."`
 }
 
 // HostTimeline is one page of a host's timeline, newest first.
@@ -136,7 +142,10 @@ func (s *Service) listHostTimeline(ctx context.Context, c *Call, req *HostTimeli
 	if out.Sources, err = s.timelineAccess(ctx, c, req, f); err != nil {
 		return nil, err
 	}
-	setSearchMeta(c, map[string]string{"sources": strings.Join(f.Sources, ","), "severities": strings.Join(req.Severities, ",")})
+	setSearchMeta(c, map[string]string{
+		"sources": strings.Join(f.Sources, ","), "severities": strings.Join(req.Severities, ","),
+		"kinds": strings.Join(req.Kinds, ","), "changes": strings.Join(req.Changes, ","),
+	})
 	if req.User != "" || req.Query != "" {
 		c.setMeta("searched", true) // for what may be a password: see AuthEventFilter.record
 	}
@@ -172,6 +181,12 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	if err := allIn("severity", req.Severities, severityNames); err != nil {
 		return nil, err
 	}
+	if err := allIn("kind", req.Kinds, changes.Kinds()); err != nil {
+		return nil, err
+	}
+	if err := allIn("change", req.Changes, storage.ChangeTypes); err != nil {
+		return nil, err
+	}
 	since, until := req.SinceUnix, req.UntilUnix
 	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
 		return nil, Errorf(apierror.CodeInvalidArgument, "since and until must be Unix times in seconds")
@@ -193,6 +208,7 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	return &storage.TimelineFilter{
 		HostID: c.Host.ID, ProjectID: c.Host.ProjectID, AgentID: c.Host.AgentID,
 		SinceUs: since * 1_000_000, UntilUs: until * 1_000_000, Severities: req.Severities,
+		ChangeKinds: req.Kinds, Changes: req.Changes,
 		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee,
 		NotActions: s.timelineNotActions(), PageOpts: page,
 	}, nil
@@ -268,6 +284,8 @@ func (s *Service) timelineReach(ctx context.Context, req *HostTimelineRequest, f
 		if first := slices.Sorted(maps.Values(since)); len(first) > 0 {
 			oldest[storage.TimelineChanges] = first[0] * 1_000_000
 		}
+		at := slices.IndexFunc(out.Sources, func(src TimelineSource) bool { return src.Source == storage.TimelineChanges })
+		out.Sources[at].NotCollected = slices.DeleteFunc(changes.Kinds(), func(kind string) bool { return since[kind] != 0 })
 	}
 	for i := range out.Sources {
 		out.Sources[i].SinceUs = oldest[out.Sources[i].Source]
@@ -277,7 +295,8 @@ func (s *Service) timelineReach(ctx context.Context, req *HostTimelineRequest, f
 			return err
 		}
 	}
-	if req.UntilUnix != 0 {
+	// Only logins and commands can be ahead.
+	if req.UntilUnix != 0 || len(req.Kinds)+len(req.Changes)+len(req.Severities) > 0 {
 		return nil
 	}
 	if out.Ahead, err = s.db.Timeline().CountAhead(ctx, *f, f.UntilUs); out.Ahead > 0 {
