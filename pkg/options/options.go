@@ -120,7 +120,7 @@ type cli struct {
 	PyroscopePasswordFile string `name:"pyroscope-password-file" env:"PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE" placeholder:"PATH" help:"Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password."`
 	PyroscopeTenant       string `name:"pyroscope-tenant" env:"PLATYPUS_AGENT_PYROSCOPE_TENANT" placeholder:"ID" help:"Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope."`
 
-	MeshListen            string   `name:"mesh-listen" placeholder:"HOST:PORT" help:"Address to accept inbound mesh links from peers (NAT-relay / hub-and-spoke fan-out). Empty = leaf-only (the typical configuration)."`
+	MeshListen            string   `name:"mesh-listen" placeholder:"HOST:PORT" help:"Address to accept mesh links from other agents. Empty = accept none. Without effect for now, like the other mesh options: agents do not join the mesh yet and connect to the server directly."`
 	MeshDiscoveryLAN      bool     `name:"mesh-discovery" default:"true" negatable:"" help:"Enable mDNS LAN discovery."`
 	MeshDiscoveryInterval int      `name:"mesh-discovery-interval" default:"30" placeholder:"SECS" help:"mDNS scan interval (seconds)."`
 	MeshAdvertise         []string `name:"mesh-advertise" placeholder:"HOST:PORT" help:"Override advertised mesh listen address(es). Repeatable."`

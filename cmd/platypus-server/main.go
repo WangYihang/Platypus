@@ -217,11 +217,12 @@ func main() {
 	// without a restart.
 	settingsReg := settings.New(db, cfg)
 
-	// Mesh runs unconditionally on the server: project CA membership
-	// is the admission gate. On any wiring failure mesh is skipped
-	// with an error log; server startup never aborts over mesh.
+	// The mesh runs when an admin turned it on (mesh.enabled, #569):
+	// without a node there is no mesh route and no mDNS. On any wiring
+	// failure it is skipped with an error log; server startup never
+	// aborts over it.
 	var meshNode *mesh.Node
-	if node := tryStartServerMesh(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
+	if node := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
 		core.Ctx.Mesh = node
 		meshNode = node
 	}
@@ -1084,6 +1085,15 @@ func issueServerMeshLeaf(ctx context.Context, pkiSvc *pki.Service, projectID str
 	return pkiSvc.IssueAgentCert(ctx, pki.IssueInput{
 		ProjectID: projectID, AgentID: "server", AgentPubKey: pub, Reason: "admin", TTL: pki.ServerCertTTL,
 	})
+}
+
+// startMeshIfEnabled is tryStartServerMesh when the mesh is turned on.
+func startMeshIfEnabled(ctx context.Context, db *storage.DB, pkiSvc *pki.Service, cfg *config.Options, publicAddr string, settingsReg *settings.Registry) *mesh.Node {
+	if !settingsReg.MeshEnabled() {
+		log.L.Info("mesh_off", "hint", "turn it on in Admin, Settings, Mesh and restart the server")
+		return nil
+	}
+	return tryStartServerMesh(ctx, db, pkiSvc, cfg, publicAddr, settingsReg)
 }
 
 // Project scoping: cfg.MeshProjectID picks which project's CA to

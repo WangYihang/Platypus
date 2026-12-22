@@ -119,6 +119,12 @@ func (r *Registry) DistributorPresignedTTL() time.Duration {
 	})
 }
 
+// MeshEnabled reports whether the server runs its mesh node (#569). It is
+// read once, when the server starts.
+func (r *Registry) MeshEnabled() bool {
+	return r.getBool(KeyMeshEnabled, func() bool { return boolDefaults[KeyMeshEnabled] })
+}
+
 // MeshDiscoveryLAN controls whether the mesh mDNS broadcaster runs.
 // Defaults to on; admin can disable via DB override.
 func (r *Registry) MeshDiscoveryLAN() bool {

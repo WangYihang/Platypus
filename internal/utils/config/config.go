@@ -115,7 +115,7 @@ type Options struct {
 
 	// --- Mesh overlay -------------------------------------------------
 
-	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default."`
+	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"ID of the project whose CA signs the certificates that the server issues to itself: the one of its own TLS listener and the one of its mesh node. The mesh runs only when it is on in Admin, Settings, Mesh. Most deployments leave this at default."`
 
 	// --- AI agents (MCP) ----------------------------------------------
 

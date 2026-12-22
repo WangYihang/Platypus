@@ -92,7 +92,7 @@ need it.
 | `--pyroscope-password` | `PLATYPUS_PYROSCOPE_PASSWORD` |  | **secret** HTTP basic-auth password or API token for --pyroscope-url. Set together with --pyroscope-user. |
 | `--pyroscope-password-file` | `PLATYPUS_PYROSCOPE_PASSWORD_FILE` |  | Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password. |
 | `--pyroscope-tenant` | `PLATYPUS_PYROSCOPE_TENANT` |  | Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope. |
-| `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | Project ID under whose CA the mesh leaf is issued. Most deployments leave this at default. |
+| `--mesh-project` | `PLATYPUS_MESH_PROJECT` | `default` | ID of the project whose CA signs the certificates that the server issues to itself: the one of its own TLS listener and the one of its mesh node. The mesh runs only when it is on in Admin, Settings, Mesh. Most deployments leave this at default. |
 | `--mcp-enabled` | `PLATYPUS_MCP_ENABLED` | `true` | Serve the Model Context Protocol endpoint /api/v1/mcp, through which AI agents (Claude Code, Cursor, any MCP client) list projects and hosts, list processes and read files with a personal access token, under its owner's roles. --mcp-enabled=false (or --no-mcp-enabled) turns it off. See docs/mcp.md. |
 | `--mcp-allow-exec` | `PLATYPUS_MCP_ALLOW_EXEC` |  | Also offer the exec tool on /api/v1/mcp: an AI agent may then run commands on hosts where the token's owner holds hosts:exec. Off by default. See docs/mcp.md. |
 | `--mcp-allow-actions` | `PLATYPUS_MCP_ALLOW_ACTIONS` |  | Also offer the refresh_host_environment, refresh_command_history, refresh_host_ssh_audit, refresh_auth_events, refresh_host_autostart and refresh_host_containers tools on /api/v1/mcp: an AI agent may then collect a host's environment, command history, SSH audit, login events, autostart entries or containers now, where the token's owner holds inventory:refresh. Off by default. See docs/mcp.md. |
@@ -169,7 +169,7 @@ directory, so the install token is needed on first run only.
 | `--pyroscope-password` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD` |  | **secret** HTTP basic-auth password or API token for --pyroscope-url. |
 | `--pyroscope-password-file` | `PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE` |  | Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password. |
 | `--pyroscope-tenant` | `PLATYPUS_AGENT_PYROSCOPE_TENANT` |  | Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope. |
-| `--mesh-listen` |  |  | Address to accept inbound mesh links from peers (NAT-relay / hub-and-spoke fan-out). Empty = leaf-only (the typical configuration). |
+| `--mesh-listen` |  |  | Address to accept mesh links from other agents. Empty = accept none. Without effect for now, like the other mesh options: agents do not join the mesh yet and connect to the server directly. |
 | `--mesh-discovery` |  | `true` | Enable mDNS LAN discovery. |
 | `--mesh-discovery-interval` |  | `30` | mDNS scan interval (seconds). |
 | `--mesh-advertise` |  |  | Override advertised mesh listen address(es). Repeatable. |
