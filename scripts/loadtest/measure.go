@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -139,7 +140,8 @@ func (s *scenario) restart(ctx context.Context) error {
 		if err = s.srv.ready(ctx); err == nil {
 			s.res.add("server answers after its start", "s", time.Since(s.srv.started).Seconds(), 0)
 			defer s.profileCPU("restart", 20*time.Second)()
-			err = s.settled(ctx)
+			waits := s.workDuringRestart(ctx)
+			err = errors.Join(s.settled(ctx), waits())
 		}
 	}
 	if err != nil {
@@ -159,6 +161,47 @@ func (s *scenario) restart(ctx context.Context) error {
 	s.res.add("restart: server CPU time", "s", u.server.Seconds(), 0)
 	s.res.add("restart: traffic of one host", "MB", float64(u.traffic)/mega/float64(s.hosts), 0)
 	return errors.Join(err, logErr, s.stored(ctx), s.srv.profile("heap", filepath.Join(s.out, "restart-heap.pprof")))
+}
+
+// workDuringRestart opens the host list and sets a tag once a second, as
+// someone who looks after the outage does, until the returned function is
+// called.
+func (s *scenario) workDuringRestart(ctx context.Context) func() error {
+	ctx, stop := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	var seen latencies
+	var failed error
+	wg.Go(func() {
+		p, err := signIn(ctx, webClient(), personName(0))
+		if err != nil {
+			failed = err
+			return
+		}
+		hosts := "/api/v1/projects/" + s.st.Project + "/hosts"
+		timed := func(name, method, path string, body any) {
+			start := time.Now()
+			err := p.do(ctx, method, path, body, nil)
+			if ctx.Err() == nil {
+				seen.add(name, groupPage, time.Since(start), err)
+			}
+		}
+		for i := 0; pause(ctx, time.Second); i++ {
+			timed("host list", http.MethodGet, hosts+"?limit=100", nil)
+			timed("tag", http.MethodPost, hosts+"/"+s.st.Hosts[i%len(s.st.Hosts)]+"/tags", map[string]string{"key": "seen", "value": fmt.Sprint(i)})
+		}
+	})
+	return func() error {
+		stop()
+		wg.Wait()
+		s.res.latency("restart: host list", seen.times["host list"], 0, 0)
+		s.res.latency("restart: setting a tag", seen.times["tag"], 0, 0)
+		s.res.add("restart: slowest tag", "ms", ms(quantile(seen.times["tag"], 1)), 0)
+		s.res.add("restart: requests that failed", "", float64(len(seen.failed)), 0)
+		if len(seen.failed) > 0 {
+			s.res.Notes = append(s.res.Notes, "First failed request in the restart: "+seen.failed[0])
+		}
+		return failed
+	}
 }
 
 // settled waits until the server has asked every host for all it collects
