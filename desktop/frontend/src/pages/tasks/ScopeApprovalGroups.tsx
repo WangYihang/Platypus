@@ -6,9 +6,9 @@ import { qk } from "@/lib/queryKeys";
 import { plural } from "@/pages/fleet/agentUpgrades";
 import ApproveScopeChange from "@/pages/host/plugins/ApproveScopeChange";
 
-import { approvalGroups } from "./tasks";
+import { approvalGroups, outcomeStates } from "./tasks";
 
-const WAITING = { codes: ["needs_approval"] };
+const WAITING = outcomeStates(["needs_approval"]);
 
 // ScopeApprovalGroups follows a plugin task with hosts that wait for an
 // approval (#475): one review per distinct change (the hosts that share its
@@ -29,7 +29,7 @@ export default function ScopeApprovalGroups({
     });
     const approve = useMutation({
         mutationFn: (digest: string) =>
-            retryBulkTask(projectID, task.id, { states: ["failed"], confirm_scope_change: true, scope_digest: digest }),
+            retryBulkTask(projectID, task.id, { states: WAITING, confirm_scope_change: true, scope_digest: digest }),
         onSuccess: onRetried,
     });
     const groups = approvalGroups(waiting.data ?? []);

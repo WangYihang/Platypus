@@ -149,21 +149,16 @@ export function getBulkTask(pid: string, id: string): Promise<BulkTask> {
     return authJSON(taskPath(pid, id));
 }
 
-export interface BulkHostQuery {
-    states?: readonly string[];
-    codes?: readonly string[];
-}
-
-/** One page of a task's hosts, in the order they were named. */
+/** One page of a task's hosts, in the order they were named: all, or those
+ *  in one of states, each a state, state:code or state:!code. */
 export async function listBulkTaskHosts(
     pid: string,
     id: string,
-    query: BulkHostQuery = {},
+    states: readonly string[] = [],
     page: { limit?: number; cursor?: string } = {},
 ): Promise<Page<BulkTaskHost>> {
     const p = new URLSearchParams();
-    if (query.states?.length) p.set("state", query.states.join(","));
-    if (query.codes?.length) p.set("code", query.codes.join(","));
+    if (states.length > 0) p.set("state", states.join(","));
     const r = await authJSON<{ hosts: BulkTaskHost[]; next_cursor?: string }>(
         pagePath(`${taskPath(pid, id)}/hosts?${p}`, page),
     );
@@ -171,9 +166,9 @@ export async function listBulkTaskHosts(
 }
 
 /** Every host of a task that matches, at most 500. */
-export async function listAllBulkTaskHosts(pid: string, id: string, query: BulkHostQuery): Promise<BulkTaskHost[]> {
+export async function listAllBulkTaskHosts(pid: string, id: string, states: readonly string[]): Promise<BulkTaskHost[]> {
     const fetchPage = async (cursor?: string) => {
-        const page = await listBulkTaskHosts(pid, id, query, { limit: 200, cursor });
+        const page = await listBulkTaskHosts(pid, id, states, { limit: 200, cursor });
         return { ...page, items: page.items.map((h) => ({ ...h, id: String(h.seq) })) };
     };
     return fetchRest(await fetchPage(), fetchPage);
@@ -189,7 +184,8 @@ export function cancelBulkTask(pid: string, id: string): Promise<BulkTask> {
 }
 
 export interface BulkRetry {
-    states: BulkHostState[];
+    /** As for listBulkTaskHosts. */
+    states: string[];
     /** Plugin tasks: approves the scope change with this digest and
      *  repeats only the hosts that wait for it. */
     confirm_scope_change?: true;

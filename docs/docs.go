@@ -2008,7 +2008,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these states, separated by commas",
+                        "description": "only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other",
                         "name": "state",
                         "in": "query"
                     },
@@ -8770,7 +8770,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "states": {
-                    "description": "States are the host states to repeat: failed, offline, unknown,\ncancelled. Default: failed and offline.",
+                    "description": "States are the host states to repeat: failed, offline, unknown,\ncancelled, each alone or narrowed by a code (failed:!needs_approval\nis failed with any other code). Default: failed and offline.",
                     "type": "array",
                     "items": {
                         "type": "string"

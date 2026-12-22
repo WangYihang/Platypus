@@ -2384,7 +2384,8 @@ definitions:
       states:
         description: |-
           States are the host states to repeat: failed, offline, unknown,
-          cancelled. Default: failed and offline.
+          cancelled, each alone or narrowed by a code (failed:!needs_approval
+          is failed with any other code). Default: failed and offline.
         items:
           type: string
         type: array
@@ -4727,7 +4728,8 @@ paths:
         name: id
         required: true
         type: string
-      - description: only these states, separated by commas
+      - description: only these states, separated by commas; failed:needs_approval
+          is failed with that code, failed:!needs_approval with any other
         in: query
         name: state
         type: string

@@ -152,13 +152,21 @@ test.describe("on many hosts", () => {
         await dialog.getByLabel(/to confirm/).fill("4");
         await go.click();
         await expect(page).toHaveURL(`${TASKS}/task-command-retry`);
-        expect(retries).toEqual([{ states: ["failed", "offline"] }]);
+        expect(retries).toEqual([{ states: ["failed:!needs_approval", "offline"] }]);
     });
 
     test("approves one scope change at a time", async ({ page }) => {
         const { retries } = await fakeTasks(page);
         await loginAsAdmin(page);
         await page.goto(`${TASKS}/task-plugin`);
+        // They did not fail, and can be told from those that did.
+        await expect(counts(page)).toHaveText("1 succeeded3 need approval");
+        await expect(page.getByRole("button", { name: "Copy failed hosts" })).toHaveCount(0);
+        await page.getByRole("button", { name: "Status" }).click();
+        await page.getByRole("menuitemcheckbox", { name: /Needs approval/ }).click();
+        await page.keyboard.press("Escape");
+        await expect(page).toHaveURL(`${TASKS}/task-plugin?state=needs_approval`);
+        await expect(page.getByTestId("host-state")).toHaveText(["Needs approval", "Needs approval", "Needs approval"]);
         const groups = page.getByTestId("scope-approval-groups");
         await expect(groups).toContainText("2 hosts: web-fra-02, web-ams-01");
         await expect(groups).toContainText("1 host: db-fra-01");
@@ -169,7 +177,7 @@ test.describe("on many hosts", () => {
         await first.getByTestId("scope-approval-check").click();
         await go.click();
         await expect(page).toHaveURL(`${TASKS}/task-plugin-retry`);
-        expect(retries).toEqual([{ states: ["failed"], confirm_scope_change: true, scope_digest: "3f2a9c1d5e7b8a6f" }]);
+        expect(retries).toEqual([{ states: ["failed:needs_approval"], confirm_scope_change: true, scope_digest: "3f2a9c1d5e7b8a6f" }]);
     });
 
     test("fits a phone", async ({ page }) => {

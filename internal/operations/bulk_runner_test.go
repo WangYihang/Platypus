@@ -246,7 +246,7 @@ func ended(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTask
 
 func hostRows(t *testing.T, db *storage.DB, id string) map[string]*storage.BulkTaskHost {
 	t.Helper()
-	rows, err := db.BulkTasks().Hosts(context.Background(), id)
+	rows, err := db.BulkTasks().Hosts(context.Background(), id, storage.BulkHostFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}

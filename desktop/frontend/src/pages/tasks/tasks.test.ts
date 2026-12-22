@@ -4,14 +4,16 @@ import type { BulkHostState, BulkTask, BulkTaskHost } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
 
 import {
-    HOST_STATES,
+    HOST_OUTCOMES,
     approvalGroups,
     decodeOutput,
+    hostOutcome,
     hostSentence,
     hostsDone,
     noRetryReason,
+    outcomeCounts,
+    outcomeStates,
     retryChoices,
-    stateCounts,
     taskState,
     taskTitle,
     waitsForApproval,
@@ -38,12 +40,13 @@ const host = (state: BulkHostState, over: Partial<BulkTaskHost> = {}): BulkTaskH
     ...over,
 });
 
-describe("the state of a host", () => {
+describe("the outcome of a host", () => {
     it("is red only when it failed, and unknown is neither red nor green", () => {
-        const tones = Object.fromEntries(Object.entries(HOST_STATES).map(([s, l]) => [s, l.tone]));
+        const tones = Object.fromEntries(Object.entries(HOST_OUTCOMES).map(([s, l]) => [s, l.tone]));
         expect(tones).toEqual({
             succeeded: "success",
             failed: "danger",
+            needs_approval: "warning",
             unknown: "warning",
             offline: "neutral",
             cancelled: "neutral",
@@ -52,9 +55,21 @@ describe("the state of a host", () => {
         });
     });
 
-    it("lists only the states that have hosts", () => {
+    it("is not failed while it waits for an approval, though the server counts it so", () => {
+        expect(hostOutcome(host("failed", { code: "needs_approval" }))).toBe("needs_approval");
+        expect(hostOutcome(host("failed", { code: "incompatible" }))).toBe("failed");
+        const t = task({ succeeded: 1, failed: 3 }, { codes: { needs_approval: 2, incompatible: 1 } });
+        expect(outcomeCounts(t).map((c) => `${c.count} ${c.label}`)).toEqual(["1 Succeeded", "1 Failed", "2 Needs approval"]);
+        expect(outcomeStates(["offline", "failed", "needs_approval"])).toEqual([
+            "offline",
+            "failed:!needs_approval",
+            "failed:needs_approval",
+        ]);
+    });
+
+    it("lists only the outcomes that have hosts", () => {
         const t = task({ queued: 0, succeeded: 2, unknown: 1, running: 3 });
-        expect(stateCounts(t).map((c) => `${c.count} ${c.label}`)).toEqual(["2 Succeeded", "1 Unknown", "3 Running"]);
+        expect(outcomeCounts(t).map((c) => `${c.count} ${c.label}`)).toEqual(["2 Succeeded", "1 Unknown", "3 Running"]);
         expect(hostsDone(t)).toBe(3);
     });
 });
@@ -67,6 +82,8 @@ describe("the state of a task", () => {
         [task({ succeeded: 2, offline: 1 }), "Finished", "neutral"],
         [task({ succeeded: 2, unknown: 1 }), "Finished", "warning"],
         [task({ succeeded: 1, unknown: 1, failed: 1 }), "Finished", "danger"],
+        [task({ succeeded: 1, failed: 2 }, { codes: { needs_approval: 2 } }), "Finished", "warning"],
+        [task({ succeeded: 1, failed: 2 }, { codes: { needs_approval: 1 } }), "Finished", "danger"],
         [task({ succeeded: 1, cancelled: 1 }, { cancelled_at_ms: 2 }), "Cancelled", "neutral"],
     ])("%#", (t, label, tone) => {
         expect(taskState(t)).toEqual({ label, tone });
@@ -122,7 +139,7 @@ describe("what became of a host", () => {
 describe("retrying", () => {
     it("ticks failed and offline hosts, and never the ones that may have run", () => {
         const choices = retryChoices(task({ succeeded: 1, failed: 2, offline: 3, cancelled: 4, unknown: 5 }));
-        expect(choices.map((c) => [c.state, c.count, c.ticked])).toEqual([
+        expect(choices.map((c) => [c.outcome, c.count, c.ticked])).toEqual([
             ["failed", 2, true],
             ["offline", 3, true],
             ["cancelled", 4, false],
@@ -142,7 +159,7 @@ describe("retrying", () => {
         expect(waitsForApproval(waiting)).toBe(true);
         expect(retryChoices(waiting)).toEqual([]);
         const [mixed] = retryChoices(task({ failed: 3 }, { kind, codes: { needs_approval: 2 } }));
-        expect(mixed).toMatchObject({ count: 3, warning: "2 of them will wait for an approval again." });
+        expect(mixed).toEqual({ outcome: "failed", count: 1, label: "that failed", ticked: true });
         expect(waitsForApproval({ ...waiting, state: "running" })).toBe(false);
     });
 

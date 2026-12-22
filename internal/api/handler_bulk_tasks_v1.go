@@ -47,7 +47,8 @@ type BulkTaskHostResponse struct {
 // BulkTaskRetryRequest is the body of a retry; it may be empty.
 type BulkTaskRetryRequest struct {
 	// States are the host states to repeat: failed, offline, unknown,
-	// cancelled. Default: failed and offline.
+	// cancelled, each alone or narrowed by a code (failed:!needs_approval
+	// is failed with any other code). Default: failed and offline.
 	States []string `json:"states,omitempty"`
 	// Codes, when given, are the codes a host must have one of, such as
 	// needs_approval or incompatible.
@@ -151,7 +152,7 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
 // @Param       id     path  string true  "Bulk task ID"
-// @Param       state  query string false "only these states, separated by commas"
+// @Param       state  query string false "only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other"
 // @Param       code   query string false "only these codes, separated by commas"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"

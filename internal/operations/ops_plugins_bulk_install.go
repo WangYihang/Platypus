@@ -238,7 +238,7 @@ func (s *Service) bulkPush(ctx context.Context, c *Call, req *bulkPush) (*BulkIn
 	if err := s.bulk.wait(ctx, t.ID); err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "wait for bulk task", Err: err}
 	}
-	rows, err := s.db.BulkTasks().Hosts(ctx, t.ID)
+	rows, err := s.db.BulkTasks().Hosts(ctx, t.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "read bulk task", Err: err}
 	}

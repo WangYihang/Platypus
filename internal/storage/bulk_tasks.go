@@ -381,22 +381,46 @@ func scanBulkHostResult(s rowScanner) (*BulkTaskHost, error) {
 
 // BulkHostFilter selects hosts of a bulk task; what is empty selects all.
 type BulkHostFilter struct {
+	// States are states, each alone or narrowed by a code: failed:busy
+	// is failed with the code busy, failed:!busy failed with another.
 	States []string
 	Codes  []string
 	PageOpts
 }
 
+// query selects f's hosts of a task with their results.
+func (f BulkHostFilter) query(taskID string) (string, []any) {
+	q, args := `SELECT `+bulkHostCols+`, result FROM bulk_task_hosts WHERE task_id = ?`, []any{taskID}
+	if len(f.States) > 0 {
+		var conds []string
+		for _, term := range f.States {
+			state, code, narrowed := strings.Cut(term, ":")
+			cond := `state = ?`
+			args = append(args, state)
+			if narrowed {
+				op := ` = ?`
+				if other, not := strings.CutPrefix(code, "!"); not {
+					code, op = other, ` <> ?`
+				}
+				cond += ` AND code` + op
+				args = append(args, code)
+			}
+			conds = append(conds, cond)
+		}
+		q += ` AND (` + strings.Join(conds, ` OR `) + `)`
+	}
+	if len(f.Codes) > 0 {
+		in, a := inList(f.Codes)
+		q += ` AND code IN (` + in + `)`
+		args = append(args, a...)
+	}
+	return q, args
+}
+
 // HostsPage returns one page of f's hosts of a task in request order and
 // the next cursor.
 func (r *BulkTasksRepo) HostsPage(ctx context.Context, taskID string, f BulkHostFilter) ([]*BulkTaskHost, string, error) {
-	q, args := `SELECT `+bulkHostCols+`, result FROM bulk_task_hosts WHERE task_id = ?`, []any{taskID}
-	for col, vals := range map[string][]string{"state": f.States, "code": f.Codes} {
-		if len(vals) > 0 {
-			in, a := inList(vals)
-			q += ` AND ` + col + ` IN (` + in + `)`
-			args = append(args, a...)
-		}
-	}
+	q, args := f.query(taskID)
 	if f.Cursor != "" {
 		key, err := decodeCursor(f.Cursor, 1)
 		if err != nil {
@@ -430,10 +454,11 @@ func (r *BulkTasksRepo) Host(ctx context.Context, taskID string, seq int) (*Bulk
 	return h, nil
 }
 
-// Hosts returns every host of a task with its result, in request order.
-func (r *BulkTasksRepo) Hosts(ctx context.Context, taskID string) ([]*BulkTaskHost, error) {
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT `+bulkHostCols+`, result FROM bulk_task_hosts WHERE task_id = ? ORDER BY seq`, taskID)
+// Hosts returns every one of f's hosts of a task with its result, in
+// request order.
+func (r *BulkTasksRepo) Hosts(ctx context.Context, taskID string, f BulkHostFilter) ([]*BulkTaskHost, error) {
+	q, args := f.query(taskID)
+	rows, err := r.db.QueryContext(ctx, q+` ORDER BY seq`, args...)
 	return collectBulkHosts(rows, err, scanBulkHostResult)
 }
 

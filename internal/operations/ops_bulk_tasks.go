@@ -92,7 +92,8 @@ func (r *BulkTaskRequest) scope() Scope { return Scope{Project: r.Project, BulkT
 type ListBulkTaskHostsRequest struct {
 	BulkTaskRequest
 	// State and Code limit the list to these states or codes, separated
-	// by commas.
+	// by commas. A state may be narrowed by a code: failed:busy, or
+	// failed:!busy for every other code.
 	State string
 	Code  string
 	ListPage
@@ -144,8 +145,9 @@ type BulkTaskHostsPage struct {
 }
 
 // RetryBulkTaskRequest repeats a finished task on the hosts whose state
-// is one of States (failed and offline when empty) and, when Codes are
-// given, whose code is one of them.
+// is one of States (failed and offline when empty; each may be narrowed
+// by a code, as in a list) and, when Codes are given, whose code is one
+// of them.
 type RetryBulkTaskRequest struct {
 	BulkTaskRequest
 	States []string
@@ -153,12 +155,6 @@ type RetryBulkTaskRequest struct {
 	// ScopeApproval, for a plugin task, approves the scope change with
 	// Digest, and repeats only the hosts that wait for that approval.
 	ScopeApproval
-}
-
-// wants reports whether a host in one of the states has the code, and
-// waits for the approval, that r asks for.
-func (r *RetryBulkTaskRequest) wants(h *storage.BulkTaskHost) bool {
-	return (len(r.Codes) == 0 || slices.Contains(r.Codes, h.Code)) && (!r.Confirm || waitsForApproval(h, r.Digest))
 }
 
 func (s *Service) registerBulkTasks() {
@@ -308,8 +304,14 @@ func (s *Service) listBulkTaskHosts(ctx context.Context, c *Call, req *ListBulkT
 	return out, nil
 }
 
+// checkBulkStates refuses a state, narrowed by a code or not, that is not
+// one of allowed.
 func checkBulkStates(states, allowed []string) error {
-	for _, st := range states {
+	for _, term := range states {
+		st, code, narrowed := strings.Cut(term, ":")
+		if narrowed && strings.TrimPrefix(code, "!") == "" {
+			return Errorf(KindInvalidArgument, "state %q names no code", term)
+		}
 		if !slices.Contains(allowed, st) {
 			return Errorf(KindInvalidArgument, "state %q is not one of %s", st, strings.Join(allowed, ", "))
 		}
@@ -418,7 +420,7 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	if req.Confirm {
 		c.setMeta("scope_digest", req.Digest)
 	}
-	agents, err := s.bulkAgents(ctx, t, func(h *storage.BulkTaskHost) bool { return slices.Contains(states, h.State) && req.wants(h) })
+	agents, err := s.bulkAgents(ctx, t, storage.BulkHostFilter{States: states, Codes: req.Codes}, req.ScopeApproval)
 	if err != nil {
 		return nil, err
 	}
@@ -439,16 +441,16 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	return next, nil
 }
 
-// bulkAgents lists the agents of t's hosts that want accepts and that are
-// still in its project.
-func (s *Service) bulkAgents(ctx context.Context, t *storage.BulkTask, want func(*storage.BulkTaskHost) bool) ([]string, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID)
+// bulkAgents lists the agents of f's hosts of t that are still in its
+// project; with an approval, only of those that wait for it.
+func (s *Service) bulkAgents(ctx context.Context, t *storage.BulkTask, f storage.BulkHostFilter, a ScopeApproval) ([]string, error) {
+	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID, f)
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "read bulk task", Err: err}
 	}
 	var agents []string
 	for _, h := range hosts {
-		if !want(h) {
+		if a.Confirm && !waitsForApproval(h, a.Digest) {
 			continue
 		}
 		now, err := s.db.Hosts().GetByAgentID(ctx, h.AgentID)

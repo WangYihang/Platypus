@@ -144,11 +144,11 @@ describe("a finished command", () => {
         Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
         show("/projects/shop/activity/tasks/t1?state=offline&state=unknown");
         await waitFor(() =>
-            expect(listBulkTaskHosts).toHaveBeenCalledWith("p1", "t1", { states: ["offline", "unknown"] }, { cursor: undefined }),
+            expect(listBulkTaskHosts).toHaveBeenCalledWith("p1", "t1", ["offline", "unknown"], { cursor: undefined }),
         );
         await user.click(await screen.findByRole("button", { name: "Copy these hosts" }));
         await waitFor(() => expect(writeText).toHaveBeenCalledWith("bravo"));
-        expect(listAllBulkTaskHosts).toHaveBeenCalledWith("p1", "t1", { states: ["offline", "unknown"] });
+        expect(listAllBulkTaskHosts).toHaveBeenCalledWith("p1", "t1", ["offline", "unknown"]);
     });
 
     it("retries failed and offline hosts; unknown ones only when ticked", async () => {
@@ -165,7 +165,7 @@ describe("a finished command", () => {
         await user.type(within(dialog).getByLabelText(/to confirm/), "3");
         await user.click(within(dialog).getByRole("button", { name: "Retry on 3 hosts" }));
         await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/activity/tasks/t2"));
-        expect(retryBulkTask).toHaveBeenCalledWith("p1", "t1", { states: ["failed", "offline", "unknown"] });
+        expect(retryBulkTask).toHaveBeenCalledWith("p1", "t1", { states: ["failed:!needs_approval", "offline", "unknown"] });
     });
 });
 
@@ -213,13 +213,15 @@ it("approves one scope change and retries only the hosts that wait for it", asyn
     vi.mocked(retryBulkTask).mockResolvedValue({ ...exec, id: "t3" });
     const user = userEvent.setup();
     show();
+    expect(await screen.findByTestId("task-counts")).toHaveTextContent("1 succeeded1 needs approval");
+    expect(screen.queryByRole("button", { name: "Copy failed hosts" })).toBeNull();
     const go = await screen.findByRole("button", { name: "Approve and upgrade 1 host" });
     expect(go).toBeDisabled();
     await user.click(screen.getByRole("checkbox", { name: /I reviewed this change/ }));
     await user.click(go);
     await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("/activity/tasks/t3"));
     expect(retryBulkTask).toHaveBeenCalledWith("p1", "t1", {
-        states: ["failed"],
+        states: ["failed:needs_approval"],
         confirm_scope_change: true,
         scope_digest: change.digest,
     });

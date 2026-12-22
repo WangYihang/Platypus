@@ -335,7 +335,7 @@ func (s *Service) upgradeBatchHosts(ctx context.Context, c *Call, req *StartUpgr
 // upgradeBatch is t, an agent upgrade task, as the upgrade routes show
 // it.
 func (s *Service) upgradeBatch(ctx context.Context, t *storage.BulkTask) (*UpgradeBatch, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID)
+	hosts, err := s.db.BulkTasks().Hosts(ctx, t.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "read upgrade batch", Err: err}
 	}
