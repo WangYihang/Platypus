@@ -9162,7 +9162,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "What appeared, went or changed in the host's autostart, containers and SSH audit\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
+                "description": "What appeared, went or changed in the host's autostart, containers, environment and SSH audit\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -22612,6 +22612,13 @@ const docTemplate = `{
                 "host_id": {
                     "type": "string"
                 },
+                "limited": {
+                    "description": "Limited are the kinds of which the host has more than is compared.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "masked_values": {
                     "type": "integer"
                 },
@@ -23780,6 +23787,7 @@ const docTemplate = `{
                     "enum": [
                         "autostart",
                         "containers",
+                        "environment",
                         "ssh_audit"
                     ]
                 },
@@ -26604,6 +26612,10 @@ const docTemplate = `{
                 },
                 "field": {
                     "type": "string"
+                },
+                "omitted": {
+                    "description": "Omitted: the texts differ and are not kept, as those of environment\nvariables.",
+                    "type": "boolean"
                 },
                 "private": {
                     "type": "boolean"

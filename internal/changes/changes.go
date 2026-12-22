@@ -22,6 +22,13 @@ const (
 	maxRows = 200
 	// maxText is how much of a value is kept.
 	maxText = 1024
+	// maxItems is how many items of a host are compared.
+	maxItems = 50_000
+	// An item that Comes is gone after misses collections without it. Until
+	// it was not seen for forget seconds it is not new when it is back, and
+	// until it was back for as long it is not gone again: it comes and goes.
+	misses = 2
+	forget = 30 * 24 * 3600
 	// version is part of the tag of a baseline: change it when an item
 	// gets another key or other fields.
 	version = 1
@@ -32,6 +39,11 @@ type Field struct {
 	Name, Value string
 	// Private: masked for whoever may not see values.
 	Private bool
+	// Secret: only a digest of it is kept, and a row says no more than that
+	// it changed.
+	Secret bool
+	// Info is shown with an item that came or went and not compared.
+	Info bool
 }
 
 // Item is one thing of an inventory.
@@ -41,6 +53,11 @@ type Item struct {
 	// Group is set for a line of a file: one that went and one that came in
 	// the same group are the same line, edited.
 	Group string
+	// Parent is the ref of the item this one is part of, "" for none: when
+	// that comes or goes, this one is not mentioned.
+	Parent string
+	// Comes: it comes and goes by itself, as a program does.
+	Comes bool
 	// Title must hold nothing private.
 	Title, User string
 	// Place is the path or name that the view of the kind finds it by.
@@ -68,18 +85,27 @@ func (u Unread) hides(source, place string) bool {
 	})
 }
 
-// Collection is what a host has now.
+// Collection is what a host has now. When a collection does not know a
+// field, its item has none of that name.
 type Collection struct {
 	Items  []Item
 	Unread Unread
+	// Full: the host has more than maxItems, and Items ends with items that
+	// have a Parent.
+	Full bool
 }
 
+// ref names an item of any type.
+func ref(typ, key string) string { return typ + "|" + key }
+
 // value is a field in a baseline: its text, and the digest of one that is
-// longer than maxText.
+// longer than maxText. A secret has only the digest.
 type value struct {
 	Text    string `json:"t,omitempty"`
 	Digest  string `json:"d,omitempty"`
 	Private bool   `json:"p,omitempty"`
+	Secret  bool   `json:"s,omitempty"`
+	Info    bool   `json:"i,omitempty"`
 }
 
 // known is an item in a baseline.
@@ -89,49 +115,87 @@ type known struct {
 	Place  string           `json:"place,omitempty"`
 	Source string           `json:"source,omitempty"`
 	Group  string           `json:"group,omitempty"`
-	Fields map[string]value `json:"fields"`
+	Parent string           `json:"parent,omitempty"`
+	Fields map[string]value `json:"fields,omitempty"`
+	// Of an item that Comes: how many collections it is missing from, and
+	// when it was last seen before those.
+	Comes  bool  `json:"comes,omitempty"`
+	Missed int   `json:"missed,omitempty"`
+	SeenAt int64 `json:"seen_at,omitempty"`
+	// Back is when it was there again after it was called gone.
+	Back int64 `json:"back,omitempty"`
 }
 
 // baseline is what was known of a host after a collection.
 type baseline struct {
 	Unread Unread `json:"unread"`
+	Full   bool   `json:"full,omitempty"`
 	// Items are by type and key.
 	Items map[string]map[string]known `json:"items"`
 }
 
-// Tag names the content of a baseline: when it is the same there is nothing
-// to compare.
-func (k Key) Tag(contentHash string) string {
-	return fmt.Sprintf("%d:%s:%s", version, k.id(), contentHash)
+// Stamp is what a collection was made of.
+type Stamp struct {
+	// Collector is the version of the plugin that made it: another one may
+	// report more, so its first collection is not compared.
+	Collector string
+	Hash      string
+	At        int64
+}
+
+// comparable is the start of the tags of baselines that can be compared.
+func (s Stamp) comparable(k Key) string {
+	return fmt.Sprintf("%d:%s:%s:", version, k.id(), s.Collector)
+}
+
+// waits marks the tag of a baseline that has to be compared with a
+// collection of the same content too, since it counts what is missing.
+const waits = "+waits"
+
+// Same says that old is the baseline of the collection, so that there is
+// nothing to compare.
+func (s Stamp) Same(k Key, old storage.SourceItems) bool {
+	tag := strings.TrimSuffix(old.Tag, storage.ItemsFull)
+	if s.At == old.At {
+		tag = strings.TrimSuffix(tag, waits)
+	}
+	return tag == s.comparable(k)+s.Hash
 }
 
 // Compare returns the baseline that c makes, and what changed since old.
 // There is no change without an old one that can be compared: one that is
 // damaged is replaced, since failing would hold up the alerts of the source.
-func Compare(key Key, old storage.SourceItems, c *Collection, tag string) (state []byte, rows []storage.InventoryChange, err error) {
+func Compare(key Key, old storage.SourceItems, c *Collection, now Stamp) (*storage.SourceItems, []storage.InventoryChange, error) {
 	next := key.baseline(c)
-	// This version made the old one, with the same key.
+	out := &storage.SourceItems{Tag: now.comparable(key) + now.Hash, At: now.At}
+	var rows []storage.InventoryChange
 	var was baseline
-	if strings.HasPrefix(old.Tag, key.Tag("")) && json.Unmarshal(old.State, &was) == nil {
-		rows = limit(diff(&was, next, c, old.At))
+	if strings.HasPrefix(old.Tag, now.comparable(key)) && json.Unmarshal(old.State, &was) == nil {
+		d := newDiffer(&was, next, old.At, now.At)
+		rows = limit(d.diff(c))
+		if d.waiting {
+			out.Tag += waits
+		}
 	}
-	state, err = json.Marshal(next)
-	return state, rows, err
+	if c.Full {
+		out.Tag += storage.ItemsFull
+	}
+	var err error
+	out.State, err = json.Marshal(next)
+	return out, rows, err
 }
 
 func (k Key) baseline(c *Collection) *baseline {
-	next := &baseline{Unread: c.Unread, Items: map[string]map[string]known{}}
+	next := &baseline{Unread: c.Unread, Full: c.Full, Items: map[string]map[string]known{}}
 	for i := range c.Items {
 		it := &c.Items[i]
-		if next.Items[it.Type] == nil {
-			next.Items[it.Type] = map[string]known{}
-		}
 		if _, twice := next.Items[it.Type][it.Key]; twice {
 			continue
 		}
-		next.Items[it.Type][it.Key] = known{
-			Title: it.Title, User: it.User, Place: it.Place, Source: it.Source, Group: it.Group, Fields: k.values(it.Fields),
-		}
+		next.put(it.Type, it.Key, known{
+			Title: it.Title, User: it.User, Place: it.Place, Source: it.Source, Group: it.Group, Parent: it.Parent, Comes: it.Comes,
+			Fields: k.values(it.Fields),
+		})
 	}
 	return next
 }
@@ -139,8 +203,11 @@ func (k Key) baseline(c *Collection) *baseline {
 func (k Key) values(fields []Field) map[string]value {
 	out := map[string]value{}
 	for _, f := range fields {
-		v := value{Text: strings.ToValidUTF8(f.Value, "\uFFFD"), Private: f.Private}
-		if len(v.Text) > maxText {
+		v := value{Text: strings.ToValidUTF8(f.Value, "\uFFFD"), Private: f.Private, Secret: f.Secret, Info: f.Info}
+		switch {
+		case f.Secret:
+			v.Digest, v.Text = k.Digest(f.Value), ""
+		case len(v.Text) > maxText:
 			v.Digest = k.Digest(v.Text)
 			v.Text, _ = cutText(v.Text, maxText)
 		}
@@ -163,24 +230,38 @@ func cutText(s string, n int) (string, bool) {
 // differ finds what changed from was to next.
 type differ struct {
 	was, next *baseline
-	at        int64 // when was was collected
-	rows      []storage.InventoryChange
+	// at is when was was collected, now when next was.
+	at, now int64
+	rows    []storage.InventoryChange
 	// What is only in one of the two, by group.
 	added map[group][]*Item
 	gone  map[group][]string // keys
+	// here are the refs of what was collected now.
+	here map[string]bool
+	// waiting: something is missing that is not yet called gone.
+	waiting bool
 }
 
 // group is what an item without a key that lasts may be the edited form of
 // another in; of every other item it is the key.
 type group struct{ typ, name string }
 
-// diff compares was with next, to which it adds what may only not have been
-// read. at is when was was collected.
-func diff(was, next *baseline, c *Collection, at int64) []storage.InventoryChange {
-	d := &differ{was: was, next: next, at: at, added: map[group][]*Item{}, gone: map[group][]string{}}
+func newDiffer(was, next *baseline, at, now int64) *differ {
+	return &differ{was: was, next: next, at: at, now: now, added: map[group][]*Item{}, gone: map[group][]string{}, here: map[string]bool{}}
+}
+
+// diff compares was with next, to which it adds what may still exist.
+func (d *differ) diff(c *Collection) []storage.InventoryChange {
 	d.match(c.Items)
-	for typ, items := range was.Items {
-		d.missing(typ, items, c.Unread)
+	// What an item is part of comes first, as that decides about the item.
+	for _, parts := range []bool{false, true} {
+		for typ, items := range d.was.Items {
+			for key, old := range items {
+				if (old.Parent != "") == parts && !d.here[ref(typ, key)] {
+					d.missing(typ, key, old, c.Unread)
+				}
+			}
+		}
 	}
 	for g, items := range d.added {
 		d.add(g, items)
@@ -197,15 +278,13 @@ func diff(was, next *baseline, c *Collection, at int64) []storage.InventoryChang
 
 // match compares the items that were there before and finds the new ones.
 func (d *differ) match(items []Item) {
-	type id struct{ typ, key string }
-	seen := map[id]bool{}
 	for i := range items {
 		it := &items[i]
-		if seen[id{it.Type, it.Key}] {
+		if d.here[ref(it.Type, it.Key)] {
 			continue
 		}
-		seen[id{it.Type, it.Key}] = true
-		if old, ok := d.was.Items[it.Type][it.Key]; ok {
+		d.here[ref(it.Type, it.Key)] = true
+		if old, ok := d.was.Items[it.Type][it.Key]; ok && !d.forgotten(old) {
 			d.compare(it, old)
 			continue
 		}
@@ -214,24 +293,45 @@ func (d *differ) match(items []Item) {
 	}
 }
 
-// missing finds the items that are gone, and keeps those that may only not
-// have been read.
-func (d *differ) missing(typ string, items map[string]known, unread Unread) {
-	for key, old := range items {
-		if _, ok := d.next.Items[typ][key]; ok {
-			continue
+// forgotten: it was not seen for so long that it is new.
+func (d *differ) forgotten(old known) bool { return old.Missed > 0 && d.now-old.SeenAt > forget }
+
+// missing decides about an item that was not collected now: it is gone, or
+// kept because it may still exist.
+func (d *differ) missing(typ, key string, old known, unread Unread) {
+	switch {
+	case d.forgotten(old), d.unknownPart(old):
+		return
+	case unread.hides(old.Source, old.Place), old.Parent != "" && !d.here[old.Parent]:
+	case old.Comes:
+		if old.Missed == 0 {
+			old.SeenAt = d.at
 		}
-		if unread.hides(old.Source, old.Place) {
-			if d.next.Items[typ] == nil {
-				d.next.Items[typ] = map[string]known{}
-			}
-			d.next.Items[typ][key] = old
-			continue
+		if old.Missed++; old.Missed == misses && !d.restless(old) {
+			d.removed(typ, key, old, old.SeenAt)
 		}
+	default:
 		g := group{typ, cmp.Or(old.Group, key)}
 		d.gone[g] = append(d.gone[g], key)
+		return
+	}
+	if d.next.size() < maxItems {
+		d.waiting = d.waiting || old.Missed > 0 && old.Missed < misses
+		d.next.put(typ, key, old)
 	}
 }
+
+// unknownPart: old is a part of what is gone, or may be one that did not
+// fit.
+func (d *differ) unknownPart(old known) bool {
+	return old.Parent != "" && (d.next.Full || d.next.get(old.Parent).away())
+}
+
+// restless: old came back too lately to be called gone again.
+func (d *differ) restless(old known) bool { return old.Back > 0 && old.SeenAt-old.Back < forget }
+
+// away: it is not there, or was called gone.
+func (k *known) away() bool { return k == nil || k.Missed >= misses }
 
 func (d *differ) add(g group, items []*Item) {
 	// One new and one gone in a place is one that was edited.
@@ -241,6 +341,10 @@ func (d *differ) add(g group, items []*Item) {
 		return
 	}
 	for _, it := range items {
+		// One of the parts that did not fit before may be old.
+		if it.Parent != "" && (d.was.Full || d.was.get(it.Parent).away()) {
+			continue
+		}
 		row := rowOf(it, storage.ChangeAdded, d.at)
 		if d.was.Unread.hides(it.Source, it.Place) {
 			row.AfterAt = 0
@@ -252,20 +356,58 @@ func (d *differ) add(g group, items []*Item) {
 
 func (d *differ) remove(typ string, keys []string) {
 	for _, key := range keys {
-		old := d.was.Items[typ][key]
-		d.rows = append(d.rows, storage.InventoryChange{
-			Item: typ, Change: storage.ChangeRemoved, ItemKey: key, Title: old.Title, User: old.User, Place: old.Place,
-			Severity: storage.SeverityInfo, AfterAt: d.at, Details: details(old.Fields, nil),
-		})
+		d.removed(typ, key, d.was.Items[typ][key], d.at)
 	}
 }
 
-// compare adds a row when a field of it differs from old.
+// removed adds the row of an item that was there at.
+func (d *differ) removed(typ, key string, old known, at int64) {
+	d.rows = append(d.rows, storage.InventoryChange{
+		Item: typ, Change: storage.ChangeRemoved, ItemKey: key, Title: old.Title, User: old.User, Place: old.Place,
+		Severity: storage.SeverityInfo, AfterAt: at, Details: details(old.Fields, nil),
+	})
+}
+
+// compare adds a row when a field of it differs from old. A field that is
+// not known now stays as it was known.
 func (d *differ) compare(it *Item, old known) {
-	row := rowOf(it, storage.ChangeChanged, d.at)
-	if row.Details = details(old.Fields, d.next.Items[it.Type][it.Key].Fields); len(row.Details) > 0 {
+	next := d.next.Items[it.Type][it.Key]
+	row, fields := rowOf(it, storage.ChangeChanged, d.at), next.Fields
+	if row.Details = details(old.Fields, fields); len(row.Details) > 0 {
 		d.rows = append(d.rows, row)
 	}
+	for name, v := range old.Fields {
+		if _, ok := fields[name]; !ok {
+			fields[name] = v
+		}
+	}
+	if next.Back = old.Back; old.Missed >= misses {
+		next.Back = d.now
+	}
+	d.next.put(it.Type, it.Key, next)
+}
+
+func (b *baseline) get(ref string) *known {
+	typ, key, _ := strings.Cut(ref, "|")
+	if k, ok := b.Items[typ][key]; ok {
+		return &k
+	}
+	return nil
+}
+
+func (b *baseline) size() int {
+	n := 0
+	for _, items := range b.Items {
+		n += len(items)
+	}
+	return n
+}
+
+func (b *baseline) put(typ, key string, k known) {
+	if b.Items[typ] == nil {
+		b.Items[typ] = map[string]known{}
+	}
+	b.Items[typ][key] = k
 }
 
 func rowOf(it *Item, change string, at int64) storage.InventoryChange {
@@ -277,7 +419,8 @@ func rowOf(it *Item, change string, at int64) storage.InventoryChange {
 
 // details lists the fields that differ. One that only one of two items has
 // was not known for the other, and is left out; without a second item every
-// field that is not empty is listed.
+// field that is not empty is listed. Of a secret there is only to say that
+// it changed.
 func details(before, after map[string]value) []storage.ChangeDetail {
 	var out []storage.ChangeDetail
 	names := slices.Collect(maps.Keys(before))
@@ -287,11 +430,15 @@ func details(before, after map[string]value) []storage.ChangeDetail {
 	slices.Sort(names)
 	for _, name := range names {
 		b, a := before[name], after[name]
-		if _, ok := after[name]; !ok && after != nil || a.Text == b.Text && a.Digest == b.Digest {
+		_, known := after[name]
+		both := before != nil && after != nil
+		secret := a.Secret || b.Secret
+		if both && (!known || a.Info) || !both && secret || a.Text == b.Text && a.Digest == b.Digest {
 			continue
 		}
 		out = append(out, storage.ChangeDetail{
-			Field: name, Before: b.Text, After: a.Text, Private: a.Private || b.Private, Cut: a.Digest != "" || b.Digest != "",
+			Field: name, Before: b.Text, After: a.Text, Private: a.Private || b.Private,
+			Cut: !secret && (a.Digest != "" || b.Digest != ""), Omitted: secret,
 		})
 	}
 	return out

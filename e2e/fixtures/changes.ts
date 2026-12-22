@@ -7,6 +7,7 @@ interface Field {
     before?: string;
     after?: string;
     private?: boolean;
+    omitted?: boolean;
 }
 
 const minutes = (n: number) => Math.floor(Date.now() / 1000) - n * 60;
@@ -48,6 +49,13 @@ const CHANGES = () => [
     row("c5", "ssh_audit", "changed", "sshd setting permitrootlogin", 1500, [{ field: "value", before: "no", after: "yes" }], {
         place: "/etc/ssh/sshd_config", item: "setting",
     }),
+    row("c7", "environment", "added", "Program /usr/bin/python3.12 running /opt/shop/worker.py", 1600, [
+        { field: "command", after: "/usr/bin/python3.12 -u /opt/shop/worker.py --queue mail", private: true },
+        { field: "working_directory", after: "/opt/shop" },
+    ], { user: "deploy", place: "/usr/bin/python3.12", item: "program", after: 1440 }),
+    row("c8", "environment", "changed", "Variable DATABASE_URL of program /usr/bin/node running /opt/shop/server.js", 1600, [{ field: "value", omitted: true }], {
+        user: "deploy", place: "/usr/bin/node", item: "variable", after: 1440,
+    }),
     row("c6", "containers", "removed", "Container old-cache (docker)", 3000, [{ field: "image", before: "redis:6" }], { place: "old-cache", item: "container" }),
 ];
 
@@ -64,7 +72,7 @@ export function hostChanges(params: URLSearchParams, hidden: boolean, nothing: b
     const shown = (f: Field, v?: string) => (v && hidden && f.private ? HIDDEN : v);
     return {
         host_id: "host-web",
-        since_unix: nothing ? {} : { autostart: minutes(60 * 24 * 9), containers: minutes(60 * 24 * 9), ssh_audit: minutes(60 * 24 * 9) },
+        since_unix: nothing ? {} : { autostart: minutes(60 * 24 * 9), containers: minutes(60 * 24 * 9), environment: minutes(60 * 24 * 4), ssh_audit: minutes(60 * 24 * 9) },
         redaction: hidden ? "all" : "none",
         changes: changes.map((c) => ({ ...c, fields: c.fields.map((f) => ({ ...f, before: shown(f, f.before), after: shown(f, f.after) })) })),
     };
