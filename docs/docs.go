@@ -4314,6 +4314,174 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/report": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One document with what the server has stored about the host, downloaded as\nan attachment: an HTML file that needs nothing else, or its data as JSON.\nNothing is read from the agent, so it works for an offline host. Each section\nneeds the permission of its view; one the caller may not see, left out or has\nno data is still named. Long lists are cut, with their total and order.\nCommands are only in it with commands=true, masked as in the caller's views;\nvalues of environment variables never are. Recorded in the activity log. Rate\nlimited.",
+                "produces": [
+                    "application/json",
+                    "text/html"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Make a report on a host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "html (default) | json",
+                        "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Only these sections (repeatable): findings | alerts | config | ssh | logins | autostart | environment | history | processes | listeners | services | packages",
+                        "name": "section",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Include commands",
+                        "name": "commands",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReport"
+                        }
+                    },
+                    "400": {
+                        "description": "unknown format or section",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "busy with other reports for 10 seconds; try again",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/report/contents": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The sections of a report, in its order: whether the caller may have it,\nwhether there is data, when it was collected and what is missing.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "What a report on the host would have",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportContents"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/ssh-audit": {
             "get": {
                 "security": [
@@ -8297,6 +8465,17 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostFact": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostListRead": {
             "type": "object",
             "properties": {
@@ -8331,6 +8510,94 @@ const docTemplate = `{
                 },
                 "updated_by": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostReport": {
+            "type": "object",
+            "properties": {
+                "alerts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView"
+                },
+                "autostart": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry"
+                },
+                "commands": {
+                    "description": "Commands: commands are in it, as far as GeneratedBy may see them.",
+                    "type": "boolean"
+                },
+                "config": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportLeak"
+                },
+                "environment": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEnvName"
+                },
+                "findings": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportFindings"
+                },
+                "generated_at_unix": {
+                    "type": "integer"
+                },
+                "generated_by": {
+                    "type": "string"
+                },
+                "history": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHistory"
+                },
+                "host": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHost"
+                },
+                "listeners": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
+                },
+                "logins": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventsSummary"
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "packages": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
+                },
+                "processes": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportProcess"
+                },
+                "redaction": {
+                    "description": "Redaction of the commands in it, and how many values were masked.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "schema_version": {
+                    "type": "integer"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection"
+                    }
+                },
+                "services": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
+                },
+                "ssh": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSH"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostReportContents": {
+            "type": "object",
+            "properties": {
+                "online": {
+                    "type": "boolean"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection"
+                    }
                 }
             }
         },
@@ -8973,6 +9240,592 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportCommand": {
+            "type": "object",
+            "properties": {
+                "at_unix": {
+                    "type": "integer"
+                },
+                "command": {
+                    "type": "string"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportEntry": {
+            "type": "object",
+            "properties": {
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartCommand"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "schedule": {
+                    "type": "string"
+                },
+                "trigger": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportEnvName": {
+            "type": "object",
+            "properties": {
+                "files": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "processes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportFinding": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "check_id": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "evidence": {
+                    "type": "string"
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportFindings": {
+            "type": "object",
+            "properties": {
+                "counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportFinding"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportHistory": {
+            "type": "object",
+            "properties": {
+                "recent": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand"
+                },
+                "users": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_storage_CommandHistoryUse"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportHost": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "boot_time_unix": {
+                    "type": "integer"
+                },
+                "facts": {
+                    "description": "Facts are its addresses, system, hardware and agent.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFact"
+                    }
+                },
+                "first_seen_at_unix": {
+                    "type": "integer"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_seen_at_unix": {
+                    "type": "integer"
+                },
+                "machine_id": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean"
+                },
+                "project": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportItems": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFact"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source is where it is from, such as the package manager.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportLeak": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "location": {
+                    "type": "string"
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "risk": {
+                    "type": "string",
+                    "enum": [
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertView"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportCommand"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportEntry"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEnvName": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportEnvName"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportLeak": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportLeak"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportProcess": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportProcess"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSHAccount"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHSetting": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSHSetting"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_SSHKeyView": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyView"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_storage_CommandHistoryUse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportProcess": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSSH": {
+            "type": "object",
+            "properties": {
+                "accounts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount"
+                },
+                "derived": {
+                    "description": "Derived: sshd did not print its settings; they are worked out from\nthe configuration files.",
+                    "type": "boolean"
+                },
+                "installed": {
+                    "type": "boolean"
+                },
+                "keys": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_SSHKeyView"
+                },
+                "settings": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHSetting"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSSHAccount": {
+            "type": "object",
+            "properties": {
+                "authorized_keys": {
+                    "type": "integer"
+                },
+                "login_shell": {
+                    "type": "boolean"
+                },
+                "private_keys": {
+                    "type": "integer"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "integer"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSSHSetting": {
+            "type": "object",
+            "properties": {
+                "keyword": {
+                    "type": "string"
+                },
+                "root": {
+                    "description": "Root is the value for root where it differs.",
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSection": {
+            "type": "object",
+            "properties": {
+                "collected_at_unix": {
+                    "description": "CollectedAtUnix is when the data was collected.",
+                    "type": "integer"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection did not cover everything on the host.",
+                    "type": "boolean"
+                },
+                "needs": {
+                    "description": "Needs is the permission the caller lacks, when not_permitted.",
+                    "type": "string"
+                },
+                "notes": {
+                    "description": "Notes say what is missing and why.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "old": {
+                    "description": "Old: that was more than 48 hours ago.",
+                    "type": "boolean"
+                },
+                "section": {
+                    "type": "string",
+                    "enum": [
+                        "findings",
+                        "alerts",
+                        "config",
+                        "ssh",
+                        "logins",
+                        "autostart",
+                        "environment",
+                        "history",
+                        "processes",
+                        "listeners",
+                        "services",
+                        "packages"
+                    ]
+                },
+                "state": {
+                    "enum": [
+                        "included",
+                        "not_collected",
+                        "not_permitted",
+                        "left_out",
+                        "failed"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportState"
+                        }
+                    ]
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportState": {
+            "type": "string",
+            "enum": [
+                "included",
+                "not_collected",
+                "not_permitted",
+                "left_out",
+                "failed"
+            ],
+            "x-enum-varnames": [
+                "ReportIncluded",
+                "ReportNotCollected",
+                "ReportNotPermitted",
+                "ReportLeftOut",
+                "ReportFailed"
+            ]
         },
         "github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed": {
             "type": "object",
@@ -10038,6 +10891,24 @@ const docTemplate = `{
                     }
                 },
                 "severity": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse": {
+            "type": "object",
+            "properties": {
+                "commands": {
+                    "type": "integer"
+                },
+                "last_unix": {
+                    "description": "LastUnix is the time of the newest command that has one, 0 when\nnone does.",
+                    "type": "integer"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }

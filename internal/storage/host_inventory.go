@@ -281,6 +281,36 @@ func (r *CommandHistoryRepo) List(
 	return r.page(ctx, where, args, f.limit(), f.Offset)
 }
 
+// CommandHistoryUse sums up what one user ran in one shell.
+type CommandHistoryUse struct {
+	Username string `json:"username"`
+	Shell    string `json:"shell"`
+	Commands int    `json:"commands"`
+	// LastUnix is the time of the newest command that has one, 0 when
+	// none does.
+	LastUnix int64 `json:"last_unix,omitempty"`
+}
+
+// Use counts a host's history by user and shell, the most commands first.
+func (r *CommandHistoryRepo) Use(ctx context.Context, hostID string) ([]CommandHistoryUse, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT username, shell, COUNT(*), COALESCE(MAX(occurred_at_unix), 0)
+		FROM host_command_history WHERE host_id = ?
+		GROUP BY username, shell ORDER BY COUNT(*) DESC, username, shell`, hostID)
+	if err != nil {
+		return nil, fmt.Errorf("host_command_history: use: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []CommandHistoryUse{}
+	for rows.Next() {
+		var u CommandHistoryUse
+		if err := rows.Scan(&u.Username, &u.Shell, &u.Commands, &u.LastUnix); err != nil {
+			return nil, fmt.Errorf("host_command_history: use: %w", err)
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
 // page runs one filtered, newest-first page query plus its count.
 func (r *CommandHistoryRepo) page(ctx context.Context, where string, args []any, limit, offset int) (*CommandHistoryPage, error) {
 	var total int

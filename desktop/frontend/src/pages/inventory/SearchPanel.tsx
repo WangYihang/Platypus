@@ -14,6 +14,7 @@ import { humanizeError } from "@/lib/humanizeError";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
+import { saveBlob } from "@/lib/saveBlob";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { RedactionNotice } from "@/pages/host/plugins/shared/InventoryNotice";
 
@@ -195,13 +196,4 @@ export function ExportButtons({ kind, params }: { kind: InventoryExport; params:
             ))}
         </div>
     );
-}
-
-function saveBlob(blob: Blob, filename: string) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }

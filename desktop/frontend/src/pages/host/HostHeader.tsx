@@ -1,4 +1,4 @@
-import { Archive, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
+import { Archive, FileText, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,7 @@ import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
 import HostTags from "./HostTags";
+import ReportDialog from "./ReportDialog";
 import { osName } from "./format";
 
 interface Props {
@@ -71,15 +72,32 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                 </p>
                 <HostTags projectID={host.project_id} hostID={host.id} />
             </div>
-            {role === "viewer" ? (
-                <p className="flex min-h-8 items-center gap-2 text-text-secondary">
-                    <Info className="size-3.5 shrink-0" />
-                    Your role is viewer, so you can look but not change anything.
-                </p>
-            ) : (
-                <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+                {role === "viewer" && (
+                    <p className="flex min-h-8 items-center gap-2 text-text-secondary">
+                        <Info className="size-3.5 shrink-0" />
+                        Your role is viewer, so you can look but not change anything.
+                    </p>
+                )}
+                <ReportButton host={host} role={role} live={live} />
+                {role !== "viewer" && (
+                    <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+                )}
+            </div>
         </div>
+    );
+}
+
+function ReportButton({ host, role, live }: Pick<Props, "host" | "role" | "live">) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                <FileText />
+                Report
+            </Button>
+            {open && <ReportDialog host={host} canRefresh={live && hasRole(role, "operator")} onClose={() => setOpen(false)} />}
+        </>
     );
 }
 

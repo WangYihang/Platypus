@@ -21,13 +21,18 @@ func writeInventoryJSON(c *gin.Context, v any) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "encode response: " + err.Error()})
 		return
 	}
+	writeInventoryBody(c, "application/json; charset=utf-8", body)
+}
+
+// writeInventoryBody writes body as writeInventoryJSON does.
+func writeInventoryBody(c *gin.Context, contentType string, body []byte) {
 	c.Header("Vary", "Accept-Encoding")
 	if len(body) < inventoryGzipMin || !acceptsGzip(c.GetHeader("Accept-Encoding")) {
-		c.Data(http.StatusOK, "application/json; charset=utf-8", body)
+		c.Data(http.StatusOK, contentType, body)
 		return
 	}
 	c.Header("Content-Encoding", "gzip")
-	c.Header("Content-Type", "application/json; charset=utf-8")
+	c.Header("Content-Type", contentType)
 	c.Status(http.StatusOK)
 	zw := gzip.NewWriter(c.Writer)
 	_, _ = zw.Write(body)

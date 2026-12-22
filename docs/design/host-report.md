@@ -1,7 +1,8 @@
 # Host report (#471)
 
-**Status: proposed.** The decisions for the owner are in the
-[last section](#decisions).
+**Status: built** with answer A to every [decision](#decisions); the
+owner's answer to 1 and 4 is still open. How to use it:
+[host report](../host-report.md).
 
 A report puts what the server already knows about one host into one
 document, for triage, handover or review. It reads stored data only, so it
@@ -128,7 +129,7 @@ stored. The activity log has who made which report.
 
 | | |
 |---|---|
-| Rows per list | 500; packages 2 000; alerts 200; commands 100. The total is given |
+| Rows per list | 500; packages 5 000, which is what is collected; alerts 200; commands 100. A cut list says so itself, with the total and by which order the rows were chosen |
 | Findings | the 500 most severe |
 | One text | 1 KiB, evidence 4 KiB; marked when cut |
 | Reports at a time, per server | 2. Another one waits up to 10 seconds, then gets `503` and *try again*, as the comparison |
@@ -151,8 +152,8 @@ The answer is an attachment named after the host and the time. The activity
 log records `host.report` with the format, sections, whether commands were
 included, and the redaction.
 
-`GET hosts/{hid}/inventory/status` gets the times at which packages,
-services and ports were last read, which the dialog needs.
+`GET …/report/contents` has the sections with their state and age for the
+dialog. It comes from the same code as the report, so the two agree.
 
 **MCP: no tool.** An agent already has a bounded tool for the parts, and a
 whole report would fill its context.

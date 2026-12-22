@@ -121,7 +121,13 @@ func exportFormat(c *gin.Context) (string, bool) {
 }
 
 func attachment(c *gin.Context, kind, format string) {
-	name := fmt.Sprintf("inventory-%s-%s-%s.%s", kind, c.Param("pid"), time.Now().UTC().Format("20060102T150405Z"), format)
+	attachmentNamed(c, "inventory-"+kind+"-"+c.Param("pid"), format)
+}
+
+// attachmentNamed makes the answer a download called base, the time and
+// the format.
+func attachmentNamed(c *gin.Context, base, format string) {
+	name := fmt.Sprintf("%s-%s.%s", base, time.Now().UTC().Format("20060102T150405Z"), format)
 	c.Header("Content-Disposition", `attachment; filename="`+strings.Map(safeFilenameRune, name)+`"`)
 }
 

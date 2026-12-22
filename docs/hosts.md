@@ -22,6 +22,9 @@ tags; everyone else with `hosts:read` only sees them. Of the built-in roles only
 control* to let it label hosts without also approving or archiving them
 (`hosts:manage`).
 
+**Report** makes [one file about the host](host-report.md) to hand over
+or print.
+
 Rules:
 
 - **Note**: any text, at most 16 384 bytes. Saving replaces the whole

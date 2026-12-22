@@ -141,6 +141,7 @@ func (s *Service) registerInventory() {
 	s.registerAuthEvents()
 	s.registerAutostart()
 	s.registerInventoryCompare()
+	s.registerHostReport()
 }
 
 // canSeeValues reports whether the caller may see inventory values on

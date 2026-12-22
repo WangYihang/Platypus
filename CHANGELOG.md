@@ -533,6 +533,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     what the role allows.
   - Landmarks, a skip link, one page heading, a visible keyboard focus and
     no motion for those who ask for none. No page scrolls sideways at 390px.
+- (hosts) **Report** on the page of a host makes one file with what the
+  server has stored about it (#471): findings, alerts, SSH, logins,
+  autostart, processes, packages and more, each with its age and with
+  what is missing. HTML that prints well and needs nothing else, or
+  JSON. Works for offline hosts. Commands are only in it when asked for,
+  values of environment variables never. Every report is in the activity
+  log (`host.report`). See [host report](docs/host-report.md).
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and
   at jobs, systemd units, init scripts, shell, SSH and desktop startup
