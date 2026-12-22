@@ -461,6 +461,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   or the bucket are passed over when they are of a release before the
   server's (`agent_releases_outdated` in the log). See
   [which agents the server offers](docs/upgrading.md#which-agents-the-server-offers).
+- (server) A server in a container offered agents for six platforms only.
+  The others come from the GitHub release of its version now.
+- (agent, server) **A host kept showing the version it was enrolled with**
+  after its agent was upgraded, and stayed in the list of outdated ones: the
+  agent did not name its version when the server asked. It does now, also
+  while its plugins are not running.
+- (server) An agent of `v2.0.0-rc.1` counted as up to date when the server
+  offered `v2.0.0-rc.2`. Server, agent and plugins compare versions in the
+  same way now.
+- (agent) **An upgrade could take a host offline**: an agent started by
+  hand in a terminal, or as a container, ended after it had replaced its
+  binary, and nothing started the new one. Every agent goes on as the new
+  binary by itself now, and keeps the old one if the new one does not run on
+  the host. On Windows, where it cannot, the upgrade is refused. See
+  [self-upgrade](docs/agent-link.md#reboot-persistence-and-self-upgrade).
+- (agent) An enrolled agent started without `--server` tried to reach a
+  server without a name for ever, although its help says that it needs none.
+  It remembers the server it was connected to now, and says so if it knows
+  none.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored

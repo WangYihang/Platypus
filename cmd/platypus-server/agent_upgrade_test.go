@@ -71,15 +71,20 @@ type testRelease struct {
 
 func newTestRelease(t *testing.T, version, key string) *testRelease {
 	t.Helper()
+	return newTestReleaseFor(t, version, key, runtime.GOOS, runtime.GOARCH)
+}
+
+func newTestReleaseFor(t *testing.T, version, key, osName, arch string) *testRelease {
+	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := &testRelease{version: version, key: key, pub: base64.StdEncoding.EncodeToString(pub)}
-	r.binary = bytes.Repeat([]byte("agent "+version+"\n"), 100_000)
+	r.binary = append([]byte("#!/bin/sh\nexit 0\n"), bytes.Repeat([]byte("agent "+version+"\n"), 100_000)...) // starts, as the agent tries
 	manifest := fmt.Appendf(nil,
 		`{"version":"%s","channel":"stable","released_at":"2026-12-22T00:00:00Z","artifacts":[{"os":"%s","arch":"%s","key":"%s","size":%d,"sha256":"%x"}]}`,
-		version, runtime.GOOS, runtime.GOARCH, key, len(r.binary), sha256.Sum256(r.binary))
+		version, osName, arch, key, len(r.binary), sha256.Sum256(r.binary))
 	r.files = map[string][]byte{
 		"manifest/stable.json":     manifest,
 		"manifest/stable.json.sig": ed25519.Sign(priv, manifest),
@@ -120,10 +125,10 @@ func (r *testRelease) bucket(t *testing.T) artifact.Store {
 
 // serveReleases is the server as an agent sees it: the distributor, and
 // the web UI for what no route takes.
-func serveReleases(t *testing.T, store artifact.Store) *httptest.Server {
+func serveReleases(t *testing.T, store, fallback artifact.Store) *httptest.Server {
 	t.Helper()
 	engine := gin.New()
-	core.RegisterDistributorRoutes(engine, core.DistributorArgs{Store: store})
+	core.RegisterDistributorRoutes(engine, core.DistributorArgs{Store: store, Fallback: fallback})
 	webui.RegisterRoutes(engine)
 	srv := httptest.NewTLSServer(engine)
 	t.Cleanup(srv.Close)
@@ -151,13 +156,13 @@ func (p *progressLog) last() *v2pb.UpgradeProgress {
 func upgradeAgent(t *testing.T, srv *httptest.Server, pub string) (*v2pb.UpgradeProgress, []byte) {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "platypus-agent")
-	if err := os.WriteFile(bin, []byte("old"), 0o600); err != nil {
+	if err := os.WriteFile(bin, []byte("old"), 0o700); err != nil { //nolint:gosec // G306: a binary to run
 		t.Fatal(err)
 	}
 	progress := &progressLog{}
 	runner := &agent.UpgradeRunner{
 		DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
-		BinaryPath: bin, CurrentVersion: "v2.0.0-rc.1", ExitFn: func(int) {},
+		BinaryPath: bin, CurrentVersion: "v2.0.0-rc.1", Restart: func() error { return nil },
 	}
 	_ = runner.Handle(context.Background(), progress, &v2pb.AgentUpgradeRequest{Channel: "stable"})
 	got, err := os.ReadFile(bin)
@@ -176,13 +181,61 @@ func TestAgentUpgradesFromServer(t *testing.T) {
 		stores := map[string]func(*testing.T) artifact.Store{"local": r.local, "s3": r.bucket}
 		for name, store := range stores {
 			t.Run(publisher+"/"+name, func(t *testing.T) {
-				srv := serveReleases(t, store(t))
+				srv := serveReleases(t, store(t), nil)
 				last, got := upgradeAgent(t, srv, r.pub)
 				if last.Phase != v2pb.UpgradeProgress_PHASE_EXITING || !bytes.Equal(got, r.binary) {
 					t.Fatalf("ended with %v %s %q; replaced: %v", last.Phase, last.ErrorCode, last.ErrorMessage, bytes.Equal(got, r.binary))
 				}
 				checkArtifactPaths(t, srv, r)
 			})
+		}
+	}
+}
+
+// The image has the agents of a few platforms; the others come from the
+// release, with the manifest and signature that belong together.
+func TestAgentOfAPlatformTheImageLacks(t *testing.T) {
+	const version = "v2.0.0-rc.2"
+	image := newTestReleaseFor(t, version, "artifacts/x", "linux", "mips")
+	release := newTestRelease(t, version, "platypus-agent_here")
+	both := serveReleases(t, image.local(t), release.local(t))
+
+	last, got := upgradeAgent(t, both, release.pub)
+	if last.Phase != v2pb.UpgradeProgress_PHASE_EXITING || !bytes.Equal(got, release.binary) {
+		t.Errorf("upgrade from the release ended with %v %s %q", last.Phase, last.ErrorCode, last.ErrorMessage)
+	}
+	checkArtifactPaths(t, both, release)
+	for query, want := range map[string]*testRelease{
+		"": image, "?os=linux&arch=mips": image, "?os=plan9&arch=arm": image,
+		"?os=" + runtime.GOOS + "&arch=" + runtime.GOARCH: release,
+	} {
+		_, _, manifest := fetch(t, both, "/v1/manifest/stable"+query)
+		_, _, sig := fetch(t, both, "/v1/manifest/stable/signature"+query)
+		if !bytes.Equal(manifest, want.files["manifest/stable.json"]) || !bytes.Equal(sig, want.files["manifest/stable.json.sig"]) {
+			t.Errorf("%q: not the manifest and signature of one release", query)
+		}
+	}
+
+	off := artifact.Unavailable{Reason: "release downloads are off (--release-url)"}
+	older := newTestRelease(t, "v2.0.0-rc.1", "platypus-agent_here").local(t)
+	for name, tc := range map[string]struct {
+		fallback artifact.Store
+		limited  string
+		offered  int
+	}{
+		"both":            {release.local(t), "", 2},
+		"off":             {off, off.Reason, 1},
+		"another version": {older, "version v2.0.0-rc.1", 1},
+		"none":            {nil, "", 1},
+	} {
+		srv := serveReleases(t, image.local(t), tc.fallback)
+		live := (&core.Distributor{Store: image.local(t), Fallback: tc.fallback}).LivePlatforms(context.Background())
+		if len(live.Artifacts) != tc.offered || live.Version != version || !strings.Contains(live.Limited, tc.limited) || (tc.limited == "") != (live.Limited == "") {
+			t.Errorf("%s: offers %+v", name, live)
+		}
+		status, _, body := fetch(t, srv, "/v1/artifacts/"+runtime.GOOS+"/"+runtime.GOARCH+"/latest")
+		if (status == http.StatusOK) != (tc.offered == 2) || (tc.offered == 1 && !strings.Contains(string(body), tc.limited)) {
+			t.Errorf("%s: agent for this platform = %d %.200s", name, status, body)
 		}
 	}
 }
