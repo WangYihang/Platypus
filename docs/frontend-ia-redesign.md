@@ -203,6 +203,9 @@ tabs. No left sidebar.
 The body is exactly today's `ProjectOverview.tsx` content — only the
 shell around it changes.
 
+> Replaced by #530: the page starts with what needs attention. See
+> [the project overview](hosts.md#the-project-overview).
+
 ---
 
 ## 4. Fleet — Hosts tab, no selection (`/fleet/hosts`)

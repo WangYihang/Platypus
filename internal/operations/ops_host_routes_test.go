@@ -22,7 +22,7 @@ import (
 // hostOps lists those operations in an order that leaves the fixture
 // usable (archive before restore).
 var hostOps = []string{
-	"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts",
+	"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
 	"get_control_proof", "topology", "link_history", "machine_history", "upgrade_summary",
 	"rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call",
 	"approve_host", "reject_host", "archive_host", "restore_host", "replace_host",
@@ -46,6 +46,8 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ListPendingHosts.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "count_pending_hosts":
 		_, err = f.svc.CountPendingHosts.Do(ctx, c, &ProjectRequest{Project: "A"})
+	case "host_summary":
+		_, err = f.svc.HostSummary.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "list_archived_hosts":
 		_, err = f.svc.ListArchivedHosts.Do(ctx, c, &ListArchivedHostsRequest{Project: "A"})
 	case "get_control_proof":
@@ -106,7 +108,7 @@ func specAction(svc *Service, name string) authz.Action {
 func TestHostOperationsAuthorizationMatrix(t *testing.T) {
 	f := newFixture(t)
 	reads := []string{
-		"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts",
+		"agent_sysinfo", "host_sysinfo", "list_pending_hosts", "count_pending_hosts", "list_archived_hosts", "host_summary",
 		"get_control_proof", "topology", "link_history", "machine_history", "upgrade_summary",
 	}
 	operator := append(slices.Clone(reads), "rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call")

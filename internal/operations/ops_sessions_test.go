@@ -361,6 +361,10 @@ func TestSessionStatsAndSearch(t *testing.T) {
 	if len(st.TopHosts) != 3 || st.TopHosts[0].HostID != f.hostA.ID || st.TopHosts[0].Count != extra || st.TopHosts[0].Hostname != "web" {
 		t.Fatalf("top hosts: %+v", st.TopHosts)
 	}
+	// Newest first: the last of the many was closed after it was opened.
+	if len(st.Recent) != sessionStatsRecent || !st.Recent[0].Closed || st.Recent[0].HostID != f.hostA.ID || st.Recent[0].Hostname != "web" {
+		t.Fatalf("recent: %+v", st.Recent)
+	}
 
 	// A search reaches rows past the first page.
 	res, err := f.svc.ListSessions.Do(ctx, viewer, &ListSessionsRequest{Project: "A", Query: " OLD "})

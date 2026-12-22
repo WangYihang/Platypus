@@ -1,45 +1,102 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Host, Project } from "@/lib/api";
+import type { Project } from "@/lib/api";
+import type { Role } from "@/lib/roles";
 
-const host = (id: string, approval_status: Host["approval_status"], online: boolean) =>
-    ({ id, hostname: id, approval_status, online }) as Host;
-
-vi.mock("@/lib/api", async (orig) => ({
-    ...(await orig<typeof import("@/lib/api")>()),
-    getServerInfo: vi.fn(async () => ({ public_addr: "s:9443" })),
-    // The pending host claims to be online, as an old server says it.
-    listHosts: vi.fn(async () => [host("a", "approved", true), host("b", "approved", false), host("c", "pending", true)]),
-    getSessionStats: vi.fn(async () => ({
-        since: "2026-01-01T00:00:00Z",
-        total: 4321,
-        live: 1234,
-        hourly: [{ start: "2026-01-01T00:00:00Z", count: 4321 }],
-        top_hosts: [{ host_id: "a", hostname: "a", alias: "", count: 4000 }],
-    })),
-    listProjectSessions: vi.fn(async () => ({ items: [], next_cursor: "more" })),
+const api = vi.hoisted(() => ({ role: "viewer" as string, authJSON: vi.fn(), failing: "" }));
+vi.mock("@/lib/auth", async (orig) => ({
+    ...(await orig<typeof import("@/lib/auth")>()),
+    authJSON: api.authJSON,
+    getSessionUser: () => ({ id: "me", role: "viewer" }),
 }));
 
 import ProjectOverview from "./ProjectOverview";
 
+const ANSWERS: Record<string, () => unknown> = {
+    members: () => ({ members: [{ user_id: "me", role: api.role }] }),
+    "hosts/summary": () => ({
+        approved: 3, online: 2, offline: 1, recently_offline: 0, recently_offline_days: 7, pending: 1,
+        recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
+    }),
+    "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
+    "agent_upgrades/summary": () => ({ hosts: [] }),
+    "plugins/updates": () => ({ plugins: [] }),
+    "sessions/stats": () => ({
+        since: "2026-01-01T00:00:00Z",
+        total: 4321,
+        live: 1234,
+        hourly: [{ start: "2026-01-01T00:00:00Z", count: 4321 }],
+        top_hosts: [{ host_id: "h1", hostname: "web", alias: "", count: 4000 }],
+        recent: [{ session_id: "s", host_id: "h1", hostname: "web", alias: "", closed: true, at: "2026-01-01T00:00:00Z" }],
+    }),
+};
+
+function open(role: Role, failing = "") {
+    api.role = role;
+    api.failing = failing;
+    render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <MemoryRouter>
+                <ProjectOverview project={{ id: "p1", slug: "proj", name: "Proj" } as Project} />
+            </MemoryRouter>
+        </QueryClientProvider>,
+    );
+    return screen.findByRole("region", { name: "Needs attention" });
+}
+
+beforeEach(() => {
+    api.authJSON.mockReset();
+    api.authJSON.mockImplementation(async (url: string) => {
+        if (url === "/api/v1/info") return { public_addr: "s:9443" };
+        const path = url.replace("/api/v1/projects/p1/", "").replace(/\?.*/, "");
+        if (path === api.failing) throw new Error("500: boom");
+        const answer = ANSWERS[path];
+        if (!answer) throw new Error(`unexpected request ${url}`);
+        return answer();
+    });
+});
+
 describe("<ProjectOverview>", () => {
-    it("shows the server's session counts and the hosts waiting for approval (#526)", async () => {
-        render(
-            <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-                <MemoryRouter>
-                    <ProjectOverview project={{ id: "p1", slug: "proj", name: "Proj" } as Project} />
-                </MemoryRouter>
-            </QueryClientProvider>,
+    it("shows a viewer the server's counts and asks nothing an admin may", async () => {
+        const top = await open("viewer");
+        expect(await within(top).findByText("Nothing needs attention")).toBeInTheDocument();
+        expect(within(top).getByText(/1 host has been offline for more than 7 days/)).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Enroll agent" })).toBeNull();
+        const fleet = within(screen.getByRole("region", { name: "Fleet" }));
+        expect(fleet.getByText("2 of 3 hosts")).toBeInTheDocument();
+        expect(await fleet.findByText("1234")).toBeInTheDocument();
+        expect(screen.getByText("4321 new, by hour")).toBeInTheDocument();
+        const asked = api.authJSON.mock.calls.map(([url]) => url as string);
+        expect(asked.filter((u) => /agent_upgrades|plugins/.test(u))).toEqual([]);
+    });
+
+    it("sends an admin to the waiting host", async () => {
+        const top = await open("admin");
+        expect(await within(top).findByRole("link", { name: "Review host" })).toHaveAttribute(
+            "href",
+            "/projects/proj/hosts/enrollment/approvals",
         );
-        const tile = async (label: string) =>
-            within((await screen.findByText(label)).closest('[data-testid="metric-card"]') as HTMLElement);
-        expect((await tile("Live sessions")).getByText("1234")).toBeInTheDocument();
-        expect((await tile("Online now")).getByText("1 of 2 hosts reachable")).toBeInTheDocument();
-        const pending = await tile("Pending approval");
-        expect(pending.getByText("1")).toBeInTheDocument();
-        expect(pending.getByRole("link")).toHaveAttribute("href", "/projects/proj/hosts/enrollment/approvals");
+        expect(screen.getByRole("link", { name: "Enroll agent" })).toHaveAttribute("href", "/projects/proj/hosts?enroll=1");
+    });
+
+    it("does not call it all clear, or show 0, when a source failed", async () => {
+        const top = await open("viewer", "security-findings/summary");
+        expect(await within(top).findByText("Could not load security findings")).toBeInTheDocument();
+        expect(await within(top).findByText("Nothing else needs attention.")).toBeInTheDocument();
+        expect(within(top).queryByText("Nothing needs attention")).toBeNull();
+
+        api.failing = "";
+        await userEvent.click(within(top).getByRole("button", { name: "Retry" }));
+        expect(await within(top).findByText("Nothing needs attention")).toBeInTheDocument();
+    });
+
+    it("says so where the sessions could not be loaded", async () => {
+        await open("viewer", "sessions/stats");
+        await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(3));
+        expect(within(screen.getByRole("region", { name: "Fleet" })).getByText("Could not load")).toBeInTheDocument();
     });
 });

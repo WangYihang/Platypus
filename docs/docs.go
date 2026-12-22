@@ -2382,6 +2382,49 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The project's live (unarchived) hosts: how many are approved,\nonline, offline and waiting for approval. recently_offline counts\nthe offline hosts seen in the last recently_offline_days days. Up to\nthree of those, the longest away first, and up to three pending\nhosts, oldest first, are named. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Count a project's hosts by presence",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostSummary"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/annotations": {
             "get": {
                 "security": [
@@ -5151,6 +5194,49 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/security-findings/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The critical and high findings of each host's current results,\nas security-findings?severity=critical,high lists them: how many of\neach, on how many hosts, and per category. scanned_hosts says how\nmany of the approved hosts have been scanned at all. Needs\nhosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Count a project's critical and high findings",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.FindingsSummary"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/topology": {
             "get": {
                 "security": [
@@ -6561,6 +6647,46 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostSummary": {
+            "type": "object",
+            "properties": {
+                "approved": {
+                    "description": "Approved = Online + Offline.",
+                    "type": "integer"
+                },
+                "offline": {
+                    "type": "integer"
+                },
+                "online": {
+                    "type": "integer"
+                },
+                "pending": {
+                    "type": "integer"
+                },
+                "pending_hosts": {
+                    "description": "PendingHosts names the first hosts waiting for approval, oldest\nfirst.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef"
+                    }
+                },
+                "recently_offline": {
+                    "description": "RecentlyOffline are the Offline ones seen since RecentAfter.",
+                    "type": "integer"
+                },
+                "recently_offline_days": {
+                    "description": "RecentlyOfflineDays is HostRecentlyOfflineDays.",
+                    "type": "integer"
+                },
+                "recently_offline_hosts": {
+                    "description": "RecentlyOfflineHosts names the first of them, the longest away\nfirst.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostTagView": {
             "type": "object",
             "properties": {
@@ -6878,6 +7004,10 @@ const docTemplate = `{
                 "latest_version": {
                     "description": "LatestVersion is the newest version the marketplace index lists\nsigned by PublisherKeyID; empty when it lists none.",
                     "type": "string"
+                },
+                "online_hosts_behind": {
+                    "description": "OnlineHostsBehind is how many of them are online: the ones an\nupgrade can reach now.",
+                    "type": "integer"
                 },
                 "plugin_id": {
                     "type": "string"
@@ -7966,6 +8096,60 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.FindingsCategory": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "count": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.FindingsSummary": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "description": "Categories splits them by category, most first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.FindingsCategory"
+                    }
+                },
+                "critical": {
+                    "type": "integer"
+                },
+                "high": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "description": "Hosts is how many hosts have one of them.",
+                    "type": "integer"
+                },
+                "scanned_hosts": {
+                    "description": "ScannedHosts is how many of the approved hosts have been scanned.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.HostRef": {
+            "type": "object",
+            "properties": {
+                "alias": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_seen_at": {
                     "type": "string"
                 }
             }

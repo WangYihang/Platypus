@@ -36,6 +36,8 @@ type PluginVersionCount struct {
 	PublisherKeyID string
 	Version        string
 	Hosts          int
+	// Online is how many of Hosts are online.
+	Online int
 }
 
 // ReplaceReported writes hostID's reported plugin list: each plugin is
@@ -232,7 +234,8 @@ func (r *HostPluginRepo) ProjectPluginIDs(ctx context.Context, projectID string,
 
 const (
 	projectPluginVersionsSelect = `
-		SELECT hp.plugin_id, hp.publisher_key_id, hp.version, COUNT(*)
+		SELECT hp.plugin_id, hp.publisher_key_id, hp.version, COUNT(*),
+		       COUNT(CASE WHEN h.approval_status = 'approved' AND h.last_seen_at > ? THEN 1 END)
 		  FROM host_plugins hp JOIN hosts h ON h.id = hp.host_id
 		 WHERE h.project_id = ? AND h.archived_at IS NULL AND hp.state = 'installed'
 		   AND hp.plugin_id IN (`
@@ -243,15 +246,16 @@ const (
 
 // ProjectPluginVersions counts a project's hosts (archived ones left
 // out) by the version and publisher key of each of pluginIDs they run.
-// Ordered by plugin id, key id, version.
-func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, projectID string, pluginIDs []string) ([]PluginVersionCount, error) {
+// Those seen after onlineAfter also count as online. Ordered by plugin
+// id, key id, version.
+func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, projectID string, pluginIDs []string, onlineAfter time.Time) ([]PluginVersionCount, error) {
 	if len(pluginIDs) == 0 {
 		return []PluginVersionCount{}, nil
 	}
 	ph, in := inList(pluginIDs)
 	q := projectPluginVersionsSelect + ph + projectPluginVersionsGroup //nolint:gosec // G202: placeholders only
 	rows, err := r.db.QueryContext(ctx, q,
-		append([]any{projectID}, in...)...)
+		append([]any{onlineAfter.UTC(), projectID}, in...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +263,7 @@ func (r *HostPluginRepo) ProjectPluginVersions(ctx context.Context, projectID st
 	out := []PluginVersionCount{}
 	for rows.Next() {
 		var v PluginVersionCount
-		if err := rows.Scan(&v.PluginID, &v.PublisherKeyID, &v.Version, &v.Hosts); err != nil {
+		if err := rows.Scan(&v.PluginID, &v.PublisherKeyID, &v.Version, &v.Hosts, &v.Online); err != nil {
 			return nil, err
 		}
 		out = append(out, v)

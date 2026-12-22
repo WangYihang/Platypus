@@ -102,6 +102,17 @@ export function hostHref(slug: string, hostID: string, view: string = DEFAULT_HO
     return projectHref(slug, `hosts/${hostID}/${view}`);
 }
 
+// hostsHref is the host list with these filters in its URL. The page reads
+// enroll today; status and agent are the names its filters are to have
+// (#530), and until then they open the whole list.
+export function hostsHref(
+    slug: string,
+    query: { status?: "offline"; agent?: "outdated"; enroll?: "1" } = {},
+): string {
+    const search = new URLSearchParams(query).toString();
+    return projectHref(slug, search ? `hosts?${search}` : "hosts");
+}
+
 // allPages is a navigation with its sub-tabs, parents first. A sub-tab
 // with its parent's path is the parent.
 export function allPages(pages: readonly NavPage[]): NavPage[] {

@@ -458,6 +458,20 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             return route.fallback();
         }
         if (!id) return reply(route, { hosts: fleet.filter((h) => h.approval_status !== "rejected"), total: fleet.length });
+        if (id === "summary") {
+            const approved = fleet.filter((h) => h.approval_status === "approved");
+            const offline = approved.filter((h) => !h.online);
+            return reply(route, {
+                approved: approved.length,
+                online: approved.length - offline.length,
+                offline: offline.length,
+                recently_offline: offline.length,
+                recently_offline_days: 7,
+                pending: pending.length,
+                recently_offline_hosts: offline,
+                pending_hosts: pending,
+            });
+        }
         if (id === "pending") return reply(route, rest === "/count" ? { pending: pending.length } : { hosts: pending });
         const host = fleet.find((h) => h.id === id);
         return host ? one(route, host, rest, url) : route.fallback();

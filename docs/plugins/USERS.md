@@ -249,7 +249,8 @@ key**, and how many hosts run an older one. Versions compare as semver
 does not list for it is never offered an update, so an index cannot
 swap the publisher of an installed plugin through this list.
 `behind_agent_ids` lists the agents of those hosts (at most 500, by
-agent id), so a client can upgrade them in one bulk call.
+agent id), so a client can upgrade them in one bulk call;
+`online_hosts_behind` counts those that are online.
 
 ```json
 {
@@ -261,6 +262,7 @@ agent id), so a client can upgrade them in one bulk call.
       "installed": [{ "version": "1.4.2", "hosts": 3 }, { "version": "1.3.0", "hosts": 1 }],
       "latest_version": "1.5.0",
       "hosts_behind": 4,
+      "online_hosts_behind": 3,
       "behind_agent_ids": ["a1", "a2", "a3", "a4"]
     }
   ],

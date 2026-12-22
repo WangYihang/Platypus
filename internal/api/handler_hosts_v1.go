@@ -510,6 +510,32 @@ func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"pending": res.N})
 }
 
+// Summary handles GET /projects/:pid/hosts/summary: the hosts counted
+// by presence, with the names of a few that need attention. Backs the
+// dashboard.
+//
+// @Summary     Count a project's hosts by presence
+// @Description The project's live (unarchived) hosts: how many are approved,
+// @Description online, offline and waiting for approval. recently_offline counts
+// @Description the offline hosts seen in the last recently_offline_days days. Up to
+// @Description three of those, the longest away first, and up to three pending
+// @Description hosts, oldest first, are named. Needs hosts:read.
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} operations.HostSummary
+// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/summary [get]
+func (h *HostsHandler) Summary(c *gin.Context) {
+	res, err := h.ops.HostSummary.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // ListArchived handles GET /projects/:pid/hosts/archived — the view an
 // operator opens to find something to restore. Paged (#518): ?limit=
 // (default 50, at most 200) hosts, most recently archived first, and
@@ -617,6 +643,7 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	hosts.Use(rbac.RequireAuth())
 	{
 		hosts.GET("", h.List)
+		hosts.GET("/summary", h.Summary)
 		hosts.GET("/pending", h.ListPendingApprovals)
 		hosts.GET("/pending/count", h.PendingApprovalCount)
 		// Literal segment before /:hid so gin matches it as a listing

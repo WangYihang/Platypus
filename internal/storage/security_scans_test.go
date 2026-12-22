@@ -3,6 +3,8 @@ package storage_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -404,6 +406,60 @@ func TestSecurityScans_ListFindings_OnlyLatestScanPerHost(t *testing.T) {
 	}
 	if got[0].FindingID != "new.high" {
 		t.Fatalf("returned the wrong scan's finding: %+v", got[0])
+	}
+}
+
+// The summary counts what ListFindings lists for critical and high,
+// without the findings of older scans and archived hosts.
+func TestSecurityScans_Summary(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	p := seedProject(t, db, "prod", "Production", admin)
+	repo := db.SecurityScans()
+
+	sum, err := repo.Summary(ctx, p.ID)
+	if err != nil || sum.Critical+sum.High+sum.Hosts+sum.ScannedHosts != 0 || sum.Categories == nil {
+		t.Fatalf("empty project = %+v %v", sum, err)
+	}
+
+	save := func(name string, started int64, findings ...[2]string) *storage.Host {
+		t.Helper()
+		h := seedHostForScans(t, db, p, name)
+		scan := newScan(p.ID, h.ID, started)
+		rows := make([]*storage.SecurityFinding, len(findings))
+		for i, f := range findings {
+			rows[i] = findingWithCategory(scan.ID, h.ID, p.ID, fmt.Sprintf("%s.%d.%d", name, started, i), f[0], f[1])
+		}
+		if err := repo.Save(ctx, scan, rows); err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	save("web", 100, [2]string{"critical", "kernel"}, [2]string{"critical", "kernel"})
+	save("web", 200, [2]string{"critical", "ssh"}, [2]string{"high", "ssh"}, [2]string{"medium", "sysctl"})
+	save("db", 100, [2]string{"high", "sysctl"}, [2]string{"info", "ssh"})
+	save("clean", 100)
+	old := save("old", 100, [2]string{"critical", "ssh"})
+	if err := db.Hosts().Archive(ctx, old.ID, admin.ID, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	seedHostForScans(t, db, p, "never")
+	if _, err := db.ExecContext(ctx, `UPDATE hosts SET approval_status = 'approved'`); err != nil {
+		t.Fatal(err)
+	}
+
+	sum, err = repo.Summary(ctx, p.ID)
+	want := &storage.FindingsSummary{
+		Critical: 1, High: 2, Hosts: 2, ScannedHosts: 3,
+		Categories: []storage.FindingsCategory{{Category: "ssh", Count: 2}, {Category: "sysctl", Count: 1}},
+	}
+	if err != nil || !reflect.DeepEqual(sum, want) {
+		t.Fatalf("summary = %+v %v, want %+v", sum, err, want)
+	}
+	listed, _, err := repo.CountFindings(ctx, p.ID, storage.ListFindingsFilter{Severity: []string{"critical", "high"}})
+	if err != nil || listed != sum.Critical+sum.High {
+		t.Fatalf("the list counts %d, the summary %d (%v)", listed, sum.Critical+sum.High, err)
 	}
 }
 

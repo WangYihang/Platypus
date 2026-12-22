@@ -95,6 +95,7 @@ func (s *Service) registerSecurity() {
 	s.ListSecurityScans = define(s, Spec{Name: "list_security_scans", Action: authz.HostsRead}, s.listSecurityScans)
 	s.ListSecurityChecks = define(s, Spec{Name: "list_security_checks", Action: authz.HostsRead}, s.listSecurityChecks)
 	s.ListFindings = define(s, Spec{Name: "list_security_findings", Action: authz.HostsRead}, s.listFindings)
+	s.FindingsSummary = define(s, Spec{Name: "security_findings_summary", Action: authz.HostsRead}, s.findingsSummary)
 }
 
 // liveAgent returns the call's host agent, for the operations that ask
@@ -397,4 +398,14 @@ func mergeResultRows[T any](fresh, prior string, targeted map[string]struct{}, i
 		return fresh
 	}
 	return string(b)
+}
+
+// findingsSummary counts the project's current findings that need a
+// decision soon: the critical and the high ones.
+func (s *Service) findingsSummary(ctx context.Context, _ *Call, req *ProjectRequest) (*storage.FindingsSummary, error) {
+	sum, err := s.db.SecurityScans().Summary(ctx, req.Project)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count findings", Err: err}
+	}
+	return sum, nil
 }

@@ -21,6 +21,53 @@ type SessionHost struct {
 	Count    int    `json:"count"`
 }
 
+// SessionEvent is a session that was opened or closed at At.
+type SessionEvent struct {
+	SessionID string    `json:"session_id"`
+	HostID    string    `json:"host_id"`
+	Hostname  string    `json:"hostname"`
+	Alias     string    `json:"alias"`
+	Closed    bool      `json:"closed"`
+	At        time.Time `json:"at"`
+}
+
+// RecentEvents returns the last limit times a session opened since from
+// was opened or closed, newest first. An older session's end is left
+// out: finding it would read every session of the project.
+func (r *SessionRepo) RecentEvents(ctx context.Context, projectID string, from time.Time, limit int) ([]SessionEvent, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT s.id, s.host_id, h.hostname, h.primary_alias, e.closed, s.connected_at, s.disconnected_at
+		  FROM (SELECT id, 0 AS closed, connected_at AS happened FROM sessions
+		         WHERE project_id = ? AND connected_at >= ?
+		        UNION ALL
+		        SELECT id, 1, disconnected_at FROM sessions
+		         WHERE project_id = ? AND connected_at >= ? AND disconnected_at IS NOT NULL
+		         ORDER BY happened DESC, closed DESC, id LIMIT ?) e
+		  JOIN sessions s ON s.id = e.id
+		  LEFT JOIN hosts h ON h.id = s.host_id
+		 ORDER BY e.happened DESC, e.closed DESC, e.id`, projectID, from.UTC(), projectID, from.UTC(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []SessionEvent{}
+	for rows.Next() {
+		var e SessionEvent
+		var hostname, alias sql.NullString
+		var closed int
+		var disconnected sql.NullTime
+		if err := rows.Scan(&e.SessionID, &e.HostID, &hostname, &alias, &closed, &e.At, &disconnected); err != nil {
+			return nil, err
+		}
+		e.Hostname, e.Alias, e.Closed = hostname.String, alias.String, closed == 1
+		if e.Closed {
+			e.At = disconnected.Time
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 // HourlyCounts counts the project's sessions opened in each of the
 // hours one-hour buckets starting at from, oldest first, empty ones
 // included. The last bucket also takes anything later.

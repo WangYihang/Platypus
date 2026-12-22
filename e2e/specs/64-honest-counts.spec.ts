@@ -43,9 +43,9 @@ test("a host waiting for approval is marked, not online, and on Overview", async
         await expect(table.getByText("1 total · 0 online · 1 pending approval")).toBeVisible();
 
         await page.goto(`/projects/${slug}/overview`);
-        const tile = page.getByTestId("metric-card").filter({ hasText: "Pending approval" });
-        await expect(tile).toContainText("1");
-        await tile.getByRole("link").click();
+        const row = page.getByTestId("attention-pending");
+        await expect(row).toContainText("1 host awaiting approval");
+        await row.getByRole("link", { name: "Review host" }).click();
         await expect(page).toHaveURL(new RegExp(`/projects/${slug}/hosts/enrollment/approvals$`));
     } finally {
         await requireApproval(false);
@@ -59,8 +59,8 @@ test("Overview counts sessions on the server and session search asks it", async 
     await page.goto("/projects/default/overview");
     const body = (await (await stats).json()) as { live: number; hourly: unknown[] };
     expect(body.hourly).toHaveLength(24);
-    const tile = page.getByTestId("metric-card").filter({ hasText: "Live sessions" });
-    await expect(tile).toContainText(String(body.live));
+    const live = page.getByRole("region", { name: "Fleet" }).locator("dl > div").filter({ hasText: "Live sessions" });
+    await expect(live.locator("dd")).toHaveText(String(body.live));
 
     await page.goto("/projects/default/activity/sessions");
     await expect(page.locator("tbody tr").first()).toBeVisible();

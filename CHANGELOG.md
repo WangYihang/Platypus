@@ -373,6 +373,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) The project Overview starts with what needs attention. (#530)
+  One row each, with a count over the whole project and one action:
+  critical and high security findings, hosts awaiting approval, offline
+  hosts, old agents and plugin updates (the last two and approvals for
+  admins only). A host offline for more than 7 days leaves the list and
+  is counted under *Fleet* instead. "Nothing needs attention" appears
+  only when every source has answered; one that failed is named. The
+  number tiles, the quick actions and the Members button are gone;
+  **Enroll agent** is new there. *Recent activity* lists sessions being
+  closed as well as opened, at the time that happened.
+- (api) `GET /api/v1/projects/:pid/hosts/summary` counts a project's
+  hosts by presence and `GET .../security-findings/summary` its critical
+  and high findings, both with `hosts:read`; `sessions/stats` gains
+  `recent` and `plugins/updates` gains `online_hosts_behind`. **The
+  project's security findings no longer include archived hosts.** (#530)
 - (ui) New navigation, host page and terminal. (#529) The header is two
   bars: server, project and host with their switchers, the search and the
   user menu; below it one row of six tabs.

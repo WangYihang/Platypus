@@ -176,6 +176,7 @@ type Service struct {
 
 	ListPendingHosts  *Op[ProjectRequest, HostRows]
 	CountPendingHosts *Op[ProjectRequest, Count]
+	HostSummary       *Op[ProjectRequest, HostSummary]
 	ListArchivedHosts *Op[ListArchivedHostsRequest, HostRows]
 	ApproveHost       *Op[HostDecisionRequest, Done]
 	RejectHost        *Op[HostDecisionRequest, Done]
@@ -257,6 +258,7 @@ type Service struct {
 	ListSecurityScans  *Op[HostHistoryRequest, SecurityScans]
 	ListSecurityChecks *Op[GetHostRequest, SecurityChecks]
 	ListFindings       *Op[ListFindingsRequest, FindingsPage]
+	FindingsSummary    *Op[ProjectRequest, storage.FindingsSummary]
 
 	ConfigAudit        *Op[ConfigAuditRequest, ConfigAuditResult]
 	GetConfigAudit     *Op[GetConfigAuditRequest, ConfigAuditResult]
@@ -386,6 +388,7 @@ func New(d Deps) *Service {
 	s.registerAgentRPCs()
 	s.registerBulkTasks()
 	s.registerHostLifecycle()
+	s.registerHostSummary()
 	s.registerHostConflicts()
 	s.registerControlProof()
 	s.registerTopology()

@@ -60,6 +60,9 @@ const SessionStatsHours = 24
 // sessionStatsTopHosts is how many hosts SessionStats names.
 const sessionStatsTopHosts = 5
 
+// sessionStatsRecent is how many events SessionStats lists.
+const sessionStatsRecent = 5
+
 // SessionStatsRequest summarises a project's sessions.
 type SessionStatsRequest struct {
 	Project string `json:"project"`
@@ -80,6 +83,9 @@ type SessionStats struct {
 	Hourly []storage.SessionHour `json:"hourly"`
 	// TopHosts opened the most sessions since Since, most first.
 	TopHosts []storage.SessionHost `json:"top_hosts"`
+	// Recent are the last times one of those sessions was opened or
+	// closed, newest first.
+	Recent []storage.SessionEvent `json:"recent"`
 }
 
 // DispatchRequest runs one command on every live session of a project
@@ -193,6 +199,9 @@ func (s *Service) sessionStats(ctx context.Context, c *Call, _ *SessionStatsRequ
 	}
 	if out.TopHosts, err = repo.TopHosts(ctx, pid, since, sessionStatsTopHosts); err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "count sessions", Err: err}
+	}
+	if out.Recent, err = repo.RecentEvents(ctx, pid, since, sessionStatsRecent); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list session events", Err: err}
 	}
 	open, err := repo.OpenByHost(ctx, pid)
 	if err != nil {

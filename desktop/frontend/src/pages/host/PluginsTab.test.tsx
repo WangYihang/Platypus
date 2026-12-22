@@ -580,7 +580,7 @@ describe("<PluginsTab> upgrade", () => {
                 publisher_status: "marketplace",
                 installed: [{ version: "1.0.0", hosts: 1 }],
                 latest_version: "1.1.0",
-                hosts_behind: 1,
+                hosts_behind: 1, online_hosts_behind: 1,
             },
         ]);
         mocked.pluginVersions.mockResolvedValue([

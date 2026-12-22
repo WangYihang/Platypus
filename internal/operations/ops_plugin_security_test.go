@@ -21,7 +21,7 @@ import (
 
 var pluginScanOps = []string{
 	"list_plugins", "plugin_logs", "plugin_compat", "uninstall_plugin", "enable_plugin", "install_plugin",
-	"bulk_install_plugin", "plugin_upgrade_preview", "upgrade_plugin", "bulk_upgrade_plugin", "plugin_updates", "security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings",
+	"bulk_install_plugin", "plugin_upgrade_preview", "upgrade_plugin", "bulk_upgrade_plugin", "plugin_updates", "security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings", "security_findings_summary",
 	"config_audit", "get_config_audit", "list_config_audits", "list_config_auditors",
 	"search_marketplace", "marketplace_versions", "marketplace_status", "refresh_marketplace",
 }
@@ -81,6 +81,8 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 		_, err = f.svc.ListSecurityChecks.Do(ctx, c, &GetHostRequest{HostTarget: byID})
 	case "list_security_findings":
 		_, err = f.svc.ListFindings.Do(ctx, c, &ListFindingsRequest{Project: "A"})
+	case "security_findings_summary":
+		_, err = f.svc.FindingsSummary.Do(ctx, c, &ProjectRequest{Project: "A"})
 	case "config_audit":
 		_, err = f.svc.ConfigAudit.Do(ctx, c, &ConfigAuditRequest{HostTarget: byID})
 	case "get_config_audit":
@@ -107,7 +109,7 @@ func TestPluginScanOperationsAuthorizationMatrix(t *testing.T) {
 	f := newFixture(t)
 	browse := []string{"search_marketplace", "marketplace_versions", "marketplace_status"}
 	reads := append(slices.Clone(browse),
-		"get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings",
+		"get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings", "security_findings_summary",
 		"get_config_audit", "list_config_audits", "list_config_auditors")
 	operator := append(slices.Clone(reads), "security_scan", "config_audit")
 	admin := slices.DeleteFunc(slices.Clone(pluginScanOps), func(op string) bool { return op == "refresh_marketplace" })

@@ -14,7 +14,7 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
 import CommandMenu from "./CommandMenu";
 import { type Command, rankCommands } from "./commandRank";
-import { GLOBAL_NAV, type NavPage, PROJECT_NAV, allPages, hostHref, projectHref, sameSectionHref } from "./nav";
+import { GLOBAL_NAV, type NavPage, PROJECT_NAV, allPages, hostHref, hostsHref, projectHref, sameSectionHref } from "./nav";
 import { useShell } from "./ProjectShell";
 import { useActiveServerId, useServerList } from "./server-switcher/hooks";
 import { hostCommand } from "./TopBar";
@@ -76,7 +76,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
                           label: "Enroll agent",
                           keywords: "add host install",
                           icon: <Plus className="size-4 text-text-secondary" />,
-                          run: go(`${projectHref(slug, "hosts")}?enroll=1`),
+                          run: go(hostsHref(slug, { enroll: "1" })),
                       },
                   ]
                 : []),

@@ -971,6 +971,38 @@ definitions:
       values_hidden_by_mcp:
         type: boolean
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostSummary:
+    properties:
+      approved:
+        description: Approved = Online + Offline.
+        type: integer
+      offline:
+        type: integer
+      online:
+        type: integer
+      pending:
+        type: integer
+      pending_hosts:
+        description: |-
+          PendingHosts names the first hosts waiting for approval, oldest
+          first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef'
+        type: array
+      recently_offline:
+        description: RecentlyOffline are the Offline ones seen since RecentAfter.
+        type: integer
+      recently_offline_days:
+        description: RecentlyOfflineDays is HostRecentlyOfflineDays.
+        type: integer
+      recently_offline_hosts:
+        description: |-
+          RecentlyOfflineHosts names the first of them, the longest away
+          first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostRef'
+        type: array
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostTagView:
     properties:
       created_at_unix:
@@ -1213,6 +1245,11 @@ definitions:
           LatestVersion is the newest version the marketplace index lists
           signed by PublisherKeyID; empty when it lists none.
         type: string
+      online_hosts_behind:
+        description: |-
+          OnlineHostsBehind is how many of them are online: the ones an
+          upgrade can reach now.
+        type: integer
       plugin_id:
         type: string
       publisher_key_id:
@@ -1996,6 +2033,42 @@ definitions:
       message:
         type: string
       path:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.FindingsCategory:
+    properties:
+      category:
+        type: string
+      count:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.FindingsSummary:
+    properties:
+      categories:
+        description: Categories splits them by category, most first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FindingsCategory'
+        type: array
+      critical:
+        type: integer
+      high:
+        type: integer
+      hosts:
+        description: Hosts is how many hosts have one of them.
+        type: integer
+      scanned_hosts:
+        description: ScannedHosts is how many of the approved hosts have been scanned.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.HostRef:
+    properties:
+      alias:
+        type: string
+      hostname:
+        type: string
+      id:
+        type: string
+      last_seen_at:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.SSHKeyOption:
@@ -5844,6 +5917,38 @@ paths:
       summary: List a project's hosts carrying a tag
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/summary:
+    get:
+      description: |-
+        The project's live (unarchived) hosts: how many are approved,
+        online, offline and waiting for approval. recently_offline counts
+        the offline hosts seen in the last recently_offline_days days. Up to
+        three of those, the longest away first, and up to three pending
+        hosts, oldest first, are named. Needs hosts:read.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostSummary'
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Count a project's hosts by presence
+      tags:
+      - hosts
   /api/v1/projects/{pid}/inventory/auth-events/export:
     get:
       description: |-
@@ -6770,6 +6875,38 @@ paths:
       summary: Cancel a resumable plugin job
       tags:
       - resumable-jobs
+  /api/v1/projects/{pid}/security-findings/summary:
+    get:
+      description: |-
+        The critical and high findings of each host's current results,
+        as security-findings?severity=critical,high lists them: how many of
+        each, on how many hosts, and per category. scanned_hosts says how
+        many of the approved hosts have been scanned at all. Needs
+        hosts:read.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FindingsSummary'
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Count a project's critical and high findings
+      tags:
+      - security
   /api/v1/projects/{pid}/topology:
     get:
       parameters:

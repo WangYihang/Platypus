@@ -123,6 +123,34 @@ Click a chip, or tick tags in the **Tags** menu, to filter; the filter
 is kept in the URL (`?tag=env=prod&tag=role=db`), so a filtered list
 can be bookmarked or shared.
 
+## The project overview
+
+A project opens on **Overview**, which starts with **Needs attention**:
+one row per kind of problem, with a count over the whole project and the
+one thing to do about it.
+
+| Row | Counts | Shown to |
+|---|---|---|
+| Security findings | Critical and high findings of each host's current results | everyone |
+| Awaiting approval | Hosts an admin has not approved or rejected | admins |
+| Offline | Approved hosts away for more than a minute and at most 7 days | everyone |
+| Agents | Online agents older than the current release or too old for a plugin version | admins |
+| Plugins | Plugins with a newer version by the same publisher that at least one online host is behind | admins |
+
+Archived hosts are never counted, and neither are their findings, here or
+on the Security page. A host that has been offline for longer than 7 days
+leaves the row; *Fleet* beside it still counts it. Archive a host that is
+gone for good. *Nothing needs attention* appears only when every source
+has answered; one that could not be loaded is named instead.
+
+The page reads these besides the upgrade summaries, all with `hosts:read`:
+
+| Route (`/api/v1/projects/{pid}/…`) | |
+|---|---|
+| `GET hosts/summary` | Hosts approved, online, offline, recently offline and pending, with up to three names of the last two. |
+| `GET security-findings/summary` | Critical and high findings, the hosts and categories they are in, and how many hosts have been scanned. |
+| `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
+
 ## Bulk actions
 
 With a tag filter active and at least one host matching, the host list

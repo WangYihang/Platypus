@@ -28,7 +28,7 @@ const TITLES: Record<string, { title: string; caption: string; section: string }
     },
     "04-project-overview": {
         title: "Project overview dashboard",
-        caption: "4 KPIs · sessions over 24h · top hosts · recent activity. Primary actions live in the page header.",
+        caption: "What needs attention first; then the fleet, sessions over 24h, top hosts and recent activity.",
         section: "Project pages",
     },
     "05-listeners-list": {

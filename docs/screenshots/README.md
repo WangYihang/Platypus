@@ -40,7 +40,7 @@ Same landing as above with two projects seeded.
 
 ### Project overview dashboard
 
-4 KPIs · sessions over 24h · top hosts · recent activity. Primary actions live in the page header.
+What needs attention first; then the fleet, sessions over 24h, top hosts and recent activity.
 
 <img src="04-project-overview.png" alt="Project overview dashboard" width="900">
 

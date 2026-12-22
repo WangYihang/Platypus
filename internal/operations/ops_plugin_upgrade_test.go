@@ -527,6 +527,11 @@ func TestPluginUpdates(t *testing.T) {
 	report(h3, storage.ReportedPlugin{PluginID: "x", Version: "1.2.0", PublisherKeyID: p.id})
 	report(f.dbB, storage.ReportedPlugin{PluginID: "x", Version: "0.1.0", PublisherKeyID: p.id})
 
+	// h3 went away: behind, but out of reach.
+	if _, err := f.db.ExecContext(ctx, `UPDATE hosts SET last_seen_at = ? WHERE id = ?`, time.Now().Add(-time.Hour).UTC(), h3.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	out, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A"})
 	if err != nil {
 		t.Fatal(err)
@@ -535,7 +540,7 @@ func TestPluginUpdates(t *testing.T) {
 		t.Fatalf("updates = %+v", out)
 	}
 	x, y := out.Plugins[0], out.Plugins[1]
-	if x.PluginID != "x" || x.LatestVersion != "1.10.0" || x.HostsBehind != 2 || x.PublisherStatus != PublisherMarketplace ||
+	if x.PluginID != "x" || x.LatestVersion != "1.10.0" || x.HostsBehind != 2 || x.OnlineHostsBehind != 1 || x.PublisherStatus != PublisherMarketplace ||
 		len(x.Installed) != 3 || x.Installed[0].Version != "1.10.0" || x.Installed[2].Version != "1.2.0" {
 		t.Errorf("x = %+v", x)
 	}

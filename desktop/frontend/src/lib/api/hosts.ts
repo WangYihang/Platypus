@@ -300,6 +300,34 @@ export async function listPendingApprovals(pid: string): Promise<Host[]> {
     return j.hosts;
 }
 
+export interface HostRef {
+    id: string;
+    hostname: string;
+    alias: string;
+    last_seen_at: string;
+}
+
+/** The project's unarchived hosts, counted by the server. Rejected hosts
+ *  count nowhere. */
+export interface HostSummary {
+    /** online + offline */
+    approved: number;
+    online: number;
+    offline: number;
+    /** The offline hosts seen in the last recently_offline_days days. */
+    recently_offline: number;
+    recently_offline_days: number;
+    pending: number;
+    /** The first few of them, the longest away first. */
+    recently_offline_hosts: HostRef[];
+    /** The first few of them, oldest first. */
+    pending_hosts: HostRef[];
+}
+
+export async function getHostSummary(pid: string): Promise<HostSummary> {
+    return authJSON<HostSummary>(`/api/v1/projects/${pid}/hosts/summary`);
+}
+
 // Cheap COUNT(*) for the top-bar badge — single integer instead of full host rows.
 export async function pendingApprovalCount(pid: string): Promise<number> {
     const j = await authJSON<{ pending: number }>(
@@ -720,6 +748,8 @@ export interface SessionStats {
     hourly: { start: string; count: number }[];
     /** The hosts that opened the most sessions, most first. */
     top_hosts: { host_id: string; hostname: string; alias: string; count: number }[];
+    /** The last times one of those sessions was opened or closed, newest first. */
+    recent: { session_id: string; host_id: string; hostname: string; alias: string; closed: boolean; at: string }[];
 }
 
 export async function getSessionStats(pid: string): Promise<SessionStats> {
@@ -942,6 +972,22 @@ export async function listHostScans(
         `/api/v1/projects/${pid}/hosts/${hid}/security-scans${qs}`,
     );
     return j.scans ?? [];
+}
+
+/** The project's critical and high findings, counted by the server. */
+export interface FindingsSummary {
+    critical: number;
+    high: number;
+    /** Hosts with at least one of them. */
+    hosts: number;
+    /** Most first. */
+    categories: { category: string; count: number }[];
+    /** Approved hosts that have been scanned at all. */
+    scanned_hosts: number;
+}
+
+export async function getFindingsSummary(pid: string): Promise<FindingsSummary> {
+    return authJSON<FindingsSummary>(`/api/v1/projects/${pid}/security-findings/summary`);
 }
 
 // listProjectFindings powers the cross-host Security top-tab. The

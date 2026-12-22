@@ -72,6 +72,30 @@ func (h *SecurityFindingsHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
+// Summary handles GET /api/v1/projects/:pid/security-findings/summary.
+//
+// @Summary     Count a project's critical and high findings
+// @Description The critical and high findings of each host's current results,
+// @Description as security-findings?severity=critical,high lists them: how many of
+// @Description each, on how many hosts, and per category. scanned_hosts says how
+// @Description many of the approved hosts have been scanned at all. Needs
+// @Description hosts:read.
+// @Tags        security
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} storage.FindingsSummary
+// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/security-findings/summary [get]
+func (h *SecurityFindingsHandler) Summary(c *gin.Context) {
+	res, err := h.ops.FindingsSummary.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 func findingsFilterFromQuery(c *gin.Context) storage.ListFindingsFilter {
 	filter := storage.ListFindingsFilter{
 		HostID:   c.Query("host_id"),
@@ -94,6 +118,7 @@ func RegisterV1SecurityFindingsRoutes(engine *gin.Engine, h *SecurityFindingsHan
 	g := engine.Group("/api/v1/projects/:pid/security-findings")
 	g.Use(rbac.RequireAuth())
 	g.GET("", h.List)
+	g.GET("/summary", h.Summary)
 }
 
 // splitCSV splits "a,b,,c" into []string{"a","b","c"}, trimming

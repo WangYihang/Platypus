@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
@@ -47,6 +48,9 @@ type PluginUpdate struct {
 	// HostsBehind is how many hosts run a version older than
 	// LatestVersion.
 	HostsBehind int `json:"hosts_behind"`
+	// OnlineHostsBehind is how many of them are online: the ones an
+	// upgrade can reach now.
+	OnlineHostsBehind int `json:"online_hosts_behind"`
 	// BehindAgentIDs are the agent ids of the hosts behind, at most
 	// MaxBulkAgents (one bulk upgrade), in agent id order.
 	BehindAgentIDs []string `json:"behind_agent_ids,omitempty"`
@@ -68,7 +72,7 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 	if err != nil {
 		return nil, listError("list installed plugins", err)
 	}
-	counts, err := repo.ProjectPluginVersions(ctx, req.Project, ids)
+	counts, err := repo.ProjectPluginVersions(ctx, req.Project, ids, time.Now().Add(-HostOnlineWindow))
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "count installed plugins", Err: err}
 	}
@@ -83,7 +87,7 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 		listed := s.listedVersions(ctx, u.PluginID, u.PublisherKeyID)
 		if len(listed) > 0 {
 			u.LatestVersion = listed[0]
-			if err := s.hostsBehind(ctx, req.Project, &u); err != nil {
+			if err := s.hostsBehind(ctx, req.Project, &u, group); err != nil {
 				return nil, err
 			}
 		}
@@ -95,11 +99,12 @@ func (s *Service) pluginUpdates(ctx context.Context, _ *Call, req *PluginUpdates
 
 // hostsBehind counts u's hosts that run a version older than
 // LatestVersion and names the first MaxBulkAgents of them.
-func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpdate) error {
+func (s *Service) hostsBehind(ctx context.Context, project string, u *PluginUpdate, installed []storage.PluginVersionCount) error {
 	var older []string
-	for _, v := range u.Installed {
+	for _, v := range installed {
 		if CompareVersions(v.Version, u.LatestVersion) < 0 {
 			u.HostsBehind += v.Hosts
+			u.OnlineHostsBehind += v.Online
 			older = append(older, v.Version)
 		}
 	}

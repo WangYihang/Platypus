@@ -131,14 +131,19 @@ func TestHostPlugins_ProjectPluginVersions(t *testing.T) {
 		t.Fatal("bad cursor accepted")
 	}
 
-	got, err := db.HostPlugins().ProjectPluginVersions(ctx, p1.ID, []string{"x", "y", "z", "w"})
+	for id, seen := range map[string]time.Time{h1.ID: now, h2.ID: now.Add(-time.Hour)} {
+		if _, err := db.ExecContext(ctx, `UPDATE hosts SET approval_status = 'approved', last_seen_at = ? WHERE id = ?`, seen.UTC(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := db.HostPlugins().ProjectPluginVersions(ctx, p1.ID, []string{"x", "y", "z", "w"}, now.Add(-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []storage.PluginVersionCount{
 		{PluginID: "x", PublisherKeyID: "k1", Version: "1.10.0", Hosts: 1},
-		{PluginID: "x", PublisherKeyID: "k1", Version: "1.9.0", Hosts: 1},
-		{PluginID: "y", PublisherKeyID: "k2", Version: "1.0.0", Hosts: 1},
+		{PluginID: "x", PublisherKeyID: "k1", Version: "1.9.0", Hosts: 1, Online: 1},
+		{PluginID: "y", PublisherKeyID: "k2", Version: "1.0.0", Hosts: 1, Online: 1},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("versions = %+v, want %+v", got, want)

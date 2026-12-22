@@ -525,6 +525,8 @@ export interface PluginUpdate {
     /** Newest version the marketplace lists signed by the same key. */
     latest_version?: string;
     hosts_behind: number;
+    /** How many of them are online. */
+    online_hosts_behind: number;
     /** Agent ids of the hosts behind, at most one bulk call (500). */
     behind_agent_ids?: string[];
 }

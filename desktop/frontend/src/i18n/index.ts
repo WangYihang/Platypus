@@ -26,7 +26,6 @@ import enLogs from "./locales/en-US/logs.json";
 import enNotifications from "./locales/en-US/notifications.json";
 import enOnboarding from "./locales/en-US/onboarding.json";
 import enPreferences from "./locales/en-US/preferences.json";
-import enProjectOverview from "./locales/en-US/projectOverview.json";
 import enSecurity from "./locales/en-US/security.json";
 
 import zhActivities from "./locales/zh-CN/activities.json";
@@ -38,7 +37,6 @@ import zhLogs from "./locales/zh-CN/logs.json";
 import zhNotifications from "./locales/zh-CN/notifications.json";
 import zhOnboarding from "./locales/zh-CN/onboarding.json";
 import zhPreferences from "./locales/zh-CN/preferences.json";
-import zhProjectOverview from "./locales/zh-CN/projectOverview.json";
 import zhSecurity from "./locales/zh-CN/security.json";
 
 export const SUPPORTED_LANGUAGES = ["en-US", "zh-CN"] as const;
@@ -74,7 +72,6 @@ export const i18nReady = i18n
             "notifications",
             "onboarding",
             "preferences",
-            "projectOverview",
             "security",
         ],
         defaultNS: "common",
@@ -94,7 +91,6 @@ export const i18nReady = i18n
                 notifications: enNotifications,
                 onboarding: enOnboarding,
                 preferences: enPreferences,
-                projectOverview: enProjectOverview,
                 security: enSecurity,
             },
             "zh-CN": {
@@ -107,7 +103,6 @@ export const i18nReady = i18n
                 notifications: zhNotifications,
                 onboarding: zhOnboarding,
                 preferences: zhPreferences,
-                projectOverview: zhProjectOverview,
                 security: zhSecurity,
             },
         },

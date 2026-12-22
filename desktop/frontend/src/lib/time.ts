@@ -19,6 +19,11 @@ export function fromNow(value: string | Date | null | undefined): string {
     return dayjs(value).fromNow();
 }
 
+// ago renders how long since a timestamp: "3 hours", "a day".
+export function ago(value: string | Date): string {
+    return dayjs(value).fromNow(true);
+}
+
 // JUST_NOW_MS is the window under which fromNowPrecise collapses to
 // "just now": a value this fresh is effectively the current moment, and
 // an online host's heartbeat keeps its last_seen_at inside it.

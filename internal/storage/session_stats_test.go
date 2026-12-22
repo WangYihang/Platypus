@@ -63,6 +63,20 @@ func TestSessions_StatsAndSearch(t *testing.T) {
 	if top, err = repo.TopHosts(ctx, p.ID, from, 1); err != nil || len(top) != 1 {
 		t.Fatalf("top 1 = %+v %v", top, err)
 	}
+	// Four sessions opened since from, one of them closed again (just now).
+	events, err := repo.RecentEvents(ctx, p.ID, from, 10)
+	if err != nil || len(events) != 5 {
+		t.Fatalf("events = %+v %v", events, err)
+	}
+	if e := events[0]; e.SessionID != "first" || !e.Closed || time.Since(e.At) > time.Minute || e.Alias != "Front_Door" {
+		t.Fatalf("newest event = %+v", e)
+	}
+	if e := events[4]; e.SessionID != "first" || e.Closed || !e.At.Equal(from) || e.Hostname != "web-01" {
+		t.Fatalf("oldest event = %+v", e)
+	}
+	if events, err = repo.RecentEvents(ctx, p.ID, from, 2); err != nil || len(events) != 2 || events[1].SessionID != "last" {
+		t.Fatalf("two events = %+v %v", events, err)
+	}
 	open, err := repo.OpenByHost(ctx, p.ID)
 	if err != nil || len(open) != 2 || open[web.ID] != 3 || open[dbh.ID] != 1 {
 		t.Fatalf("open = %v %v", open, err)

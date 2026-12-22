@@ -1,329 +1,274 @@
-import { useMemo } from "react";
-import { Monitor, Users } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CloudDownload } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Link } from "react-router-dom";
 
+import DataList from "@/components/DataList";
+import InlineError from "@/components/InlineError";
+import Mono from "@/components/Mono";
+import PageShell from "@/components/PageShell";
+import RefreshButton from "@/components/RefreshButton";
+import RelativeTime from "@/components/RelativeTime";
+import Section from "@/components/Section";
+import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
-
-import ActivityFeed, { ActivityItem } from "../components/ActivityFeed";
-import AutoGrid from "../components/AutoGrid";
-import BarChartCard, { BarPoint } from "../components/charts/BarChartCard";
-import Card from "../components/Card";
 import { Skeleton } from "@/components/ui/skeleton";
-import LineChartCard, { LinePoint } from "../components/charts/LineChartCard";
-import MetricCard from "../components/MetricCard";
-import Mono from "../components/Mono";
-import PageShell from "../components/PageShell";
-import RefreshButton from "../components/RefreshButton";
-import { palette, space } from "../layout/theme";
+import { hostHref, hostsHref, projectHref } from "@/layout/nav";
 import {
-    Host,
-    Project,
-    SessionRow,
+    getFindingsSummary,
+    getHostSummary,
     getServerInfo,
     getSessionStats,
-    listProjectSessions,
-} from "../lib/api";
-import { qk } from "../lib/queryKeys";
-import { useProjectHosts } from "../lib/queries/hosts";
-import { fromNow, hostCounts } from "../lib/time";
-import InlineError from "@/components/InlineError";
-import ChoiceCard from "@/components/ChoiceCard";
-import StateView from "@/components/StateView";
-import { hostHref, projectHref } from "@/layout/nav";
+    type HostSummary,
+    type Project,
+    type SessionStats,
+} from "@/lib/api";
+import { listAllPluginUpdates } from "@/lib/api/agents/plugins";
 import { hostName } from "@/lib/hostName";
+import { qk } from "@/lib/queryKeys";
+import { hasRole } from "@/lib/roles";
+import { useProjectRoleQuery } from "@/lib/useProjectRole";
 
-// RECENT_SESSIONS is how many sessions the activity feed shows.
-const RECENT_SESSIONS = 10;
+import { plural, useAgentUpgradeSummary } from "./fleet/agentUpgrades";
+import type { Source } from "./overview/attention";
+import NeedsAttention from "./overview/NeedsAttention";
+import SessionsChart from "./overview/SessionsChart";
 
-interface Props {
-    project: Project;
-    onOpenMembers?: () => void;
-}
+const POLL_MS = 30_000;
 
-// ProjectOverview is the dashboard at /projects/:slug/overview. Four
-// KPI tiles (hosts / online / ingress / live sessions), a 24h sessions
-// line chart, top-hosts bar, recent activity feed, and a quick-actions
-// row at the bottom. The unified ingress means there's only one
-// public endpoint agents dial, so the old per-listener mini-list has
-// been retired.
-export default function ProjectOverview({ project, onOpenMembers }: Props) {
-    const navigate = useNavigate();
-    const { publicAddr, hosts, stats, recent, loading, error, refresh } = useOverviewData(project.id);
-
-    const linePoints = useMemo<LinePoint[]>(() => (stats?.hourly ?? []).map(hourPoint), [stats]);
-
-    const barPoints = useMemo<BarPoint[]>(
-        () =>
-            (stats?.top_hosts ?? []).map((h) => ({
-                label: h.alias || h.hostname || h.host_id.slice(0, 8),
-                value: h.count,
-            })),
-        [stats],
-    );
-
-    const activity = useMemo<ActivityItem[]>(() => {
-        if (!recent || !hosts) return [];
-        const hostLabel = (id: string) => {
-            const h = hosts.find((x) => x.id === id);
-            return hostName(h ?? { id });
-        };
-        return recent.map((s) => ({
-                id: s.id,
-                when: fromNow(s.connected_at),
-                tone: s.disconnected_at ? ("neutral" as const) : ("success" as const),
-                actor: <Mono>{s.id.slice(0, 8)}</Mono>,
-                verb: s.disconnected_at ? "closed on" : "opened on",
-                target: <span style={{ color: palette.textPrimary }}>{hostLabel(s.host_id)}</span>,
-                onClick: () =>
-                    navigate(hostHref(project.slug, s.host_id)),
-            }));
-    }, [recent, hosts, navigate, project.slug]);
+// ProjectOverview is the page a project opens on: first what needs the
+// caller, then how the fleet is doing. Every number is counted by the
+// server over the whole project.
+export default function ProjectOverview({ project }: { project: Project }) {
+    const { slug } = project;
+    const { sources, stats, info, refresh, refreshing } = useOverview(project.id);
 
     return (
         <PageShell
             title={project.name}
-            subtitle={
-                <>
-                    <Mono color={palette.textMuted}>
-                        {project.slug}
-                    </Mono>{" "}
-                    · overview
-                </>
-            }
             actions={
                 <>
-                    <RefreshButton loading={loading} onClick={refresh} />
-                    {onOpenMembers && (
-                        <Button size="sm" variant="outline" onClick={onOpenMembers}>
-                            <Users className="size-3.5" />
-                            Members
+                    <RefreshButton iconOnly loading={refreshing} onClick={refresh} />
+                    {hasRole(sources.role.role, "admin") && (
+                        <Button asChild size="sm">
+                            <Link to={hostsHref(slug, { enroll: "1" })}>
+                                <CloudDownload />
+                                Enroll agent
+                            </Link>
                         </Button>
                     )}
                 </>
             }
         >
-            {hosts === null || stats === null || recent === null ? (
-                error ? (
-                    <StateView state="error" what="the overview" error={error} onRetry={refresh} />
-                ) : (
-                    <ProjectOverviewSkeleton />
-                )
-            ) : (
-                <>
-                    <InlineError error={error} what="Could not refresh the overview" onRetry={refresh} />
-                    <OverviewTiles slug={project.slug} hosts={hosts} live={stats.live} />
-
-                    <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                        <LineChartCard
-                            title="Sessions (last 24h)"
-                            hint="New sessions per hour, across every host."
-                            seriesLabel="Sessions per hour"
-                            data={linePoints}
-                        />
-                        <BarChartCard
-                            title="Top hosts (24h)"
-                            seriesLabel="Sessions per host"
-                            data={barPoints}
-                        />
+            {/* Two columns, each as high as its own content. On a phone they
+                are one, with the chart moved below the fleet. */}
+            <div className="flex flex-col gap-8 pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-10">
+                <div className="contents min-w-0 flex-col gap-8 lg:flex">
+                    <NeedsAttention project={project} sources={sources} />
+                    <div className="order-1">
+                        <Section
+                            title="Sessions, last 24 hours"
+                            aside={stats.data && `${stats.data.total} new, by hour`}
+                        >
+                            <Loaded source={stats} what="the sessions" height="h-44">
+                                {(s) => <SessionsChart hourly={s.hourly} total={s.total} />}
+                            </Loaded>
+                        </Section>
                     </div>
-
-                    <div className="grid gap-3 md:grid-cols-2">
-                        <Card header="Ingress" className="text-sm text-text-secondary">
-                            Agents dial a single TLS port (ALPN-multiplexed) and
-                            enrol with a project-scoped PAT. The ingress address
-                            below is what the install script and mesh bootstrap
-                            hand out:
-                            <div style={{ marginTop: space[3] }}>
-                                <Mono>{publicAddr || "— not reported —"}</Mono>
-                            </div>
-                        </Card>
-
-                        <Card header="Recent activity">
-                            <ActivityFeed
-                                items={activity}
-                                emptyHint="No sessions in the last 24h."
-                            />
-                        </Card>
+                </div>
+                <div className="contents min-w-0 flex-col gap-8 lg:flex">
+                    <Section title="Fleet">
+                        <DataList
+                            className="border-t [&_dd]:text-right [&_dd]:tabular-nums"
+                            items={fleetFacts(slug, sources.hosts, stats, info)}
+                        />
+                    </Section>
+                    <Section title="Top hosts" aside="Sessions, 24h">
+                        <Loaded source={stats} what="the top hosts">
+                            {(s) => <TopHosts slug={slug} hosts={s.top_hosts} />}
+                        </Loaded>
+                    </Section>
+                    <div className="order-1">
+                        <Section
+                            title="Recent activity"
+                            aside={
+                                <Link to={projectHref(slug, "activity/sessions")} className="hover:underline">
+                                    All activity
+                                </Link>
+                            }
+                        >
+                            <Loaded source={stats} what="recent activity" height="h-44">
+                                {(s) => <RecentActivity slug={slug} events={s.recent} />}
+                            </Loaded>
+                        </Section>
                     </div>
-
-                    <Card header="Quick actions">
-                        <AutoGrid minSize={240} gap={3}>
-                            <ChoiceCard
-                                icon={<Monitor className="size-4" />}
-                                title="Open Hosts"
-                                onClick={() => navigate(projectHref(project.slug, "hosts"))}
-                            >
-                                List and topology views of every host in this project.
-                            </ChoiceCard>
-                            {onOpenMembers && (
-                                <ChoiceCard
-                                    icon={<Users className="size-4" />}
-                                    title="Invite members"
-                                    onClick={onOpenMembers}
-                                >
-                                    Grant operator or viewer access to other users.
-                                </ChoiceCard>
-                            )}
-                        </AutoGrid>
-                    </Card>
-                </>
-            )}
+                </div>
+            </div>
         </PageShell>
     );
 }
 
-// useOverviewData reads what the dashboard shows. hosts, stats and
-// recent are null until their first answer.
-function useOverviewData(projectID: string) {
-    const queryClient = useQueryClient();
-
-    const serverInfoQuery = useQuery({
-        queryKey: qk.serverInfo(),
-        queryFn: () => getServerInfo(),
+// useOverview reads what the page shows, each part on its own so that one
+// failure leaves the rest. What only an admin may read is asked for only
+// by an admin.
+function useOverview(projectID: string) {
+    const qc = useQueryClient();
+    const role = useProjectRoleQuery(projectID);
+    const isAdmin = hasRole(role.role, "admin");
+    const hosts = useQuery({
+        queryKey: qk.hostSummary(projectID),
+        queryFn: () => getHostSummary(projectID),
+        refetchInterval: POLL_MS,
     });
-    const hostsQuery = useProjectHosts(projectID);
-    // The figures and charts are counted by the server (#526); the
-    // activity feed only needs the newest few sessions. Both refresh
-    // with qk.projectSessions.
-    const statsQuery = useQuery({
+    const findings = useQuery({
+        queryKey: qk.findingsSummary(projectID),
+        queryFn: () => getFindingsSummary(projectID),
+        refetchInterval: POLL_MS,
+    });
+    const agents = useAgentUpgradeSummary(isAdmin ? projectID : "");
+    const plugins = useQuery({
+        queryKey: qk.pluginUpdates(projectID),
+        queryFn: () => listAllPluginUpdates(projectID),
+        enabled: isAdmin,
+    });
+    const stats = useQuery({
         queryKey: qk.sessionStats(projectID),
         queryFn: () => getSessionStats(projectID),
+        refetchInterval: POLL_MS,
     });
-    const recentQuery = useQuery({
-        queryKey: [...qk.projectSessions(projectID), "recent"] as const,
-        queryFn: () => {
-            const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-            return listProjectSessions(projectID, { since, limit: RECENT_SESSIONS });
-        },
-    });
+    const info = useQuery({ queryKey: qk.serverInfo(), queryFn: getServerInfo });
 
-    const publicAddr = serverInfoQuery.data?.public_addr || "";
-    const hosts: Host[] | null = hostsQuery.data ?? null;
-    const stats = statsQuery.data ?? null;
-    const recent: SessionRow[] | null = recentQuery.data?.items ?? null;
-    const loading =
-        serverInfoQuery.isFetching ||
-        hostsQuery.isFetching ||
-        statsQuery.isFetching ||
-        recentQuery.isFetching;
-    const error =
-        serverInfoQuery.error ?? hostsQuery.error ?? statsQuery.error ?? recentQuery.error ?? null;
-
-    function refresh() {
-        void queryClient.invalidateQueries({ queryKey: qk.serverInfo() });
-        void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
-        void queryClient.invalidateQueries({ queryKey: qk.projectSessions(projectID) });
+    const [refreshing, setRefreshing] = useState(false);
+    async function refresh() {
+        setRefreshing(true);
+        const keys = [
+            qk.members(projectID),
+            qk.hostSummary(projectID),
+            qk.findingsSummary(projectID),
+            qk.agentUpgradeSummary(projectID),
+            qk.pluginUpdates(projectID),
+            qk.sessionStats(projectID),
+            qk.serverInfo(),
+        ];
+        await Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
+        setRefreshing(false);
     }
 
-    return { publicAddr, hosts, stats, recent, loading, error, refresh };
+    return { sources: { role, hosts, findings, agents, plugins }, stats, info, refresh, refreshing };
 }
 
-// OverviewTiles is the row of headline figures. Hosts waiting for
-// approval get a tile of their own, and only while there are any.
-function OverviewTiles({ slug, hosts, live }: { slug: string; hosts: Host[]; live: number }) {
-    const { online, pending } = hostCounts(hosts);
-    const approved = hosts.length - pending;
+// Loaded is a part of the page once its source has answered, and says so
+// when that failed.
+function Loaded<T>({
+    source,
+    what,
+    height = "h-24",
+    children,
+}: {
+    source: Source<T>;
+    what: string;
+    height?: string;
+    children: (data: T) => ReactNode;
+}) {
+    if (source.data !== undefined) return children(source.data);
+    if (source.error) {
+        return <InlineError what={`Could not load ${what}`} error={source.error} onRetry={source.refetch} />;
+    }
+    return <Skeleton className={height} data-testid="overview-skeleton" />;
+}
+
+function fleetFacts(
+    slug: string,
+    hosts: Source<HostSummary>,
+    stats: Source<SessionStats>,
+    info: Source<{ public_addr: string }>,
+) {
+    const fact = <T,>(source: Source<T>, value: (data: T) => ReactNode): ReactNode => {
+        if (source.data !== undefined) return value(source.data);
+        if (source.error) return <span className="text-text-secondary">Could not load</span>;
+        return <Skeleton className="ml-auto h-5 w-20" data-testid="overview-skeleton" />;
+    };
+    const h = hosts.data;
+    const gone = h ? h.offline - h.recently_offline : 0;
+    return [
+        { label: "Online", value: fact(hosts, (d) => `${d.online} of ${plural(d.approved, "host")}`) },
+        // Away for so long that "Needs attention" leaves them out.
+        ...(h && gone > 0
+            ? [
+                  {
+                      label: `Offline > ${h.recently_offline_days} days`,
+                      value: (
+                          <Link to={hostsHref(slug, { status: "offline" })} className="hover:underline">
+                              {plural(gone, "host")}
+                          </Link>
+                      ),
+                  },
+              ]
+            : []),
+        { label: "Live sessions", value: fact(stats, (d) => d.live) },
+        { label: "Ingress", value: fact(info, (d) => (d.public_addr ? <Mono size="sm">{d.public_addr}</Mono> : "—")) },
+    ];
+}
+
+const NO_SESSIONS = <p className="text-sm text-text-secondary">No sessions in the last 24 hours.</p>;
+
+function TopHosts({ slug, hosts }: { slug: string; hosts: SessionStats["top_hosts"] }) {
+    if (hosts.length === 0) return NO_SESSIONS;
+    const most = Math.max(...hosts.map((h) => h.count));
     return (
-        <AutoGrid minSize={220} gap={3}>
-            <MetricCard label="Hosts" value={hosts.length} />
-            <MetricCard
-                label="Online now"
-                value={online}
-                accent={online > 0 ? "success" : "default"}
-                hint={
-                    approved > 0
-                        ? `${online} of ${approved} hosts reachable`
-                        : undefined
-                }
-            />
-            {/* Ingress is an address, not a stat — surfaced in
-                the dedicated "Ingress" Card below the chart row
-                instead of a KPI tile. Mixing host:port into the
-                same big-number slot wrecked the grid rhythm. */}
-            <MetricCard
-                label="Live sessions"
-                value={live}
-                accent={live > 0 ? "success" : "default"}
-            />
-            {pending > 0 && (
-                <MetricCard
-                    label="Pending approval"
-                    value={pending}
-                    accent="warning"
-                    hint={
-                        <Link
-                            to={projectHref(slug, "hosts/enrollment/approvals")}
-                            className="underline underline-offset-2"
-                        >
-                            Review waiting hosts
-                        </Link>
-                    }
-                />
-            )}
-        </AutoGrid>
+        <ol className="text-sm">
+            {hosts.map((h) => (
+                <li key={h.host_id} className="flex h-7 items-center gap-3">
+                    <HostLink slug={slug} host={h} className="w-24" />
+                    <span aria-hidden className="h-1 flex-1 overflow-hidden rounded-pill bg-border">
+                        <span
+                            className="block h-full rounded-pill bg-text-secondary"
+                            style={{ width: `${(h.count / most) * 100}%` }}
+                        />
+                    </span>
+                    <span className="min-w-5 text-right text-text-secondary tabular-nums">
+                        {h.count}
+                        <span className="sr-only"> sessions</span>
+                    </span>
+                </li>
+            ))}
+        </ol>
     );
 }
 
-// ProjectOverviewSkeleton matches the populated layout: a 3-tile KPI
-// grid, a 2:1 chart row, a 1:1 ingress / activity row. Same column
-// shapes as the loaded view so the loaded ↔ loading transition is a
-// content swap with no layout pop. Tagged
-// data-testid="overview-skeleton" so the spec can detect the
-// loading state without depending on Tailwind class names.
-function ProjectOverviewSkeleton() {
+function RecentActivity({ slug, events }: { slug: string; events: SessionStats["recent"] }) {
+    if (events.length === 0) return NO_SESSIONS;
     return (
-        <>
-            <AutoGrid minSize={220} gap={3}>
-                {Array.from({ length: 3 }).map((_, i) => (
-                    <Card key={i} data-testid="overview-skeleton">
-                        <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
-                            <Skeleton className="h-3 w-16" />
-                            <Skeleton className="h-7 w-20" />
-                            <Skeleton className="h-3 w-32" />
-                        </div>
-                    </Card>
-                ))}
-            </AutoGrid>
-            <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <Card data-testid="overview-skeleton">
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        <Skeleton className="h-4 w-40" />
-                        <Skeleton className="h-3 w-56" />
-                        <Skeleton className="h-40 w-full" />
-                    </div>
-                </Card>
-                <Card data-testid="overview-skeleton">
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="h-40 w-full" />
-                    </div>
-                </Card>
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-                <Card data-testid="overview-skeleton">
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        <Skeleton className="h-4 w-24" />
-                        <Skeleton className="h-3 w-3/4" />
-                        <Skeleton className="h-3 w-1/2" />
-                    </div>
-                </Card>
-                <Card data-testid="overview-skeleton">
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="h-3 w-full" />
-                        <Skeleton className="h-3 w-5/6" />
-                        <Skeleton className="h-3 w-2/3" />
-                    </div>
-                </Card>
-            </div>
-        </>
+        <ul className="text-sm">
+            {events.map((e) => (
+                <li key={`${e.session_id}|${e.closed}`} className="flex h-9 items-center gap-2 border-t">
+                    <StatusDot tone={e.closed ? "neutral" : "success"} />
+                    <HostLink slug={slug} host={e} />
+                    <span className="shrink-0 text-text-secondary">session {e.closed ? "closed" : "opened"}</span>
+                    <RelativeTime value={e.at} className="ml-auto shrink-0 text-text-secondary" />
+                </li>
+            ))}
+        </ul>
     );
 }
 
-// hourPoint labels an hourly count with the local time it starts at.
-function hourPoint({ start, count }: { start: string; count: number }): LinePoint {
-    const at = new Date(start);
-    const label = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    return { label, value: count, ts: at.getTime() };
+function HostLink({
+    slug,
+    host,
+    className = "",
+}: {
+    slug: string;
+    host: { host_id: string; hostname: string; alias: string };
+    className?: string;
+}) {
+    const name = hostName({ id: host.host_id, hostname: host.hostname, primary_alias: host.alias });
+    return (
+        <Link
+            to={hostHref(slug, host.host_id)}
+            title={name}
+            className={`truncate font-medium hover:underline ${className}`}
+        >
+            {name}
+        </Link>
+    );
 }

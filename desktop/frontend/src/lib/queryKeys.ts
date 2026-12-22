@@ -15,6 +15,9 @@ export const qk = {
     // --- Hosts / sessions / processes -----------------------------
     hosts: (projectId: string) =>
         ["hosts", projectId] as const,
+    // Below the host list: what reloads it reloads the counts.
+    hostSummary: (projectId: string) =>
+        ["hosts", projectId, "summary"] as const,
     host: (projectId: string, hostId: string) =>
         ["host", projectId, hostId] as const,
     hostSysInfo: (projectId: string, hostId: string) =>
@@ -64,6 +67,10 @@ export const qk = {
         ["resumableSchedules", projectId, agentId] as const,
     projectSecurityFindings: (projectId: string, opts: ListProjectFindingsOpts) =>
         ["projectSecurityFindings", projectId, opts] as const,
+    findingsSummary: (projectId: string) =>
+        ["projectSecurityFindings", projectId, "summary"] as const,
+    pluginUpdates: (projectId: string) =>
+        ["plugin-updates", projectId] as const,
     pendingHosts: (projectId: string) =>
         ["pendingHosts", projectId] as const,
     pendingHostsCount: (projectId: string) =>

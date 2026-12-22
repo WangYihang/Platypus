@@ -431,6 +431,67 @@ func (r *SecurityScansRepo) CountFindings(ctx context.Context, projectID string,
 	return n, false, nil
 }
 
+// FindingsSummary counts a project's current critical and high findings:
+// what ListFindings lists for these severities, without its cap.
+type FindingsSummary struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	// Hosts is how many hosts have one of them.
+	Hosts int `json:"hosts"`
+	// Categories splits them by category, most first.
+	Categories []FindingsCategory `json:"categories"`
+	// ScannedHosts is how many of the approved hosts have been scanned.
+	ScannedHosts int `json:"scanned_hosts"`
+}
+
+// FindingsCategory is how many findings one category has.
+type FindingsCategory struct {
+	Category string `json:"category"`
+	Count    int    `json:"count"`
+}
+
+// Summary counts the project's critical and high findings in SQL.
+func (r *SecurityScansRepo) Summary(ctx context.Context, projectID string) (*FindingsSummary, error) {
+	where, args := findingsWhere(projectID, ListFindingsFilter{Severity: []string{SeverityCritical, SeverityHigh}})
+	cols := `SELECT f.host_id, f.severity, f.category`
+	found := currentFindings(cols, cols, where) + ` cur`
+	args = append(args, args...)
+	out := &FindingsSummary{Categories: []FindingsCategory{}}
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT COUNT(CASE WHEN severity = 'critical' THEN 1 END),
+		       COUNT(CASE WHEN severity = 'high' THEN 1 END),
+		       COUNT(DISTINCT host_id)
+		  FROM `+found, args...).Scan(&out.Critical, &out.High, &out.Hosts); err != nil {
+		return nil, err
+	}
+	if out.Hosts > 0 {
+		if err := r.countCategories(ctx, out, found, args); err != nil {
+			return nil, err
+		}
+	}
+	return out, r.db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM host_security_latest_scans l
+		  JOIN hosts h ON h.id = l.host_id AND h.archived_at IS NULL AND h.approval_status = 'approved'
+		 WHERE l.project_id = ?`, projectID).Scan(&out.ScannedHosts)
+}
+
+func (r *SecurityScansRepo) countCategories(ctx context.Context, out *FindingsSummary, found string, args []any) error {
+	q := `SELECT category, COUNT(*) AS n FROM ` + found + ` GROUP BY category ORDER BY n DESC, category` //nolint:gosec // G202: constant fragments, values bound via args
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var c FindingsCategory
+		if err := rows.Scan(&c.Category, &c.Count); err != nil {
+			return err
+		}
+		out.Categories = append(out.Categories, c)
+	}
+	return rows.Err()
+}
+
 // SSHConfigCheckID is the check the SSH audit replaces (#444), see
 // sshAuditReplaces: the audit's ssh_audit.* findings cover it with more
 // detail.
@@ -512,9 +573,13 @@ func countFindingsQuery(where string) string {
 	return `SELECT COUNT(1) FROM (SELECT 1 FROM ` + currentFindings(`SELECT 1 AS one`, `SELECT 1 AS one`, where) + ` cur LIMIT ?) counted`
 }
 
-// findingsWhere renders the filter (without the keyset predicate).
+// findingsWhere renders the filter (without the keyset predicate). The
+// findings of archived hosts are left out: nobody can act on them.
 func findingsWhere(projectID string, filter ListFindingsFilter) (string, []any) {
-	conds := []string{"l.project_id = ?"}
+	conds := []string{
+		"l.project_id = ?",
+		"EXISTS (SELECT 1 FROM hosts h WHERE h.id = l.host_id AND h.archived_at IS NULL)",
+	}
 	args := []any{projectID}
 	if filter.HostID != "" {
 		conds = append(conds, "l.host_id = ?")

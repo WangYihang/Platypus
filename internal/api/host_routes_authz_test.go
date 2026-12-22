@@ -143,6 +143,8 @@ func TestHostRoutes_DenialsMatchMiddleware(t *testing.T) {
 		{role: "non-member", method: "GET", path: hosts + "/pending", status: 403, want: deniedProjectRole},
 		{role: "viewer", method: "GET", path: hosts + "/pending/count", allowed: true},
 		{role: "non-member", method: "GET", path: hosts + "/pending/count", status: 403, want: deniedProjectRole},
+		{role: "viewer", method: "GET", path: hosts + "/summary", allowed: true},
+		{role: "non-member", method: "GET", path: hosts + "/summary", status: 403, want: deniedProjectRole},
 		{role: "viewer", method: "GET", path: hosts + "/archived", allowed: true},
 		{role: "non-member", method: "GET", path: hosts + "/archived", status: 403, want: deniedProjectRole},
 		{role: "viewer", method: "GET", path: host, allowed: true},
