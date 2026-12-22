@@ -1,13 +1,16 @@
 package storage_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -165,19 +168,25 @@ func TestPaging_HostFilters(t *testing.T) {
 	db, admin, proj := pagingProject(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	for i, name := range []string{"web-1", "web-2", "db-1", "Web-3", "pending"} {
+	facts := map[string]storage.HostIdentity{
+		"web-1": {OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
+		"web-2": {BuildVersion: "2.0"},
+		"db-1":  {OS: "linux", Platform: "ubuntu", MachineType: "baremetal", BuildVersion: "1.0"},
+		"Web-3": {OS: "windows"},
+	}
+	for i, name := range []string{"web-1", "web-2", "db-1", "Web-3", "pending", "rejected"} {
 		seen := now
 		if i%2 == 1 {
 			seen = now.Add(-time.Hour)
 		}
 		approval := storage.HostApprovalApproved
-		if name == "pending" {
-			approval = storage.HostApprovalPending
+		if name == "pending" || name == "rejected" {
+			approval = storage.HostApprovalStatus(name)
 		}
-		h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
-			ProjectID: proj.ID, MachineID: name, Fingerprint: "fp-" + name, Hostname: name, SeenAt: seen,
-			InitialApproval: approval,
-		})
+		ident := facts[name]
+		ident.ProjectID, ident.MachineID, ident.Fingerprint, ident.Hostname, ident.AgentID = proj.ID, name, "fp-"+name, name, "ag-"+name
+		ident.SeenAt, ident.InitialApproval = seen, approval
+		h, err := db.Hosts().Upsert(ctx, &ident)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -185,6 +194,16 @@ func TestPaging_HostFilters(t *testing.T) {
 			if err := db.HostAnnotations().SetTag(ctx, h.ID, proj.ID, "env", "prod", admin.ID, now.Unix()); err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+	// Only a block a newer agent would lift makes a host need an upgrade.
+	for agentID, reason := range map[string]string{
+		"ag-db-1":  plugincompat.NeedsUpgradePrefix + "missing fs.watch",
+		"ag-Web-3": "windows is not supported",
+	} {
+		block := storage.PluginInstallBlock{AgentID: agentID, PluginID: "com.example.p", Version: "1.0.0", Reason: reason, Source: storage.BlockSourceManual}
+		if _, err := db.PluginInstallBlocks().Record(ctx, block, now); err != nil {
+			t.Fatal(err)
 		}
 	}
 	names := func(o storage.HostListOpts) []string {
@@ -203,7 +222,6 @@ func TestPaging_HostFilters(t *testing.T) {
 		}
 		return out
 	}
-	on, off := true, false
 	after := now.Add(-time.Minute)
 	for _, tc := range []struct {
 		name string
@@ -212,8 +230,15 @@ func TestPaging_HostFilters(t *testing.T) {
 	}{
 		{"query is case-insensitive", storage.HostListOpts{Query: "WEB"}, []string{"Web-3", "web-1", "web-2"}},
 		{"query escapes LIKE", storage.HostListOpts{Query: "web_"}, nil},
-		{"online", storage.HostListOpts{Online: &on, OnlineAfter: after}, []string{"db-1", "web-1"}},
-		{"offline", storage.HostListOpts{Online: &off, OnlineAfter: after}, []string{"Web-3", "pending", "web-2"}},
+		{"online", storage.HostListOpts{States: []storage.HostState{storage.HostStateOnline}, OnlineAfter: after}, []string{"db-1", "web-1"}},
+		{"offline", storage.HostListOpts{States: []storage.HostState{storage.HostStateOffline}, OnlineAfter: after}, []string{"Web-3", "web-2"}},
+		{"any of the states", storage.HostListOpts{States: []storage.HostState{storage.HostStateOffline, storage.HostStatePending}, OnlineAfter: after}, []string{"Web-3", "pending", "web-2"}},
+		{"any of the platforms, or the OS without one", storage.HostListOpts{Platforms: []string{"ubuntu", "windows"}}, []string{"Web-3", "db-1", "web-1"}},
+		{"an OS behind a platform does not match", storage.HostListOpts{Platforms: []string{"linux"}}, nil},
+		{"machine type", storage.HostListOpts{MachineTypes: []string{"vm"}}, []string{"web-1"}},
+		{"old builds and query", storage.HostListOpts{NeedsUpgrade: true, OldBuilds: []string{"1.0", "2.0"}, Query: "web"}, []string{"web-1", "web-2"}},
+		{"too old for a plugin, with no old build", storage.HostListOpts{NeedsUpgrade: true}, []string{"db-1"}},
+		{"rejected", storage.HostListOpts{States: []storage.HostState{storage.HostStateRejected}}, []string{"rejected"}},
 		{"tag", storage.HostListOpts{Tags: []storage.TagFilter{{Key: "env", Value: "prod"}}}, []string{"db-1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -225,6 +250,133 @@ func TestPaging_HostFilters(t *testing.T) {
 				t.Fatalf("got %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+// Every order is a stable walk, both ways, in the order the same rows
+// have in Go, with ties in hostname order, while online hosts keep
+// sending heartbeats.
+func TestPaging_HostSorts(t *testing.T) {
+	db, _, proj := pagingProject(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	after := now.Add(-time.Minute)
+	for i := range 40 {
+		ident := storage.HostIdentity{
+			ProjectID: proj.ID, MachineID: fmt.Sprintf("m-%d", i), Fingerprint: fmt.Sprintf("fp-%d", i), AgentID: fmt.Sprintf("ag-%d", i),
+			Hostname: fmt.Sprintf("host-%02d", (i*7)%20), OS: "linux", Platform: []string{"", "ubuntu", "debian"}[i%3],
+			PlatformVersion: []string{"", "22.04"}[i%2], NumCPU: []int{0, 2, 16, 4}[i%4], MemTotalBytes: int64(i%5) << 33,
+			SeenAt: now.Add(-time.Duration(i%8) * 25 * time.Second),
+		}
+		if _, err := db.Hosts().Upsert(ctx, &ident); err != nil {
+			t.Fatal(err)
+		}
+	}
+	platform := func(h *storage.Host) string { return cmp.Or(h.Platform, h.OS) + " " + h.PlatformVersion }
+	seen := func(h *storage.Host) time.Time {
+		if h.LastSeenAt.After(after) {
+			return after
+		}
+		return h.LastSeenAt
+	}
+	for sort, compare := range map[storage.HostSort]func(a, b *storage.Host) int{
+		storage.HostSortHostname: func(a, b *storage.Host) int { return cmp.Compare(a.Hostname, b.Hostname) },
+		storage.HostSortOS:       func(a, b *storage.Host) int { return cmp.Compare(platform(a), platform(b)) },
+		storage.HostSortLastSeen: func(a, b *storage.Host) int { return seen(a).Compare(seen(b)) },
+		storage.HostSortCPU:      func(a, b *storage.Host) int { return cmp.Compare(a.NumCPU, b.NumCPU) },
+		storage.HostSortMemory:   func(a, b *storage.Host) int { return cmp.Compare(a.MemTotalBytes, b.MemTotalBytes) },
+	} {
+		for _, desc := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s desc=%v", sort, desc), func(t *testing.T) {
+				o := storage.HostListOpts{
+					ProjectIDs: []string{proj.ID}, Sort: sort, Desc: desc, OnlineAfter: after,
+					PageOpts: storage.PageOpts{Limit: 7},
+				}
+				var walked []*storage.Host
+				for {
+					pg, err := db.Hosts().ListPage(ctx, o)
+					if err != nil {
+						t.Fatal(err)
+					}
+					walked = append(walked, pg.Hosts...)
+					for _, h := range pg.Hosts {
+						if h.LastSeenAt.After(after) {
+							if err := db.Hosts().TouchLastSeen(ctx, h.AgentID, time.Now().UTC()); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+					if pg.NextCursor == "" {
+						break
+					}
+					// Who is online was settled on the first page.
+					o.Cursor, o.OnlineAfter = pg.NextCursor, time.Now().UTC()
+				}
+				if len(walked) != 40 {
+					t.Fatalf("walked %d hosts, want 40", len(walked))
+				}
+				if !slices.IsSortedFunc(walked, func(a, b *storage.Host) int {
+					c := compare(a, b)
+					if desc {
+						c = -c
+					}
+					return cmp.Or(c, cmp.Compare(a.Hostname, b.Hostname), cmp.Compare(a.ID, b.ID))
+				}) {
+					t.Fatal("the walk is out of order")
+				}
+				o.Desc = !desc
+				o.Cursor = ""
+				first, err := db.Hosts().ListPage(ctx, o)
+				if err != nil {
+					t.Fatal(err)
+				}
+				o.Desc, o.Cursor = desc, first.NextCursor
+				if _, err := db.Hosts().ListPage(ctx, o); !errors.Is(err, storage.ErrInvalidCursor) {
+					t.Fatalf("a cursor of the other order: %v, want ErrInvalidCursor", err)
+				}
+			})
+		}
+	}
+}
+
+func TestHostFacets(t *testing.T) {
+	db, admin, proj := pagingProject(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for i, f := range []storage.HostIdentity{
+		{OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "2.0"},
+		{OS: "linux", Platform: "ubuntu", MachineType: "vm", BuildVersion: "1.0"},
+		{OS: "windows", BuildVersion: "2.0"},
+		{OS: "darwin"},
+	} {
+		f.InitialApproval = storage.HostApprovalApproved
+		if f.OS == "darwin" {
+			f.InitialApproval = storage.HostApprovalPending
+		}
+		f.ProjectID, f.MachineID, f.Fingerprint = proj.ID, fmt.Sprint(i), fmt.Sprint("fp", i)
+		f.SeenAt = now.Add(-time.Duration(i) * 40 * time.Second)
+		h, err := db.Hosts().Upsert(ctx, &f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tag := range [][2]string{{"env", "prod"}, {"canary", ""}}[:1+i%2] {
+			if err := db.HostAnnotations().SetTag(ctx, h.ID, proj.ID, tag[0], tag[1], admin.ID, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	got, err := db.Hosts().Facets(ctx, proj.ID, now.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &storage.HostFacets{
+		Status:      []storage.HostFacet{{Value: "online", Count: 2}, {Value: "offline", Count: 1}, {Value: "pending", Count: 1}},
+		OS:          []storage.HostFacet{{Value: "ubuntu", Count: 2}, {Value: "windows", Count: 1}},
+		MachineType: []storage.HostFacet{{Value: "vm", Count: 2}},
+		Tag:         []storage.HostFacet{{Value: "env=prod", Count: 3}, {Value: "canary", Count: 1}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
 

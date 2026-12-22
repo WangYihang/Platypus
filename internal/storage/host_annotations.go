@@ -125,6 +125,61 @@ func (r *HostAnnotationRepo) DeleteTag(ctx context.Context, hostID, key string) 
 	return n > 0, err
 }
 
+// SetTagOnHosts is SetTag for every one of hostIDs (no repeats), in one
+// transaction, and returns how many hosts changed: one that has the tag
+// with this value already keeps its author and time. Unless every id is
+// a live host of the project nothing changes, and the error is
+// ErrNotFound.
+func (r *HostAnnotationRepo) SetTagOnHosts(ctx context.Context, projectID string, hostIDs []string, key, value, by string, atUnix int64) (int64, error) {
+	return r.onHosts(ctx, projectID, hostIDs, func(tx *sql.Tx, in string, ids []any) (int64, error) {
+		return execCount(ctx, tx, `
+			INSERT INTO host_tags (host_id, project_id, key, value, created_by, created_at_unix)
+			SELECT id, project_id, CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS BIGINT) FROM hosts WHERE id IN (`+in+`)
+			ON CONFLICT(host_id, key) DO UPDATE SET
+				value           = excluded.value,
+				created_by      = excluded.created_by,
+				created_at_unix = excluded.created_at_unix
+			WHERE host_tags.value <> excluded.value`, append([]any{key, value, by, atUnix}, ids...)...)
+	})
+}
+
+// DeleteTagOnHosts is DeleteTag for every one of hostIDs, as
+// SetTagOnHosts, and returns how many hosts had the tag.
+func (r *HostAnnotationRepo) DeleteTagOnHosts(ctx context.Context, projectID string, hostIDs []string, key string) (int64, error) {
+	return r.onHosts(ctx, projectID, hostIDs, func(tx *sql.Tx, in string, ids []any) (int64, error) {
+		return execCount(ctx, tx, `DELETE FROM host_tags WHERE key = ? AND host_id IN (`+in+`)`, append([]any{key}, ids...)...)
+	})
+}
+
+// onHosts runs fn in a transaction in which every one of hostIDs is a
+// live host of the project.
+func (r *HostAnnotationRepo) onHosts(ctx context.Context, projectID string, hostIDs []string,
+	fn func(tx *sql.Tx, in string, ids []any) (int64, error),
+) (int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("host_tags: bulk: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	in, ids := inList(hostIDs)
+	var live int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM hosts WHERE project_id = ? AND archived_at IS NULL AND id IN (`+in+`)`,
+		append([]any{projectID}, ids...)...).Scan(&live); err != nil {
+		return 0, fmt.Errorf("host_tags: bulk: %w", err)
+	}
+	if missing := len(hostIDs) - live; missing > 0 {
+		return 0, fmt.Errorf("%w: %d of %d hosts are archived or not in the project", ErrNotFound, missing, len(hostIDs))
+	}
+	n, err := fn(tx, in, ids)
+	if err != nil {
+		return 0, fmt.Errorf("host_tags: bulk: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("host_tags: bulk: commit: %w", err)
+	}
+	return n, nil
+}
+
 // HostIDsByTag returns the ids of the project's hosts carrying a tag.
 // key is required; an empty value matches any value for that key, a
 // non-empty value matches it exactly. Archived hosts are left out, as

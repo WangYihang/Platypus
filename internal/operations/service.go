@@ -138,6 +138,7 @@ type Service struct {
 
 	ListProjects  *Op[ListProjectsRequest, ListProjectsResult]
 	ListHosts     *Op[ListHostsRequest, ListHostsResult]
+	HostFilters   *Op[ProjectRequest, storage.HostFacets]
 	HostsRevision *Op[HostsRevisionRequest, HostsRevisionResult]
 	GetHost       *Op[GetHostRequest, HostView]
 	ListProcesses *Op[ListProcessesRequest, ListProcessesResult]
@@ -200,6 +201,7 @@ type Service struct {
 	SetHostNote        *Op[SetHostNoteRequest, HostNoteView]
 	SetHostTag         *Op[SetHostTagRequest, HostTagView]
 	DeleteHostTag      *Op[DeleteHostTagRequest, DeleteHostTagResult]
+	BulkTagHosts       *Op[BulkTagHostsRequest, BulkTagHostsResult]
 	ListHostsByTag     *Op[HostsByTagRequest, HostsByTagResult]
 
 	GetHostEnvironment     *Op[HostEnvironmentRequest, HostEnvironmentResult]

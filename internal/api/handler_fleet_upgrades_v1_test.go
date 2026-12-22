@@ -21,6 +21,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -79,6 +80,9 @@ func newFleetTestEnvWith(t *testing.T, db *storage.DB, svc *core.AgentLinkServic
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	RegisterV1FleetUpgradeRoutes(r, e.h, rbac)
+	hosts := NewHostsHandler(db)
+	hosts.ops = operations.New(operations.Deps{DB: db, Links: svc, BulkTasks: e.h.tasks})
+	RegisterV1HostsRoutes(r, hosts, rbac)
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	return e
@@ -310,6 +314,15 @@ func TestFleetUpgradeSummary_Aggregates(t *testing.T) {
 	}
 	if c := got["c"]; c.HeldBack || !c.Outdated || len(c.Blocks) != 0 {
 		t.Fatalf("c = %+v", c)
+	}
+
+	// The host list's filter has the same rule, over all pages.
+	var page hostListResponse
+	if code := e.do(t, http.MethodGet, "/hosts?agent=outdated&limit=2", e.viewerTok, "", &page); code != http.StatusOK {
+		t.Fatalf("hosts status = %d", code)
+	}
+	if page.Total != 3 || page.Hosts[0].Hostname != "host-a" || page.Hosts[1].Hostname != "host-b" {
+		t.Fatalf("outdated hosts = %+v", page)
 	}
 
 	// Without a published build nothing is "outdated"; blocks still count.

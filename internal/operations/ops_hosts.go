@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -73,8 +74,60 @@ type ListHostsRequest struct {
 	Tags    []string `json:"tags,omitempty" jsonschema:"Only hosts carrying every one of these tags: key (any value) or key=value (exact value). Case-sensitive."`
 	Cursor  string   `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
 	Limit   int      `json:"limit,omitempty" jsonschema:"Page size (default 50, at most 200)."`
-	// WithSecurity attaches each host's latest scan summary (HTTP).
+	// The rest is for the web UI's host list (HTTP). States, Platforms
+	// and MachineTypes keep the hosts with any of the values; Agent
+	// "outdated" those UpgradeSummary lists; Sort is a storage.HostSort,
+	// "" for the hostname.
+	States       []string `json:"-"`
+	Platforms    []string `json:"-"`
+	MachineTypes []string `json:"-"`
+	Agent        string   `json:"-"`
+	Sort         string   `json:"-"`
+	Desc         bool     `json:"-"`
+	// WithSecurity attaches each host's latest scan summary.
 	WithSecurity bool `json:"-"`
+}
+
+// HostAgentOutdated is the one value of ListHostsRequest.Agent.
+const HostAgentOutdated = "outdated"
+
+// maxFilterValues caps the values of one host list filter.
+const maxFilterValues = 100
+
+// listOpts validates the request's filters and order.
+func (r *ListHostsRequest) listOpts(projects []string, now time.Time) (storage.HostListOpts, error) {
+	o := storage.HostListOpts{
+		ProjectIDs: projects, Query: r.Query, OnlineAfter: now.Add(-HostOnlineWindow),
+		Platforms: r.Platforms, MachineTypes: r.MachineTypes, NeedsUpgrade: r.Agent != "",
+		Sort: storage.HostSort(r.Sort), Desc: r.Desc,
+		PageOpts: storage.PageOpts{Limit: r.Limit, Cursor: r.Cursor},
+	}
+	var err error
+	if o.Tags, err = ParseTagFilters(r.Tags); err != nil {
+		return o, err
+	}
+	if max(len(r.Tags), len(r.States), len(r.Platforms), len(r.MachineTypes)) > maxFilterValues {
+		return o, Errorf(KindInvalidArgument, "at most %d values per filter", maxFilterValues)
+	}
+	if r.Sort != "" && !o.Sort.Valid() {
+		return o, Errorf(KindInvalidArgument, "cannot sort hosts by %q", r.Sort)
+	}
+	if r.Agent != "" && r.Agent != HostAgentOutdated {
+		return o, Errorf(KindInvalidArgument, "host agent %q: want %s", r.Agent, HostAgentOutdated)
+	}
+	for _, v := range r.States {
+		if !slices.Contains(storage.HostStates, storage.HostState(v)) {
+			return o, Errorf(KindInvalidArgument, "host status %q: want one of %v", v, storage.HostStates)
+		}
+		o.States = append(o.States, storage.HostState(v))
+	}
+	if r.Online != nil {
+		o.States = []storage.HostState{storage.HostStateOnline}
+		if !*r.Online {
+			o.States = storage.HostStates[1:] // all but online
+		}
+	}
+	return o, nil
 }
 
 func (r *ListHostsRequest) scope() Scope {
@@ -148,6 +201,11 @@ func (s *Service) registerHosts() {
 		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
 	}, s.listHosts)
 	s.HostsRevision = define(s, Spec{Name: "hosts_revision", Action: authz.HostsRead}, s.hostsRevision)
+	s.HostFilters = define(s, Spec{
+		Name:   "host_filters",
+		Action: authz.HostsRead,
+		Audit:  &AuditSpec{Category: storage.CategoryAgent, Action: "host.list", Reads: true},
+	}, s.hostFilters)
 	s.GetHost = define(s, Spec{
 		Name:   "get_host",
 		Action: authz.HostsRead,
@@ -165,18 +223,19 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	if req.Project != "" {
 		projects = []string{req.Project}
 	}
-	tagFilters, err := ParseTagFilters(req.Tags)
+	now := time.Now()
+	opts, err := req.listOpts(projects, now)
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
-	// Filters and paging run in SQL, for every origin (#518): a page
-	// reads its own rows, not the fleet.
-	pg, err := s.db.Hosts().ListPage(ctx, storage.HostListOpts{
-		ProjectIDs: projects, Tags: tagFilters, Query: req.Query,
-		Online: req.Online, OnlineAfter: now.Add(-HostOnlineWindow),
-		PageOpts: storage.PageOpts{Limit: req.Limit, Cursor: req.Cursor},
-	})
+	if opts.NeedsUpgrade {
+		if opts.OldBuilds, err = s.oldBuilds(ctx, projects); err != nil {
+			return nil, err
+		}
+	}
+	// Filters, order and paging run in SQL, for every origin (#518): a
+	// page reads its own rows, not the fleet.
+	pg, err := s.db.Hosts().ListPage(ctx, opts)
 	if err != nil {
 		return nil, listError("list hosts", err)
 	}
@@ -185,6 +244,17 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 		return nil, err
 	}
 	return &ListHostsResult{Hosts: hosts, NextCursor: pg.NextCursor, Total: pg.Total}, nil
+}
+
+// oldBuilds are the builds the projects' hosts run that trail the
+// current one, by the rule of UpgradeSummary.
+func (s *Service) oldBuilds(ctx context.Context, projects []string) ([]string, error) {
+	builds, err := s.db.Hosts().Builds(ctx, projects)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list agent builds", Err: err}
+	}
+	latest := s.upg.cache.get(ctx, s.upg.LatestVersion)
+	return slices.DeleteFunc(builds, func(v string) bool { return !AgentVersionOlder(v, latest) }), nil
 }
 
 // hostViews renders a page of hosts with their tags and (when asked)
@@ -233,6 +303,14 @@ func (s *Service) hostsRevision(ctx context.Context, _ *Call, req *HostsRevision
 		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
 	}
 	return &HostsRevisionResult{Rev: rev, Seen: seen}, nil
+}
+
+func (s *Service) hostFilters(ctx context.Context, _ *Call, req *ProjectRequest) (*storage.HostFacets, error) {
+	out, err := s.db.Hosts().Facets(ctx, req.Project, time.Now().Add(-HostOnlineWindow))
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list host filters", Err: err}
+	}
+	return out, nil
 }
 
 func (s *Service) getHost(_ context.Context, c *Call, _ *GetHostRequest) (*HostView, error) {

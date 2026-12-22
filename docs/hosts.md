@@ -39,7 +39,7 @@ pending host that took its place are dropped with that pending row.
 
 Every change is in the activity log: `host.note.set` (with the note's
 length, not its text), `host.tag.set` and `host.tag.delete` (with the
-key).
+key), and one `host.tag.bulk` for a [bulk change](#tag-hosts).
 
 ### REST
 
@@ -49,6 +49,7 @@ key).
 | `PUT hosts/{hid}/note` | `hosts:annotate` | Body `{"note": "..."}`. |
 | `POST hosts/{hid}/tags` | `hosts:annotate` | Body `{"key": "...", "value": "..."}`; adds the tag or replaces its value. |
 | `DELETE hosts/{hid}/tags?key=K` | `hosts:annotate` | Removes one tag; `{"removed": false}` when it was not there. The key is a query parameter so keys with `/` work. |
+| `POST hosts/bulk/tags` | `hosts:annotate` | Adds or removes one tag on up to 500 hosts, [all or none](#tag-hosts). |
 | `GET hosts/by-tag?key=K[&value=V]` | `hosts:read` | Ids of the project's unarchived hosts with the tag (any value, or exactly `V`). |
 
 `{hid}` is the host id (`id` in the host list), not the agent id.
@@ -69,8 +70,9 @@ wrote, not instructions.
 ## Paging the host list
 
 `GET /api/v1/projects/{pid}/hosts` returns one page of the project's
-live hosts, in hostname order (then id), with `next_cursor` and
-`total` (matching hosts over all pages):
+live hosts, in hostname order (then id) unless
+[another is asked for](#searching-filtering-and-sorting), with
+`next_cursor` and `total` (matching hosts over all pages):
 
 ```sh
 curl -H "$H" "$API/hosts?limit=200"
@@ -92,13 +94,49 @@ response. Topology link and machine history are not paged but thinned
 to `max` evenly spaced points (500 by default, at most 2000).
 
 Each page of the host list has its own ETag, so polling an unchanged
-page answers 304. The web UI walks the pages it needs (a 304 on the
-first page reuses the walk it already has) and shows long lists in
-steps of 100 with **Show more**.
+page answers 304. The web UI's host table loads 100 hosts at a time
+(**Load more**) and leaves searching, filtering and sorting to the
+server; host pickers and other lists that need every host walk the pages.
 
-## Filtering the host list by tag
+## Searching, filtering and sorting
 
-`GET /api/v1/projects/{pid}/hosts` returns each host's `tags`
+`GET /api/v1/projects/{pid}/hosts` takes these parameters, together with
+`limit` and `cursor`:
+
+| Parameter | |
+|---|---|
+| `q` | Text anywhere in the host name, OS, platform or an IP address; case does not matter |
+| `status` | `online`, `offline`, `pending` or `rejected` |
+| `os` | The platform (`ubuntu`), or the OS of a host whose agent reports no platform |
+| `machine_type` | `vm`, `container`, … as the agent reports it |
+| `agent` | `outdated`: the hosts `agent_upgrades/summary` lists, whose agent is older than the current build or too old for a plugin version |
+| `tag` | See [below](#filtering-by-tag) |
+| `sort` | `hostname` (the default), `os`, `last_seen`, `cpu` or `memory`; hosts that are equal are in name order |
+| `desc` | `true` for the reverse order |
+
+`status`, `os` and `machine_type` can be repeated:
+any of the values matches. Different parameters all have to match. An
+unknown `status`, `agent` or `sort` answers 400, and so does a cursor taken with
+another `sort`. `last_seen` counts every online host as seen now.
+
+```sh
+curl -H "$H" "$API/hosts?status=offline&os=ubuntu&os=debian&sort=last_seen"
+```
+
+`GET /api/v1/projects/{pid}/hosts/filters` (`hosts:read`) lists the values
+in use of `status`, `os`, `machine_type` and `tag` with the number of
+hosts that have each (`[{"value", "count"}]`, at most 200 per filter).
+Hosts waiting for approval count in `status` only.
+
+In the web UI the search, the filters and the order are in the URL under
+the same names, so a view can be bookmarked or shared. **Columns** adds
+CPU, memory, egress IP, machine ID, machine type and security to the
+table; the choice is kept in the browser. Hosts waiting for approval are
+above the table, whatever the filter.
+
+### Filtering by tag
+
+The host list returns each host's `tags`
 (`[{"key", "value", "created_by", "created_at_unix"}]`, ordered by key)
 and takes repeated `tag` parameters:
 
@@ -118,10 +156,8 @@ The MCP `list_hosts` tool takes the same filters as `tags`
 (`["env=prod", "role=db"]`) and shows each host's tags
 ([MCP](mcp.md#tools)).
 
-In the web UI, the fleet's Cards and Table views show tags as chips.
-Click a chip, or tick tags in the **Tags** menu, to filter; the filter
-is kept in the URL (`?tag=env=prod&tag=role=db`), so a filtered list
-can be bookmarked or shared.
+In the web UI, click a tag in the table, or tick tags in the **Tags**
+menu, to filter.
 
 ## The project overview
 
@@ -153,30 +189,56 @@ The page reads these besides the upgrade summaries, all with `hosts:read`:
 
 ## Bulk actions
 
-With a tag filter active and at least one host matching, the host list
-shows **Bulk actions (N)** with **Run command…**, **Upgrade agents…**
-and **Install plugin…**.
+Tick hosts in the host list and a bar offers **Run command…**,
+**Tag…**, **Upgrade…** and **Install plugin…** for them. The box in the
+header ticks the hosts loaded so far; **Select all N hosts** then loads
+and ticks every host that matches the search and filters. Changing
+either drops the selection. With a tag filter active and at least one
+host matching, **Bulk actions (N)** offers the same for every matching
+host without ticking.
 
-Each dialog opens on a snapshot of the filtered hosts taken at that
-moment, one tickbox per host, all ticked. Hosts without an agent are
+Except for tags, each dialog opens on a snapshot of the hosts taken at
+that moment, one tickbox per host, all ticked. Hosts without an agent are
 listed but cannot be picked; offline hosts can, and are reported as
 offline. The request goes to the agent ids of the ticked hosts, never
-to whatever the tag matches later. The tag filter is sent along as a
-`selector` (e.g. `tag:env=prod,tag:role=db`) and only recorded in the
+to whatever the tag matches later. From the **Bulk actions** menu the
+tag filter is sent along as a `selector` (e.g. `tag:env=prod,tag:role=db`) and only recorded in the
 activity row.
 
-The menu is shown whatever the caller's role; the server checks the
+The actions are shown whatever the caller's role; the server checks the
 permission of each action when it runs and answers 403 without it.
 
 | Action | Route | Permission | Activity row |
 |---|---|---|---|
 | Run command | `POST /api/v1/projects/{pid}/agents/bulk/exec` | `hosts:exec` | `command.exec.bulk` |
+| Tag | `POST /api/v1/projects/{pid}/hosts/bulk/tags` | `hosts:annotate` | `host.tag.bulk` |
 | Upgrade agents | `POST /api/v1/projects/{pid}/agent_upgrades` | `hosts:upgrade` | `agent.upgrade.bulk`, plus each agent's `agent.upgrade` rows |
 | Install plugin | `POST /api/v1/projects/{pid}/agents/bulk/install_plugin` | `plugins:manage` | `plugin.install.bulk` |
 
-Every listed agent must belong to the project, or the whole call is
-refused (403, naming the agent). Each call takes **at most 500 agents**
+For the actions that reach agents, every listed agent must belong to the
+project, or the whole call is refused (403, naming the agent). Each call
+takes **at most 500 agents**
 (more is a 400) and draws on the caller's RPC rate limit.
+
+### Tag hosts
+
+The dialog adds one tag to the hosts, replacing the value where a host
+already has the key, or removes one key. Either all of the hosts change
+or none does. It changes only the server's database, so it is no
+[bulk task](#bulk-tasks) and works for offline hosts and hosts without
+an agent. AI agents have no tool for it.
+
+```sh
+curl -X POST -H "$H" "$API/hosts/bulk/tags" \
+  -d '{"host_ids": ["'$HID1'", "'$HID2'"], "key": "env", "value": "prod"}'
+curl -X POST -H "$H" "$API/hosts/bulk/tags" \
+  -d '{"host_ids": ["'$HID1'", "'$HID2'"], "key": "env", "remove": true}'
+```
+
+The answer is `{"hosts": 2, "changed": 2}`; `changed` leaves out hosts
+that did not have the removed key, or had this value already. More than 500 hosts is a 400, a host
+that is not a live host of the project a 404. The activity row records
+the key, not the value, and the host ids.
 
 ### Run a command
 

@@ -423,6 +423,13 @@ definitions:
           its scope; nothing was sent) or, for an upgrade, up_to_date.
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.BulkTagHostsResult:
+    properties:
+      changed:
+        type: integer
+      hosts:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_operations.BulkTaskHostView:
     properties:
       agent_id:
@@ -2060,6 +2067,32 @@ definitions:
         description: ScannedHosts is how many of the approved hosts have been scanned.
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_storage.HostFacet:
+    properties:
+      count:
+        type: integer
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.HostFacets:
+    properties:
+      machine_type:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
+        type: array
+      os:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
+        type: array
+      status:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
+        type: array
+      tag:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
+        type: array
+    type: object
   github_com_WangYihang_Platypus_internal_storage.HostRef:
     properties:
       alias:
@@ -2630,6 +2663,19 @@ definitions:
     - agent_ids
     - plugin_id
     - version
+    type: object
+  internal_api.bulkTagHostsBody:
+    properties:
+      host_ids:
+        items:
+          type: string
+        type: array
+      key:
+        type: string
+      remove:
+        type: boolean
+      value:
+        type: string
     type: object
   internal_api.hostListResponse:
     properties:
@@ -4830,16 +4876,21 @@ paths:
   /api/v1/projects/{pid}/hosts:
     get:
       description: |-
-        One page of the project's live (unarchived) hosts, in hostname
-        order, with their tags and latest security-scan summary. A page
+        One page of the project's live (unarchived) hosts, with their tags
+        and latest security-scan summary, in hostname order unless sort says
+        otherwise; ties are in hostname order. A page
         holds limit hosts (default 50, at most 200); pass next_cursor
-        back as cursor for the next page (absent on the last page).
+        back as cursor for the next page (absent on the last page), with the
+        same filters and order.
         total counts the matching hosts over all pages. Before #518
         this route returned every host in one response.
         Repeat tag to filter: tag=key keeps hosts
         with that tag (any value), tag=key=value those with exactly that
         value; several tags mean all of them. Keys and values match as
-        stored (case-sensitive). Answers 304 when If-None-Match names the
+        stored (case-sensitive). The other filters may be repeated too and
+        keep the hosts with any of the values; hosts/filters lists the values.
+        Sorting by last_seen puts all online hosts together, as they were
+        when the first page was read. Answers 304 when If-None-Match names the
         current ETag. Needs hosts:read.
       parameters:
       - description: Project ID
@@ -4854,6 +4905,53 @@ paths:
           type: string
         name: tag
         type: array
+      - description: Case-insensitive substring of hostname, alias, id, agent id,
+          primary IP, OS or platform
+        in: query
+        name: q
+        type: string
+      - collectionFormat: multi
+        description: online, offline, pending or rejected (repeatable)
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
+      - collectionFormat: multi
+        description: Platform, or the OS of a host without one, such as ubuntu (repeatable)
+        in: query
+        items:
+          type: string
+        name: os
+        type: array
+      - collectionFormat: multi
+        description: Machine type, such as vm (repeatable)
+        in: query
+        items:
+          type: string
+        name: machine_type
+        type: array
+      - description: outdated keeps the hosts agent_upgrades/summary lists; such a
+          page has no ETag
+        enum:
+        - outdated
+        in: query
+        name: agent
+        type: string
+      - description: Order by this column (default hostname)
+        enum:
+        - hostname
+        - os
+        - last_seen
+        - cpu
+        - memory
+        in: query
+        name: sort
+        type: string
+      - description: Reverse the order
+        in: query
+        name: desc
+        type: boolean
       - description: Page size (default 50, max 200)
         in: query
         name: limit
@@ -4872,7 +4970,7 @@ paths:
         "304":
           description: unchanged since the ETag in If-None-Match
         "400":
-          description: invalid tag filter, limit or cursor
+          description: invalid filter, sort, limit or cursor
           schema:
             additionalProperties:
               type: string
@@ -5872,6 +5970,58 @@ paths:
       summary: Add or update a host tag
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/bulk/tags:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Adds the tag to every host in host_ids (at most 500), replacing the
+        value of an existing key, or with remove set removes the key from them.
+        All or nothing: if one of them is archived or not in the project,
+        nothing changes and the answer is 404. changed counts the hosts whose
+        tags changed. Needs hosts:annotate.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The hosts and the tag
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.bulkTagHostsBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTagHostsResult'
+        "400":
+          description: invalid body, key or value, or no or too many hosts
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing hosts:annotate
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: a host is archived or not in the project
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Add or remove one tag on many hosts
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/by-tag:
     get:
       description: |-
@@ -5915,6 +6065,40 @@ paths:
       security:
       - BearerAuth: []
       summary: List a project's hosts carrying a tag
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/filters:
+    get:
+      description: |-
+        The values of the status, os, machine_type and tag filters of the host
+        list, with the number of hosts that have each. Hosts waiting for
+        approval count in status only. At most the 200 most common values per
+        filter, the most common first. Answers 304 when If-None-Match names the
+        current ETag. Needs hosts:read.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacets'
+        "304":
+          description: unchanged since the ETag in If-None-Match
+        "403":
+          description: missing hosts:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List what a project's hosts can be filtered by
       tags:
       - hosts
   /api/v1/projects/{pid}/hosts/summary:

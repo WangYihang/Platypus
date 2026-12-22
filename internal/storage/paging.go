@@ -95,10 +95,10 @@ func keyTime(s string) (time.Time, error) {
 }
 
 // inList is the placeholders of an IN (...) list of vals, and its args.
-func inList(vals []string) (string, []any) {
+func inList[S ~string](vals []S) (string, []any) {
 	args := make([]any, len(vals))
 	for i, v := range vals {
-		args[i] = v
+		args[i] = string(v)
 	}
 	return placeholders(len(vals)), args
 }

@@ -42,6 +42,8 @@ func TestSwagger_DocumentsRoutes(t *testing.T) {
 		{"/api/v1/projects/{pid}/agents/bulk/install_plugin", "post", []string{"200", "202", "409"}},
 		{"/api/v1/projects/{pid}/agents/bulk/upgrade_plugin", "post", []string{"200", "202", "409"}},
 		{"/api/v1/projects/{pid}/hosts/summary", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/hosts/filters", "get", []string{"200", "403"}},
+		{"/api/v1/projects/{pid}/hosts/bulk/tags", "post", []string{"200"}},
 		{"/api/v1/projects/{pid}/security-findings/summary", "get", []string{"200", "403"}},
 		{"/api/v1/projects/{pid}/bulk_tasks", "get", []string{"200", "400"}},
 		{"/api/v1/projects/{pid}/bulk_tasks/{id}", "get", []string{"200", "404"}},

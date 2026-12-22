@@ -60,7 +60,7 @@ func TestToolTable(t *testing.T) {
 		}
 	}
 	for _, never := range []string{
-		"get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "set_inventory_policy",
+		"get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "bulk_tag_hosts", "set_inventory_policy",
 		"install_plugin", "upgrade_plugin", "uninstall_plugin", "enable_plugin", "plugin_upgrade_preview",
 		"list_plugin_publishers", "trust_plugin_publisher", "untrust_plugin_publisher",
 	} {

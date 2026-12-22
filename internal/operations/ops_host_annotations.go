@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,6 +85,28 @@ type DeleteHostTagResult struct {
 	Removed bool `json:"removed"`
 }
 
+// MaxBulkTagHosts caps the hosts of one bulk tag change.
+const MaxBulkTagHosts = 500
+
+// BulkTagHostsRequest adds one tag to every listed host of a project,
+// or removes it by key.
+type BulkTagHostsRequest struct {
+	Project string   `json:"project"`
+	HostIDs []string `json:"host_ids"`
+	Key     string   `json:"key"`
+	Value   string   `json:"value,omitempty"`
+	Remove  bool     `json:"remove,omitempty"`
+}
+
+func (r *BulkTagHostsRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// BulkTagHostsResult counts the hosts named and those that changed; the
+// others had the tag already, or had none to remove.
+type BulkTagHostsResult struct {
+	Hosts   int `json:"hosts"`
+	Changed int `json:"changed"`
+}
+
 // HostsByTagRequest filters a project's hosts by a tag.
 type HostsByTagRequest struct {
 	Project string `json:"project"`
@@ -123,6 +146,12 @@ func (s *Service) registerHostAnnotations() {
 		SideEffect: Destructive,
 		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.delete"},
 	}, s.deleteHostTag)
+	s.BulkTagHosts = define(s, Spec{
+		Name:       "bulk_tag_hosts",
+		Action:     authz.HostsAnnotate,
+		SideEffect: Destructive,
+		Audit:      &AuditSpec{Category: storage.CategoryAgent, Action: "host.tag.bulk", Target: TargetProject},
+	}, s.bulkTagHosts)
 	s.ListHostsByTag = define(s, Spec{
 		Name:   "list_hosts_by_tag",
 		Action: authz.HostsRead,
@@ -159,12 +188,9 @@ func (s *Service) setHostNote(ctx context.Context, c *Call, req *SetHostNoteRequ
 }
 
 func (s *Service) setHostTag(ctx context.Context, c *Call, req *SetHostTagRequest) (*HostTagView, error) {
-	key := strings.TrimSpace(req.Key)
-	if err := validateTagKey(key); err != nil {
-		return nil, Errorf(KindInvalidArgument, "tag key: %v", err)
-	}
-	if err := validateTagValue(req.Value); err != nil {
-		return nil, Errorf(KindInvalidArgument, "tag value: %v", err)
+	key, err := tagToSet(req.Key, req.Value)
+	if err != nil {
+		return nil, err
 	}
 	c.setMeta("key", key)
 	now := time.Now().UTC().Unix()
@@ -186,6 +212,56 @@ func (s *Service) deleteHostTag(ctx context.Context, c *Call, req *DeleteHostTag
 		return nil, &Error{Kind: KindInternal, Msg: "delete host tag", Err: err}
 	}
 	return &DeleteHostTagResult{Removed: removed}, nil
+}
+
+// tagToSet is the trimmed key of a tag to write, if the tag is valid.
+func tagToSet(key, value string) (string, error) {
+	key = strings.TrimSpace(key)
+	if err := validateTagKey(key); err != nil {
+		return "", Errorf(KindInvalidArgument, "tag key: %v", err)
+	}
+	if err := validateTagValue(value); err != nil {
+		return "", Errorf(KindInvalidArgument, "tag value: %v", err)
+	}
+	return key, nil
+}
+
+// bulkTagHosts changes one tag on every listed host, or, when one of
+// them is archived or not in the project, on none. It touches only the
+// server's database, so it is no bulk task.
+func (s *Service) bulkTagHosts(ctx context.Context, c *Call, req *BulkTagHostsRequest) (*BulkTagHostsResult, error) {
+	key, err := tagToSet(req.Key, req.Value)
+	if err != nil {
+		return nil, err
+	}
+	if req.Remove && req.Value != "" {
+		return nil, Errorf(KindInvalidArgument, "a tag is removed by its key; leave value out")
+	}
+	ids := slices.Compact(slices.Sorted(slices.Values(req.HostIDs)))
+	switch {
+	case len(ids) == 0:
+		return nil, Errorf(KindInvalidArgument, "host_ids must be non-empty")
+	case len(ids) > MaxBulkTagHosts:
+		return nil, Errorf(KindInvalidArgument, "%d hosts named; at most %d per bulk call", len(ids), MaxBulkTagHosts)
+	}
+	c.setMeta("key", key)
+	c.setMeta("remove", req.Remove)
+	c.setMeta("hosts", len(ids))
+	c.setMeta("host_ids", ids)
+	var changed int64
+	if tags := s.db.HostAnnotations(); req.Remove {
+		changed, err = tags.DeleteTagOnHosts(ctx, req.Project, ids, key)
+	} else {
+		changed, err = tags.SetTagOnHosts(ctx, req.Project, ids, key, req.Value, c.Caller.Username, time.Now().UTC().Unix())
+	}
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "some of the hosts are archived or not in the project; nothing changed")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "tag hosts", Err: err}
+	}
+	c.setMeta("changed", changed)
+	return &BulkTagHostsResult{Hosts: len(ids), Changed: int(changed)}, nil
 }
 
 func (s *Service) listHostsByTag(ctx context.Context, _ *Call, req *HostsByTagRequest) (*HostsByTagResult, error) {

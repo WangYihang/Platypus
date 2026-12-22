@@ -5,10 +5,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -46,18 +49,27 @@ func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
 }
 
-// filteredHostListETag is the ETag of one page of the host list
-// narrowed by tag filters: the list's own ETag (tag edits move the
-// revision, 000064) salted with the filters and the page (limit and
-// cursor, #518), so two different responses never share one. A page
-// of an unchanged list keeps its ETag.
-func filteredHostListETag(etag string, tags []string, page operations.ListPage) string {
-	if len(tags) == 0 && page == (operations.ListPage{}) {
-		return etag
+// hostListUnchanged sends the ETag of a response read from project's
+// host list and reports whether the client has it already, in which case
+// it has answered 304 (or, on an error, that error). The ETag is the
+// list's own (see hostListETag; tag edits move the revision, 000064)
+// salted with the path and query, so two different responses never share
+// one, and a page of an unchanged list keeps its ETag.
+func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
+	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
+	if err != nil {
+		writeOpJSONError(c, err)
+		return true
 	}
-	h := sha256.New()
-	h.Write([]byte(etag + "|tags|" + strings.Join(tags, "\x00") + "|page|" + page.Limit + "|" + page.Cursor))
-	return `"hl-` + hex.EncodeToString(h.Sum(nil)[:12]) + `"`
+	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, time.Now()) + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))
+	etag := `"hl-` + hex.EncodeToString(sum[:12]) + `"`
+	c.Header("ETag", etag)
+	c.Header("Cache-Control", "private, no-cache")
+	if etagMatches(c.GetHeader("If-None-Match"), etag) {
+		c.Status(http.StatusNotModified)
+		return true
+	}
+	return false
 }
 
 // etagMatches reports whether an If-None-Match header names etag

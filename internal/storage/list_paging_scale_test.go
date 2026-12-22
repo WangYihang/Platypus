@@ -16,8 +16,7 @@ import (
 //
 // (PLATYPUS_SKIP_POSTGRES=1 for SQLite alone; PLATYPUS_TEST_DB=postgres
 // for PostgreSQL alone). first and last are one page of 50 at either end
-// of the list; walk reads every page of 200, as the web UI does for the
-// host list.
+// of the list; walk reads every page of 200.
 
 const benchListRows = 5000
 
@@ -139,4 +138,69 @@ func BenchmarkListPaging(b *testing.B) {
 			}
 		})
 	}
+}
+
+// BenchmarkHostList is what the web UI's host list asks for: a page of
+// 100 in every order and with filters, from the start and from the
+// middle, and the counts beside it (#530).
+func BenchmarkHostList(b *testing.B) {
+	db := storagetest.OpenDB(b)
+	f := storagetest.SeedFleet(b, db, 1, benchListRows)
+	ctx := context.Background()
+	proj := f.Projects[0]
+	for i, h := range f.Hosts[0] {
+		if err := db.HostAnnotations().SetTag(ctx, h.ID, proj.ID, "env", fmt.Sprint(i%3), f.Admin.ID, 1); err != nil {
+			b.Fatal(err)
+		}
+	}
+	if storagetest.Engine() == "postgres" {
+		if _, err := db.ExecContext(ctx, "ANALYZE"); err != nil {
+			b.Fatal(err)
+		}
+	}
+	after := time.Now().Add(-time.Minute)
+	oldBuilds, err := db.Hosts().Builds(ctx, []string{proj.ID})
+	if err != nil {
+		b.Fatal(err)
+	}
+	both := []storage.HostState{storage.HostStateOnline, storage.HostStateOffline}
+	for _, c := range []struct {
+		name string
+		opts storage.HostListOpts
+	}{
+		{"hostname", storage.HostListOpts{States: both}},
+		{"os", storage.HostListOpts{States: both, Sort: storage.HostSortOS}},
+		{"last_seen", storage.HostListOpts{States: both, Sort: storage.HostSortLastSeen, Desc: true}},
+		{"cpu", storage.HostListOpts{States: both, Sort: storage.HostSortCPU, Desc: true}},
+		{"memory", storage.HostListOpts{States: both, Sort: storage.HostSortMemory, Desc: true}},
+		{"search", storage.HostListOpts{States: both, Query: "host-0"}},
+		{"filters", storage.HostListOpts{States: both, Platforms: []string{"ubuntu"}, Tags: []storage.TagFilter{{Key: "env", Value: "0"}}}},
+		{"outdated", storage.HostListOpts{States: both, NeedsUpgrade: true, OldBuilds: oldBuilds}},
+	} {
+		c.opts.ProjectIDs, c.opts.OnlineAfter, c.opts.Limit = []string{proj.ID}, after, 100
+		for _, at := range []string{"first", "middle"} {
+			b.Run(fmt.Sprintf("%s/%s/%s", storagetest.Engine(), c.name, at), func(b *testing.B) {
+				o := c.opts
+				for i := 0; at == "middle" && i < 8; i++ {
+					pg, err := db.Hosts().ListPage(ctx, o)
+					if err != nil || pg.NextCursor == "" {
+						b.Fatal(pg, err)
+					}
+					o.Cursor = pg.NextCursor
+				}
+				for b.Loop() {
+					if pg, err := db.Hosts().ListPage(ctx, o); err != nil || len(pg.Hosts) != 100 {
+						b.Fatal(err)
+					}
+				}
+			})
+		}
+	}
+	b.Run(storagetest.Engine()+"/facets", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := db.Hosts().Facets(ctx, proj.ID, after); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
 }

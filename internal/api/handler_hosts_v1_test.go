@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -150,6 +151,83 @@ func TestHosts_ListFiltersByTag(t *testing.T) {
 	}
 	if all, env := etag(""), etag("?tag=env"); all == "" || all == env {
 		t.Fatalf("filtered and unfiltered ETags must differ: %q %q", all, env)
+	}
+}
+
+// Sort, search and the filters of GET /hosts, the values of
+// /hosts/filters, and POST /hosts/bulk/tags showing up in both.
+func TestHosts_SortFilterAndBulkTag(t *testing.T) {
+	r, db := hostsTestSetup(t)
+	ctx := context.Background()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	var ids []string
+	for i, name := range []string{"alpha", "beta", "gamma"} {
+		ident := &storage.HostIdentity{
+			ProjectID: proj.ID, MachineID: "m-" + name, Fingerprint: "fp-" + name, Hostname: name, OS: "linux",
+			Platform: []string{"ubuntu", "debian", "ubuntu"}[i], NumCPU: []int{4, 16, 8}[i], MemTotalBytes: int64(i+1) << 30,
+			MachineType: "vm", BuildVersion: "2.0", SeenAt: time.Now().UTC().Add(-time.Duration(i) * time.Hour),
+			InitialApproval: storage.HostApprovalApproved,
+		}
+		if name == "gamma" {
+			ident.InitialApproval = storage.HostApprovalPending
+		}
+		h, err := db.Hosts().Upsert(ctx, ident)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, h.ID)
+	}
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+	base := "/api/v1/projects/" + proj.ID + "/hosts"
+	list := func(query string) (int, string, string) {
+		t.Helper()
+		w := probeReqWithPath(r, "GET", base+query, tok, nil)
+		var resp hostListResponse
+		_ = json.NewDecoder(w.Body).Decode(&resp)
+		var names []string
+		for _, h := range resp.Hosts {
+			names = append(names, h.Hostname)
+		}
+		return w.Code, strings.Join(names, ","), resp.NextCursor
+	}
+	for _, c := range []struct{ query, want string }{
+		{"?sort=cpu&desc=true", "beta,gamma,alpha"},
+		{"?sort=os", "beta,alpha,gamma"},
+		{"?sort=last_seen", "gamma,beta,alpha"},
+		{"?q=ALP", "alpha"},
+		{"?status=online&status=offline&sort=memory&desc=1", "beta,alpha"},
+		{"?os=ubuntu&machine_type=vm&status=pending", "gamma"},
+	} {
+		if code, got, _ := list(c.query); code != http.StatusOK || got != c.want {
+			t.Errorf("%s: status %d hosts %q; want %q", c.query, code, got, c.want)
+		}
+	}
+	_, _, cursor := list("?sort=cpu&limit=1")
+	if _, got, _ := list("?sort=cpu&limit=1&cursor=" + cursor); got != "gamma" {
+		t.Errorf("second page by cpu: %q, want gamma", got)
+	}
+	for _, bad := range []string{"?sort=egress_ip", "?status=up", "?agent=new", "?sort=os&cursor=" + cursor} {
+		if code, _, _ := list(bad); code != http.StatusBadRequest {
+			t.Errorf("%s: status %d, want 400", bad, code)
+		}
+	}
+
+	filters := func() *httptest.ResponseRecorder { return probeReqWithPath(r, "GET", base+"/filters", tok, nil) }
+	before := filters()
+	if got := before.Body.String(); !strings.Contains(got, `{"status":[{"value":"offline","count":1},{"value":"online","count":1},{"value":"pending","count":1}],"os":[{"value":"debian","count":1},{"value":"ubuntu","count":1}]`) {
+		t.Fatalf("filters = %s", got)
+	}
+	w := probeReqWithPath(r, "POST", base+"/bulk/tags", tok, map[string]any{"host_ids": ids[:2], "key": "env", "value": "prod"})
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"hosts":2,"changed":2}` {
+		t.Fatalf("bulk tag: %d %s", w.Code, w.Body.String())
+	}
+	after := filters()
+	if !strings.Contains(after.Body.String(), `"tag":[{"value":"env=prod","count":2}]`) || after.Header().Get("ETag") == before.Header().Get("ETag") {
+		t.Fatalf("filters after bulk tag = %s", after.Body.String())
+	}
+	if w := probeReqWithPath(r, "POST", base+"/bulk/tags", tok, map[string]any{"host_ids": []string{ids[0], "nope"}, "key": "env", "remove": true}); w.Code != http.StatusNotFound {
+		t.Fatalf("bulk tag of an unknown host: %d %s", w.Code, w.Body.String())
 	}
 }
 

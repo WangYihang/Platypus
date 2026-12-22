@@ -2240,7 +2240,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "One page of the project's live (unarchived) hosts, in hostname\norder, with their tags and latest security-scan summary. A page\nholds limit hosts (default 50, at most 200); pass next_cursor\nback as cursor for the next page (absent on the last page).\ntotal counts the matching hosts over all pages. Before #518\nthis route returned every host in one response.\nRepeat tag to filter: tag=key keeps hosts\nwith that tag (any value), tag=key=value those with exactly that\nvalue; several tags mean all of them. Keys and values match as\nstored (case-sensitive). Answers 304 when If-None-Match names the\ncurrent ETag. Needs hosts:read.",
+                "description": "One page of the project's live (unarchived) hosts, with their tags\nand latest security-scan summary, in hostname order unless sort says\notherwise; ties are in hostname order. A page\nholds limit hosts (default 50, at most 200); pass next_cursor\nback as cursor for the next page (absent on the last page), with the\nsame filters and order.\ntotal counts the matching hosts over all pages. Before #518\nthis route returned every host in one response.\nRepeat tag to filter: tag=key keeps hosts\nwith that tag (any value), tag=key=value those with exactly that\nvalue; several tags mean all of them. Keys and values match as\nstored (case-sensitive). The other filters may be repeated too and\nkeep the hosts with any of the values; hosts/filters lists the values.\nSorting by last_seen puts all online hosts together, as they were\nwhen the first page was read. Answers 304 when If-None-Match names the\ncurrent ETag. Needs hosts:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -2267,6 +2267,70 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "online, offline, pending or rejected (repeatable)",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Platform, or the OS of a host without one, such as ubuntu (repeatable)",
+                        "name": "os",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Machine type, such as vm (repeatable)",
+                        "name": "machine_type",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "outdated"
+                        ],
+                        "type": "string",
+                        "description": "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag",
+                        "name": "agent",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "hostname",
+                            "os",
+                            "last_seen",
+                            "cpu",
+                            "memory"
+                        ],
+                        "type": "string",
+                        "description": "Order by this column (default hostname)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Reverse the order",
+                        "name": "desc",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Page size (default 50, max 200)",
                         "name": "limit",
@@ -2290,7 +2354,7 @@
                         "description": "unchanged since the ETag in If-None-Match"
                     },
                     "400": {
-                        "description": "invalid tag filter, limit or cursor",
+                        "description": "invalid filter, sort, limit or cursor",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -2300,6 +2364,79 @@
                     },
                     "403": {
                         "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/bulk/tags": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Adds the tag to every host in host_ids (at most 500), replacing the\nvalue of an existing key, or with remove set removes the key from them.\nAll or nothing: if one of them is archived or not in the project,\nnothing changes and the answer is 404. changed counts the hosts whose\ntags changed. Needs hosts:annotate.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Add or remove one tag on many hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The hosts and the tag",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.bulkTagHostsBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTagHostsResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, key or value, or no or too many hosts",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:annotate",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "a host is archived or not in the project",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -2362,6 +2499,52 @@
                                 "type": "string"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/filters": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The values of the status, os, machine_type and tag filters of the host\nlist, with the number of hosts that have each. Hosts waiting for\napproval count in status only. At most the 200 most common values per\nfilter, the most common first. Answers 304 when If-None-Match names the\ncurrent ETag. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "List what a project's hosts can be filtered by",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacets"
+                        }
+                    },
+                    "304": {
+                        "description": "unchanged since the ETag in If-None-Match"
                     },
                     "403": {
                         "description": "missing hosts:read",
@@ -5870,6 +6053,17 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.BulkTagHostsResult": {
+            "type": "object",
+            "properties": {
+                "changed": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.BulkTaskHostView": {
             "type": "object",
             "properties": {
@@ -8130,6 +8324,46 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.HostFacet": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.HostFacets": {
+            "type": "object",
+            "properties": {
+                "machine_type": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
+                    }
+                },
+                "os": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
+                    }
+                },
+                "status": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
+                    }
+                },
+                "tag": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_storage.HostRef": {
             "type": "object",
             "properties": {
@@ -8914,6 +9148,26 @@
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.bulkTagHostsBody": {
+            "type": "object",
+            "properties": {
+                "host_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "key": {
+                    "type": "string"
+                },
+                "remove": {
+                    "type": "boolean"
+                },
+                "value": {
                     "type": "string"
                 }
             }

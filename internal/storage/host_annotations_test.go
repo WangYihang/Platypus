@@ -2,6 +2,7 @@ package storage_test
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"testing"
@@ -266,5 +267,68 @@ func TestHostAnnotations_KeptOnReplace(t *testing.T) {
 	tags, err := repo.Tags(f.ctx, f.victim.ID)
 	if err != nil || len(tags) != 1 || tags[0].Key != "role" || tags[0].Value != "dc" {
 		t.Fatalf("tags after replace = %+v, %v", tags, err)
+	}
+}
+
+func TestHostAnnotations_TagOnHosts(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "p1", "Project 1", admin)
+	other := seedProject(t, db, "p2", "Project 2", admin)
+	a, b := seedHost(t, db, proj.ID, "a"), seedHost(t, db, proj.ID, "b")
+	foreign, archived := seedHost(t, db, other.ID, "f"), seedHost(t, db, proj.ID, "z")
+	if err := db.Hosts().Archive(ctx, archived.ID, admin.ID, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	repo := db.HostAnnotations()
+	tagsOf := func(h *storage.Host) string {
+		t.Helper()
+		tags, err := repo.Tags(ctx, h.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, tag := range tags {
+			out = append(out, tag.Key+"="+tag.Value+" by "+tag.CreatedBy)
+		}
+		return strings.Join(out, ",")
+	}
+	if err := repo.SetTag(ctx, a.ID, proj.ID, "env", "prod", "first", 1); err != nil {
+		t.Fatal(err)
+	}
+	both := []string{a.ID, b.ID}
+
+	// A host that has the tag already is not changed.
+	if n, err := repo.SetTagOnHosts(ctx, proj.ID, both, "env", "prod", "bulk", 2); err != nil || n != 1 {
+		t.Fatalf("set: n=%d err=%v, want 1 changed", n, err)
+	}
+	if got := tagsOf(a) + ";" + tagsOf(b); got != "env=prod by first;env=prod by bulk" {
+		t.Fatalf("tags = %q", got)
+	}
+	// Another project's host, an archived one or an unknown one: nobody changes.
+	for _, bad := range []string{foreign.ID, archived.ID, "nope"} {
+		ids := append([]string{bad}, both...)
+		if _, err := repo.SetTagOnHosts(ctx, proj.ID, ids, "env", "dev", "bulk", 3); !errors.Is(err, storage.ErrNotFound) {
+			t.Fatalf("set with %s: %v, want ErrNotFound", bad, err)
+		}
+		if _, err := repo.DeleteTagOnHosts(ctx, proj.ID, ids, "env"); !errors.Is(err, storage.ErrNotFound) {
+			t.Fatalf("delete with %s: %v, want ErrNotFound", bad, err)
+		}
+	}
+	if got := tagsOf(a) + ";" + tagsOf(b) + ";" + tagsOf(foreign); got != "env=prod by first;env=prod by bulk;" {
+		t.Fatalf("tags after refused calls = %q", got)
+	}
+	if n, err := repo.SetTagOnHosts(ctx, proj.ID, both, "env", "dev", "bulk", 4); err != nil || n != 2 {
+		t.Fatalf("replace: n=%d err=%v, want 2 changed", n, err)
+	}
+	if _, err := repo.DeleteTag(ctx, a.ID, "env"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := repo.DeleteTagOnHosts(ctx, proj.ID, both, "env"); err != nil || n != 1 {
+		t.Fatalf("delete: n=%d err=%v, want 1 changed", n, err)
+	}
+	if got := tagsOf(a) + tagsOf(b); got != "" {
+		t.Fatalf("tags after delete = %q", got)
 	}
 }

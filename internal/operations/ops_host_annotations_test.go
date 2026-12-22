@@ -2,8 +2,10 @@ package operations
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -174,5 +176,63 @@ func TestParseTagFilters(t *testing.T) {
 	}
 	if _, err := ParseTagFilters([]string{"=v"}); KindOf(err) != KindInvalidArgument {
 		t.Fatalf("empty key: kind = %v", KindOf(err))
+	}
+}
+
+func TestBulkTagHosts(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	both := []string{f.hostA.ID, f.dbA.ID, f.hostA.ID} // a repeat counts once
+	req := func(ids []string) *BulkTagHostsRequest {
+		return &BulkTagHostsRequest{Project: "A", HostIDs: ids, Key: " env ", Value: "prod"}
+	}
+
+	// The permission of a single tag write, checked on the project.
+	for role, want := range map[string]Kind{"viewer": KindForbidden, "operator": KindForbidden, "non-member": KindForbidden, "admin": 0} {
+		if err := f.svc.BulkTagHosts.Check(ctx, f.callers[role], req(both)); (want == 0) != (err == nil) {
+			t.Errorf("%s: %v", role, err)
+		}
+	}
+	admin := f.callers["admin"]
+	rec := activity.New(f.db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+	res, err := f.svc.BulkTagHosts.Do(ctx, admin, req(both))
+	if err != nil || res.Hosts != 2 || res.Changed != 2 {
+		t.Fatalf("add: %+v %v", res, err)
+	}
+	// One audit row for the call, naming the hosts and the key, not the value.
+	meta := auditMeta(t, f, rec, "host.tag.bulk")
+	if _, value := meta["value"]; value || meta["key"] != "env" || meta["changed"] != 2.0 || len(meta["host_ids"].([]any)) != 2 {
+		t.Fatalf("audit meta = %v", meta)
+	}
+	activity.SetRecorder(nil)
+
+	tooMany := make([]string, MaxBulkTagHosts+1)
+	for i := range tooMany {
+		tooMany[i] = strconv.Itoa(i)
+	}
+	for name, tc := range map[string]struct {
+		req  *BulkTagHostsRequest
+		want Kind
+	}{
+		"another project's host": {req([]string{f.dbA.ID, f.dbB.ID}), KindNotFound},
+		"no host":                {req(nil), KindInvalidArgument},
+		"too many":               {req(tooMany), KindInvalidArgument},
+		"bad key":                {&BulkTagHostsRequest{Project: "A", HostIDs: both, Key: "a b"}, KindInvalidArgument},
+		"remove with a value":    {&BulkTagHostsRequest{Project: "A", HostIDs: both, Key: "env", Value: "x", Remove: true}, KindInvalidArgument},
+	} {
+		if _, err := f.svc.BulkTagHosts.Do(ctx, admin, tc.req); KindOf(err) != tc.want {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+
+	res, err = f.svc.BulkTagHosts.Do(ctx, admin, &BulkTagHostsRequest{Project: "A", HostIDs: both, Key: "env", Remove: true})
+	if err != nil || res.Changed != 2 {
+		t.Fatalf("remove: %+v %v", res, err)
+	}
+	tags, err := f.db.HostAnnotations().TagsByHosts(ctx, both)
+	if err != nil || len(tags) != 0 {
+		t.Fatalf("tags left: %v %v", tags, err)
 	}
 }

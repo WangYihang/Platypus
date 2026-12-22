@@ -239,80 +239,72 @@ func toHostResponse(h *storage.Host) hostResponse {
 // List handles GET /projects/:pid/hosts. The list_hosts operation
 // refuses non-members (403) before anything is read.
 //
-// The list is paged like every list that grows (#518): ?limit= (default
-// 50, at most 200) hosts in hostname order, and next_cursor, passed
-// back as ?cursor=, for the next page; total counts the matching hosts
-// over all pages.
+// The list is filtered, ordered and paged in SQL (#518, #530), so a page
+// costs the same however large the fleet is; one extra query merges the
+// page's security-scan summaries. Hosts without a scan keep nil counts,
+// so the UI stays honest about "never scanned" vs "scanned and clean".
 //
-// Each host carries its tags; repeated tag=key or tag=key=value
-// parameters keep only the hosts carrying all of them (#503).
-//
-// One extra query merges the page's security-scan summaries so the
-// fleet card grid can render the severity indicator without N+1
-// requests. Hosts without a scan keep nil counts so the UI stays
-// honest about "never scanned" vs "scanned and clean".
-//
-// The response carries an ETag (see hostListETag); a request whose
-// If-None-Match names the current one gets 304 with no body, after two
-// small queries and without loading the hosts. The ETag is computed
-// before the rows are read, so a change racing the request can only
-// make the next poll refetch, never hide a change behind a 304. Every
-// page of an unchanged list keeps its ETag.
+// A request whose If-None-Match names the current ETag gets 304 with no
+// body, after two small queries and without loading the hosts (see
+// hostListUnchanged). The ETag is computed before the rows are read, so a
+// change racing the request can only make the next poll refetch, never
+// hide a change behind a 304.
 //
 // @Summary     List a project's hosts
-// @Description One page of the project's live (unarchived) hosts, in hostname
-// @Description order, with their tags and latest security-scan summary. A page
+// @Description One page of the project's live (unarchived) hosts, with their tags
+// @Description and latest security-scan summary, in hostname order unless sort says
+// @Description otherwise; ties are in hostname order. A page
 // @Description holds limit hosts (default 50, at most 200); pass next_cursor
-// @Description back as cursor for the next page (absent on the last page).
+// @Description back as cursor for the next page (absent on the last page), with the
+// @Description same filters and order.
 // @Description total counts the matching hosts over all pages. Before #518
 // @Description this route returned every host in one response.
 // @Description Repeat tag to filter: tag=key keeps hosts
 // @Description with that tag (any value), tag=key=value those with exactly that
 // @Description value; several tags mean all of them. Keys and values match as
-// @Description stored (case-sensitive). Answers 304 when If-None-Match names the
+// @Description stored (case-sensitive). The other filters may be repeated too and
+// @Description keep the hosts with any of the values; hosts/filters lists the values.
+// @Description Sorting by last_seen puts all online hosts together, as they were
+// @Description when the first page was read. Answers 304 when If-None-Match names the
 // @Description current ETag. Needs hosts:read.
 // @Tags        hosts
 // @Produce     json
-// @Param       pid    path  string   true  "Project ID"
-// @Param       tag    query []string false "Tag filter, key or key=value (repeatable; all must match)" collectionFormat(multi)
-// @Param       limit  query int      false "Page size (default 50, max 200)"
-// @Param       cursor query string   false "next_cursor of the previous page"
+// @Param       pid           path  string   true  "Project ID"
+// @Param       tag           query []string false "Tag filter, key or key=value (repeatable; all must match)" collectionFormat(multi)
+// @Param       q             query string   false "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform"
+// @Param       status        query []string false "online, offline, pending or rejected (repeatable)" collectionFormat(multi)
+// @Param       os            query []string false "Platform, or the OS of a host without one, such as ubuntu (repeatable)" collectionFormat(multi)
+// @Param       machine_type  query []string false "Machine type, such as vm (repeatable)" collectionFormat(multi)
+// @Param       agent         query string   false "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag" Enums(outdated)
+// @Param       sort          query string   false "Order by this column (default hostname)" Enums(hostname, os, last_seen, cpu, memory)
+// @Param       desc          query bool     false "Reverse the order"
+// @Param       limit         query int      false "Page size (default 50, max 200)"
+// @Param       cursor        query string   false "next_cursor of the previous page"
 // @Success     200 {object} hostListResponse
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     400 {object} map[string]string "invalid tag filter, limit or cursor"
+// @Failure     400 {object} map[string]string "invalid filter, sort, limit or cursor"
 // @Failure     403 {object} map[string]string "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts [get]
 func (h *HostsHandler) List(c *gin.Context) {
-	pid := c.Param("pid")
-	ctx := c.Request.Context()
-	caller := restCaller(c)
-	now := time.Now()
-	rev, err := h.ops.HostsRevision.Do(ctx, caller, &operations.HostsRevisionRequest{Project: pid})
-	if err != nil {
-		writeOpJSONError(c, err)
-		return
-	}
-	tags := c.QueryArray("tag")
-	if _, err := operations.ParseTagFilters(tags); err != nil {
-		writeOpJSONError(c, err)
-		return
-	}
 	page := listPage(c)
 	limit, err := page.Size()
 	if err != nil {
 		writeOpJSONError(c, err)
 		return
 	}
-	etag := filteredHostListETag(hostListETag(rev.Rev, rev.Seen, now), tags, page)
-	c.Header("ETag", etag)
-	c.Header("Cache-Control", "private, no-cache")
-	if etagMatches(c.GetHeader("If-None-Match"), etag) {
-		c.Status(http.StatusNotModified)
+	pid := c.Param("pid")
+	// Which agents are outdated changes with a release, which the ETag
+	// does not cover.
+	if c.Query("agent") == "" && h.hostListUnchanged(c, pid) {
 		return
 	}
-	res, err := h.ops.ListHosts.Do(ctx, caller, &operations.ListHostsRequest{
-		Project: pid, Tags: tags, WithSecurity: true, Limit: limit, Cursor: page.Cursor,
+	res, err := h.ops.ListHosts.Do(c.Request.Context(), restCaller(c), &operations.ListHostsRequest{
+		Project: pid, Tags: c.QueryArray("tag"), Query: c.Query("q"),
+		States: c.QueryArray("status"), Platforms: c.QueryArray("os"),
+		MachineTypes: c.QueryArray("machine_type"), Agent: c.Query("agent"),
+		Sort: c.Query("sort"), Desc: queryBool(c, "desc"),
+		WithSecurity: true, Limit: limit, Cursor: page.Cursor,
 	})
 	if err != nil {
 		writeOpJSONError(c, err)
@@ -340,6 +332,36 @@ type hostListResponse struct {
 	NextCursor string `json:"next_cursor,omitempty"`
 	// Total counts the matching hosts over all pages.
 	Total int `json:"total"`
+}
+
+// Filters handles GET /projects/:pid/hosts/filters. It revalidates like
+// List.
+//
+// @Summary     List what a project's hosts can be filtered by
+// @Description The values of the status, os, machine_type and tag filters of the host
+// @Description list, with the number of hosts that have each. Hosts waiting for
+// @Description approval count in status only. At most the 200 most common values per
+// @Description filter, the most common first. Answers 304 when If-None-Match names the
+// @Description current ETag. Needs hosts:read.
+// @Tags        hosts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} storage.HostFacets
+// @Success     304 "unchanged since the ETag in If-None-Match"
+// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/filters [get]
+func (h *HostsHandler) Filters(c *gin.Context) {
+	pid := c.Param("pid")
+	if h.hostListUnchanged(c, pid) {
+		return
+	}
+	res, err := h.ops.HostFilters.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }
 
 // Get handles GET /projects/:pid/hosts/:hid. A host in project A must not
@@ -644,6 +666,7 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	{
 		hosts.GET("", h.List)
 		hosts.GET("/summary", h.Summary)
+		hosts.GET("/filters", h.Filters)
 		hosts.GET("/pending", h.ListPendingApprovals)
 		hosts.GET("/pending/count", h.PendingApprovalCount)
 		// Literal segment before /:hid so gin matches it as a listing

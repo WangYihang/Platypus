@@ -2,11 +2,29 @@ package storage
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
-// HostListOpts narrows and pages the live (unarchived) host list.
+// HostState is a host's presence, as host lists show and filter it.
+type HostState string
+
+// Host states: online is approved and seen after OnlineAfter, offline is
+// approved and not, pending waits for an admin's approval.
+const (
+	HostStateOnline   HostState = "online"
+	HostStateOffline  HostState = "offline"
+	HostStatePending  HostState = "pending"
+	HostStateRejected HostState = "rejected"
+)
+
+// HostStates are all of them.
+var HostStates = []HostState{HostStateOnline, HostStateOffline, HostStatePending, HostStateRejected}
+
+// HostListOpts narrows, orders and pages the live (unarchived) host list.
 type HostListOpts struct {
 	// ProjectIDs are the projects whose hosts are listed; none lists
 	// nothing.
@@ -16,68 +34,193 @@ type HostListOpts struct {
 	// Query keeps the hosts with this case-insensitive substring in
 	// their hostname, alias, id, agent id, primary IP, OS or platform.
 	Query string
-	// Online, when set, keeps the approved hosts seen after OnlineAfter
-	// (true) or every other host (false).
-	Online      *bool
+	// States keeps the hosts in any of these states; none keeps all.
+	States      []HostState
 	OnlineAfter time.Time
+	// Platforms and MachineTypes keep the hosts with any of these
+	// values, as HostFacets lists them; none keeps all.
+	Platforms, MachineTypes []string
+	// NeedsUpgrade keeps the hosts whose agent runs one of OldBuilds, or
+	// is too old for a plugin version held back from it.
+	NeedsUpgrade bool
+	OldBuilds    []string
+	// Sort is the column the list is ordered by, "" for the hostname.
+	// Ties are in hostname order, then id, whatever Desc.
+	Sort HostSort
+	Desc bool
 	PageOpts
 }
 
-// HostPage is one page of hosts in hostname order (then id), the
-// cursor of the next page ("" on the last) and the number of hosts
-// matching the filter over all pages.
+// HostPage is one page of hosts, the cursor of the next page ("" on the
+// last) and the number of hosts matching the filter over all pages.
 type HostPage struct {
 	Hosts      []*Host
 	NextCursor string
 	Total      int
 }
 
+// HostSort names a column the host list can be ordered by.
+type HostSort string
+
+// Host list orders.
+const (
+	HostSortHostname HostSort = "hostname"
+	HostSortOS       HostSort = "os"
+	HostSortLastSeen HostSort = "last_seen"
+	HostSortCPU      HostSort = "cpu"
+	HostSortMemory   HostSort = "memory"
+)
+
+const (
+	hostnameExpr = `COALESCE(hostname, '')`
+	// hostPlatformExpr is what a host runs: its platform ("ubuntu"), or
+	// the bare OS when the agent did not report one.
+	hostPlatformExpr = `COALESCE(NULLIF(platform, ''), os, '')`
+)
+
+// hostSort is the SQL of a sort column, the same value read from a row
+// for the cursor, and back.
+type hostSort struct {
+	expr  string
+	key   func(h *Host, onlineAfter time.Time) string
+	parse func(string) (any, error)
+}
+
+func textKey(s string) (any, error) { return s, nil }
+
+func anyKey[T any](parse func(string) (T, error)) func(string) (any, error) {
+	return func(s string) (any, error) { return parse(s) }
+}
+
+var hostSorts = map[HostSort]hostSort{
+	HostSortHostname: {hostnameExpr, func(h *Host, _ time.Time) string { return h.Hostname }, textKey},
+	HostSortOS: {
+		hostPlatformExpr + ` || ' ' || COALESCE(platform_version, '')`,
+		func(h *Host, _ time.Time) string {
+			platform := h.Platform
+			if platform == "" {
+				platform = h.OS
+			}
+			return platform + " " + h.PlatformVersion
+		}, textKey,
+	},
+	// Hosts seen after OnlineAfter tie: a heartbeat moves last_seen_at
+	// every 20 seconds, and must neither reshuffle a walk nor make a
+	// page differ behind an unchanged ETag. The ? are OnlineAfter.
+	HostSortLastSeen: {
+		`CASE WHEN last_seen_at > ? THEN ? ELSE last_seen_at END`,
+		func(h *Host, onlineAfter time.Time) string {
+			if h.LastSeenAt.After(onlineAfter) {
+				return timeKey(onlineAfter)
+			}
+			return timeKey(h.LastSeenAt)
+		}, anyKey(keyTime),
+	},
+	HostSortCPU:    {`COALESCE(num_cpu, 0)`, func(h *Host, _ time.Time) string { return intKey(int64(h.NumCPU)) }, anyKey(keyInt)},
+	HostSortMemory: {`COALESCE(mem_total_bytes, 0)`, func(h *Host, _ time.Time) string { return intKey(h.MemTotalBytes) }, anyKey(keyInt)},
+}
+
+// Valid reports whether the list can be ordered by s.
+func (s HostSort) Valid() bool {
+	_, ok := hostSorts[s]
+	return ok
+}
+
 // hostSearchCols are the columns Query matches.
 var hostSearchCols = []string{"hostname", "primary_alias", "id", "agent_id", "primary_ip", "os", "platform"}
 
-// ListPage returns one page of the live hosts matching o, ordered by
-// hostname then id, so a page boundary stays put when hosts are added
-// or removed elsewhere in the list (#518). The filters run in SQL, so
-// only the page's rows are read; Total is one COUNT over the same
-// filter.
+// ListPage returns one page of the live hosts matching o. The filters
+// and the order run in SQL, so only the page's rows are read; Total is
+// one COUNT over the same filter. The cursor is the last row's sort
+// value, hostname and id, so a page boundary stays put when hosts are
+// added or removed elsewhere in the list (#518). It also carries the
+// order, which must be asked for again, and OnlineAfter, so who counts
+// as online does not change in the middle of a walk.
 func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, error) {
 	if len(o.ProjectIDs) == 0 {
 		return &HostPage{Hosts: []*Host{}}, nil
 	}
-	var key []string
-	if o.Cursor != "" {
-		var err error
-		if key, err = decodeCursor(o.Cursor, 2); err != nil {
-			return nil, err
-		}
+	if o.Sort == "" {
+		o.Sort = HostSortHostname
 	}
+	by, ok := hostSorts[o.Sort]
+	if !ok {
+		return nil, fmt.Errorf("hosts: cannot sort by %q", o.Sort)
+	}
+	// PostgreSQL keeps microseconds; the cursor must hold the same value.
+	o.OnlineAfter = o.OnlineAfter.UTC().Truncate(time.Microsecond)
+	dir, after := "", ">"
+	if o.Desc {
+		dir, after = " DESC", "<"
+	}
+	from, err := o.resume(by)
+	if err != nil {
+		return nil, err
+	}
+
 	where, args := hostListWhere(o)
 	out := &HostPage{}
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM hosts WHERE `+where, args...).Scan(&out.Total); err != nil { //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
 		return nil, err
 	}
-	if key != nil {
-		where += ` AND COALESCE(hostname, '') >= ? AND (COALESCE(hostname, '') > ? OR (COALESCE(hostname, '') = ? AND id > ?))`
-		args = append(args, key[0], key[0], key[0], key[1])
+	sortArgs := make([]any, strings.Count(by.expr, "?"))
+	for i := range sortArgs {
+		sortArgs[i] = o.OnlineAfter
 	}
-	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE ` + where + ` ORDER BY COALESCE(hostname, ''), id` //nolint:gosec // G202: constant fragments, values bound via args
-	var err error
-	out.Hosts, out.NextCursor, err = queryPage(ctx, r.db, q, args, o.Size(), scanHostRow,
-		func(h *Host) []string { return []string{h.Hostname, h.ID} })
+	q := `SELECT ` + hostAllCols + ` FROM (SELECT hosts.*, ` + by.expr + ` AS sort_key FROM hosts WHERE ` + where + `) AS listed` //nolint:gosec // G202: constant fragments, values bound via args
+	if from != nil {
+		// The leading comparison is implied by the rest; an index can seek to it (#518).
+		q += ` WHERE sort_key ` + after + `= ? AND (sort_key ` + after + ` ? OR (sort_key = ? AND (` +
+			hostnameExpr + ` > ? OR (` + hostnameExpr + ` = ? AND id > ?))))`
+	}
+	q += ` ORDER BY sort_key` + dir + `, ` + hostnameExpr + `, id`
+	out.Hosts, out.NextCursor, err = queryPage(ctx, r.db, q, append(append(sortArgs, args...), from...), o.Size(), scanHostRow,
+		func(h *Host) []string {
+			return []string{o.order(), timeKey(o.OnlineAfter), by.key(h, o.OnlineAfter), h.Hostname, h.ID}
+		})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
+// order names the list's order in a cursor.
+func (o *HostListOpts) order() string {
+	if o.Desc {
+		return "-" + string(o.Sort)
+	}
+	return string(o.Sort)
+}
+
+// resume restores the OnlineAfter o.Cursor carries and returns the args
+// of the condition that a row comes after it: none for the first page.
+func (o *HostListOpts) resume(by hostSort) ([]any, error) {
+	if o.Cursor == "" {
+		return nil, nil
+	}
+	key, err := decodeCursor(o.Cursor, 5)
+	if err != nil {
+		return nil, err
+	}
+	if key[0] != o.order() {
+		return nil, fmt.Errorf("%w: it is of a list ordered by %q", ErrInvalidCursor, key[0])
+	}
+	if o.OnlineAfter, err = keyTime(key[1]); err != nil {
+		return nil, err
+	}
+	v, err := by.parse(key[2])
+	if err != nil {
+		return nil, err
+	}
+	return []any{v, v, v, key[3], key[3], key[4]}, nil
+}
+
 // hostListWhere is the WHERE clause (without the keyword) of o's
 // filters and its args.
 func hostListWhere(o HostListOpts) (string, []any) {
 	var b strings.Builder
-	args := make([]any, 0, len(o.ProjectIDs)+len(hostSearchCols)+2*len(o.Tags)+1)
-	in, pargs := inList(o.ProjectIDs)
+	in, args := inList(o.ProjectIDs)
 	b.WriteString(`archived_at IS NULL AND project_id IN (` + in + `)`)
-	args = append(args, pargs...)
 	if o.Query != "" {
 		pat := "%" + escapeLike(strings.ToLower(o.Query)) + "%"
 		ors := make([]string, len(hostSearchCols))
@@ -87,15 +230,124 @@ func hostListWhere(o HostListOpts) (string, []any) {
 		}
 		b.WriteString(` AND (` + strings.Join(ors, ` OR `) + `)`)
 	}
-	if o.Online != nil {
-		if *o.Online {
-			b.WriteString(` AND approval_status = ? AND last_seen_at > ?`)
-		} else {
-			b.WriteString(` AND (approval_status <> ? OR last_seen_at <= ?)`)
+	if len(o.States) > 0 {
+		in, states := inList(o.States)
+		b.WriteString(` AND ` + hostStateExpr + ` IN (` + in + `)`)
+		args = append(append(args, o.OnlineAfter), states...)
+	}
+	for _, f := range []struct {
+		expr   string
+		values []string
+	}{
+		{hostPlatformExpr, o.Platforms},
+		{`machine_type`, o.MachineTypes},
+	} {
+		if len(f.values) == 0 {
+			continue
 		}
-		args = append(args, string(HostApprovalApproved), o.OnlineAfter.UTC())
+		in, values := inList(f.values)
+		b.WriteString(` AND ` + f.expr + ` IN (` + in + `)`)
+		args = append(args, values...)
+	}
+	if o.NeedsUpgrade {
+		b.WriteString(` AND agent_id <> '' AND (EXISTS (SELECT 1 FROM plugin_install_blocks b WHERE b.agent_id = hosts.agent_id AND b.reason LIKE ?)`)
+		args = append(args, plugincompat.NeedsUpgradePrefix+"%")
+		if len(o.OldBuilds) > 0 {
+			in, builds := inList(o.OldBuilds)
+			b.WriteString(` OR build_version IN (` + in + `)`)
+			args = append(args, builds...)
+		}
+		b.WriteString(`)`)
 	}
 	tagWhere, tagArgs := tagFilterSQL(o.Tags)
 	b.WriteString(tagWhere)
 	return b.String(), append(args, tagArgs...)
+}
+
+// hostStateExpr is a host's HostState; its ? is OnlineAfter.
+const hostStateExpr = `CASE WHEN approval_status = 'pending' THEN 'pending'
+	WHEN approval_status = 'rejected' THEN 'rejected' WHEN last_seen_at > ? THEN 'online' ELSE 'offline' END`
+
+// MaxHostFacetValues caps each list of values in a HostFacets, the
+// most common first.
+const MaxHostFacetValues = 200
+
+// HostFacet is one value a host list can be filtered by, and how many
+// hosts have it.
+type HostFacet struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+// HostFacets are the values in use of the host list's filters. Hosts
+// waiting for approval count in Status only.
+type HostFacets struct {
+	Status      []HostFacet `json:"status"`
+	OS          []HostFacet `json:"os"`
+	MachineType []HostFacet `json:"machine_type"`
+	Tag         []HostFacet `json:"tag"`
+}
+
+// Facets counts the project's live hosts by each filter of ListPage.
+func (r *HostRepo) Facets(ctx context.Context, projectID string, onlineAfter time.Time) (*HostFacets, error) {
+	const (
+		live    = ` FROM hosts WHERE archived_at IS NULL AND project_id = ?`
+		decided = live + ` AND approval_status <> 'pending'`
+	)
+	out := &HostFacets{}
+	for _, f := range []struct {
+		into  *[]HostFacet
+		query string
+		args  []any
+	}{
+		{&out.Status, `SELECT ` + hostStateExpr + ` AS v, COUNT(*) AS n` + live, []any{onlineAfter.UTC(), projectID}},
+		{&out.OS, `SELECT ` + hostPlatformExpr + ` AS v, COUNT(*) AS n` + decided, []any{projectID}},
+		{&out.MachineType, `SELECT COALESCE(machine_type, '') AS v, COUNT(*) AS n` + decided, []any{projectID}},
+		{&out.Tag, `SELECT CASE WHEN t.value = '' THEN t.key ELSE t.key || '=' || t.value END AS v, COUNT(*) AS n
+			FROM host_tags t WHERE t.host_id IN (SELECT id` + decided + `)`, []any{projectID}},
+	} {
+		var err error
+		if *f.into, err = r.facet(ctx, f.query, f.args...); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// Builds are the agent builds the projects' live hosts run.
+func (r *HostRepo) Builds(ctx context.Context, projectIDs []string) ([]string, error) {
+	in, args := inList(projectIDs)
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT build_version FROM hosts WHERE archived_at IS NULL AND build_version <> '' AND project_id IN (`+in+`)`, args...) //nolint:gosec // G202: placeholders
+	if err != nil {
+		return nil, fmt.Errorf("hosts: builds: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("hosts: builds: %w", err)
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// facet runs q, which selects a value v and COUNT(*) n, for each v but "".
+func (r *HostRepo) facet(ctx context.Context, q string, args ...any) ([]HostFacet, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT v, n FROM (`+q+` GROUP BY 1) AS f WHERE v <> '' ORDER BY n DESC, v LIMIT ?`, //nolint:gosec // G202: q is one of the constants in Summary
+		append(args, MaxHostFacetValues)...)
+	if err != nil {
+		return nil, fmt.Errorf("hosts: facets: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := []HostFacet{}
+	for rows.Next() {
+		var f HostFacet
+		if err := rows.Scan(&f.Value, &f.Count); err != nil {
+			return nil, fmt.Errorf("hosts: facets: %w", err)
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
 }

@@ -138,6 +138,49 @@ func (h *HostsHandler) DeleteHostTag(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
+// bulkTagHostsBody is the POST .../hosts/bulk/tags request.
+type bulkTagHostsBody struct {
+	HostIDs []string `json:"host_ids"`
+	Key     string   `json:"key"`
+	Value   string   `json:"value,omitempty"`
+	Remove  bool     `json:"remove,omitempty"`
+}
+
+// BulkTagHosts handles POST /projects/:pid/hosts/bulk/tags.
+//
+// @Summary     Add or remove one tag on many hosts
+// @Description Adds the tag to every host in host_ids (at most 500), replacing the
+// @Description value of an existing key, or with remove set removes the key from them.
+// @Description All or nothing: if one of them is archived or not in the project,
+// @Description nothing changes and the answer is 404. changed counts the hosts whose
+// @Description tags changed. Needs hosts:annotate.
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid  path string           true "Project ID"
+// @Param       body body bulkTagHostsBody true "The hosts and the tag"
+// @Success     200 {object} operations.BulkTagHostsResult
+// @Failure     400 {object} map[string]string "invalid body, key or value, or no or too many hosts"
+// @Failure     403 {object} map[string]string "missing hosts:annotate"
+// @Failure     404 {object} map[string]string "a host is archived or not in the project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/bulk/tags [post]
+func (h *HostsHandler) BulkTagHosts(c *gin.Context) {
+	var body bulkTagHostsBody
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		return
+	}
+	res, err := h.ops.BulkTagHosts.Do(c.Request.Context(), restCaller(c), &operations.BulkTagHostsRequest{
+		Project: c.Param("pid"), HostIDs: body.HostIDs, Key: body.Key, Value: body.Value, Remove: body.Remove,
+	})
+	if err != nil {
+		writeInventoryError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // ListHostsByTag handles GET /projects/:pid/hosts/by-tag?key=K&value=V.
 //
 // @Summary     List a project's hosts carrying a tag
@@ -171,6 +214,7 @@ func registerHostAnnotationRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBA
 	g := engine.Group("/api/v1/projects/:pid")
 	g.Use(rbac.RequireAuth())
 	g.GET("/hosts/by-tag", h.ListHostsByTag)
+	g.POST("/hosts/bulk/tags", h.BulkTagHosts)
 	g.GET("/hosts/:hid/annotations", h.GetHostAnnotations)
 	g.PUT("/hosts/:hid/note", h.SetHostNote)
 	g.POST("/hosts/:hid/tags", h.SetHostTag)

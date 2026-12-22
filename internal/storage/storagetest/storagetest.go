@@ -83,6 +83,9 @@ func SeedFleet(tb testing.TB, db *storage.DB, projects, hostsPer int) *Fleet {
 			h, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
 				ProjectID: proj.ID, MachineID: "m-" + id, Fingerprint: "fp-" + id,
 				Hostname: fmt.Sprintf("host-%05d", i), OS: "linux", SeenAt: now, AgentID: "ag-" + id,
+				Platform: []string{"ubuntu", "debian", "rocky"}[i%3], MachineType: []string{"vm", "baremetal"}[i%2],
+				BuildVersion: fmt.Sprintf("2.%d.0", i%5), NumCPU: 2 << (i % 6), MemTotalBytes: int64(4<<(i%6)) << 30,
+				InitialApproval: storage.HostApprovalApproved,
 			})
 			if err != nil {
 				tb.Fatalf("create host %s: %v", id, err)
