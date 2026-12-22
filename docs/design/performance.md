@@ -38,7 +38,8 @@ release builds.
    so both hold the same. A run works on a copy, so each starts from the
    same data; the copy is migrated before the clock starts.
 2. **Restart**: the server starts, all agents connect. Time until all are
-   online and until what the server collects on connect is done.
+   online and until what the server collects on connect is over, and how
+   much of it was stored.
 3. **Quiet**, 60 s: CPU, memory and traffic with nobody working.
 4. **Work**, 90 s: the people of the table open pages, search, ask hosts
    and type in terminals. Then every request 20 times alone, and bulk
