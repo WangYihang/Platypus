@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -435,7 +436,7 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
-	// 1 list + 25 installs (universal + linux-targeted mandatory entries).
+	// 1 list + the installs (universal + linux-targeted mandatory entries).
 	wantIDs := []string{
 		"com.platypus.sys-info",
 		"com.platypus.sys-env-linux",
@@ -443,6 +444,12 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 		"com.platypus.sys-ssh-audit-linux",
 		"com.platypus.sys-autostart-linux",
 		"com.platypus.sys-containers-linux",
+		"com.platypus.sys-credential-files-linux",
+		"com.platypus.sys-net-security-linux",
+		"com.platypus.sys-pkg-audit-linux",
+		"com.platypus.sys-hardware-linux",
+		"com.platypus.sys-devtools-linux",
+		"com.platypus.sys-git-repos-linux",
 		"com.platypus.sys-logins-linux",
 		"com.platypus.sys-home-proof",
 		"com.platypus.sys-cron-reboot-linux",
@@ -463,6 +470,19 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 		"com.platypus.sys-security",
 		"com.platypus.sys-config-audit",
 	}
+	// These may wait for their first signed bundle.
+	unsigned := []string{
+		"com.platypus.sys-credential-files-linux", "com.platypus.sys-net-security-linux", "com.platypus.sys-pkg-audit-linux",
+		"com.platypus.sys-hardware-linux", "com.platypus.sys-devtools-linux", "com.platypus.sys-git-repos-linux",
+	}
+	cat, err := loadSystemPluginCatalog(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIDs = slices.DeleteFunc(wantIDs, func(id string) bool {
+		_, bundled := cat.latestByID[id]
+		return !bundled && slices.Contains(unsigned, id)
+	})
 	if len(sess.calls) != 1+len(wantIDs) {
 		t.Fatalf("calls = %d (%+v); want list + %d mandatory installs", len(sess.calls), sess.calls, len(wantIDs))
 	}

@@ -65,9 +65,12 @@ func (p *testUploadPolicy) UploadMaxBytes() int64     { return p.max }
 // writePlugin is an agent's registry with sys-files-write installed.
 func writePlugin(t *testing.T) *agentplugin.Registry {
 	t.Helper()
-	src := filepath.Join("..", "server", "sysplugins", "embedded", "system-plugins", "com.platypus.sys-files-write", "1.0.1")
+	src, err := filepath.Glob(filepath.Join("..", "server", "sysplugins", "embedded", "system-plugins", "com.platypus.sys-files-write", "*"))
+	if err != nil || len(src) != 1 {
+		t.Fatalf("staged versions: %v, %v", src, err)
+	}
 	read := func(name string) []byte {
-		b, err := os.ReadFile(filepath.Join(src, name))
+		b, err := os.ReadFile(filepath.Join(src[0], name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,7 +100,7 @@ func writePlugin(t *testing.T) *agentplugin.Registry {
 	t.Cleanup(func() { reg.Close(context.Background()) })
 	manifest := bytes.ReplaceAll(read("plugin.yaml"), []byte("REPLACE_WITH_YOUR_KEY_ID"), []byte(agentplugin.HumanKeyID(pk)))
 	if err := reg.InstallFromBytes(context.Background(), agentplugin.InstallParams{
-		PluginID: "com.platypus.sys-files-write", Version: "1.0.1", PublisherPubkey: pub,
+		PluginID: "com.platypus.sys-files-write", Version: filepath.Base(src[0]), PublisherPubkey: pub,
 		Manifest: manifest, Wasm: wasm, Signature: []byte(agentplugin.EncodeSignature(sig)),
 		Actor: "test", GrantedCapabilities: []agentplugin.CapabilityID{"fs.write"},
 	}, nil); err != nil {
