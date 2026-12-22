@@ -16,8 +16,8 @@ What an upgrade costs depends on how the server runs:
 
 The first three have downtime because only one server holds the agent
 links and serves the API. Agents reconnect on their own when the server
-comes back (randomized backoff, at most a minute between attempts; an
-address that no longer answers is given up after 20 s), and
+comes back (randomized backoff, at most 20 s between attempts, a minute for
+older agents; an address that does not answer is given up after 20 s), and
 background jobs resume where they stopped. Only the several-replica
 setup needs PostgreSQL and S3 object storage
 ([several replicas](deploy-kubernetes.md#several-replicas)).
