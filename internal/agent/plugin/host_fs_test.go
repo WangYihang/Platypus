@@ -357,6 +357,70 @@ func TestCheckFSReadPath_HistoryCollectorScope(t *testing.T) {
 	}
 }
 
+// TestCheckFSReadPath_AutostartScope pins what the autostart collector's
+// manifest (#443) lets it read: the files that start something and those
+// of sudo, but nothing else in a home, and no command.
+func TestCheckFSReadPath_AutostartScope(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+		"sys-autostart-linux", "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Capabilities.Exec != nil {
+		t.Errorf("exec = %+v; want none", m.Capabilities.Exec)
+	}
+	pctx := &pluginCtx{manifest: m}
+	for want, paths := range map[bool][]string{
+		true: {
+			"/etc/passwd", "/home", "/home/alice", "/root",
+			"/etc/crontab", "/etc/anacrontab", "/etc/cron.d", "/etc/cron.d/x", "/etc/cron.daily/x",
+			"/var/spool/cron/crontabs/alice", "/var/spool/cron/atjobs/a0000101c8f3a0", "/var/spool/at/x",
+			"/etc/systemd/system/x.service.d/y.conf", "/etc/systemd/user/x.service",
+			"/run/systemd/generator.late/x.service", "/usr/lib/systemd/system/x.service",
+			"/usr/lib/systemd/user", "/usr/local/lib/systemd/system/x.service",
+			"/home/alice/.config/systemd/user", "/home/alice/.config/systemd/user/a.wants/x.service",
+			"/srv/git/.local/share/systemd/user/x.service",
+			"/etc/rc.local", "/etc/rc.d/init.d/x", "/etc/rc2.d", "/etc/rc2.d/S01x", "/etc/rcS.d/S01x",
+			"/etc/init.d/x", "/etc/runlevels/default/x",
+			"/etc/profile.d/x.sh", "/etc/zsh/zshrc", "/root/.bashrc", "/srv/git/.profile",
+			"/home/alice/.ssh/rc", "/etc/ssh/sshrc", "/etc/xdg/autostart/x.desktop",
+			"/home/alice/.config/autostart", "/home/alice/.config/autostart/x.desktop",
+			"/etc/sudoers", "/etc/sudoers.d/x",
+		},
+		false: {
+			"/", "/etc", "/etc/shadow", "/etc/gshadow", "/etc/passwd-", "/etc/sudo_logsrvd.conf",
+			"/etc/systemd", "/etc/systemd/network/wg0.netdev", "/run/systemd", "/run/systemd/netif/x",
+			"/run/systemd/transient/x.service", "/etc/ssh", "/etc/ssh/ssh_host_rsa_key",
+			"/etc/environment", "/etc/rc.conf", "/var/spool", "/var/spool/mail/alice",
+			"/home/alice/.bash_history", "/home/alice/.ssh", "/home/alice/.ssh/id_rsa",
+			"/home/alice/.ssh/authorized_keys", "/home/alice/.config", "/home/alice/.config/gh/hosts.yml",
+			"/home/alice/.local/share/keyrings/x", "/home/alice/.netrc", "/home/alice/notes/x",
+			"/root/.pgpass", "/root/.aws/credentials", "/home/alice/x.bashrc",
+		},
+	} {
+		for _, path := range paths {
+			if got := pctx.fsReadAllowed(path); got != want {
+				t.Errorf("fsReadAllowed(%q) = %v; want %v", path, got, want)
+			}
+		}
+	}
+	// A startup file that links somewhere else is judged by its target.
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, ".pgpass"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(home, ".pgpass"), filepath.Join(home, ".bashrc")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pctx.checkFSReadPath(filepath.Join(home, ".bashrc")); err == nil {
+		t.Error("a .bashrc that links to .pgpass is allowed")
+	}
+}
+
 // TestCheckFSReadPath_SSHAuditScope pins what the SSH audit collector's
 // manifest (#444) lets it read: /etc/passwd, /etc/ssh, .ssh directories
 // and the home directories themselves, but nothing else in them.

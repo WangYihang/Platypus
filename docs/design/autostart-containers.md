@@ -5,14 +5,10 @@ like the SSH audit (#444): a wasm plugin that pages bounded JSON, an
 inventory kind on the server, rules in Go, findings that also show in the
 Security results.
 
-Status: draft. The decisions in the last section are open; capabilities
-are not fixed until they are taken.
+The owner's decisions are in the last section.
 
 ## What both have in common
 
-- **No command is run.** `exec` limits the command, not its arguments, so
-  `docker`, `podman`, `crictl` or `systemctl` would be root on the host.
-  Both read files only, which also works while a daemon is down.
 - **Kinds** `autostart` and `containers`: collected on connect, on the
   schedule (24 h by default) and on demand; each has a policy switch.
 - **Pages** of at most 400 KB with a cursor that names the item, not its
@@ -22,7 +18,7 @@ are not fixed until they are taken.
 - **Storage**: one snapshot per host for the head (coverage, warnings),
   one row per item so lists page, filter and search in SQL. The latest
   collection replaces the host's rows. Findings of both kinds go into one
-  table, `host_inventory_findings`.
+  table, `host_inventory_findings`, and into Security findings.
 - **Commands** are stored as found and masked on reading: hidden without
   `inventory:secrets`, and a `masked` policy masks the secrets in them for
   everyone. This is what the SSH audit does with `ForceCommand`.
@@ -57,7 +53,8 @@ manager and network hooks, git hooks. The view says so.
 
 `kind`, `scope` (system or user), `user`, `path`, `line`, `name`,
 `trigger`, `schedule`, `commands` (each with the directive it comes from),
-`enabled`, `mtime_unix`, `mode`, `uid`, `gid`, `drop_ins`, `flags`.
+`enabled`, `mtime_unix`, `mode`, `uid`, `gid`, `other_files` (drop-ins, and
+the service of a timer), `flags`.
 
 ### Hidden, and why
 
@@ -79,8 +76,8 @@ The collector flags text it sees; the server judges.
 | Severity | Rules |
 |---|---|
 | critical | `reverse_shell` (`/dev/tcp`, `nc -e` and the like) |
-| high | `writable_by_others`, `download_and_run`, `encoded_command`, `runs_from_temp`, `preload` (`LD_PRELOAD` set), `sudo_all_without_password`, `sudo_everyone` |
-| medium | `writable_by_others` when only a group may write, `root_runs_from_home`, `hidden_path`, `sudo_no_authentication` (`!authenticate`) |
+| high | `writable_by_everyone`, `owned_by_other`, `download_and_run`, `encoded_command`, `runs_from_temp`, `preload` (`LD_PRELOAD` or `LD_AUDIT` set), `sudo_all_without_password`, `sudo_everyone` |
+| medium | `writable_by_group` (a group that is not root's or the owner's), `root_runs_from_home`, `hidden_path`, `sudo_no_authentication` (`!authenticate`) |
 | low | `sudo_command_without_password`, `sudo_negated_command` (`ALL, !/bin/sh`) |
 
 The job in `/etc/cron.d/platypus-agent` downloads and starts the agent, so
@@ -158,11 +155,10 @@ Both on `DataTable` in `server` mode, state in the URL.
 
 ## Decisions
 
-Open, sent to the owner:
-
-1. How container data is read: files, commands, or a new agent function.
-2. Whether both plugins are mandatory and collect automatically.
-3. Whether cron and systemd entries show in Autostart as well as in
-   Scheduled tasks and Services.
-4. Whether text of shell startup files may leave the host.
-5. Whether commands are hidden from callers without `inventory:secrets`.
+1. Container data comes from the runtime's own command, with fixed
+   read-only arguments, and no fallback to files.
+2. Both plugins are mandatory and collect automatically.
+3. Autostart lists cron and systemd as well; Scheduled tasks and Services
+   stay as the live views, linked both ways.
+4. No text of a startup file or script leaves the host.
+5. Commands are hidden without `inventory:secrets`.
