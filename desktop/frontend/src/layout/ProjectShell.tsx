@@ -73,6 +73,12 @@ export function useCurrentProject(): Project {
     return project;
 }
 
+// A global admin passes every project check, also on the server's pages.
+function useSeesTransfers(user: SessionUser | null, projectID?: string): boolean {
+    const mayReadFiles = useAccess(projectID).can("files:read");
+    return user?.role === "admin" || mayReadFiles;
+}
+
 // ProjectShell is the frame of every signed-in page: the header, the page,
 // the terminal dock and the status bar. It owns the project list (one fetch
 // for every page) and resolves :projectSlug, so a page inside a project can
@@ -110,7 +116,7 @@ export default function ProjectShell() {
     useLiveBulkTasks(projectID);
     useLiveAlerts(projectID);
     useLiveHosts(projectID);
-    const seesTransfers = useAccess(projectID).can("files:read");
+    const seesTransfers = useSeesTransfers(user, projectID);
 
     if (!user) return null;
 

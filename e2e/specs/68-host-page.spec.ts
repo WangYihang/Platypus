@@ -128,6 +128,13 @@ test("a viewer looks and changes nothing", async ({ page }) => {
     await expect(page.getByText("Your role lets you look but not change anything.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Open terminal|More actions|Add tag|Edit note/ })).toHaveCount(0);
     await expect(page.getByTestId("terminal-dock")).toHaveCount(0);
+
+    // Reading files starts at operator (#570).
+    await expect(page.getByTestId("host-view-processes")).toBeVisible();
+    await expect(page.getByTestId("host-view-files")).toHaveCount(0);
+    await expect(page.getByTestId("transfers-button")).toHaveCount(0);
+    await page.goto(`${H}/host-web/files`);
+    await expect(page.getByText("You need permission to read files on managed hosts")).toBeVisible();
 });
 
 test.describe("on a phone", () => {
