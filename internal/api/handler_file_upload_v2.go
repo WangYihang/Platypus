@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -21,8 +20,9 @@ import (
 )
 
 // v2FileUploadTracked is the tracked counterpart of v2FileUpload. The
-// wire shape is the same (PUT body → agent FILE_WRITE stream), but
-// every upload also:
+// wire shape is the same (PUT body → agent), but the file is replaced
+// only when all of it is there, if the agent can do that (uploadWhole;
+// else one FILE_WRITE stream), and every upload also:
 //
 //  1. creates a file_transfers row in 'running' state;
 //  2. registers a cancel func so /transfers/:id/cancel can tear it
@@ -99,7 +99,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			Direction:  storage.TransferDirectionUpload,
 			Kind:       storage.TransferKindFile,
 			Format:     "",
-			PathsJSON:  pathsJSONOne(dstPath),
+			PathsJSON:  operations.TransferPath(dstPath),
 			Status:     storage.TransferStatusRunning,
 			TotalBytes: totalBytes,
 			StartedAt:  now,
@@ -118,6 +118,10 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		// (progress / cancel) from the response headers even before
 		// the body finishes flowing.
 		c.Writer.Header().Set("X-Transfer-Id", transferID)
+
+		if uploadWhole(streamCtx, c, deps, files, ft, dstPath) {
+			return
+		}
 
 		meta, _ := proto.Marshal(&v2pb.FileWriteRequest{
 			Path:   dstPath,
@@ -199,8 +203,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		go pump()
 
 		var bytesIn int64
-		lastFlushBytes := int64(0)
-		lastFlushAt := time.Now()
+		tick := uploadProgress(c.Request.Context(), deps, ft, dstPath)
 	UPLOAD:
 		for {
 			select {
@@ -231,16 +234,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 						return
 					}
 					bytesIn += int64(len(res.data))
-					now := time.Now()
-					if bytesIn-lastFlushBytes >= progressFlushBytes ||
-						now.Sub(lastFlushAt) >= progressFlushInterval {
-						_ = deps.Recorder.UpdateProgress(c.Request.Context(), transferID, bytesIn, bytesIn, totalBytes)
-						ft.BytesTransferred = bytesIn
-						ft.WireBytes = bytesIn
-						broadcastTransfer(deps, ft, []string{dstPath})
-						lastFlushBytes = bytesIn
-						lastFlushAt = now
-					}
+					tick(bytesIn)
 				}
 				if res.err != nil {
 					if !errors.Is(res.err, io.EOF) {
@@ -289,34 +283,4 @@ func finalizeFile(deps FileArchiveDeps, ft *storage.FileTransfer, action, status
 	}
 	broadcastTransfer(deps, ft, []string{path})
 	deps.Activity.Finished(ft, action, path, extra)
-}
-
-// pathsJSONOne marshals a single-element ["<p>"] JSON array without
-// dragging encoding/json in for one trivial encode. Path is wrapped
-// in JSON-string-escape semantics: backslashes and quotes get
-// escaped, control chars are dropped (paths shouldn't contain them).
-func pathsJSONOne(p string) string {
-	var b strings.Builder
-	b.WriteString(`["`)
-	for _, r := range p {
-		switch r {
-		case '"':
-			b.WriteString(`\"`)
-		case '\\':
-			b.WriteString(`\\`)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if r < 0x20 {
-				continue
-			}
-			b.WriteRune(r)
-		}
-	}
-	b.WriteString(`"]`)
-	return b.String()
 }

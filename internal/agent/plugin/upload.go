@@ -112,7 +112,7 @@ func (r *Registry) uploadTarget(path string) (string, error) {
 	r.mu.RUnlock()
 	switch {
 	case l == nil:
-		return "", uploadErr("denied", "plugin %s is not installed", uploadPluginID)
+		return "", uploadErr("denied", "plugin_not_installed: %s", uploadPluginID)
 	case !l.entry.Enabled:
 		return "", uploadErr("denied", "plugin %s is disabled", uploadPluginID)
 	case !l.pctx.granted[CapFSWrite]:

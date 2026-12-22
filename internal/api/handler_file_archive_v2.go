@@ -23,6 +23,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -67,8 +68,11 @@ type FileArchiveDeps struct {
 	Broadcaster NotifyPublisher
 	// Activity writes the activity row of a finished transfer; nil
 	// to skip audit logging.
-	Activity    *operations.TransferAudit
-	Cancels     *TransferCancelRegistry
+	Activity *operations.TransferAudit
+	Cancels  *TransferCancelRegistry
+	// Uploads runs the uploads in parts; nil builds one with default
+	// limits, for tests.
+	Uploads     *operations.FileUploads
 	IDGenerator func() string // optional; defaults to uuid.NewString
 	// PreviewSigner mints + verifies the short-lived URL tokens that
 	// browser <video>/<audio>/pdf.js elements use to authenticate
@@ -114,6 +118,8 @@ type FileTransferEvent struct {
 	ErrorMessage     string   `json:"error_message,omitempty"`
 	StartedAt        string   `json:"started_at"`
 	FinishedAt       string   `json:"finished_at,omitempty"`
+	// Upload is set for an upload in parts that has not ended.
+	Upload *transferUpload `json:"upload,omitempty"`
 }
 
 // EventTypeFileTransferUpdated is the WS event type for transfer
@@ -234,6 +240,9 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	if deps.Cancels == nil {
 		deps.Cancels = NewTransferCancelRegistry()
 	}
+	if deps.Uploads == nil {
+		deps.Uploads = operations.NewFileUploads(deps.RBAC.storage, deps.Service, settings.New(deps.RBAC.storage, nil), deps.Activity)
+	}
 	deps.ops = newRESTOperations(deps.RBAC, deps.Service, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 
@@ -264,6 +273,7 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	// audit log, and cancel-registry entry through the same plumbing
 	// the /fs/archive download path uses.
 	authed.PUT("/fs/upload", v2FileUploadTracked(deps))
+	registerFileUploads(authed, deps)
 }
 
 // openHostFiles runs op, one of the streaming file operations, for
@@ -577,6 +587,10 @@ func finalizeTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, status str
 }
 
 func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []string) {
+	publishTransfer(deps, ft, paths, nil)
+}
+
+func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []string, u *storage.FileUpload) {
 	if deps.Broadcaster == nil {
 		return
 	}
@@ -595,6 +609,7 @@ func broadcastTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []s
 		TotalBytes:       ft.TotalBytes,
 		ErrorMessage:     ft.ErrorMessage,
 		StartedAt:        ft.StartedAt.Format(time.RFC3339Nano),
+		Upload:           toTransferUpload(u),
 	}
 	if ft.FinishedAt != nil {
 		ev.FinishedAt = ft.FinishedAt.Format(time.RFC3339Nano)
@@ -704,7 +719,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		var transferID string
 		if deps.Recorder != nil {
 			transferID = deps.IDGenerator()
-			pathsJSON := pathsJSONOne(path)
+			pathsJSON := operations.TransferPath(path)
 			now := time.Now().UTC()
 			ft = &storage.FileTransfer{
 				ID:         transferID,

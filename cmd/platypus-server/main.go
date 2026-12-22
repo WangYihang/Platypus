@@ -832,12 +832,15 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		// server in that state, so fail loud.
 		panic(fmt.Errorf("init preview signer: %w", err))
 	}
+	uploads := operations.NewFileUploads(db, agentLinkSvc, settingsReg, operations.NewTransferAudit(activityRec))
+	cl.elector.Add("file-uploads", uploads.Run)
 	fileTransfers := withTransferAudit(api.FileArchiveDeps{
 		Service:       agentLinkSvc,
 		RBAC:          rbac,
 		Recorder:      transferRecorder,
 		Broadcaster:   notifyHub,
 		Cancels:       transferCancels,
+		Uploads:       uploads,
 		PreviewSigner: previewSigner,
 		Drain:         cl.dr,
 	}, activityRec)
@@ -847,6 +850,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		DB:      db,
 		RBAC:    rbac,
 		Cancels: transferCancels,
+		Uploads: uploads,
 	})
 	cl.wire(clusterHooks{
 		relay: api.ClusterRelay{
