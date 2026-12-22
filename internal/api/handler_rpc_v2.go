@@ -74,6 +74,22 @@ func logRPCHandler(method string, fn gin.HandlerFunc) gin.HandlerFunc {
 }
 
 // v2RPCSysInfo adapts GET /sys to the agent_sysinfo operation.
+//
+// @Summary     Read system information of an agent
+// @Description What the agent reports about its host now: hardware, system, load and
+// @Description addresses. Needs hosts:read.
+// @ID          agent_sysinfo
+// @Tags        agents
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Success     200 {object} v2pb.SysInfoResponse
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/sys [get]
 func v2RPCSysInfo(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.AgentSysInfo.Do(c.Request.Context(), restCaller(c), &operations.SysInfoRequest{
@@ -107,6 +123,28 @@ type execResponse struct {
 }
 
 // v2RPCExec adapts POST /exec to the exec operation.
+//
+// @Summary     Run a command on a host
+// @Description Runs one command and waits for it. Answers 200 when the agent answered:
+// @Description exit_code is that of the command, and error says why one could not be
+// @Description started. The output is text. timeout_ms is 30000 by default and at most
+// @Description 300000. Needs hosts:exec.
+// @ID          exec
+// @Tags        agents
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body v2RPCExecBody true "The command"
+// @Success     200 {object} execResponse
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     403 {object} deniedJSON "missing hosts:exec"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/exec [post]
 func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		body, err := io.ReadAll(io.LimitReader(c.Request.Body, 64*1024))

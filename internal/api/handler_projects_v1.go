@@ -100,6 +100,16 @@ func (h *ProjectsHandler) Create(c *gin.Context) {
 // List handles GET /projects and returns projects visible to the caller:
 // global admins see everything; everyone else sees only projects they
 // hold a project_members row in.
+//
+// @Summary     List projects
+// @Description The projects the caller may see: every one for a global admin, for others
+// @Description those they are a member of.
+// @ID          list_projects
+// @Tags        projects
+// @Produce     json
+// @Success     200 {object} object{projects=[]projectResponse}
+// @Security    BearerAuth
+// @Router      /api/v1/projects [get]
 func (h *ProjectsHandler) List(c *gin.Context) {
 	caller := restCaller(c)
 	if caller == nil {

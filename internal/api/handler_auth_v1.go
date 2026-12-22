@@ -109,6 +109,15 @@ func writeNewSession(c *gin.Context, s *operations.NewSession) {
 
 // PublicInfo answers GET /api/v1/auth/info without a bearer token: what
 // the onboarding wizard needs to show Log-in or First-time-setup.
+//
+// @Summary     Say whether the server is set up
+// @Description Needs no token. admin_bootstrapped is false until the first administrator
+// @Description exists.
+// @ID          auth_info
+// @Tags        auth
+// @Produce     json
+// @Success     200 {object} operations.AuthInfo
+// @Router      /api/v1/auth/info [get]
 func (h *AuthHandler) PublicInfo(c *gin.Context) {
 	res, err := h.ops.AuthInfo.Do(c.Request.Context(), publicCaller(c), nil)
 	if err != nil {
@@ -120,6 +129,20 @@ func (h *AuthHandler) PublicInfo(c *gin.Context) {
 
 // Bootstrap is the one-shot "set up the first admin" flow: only while
 // there is no user, and only with the server's bootstrap secret.
+//
+// @Summary     Create the first administrator
+// @Description Works once, on a server without users, with the secret from its data
+// @Description directory. Signs the new administrator in.
+// @ID          bootstrap
+// @Tags        auth
+// @Accept      json
+// @Produce     json
+// @Param       body body bootstrapRequest true "The secret and the new user"
+// @Success     200 {object} loginResponse
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     401 {object} errorJSON "wrong secret"
+// @Failure     409 {object} errorJSON "there is a user already"
+// @Router      /api/v1/auth/bootstrap [post]
 func (h *AuthHandler) Bootstrap(c *gin.Context) {
 	var req bootstrapRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -139,6 +162,20 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 // Login authenticates by username + password and mints a session. Every
 // refusal is the same 401, and failures are throttled per (ip,
 // username).
+//
+// @Summary     Sign in with a password
+// @Description Answers a session token for a person. Programs use a personal access token
+// @Description instead.
+// @ID          login
+// @Tags        auth
+// @Accept      json
+// @Produce     json
+// @Param       body body loginRequest true "User name and password"
+// @Success     200 {object} loginResponse
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     401 {object} errorJSON "wrong user name or password"
+// @Failure     429 {object} errorJSON "too many failed attempts; Retry-After says how long to wait"
+// @Router      /api/v1/auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req loginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -163,6 +200,15 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 }
 
 // Logout revokes the token the request came with. Idempotent.
+//
+// @Summary     Sign out
+// @Description Revokes the token the request was made with.
+// @ID          logout
+// @Tags        auth
+// @Produce     json
+// @Success     204
+// @Security    BearerAuth
+// @Router      /api/v1/auth/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {
 	if _, err := h.ops.Logout.Do(c.Request.Context(), restCaller(c), nil); err != nil {
 		writeError(c, err)
@@ -174,6 +220,19 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // ChangePassword rotates the caller's password and revokes their other
 // sessions; the current one stays signed in. revoke_tokens: true also
 // revokes the caller's personal access tokens.
+//
+// @Summary     Change your password
+// @Description Signs out all other sessions of the caller.
+// @ID          change_password
+// @Tags        auth
+// @Accept      json
+// @Produce     json
+// @Param       body body changePasswordRequest true "The old and the new password"
+// @Success     204
+// @Failure     400 {object} errorJSON "invalid body or new password"
+// @Failure     403 {object} deniedJSON "the current password is wrong"
+// @Security    BearerAuth
+// @Router      /api/v1/auth/password [patch]
 func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	var req changePasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -203,6 +262,14 @@ type authSessionItem struct {
 
 // ListSessions returns the caller's own live sessions ("logged-in
 // devices").
+//
+// @Summary     List where you are signed in
+// @ID          list_auth_sessions
+// @Tags        auth
+// @Produce     json
+// @Success     200 {object} object{sessions=[]authSessionItem}
+// @Security    BearerAuth
+// @Router      /api/v1/auth/sessions [get]
 func (h *AuthHandler) ListSessions(c *gin.Context) {
 	res, err := h.ops.ListAuthSessions.Do(c.Request.Context(), restCaller(c), nil)
 	if err != nil {
@@ -222,6 +289,16 @@ func (h *AuthHandler) ListSessions(c *gin.Context) {
 
 // RevokeSession revokes one of the caller's sessions. Another user's
 // is "not found", like a missing one.
+//
+// @Summary     Sign out one of your sessions
+// @ID          revoke_auth_session
+// @Tags        auth
+// @Produce     json
+// @Param       sid path string true "token_id of the session"
+// @Success     204
+// @Failure     404 {object} errorJSON "no such session of the caller"
+// @Security    BearerAuth
+// @Router      /api/v1/auth/sessions/{sid} [delete]
 func (h *AuthHandler) RevokeSession(c *gin.Context) {
 	_, err := h.ops.RevokeAuthSession.Do(c.Request.Context(), restCaller(c), &operations.AuthSessionRequest{SessionID: c.Param("sid")})
 	switch {
