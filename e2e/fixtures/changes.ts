@@ -1,4 +1,4 @@
-// What changed on a host between collections (#453), as the API answers.
+// What changed on a host between collections (#453), as the timeline has it.
 
 const HIDDEN = "[redacted]";
 
@@ -56,24 +56,20 @@ const CHANGES = () => [
     row("c8", "environment", "changed", "Variable DATABASE_URL of program /usr/bin/node running /opt/shop/server.js", 1600, [{ field: "value", omitted: true }], {
         user: "deploy", place: "/usr/bin/node", item: "variable", after: 1440,
     }),
+    row("c9", "network_security", "added", "Port 6379/tcp on 0.0.0.0", 1700, [
+        { field: "programs", after: "redis-server (redis), redis.service" },
+        { field: "reach", after: "all" },
+    ], { user: "redis", place: "6379", item: "port", severity: "high", after: 60 }),
+    row("c10", "package_audit", "added", "Package source example in /etc/apt/sources.list.d/example.list", 1750, [
+        { field: "urls", after: "http://apt.example.com/debian" },
+        { field: "enabled", after: "yes" },
+        { field: "signed", after: "no" },
+    ], { place: "/etc/apt/sources.list.d/example.list", item: "source", severity: "medium", after: 1440 }),
+    row("c11", "hardware", "changed", "Memory", 1760, [{ field: "size", before: "32 GiB", after: "16 GiB" }], { item: "memory", after: 1440 }),
     row("c6", "containers", "removed", "Container old-cache (docker)", 3000, [{ field: "image", before: "redis:6" }], { place: "old-cache", item: "container" }),
 ];
 
-export function hostChanges(params: URLSearchParams, hidden: boolean, nothing: boolean) {
-    const has = (name: string, value: string) => !params.has(name) || params.getAll(name).includes(value);
-    const q = (params.get("q") ?? "").toLowerCase();
-    const changes = nothing
-        ? []
-        : CHANGES().filter(
-              (c) =>
-                  has("kind", c.kind) && has("change", c.change) && has("severity", c.severity) && has("user", c.user ?? "") &&
-                  `${c.title} ${c.place} ${c.user}`.toLowerCase().includes(q) && c.seen_at_unix >= Number(params.get("since") ?? 0),
-          );
+export function hostChanges(hidden: boolean) {
     const shown = (f: Field, v?: string) => (v && hidden && f.private ? HIDDEN : v);
-    return {
-        host_id: "host-web",
-        since_unix: nothing ? {} : { autostart: minutes(60 * 24 * 9), containers: minutes(60 * 24 * 9), environment: minutes(60 * 24 * 4), ssh_audit: minutes(60 * 24 * 9) },
-        redaction: hidden ? "all" : "none",
-        changes: changes.map((c) => ({ ...c, fields: c.fields.map((f) => ({ ...f, before: shown(f, f.before), after: shown(f, f.after) })) })),
-    };
+    return CHANGES().map((c) => ({ ...c, fields: c.fields.map((f) => ({ ...f, before: shown(f, f.before), after: shown(f, f.after) })) }));
 }

@@ -49,7 +49,7 @@ vi.mock("@/layout/ProjectShell", () => {
 const OpenTerminal = vi.fn();
 const CloseTerminal = vi.fn();
 const SendTerminalInput = vi.fn();
-vi.mock("@wails/go/app/App", () => ({
+vi.mock("@/platform/App.web", () => ({
     OpenTerminal: (...args: unknown[]) => OpenTerminal(...args),
     CloseTerminal: (...args: unknown[]) => CloseTerminal(...args),
     ResizeTerminal: () => Promise.resolve(),
@@ -57,7 +57,7 @@ vi.mock("@wails/go/app/App", () => ({
 }));
 // What the terminals listen to, so a test can play the server.
 const events = new Map<string, (...args: unknown[]) => void>();
-vi.mock("@wails/runtime/runtime", () => ({
+vi.mock("@/platform/runtime.web", () => ({
     EventsOn: (name: string, fn: (...args: unknown[]) => void) => {
         events.set(name, fn);
         return () => {};

@@ -7,7 +7,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 Two marks say what a host needs besides a new server:
 
 - **(updated agent)**: the agent of rc.1 cannot do it.
-  [Upgrade the agents](hosts.md#upgrade-agents) of all hosts at once.
+  [Upgrade the agents](upgrading.md#agents-of-v200-rc1) of all hosts at once.
 - **(plugin to come)**: it needs a plugin, or a version of one, that is
   written but not signed yet. Until it is, the server does not have it, and
   the new views say that it is missing.
@@ -18,9 +18,10 @@ These change something you may rely on. [Upgrading](upgrading.md) has the
 steps for each deployment.
 
 - **Upgrade the agents soon after the server.** Agents enrolled with rc.1
-  have certificates of 30 days that they cannot renew. Newer agents get 90
-  days and renew them by themselves. See
-  [agents enrolled by rc.1](agent-link.md#agents-enrolled-by-v200-rc1).
+  have certificates of 30 days that they cannot renew, and most cannot
+  upgrade themselves: **Upgrade agents** fails for them. Newer agents get 90
+  days, renew them and upgrade themselves. See
+  [agents of rc.1](upgrading.md#agents-of-v200-rc1).
 - **Viewers no longer read files.** Listing, previewing and downloading files
   now needs the role operator. See
   [reading files](permissions.md#reading-files).
@@ -150,4 +151,4 @@ And for every host:
 - [Give someone one project](permissions.md#give-someone-one-project), with a
   role in it, from one dialog.
 - [Performance](performance.md): what a server needs for 100 and 1,000 hosts,
-  as first measured, and how to measure it yourself.
+  and how to measure it yourself.

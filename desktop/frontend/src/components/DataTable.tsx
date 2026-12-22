@@ -117,6 +117,8 @@ interface CommonProps<T> {
     rowHref?: (row: T) => string;
     /** What a row opens beneath itself, for a list without rowHref. */
     detail?: (row: T) => ReactNode;
+    /** The heading a row belongs under; the rows must come in its order. */
+    group?: (row: T) => string;
     /** The placeholder of the search box; without it there is none. */
     search?: string;
     selection?: TableSelection<T>;
@@ -552,6 +554,7 @@ interface ListProps<T> {
     rowID: (row: T) => string;
     rowHref?: (row: T) => string;
     detail?: (row: T) => ReactNode;
+    group?: (row: T) => string;
     selection?: TableSelection<T>;
     selected: Selected<T>;
     dense: boolean;
@@ -559,6 +562,7 @@ interface ListProps<T> {
 
 function WideTable<T>(props: ListProps<T>) {
     const { id, state, columns, rows, rowID, rowHref, detail, selection, selected, dense } = props;
+    const headingOf = headings(props);
     const { ref, overflows } = useOverflows();
     const { opened, toggle, open } = useOpenRow(props);
     const width = columns.length + (selection ? 1 : 0) + (detail ? 1 : 0);
@@ -589,8 +593,15 @@ function WideTable<T>(props: ListProps<T>) {
                 </StickyTableHeader>
                 <TableBody>
                     {loading && <SkeletonRows id={id} columns={width} />}
-                    {rows.map((row) => (
+                    {rows.map((row, i) => (
                         <Fragment key={rowID(row)}>
+                            {headingOf(i) && (
+                                <TableRow className="hover:bg-transparent">
+                                    <TableHead scope="rowgroup" colSpan={width} className={cn("h-9 bg-surface text-xs", pad)}>
+                                        {headingOf(i)}
+                                    </TableHead>
+                                </TableRow>
+                            )}
                             <TableRow
                                 data-state={selected.has(row) ? "selected" : undefined}
                                 className={cn((rowHref || detail) && "cursor-pointer")}
@@ -630,6 +641,12 @@ function WideTable<T>(props: ListProps<T>) {
             </Table>
         </div>
     );
+}
+
+// headings says what goes above the row at an index: its group, where it
+// starts.
+function headings<T>({ rows, group }: Pick<ListProps<T>, "rows" | "group">) {
+    return (i: number) => (group && (i === 0 || group(rows[i - 1]) !== group(rows[i])) ? group(rows[i]) : undefined);
 }
 
 // useOverflows says whether the table inside ref is wider than it. Only
@@ -767,23 +784,28 @@ function StackedSkeleton({ id }: { id: string }) {
 function StackedRows<T>(props: ListProps<T>) {
     const { rows, rowID, detail, selection, selected } = props;
     const { opened, toggle, open } = useOpenRow(props);
+    const headingOf = headings(props);
     return (
         <ul>
-            {rows.map((row) => (
-                <li
-                    key={rowID(row)}
-                    data-state={selected.has(row) ? "selected" : undefined}
-                    className="flex gap-4 border-b border-border px-4 py-3 text-sm last:border-0 data-[state=selected]:bg-muted"
-                    onClick={(e) => open(e, row)}
-                >
-                    {selection && (
-                        <div className="pt-0.5">
-                            <SelectRow row={row} selection={selection} selected={selected} />
-                        </div>
+            {rows.map((row, i) => (
+                <Fragment key={rowID(row)}>
+                    {headingOf(i) && (
+                        <li className="border-b border-border bg-surface px-4 py-2 text-xs font-medium">{headingOf(i)}</li>
                     )}
-                    <StackedRow {...props} row={row} opened={opened(row)} />
-                    {detail && <DetailButton open={opened(row)} onClick={() => toggle(row)} />}
-                </li>
+                    <li
+                        data-state={selected.has(row) ? "selected" : undefined}
+                        className="flex gap-4 border-b border-border px-4 py-3 text-sm last:border-0 data-[state=selected]:bg-muted"
+                        onClick={(e) => open(e, row)}
+                    >
+                        {selection && (
+                            <div className="pt-0.5">
+                                <SelectRow row={row} selection={selection} selected={selected} />
+                            </div>
+                        )}
+                        <StackedRow {...props} row={row} opened={opened(row)} />
+                        {detail && <DetailButton open={opened(row)} onClick={() => toggle(row)} />}
+                    </li>
+                </Fragment>
             ))}
         </ul>
     );

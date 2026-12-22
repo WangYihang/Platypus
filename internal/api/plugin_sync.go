@@ -379,8 +379,9 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 
 // systemScopeWidening is the scope change of upgrading installed to
 // the staged system build info, when it widens what the plugin may do;
-// nil for a fresh install, a change that does not widen, or a build
-// whose manifest cannot be read.
+// nil for a fresh install, a change that does not widen, a build whose
+// manifest cannot be read, or an agent that did not tell what the installed
+// plugin may do, when nothing that changed can be named.
 func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, spec storage.PluginSpec, systemBundle fs.FS) *operations.ScopeChange {
 	if installed == nil {
 		return nil
@@ -390,7 +391,7 @@ func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, spec
 		return nil
 	}
 	ch, err := operations.SystemScopeChange(installed, manifest, chooseCaps(spec.GrantedCapabilities, info.Capabilities))
-	if err != nil || !ch.Widens {
+	if err != nil || !ch.PublisherChanged && len(ch.AddedFamilies) == 0 && len(ch.Widened) == 0 {
 		return nil
 	}
 	return ch

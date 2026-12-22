@@ -53,6 +53,9 @@ type Node struct {
 
 	startOnce sync.Once
 	stopped   chan struct{}
+
+	// browseFailed is set while mDNS browsing fails. Only browse uses it.
+	browseFailed bool
 }
 
 // NewNode constructs and initialises a Node from cfg. It does NOT start

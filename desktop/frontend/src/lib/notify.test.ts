@@ -14,16 +14,17 @@ vi.mock("./servers", () => ({
     onServersChange: () => {},
 }));
 
-import { onNotify } from "./notify";
+import { connectionState, onNotify } from "./notify";
 
 class Socket extends EventTarget {
     static all: Socket[] = [];
     static OPEN = 1;
     readyState = 0;
+    static answer = "open";
     constructor() {
         super();
         Socket.all.push(this);
-        queueMicrotask(() => this.dispatchEvent(new Event("open")));
+        queueMicrotask(() => this.dispatchEvent(new Event(Socket.answer)));
     }
     close() {
         this.dispatchEvent(new Event("close"));
@@ -82,4 +83,15 @@ it("connects again after a break, waiting longer each time, until signed out", a
     m.sessionChange();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(Socket.all).toHaveLength(4);
+});
+
+it("does not try again when the server refuses a page that is not its own", async () => {
+    m.session = true;
+    m.ticket.mockImplementation(async () => new Response('{"ticket":"t"}'));
+    Socket.answer = "error";
+    const before = Socket.all.length;
+    onNotify("x", vi.fn(), { serverId: "s2" });
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(Socket.all).toHaveLength(before + 1);
+    expect(connectionState("s2")).toBe("errored");
 });

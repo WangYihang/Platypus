@@ -73,6 +73,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`platypus.db-wal`) stays small (#561). With 1,000 new hosts it grew to
   7.7 GB before the server was stopped; now to 25 MB.
 
+- (agent) An agent whose server is away tries again at least every 20 seconds
+  instead of every minute (#561), so hosts are back sooner after an upgrade
+  that takes long. Agents of older versions stay as they are.
+- (server) Searching the environment variables of many hosts for something
+  that few have takes half the time (#561).
+- (server) With SQLite, a server opens at most 30 database connections, as
+  with PostgreSQL (#561). With 1,000 hosts it needs about 350 MB of memory
+  after a restart instead of 890 MB.
 - (server) With many hosts on SQLite, every request took about 2 s once every
   20 s after a restart of the server (#561): all hosts reported at the same
   moment. Their reports are now spread.
@@ -357,7 +365,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
   AI agents (`list_host_timeline`): changes, logins, commands, connections,
   alerts and what people did through Platypus, by time, each with its own
-  permission and masking (#468). The page of the host follows. The upgrade
+  permission and masking (#468). On the page of the host, **Timeline** has
+  taken the places of *Changes* and *Sessions*; old links still work. The upgrade
   builds four indexes, a few seconds per million rows. A *load more* of the
   activity log that was open during the upgrade fails once.
 - (inventory) **After a suspicious login the server collects that host
@@ -428,8 +437,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (link) File transfers no longer slow down terminals on the same host, and a
+  single transfer over a long distance is up to five times as fast. Both need
+  the new version on the server and the agent.
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
+- (server) The web UI is sent compressed, so the first visit takes about half
+  the time on a slow line (#562). A proxy that did this can go on doing so.
 - (agent) The agent needs far less memory (#562): it unloads a plugin that
   nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
   you set it). The first use after that takes about 0.1 s longer. A plugin
@@ -480,6 +494,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   server without a name for ever, although its help says that it needs none.
   It remembers the server it was connected to now, and says so if it knows
   none.
+- (web, docs) **Agents of `v2.0.0-rc.1` need one command on their host**
+  within 30 days of their enrolment; most cannot upgrade themselves. The
+  upgrade dialogs and [upgrading](docs/upgrading.md#agents-of-v200-rc1) name
+  it.
+- (server) An enrollment that failed on the server used up the install
+  token, so that the host could not try again. The token stays valid now.
+- (agent) An agent whose server came back under another address gives the old
+  one up after 20 seconds. It waited until the system did, for minutes, and
+  without end for a server that took the connection and said nothing.
+- (agent) The install command says when the agent will not come back after a
+  reboot: without cron, not as root, or not on Linux. See
+  [as a systemd service](docs/agent-link.md#as-a-systemd-service).
+- (server) Without `--external-addr`, the setup link and the install commands
+  named port 9443 also when `--listen` had another one. They take the address
+  of `--listen` now.
+- (web) **Reinstall** for an agent that has the newest version always failed:
+  agents refuse their own version and older ones. The button is gone, and
+  **Upgrade** is offered only for a newer version. `rc.10` counts as newer
+  than `rc.9` there and in the list of plugin versions.
+- (server) No warning and no activity entry `plugin.system.scope_widened` when
+  nothing is known to have changed, and a failing mDNS search logs one error
+  instead of one every 30 seconds.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
@@ -789,16 +825,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   root to name the ended processes; only fields of those records leave the
   host. This adds about 0.1 GB for 1,000 hosts in 7 days.
 - (inventory) Changes: what appeared, went or changed on a host between two
-  collections of autostart, containers, the environment (programs and
-  variables) and the SSH audit (#453), with before and after, in the new **Changes** view of the host page. The first
-  collection after the upgrade is what later ones are compared with. Over
-  REST `GET hosts/{hid}/changes` and `GET inventory/changes` for a project,
-  over MCP `list_host_changes` and `list_inventory_changes`, all with
-  `inventory:read`; commands are masked as in their own views, and of a
-  variable is recorded that its value changed, never the value. Changes are
-  kept for 180 days and at most 20,000 per host
-  (`inventory.changes_retention_days`, `inventory.changes_max_per_host`).
-  See [changes](docs/host-inventory.md#changes).
+  collections of its inventory: programs and variables, ports, autostart,
+  containers, SSH, hardware, credential files, developer tools, Git
+  repositories and package sources (#453), with before and after, in the
+  timeline of the host page. The first collection after the upgrade is what
+  later ones are compared with. Over REST `GET hosts/{hid}/changes` and `GET
+  inventory/changes` for a project, over MCP `list_host_changes` and
+  `list_inventory_changes`, all with `inventory:read`; commands and serial
+  numbers are masked as in their own views, and of a variable is recorded that
+  its value changed, never the value. Changes are kept for 180 days and at
+  most 20,000 per host (`inventory.changes_retention_days`,
+  `inventory.changes_max_per_host`). See
+  [changes](docs/host-inventory.md#changes).
+- (alerts) A rule for what is new on a host (`item_new`): autostart entries,
+  containers and ports, or programs too (#453). It is off by default.
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
   whether hardware and kernel are in order (#449). The new plugin
   `sys-hardware-linux` starts no program; it reads the processor with its

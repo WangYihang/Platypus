@@ -23,7 +23,8 @@ control* to let it label hosts without also approving or archiving them
 (`hosts:manage`).
 
 **Report** makes [one document about the host](host-report.md) to hand over
-or print, and **Reports** has those made before.
+or print, and **Reports** has those made before. **Timeline** has
+[what happened on the host](host-timeline.md), by day.
 
 Rules:
 
@@ -595,7 +596,8 @@ task changes, about once a second at most; read the task again then.
 ### Upgrade agents
 
 The dialog upgrades the ticked agents to the latest published build;
-offline agents are skipped and reported. Over REST:
+offline agents are skipped and reported. Agents of v2.0.0-rc.1
+[need another way](upgrading.md#agents-of-v200-rc1). Over REST:
 
 ```sh
 curl -X POST -H "$H" "$API/agent_upgrades" \

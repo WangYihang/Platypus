@@ -89,3 +89,32 @@ func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID strin
 	}
 	return found, total, hosts, rows.Err()
 }
+
+// AddedInScope returns up to limit items of these types that were new since
+// a time in Unix seconds on hosts in scope, the last seen first, and counts
+// all of them and their hosts.
+func (r *InventoryChangesRepo) AddedInScope(ctx context.Context, projectID string, scope AlertScope, items []string, since int64, limit int) (found []InventoryChange, total, hosts int, err error) {
+	where, args := InventoryChangeFilter{ProjectID: projectID, Items: items, Changes: []string{ChangeAdded}, Since: since}.where()
+	q, scopeArgs := scope.sql()
+	args = append(args, scopeArgs...)
+	from := ` FROM host_inventory_changes c JOIN hosts h ON h.id = c.host_id WHERE ` + where + `
+		AND c.host_id IN (SELECT hosts.id FROM hosts WHERE hosts.approval_status = 'approved'` + q + `)`
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT c.host_id)`+from, args...).Scan(&total, &hosts); err != nil {
+		return nil, 0, 0, fmt.Errorf("alerts: count new items: %w", err)
+	}
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := r.db.QueryContext(ctx, `SELECT c.host_id, `+hostNameExpr+`, c.title, c.after_at_unix, c.seen_at_unix`+from+`
+		ORDER BY c.seen_at_unix DESC, c.id DESC LIMIT ?`, append(args, limit)...)
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("alerts: new items: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var c InventoryChange
+		if err := rows.Scan(&c.HostID, &c.Hostname, &c.Title, &c.AfterAt, &c.SeenAt); err != nil {
+			return nil, 0, 0, err
+		}
+		found = append(found, c)
+	}
+	return found, total, hosts, rows.Err()
+}

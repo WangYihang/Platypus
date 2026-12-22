@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -297,7 +298,42 @@ func TestHostTimelineKnowsSinceWhenNothingChanged(t *testing.T) {
 	f := newFixture(t)
 	seedChanges(t, f, f.dbA)
 	res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
-	if err != nil || len(res.Events) != 0 || res.Sources[0].Source != storage.TimelineChanges || res.Sources[0].SinceUs != 100_000_000 {
+	if err != nil || len(res.Events) != 0 || res.Sources[0].Source != storage.TimelineChanges || res.Sources[0].SinceUs != 100_000_000 ||
+		!slices.Equal(res.Sources[0].NotCollected, slices.DeleteFunc(changes.Kinds(), func(k string) bool { return k == storage.InventoryKindAutostart })) ||
+		len(res.Sources[0].Limited) != 0 {
 		t.Errorf("%+v, %v", res, err)
+	}
+	if _, err := f.db.ExecContext(context.Background(), `UPDATE alert_sources SET items_tag = ? WHERE host_id = ?`, "t"+storage.ItemsFull, f.dbA.ID); err != nil {
+		t.Fatal(err)
+	}
+	res, err = f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	if err != nil || !slices.Equal(res.Sources[0].Limited, []string{storage.InventoryKindAutostart}) {
+		t.Errorf("limited: %+v, %v", res, err)
+	}
+}
+
+func TestHostTimelineChangeFilters(t *testing.T) {
+	f := newFixture(t)
+	seedTimeline(t, f, f.dbA, time.Now().Add(-time.Hour).Unix())
+	for _, tc := range []struct {
+		kinds, changes []string
+		want           string
+	}{
+		{[]string{"autostart"}, nil, "changes:changed"},
+		{[]string{"containers"}, nil, ""},
+		{nil, []string{"changed", "added"}, "changes:changed"},
+		{nil, []string{"added"}, ""},
+	} {
+		req := &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Kinds: tc.kinds, Changes: tc.changes}
+		res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["operator"], req)
+		if err != nil || timelineSummary(res.Events) != tc.want || res.Ahead != 0 {
+			t.Errorf("%v %v: %+v, %v; want %q", tc.kinds, tc.changes, res, err, tc.want)
+		}
+	}
+	for _, req := range []*HostTimelineRequest{{Kinds: []string{"x"}}, {Changes: []string{"x"}}} {
+		req.Host = f.dbA.ID
+		if _, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["operator"], req); KindOf(err) != apierror.CodeInvalidArgument {
+			t.Errorf("%+v: %v", req, err)
+		}
 	}
 }

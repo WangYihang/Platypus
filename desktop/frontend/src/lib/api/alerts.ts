@@ -15,7 +15,8 @@ export type AlertKind =
     | "host_offline"
     | "usage_high"
     | "host_health"
-    | "oom_kill";
+    | "oom_kill"
+    | "item_new";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 
@@ -72,6 +73,9 @@ export interface ChannelDelivery extends Pick<AlertDelivery, "state" | "attempts
     events: number;
 }
 
+/** What a rule about new items can tell of. */
+export type AlertItem = "entry" | "container" | "port" | "program";
+
 export interface AlertRuleParams {
     failures?: number;
     window_min?: number;
@@ -80,6 +84,7 @@ export interface AlertRuleParams {
     metric?: "disk" | "memory" | "cpu" | "memory_pressure";
     limit_percent?: number;
     high_min?: number;
+    items?: AlertItem[];
 }
 
 /** The hosts with tag, without those with not_tag: a key, or key=value. */

@@ -40,7 +40,8 @@ release builds.
 2. **Restart**: the server starts, all agents connect. Time until all are
    online and until what the server collects on connect is over, and how
    much of it was stored.
-3. **Quiet**, 60 s: CPU, memory and traffic with nobody working.
+3. **Quiet**, 60 s, once the server asks the agents for next to nothing:
+   CPU, memory and traffic with nobody working.
 4. **Work**, 90 s: the people of the table open pages, search, ask hosts
    and type in terminals. Then every request 20 times alone, and bulk
    commands on every host while people type in terminals.

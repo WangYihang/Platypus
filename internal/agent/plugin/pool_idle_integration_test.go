@@ -132,13 +132,13 @@ func upgradeSysFilesRead(t *testing.T, reg *plugin.Registry, version string) {
 	}
 	manifest := rewriteManifestKeyID(string(stagedManifestBytes(t, filesReadID, old)), plugin.HumanKeyID(pk))
 	manifest = strings.Replace(manifest, "\nversion: "+old, "\nversion: "+version, 1)
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_files_read.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifest), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID: filesReadID, Version: version, PublisherPubkey: []byte(plugin.EncodePublicKey(pk, "")),
-		Manifest: []byte(manifest), Wasm: wasm, Signature: []byte(plugin.EncodeSignature(sig)),
+		Manifest: []byte(manifest), Wasm: wasm, Signature: sig,
 		Actor: "test", GrantedCapabilities: []plugin.CapabilityID{"fs.read"},
 	}, nil); err != nil {
 		t.Fatal(err)

@@ -7,7 +7,7 @@ import { Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { WriteFile } from "@wails/go/app/App";
+import { WriteFile } from "@/platform/App.web";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useRemoteFileText } from "./remoteFile";
 import { useLanguageExtension } from "./languageExtension";

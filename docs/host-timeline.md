@@ -5,7 +5,24 @@ that time (#468)? It lists by time what the server has from several sources,
 the newest first. It keeps nothing of its own: what a source no longer has, the
 timeline does not show.
 
-The page of the host does not show it yet; it is in the API and for AI agents.
+![Timeline of a host: today's logins, commands, changes and alerts under each other, with a row of failed logins open](screenshots/host-timeline.png)
+
+## On the host page
+
+**Timeline** lists the events by day. A row opens the details, and has links to
+the page of its source and to *What happened around this time*: one hour before
+to one hour after. Alerts and *Logins* have that link too.
+
+- **Failed logins** are left out until you tick them.
+- Repeated events share a row: failed logins from one address, the same command
+  again, an agent that reconnected. The row opens to list them.
+- **Changes** and the **sessions** of the agent have no page of their own: choose
+  the source. The number beside *Timeline* counts the live sessions and opens
+  their list. Under *Filter* are the area and the type of a change.
+- Days and times are those of your browser.
+- Below the list it says how far back each source goes, which changes are not
+  collected yet, and what you do not see because you lack a permission.
+- A search looks at 30 days; *Search 30 days more* goes further back.
 
 ## Sources
 
@@ -47,6 +64,7 @@ permission each needs. Rows are masked as in the source's own list.
 |---|---|
 | `source` | Only these sources, repeated for several. One you may not read is refused |
 | `severity` | `critical`, `high`, `medium`, `low`, `info`. Leaves only changes and alerts |
+| `kind`, `change` | As in the [changes](host-inventory.md#changes). Leaves only changes. In the MCP tool `change_kinds`, `changes` |
 | `user` | Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts |
 | `q` | Part of a title, path, command, name or address, in upper or lower case. Looks at 30 days unless `since` is given: no index serves a search |
 | `since`, `until` | From, and before, a time in Unix seconds |

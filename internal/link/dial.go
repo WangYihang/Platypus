@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/coder/websocket"
 )
@@ -46,6 +47,11 @@ type DialOptions struct {
 	// the server keys to pin) before Dial returns.
 	OnWelcome func(*Welcome)
 }
+
+// connectTimeout bounds connecting to the server up to the WebSocket
+// upgrade; the handshake after it has a limit of its own. A variable for
+// the test only.
+var connectTimeout = 20 * time.Second
 
 // ErrPendingApproval signals the server accepted the agent's identity
 // but the host is waiting for an admin to click Approve. Agent retry
@@ -107,7 +113,12 @@ func dial(ctx context.Context, opts DialOptions) (*Session, error) {
 		}
 	}
 
-	c, _, err := websocket.Dial(ctx, opts.URL, &websocket.DialOptions{
+	// A server that was replaced can leave an address that answers
+	// nothing. The system gives up on it only after minutes, and on one
+	// that connects and then stays silent never. The limit ends with Dial.
+	upgradeCtx, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
+	c, _, err := websocket.Dial(upgradeCtx, opts.URL, &websocket.DialOptions{
 		HTTPClient:   httpClient,
 		Subprotocols: []string{Subprotocol},
 	})
