@@ -31,6 +31,7 @@ export type CapabilityFamily =
     | "exec"
     | "net.http"
     | "net.dial"
+    | "net.listen"
     | "process";
 
 export interface CapabilityMeta {
@@ -96,6 +97,13 @@ const CAPABILITY_META: Record<CapabilityFamily, CapabilityMeta> = {
         risk: "high",
         summary:
             "Open a raw TCP connection to the declared targets and splice bytes bidirectionally. Effectively SSRF authority if granted to a wildcard target — review the targets list carefully before approving.",
+    },
+    "net.listen": {
+        family: "net.listen",
+        label: "Inbound TCP listen",
+        risk: "high",
+        summary:
+            "Listen for TCP connections on the declared addresses. Opens a port on the host — review the addresses before approving.",
     },
 };
 
@@ -188,9 +196,9 @@ export const CAPABILITY_COLLECTIONS: CapabilityCollection[] = [
         id: "network",
         label: "Network access",
         summary:
-            "Read files + reach declared HTTP hosts + open raw TCP. Use for plugins that integrate with remote services.",
+            "Read files + reach declared HTTP hosts + open and accept raw TCP. Use for plugins that integrate with remote services.",
         risk: "high",
-        families: ["log", "sysinfo", "fs.read", "net.http", "net.dial", "kv"],
+        families: ["log", "sysinfo", "fs.read", "net.http", "net.dial", "net.listen", "kv"],
     },
     {
         id: "full",
@@ -198,7 +206,7 @@ export const CAPABILITY_COLLECTIONS: CapabilityCollection[] = [
         summary:
             "Every capability the plugin's manifest declares. Equivalent to ticking every box. Only grant when the plugin's docs require it.",
         risk: "high",
-        families: ["log", "sysinfo", "fs.read", "fs.write", "exec", "process", "net.http", "net.dial", "kv"],
+        families: ["log", "sysinfo", "fs.read", "fs.write", "exec", "process", "net.http", "net.dial", "net.listen", "kv"],
     },
 ];
 

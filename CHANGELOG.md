@@ -339,6 +339,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   already exists without a CA gets one, owned by the `system` user,
   with its first enrollment. (#523)
 
+- (ui) The permission `net.listen` has a name and an explanation in the
+  plugin permission dialog, and full access includes it. (#493)
+
 - (auth) A wrong current password on Account > Change password no longer
   signs you out: `PATCH /api/v1/auth/password` answers it with 403
   `current password is incorrect` (was 401 `invalid credentials`, which
