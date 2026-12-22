@@ -3,8 +3,8 @@
 //! these files hold tokens and passwords.
 
 use crate::entry::Entry;
+use crate::entry::Source;
 use crate::flags;
-use crate::source::Source;
 use collector::accounts::Account;
 use std::collections::BTreeSet;
 
@@ -220,12 +220,12 @@ pub fn home(src: &mut Source, a: &Account) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entry::{too_large, Item};
+    use crate::entry::Item;
     use collector::fake::FakeHost;
     use collector::page::Page;
 
     fn run(host: &FakeHost, f: impl Fn(&mut Source)) -> (Vec<Entry>, String) {
-        let page = Page::new(host, 0, 0, too_large);
+        let page = Page::new(host, 0, 0, Clone::clone);
         let mut src = Source::new(&page);
         f(&mut src);
         let raw = serde_json::to_string(&src.items).unwrap();

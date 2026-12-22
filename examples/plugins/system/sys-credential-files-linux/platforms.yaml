@@ -1,0 +1,8 @@
+# See docs/design/website.md for the format.
+feature: credential-files
+reads: owner and mode of the files that tools keep credentials in. No content.
+probe:
+  seed: mkdir -p /root/.kube && echo matrix > /root/.kube/config
+  method: collect_credential_files
+  expect: items
+  contains: /root/.kube/config
