@@ -159,6 +159,10 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 		ID: id("transfers/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: s.root.ID, Direction: "download", Kind: "file",
 		PathsJSON: "[]", Status: storage.TransferStatusRunning, StartedAt: now,
 	}))
+	must(t, s.db.FileUploads().Create(ctx, &storage.FileTransfer{
+		ID: id("uploads/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: s.root.ID, Direction: "upload", Kind: "file",
+		PathsJSON: "[]", Status: storage.TransferStatusRunning, StartedAt: now,
+	}, &storage.FileUpload{FileName: "f", PartSize: 1, Keep: time.Hour}, 9, now))
 	must(t, s.db.ResumableJobs().Create(ctx, &storage.ResumableJob{
 		ID: id("resumable-jobs/:jid"), ProjectID: p.id, HostID: p.host.ID, AgentID: agent, PluginID: "org.example.plugin", Method: "scan",
 		RequestJSON: "{}", State: storage.ResumableStateWaiting, CreatedBy: s.root.ID, CreatedAt: ms, UpdatedAt: ms,

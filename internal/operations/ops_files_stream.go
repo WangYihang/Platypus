@@ -26,6 +26,10 @@ type HostFilesRequest struct {
 	// Path is the file the request reads, when it names one: a
 	// grant bound to one path (a preview URL) covers only that path.
 	Path string `json:"-"`
+	// GoesOn: a further request of an upload in parts. The client sends
+	// it until the host is back, so an offline agent writes no activity
+	// row.
+	GoesOn bool `json:"-"`
 }
 
 func (r *HostFilesRequest) scope() Scope { return Scope{Host: &r.HostTarget, Path: r.Path} }
@@ -46,7 +50,10 @@ var streamTypes = map[authz.Action][]v2pb.StreamType{
 		v2pb.StreamType_STREAM_TYPE_FILE_SCAN,
 		v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE,
 	},
-	authz.FilesWrite: {v2pb.StreamType_STREAM_TYPE_FILE_WRITE},
+	authz.FilesWrite: {
+		v2pb.StreamType_STREAM_TYPE_FILE_WRITE,
+		v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD,
+	},
 }
 
 // Open opens an agent stream of type typ on the handle's host. A type
@@ -100,7 +107,7 @@ func (s *Service) registerFileStreams() {
 
 // hostFiles returns the handle for the call's host, whose agent must
 // be connected.
-func (s *Service) hostFiles(_ context.Context, c *Call, _ *HostFilesRequest) (*HostFiles, error) {
+func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (*HostFiles, error) {
 	agentID, err := needAgent(c)
 	if err != nil {
 		return nil, err
@@ -110,6 +117,9 @@ func (s *Service) hostFiles(_ context.Context, c *Call, _ *HostFilesRequest) (*H
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
+		if req.GoesOn {
+			c.skipAudit()
+		}
 		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	allowed := map[v2pb.StreamType]bool{}

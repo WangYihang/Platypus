@@ -224,7 +224,7 @@
       "metric": "cognitive",
       "file": "internal/api/handler_file_upload_v2.go",
       "func": "v2FileUploadTracked",
-      "score": 88
+      "score": 84
     },
     {
       "lang": "go",

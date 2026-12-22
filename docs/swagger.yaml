@@ -144,6 +144,8 @@ definitions:
     - publisher_key_conflict
     - scope_change_needs_approval
     - plugin_not_installed
+    - upload_position
+    - no_space
     type: string
     x-enum-comments:
       CodeAlreadyExists: The name is taken.
@@ -155,6 +157,7 @@ definitions:
       CodeInternal: The server failed. Its log says why.
       CodeInvalidArgument: The request is malformed or a value is not allowed.
       CodeNeedsAgentUpgrade: The agent is too old for this plugin or job (missing).
+      CodeNoSpace: The host's disk has no room for it.
       CodeNotConfigured: The server is not set up for this.
       CodeNotFound: It does not exist, or the caller may not know that it does.
       CodeOffline: The host's agent is not connected.
@@ -170,6 +173,7 @@ definitions:
       CodeUnavailable: The server is too busy or is stopping.
       CodeUnsupported: The agent is too old for this, or its system cannot do it.
       CodeUnsupportedPlugin: No agent can run this plugin (missing).
+      CodeUploadPosition: The upload is at another place (upload).
       CodeUpstream: The agent or another service failed or reported an error.
     x-enum-descriptions:
     - The server failed. Its log says why.
@@ -197,6 +201,8 @@ definitions:
     - The server knows this key id with another key (key_id).
     - The plugin asks for more than before (scope_change).
     - The host lacks the plugin that does this (plugin_id).
+    - The upload is at another place (upload).
+    - The host's disk has no room for it.
     x-enum-varnames:
     - CodeInternal
     - CodeInvalidArgument
@@ -223,6 +229,8 @@ definitions:
     - CodePublisherKeyConflict
     - CodeScopeChangeNeedsApproval
     - CodePluginNotInstalled
+    - CodeUploadPosition
+    - CodeNoSpace
   github_com_WangYihang_Platypus_internal_containers.Runtime:
     properties:
       message:
@@ -3615,6 +3623,45 @@ definitions:
       outdated:
         description: 'Outdated: build_version is older than LatestAgentVersion.'
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UploadStatus:
+    properties:
+      chain:
+        description: |-
+          Chain is the checksum of what was received, in hex: 32 zero bytes,
+          then for each part SHA-256(chain before + SHA-256(part)).
+        type: string
+      error:
+        description: Error is why the last finish, or the whole upload, failed.
+        type: string
+      expires_at:
+        type: string
+      part_size:
+        type: integer
+      received:
+        description: Received bytes are on the host; the next part starts there.
+        type: integer
+      size:
+        type: integer
+      state:
+        description: |-
+          State of a running upload: open, finishing, or target_changed
+          (finish again with replace, or cancel).
+        type: string
+      status:
+        description: 'Status is the transfer''s: running until the upload has ended.'
+        type: string
+      target:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget'
+      transfer_id:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.UploadTarget:
+    properties:
+      modified_at:
+        type: string
+      size:
+        type: integer
     type: object
   github_com_WangYihang_Platypus_internal_settings.SettingDescriptor:
     properties:
@@ -7138,6 +7185,18 @@ definitions:
           $ref: '#/definitions/internal_api.systemPluginInfo'
         type: array
     type: object
+  internal_api.targetExistsJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      target:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget'
+    type: object
   internal_api.tokenRequest:
     properties:
       secret:
@@ -7309,6 +7368,10 @@ definitions:
         type: string
       total_bytes:
         type: integer
+      upload:
+        allOf:
+        - $ref: '#/definitions/internal_api.transferUpload'
+        description: Upload is set for an upload in parts that has not ended.
       user_id:
         type: string
       wire_bytes:
@@ -7322,6 +7385,26 @@ definitions:
         type: array
       next_cursor:
         description: NextCursor is the cursor of the next page; absent on the last.
+        type: string
+    type: object
+  internal_api.transferUpload:
+    properties:
+      error:
+        type: string
+      expires_at:
+        type: string
+      file_name:
+        description: Name of the file on the side of who uploads it.
+        type: string
+      last_active_at:
+        description: When the last part came.
+        type: string
+      part_size:
+        type: integer
+      received:
+        type: integer
+      state:
+        description: open, finishing or target_changed.
         type: string
     type: object
   internal_api.trustPublisherRequest:
@@ -7401,6 +7484,42 @@ definitions:
       status:
         description: '"exited" | "failed" | "in_progress" | "unknown"'
         type: string
+    type: object
+  internal_api.uploadFinishBody:
+    properties:
+      replace:
+        description: Replace the target although it appeared or changed meanwhile.
+        type: boolean
+    type: object
+  internal_api.uploadPositionJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      upload:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+    type: object
+  internal_api.uploadStartBody:
+    properties:
+      file_name:
+        description: Name of the file on your side, to recognise it when you go on.
+        type: string
+      mkdirs:
+        description: Create missing directories.
+        type: boolean
+      path:
+        description: Absolute path on the host.
+        type: string
+      replace:
+        description: Replace the file if there is one.
+        type: boolean
+      size:
+        description: Size of the file in bytes.
+        type: integer
     type: object
   internal_api.upsertEnrollmentPresetRequest:
     properties:
@@ -10006,6 +10125,264 @@ paths:
       security:
       - BearerAuth: []
       summary: Upload a file
+      tags:
+      - files
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        It survives a broken connection and a restart of the server. Send the parts
+        one after another with fs_upload_part, then fs_upload_finish. The file appears
+        on the host at the end, complete, or not at all. Needs files:write.
+      operationId: fs_upload_start
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: The file
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.uploadStartBody'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "400":
+          description: invalid body, no path or a negative size
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:write
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project, or it is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the file exists (code already_exists); the agent is too old
+            (needs_agent_upgrade); too many of your uploads are open, or the target
+            is not a file (conflict)
+          schema:
+            $ref: '#/definitions/internal_api.targetExistsJSON'
+        "413":
+          description: larger than this server allows
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed, or may not write there
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: no room on the host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Start an upload in parts
+      tags:
+      - files
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}:
+    get:
+      description: |-
+        Also after its end: status is then done, failed or canceled. Only who started
+        it may ask. Needs files:write.
+      operationId: fs_upload_status
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Transfer ID of the upload
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "403":
+          description: missing files:write, or somebody else's upload
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such upload to this host, or the agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the position of an upload in parts
+      tags:
+      - files
+    put:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Every part has part_size bytes, the last one what is left. A Content-Digest
+        header with sha-256 is checked. Only who started the upload may send. Needs
+        files:write.
+      operationId: fs_upload_part
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Transfer ID of the upload
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'Where the part starts: received of the last answer'
+        in: query
+        name: offset
+        required: true
+        type: integer
+      - description: chain of the last answer, or your own over the same bytes
+        in: query
+        name: chain
+        required: true
+        type: string
+      - description: 'sha-256=:<base64>:'
+        in: header
+        name: Content-Digest
+        type: string
+      - description: The bytes of the part
+        in: body
+        name: body
+        required: true
+        schema:
+          type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "400":
+          description: wrong length, or the bytes do not match Content-Digest
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:write, or somebody else's upload
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such upload to this host, or the agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the upload is at another position, or was given other bytes
+            (code upload_position)
+          schema:
+            $ref: '#/definitions/internal_api.uploadPositionJSON'
+        "410":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: nothing was sent for a minute
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: no room on the host; make room and send the part again
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Send the next part of an upload
+      tags:
+      - files
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}/finish:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The agent checks the whole file and gives it its name, which can take minutes:
+        ask fs_upload_status until status is not running. State open with an error, or
+        target_changed, means it did not work, and it may be sent again. Needs
+        files:write.
+      operationId: fs_upload_finish
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: Transfer ID of the upload
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Whether to replace a file that changed
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.uploadFinishBody'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadStatus'
+        "403":
+          description: missing files:write, or somebody else's upload
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such upload to this host, or the agent is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: parts are missing (code upload_position)
+          schema:
+            $ref: '#/definitions/internal_api.uploadPositionJSON'
+        "410":
+          description: the upload failed or was canceled
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Finish an upload in parts
       tags:
       - files
   /api/v1/projects/{pid}/agents/{agent_id}/fs/write:

@@ -104,6 +104,8 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		scope        *operations.PluginScopeChangeNeedsApproval
 		active       *operations.ActiveJobError
 		missing      *operations.PluginNotInstalled
+		position     *operations.UploadPosition
+		exists       *operations.UploadTargetExists
 	)
 	switch {
 	case authz.PermissionOf(err) != "":
@@ -118,6 +120,10 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		return activeJobJSON{Body: b, ActiveJobID: active.JobID}
 	case errors.As(err, &missing):
 		return pluginMissingJSON{Body: b, PluginID: missing.PluginID}
+	case errors.As(err, &position):
+		return uploadPositionJSON{Body: b, Upload: position.Status}
+	case errors.As(err, &exists):
+		return targetExistsJSON{Body: b, Target: exists.Target}
 	}
 	return b
 }

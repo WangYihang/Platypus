@@ -37,6 +37,9 @@ type Deps struct {
 	// Cancels tears down in-flight file transfers. Nil disables
 	// cancel_transfer.
 	Cancels TransferCanceler
+	// Uploads runs uploads in parts; cancel_transfer cancels them there.
+	// Nil when the caller has none.
+	Uploads *FileUploads
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -125,6 +128,7 @@ type Service struct {
 	limiter     Limiter
 	nameLimiter Limiter
 	cancels     TransferCanceler
+	uploads     *FileUploads
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
@@ -424,7 +428,7 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, uploads: d.Uploads, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,

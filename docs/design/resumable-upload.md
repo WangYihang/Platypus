@@ -1,8 +1,8 @@
 # Resumable upload (#565)
 
 **Status: accepted.** The owner took all seven [decisions](#decisions) as
-recommended. Step 1, the agent, is built; the server and the page do not
-use it yet.
+recommended. Steps 1 and 2, the agent and the server, are built. The
+page does not send parts yet.
 
 An upload is one request today. This design sends a file in parts of
 8 MiB, straight to a temporary file on the target host. The server keeps
@@ -253,7 +253,9 @@ type by itself (`unsupported_type`).
   retried until the upgrade is over.
 * **Small files** (up to one part) keep the single request,
   `PUT /fs/upload`. With a new agent the server uses the same agent code
-  for it, so these leave no half file either.
+  for it, so these leave no half file either. It writes in place, as
+  before, what a rename cannot replace: a mounted file, or a file in a
+  folder where the agent may not create one.
 
 ## Archive downloads
 
@@ -278,31 +280,36 @@ One new table, nothing changed (migration 000089):
 
 `file_uploads`: `transfer_id` (key, deleted with the transfer), `file_name`
 (as on the user's computer), `part_size`, `received`, `chain`, `state`
-(`open`, `finishing`, `target_changed`), `last_part_at`, `expires_at`
-(indexed). The row is deleted when the upload ends; the transfer row stays.
+(`open`, `finishing`, `target_changed`), `error` of the last finish, size
+and date of a target that changed, `keep_ms`, `last_active_at_ms`,
+`expires_at_ms` (indexed). The row is deleted when the upload ends; the
+transfer row stays. Settings: `uploads.keep_days` (7, at most 90) and
+`uploads.max_size_mb` (0: no limit).
 
 Under `/api/v1/projects/:pid/agents/:agent_id`:
 
 | Route | Does |
 |---|---|
-| `POST /fs/uploads` `{path, size, file_name, mkdirs, replace}` | Starts. 201 with id, part size, position, chain |
-| `GET /fs/uploads/:id` | Position, chain, state |
-| `PUT /fs/uploads/:id?offset=&chain=` | One part. 409 with position and chain if either is not the expected one |
-| `POST /fs/uploads/:id/finish` `{replace}` | 202: check and rename. May be repeated |
+| `POST /fs/uploads` `{path, size, file_name, mkdirs, replace}` | Starts. 201 with id, part size, position, chain. 409 `already_exists` with the target's size and date |
+| `GET /fs/uploads/:id` | Position, chain, state; after the end, how it ended |
+| `PUT /fs/uploads/:id?offset=&chain=` | One part. 409 `upload_position` with position and chain if either is not the expected one. 410 `gone` after the end |
+| `POST /fs/uploads/:id/finish` `{replace}` | 202: check and rename, then ask with GET. May be repeated |
 | `POST …/transfers/:id/cancel` (exists) | Also for an upload that is waiting |
 
 To the agent: one new stream type, `STREAM_TYPE_FILE_UPLOAD = 15`, with the requests open,
 part, finish and abort. The first field of its answer is the error text,
 as in the refusal of an older agent. The error codes are listed in
 `proto/v2/file_upload.proto`. Replicas already pass on any stream
-type. If the replica that runs a finish dies, the page repeats it.
+type. While a finish runs, its replica says so in the row every 5 s. If
+that replica dies, the page repeats the finish; 15 s after the last sign
+of life another replica takes it over.
 
 ## Steps and tests
 
 | Step | Has | Rough size with tests |
 |---|---|---|
 | 1. Agent (built) | Stream type, part file, journal, check, rename, clean-up, feature | 1,000 lines |
-| 2. Server | Migration, routes, limits, cancel, expiry. `PUT /fs/upload` through the new agent code | 1,100 lines |
+| 2. Server (built) | Migration, routes, limits, cancel, expiry. `PUT /fs/upload` through the new agent code | 1,100 lines |
 | 3. Page | Sender with retry, chain, fallback; button, drag and drop and editor use one path | 700 lines |
 | 4. UI | States and buttons in drawer and page, phone, docs, screenshots | 600 lines |
 
