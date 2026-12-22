@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), auth
 const send = vi.mocked(authJSON);
 const sentBody = () => JSON.parse(send.mock.calls[0][1]!.body as string) as unknown;
 
-const stored: AlertChannel = { id: "w1", name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, settings: ["signing_key", "url"] };
+const stored: AlertChannel = { id: "w1", name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, events: [], settings: ["signing_key", "url"] };
 
 describe("<AlertChannelDialog>", () => {
     beforeEach(() => send.mockReset().mockResolvedValue({}));
@@ -24,7 +24,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.type(screen.getByLabelText(/Name/), " 2");
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Pager 2", host_events: true, settings: {} });
+        expect(sentBody()).toEqual({ name: "Pager 2", host_events: true, events: [], settings: {} });
     });
 
     it("removes the signing key when asked to", async () => {
@@ -32,7 +32,17 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "Remove the signing key" }));
         await userEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Pager", host_events: true, settings: { signing_key: "" } });
+        expect(sentBody()).toEqual({ name: "Pager", host_events: true, events: [], settings: { signing_key: "" } });
+    });
+
+    it("adds and removes other events", async () => {
+        const channel: AlertChannel = { ...stored, events: ["host.pending", "host.approved"] };
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={channel} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.click(screen.getByRole("checkbox", { name: "A host is approved" }));
+        await userEvent.click(screen.getByRole("checkbox", { name: "A terminal is opened" }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        expect(sentBody()).toMatchObject({ events: ["host.pending", "terminal.opened"] });
     });
 
     it("asks for the settings of the kind, and sends no others", async () => {
@@ -48,7 +58,7 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.type(screen.getByLabelText(/Chat id/), "@ops");
         await userEvent.click(add);
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Ops", host_events: false, settings: { bot_token: "1:a", chat_id: "@ops" }, kind: "telegram" });
+        expect(sentBody()).toEqual({ name: "Ops", host_events: false, events: [], settings: { bot_token: "1:a", chat_id: "@ops" }, kind: "telegram" });
     });
 
     it("says why a kind is not available, and adds none", async () => {
@@ -94,6 +104,6 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
         await userEvent.click(add);
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Chat", host_events: true, settings: { url: "https://hooks.example/x" }, kind: "slack" });
+        expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], settings: { url: "https://hooks.example/x" }, kind: "slack" });
     });
 });

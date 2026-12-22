@@ -353,8 +353,8 @@ the subject says what happened, so there they stay apart.
 
 ## Other events
 
-**Status: proposed** (#549). A channel can also be told of these, each chosen
-on its own and all off until then:
+A channel can also be told of these (#549), each chosen on its own and all
+off until then:
 
 | Event | When | Fields besides the common ones |
 |---|---|---|
@@ -412,8 +412,8 @@ message to people.
 permission to read the source: `activity:read`, for tokens `hosts:enroll`.
 Otherwise a role without the activity log could have it sent to itself.
 
-**Tables** (one migration): `alert_channel_events` (channel_id, event), and
-`event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
+**Tables** (one migration): `alert_channels.events`, the names of the events,
+and `event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
 `data` is the JSON of the fields as they were when it happened.
 
 ## Permissions, audit, API

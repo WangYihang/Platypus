@@ -17590,6 +17590,9 @@ const docTemplate = `{
                 "error": {
                     "type": "string"
                 },
+                "events": {
+                    "type": "integer"
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -17629,6 +17632,22 @@ const docTemplate = `{
                 "enabled": {
                     "type": "boolean"
                 },
+                "events": {
+                    "description": "Events are the other events the channel is told of, [] for none. To\nadd one also needs activity:read, and enrollment_token.created\nhosts:enroll.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created"
+                        ]
+                    }
+                },
                 "host_events": {
                     "description": "HostEvents has the channel told of hosts that go online or offline.",
                     "type": "boolean"
@@ -17665,6 +17684,22 @@ const docTemplate = `{
                 },
                 "enabled": {
                     "type": "boolean"
+                },
+                "events": {
+                    "description": "Events are the other events it is told of.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created"
+                        ]
+                    }
                 },
                 "host_events": {
                     "description": "HostEvents: it is told of hosts that go online or offline.",
@@ -23946,6 +23981,22 @@ const docTemplate = `{
             "properties": {
                 "enabled": {
                     "type": "boolean"
+                },
+                "events": {
+                    "description": "Events are the other events the channel is told of, [] for none. To\nadd one also needs activity:read, and enrollment_token.created\nhosts:enroll.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "host.pending",
+                            "host.approved",
+                            "bulk_task.ended",
+                            "terminal.opened",
+                            "plugin.installed",
+                            "plugin.upgraded",
+                            "enrollment_token.created"
+                        ]
+                    }
                 },
                 "host_events": {
                     "description": "HostEvents has the channel told of hosts that go online or offline.",

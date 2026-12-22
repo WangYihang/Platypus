@@ -90,11 +90,12 @@ function alerts(): FakeAlert[] {
 }
 
 function channels() {
-    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, settings: ["url"], ...over });
+    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, events: [] as string[], settings: ["url"], ...over });
     return [
         channel("w1", "On-call channel", "slack", "hooks.slack.example", { host_events: true, last_ok_at_ms: Date.now() - 14 * MIN }),
         channel("w2", "Ticket system", "json", "tickets.example.com:8443", {
             settings: ["signing_key", "url"],
+            events: ["bulk_task.ended", "host.pending"],
             last_ok_at_ms: Date.now() - DAY,
             last_error: "the receiver answered HTTP 503",
             last_error_at_ms: Date.now() - 3 * MIN,
@@ -119,7 +120,7 @@ const deliveries = () => [
 
 const messages = () => {
     const at = (min: number) => ({ created_at_ms: Date.now() - min * MIN, finished_at_ms: Date.now() - min * MIN });
-    const none = { opened: 0, resolved: 0, hosts_online: 0, hosts_offline: 0, attempts: 1 };
+    const none = { opened: 0, resolved: 0, hosts_online: 0, hosts_offline: 0, events: 0, attempts: 1 };
     return [
         { ...none, id: "m1", state: "sent", hosts_online: 2, ...at(4) },
         { ...none, id: "m2", state: "failed", hosts_offline: 2, attempts: 8, error: "the receiver answered HTTP 503", ...at(9) },

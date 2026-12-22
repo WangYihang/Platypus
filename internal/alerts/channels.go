@@ -146,7 +146,11 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil {
 		return err
 	}
-	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total, hosts: hosts, hostsAll: hostsAll})
+	events, err := repo.DeliveryEvents(ctx, delivery)
+	if err != nil {
+		return err
+	}
+	err = w.post(ctx, ch, message{delivery: delivery, listed: listed, total: total, hosts: hosts, hostsAll: hostsAll, events: events})
 	if ctx.Err() != nil {
 		return nil // the server stops: the next leader tries again
 	}

@@ -13,6 +13,7 @@ function contents(d: ChannelDelivery): string {
         d.resolved > 0 && `${plural(d.resolved, "alert")} over`,
         d.hosts_offline > 0 && `${plural(d.hosts_offline, "host")} offline`,
         d.hosts_online > 0 && `${plural(d.hosts_online, "host")} online`,
+        d.events > 0 && plural(d.events, "other event"),
     ].filter(Boolean);
     return parts.join(", ") || "Alerts that have been deleted since";
 }
