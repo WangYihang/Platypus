@@ -169,6 +169,16 @@ const (
 	AgentLink   Action = "agent:link"
 )
 
+// serverAction reports whether action is a server permission: the
+// global role must hold it, whatever the project.
+func serverAction(action Action) bool {
+	switch action {
+	case ProjectsCreate, ProjectsDelete, AdminUsers, AdminRoles, AdminSettings:
+		return true
+	}
+	return false
+}
+
 // agentAction reports whether action is one only agents perform.
 func agentAction(action Action) bool { return action == AgentEnroll || action == AgentLink }
 
@@ -675,6 +685,24 @@ func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res R
 		return false, nil
 	}
 	return false, err
+}
+
+// HeldIn returns which of perms p may use: a server permission anywhere,
+// any other in the project, so none of those without one. It is what
+// Authorize says of each, for a UI that offers only what will work.
+func (a *Authorizer) HeldIn(ctx context.Context, p *Principal, projectID string, perms []string) ([]string, error) {
+	var held []string
+	for _, perm := range perms {
+		action := Action(perm)
+		ok, err := a.Can(ctx, p, action, Resource{ProjectID: projectID, Server: serverAction(action)})
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			held = append(held, perm)
+		}
+	}
+	return held, nil
 }
 
 // SeesAllGlobalActivity answers which project-less activity rows

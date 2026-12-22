@@ -1,5 +1,6 @@
 import { authFetch, authJSON } from "../auth";
 import type { LogForwardLevel } from "./hostLogs";
+import type { RoleChoice } from "./users";
 
 export interface Project {
     id: string;
@@ -23,7 +24,7 @@ export interface Project {
 export interface ProjectMember {
     user_id: string;
     username: string;
-    role: "admin" | "operator" | "viewer";
+    role: string;
 }
 
 export async function listProjects(): Promise<Project[]> {
@@ -79,15 +80,20 @@ export async function listProjectMembers(pid: string): Promise<ProjectMember[]> 
     return j.members;
 }
 
+export async function listProjectRoles(pid: string): Promise<RoleChoice[]> {
+    return (await authJSON<{ roles: RoleChoice[] }>(`/api/v1/projects/${pid}/roles`)).roles;
+}
+
+/** Adds a member, or changes their role; by user name it only adds. */
 export async function addProjectMember(
     pid: string,
-    userID: string,
-    role: ProjectMember["role"],
+    user: { user_id: string } | { username: string },
+    role: string,
 ): Promise<void> {
     await authFetch(`/api/v1/projects/${pid}/members`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userID, role }),
+        body: JSON.stringify({ ...user, role }),
     });
 }
 

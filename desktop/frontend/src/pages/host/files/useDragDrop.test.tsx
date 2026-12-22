@@ -35,11 +35,13 @@ beforeEach(() => {
 // Test harness: a tiny component that wires the hook's drop handlers
 // onto a div the test can fireEvent against.
 function Harness({
+    enabled = true,
     onStart,
     onFinished,
     onError,
     onProgress,
 }: {
+    enabled?: boolean;
     onStart?: () => void;
     onFinished?: () => void;
     onError?: (e: string) => void;
@@ -49,6 +51,7 @@ function Harness({
         projectID: "p1",
         sessionHash: "h1",
         currentPath: "/tmp",
+        enabled,
         onStart,
         onFinished,
         onError,
@@ -134,5 +137,16 @@ describe("useDragDrop onStart hook", () => {
         await handler!({ paths: [] });
         expect(onStart).not.toHaveBeenCalled();
         expect(uploadFileMock).not.toHaveBeenCalled();
+    });
+
+    it("takes nothing from who may not write, nor leaves the file to the browser", async () => {
+        const { getByTestId } = render(<Harness enabled={false} />);
+        const dataTransfer = { types: ["Files"], files: [new File(["a"], "a.txt")] };
+        // fireEvent answers false when the default was prevented.
+        expect(fireEvent.dragOver(getByTestId("zone"), { dataTransfer })).toBe(false);
+        expect(fireEvent.drop(getByTestId("zone"), { dataTransfer })).toBe(false);
+        await Promise.resolve();
+        expect(uploadBrowserFileMock).not.toHaveBeenCalled();
+        expect(wailsListeners.has("files:os-drop")).toBe(false);
     });
 });

@@ -3,8 +3,7 @@ import { create } from "zustand";
 
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
-import type { Role } from "@/lib/roles";
-import { hasRole } from "@/lib/roles";
+import type { Access } from "@/lib/permissions";
 import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { hostOnline } from "@/lib/time";
 
@@ -117,8 +116,8 @@ function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void,
 
 // whyNoTerminal says why the caller cannot open a terminal on host, or
 // nothing when they can.
-export function whyNoTerminal(host: Host, role: Role | undefined): string | undefined {
-    if (!hasRole(role, "operator")) return "You need the operator role to open a terminal";
+export function whyNoTerminal(host: Host, access: Access): string | undefined {
+    if (!access.can("hosts:exec")) return access.need("hosts:exec");
     if (host.approval_status === "pending") return "Approve the host first";
     if (!hostOnline(host) || !host.agent_id) return "The host is offline";
     return undefined;

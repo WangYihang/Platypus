@@ -27,9 +27,8 @@ import { humanizeError } from "@/lib/humanizeError";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
 import { useIsPhone } from "@/lib/useMediaQuery";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 
 import { ExportButtons } from "./SearchPanel";
@@ -48,7 +47,7 @@ export default function HostComparePage() {
     const [params, setParams] = useSearchParams();
     const ids = useMemo(() => [...new Set(params.getAll("host"))], [params]);
     const section = SECTIONS.find((s) => s.value === params.get("section")) ?? SECTIONS[0];
-    const role = useProjectRole(project.id);
+    const access = useAccess(project.id);
     const picker = useHostFilter(project.id, ids, { several: true });
 
     const change = (to: (p: URLSearchParams) => void) => {
@@ -86,8 +85,12 @@ export default function HostComparePage() {
                     options={SECTIONS}
                 />
             </div>
-            {section.onRequest && !hasRole(role, "operator") ? (
-                role ? <StateView state="denied" what={section.label.toLowerCase()} role="operator" /> : <StateView state="loading" />
+            {section.onRequest && !access.can("rpc:invoke") ? (
+                access.known ? (
+                    <StateView state="denied" what={section.label.toLowerCase()} need={access.need("rpc:invoke")} />
+                ) : (
+                    <StateView state="loading" error={access.error} onRetry={access.refetch} />
+                )
             ) : ids.length < MIN_COMPARE_HOSTS ? (
                 <StateView
                     state="empty"
@@ -205,7 +208,7 @@ function NotCompared({ counts, shown }: { counts: Comparison["counts"]; shown: r
 // automatically and the caller may do it.
 function useReadNow({ value, onRequest }: ViewProps["section"], ids: readonly string[]) {
     const project = useCurrentProject();
-    const role = useProjectRole(project.id);
+    const access = useAccess(project.id);
     const client = useQueryClient();
     const read = useMutation({
         mutationFn: () => readHostLists(project.id, value, ids),
@@ -214,7 +217,7 @@ function useReadNow({ value, onRequest }: ViewProps["section"], ids: readonly st
     });
     return {
         failed: new Map(read.data?.hosts.flatMap((h) => (h.error ? [[h.host_id, h.error] as const] : []))),
-        button: onRequest && hasRole(role, "operator") && (
+        button: onRequest && access.can("rpc:invoke") && (
             <Button size="sm" variant="outline" loading={read.isPending} onClick={() => read.mutate()}>
                 <RefreshCw />
                 Read now

@@ -13,6 +13,7 @@ import { fromNow } from "../lib/time";
 import { Skeleton } from "@/components/ui/skeleton";
 import StateView from "@/components/StateView";
 import { projectHref } from "@/layout/nav";
+import { useAccess } from "@/lib/useAccess";
 
 // ProjectsLanding is the / and /projects route. Tile grid of every
 // project the user can see; clicking a tile navigates into that
@@ -20,23 +21,14 @@ import { projectHref } from "@/layout/nav";
 export default function ProjectsLanding() {
     const { projects, loading } = useShell();
     const navigate = useNavigate();
-    const user = getSessionUser();
+    const { can } = useAccess();
 
     const list = useMemo(
         () => [...projects].sort((a, b) => a.name.localeCompare(b.name)),
         [projects],
     );
 
-    // Empty-state copy varies by role: admins get an action prompt
-    // (they can create one), everyone else gets a "talk to your
-    // admin" message — operators/viewers don't see the New project
-    // button at all, so the original "An admin creates projects
-    // from the sidebar" sent them looking for a button that didn't
-    // exist for them.
-    const emptyDescription =
-        user?.role === "admin"
-            ? "Use New project in the project menu at the top to create one. Each project scopes its own hosts, sessions, and access."
-            : "Ask your admin to create a project or invite you to an existing one. Projects scope hosts, sessions, and access — you'll see them here once you have access.";
+    const mayCreate = can("projects:create");
 
     return (
         <PageShell
@@ -48,8 +40,17 @@ export default function ProjectsLanding() {
             ) : list.length === 0 ? (
                 <StateView state="empty"
                     icon={<FolderOpen className="size-5" />}
-                    title="No projects yet"
-                    description={emptyDescription}
+                    title={mayCreate ? "No projects yet" : "You have no projects yet"}
+                    description={
+                        mayCreate ? (
+                            "Use New project in the project menu at the top to create one. Each project scopes its own hosts, sessions, and access."
+                        ) : (
+                            <>
+                                Ask a project&apos;s admin or a server admin to add you, and give them your user name:{" "}
+                                <strong>{getSessionUser()?.username}</strong>
+                            </>
+                        )
+                    }
                 />
             ) : (
                 <div

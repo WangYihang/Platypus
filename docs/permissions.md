@@ -78,6 +78,31 @@ agent runs as root or is in the `docker` group is in
 and admin hold them) but no operation checks them; enrollment needs
 `hosts:enroll`.
 
+## Give someone one project
+
+A new user:
+
+1. Open *Admin → Users* and choose **New user**.
+2. Enter a name and a first password. Leave the global role at **Viewer**:
+   by itself it shows no project.
+3. Under *Projects* choose **Add project**, then the project and the role
+   in it. Repeat for more projects.
+4. **Create**. The user and all of their projects are saved together, or
+   nothing is.
+
+Signed in, they see that project and no other. To change it later, choose
+the user's entry in the *Projects* column of the same page.
+
+Someone who has an account already: whoever may change the project's
+settings (`projects:settings`) opens *Settings → Members* in the project,
+chooses **Add member** and types the exact user name. The project's admin
+does not see the server's list of users, so a name that adds nobody gets
+no further explanation. After 20 users added or tried by name, one more is
+possible each minute, and each try is in the project's activity log.
+
+Both offer every role marked for projects, custom ones too, that holds no
+more than you do. A user without a project can sign in and sees none.
+
 ## Where they are described
 
 - Host notes, tags and the bulk actions: [hosts](hosts.md); who may

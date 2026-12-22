@@ -101,7 +101,7 @@ test("a viewer compares what a viewer may read", async ({ page }) => {
     await page.goto(`${COMPARE}?${THREE}`);
     await expect(row(page, "Platform")).toContainText("Different");
     await page.getByRole("tab", { name: "Packages" }).click();
-    await expect(page.getByText("You need the operator role")).toBeVisible();
+    await expect(page.getByText("You need permission to invoke arbitrary agent RPCs (programmatic interface)")).toBeVisible();
     expect(asked).toEqual([]);
 });
 

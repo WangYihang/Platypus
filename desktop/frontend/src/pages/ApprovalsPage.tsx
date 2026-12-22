@@ -14,8 +14,7 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import type { Host } from "@/lib/api";
 import { osName } from "@/lib/os";
 import { usePendingHosts } from "@/lib/queries/hosts";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 
 import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
@@ -77,7 +76,7 @@ export default function ApprovalsPage() {
     const project = useCurrentProject();
     // Polled fast, so a host that just enrolled appears within seconds.
     const { data: hosts, error, isFetching, refetch } = usePendingHosts(project.id, 5000);
-    const canDecide = hasRole(useProjectRole(project.id), "admin");
+    const canDecide = useAccess(project.id).can("hosts:manage");
     const state = useTableState(NO_FILTERS);
     return (
         <Approvals value={useApprovalMutations(project.id)}>

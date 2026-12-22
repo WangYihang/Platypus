@@ -24,14 +24,14 @@ import {
     type SessionStats,
 } from "@/lib/api";
 import { listAllPluginUpdates } from "@/lib/api/agents/plugins";
+import { getSessionUser } from "@/lib/auth";
 import { hostName } from "@/lib/hostName";
 import { useAlertsSummary } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
-import { useProjectRoleQuery } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 
 import { plural, useAgentUpgradeSummary } from "./fleet/agentUpgrades";
-import type { Source } from "./overview/attention";
+import { type Source, mayUpdatePlugins } from "./overview/attention";
 import NeedsAttention from "./overview/NeedsAttention";
 import SessionsChart from "./overview/SessionsChart";
 
@@ -50,7 +50,7 @@ export default function ProjectOverview({ project }: { project: Project }) {
             actions={
                 <>
                     <RefreshButton iconOnly loading={refreshing} onClick={refresh} />
-                    {hasRole(sources.role.role, "admin") && (
+                    {sources.access.can("hosts:enroll") && (
                         <Button asChild size="sm">
                             <Link to={hostsHref(slug, { enroll: "1" })}>
                                 <CloudDownload />
@@ -110,12 +110,11 @@ export default function ProjectOverview({ project }: { project: Project }) {
 }
 
 // useOverview reads what the page shows, each part on its own so that one
-// failure leaves the rest. What only an admin may read is asked for only
-// by an admin.
+// failure leaves the rest. What only some may act on is asked for only
+// by them.
 function useOverview(projectID: string) {
     const qc = useQueryClient();
-    const role = useProjectRoleQuery(projectID);
-    const isAdmin = hasRole(role.role, "admin");
+    const access = useAccess(projectID);
     const hosts = useQuery({
         queryKey: qk.hostSummary(projectID),
         queryFn: () => getHostSummary(projectID),
@@ -127,11 +126,11 @@ function useOverview(projectID: string) {
         refetchInterval: POLL_MS,
     });
     const alerts = useAlertsSummary(projectID);
-    const agents = useAgentUpgradeSummary(isAdmin ? projectID : "");
+    const agents = useAgentUpgradeSummary(access.can("hosts:upgrade") ? projectID : "");
     const plugins = useQuery({
         queryKey: qk.pluginUpdates(projectID),
         queryFn: () => listAllPluginUpdates(projectID),
-        enabled: isAdmin,
+        enabled: mayUpdatePlugins(access),
     });
     const stats = useQuery({
         queryKey: qk.sessionStats(projectID),
@@ -144,7 +143,7 @@ function useOverview(projectID: string) {
     async function refresh() {
         setRefreshing(true);
         const keys = [
-            qk.members(projectID),
+            qk.access(getSessionUser()?.id, projectID),
             qk.hostSummary(projectID),
             qk.findingsSummary(projectID),
             qk.alertsSummary(projectID),
@@ -157,7 +156,7 @@ function useOverview(projectID: string) {
         setRefreshing(false);
     }
 
-    return { sources: { role, hosts, findings, alerts, agents, plugins }, stats, info, refresh, refreshing };
+    return { sources: { access, hosts, findings, alerts, agents, plugins }, stats, info, refresh, refreshing };
 }
 
 // Loaded is a part of the page once its source has answered, and says so
