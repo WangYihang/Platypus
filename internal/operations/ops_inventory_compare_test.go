@@ -161,6 +161,46 @@ func TestCompareDoesNotLeakMaskedValues(t *testing.T) {
 	}
 }
 
+// An export has the masks of the page, for every caller who has them.
+func TestCompareExportHidesMaskedValues(t *testing.T) {
+	f := newFixture(t)
+	seedComparison(t, f)
+	export := func(c *Caller) *Comparison {
+		t.Helper()
+		res, err := f.svc.ExportHostComparison.Do(context.Background(), c, &CompareHostsRequest{Project: "A", Section: "environment", HostIDs: f.hostIDs("A"), Query: "app"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	for name, c := range map[string]*Caller{"viewer": f.callers["viewer"], "masking": masking(f.callers["operator"])} {
+		res := export(c)
+		wantStatuses(t, name, res, "app/API_TOKEN=hidden", "app/LANG=hidden", "app/MODE=hidden", "app/ONLY_A=hidden")
+		raw, _ := json.Marshal(res)
+		for _, secret := range []string{"s3cret", "blue", "green"} {
+			if strings.Contains(string(raw), secret) {
+				t.Errorf("%s: %q in %s", name, secret, raw)
+			}
+		}
+		if !res.Rows[0].Cells[0].Masked || res.Counts[inventory.CompareHidden] != 4 {
+			t.Errorf("%s: %+v, %v", name, res.Rows[0], res.Counts)
+		}
+	}
+	// Who may see them gets them whole.
+	if raw, _ := json.Marshal(export(f.callers["operator"])); !strings.Contains(string(raw), "s3cret-a") {
+		t.Errorf("operator: %s", raw)
+	}
+	// A masked policy of one host masks its values only.
+	if err := f.db.InventoryPolicies().Put(context.Background(), &storage.InventoryPolicy{
+		ProjectID: "A", HostID: f.dbA.ID, Mode: storage.InventoryModeMasked, UpdatedAtUnix: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := json.Marshal(export(f.callers["operator"])); strings.Contains(string(raw), "s3cret-b") {
+		t.Errorf("masked policy: %s", raw)
+	}
+}
+
 func TestCompareProcesses(t *testing.T) {
 	f := newFixture(t)
 	seedComparison(t, f)
