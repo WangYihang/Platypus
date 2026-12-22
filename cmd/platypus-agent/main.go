@@ -84,6 +84,7 @@ func main() {
 		os.Exit(1)
 	}
 
+	limitHeapGrowth()
 	state := agent.Init()
 	meshPeers := append([]string(nil), opts.MeshPeers...)
 

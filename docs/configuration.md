@@ -160,6 +160,9 @@ The agent reads flags and environment variables only; it has no config
 file. After enrollment it reuses the identity persisted under its data
 directory, so the install token is needed on first run only.
 
+The agent also honours Go's own GOGC variable. Unset, it is 50 instead of
+Go's 100: less memory for a little more CPU.
+
 | Flag | Environment variable | Default | Description |
 | --- | --- | --- | --- |
 | `--install-token` | `PLATYPUS_INSTALL_TOKEN` |  | **secret** Install token (PAT) to redeem on first run; ignored after enrollment. May embed server as 'host:port@&lt;token&gt;', or be a 'pinst_' install bundle. Takes precedence over the positional alias. |

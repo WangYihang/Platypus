@@ -79,6 +79,9 @@ need it.
 const agentIntro = `The agent reads flags and environment variables only; it has no config
 file. After enrollment it reuses the identity persisted under its data
 directory, so the install token is needed on first run only.
+
+The agent also honours Go's own GOGC variable. Unset, it is 50 instead of
+Go's 100: less memory for a little more CPU.
 `
 
 // Markdown renders docs/configuration.md.

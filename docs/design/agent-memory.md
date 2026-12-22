@@ -1,90 +1,47 @@
 # Memory of the agent (#562)
 
-**Status: proposal.** The agent uses 168 MB at most and 103 MB when nobody
-works; the target is 100 MB at most. Almost all of it is plugins that are
-loaded and never unloaded. Unloading them when idle, unloading them after the
-check at installation, and an earlier garbage collection bring it to about
-82 MB at most and 34 MB when nobody works.
+The agent used 168 MB at most and about 100 MB when nobody worked. Almost all of it was
+plugins that were loaded and never unloaded. Now it is 83 MB and 32 MB; the target is 100.
 
-## What it consists of
+**What it consisted of**, in MB, at rest with 9 of 25 plugins loaded, and new with all 25:
 
-Measured like `scripts/task perf -- agent`: the real agent in a small container.
-"At rest" is after a restart and one collection of everything, with 9 of the 25
-plugins loaded. "New" is a minute after the first connect, with all 25.
-
-| MB | At rest | New |
+| | At rest | New |
 |---|---|---|
 | The program itself | 22 | 22 |
-| Machine code of the plugins | 11 | 28 |
-| Go heap: memory of the plugins, what they left behind, and reserve | 64 | 113 |
-| Rest: stacks and tables of Go and the engine | 5 | 6 |
-| **Together** | **103** | **169** |
+| Machine code of the plugins, about 1 MB each | 11 | 28 |
+| Go heap: 2.1 MB for each plugin instance, garbage, and as much again in reserve | 64 | 113 |
+| Rest | 5 | 6 |
 
-- **Each loaded plugin costs about 1 MB of machine code** (0.75 to 4) **and 2.1 MB for
-  each instance**, more once it has worked. All 25 are alike in this.
-- **Go keeps as much again in reserve.** It collects garbage when the heap has
-  doubled. At rest about 30 MB of the heap are in use, and it may grow to 64.
-- **Nothing is ever unloaded.** The pool keeps every instance until the agent
-  stops. Installing a plugin loads it, to check it, and leaves it loaded.
-  The agent stays at "new" until it restarts, and someone who opens every page
-  of a host brings it back there.
-- Caches are no part of it: without plugins 3 MB of heap are in use.
+## What the agent does
 
-## What helps
+1. It unloads a plugin 5 minutes after its last call or stream ended (`pool_idle.go`), and
+   gives the memory back to the system. The next call compiles it again.
+2. It unloads a plugin after the check at installation.
+3. `GOGC` is 50 unless the operator sets it.
 
-| | At rest | A minute after the first connect | Highest | CPU, first connect |
-|---|---|---|---|---|
-| Today | 103 | 169 | 168 | 4.6 s |
-| A. Collect garbage earlier (`GOGC=50`) | 83 | 135 | 133 | 5.1 s |
-| B. Memory limit for Go (`GOMEMLIMIT=80MiB`) | 103 | 95 | 103 | **13.0 s** |
-| C. Close idle instances, keep the machine code | 58 | 90 | 172 | 4.7 s |
-| D. Unload idle plugins | 36 | 39 | 170 | 4.7 s |
-| E. D, and unload after the check at installation | 36 | 36 | 104 | 7.0 s |
-| **F. E and A** | **33** | **34** | **82** | 8.4 s |
+| Real agent in a container, `task perf -- agent` | Before | Now |
+|---|---|---|
+| Memory at rest, after more than 5 minutes | 100 MB | 32 MB |
+| Memory a minute after the first connect | 166 MB | 78 to 83 MB |
+| Memory, highest, with the main pages opened | 165 MB | 83 to 93 MB |
+| CPU, first connect | 5.0 to 5.3 s | 6.6 to 7.0 s |
+| Page of files or processes, plugin not loaded / loaded | the same | 0.12 to 0.18 s / 0.01 s |
+| Config audit, plugin not loaded / loaded | the same | 0.7 to 0.8 s / 0.04 s |
 
-MB, one run each. In C to F idle memory is also given back to the system.
+"The same": the old agent was as slow for the first page after its start, then never again.
 
-What unloading costs: making an instance takes less than 1 ms, compiling a plugin
-again about 100 ms of CPU (`sys-config-audit` 580 ms), on this machine. So the first
-click on a page after a while is that much later. The hourly collection compiles
-two plugins again, 0.4 s of CPU an hour, 0.01 % of a core. The first connect takes 2.5
-seconds longer, once in the life of an agent.
+## What stays loaded
 
-## Proposal: F
+- **A plugin with a call or stream in flight**, however long: terminals, log tails, transfers.
+- **A plugin with an open process or connection** from an earlier call.
+- **A plugin with `max_instances: 1`**, which is how authors keep state in memory. No system plugin has it.
+- **In practice nothing at rest.** Usage and log forwarding are not plugins, and the server
+  collects hourly or daily. An open page that refreshes keeps its own plugin loaded.
 
-1. **Unload a plugin nobody used for 5 minutes**: instances and machine code. The pool
-   takes all its places first, so that no call can come in between. A plugin with a
-   call, a stream, or an open process or connection is not idle.
-2. **Unload after the check at installation.**
-3. **`GOGC=50` in the agent**, unless the operator sets it. Without it the highest
-   is 104 MB, just over the target.
-4. **Give memory back** to the system once after unloading.
+**State that unloading drops**, checked in all 53 system plugins: six (`users`, `info`, `cron`, `procs`,
+`security`, `mounts`) remember which warnings they logged, so one may be logged again; `config-audit`
+keeps compiled patterns. The audit's progress is on disk; logs and folder listings are the agent's own.
 
-About 100 lines in `internal/agent/plugin`, nothing in the plugins or the
-protocol. Tests: a call during unloading, a stream that outlives the limit, a plugin with an open
-process, and memory after use in `perf -- agent`, which then also opens every page.
-
-**Not proposed**
-
-- **A cache of machine code on disk** would save the 100 ms. But the agent
-  checks a plugin's signature each time it loads it, and the machine code has none:
-  whoever can write that file would run code as the agent.
-- **B, a memory limit:** near the limit Go collects without pause. The first connect took
-  three times the CPU, and at rest nothing changed.
-- **One runtime for all plugins:** each has its own memory limit and host functions, and
-  they would have to be untangled. It saves little once idle ones are unloaded.
-
-## Not measured
-
-- A real host with many processes, logs and containers. The plugins then use more while
-  they work, and the highest can be above 82 MB. Unloading gives that back too.
-- Windows, macOS and ARM.
-- Three newer plugins (hardware, network security, credential files), which are not in the
-  bundle in the repository yet. By the numbers above they add about 3 MB each while loaded.
-- F with 5 minutes: the runs used 20 seconds, to be short.
-
-## Decisions
-
-1. F, or D and E without the earlier collection (104 MB)? **F.**
-2. 5 minutes until a plugin is unloaded? **Yes.** Longer keeps pages quick for longer; the
-   hourly collection would still find them unloaded.
+**Not done:** a cache of machine code on disk, because it has no signature and whoever can write it runs
+code as the agent; a memory limit for Go, which took three times the CPU at the first connect.
+**Not measured:** hosts with many processes and logs, Windows, macOS, ARM.

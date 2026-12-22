@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -198,7 +199,8 @@ func TestOomWatch(t *testing.T) {
 func TestMeterReportsPressureAndServices(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, _ := testMeter()
-		read, reads, scans := m.read, 0.0, 0
+		read, reads := m.read, 0.0
+		var scans atomic.Int64
 		m.read = func(ctx context.Context) reading {
 			r := read(ctx)
 			reads++
@@ -211,8 +213,8 @@ func TestMeterReportsPressureAndServices(t *testing.T) {
 			return r
 		}
 		m.services = func() *serviceScan {
-			scans++
-			return &serviceScan{cpu: float64(10 * scans), processes: map[string]process{"1": {service: service{name: "db"}, cpu: float64(scans)}}}
+			n := float64(scans.Add(1))
+			return &serviceScan{cpu: 10 * n, processes: map[string]process{"1": {service: service{name: "db"}, cpu: n}}}
 		}
 		m.kernelLog = func() ([]logRecord, error) { return nil, errors.ErrUnsupported }
 		ctx, cancel := context.WithCancel(t.Context())
@@ -223,12 +225,12 @@ func TestMeterReportsPressureAndServices(t *testing.T) {
 		server := <-o
 		control(t, server, &v2pb.HostMetricsControl{IntervalSeconds: 60})
 		s := receive(t, server)
-		if p := s.GetMemoryPressure(); p.GetAvg() != 10 || p.GetMax() != 10 || s.CpuPressure != nil || s.Services != nil || scans != 0 {
-			t.Fatalf("a quiet minute: %v, %d scans", s, scans)
+		if p := s.GetMemoryPressure(); p.GetAvg() != 10 || p.GetMax() != 10 || s.CpuPressure != nil || s.Services != nil || scans.Load() != 0 {
+			t.Fatalf("a quiet minute: %v, %d scans", s, scans.Load())
 		}
 		s = receive(t, server)
-		if p := s.GetMemoryPressure(); p.GetAvg() != 50 || len(s.GetServices()) != 1 || s.GetServices()[0].GetCpuPercent() != 10 || scans != 2 {
-			t.Fatalf("a busy minute: %v, %d scans", s, scans)
+		if p := s.GetMemoryPressure(); p.GetAvg() != 50 || len(s.GetServices()) != 1 || s.GetServices()[0].GetCpuPercent() != 10 || scans.Load() != 2 {
+			t.Fatalf("a busy minute: %v, %d scans", s, scans.Load())
 		}
 	})
 }
