@@ -1,0 +1,16 @@
+# What of docs/ the website publishes, in the order of the sidebar. A file that
+# is not listed stays on GitHub, and links to it go there.
+versions:
+  - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
+  - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
+sidebar:
+  - title: Start
+    pages: [quickstart.md, configuration.md, upgrading.md]
+  - title: Deploy
+    pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md]
+  - title: Use
+    pages: [hosts.md, host-inventory.md, alerts.md, notifications.md, mcp.md]
+  - title: Security
+    pages: [agent-link.md, permissions.md]
+  - title: Plugins
+    pages: [plugins/USERS.md, plugins/SECURITY.md, plugins/AUTHORS.md, plugins/COLLECTORS.md, plugins/CONFIG_AUTHORING.md, plugins/STREAMING_ABI.md, plugins/RESUMABLE_JOBS.md]

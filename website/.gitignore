@@ -6,3 +6,6 @@ dist/
 .versions/
 public/plugins/
 public/docs-images/
+
+# The root .gitignore hides every data folder; this one is source.
+!data/
