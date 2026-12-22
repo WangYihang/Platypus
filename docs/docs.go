@@ -15,6 +15,48 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/api/v1/account/access": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every permission, and whether the caller holds it on the server or in the\nproject. A project the caller is not in answers like one that does not\nexist: nothing in it is held.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Say what you may do",
+                "operationId": "get_access",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID; only the server without it",
+                        "name": "project",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "permissions": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.permissionAccess"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/account/mcp": {
             "get": {
                 "security": [
@@ -30,6 +72,7 @@ const docTemplate = `{
                     "account"
                 ],
                 "summary": "What this server offers AI agents over MCP",
+                "operationId": "get_mcp_setup",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -41,6 +84,202 @@ const docTemplate = `{
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/pat": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Without the tokens themselves.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "List your personal access tokens",
+                "operationId": "list_pats",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Also the revoked ones",
+                        "name": "include_revoked",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "tokens": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.accountPATListItem"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Create a personal access token",
+                "operationId": "issue_pat",
+                "parameters": [
+                    {
+                        "description": "The token",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueAccountPATRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueAccountPATResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "no name, or ttl_seconds too short",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "a scope the caller does not hold, or not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/pat/{tid}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Get one of your personal access tokens",
+                "operationId": "get_pat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.accountPATListItem"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Also answers 204 when there is no such token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Revoke one of your personal access tokens",
+                "operationId": "revoke_pat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/api/v1/account/permissions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every permission the caller holds in at least one project or on the\nserver: what a token of theirs may have as scopes.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "List your permissions",
+                "operationId": "list_my_permissions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "permissions": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -61,6 +300,7 @@ const docTemplate = `{
                     "activities"
                 ],
                 "summary": "List activity across all projects (global admin)",
+                "operationId": "list_all_activities",
                 "parameters": [
                     {
                         "type": "string",
@@ -187,6 +427,878 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/activities/export": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, all that match. The export is itself an entry of the\nactivity log. Needs activity:export.",
+                "produces": [
+                    "application/x-ndjson",
+                    "text/csv",
+                    "application/json"
+                ],
+                "tags": [
+                    "activities"
+                ],
+                "summary": "Export the activity of the server",
+                "operationId": "export_all_activities",
+                "parameters": [
+                    {
+                        "enum": [
+                            "jsonl",
+                            "csv"
+                        ],
+                        "type": "string",
+                        "description": "File format (default jsonl)",
+                        "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "From this time (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Until this time (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only these categories, separated by commas",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only these actions, separated by commas",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User name or ID",
+                        "name": "actor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "user, api_token, agent, system or anonymous, separated by commas",
+                        "name": "actor_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "human, agent or system, separated by commas",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "success, denied or error",
+                        "name": "outcome",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Session ID",
+                        "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the personal access token used",
+                        "name": "token",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target type",
+                        "name": "target_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target ID",
+                        "name": "target_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Words in the entry",
+                        "name": "q",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter or format",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing activity:export",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/permissions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every permission a role can have. Needs admin:roles.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "List all permissions",
+                "operationId": "list_permissions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "permissions": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.permissionDTO"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:roles",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Without their permissions; get one role for those. Needs admin:roles.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "List roles",
+                "operationId": "list_roles",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Only roles that can (true) or cannot (false) be given on the server",
+                        "name": "is_global",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only roles that can (true) or cannot (false) be given in a project",
+                        "name": "is_project",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "roles": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.roleDTO"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:roles",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller must hold every permission they put into it. Needs admin:roles.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "Create a role",
+                "operationId": "create_role",
+                "parameters": [
+                    {
+                        "description": "The role",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createRoleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.roleDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or unknown permission",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:roles",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the slug is taken",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/roles/{slug}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs admin:roles.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "Get a role with its permissions",
+                "operationId": "get_role",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Role slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.roleDTO"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:roles",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs admin:roles.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "Delete a role",
+                "operationId": "delete_role",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Role slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:roles",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a built-in role, or one that somebody still has",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "permissions, if given, replaces all of them. A built-in role keeps its\nname and where it can be given. Needs admin:roles.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "Change a role",
+                "operationId": "update_role",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Role slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What changes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.updateRoleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.roleDTO"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, unknown permission or not allowed for a built-in role",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:roles",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/settings": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Each with its value, default and where the value comes from. Needs\nadmin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "List server settings",
+                "operationId": "list_settings",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "settings": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_settings.SettingDescriptor"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/settings/{key}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs admin:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Change a server setting",
+                "operationId": "set_setting",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The new value, of the type of the setting",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "value": {}
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body or value",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such setting",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The value of the configuration file or the default applies again. Needs\nadmin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Reset a server setting",
+                "operationId": "reset_setting",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Setting key",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such setting",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/bootstrap": {
+            "post": {
+                "description": "Works once, on a server without users, with the secret from its data\ndirectory. Signs the new administrator in.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Create the first administrator",
+                "operationId": "bootstrap",
+                "parameters": [
+                    {
+                        "description": "The secret and the new user",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.bootstrapRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.loginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "wrong secret",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there is a user already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/info": {
+            "get": {
+                "description": "Needs no token. admin_bootstrapped is false until the first administrator\nexists.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Say whether the server is set up",
+                "operationId": "auth_info",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthInfo"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/login": {
+            "post": {
+                "description": "Answers a session token for a person. Programs use a personal access token\ninstead.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign in with a password",
+                "operationId": "login",
+                "parameters": [
+                    {
+                        "description": "User name and password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.loginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.loginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "wrong user name or password",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many failed attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/logout": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Revokes the token the request was made with.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign out",
+                "operationId": "logout",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/password": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Signs out all other sessions of the caller.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Change your password",
+                "operationId": "change_password",
+                "parameters": [
+                    {
+                        "description": "The old and the new password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.changePasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body or new password",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the current password is wrong",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/sessions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "List where you are signed in",
+                "operationId": "list_auth_sessions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "sessions": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.authSessionItem"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/sessions/{sid}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign out one of your sessions",
+                "operationId": "revoke_auth_session",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "token_id of the session",
+                        "name": "sid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "no such session of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/token": {
             "post": {
                 "description": "First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.",
@@ -200,6 +1312,7 @@ const docTemplate = `{
                     "auth"
                 ],
                 "summary": "Exchange secret for token",
+                "operationId": "exchange_token",
                 "parameters": [
                     {
                         "description": "Server secret",
@@ -254,6 +1367,7 @@ const docTemplate = `{
                     "info"
                 ],
                 "summary": "Get server info",
+                "operationId": "get_server_info",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -278,6 +1392,7 @@ const docTemplate = `{
                     "install"
                 ],
                 "summary": "Agent platforms the active release channel provides",
+                "operationId": "list_install_platforms",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -303,6 +1418,7 @@ const docTemplate = `{
                     "install"
                 ],
                 "summary": "Agent trust material for a manual install",
+                "operationId": "get_install_trust",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -312,6 +1428,230 @@ const docTemplate = `{
                     },
                     "503": {
                         "description": "server link key unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/ipinfo": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "From a database the server has with it; nothing is asked from others.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "info"
+                ],
+                "summary": "Look up where an IP address is",
+                "operationId": "lookup_ip",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "The address",
+                        "name": "ip",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                        }
+                    },
+                    "400": {
+                        "description": "no ip",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/marketplace/plugins": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "By name, each in its newest version.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List the plugins of the marketplace",
+                "operationId": "search_marketplace",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Text in the name, ID or description",
+                        "name": "q",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "plugins": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_core_plugin.PluginRow"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "no marketplace",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/marketplace/plugins/{id}/versions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List the versions of a marketplace plugin",
+                "operationId": "marketplace_versions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "versions": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_core_plugin.PluginRow"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "no marketplace",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/marketplace/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs plugins:manage on the server.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Refresh the marketplace now",
+                "operationId": "refresh_marketplace",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "plugin_count": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing plugins:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the marketplace did not answer, or not with a valid index",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no marketplace",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/marketplace/status": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "status is the text never_synced before the first time. configured is false\non a server without a marketplace address.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Say when the marketplace was last refreshed",
+                "operationId": "marketplace_status",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "configured": {
+                                    "type": "boolean"
+                                },
+                                "status": {}
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "no marketplace",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -337,6 +1677,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Read a plugin manifest before installing it",
+                "operationId": "inspect_plugin",
                 "parameters": [
                     {
                         "description": "Manifest and optional public key",
@@ -385,6 +1726,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "List plugin publisher keys",
+                "operationId": "list_plugin_publishers",
                 "parameters": [
                     {
                         "type": "integer",
@@ -439,6 +1781,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Trust a plugin publisher key",
+                "operationId": "trust_plugin_publisher",
                 "parameters": [
                     {
                         "type": "string",
@@ -495,6 +1838,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Stop trusting a plugin publisher key",
+                "operationId": "untrust_plugin_publisher",
                 "parameters": [
                     {
                         "type": "string",
@@ -523,6 +1867,248 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The projects the caller may see: every one for a global admin, for others\nthose they are a member of.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "List projects",
+                "operationId": "list_projects",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "projects": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.projectResponse"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller becomes its admin. Needs projects:create on the server.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Create a project",
+                "operationId": "create_project",
+                "parameters": [
+                    {
+                        "description": "Name and slug",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createProjectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.projectResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or slug",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:create",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the slug is taken",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs projects:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Get a project",
+                "operationId": "get_project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.projectResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "With its hosts, activity and everything else in it. Needs projects:delete\non the server.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Delete a project",
+                "operationId": "delete_project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing projects:delete",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "ai_summaries_enabled sends terminal output to the AI service of the\nserver. log_forward_level says which log lines of the agents the server\ngets: off, error, warn, info or debug. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Change the settings of a project",
+                "operationId": "update_project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What changes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.updateProjectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.projectResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or level, or nothing to change",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/activities": {
             "get": {
                 "security": [
@@ -538,6 +2124,7 @@ const docTemplate = `{
                     "activities"
                 ],
                 "summary": "List a project's activity",
+                "operationId": "list_activities",
                 "parameters": [
                     {
                         "type": "string",
@@ -661,6 +2248,161 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/activities/export": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, all that match. The export is itself an entry of the\nactivity log. Needs activity:export.",
+                "produces": [
+                    "application/x-ndjson",
+                    "text/csv",
+                    "application/json"
+                ],
+                "tags": [
+                    "activities"
+                ],
+                "summary": "Export the activity of a project",
+                "operationId": "export_activities",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "jsonl",
+                            "csv"
+                        ],
+                        "type": "string",
+                        "description": "File format (default jsonl)",
+                        "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "From this time (RFC3339)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Until this time (RFC3339)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only these categories, separated by commas",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only these actions, separated by commas",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "User name or ID",
+                        "name": "actor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "user, api_token, agent, system or anonymous, separated by commas",
+                        "name": "actor_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "human, agent or system, separated by commas",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "success, denied or error",
+                        "name": "outcome",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Session ID",
+                        "name": "session_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the personal access token used",
+                        "name": "token",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target type",
+                        "name": "target_type",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Target ID",
+                        "name": "target_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Words in the entry",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also entries of no project: all of them for a global admin, the caller's own otherwise",
+                        "name": "include_global",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter or format",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing activity:export",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -683,6 +2425,7 @@ const docTemplate = `{
                     "agents"
                 ],
                 "summary": "Upgrade many agents",
+                "operationId": "start_upgrade_batch",
                 "parameters": [
                     {
                         "type": "string",
@@ -719,6 +2462,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -738,6 +2487,7 @@ const docTemplate = `{
                     "agents"
                 ],
                 "summary": "Hosts that need an agent upgrade",
+                "operationId": "upgrade_summary",
                 "parameters": [
                     {
                         "type": "string",
@@ -752,6 +2502,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UpgradeSummary"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -771,6 +2527,7 @@ const docTemplate = `{
                     "agents"
                 ],
                 "summary": "Progress of a bulk agent upgrade",
+                "operationId": "get_upgrade_batch",
                 "parameters": [
                     {
                         "type": "string",
@@ -821,6 +2578,7 @@ const docTemplate = `{
                     "bulk-rpc"
                 ],
                 "summary": "Bulk command exec across N agents",
+                "operationId": "bulk_exec",
                 "parameters": [
                     {
                         "type": "string",
@@ -863,6 +2621,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -885,6 +2649,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Install one plugin on many agents",
+                "operationId": "bulk_install_plugin",
                 "parameters": [
                     {
                         "type": "string",
@@ -973,6 +2738,7 @@ const docTemplate = `{
                     "bulk-rpc"
                 ],
                 "summary": "Bulk plugin RPC across N agents",
+                "operationId": "bulk_plugin_call",
                 "parameters": [
                     {
                         "type": "string",
@@ -1009,6 +2775,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -1031,6 +2803,7 @@ const docTemplate = `{
                     "bulk-rpc"
                 ],
                 "summary": "Bulk sysinfo snapshot across N agents",
+                "operationId": "bulk_sysinfo",
                 "parameters": [
                     {
                         "type": "string",
@@ -1067,6 +2840,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -1089,6 +2868,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Upgrade one plugin on many agents",
+                "operationId": "bulk_upgrade_plugin",
                 "parameters": [
                     {
                         "type": "string",
@@ -1159,6 +2939,1254 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/exec": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text. timeout_ms is 30000 by default and at most\n300000. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Run a command on a host",
+                "operationId": "exec",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The command",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.v2RPCExecBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.execResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/archive": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes\nis the size of the files, not of the archive. format is tar, tar.gz or\nzip. Needs files:read.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/x-tar",
+                    "application/gzip",
+                    "application/zip",
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Download files and directories as an archive",
+                "operationId": "fs_archive",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The files and directories",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.archiveRequestBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no paths or unknown format",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/list": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Three ways to read a large one. Plain: pass next_cursor back as cursor;\nthe order is by name. Browse, with browse, snapshot, offset, sort or q:\nthe agent keeps a snapshot, and sort, q and hide_hidden apply to the whole\ndirectory; pass snapshot and offset for further pages. If too_large is\ntrue it was not sorted or filtered; continue with fs_order and offset. An\nold agent answers only the first page: paged and browse are then false,\nand complete says whether that was all. Needs files:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "List a directory",
+                "operationId": "fs_list",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Read from a snapshot",
+                        "name": "browse",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "snapshot of the previous page; one that has expired is made anew",
+                        "name": "snapshot",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Start of the page in the snapshot",
+                        "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "name",
+                            "size",
+                            "mtime",
+                            "mode",
+                            "type"
+                        ],
+                        "type": "string",
+                        "description": "Order in the snapshot",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Reverse the order",
+                        "name": "desc",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Directories before files",
+                        "name": "dirs_first",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Without names that start with a dot",
+                        "name": "hide_hidden",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text in the name",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "In the order of the file system, not sorted",
+                        "name": "fs_order",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.listDirResponseJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit, offset or sort",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "the agent is too old to page this directory",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/mkdir": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Create a directory",
+                "operationId": "fs_mkdir",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Permissions as a decimal number: 493 is 0755",
+                        "name": "mode",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also the directories above it",
+                        "name": "mkdirs",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/mode": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Change the permissions of a file",
+                "operationId": "fs_chmod",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Permissions as a decimal number: 420 is 0644",
+                        "name": "mode",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "mode is not a number",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/preview-token": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For players and viewers that cannot send headers. It is for this one file\nand expires at exp. Needs files:read.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Create a link to download a file without a bearer token",
+                "operationId": "fs_preview_token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.previewTokenRequestBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.previewTokenResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or no path",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/read": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. In place of the bearer token it takes exp\nand preview_token of fs_preview_token. Needs files:read.",
+                "produces": [
+                    "application/octet-stream",
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Download a file",
+                "operationId": "fs_download",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Start at this byte",
+                        "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "At most this many bytes; 0 for all",
+                        "name": "length",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "From fs_preview_token",
+                        "name": "exp",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "From fs_preview_token",
+                        "name": "preview_token",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "the range",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "no path",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "416": {
+                        "description": "the range is not in the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/remove": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs files:delete.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Delete a file or directory",
+                "operationId": "fs_remove",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also a directory that is not empty",
+                        "name": "recursive",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "403": {
+                        "description": "missing files:delete",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/rename": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Rename or move a file or directory",
+                "operationId": "fs_rename",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path now",
+                        "name": "from",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path then",
+                        "name": "to",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/scan": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "error says what the agent could not read; the numbers are then of the\nrest. Needs files:read.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Count files before an archive",
+                "operationId": "fs_scan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The files and directories",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.scanRequestBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "dir_count": {
+                                    "type": "integer"
+                                },
+                                "error": {
+                                    "type": "string"
+                                },
+                                "file_count": {
+                                    "type": "integer"
+                                },
+                                "total_bytes": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or no paths",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/stat": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs files:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Get a file or directory entry",
+                "operationId": "fs_stat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "entry": {
+                                    "$ref": "#/definitions/internal_api.RestFileEntry"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/upload": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Listed as a transfer while it runs and afterwards. The transfer ID is also\nin the header X-Transfer-Id. Needs files:write.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Upload a file",
+                "operationId": "fs_upload",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Add to the end of the file instead of replacing it",
+                        "name": "append",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Create missing directories",
+                        "name": "mkdirs",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Size of the file, for the progress",
+                        "name": "total_bytes",
+                        "in": "query"
+                    },
+                    {
+                        "description": "The bytes of the file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "bytes_written": {
+                                    "type": "integer"
+                                },
+                                "transfer_id": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "no path",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "408": {
+                        "description": "canceled with cancel_transfer",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/write": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Like an upload, but it is not in the list of transfers. Needs files:write.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Write a file",
+                "operationId": "fs_write",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Absolute path on the host",
+                        "name": "path",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Add to the end of the file instead of replacing it",
+                        "name": "append",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Create missing directories",
+                        "name": "mkdirs",
+                        "in": "query"
+                    },
+                    {
+                        "description": "The bytes of the file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "bytes_written": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "no path",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugin_compat": {
             "get": {
                 "security": [
@@ -1174,6 +4202,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Plugin compatibility of an agent",
+                "operationId": "plugin_compat",
                 "parameters": [
                     {
                         "type": "string",
@@ -1213,6 +4242,72 @@ const docTemplate = `{
             }
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugins": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs plugins:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List the plugins of a host",
+                "operationId": "list_plugins",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "plugins": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InstalledPlugin"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing plugins:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
             "post": {
                 "security": [
                     {
@@ -1230,6 +4325,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Install a plugin from inline artefacts",
+                "operationId": "install_plugin",
                 "parameters": [
                     {
                         "type": "string",
@@ -1274,6 +4370,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "409": {
                         "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)",
                         "schema": {
@@ -1300,6 +4402,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Install a plugin from the marketplace catalog",
+                "operationId": "install_marketplace_plugin",
                 "parameters": [
                     {
                         "type": "string",
@@ -1388,6 +4491,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Install a system plugin from the server's bundle",
+                "operationId": "install_system_plugin",
                 "parameters": [
                     {
                         "type": "string",
@@ -1453,6 +4557,279 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs plugins:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Remove a plugin from a host",
+                "operationId": "uninstall_plugin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "purge_state also deletes the data of the plugin",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.uninstallRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "plugin_id": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "the agent has no such plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing plugins:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A plugin that is off stays installed. Needs plugins:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Turn a plugin on or off",
+                "operationId": "enable_plugin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "On or off",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.enableRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean"
+                                },
+                                "plugin_id": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or the agent has no such plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing plugins:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the agent keeps in memory, oldest first. Needs plugins:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "Read the log of a plugin",
+                "operationId": "plugin_logs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Plugin ID",
+                        "name": "plugin_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only this many of the newest entries; 0 for all",
+                        "name": "tail",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "entries": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.pluginLogEntryJSON"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "the agent has no such plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing plugins:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade": {
             "post": {
                 "security": [
@@ -1471,6 +4848,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Upgrade or roll back a plugin",
+                "operationId": "upgrade_plugin",
                 "parameters": [
                     {
                         "type": "string",
@@ -1573,6 +4951,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "Preview a plugin upgrade or rollback",
+                "operationId": "plugin_upgrade_preview",
                 "parameters": [
                     {
                         "type": "string",
@@ -1645,6 +5024,149 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/sys": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the agent reports about its host now: hardware, system, load and\naddresses. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Read system information of an agent",
+                "operationId": "agent_sysinfo",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/upgrade": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Waits for the agent to install the build and restart. Look at status in\nthe answer: 200 is also given when the agent reports that the upgrade\nfailed. Needs hosts:upgrade.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Upgrade an agent",
+                "operationId": "upgrade_agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Version and channel; the latest stable one without it",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.upgradeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "ended: status is exited or failed",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.upgradeResponse"
+                        }
+                    },
+                    "202": {
+                        "description": "still running: status is in_progress",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.upgradeResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:upgrade",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or ended in an unknown phase",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/alert_channels": {
             "get": {
                 "security": [
@@ -1660,6 +5182,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "List alert channels",
+                "operationId": "list_alert_channels",
                 "parameters": [
                     {
                         "type": "string",
@@ -1699,6 +5222,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             },
@@ -1719,6 +5248,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Create an alert channel",
+                "operationId": "create_alert_channel",
                 "parameters": [
                     {
                         "type": "string",
@@ -1756,6 +5286,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "409": {
                         "description": "the project has as many channels as it may have",
                         "schema": {
@@ -1786,6 +5322,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Delete an alert channel",
+                "operationId": "delete_alert_channel",
                 "parameters": [
                     {
                         "type": "string",
@@ -1816,7 +5353,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "no such channel",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -1840,6 +5377,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Change an alert channel",
+                "operationId": "update_alert_channel",
                 "parameters": [
                     {
                         "type": "string",
@@ -1885,13 +5423,19 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "no such channel",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "the stored settings cannot be read: send all of them",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -1914,6 +5458,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Test an alert channel",
+                "operationId": "test_alert_channel",
                 "parameters": [
                     {
                         "type": "string",
@@ -1944,7 +5489,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "no such channel",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -1967,6 +5512,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Send a failed alert message again",
+                "operationId": "retry_alert_delivery",
                 "parameters": [
                     {
                         "type": "string",
@@ -1997,7 +5543,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "no such delivery",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -2026,6 +5572,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "List alert rules",
+                "operationId": "list_alert_rules",
                 "parameters": [
                     {
                         "type": "string",
@@ -2065,6 +5612,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             },
@@ -2085,6 +5638,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Create an alert rule",
+                "operationId": "create_alert_rule",
                 "parameters": [
                     {
                         "type": "string",
@@ -2122,6 +5676,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "409": {
                         "description": "the project has as many rules as it may have",
                         "schema": {
@@ -2149,6 +5709,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Preview an alert rule",
+                "operationId": "preview_alert_rule",
                 "parameters": [
                     {
                         "type": "string",
@@ -2185,6 +5746,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -2204,6 +5771,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Delete an alert rule",
+                "operationId": "delete_alert_rule",
                 "parameters": [
                     {
                         "type": "string",
@@ -2234,7 +5802,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "no such rule",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -2264,6 +5832,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Change an alert rule",
+                "operationId": "update_alert_rule",
                 "parameters": [
                     {
                         "type": "string",
@@ -2309,7 +5878,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "no such rule",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -2332,6 +5901,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "List alerts",
+                "operationId": "list_alerts",
                 "parameters": [
                     {
                         "type": "string",
@@ -2413,6 +5983,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -2435,6 +6011,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Acknowledge alerts",
+                "operationId": "acknowledge_alerts",
                 "parameters": [
                     {
                         "type": "string",
@@ -2473,7 +6050,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "no such alert",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -2496,6 +6073,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Count open alerts",
+                "operationId": "alerts_summary",
                 "parameters": [
                     {
                         "type": "string",
@@ -2517,6 +6095,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -2535,6 +6119,7 @@ const docTemplate = `{
                     "alerts"
                 ],
                 "summary": "Get an alert",
+                "operationId": "get_alert",
                 "parameters": [
                     {
                         "type": "string",
@@ -2588,6 +6173,7 @@ const docTemplate = `{
                     "bulk-tasks"
                 ],
                 "summary": "List bulk tasks",
+                "operationId": "bulk_task_list",
                 "parameters": [
                     {
                         "type": "string",
@@ -2639,6 +6225,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -2658,6 +6250,7 @@ const docTemplate = `{
                     "bulk-tasks"
                 ],
                 "summary": "Get a bulk task",
+                "operationId": "bulk_task_get",
                 "parameters": [
                     {
                         "type": "string",
@@ -2711,6 +6304,7 @@ const docTemplate = `{
                     "bulk-tasks"
                 ],
                 "summary": "Cancel a bulk task",
+                "operationId": "bulk_task_cancel",
                 "parameters": [
                     {
                         "type": "string",
@@ -2764,6 +6358,7 @@ const docTemplate = `{
                     "bulk-tasks"
                 ],
                 "summary": "List a bulk task's hosts",
+                "operationId": "bulk_task_hosts",
                 "parameters": [
                     {
                         "type": "string",
@@ -2847,6 +6442,7 @@ const docTemplate = `{
                     "bulk-tasks"
                 ],
                 "summary": "Get one host of a bulk task",
+                "operationId": "bulk_task_host",
                 "parameters": [
                     {
                         "type": "string",
@@ -2916,6 +6512,7 @@ const docTemplate = `{
                     "bulk-tasks"
                 ],
                 "summary": "Retry a bulk task",
+                "operationId": "bulk_task_retry",
                 "parameters": [
                     {
                         "type": "string",
@@ -2980,6 +6577,765 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/ca": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "It signs the certificates of the agents. Needs projects:pki.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "pki"
+                ],
+                "summary": "Get the certificate authority of a project",
+                "operationId": "get_project_ca",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.caResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:pki",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project, or it has no authority yet",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Answers the existing one if there is one. Needs projects:pki.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "pki"
+                ],
+                "summary": "Create the certificate authority of a project",
+                "operationId": "init_project_ca",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.caResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:pki",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/certs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Highest serial number first. Needs projects:pki.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "pki"
+                ],
+                "summary": "List the certificates of agents",
+                "operationId": "list_issued_certs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "false: also revoked and expired ones (default true)",
+                        "name": "active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "certs": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.issuedCertItem"
+                                    }
+                                },
+                                "next_cursor": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:pki",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/certs/{serial}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Its agent cannot connect with it again. Revoking it again changes nothing.\nNeeds projects:pki.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "pki"
+                ],
+                "summary": "Revoke a certificate of an agent",
+                "operationId": "revoke_issued_cert",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Serial number",
+                        "name": "serial",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Why, for the activity log",
+                        "name": "reason",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "the serial number is not a number",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:pki",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or certificate",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/crl": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "An RFC 5280 list, as DER or PEM. Needs projects:pki.",
+                "produces": [
+                    "application/pkix-crl",
+                    "application/x-pem-file",
+                    "application/json"
+                ],
+                "tags": [
+                    "pki"
+                ],
+                "summary": "Get the list of revoked certificates",
+                "operationId": "build_crl",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "pem"
+                        ],
+                        "type": "string",
+                        "description": "pem for PEM; DER without it",
+                        "name": "format",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:pki",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project, or it has no authority yet",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/dispatch": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Waits for all; a host that fails or takes too long has an error in its\nresult. To choose hosts and keep the results, use a bulk task. Needs\nhosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "sessions"
+                ],
+                "summary": "Run a command on every connected host with group dispatch",
+                "operationId": "dispatch",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The command, and a timeout in seconds (default 3)",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.dispatchV2Request"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "count": {
+                                    "type": "integer"
+                                },
+                                "results": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DispatchReply"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "no command",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/enrollment-presets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "List enrollment presets",
+                "operationId": "list_enrollment_presets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "presets": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.enrollmentPresetItem"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Saved choices for the install links of the web UI. Needs hosts:enroll.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Create an enrollment preset",
+                "operationId": "create_enrollment_preset",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The preset",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.upsertEnrollmentPresetRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.enrollmentPresetItem"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or no name",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the name is taken",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/enrollment-presets/seed": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Adds those that are missing and answers all presets. Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Add the default enrollment presets",
+                "operationId": "seed_enrollment_presets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "presets": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.enrollmentPresetItem"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/enrollment-presets/{rid}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Get an enrollment preset",
+                "operationId": "get_enrollment_preset",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Preset ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.enrollmentPresetItem"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or preset",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A field that is not in the body is cleared. Needs hosts:enroll.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Replace an enrollment preset",
+                "operationId": "update_enrollment_preset",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Preset ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The preset",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.upsertEnrollmentPresetRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.enrollmentPresetItem"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or no name",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or preset",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the name is taken",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Delete an enrollment preset",
+                "operationId": "delete_enrollment_preset",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Preset ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or preset",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts": {
             "get": {
                 "security": [
@@ -2995,6 +7351,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "List a project's hosts",
+                "operationId": "list_hosts",
                 "parameters": [
                     {
                         "type": "string",
@@ -3118,6 +7475,88 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/archived": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "List archived hosts",
+                "operationId": "list_archived_hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "hosts": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.hostResponse"
+                                    }
+                                },
+                                "next_cursor": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -3140,6 +7579,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "Add or remove one tag on many hosts",
+                "operationId": "bulk_tag_hosts",
                 "parameters": [
                     {
                         "type": "string",
@@ -3201,6 +7641,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "List a project's hosts carrying a tag",
+                "operationId": "list_hosts_by_tag",
                 "parameters": [
                     {
                         "type": "string",
@@ -3241,6 +7682,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -3260,6 +7707,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "List what a project's hosts can be filtered by",
+                "operationId": "host_filters",
                 "parameters": [
                     {
                         "type": "string",
@@ -3284,6 +7732,140 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/pending": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "List hosts that wait for approval",
+                "operationId": "list_pending_hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "hosts": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.hostResponse"
+                                    }
+                                },
+                                "next_cursor": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/pending/count": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Count hosts that wait for approval",
+                "operationId": "count_pending_hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "pending": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -3303,6 +7885,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "List where a project's hosts are",
+                "operationId": "host_places",
                 "parameters": [
                     {
                         "type": "string",
@@ -3327,6 +7910,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -3346,6 +7935,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "Count a project's hosts by presence",
+                "operationId": "host_summary",
                 "parameters": [
                     {
                         "type": "string",
@@ -3367,6 +7957,134 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the server knows of the host; it need not be connected. Needs\nhosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Get a host",
+                "operationId": "get_host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.hostResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Takes the host out of the lists. Its recordings, scans and transfers stay,\nand it can be restored. Archiving it again changes nothing. Needs\nhosts:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Archive a host",
+                "operationId": "archive_host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "A reason for the activity log",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.approvalDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -3386,6 +8104,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "Host notes and tags",
+                "operationId": "get_host_annotations",
                 "parameters": [
                     {
                         "type": "string",
@@ -3424,6 +8143,76 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Its agent may connect from now on. A rejected host can be approved too.\nNeeds hosts:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Approve a host",
+                "operationId": "approve_host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "A reason for the activity log",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.approvalDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/auth-events": {
             "get": {
                 "security": [
@@ -3439,6 +8228,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host login timeline",
+                "operationId": "list_auth_events",
                 "parameters": [
                     {
                         "type": "string",
@@ -3552,6 +8342,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Collect the host's login events now",
+                "operationId": "refresh_auth_events",
                 "parameters": [
                     {
                         "type": "string",
@@ -3617,6 +8408,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host login summary",
+                "operationId": "get_auth_events_summary",
                 "parameters": [
                     {
                         "type": "string",
@@ -3682,6 +8474,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host autostart inventory",
+                "operationId": "get_host_autostart",
                 "parameters": [
                     {
                         "type": "string",
@@ -3735,6 +8528,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host autostart entries",
+                "operationId": "list_host_autostart",
                 "parameters": [
                     {
                         "type": "string",
@@ -3846,6 +8640,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Collect the host autostart inventory now",
+                "operationId": "refresh_host_autostart",
                 "parameters": [
                     {
                         "type": "string",
@@ -3911,6 +8706,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host command history",
+                "operationId": "list_command_history",
                 "parameters": [
                     {
                         "type": "string",
@@ -3994,6 +8790,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Collect the host command history now",
+                "operationId": "refresh_command_history",
                 "parameters": [
                     {
                         "type": "string",
@@ -4038,6 +8835,283 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/config-audit": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The newest one unless audit_id names another. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Get a configuration audit of a host",
+                "operationId": "get_config_audit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of an audit of this host",
+                        "name": "audit_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.auditResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or audit, or the host was never audited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Looks for secrets and unsafe settings now, saves the result and answers\nit. Naming auditors or categories runs only those and keeps what the\nothers found last. Needs hosts:scan.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Audit the configuration files of a host",
+                "operationId": "config_audit",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to run; everything without it",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.reauditRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.auditResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:scan",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/config-auditors": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What an audit of this host can run. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "List the configuration auditors of a host",
+                "operationId": "list_config_auditors",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "auditors": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.availableAuditorResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/config-audits": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, without what they found. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "List the configuration audits of a host",
+                "operationId": "list_config_audits",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "At most this many (default 10, max 50)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "audits": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.auditSummaryResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/containers": {
             "get": {
                 "security": [
@@ -4053,6 +9127,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host container inventory",
+                "operationId": "get_host_containers",
                 "parameters": [
                     {
                         "type": "string",
@@ -4106,6 +9181,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host container images",
+                "operationId": "list_host_container_images",
                 "parameters": [
                     {
                         "type": "string",
@@ -4195,6 +9271,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host containers",
+                "operationId": "list_host_containers",
                 "parameters": [
                     {
                         "type": "string",
@@ -4296,6 +9373,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Collect the host's containers now",
+                "operationId": "refresh_host_containers",
                 "parameters": [
                     {
                         "type": "string",
@@ -4346,6 +9424,114 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/control-proof": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A token the server writes to a file on the host, so that somebody on the\nhost can check which server controls it. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Get the control proof of a host",
+                "operationId": "get_control_proof",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.hostControlProofResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/control-proof/rotate": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Saves a new token. If the agent is connected it is written at once;\nlast_error says why that failed. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Make a new control proof",
+                "operationId": "rotate_control_proof",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.hostControlProofResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/env": {
             "get": {
                 "security": [
@@ -4361,6 +9547,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host environment snapshot",
+                "operationId": "get_host_environment",
                 "parameters": [
                     {
                         "type": "string",
@@ -4414,6 +9601,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Collect the host environment now",
+                "operationId": "refresh_host_environment",
                 "parameters": [
                     {
                         "type": "string",
@@ -4473,6 +9661,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host environment summary",
+                "operationId": "get_host_environment_summary",
                 "parameters": [
                     {
                         "type": "string",
@@ -4524,14 +9713,15 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The inventory collection policy in effect, at the project level or,\nwhen the path names a host, that host's. Reports whether the value\nis inherited and the default redact patterns.",
+                "description": "The host's inventory collection policy, whether it is inherited from the\nproject and the default redact patterns.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "inventory"
                 ],
-                "summary": "Inventory policy in effect",
+                "summary": "Inventory policy in effect for a host",
+                "operationId": "get_host_inventory_policy",
                 "parameters": [
                     {
                         "type": "string",
@@ -4542,7 +9732,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Host ID (host-scoped route only)",
+                        "description": "Host ID",
                         "name": "hid",
                         "in": "path",
                         "required": true
@@ -4575,7 +9765,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replaces the project's inventory policy, or a host's when the path\nnames one. {\"inherit\": true} removes the row so it falls back to the\nproject (or the default). Needs inventory:policy.",
+                "description": "Replaces the host's inventory policy. {\"inherit\": true} removes it, so\nthat the project's applies. Needs inventory:policy.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4585,7 +9775,8 @@ const docTemplate = `{
                 "tags": [
                     "inventory"
                 ],
-                "summary": "Set the inventory policy",
+                "summary": "Set the inventory policy of a host",
+                "operationId": "set_host_inventory_policy",
                 "parameters": [
                     {
                         "type": "string",
@@ -4596,7 +9787,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Host ID (host-scoped route only)",
+                        "description": "Host ID",
                         "name": "hid",
                         "in": "path",
                         "required": true
@@ -4654,6 +9845,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host inventory collection status",
+                "operationId": "get_inventory_status",
                 "parameters": [
                     {
                         "type": "string",
@@ -4707,6 +9899,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "Recent log lines a host's agent forwarded",
+                "operationId": "host_logs",
                 "parameters": [
                     {
                         "type": "string",
@@ -4775,6 +9968,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "Set a host's note",
+                "operationId": "set_host_note",
                 "parameters": [
                     {
                         "type": "string",
@@ -4828,6 +10022,249 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/processes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the agent reports now, at most 500 processes. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "List the processes of a host",
+                "operationId": "list_processes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only this many (default and most 500)",
+                        "name": "top",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "cpu",
+                            "mem",
+                            "rss",
+                            "pid"
+                        ],
+                        "type": "string",
+                        "description": "Order (default cpu)",
+                        "name": "sort",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.ProcessListResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/reject": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Its agent may not connect again. A connection that is open stays open;\nrevoke the certificate to end it. Needs hosts:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Reject a host",
+                "operationId": "reject_host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "A reason for the activity log",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.approvalDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/replace": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For a waiting host that is marked as conflicting with replace_host_id: its\nagent takes over the id, name, tags and history of that host, the\ncertificates of the old agent are revoked, and the waiting entry goes\naway. To keep both, approve the host. Needs hosts:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Let a new host take over an old one",
+                "operationId": "replace_host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The host to take over",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.replaceHostRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "host": {
+                                    "$ref": "#/definitions/internal_api.hostResponse"
+                                },
+                                "removed_host_id": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or no replace_host_id",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the hosts are not marked as conflicting",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/report/contents": {
             "get": {
                 "security": [
@@ -4843,6 +10280,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "What a report on the host would have",
+                "operationId": "get_host_report_contents",
                 "parameters": [
                     {
                         "type": "string",
@@ -4896,6 +10334,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "List a host's reports",
+                "operationId": "list_host_reports",
                 "parameters": [
                     {
                         "type": "string",
@@ -4968,6 +10407,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Make a report on a host",
+                "operationId": "create_host_report",
                 "parameters": [
                     {
                         "type": "string",
@@ -5048,6 +10488,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Read a report on a host",
+                "operationId": "get_host_report",
                 "parameters": [
                     {
                         "type": "string",
@@ -5121,6 +10562,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Delete a report on a host",
+                "operationId": "delete_host_report",
                 "parameters": [
                     {
                         "type": "string",
@@ -5163,6 +10605,436 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/restore": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Restore an archived host",
+                "operationId": "restore_host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "A reason for the activity log",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.approvalDecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "status": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/security-checks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What a scan of this host can run. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "List the security checks of a host",
+                "operationId": "list_security_checks",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "checks": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.availableCheckResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/security-scan": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The newest one unless scan_id names another. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Get a security scan of a host",
+                "operationId": "get_security_scan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of a scan of this host",
+                        "name": "scan_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.scanResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or scan, or the host was never scanned",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the checks now, saves the result and answers it. Naming checks or\ncategories runs only those and keeps what the others found last. Needs\nhosts:scan.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "Scan a host for security problems",
+                "operationId": "security_scan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to run; everything without it",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.rescanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.scanResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:scan",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/security-scans": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, without what they found. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "List the security scans of a host",
+                "operationId": "list_security_scans",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "At most this many (default 10, max 50)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "scans": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.scanSummaryResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/sessions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first. next_cursor is \"\" on the last page. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "sessions"
+                ],
+                "summary": "List the connections of a host",
+                "operationId": "list_host_sessions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "next_cursor": {
+                                    "type": "string"
+                                },
+                                "sessions": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.sessionResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/ssh-audit": {
             "get": {
                 "security": [
@@ -5178,6 +11050,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host SSH audit",
+                "operationId": "get_host_ssh_audit",
                 "parameters": [
                     {
                         "type": "string",
@@ -5249,6 +11122,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Collect the host SSH audit now",
+                "operationId": "refresh_host_ssh_audit",
                 "parameters": [
                     {
                         "type": "string",
@@ -5314,6 +11188,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Host SSH keys",
+                "operationId": "list_host_ssh_keys",
                 "parameters": [
                     {
                         "type": "string",
@@ -5382,6 +11257,72 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/sysinfo": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the agent reports now: hardware, system, load and addresses. For a\nhost that is offline, get the host: it has the last known values. Needs\nhosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Read system information of a host",
+                "operationId": "host_sysinfo",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host in the project, or its agent is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the agent failed or lacks the plugin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/tags": {
             "post": {
                 "security": [
@@ -5400,6 +11341,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "Add or update a host tag",
+                "operationId": "set_host_tag",
                 "parameters": [
                     {
                         "type": "string",
@@ -5466,6 +11408,7 @@ const docTemplate = `{
                     "hosts"
                 ],
                 "summary": "Remove a host tag",
+                "operationId": "delete_host_tag",
                 "parameters": [
                     {
                         "type": "string",
@@ -5517,6 +11460,371 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/transfers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first. Needs files:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "transfers"
+                ],
+                "summary": "List the file transfers of a host",
+                "operationId": "list_host_transfers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only with this status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "upload",
+                            "download"
+                        ],
+                        "type": "string",
+                        "description": "Only this direction",
+                        "name": "direction",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text in the paths",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.transferListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/install-artifacts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, without the links themselves. Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "List install links",
+                "operationId": "list_install_artifacts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also revoked ones",
+                        "name": "include_inactive",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "install_artifacts": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.installListItem"
+                                    }
+                                },
+                                "next_cursor": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Answers commands to paste on a host: they download the agent, install it\nand enroll it. The link is shown only this once. Needs hosts:enroll.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Create an install link",
+                "operationId": "issue_install_artifact",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Where the agents connect, and limits",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueInstallRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueInstallResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or a server_endpoint this server does not answer agents on",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/install-artifacts/{did}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Get an install link and its downloads",
+                "operationId": "get_install_artifact",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Download ID of the link",
+                        "name": "did",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "events": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.installDownloadEvent"
+                                    }
+                                },
+                                "install_artifact": {
+                                    "$ref": "#/definitions/internal_api.installListItem"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or link",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Revoking it again changes nothing. Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Revoke an install link",
+                "operationId": "revoke_install_artifact",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Download ID of the link",
+                        "name": "did",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Why, for the activity log",
+                        "name": "reason",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or link",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/inventory/auth-events/export": {
             "get": {
                 "security": [
@@ -5533,6 +11841,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Export login events",
+                "operationId": "export_auth_events",
                 "parameters": [
                     {
                         "type": "string",
@@ -5637,6 +11946,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "429": {
                         "description": "rate limited",
                         "schema": {
@@ -5661,6 +11976,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Search login events across a project",
+                "operationId": "search_auth_events",
                 "parameters": [
                     {
                         "type": "string",
@@ -5758,6 +12074,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -5778,6 +12100,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Export command-history matches",
+                "operationId": "export_command_history",
                 "parameters": [
                     {
                         "type": "string",
@@ -5864,6 +12187,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "429": {
                         "description": "rate limited",
                         "schema": {
@@ -5888,6 +12217,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Search command history across a project",
+                "operationId": "search_command_history",
                 "parameters": [
                     {
                         "type": "string",
@@ -5961,6 +12291,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -5980,6 +12316,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Compare hosts side by side",
+                "operationId": "compare_hosts",
                 "parameters": [
                     {
                         "type": "string",
@@ -6091,6 +12428,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Export a host comparison",
+                "operationId": "export_host_comparison",
                 "parameters": [
                     {
                         "type": "string",
@@ -6210,6 +12548,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Read packages, services or listening ports for a comparison",
+                "operationId": "read_host_lists",
                 "parameters": [
                     {
                         "type": "string",
@@ -6278,6 +12617,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Export environment-variable matches",
+                "operationId": "export_environment",
                 "parameters": [
                     {
                         "type": "string",
@@ -6352,6 +12692,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "429": {
                         "description": "rate limited",
                         "schema": {
@@ -6376,6 +12722,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Search environment variables across a project",
+                "operationId": "search_environment",
                 "parameters": [
                     {
                         "type": "string",
@@ -6438,10 +12785,22 @@ const docTemplate = `{
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.EnvSearchResult"
                         }
                     },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6454,7 +12813,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The inventory collection policy in effect, at the project level or,\nwhen the path names a host, that host's. Reports whether the value\nis inherited and the default redact patterns.",
+                "description": "The project's inventory collection policy, whether it is inherited and\nthe default redact patterns.",
                 "produces": [
                     "application/json"
                 ],
@@ -6462,6 +12821,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Inventory policy in effect",
+                "operationId": "get_inventory_policy",
                 "parameters": [
                     {
                         "type": "string",
@@ -6498,7 +12858,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Replaces the project's inventory policy, or a host's when the path\nnames one. {\"inherit\": true} removes the row so it falls back to the\nproject (or the default). Needs inventory:policy.",
+                "description": "Replaces the project's inventory policy. {\"inherit\": true} removes it, so\nthat the default applies. Needs inventory:policy.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6509,6 +12869,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Set the inventory policy",
+                "operationId": "set_inventory_policy",
                 "parameters": [
                     {
                         "type": "string",
@@ -6570,6 +12931,7 @@ const docTemplate = `{
                     "inventory"
                 ],
                 "summary": "Search SSH keys across a project",
+                "operationId": "search_ssh_keys",
                 "parameters": [
                     {
                         "type": "string",
@@ -6627,6 +12989,460 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/members": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs projects:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "List the members of a project",
+                "operationId": "list_project_members",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "members": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.memberResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Add a member, or change their role",
+                "operationId": "add_project_member",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The user and the role",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.addMemberRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body or role, or no user has the username",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or user",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a member already, or the last admin of the project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many added by username; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/members/{uid}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller must hold every permission of the role the member has. Needs\nprojects:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Remove a member",
+                "operationId": "remove_project_member",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "uid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or member",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the last admin of the project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/pat-tokens": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first, without the tokens themselves. Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "List enrollment tokens",
+                "operationId": "list_enrollment_tokens",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also revoked, used up and expired ones",
+                        "name": "include_inactive",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "next_cursor": {
+                                    "type": "string"
+                                },
+                                "tokens": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.enrollmentTokenListItem"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "An agent enrolls in the project with it. The token is in the answer and is\nshown only this once. ttl_seconds and max_uses of 0 mean the defaults of\nthe server; a body that is not valid counts as none. Needs hosts:enroll.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Create an enrollment token",
+                "operationId": "issue_enrollment_token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What the token allows",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.IssueEnrollmentTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueEnrollmentTokenResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/pat-tokens/{tid}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "events are the attempts to enroll with it. Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Get an enrollment token and its use",
+                "operationId": "get_enrollment_token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "events": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.activityItem"
+                                    }
+                                },
+                                "token": {
+                                    "$ref": "#/definitions/internal_api.enrollmentTokenListItem"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Revoking it again changes nothing. Needs hosts:enroll.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "enrollment"
+                ],
+                "summary": "Revoke an enrollment token",
+                "operationId": "revoke_enrollment_token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Why, for the activity log",
+                        "name": "reason",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing hosts:enroll",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -6646,6 +13462,7 @@ const docTemplate = `{
                     "plugins"
                 ],
                 "summary": "List available plugin updates",
+                "operationId": "plugin_updates",
                 "parameters": [
                     {
                         "type": "string",
@@ -6685,6 +13502,448 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "total counts all that match. recording_enabled and retention_days tell how\nthe server records now. Needs recordings:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "List the recordings of terminals",
+                "operationId": "list_recordings",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only of this user",
+                        "name": "user_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this agent",
+                        "name": "agent_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only with this status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text in the title, shell, host or agent",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "started_at",
+                            "duration",
+                            "size"
+                        ],
+                        "type": "string",
+                        "description": "Order by this column (default: newest first)",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Reverse the order",
+                        "name": "desc",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 24, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecordingPage"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs recordings:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Get a recording",
+                "operationId": "get_recording",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecordingView"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs recordings:manage.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Delete a recording",
+                "operationId": "delete_recording",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing recordings:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs recordings:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Change the title of a recording",
+                "operationId": "update_recording",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The title",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.updateRecordingRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecordingView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/cast": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "An asciinema v2 file. Takes a Range header. Needs recordings:read.",
+                "produces": [
+                    "application/x-asciicast",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Download a recording",
+                "operationId": "open_recording_cast",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "the range",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "416": {
+                        "description": "the range is not in the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/download_url": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The link needs no token and expires. It exists only on servers that are\nset up for it (option objects-presign-ttl). Needs recordings:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Get a link to a recording in the object store",
+                "operationId": "recording_download_url",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecordingURL"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording, or the server does not make such links",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -6704,6 +13963,7 @@ const docTemplate = `{
                     "resumable-jobs"
                 ],
                 "summary": "List resumable-job schedules",
+                "operationId": "list_resumable_schedules",
                 "parameters": [
                     {
                         "type": "string",
@@ -6731,6 +13991,12 @@ const docTemplate = `{
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             },
@@ -6751,6 +14017,7 @@ const docTemplate = `{
                     "resumable-jobs"
                 ],
                 "summary": "Schedule a resumable plugin job",
+                "operationId": "create_resumable_schedule",
                 "parameters": [
                     {
                         "type": "string",
@@ -6787,6 +14054,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -6803,6 +14076,7 @@ const docTemplate = `{
                     "resumable-jobs"
                 ],
                 "summary": "Delete a resumable-job schedule",
+                "operationId": "delete_resumable_schedule",
                 "parameters": [
                     {
                         "type": "string",
@@ -6847,6 +14121,7 @@ const docTemplate = `{
                     "resumable-jobs"
                 ],
                 "summary": "List resumable plugin jobs",
+                "operationId": "list_resumable_jobs",
                 "parameters": [
                     {
                         "type": "string",
@@ -6904,6 +14179,12 @@ const docTemplate = `{
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             },
@@ -6924,6 +14205,7 @@ const docTemplate = `{
                     "resumable-jobs"
                 ],
                 "summary": "Start a resumable plugin job",
+                "operationId": "start_resumable_job",
                 "parameters": [
                     {
                         "type": "string",
@@ -6961,6 +14243,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "409": {
                         "description": "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)",
                         "schema": {
@@ -6984,6 +14272,7 @@ const docTemplate = `{
                     "resumable-jobs"
                 ],
                 "summary": "Get a resumable plugin job with its latest result",
+                "operationId": "get_resumable_job",
                 "parameters": [
                     {
                         "type": "string",
@@ -7031,6 +14320,7 @@ const docTemplate = `{
                     "resumable-jobs"
                 ],
                 "summary": "Cancel a resumable plugin job",
+                "operationId": "cancel_resumable_job",
                 "parameters": [
                     {
                         "type": "string",
@@ -7069,6 +14359,331 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "assignable says whether the caller may give the role. Needs projects:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "List the roles a member can have",
+                "operationId": "list_project_roles",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "roles": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.roleChoice"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/secrets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first and with revoked ones, without the values. Needs\nprojects:secrets.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "secrets"
+                ],
+                "summary": "List secrets",
+                "operationId": "list_project_secrets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "secrets": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.projectSecretItem"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:secrets",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For the configuration of plugins. No route answers the value again. Needs\nprojects:secrets.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "secrets"
+                ],
+                "summary": "Save a secret",
+                "operationId": "create_project_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Name and value",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createProjectSecretRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.projectSecretItem"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no name or no value",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:secrets",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "an active secret has the name; revoke it first",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/secrets/{sid}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Revoking it again changes nothing. Needs projects:secrets.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "secrets"
+                ],
+                "summary": "Revoke a secret",
+                "operationId": "revoke_project_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Secret ID",
+                        "name": "sid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Why, for the activity log",
+                        "name": "reason",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing projects:secrets",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or secret",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/security-findings": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "From the newest scan of each host. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "security"
+                ],
+                "summary": "List the security findings of a project",
+                "operationId": "list_security_findings",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only these severities, separated by commas",
+                        "name": "severity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only these categories, separated by commas",
+                        "name": "category",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text in the title or evidence",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.findingsPageResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/security-findings/summary": {
             "get": {
                 "security": [
@@ -7084,6 +14699,7 @@ const docTemplate = `{
                     "security"
                 ],
                 "summary": "Count a project's critical and high findings",
+                "operationId": "security_findings_summary",
                 "parameters": [
                     {
                         "type": "string",
@@ -7105,6 +14721,180 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/sessions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first unless sort says otherwise. next_cursor is \"\" on the last\npage. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "sessions"
+                ],
+                "summary": "List the connections of the hosts of a project",
+                "operationId": "list_sessions",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only open (true) or closed (false) ones",
+                        "name": "live",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only those opened at or after this time (RFC3339)",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text in the id, user, address, alias or host name",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this user on the host",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "connected_at"
+                        ],
+                        "type": "string",
+                        "description": "Order by this column",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Reverse the order",
+                        "name": "desc",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "next_cursor": {
+                                    "type": "string"
+                                },
+                                "sessions": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.sessionResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, sort or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/sessions/stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "How many were opened per hour, how many are open now, which hosts opened\nthe most, and the last ones. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "sessions"
+                ],
+                "summary": "Get numbers about the connections of a project",
+                "operationId": "session_stats",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SessionStats"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -7116,13 +14906,15 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "The hosts of the project and how they are connected, live and as last\nstored. Needs hosts:read.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "topology"
                 ],
-                "summary": "Project topology snapshot (live + persistent)",
+                "summary": "Get a project's topology",
+                "operationId": "topology",
                 "parameters": [
                     {
                         "type": "string",
@@ -7132,7 +14924,742 @@ const docTemplate = `{
                         "required": true
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.topologySnapshot"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/topology/links/{a}/{b}/stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "topology"
+                ],
+                "summary": "Get the traffic of a mesh link over time",
+                "operationId": "link_history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Node ID of one end",
+                        "name": "a",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Node ID of the other end",
+                        "name": "b",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "From this time (RFC3339; default an hour ago)",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Until this time (RFC3339; default now)",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "At most this many points, evenly spaced (default 500, max 2000)",
+                        "name": "max",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "points": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.linkHistoryPoint"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/topology/machines/{hid}/stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "topology"
+                ],
+                "summary": "Get the load of a host over time",
+                "operationId": "machine_history",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "From this time (RFC3339; default an hour ago)",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Until this time (RFC3339; default now)",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "At most this many points, evenly spaced (default 500, max 2000)",
+                        "name": "max",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "points": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.machineHistoryPoint"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/transfers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first. Needs files:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "transfers"
+                ],
+                "summary": "List the file transfers of a project",
+                "operationId": "list_transfers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only with this status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "upload",
+                            "download"
+                        ],
+                        "type": "string",
+                        "description": "Only this direction",
+                        "name": "direction",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text in the paths",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.transferListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/transfers/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs files:write.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "transfers"
+                ],
+                "summary": "Cancel a transfer that runs",
+                "operationId": "cancel_transfer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transfer ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such transfer in the project, or it does not run",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/system-plugins": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List the plugins that come with the server",
+                "operationId": "list_system_plugins",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.systemPluginsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/transfers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first. Needs files:read on the server.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "transfers"
+                ],
+                "summary": "List the file transfers of all projects",
+                "operationId": "list_all_transfers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Only this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only with this status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "upload",
+                            "download"
+                        ],
+                        "type": "string",
+                        "description": "Only this direction",
+                        "name": "direction",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text in the paths",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.transferListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/users": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "With their roles in the projects the caller can see; other_projects counts\nthe others. Needs admin:users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "List users",
+                "operationId": "list_users",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "users": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.userListing"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "role is the role on the server. projects gives roles in projects in the same\nstep, and needs projects:settings in each. The caller must hold every\npermission of the roles. Needs admin:users.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Create a user",
+                "operationId": "create_user",
+                "parameters": [
+                    {
+                        "description": "The user",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createUserRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, role or password",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the user name is taken",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/users/roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "assignable says whether the caller may give the role. Needs admin:users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "List the roles a user can have on the server",
+                "operationId": "list_global_roles",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "roles": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.roleChoice"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/users/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs admin:users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Get a user",
+                "operationId": "get_user",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Delete a user",
+                "operationId": "delete_user",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the user is the last admin of a project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Change the role or password of a user",
+                "operationId": "update_user",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What changes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.updateUserRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, role or password",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
             }
         },
         "/api/v1/version": {
@@ -7145,6 +15672,7 @@ const docTemplate = `{
                     "info"
                 ],
                 "summary": "Get server version",
+                "operationId": "get_version",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -7170,6 +15698,7 @@ const docTemplate = `{
                     "auth"
                 ],
                 "summary": "Issue WebSocket ticket",
+                "operationId": "issue_ws_ticket",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -7459,6 +15988,87 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_core_plugin.PluginRow": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "config_defaults": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "config_schema": {
+                    "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nFE can render a schema-driven editor and so server-side\nvalidation has the schema available without re-fetching the\nmanifest. All four are absent for plugins that don't declare a\nconfig block — the FE renders no config form in that case and\nthe validator allows empty configs only.\n\nSchema and Defaults are pass-through json.RawMessage. The\ncatalog ingester normalises the YAML into JSON; the FE feeds\nthese into ajv / RJSF directly.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "config_schema_version": {
+                    "type": "integer"
+                },
+                "config_secret_fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "fetched_at_unix": {
+                    "type": "integer"
+                },
+                "homepage": {
+                    "type": "string"
+                },
+                "latest_version": {
+                    "type": "string"
+                },
+                "license": {
+                    "type": "string"
+                },
+                "manifest_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "publisher_key_id": {
+                    "type": "string"
+                },
+                "signature_url": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                },
+                "wasm_sha256_hex": {
+                    "type": "string"
+                },
+                "wasm_url": {
                     "type": "string"
                 }
             }
@@ -8324,6 +16934,17 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AuthInfo": {
+            "type": "object",
+            "properties": {
+                "admin_bootstrapped": {
+                    "type": "boolean"
+                },
+                "product": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AuthLogin": {
             "type": "object",
             "properties": {
@@ -8889,6 +17510,23 @@ const docTemplate = `{
             "properties": {
                 "deleted": {
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DispatchReply": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "string"
+                },
+                "session_hash": {
+                    "type": "string"
                 }
             }
         },
@@ -10147,6 +18785,52 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.InstalledPlugin": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "declared_scopes": {
+                    "description": "DeclaredScopes is the installed manifest's requested families\nwith their declared scope; absent from agents built before #475,\nfor which an upgrade's scope change is unknown.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityScope"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "granted_capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "install_unix": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "publisher_key_id": {
+                    "type": "string"
+                },
+                "publisher_status": {
+                    "description": "PublisherStatus is system, trusted, marketplace (the index lists\nthe plugin with this key) or unknown.",
+                    "type": "string"
+                },
+                "source_url": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.InventoryCut": {
             "type": "object",
             "properties": {
@@ -10317,6 +19001,26 @@ const docTemplate = `{
                 },
                 "schedule_interval_seconds": {
                     "description": "ScheduleIntervalSeconds is the scheduled collection interval of\nthe environment and command history; 0 when scheduled collection\nis off. IntervalSeconds of a kind is that kind's own.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.IssueEnrollmentTokenRequest": {
+            "type": "object",
+            "properties": {
+                "binding_host_alias": {
+                    "type": "string"
+                },
+                "binding_machine_id": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "ttl_seconds": {
                     "type": "integer"
                 }
             }
@@ -10533,6 +19237,108 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.RecordingPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecordingView"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "recording_enabled": {
+                    "description": "RecordingEnabled is false when new terminal sessions are not\nrecorded (turned off in Settings, or no store) (#519).",
+                    "type": "boolean"
+                },
+                "retention_days": {
+                    "description": "RetentionDays is how many days finished recordings are kept\nbefore they are deleted; 0 keeps them forever (#519).",
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.RecordingURL": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.RecordingView": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "cols": {
+                    "type": "integer"
+                },
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "ended_at": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "frame_count": {
+                    "type": "integer"
+                },
+                "host_alias": {
+                    "type": "string"
+                },
+                "host_hostname": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "rows": {
+                    "type": "integer"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "summary": {
+                    "description": "Summary is the LLM-generated one-liner, absent when the project\nhas not opted in, the call failed or it has not run yet.",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
@@ -11448,6 +20254,43 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SessionStats": {
+            "type": "object",
+            "properties": {
+                "hourly": {
+                    "description": "Hourly has one entry per hour, oldest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SessionHour"
+                    }
+                },
+                "live": {
+                    "description": "Live is the number of sessions connected now, whenever they were\nopened, by the rule of a live session list.",
+                    "type": "integer"
+                },
+                "recent": {
+                    "description": "Recent are the last times one of those sessions was opened or\nclosed, newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SessionEvent"
+                    }
+                },
+                "since": {
+                    "type": "string"
+                },
+                "top_hosts": {
+                    "description": "TopHosts opened the most sessions since Since, most first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SessionHost"
+                    }
+                },
+                "total": {
+                    "description": "Total is the number of sessions opened since Since.",
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SetInventoryPolicyRequest": {
             "type": "object",
             "properties": {
@@ -11470,9 +20313,6 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "mode": {
-                    "type": "string"
-                },
-                "project": {
                     "type": "string"
                 },
                 "redact_patterns": {
@@ -11692,6 +20532,34 @@ const docTemplate = `{
                     "description": "Outdated: build_version is older than LatestAgentVersion.",
                     "type": "boolean"
                 }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_settings.SettingDescriptor": {
+            "type": "object",
+            "properties": {
+                "db": {},
+                "default": {},
+                "description": {
+                    "type": "string"
+                },
+                "effective": {},
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "section": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "\"db\" | \"yaml\" | \"default\"",
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "yaml": {}
             }
         },
         "github_com_WangYihang_Platypus_internal_sshaudit.Account": {
@@ -12621,6 +21489,52 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.PluginSpec": {
+            "type": "object",
+            "properties": {
+                "config_overrides": {
+                    "description": "ConfigOverrides holds the operator's deltas over the manifest's\nschema defaults. json.RawMessage so we never round-trip through\na Go-typed AST: the schema is plugin-author-controlled, so the\nserver passes the bytes through and validates against the schema\nelsewhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "granted_capabilities": {
+                    "description": "GrantedCapabilities uses the typed CapabilityID so the\ncompiler catches unknown families everywhere a PluginSpec\nis constructed in Go. The on-the-wire JSON shape is the\nsame ` + "`" + `[\"fs.read\", ...]` + "`" + ` array — encoding/json marshals\nstring-derived types as plain strings, so existing\nconsumers see no diff.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                    }
+                },
+                "plugin_id": {
+                    "type": "string"
+                },
+                "schema_version": {
+                    "description": "SchemaVersion pins which version of the manifest's config_schema\nthese overrides were authored against. The agent and the server\nvalidator both refuse to apply a spec whose schema_version\ndoesn't match the manifest currently published — without that,\na manifest update that adds a required field would silently\nproduce undefined behaviour on every previously-deployed host.",
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.RiskCounts": {
+            "type": "object",
+            "properties": {
+                "high": {
+                    "type": "integer"
+                },
+                "info": {
+                    "type": "integer"
+                },
+                "low": {
+                    "type": "integer"
+                },
+                "medium": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_storage.SSHKeyOption": {
             "type": "object",
             "properties": {
@@ -12631,6 +21545,57 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.SessionEvent": {
+            "type": "object",
+            "properties": {
+                "alias": {
+                    "type": "string"
+                },
+                "at": {
+                    "type": "string"
+                },
+                "closed": {
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "session_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.SessionHost": {
+            "type": "object",
+            "properties": {
+                "alias": {
+                    "type": "string"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.SessionHour": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "start": {
                     "type": "string"
                 }
             }
@@ -12652,6 +21617,426 @@ const docTemplate = `{
                 },
                 "medium": {
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_user.Role": {
+            "type": "string",
+            "enum": [
+                "admin",
+                "operator",
+                "viewer"
+            ],
+            "x-enum-varnames": [
+                "RoleAdmin",
+                "RoleOperator",
+                "RoleViewer"
+            ]
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport": {
+            "type": "object",
+            "properties": {
+                "features": {
+                    "description": "Protocol features that are not host functions, e.g.\n\"plugin_continuation\" (the #404 continuation field on typed RPCs).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "host_functions": {
+                    "description": "Names of the host functions the agent registers in the wasm\nimport namespace \"platypus\" (e.g. \"host_fs_listdir_page\"). Derived\nfrom the agent's registration table, never hand-maintained.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.DiskPartition": {
+            "type": "object",
+            "properties": {
+                "device": {
+                    "type": "string"
+                },
+                "fstype": {
+                    "type": "string"
+                },
+                "mountpoint": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.GPUInfo": {
+            "type": "object",
+            "properties": {
+                "bus_id": {
+                    "description": "PCI bus id where applicable",
+                    "type": "string"
+                },
+                "driver": {
+                    "description": "driver module name, e.g. \"nvidia\", \"amdgpu\"",
+                    "type": "string"
+                },
+                "driver_version": {
+                    "type": "string"
+                },
+                "index": {
+                    "description": "vendor-local ordinal (nvidia-smi index)",
+                    "type": "integer"
+                },
+                "model": {
+                    "description": "brand / product name",
+                    "type": "string"
+                },
+                "utilization_pct": {
+                    "description": "0 = unknown",
+                    "type": "number"
+                },
+                "uuid": {
+                    "description": "vendor-provided uuid if any",
+                    "type": "string"
+                },
+                "vendor": {
+                    "description": "\"NVIDIA\" | \"AMD\" | \"Intel\" | \"Apple\" | ...",
+                    "type": "string"
+                },
+                "vram_total_bytes": {
+                    "description": "0 = unknown",
+                    "type": "integer"
+                },
+                "vram_used_bytes": {
+                    "description": "0 = unknown",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.NetworkInterface": {
+            "type": "object",
+            "properties": {
+                "addrs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "flags": {
+                    "type": "string"
+                },
+                "is_loopback": {
+                    "type": "boolean"
+                },
+                "is_up": {
+                    "type": "boolean"
+                },
+                "mac": {
+                    "type": "string"
+                },
+                "mtu": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.ProcessInfo": {
+            "type": "object",
+            "properties": {
+                "cmdline": {
+                    "type": "string"
+                },
+                "cpu_percent": {
+                    "type": "number"
+                },
+                "created_at_unix": {
+                    "type": "integer"
+                },
+                "mem_percent": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "num_threads": {
+                    "type": "integer"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "ppid": {
+                    "type": "integer"
+                },
+                "rss_bytes": {
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "gopsutil Status() string, e.g. \"S\", \"R\"",
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.ProcessListResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "processes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.ProcessInfo"
+                    }
+                },
+                "total_count": {
+                    "description": "Total process count before top_n slicing; useful for the UI to\nshow \"30 of 412 processes\".",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse": {
+            "type": "object",
+            "properties": {
+                "agent_support": {
+                    "description": "What this agent binary can run (#406). Set by the agent itself,\nnot by the sys-info plugin, and set even when ` + "`" + `error` + "`" + ` is: the\nserver needs it to decide which plugin versions it may push, and\na missing sys-info plugin is one of the things it then fixes.\nAbsent on agents built before #406; the server treats those as\n\"legacy\" (see internal/plugincompat).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport"
+                        }
+                    ]
+                },
+                "arch": {
+                    "type": "string"
+                },
+                "bios_vendor": {
+                    "type": "string"
+                },
+                "bios_version": {
+                    "type": "string"
+                },
+                "boot_time_unix": {
+                    "description": "Uptime / boot.",
+                    "type": "integer"
+                },
+                "build_commit": {
+                    "description": "short git SHA, from pkg/version.Commit",
+                    "type": "string"
+                },
+                "build_date": {
+                    "description": "RFC3339, from pkg/version.Date",
+                    "type": "string"
+                },
+                "build_version": {
+                    "description": "Agent build identity, mirrors EnrollRequest fields. Sent on\nevery SysInfo refresh so the host row stays in sync across\nself-upgrades / manual binary swaps.",
+                    "type": "string"
+                },
+                "chassis_type": {
+                    "description": "Raw SMBIOS chassis type as a string (DMTF spec 3.3.4.1), e.g. \"10\"\n(Notebook), \"23\" (Rack Mount). Empty when unavailable.",
+                    "type": "string"
+                },
+                "container_runtime": {
+                    "description": "Container runtime when machine_type==\"container\": \"docker\" |\n\"kubepods\" | \"containerd\" | \"lxc\" | \"podman\" | \"wsl\" | \"\".",
+                    "type": "string"
+                },
+                "cpu_mhz": {
+                    "type": "number"
+                },
+                "cpu_model": {
+                    "description": "brand string of CPU 0",
+                    "type": "string"
+                },
+                "cpu_percent": {
+                    "type": "number"
+                },
+                "current_user": {
+                    "description": "Identity.",
+                    "type": "string"
+                },
+                "default_gateway": {
+                    "description": "Networking (rich).",
+                    "type": "string"
+                },
+                "disk_total": {
+                    "type": "integer"
+                },
+                "disk_used": {
+                    "type": "integer"
+                },
+                "disks": {
+                    "description": "Disks (rich).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.DiskPartition"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "gpus": {
+                    "description": "Graphics adapters. Static fields populated via /sys or WMI on all\nplatforms; runtime stats (utilization, VRAM used) come from\nnvidia-smi when it's on PATH.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.GPUInfo"
+                    }
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "interfaces": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.NetworkInterface"
+                    }
+                },
+                "kernel_version": {
+                    "type": "string"
+                },
+                "load1": {
+                    "description": "Load (Linux/macOS). Zero on Windows.",
+                    "type": "number"
+                },
+                "load15": {
+                    "type": "number"
+                },
+                "load5": {
+                    "type": "number"
+                },
+                "machine_id": {
+                    "type": "string"
+                },
+                "machine_type": {
+                    "description": "Coarse classification of what the agent runs on. One of:\n\"container\" | \"vm\" | \"bare_metal\" | \"laptop\" | \"desktop\" | \"unknown\".\nDerived agent-side from container markers (cgroup, /.dockerenv),\ngopsutil's VirtualizationSystem, and the SMBIOS chassis type.",
+                    "type": "string"
+                },
+                "mem_available": {
+                    "description": "Memory breakdown.",
+                    "type": "integer"
+                },
+                "mem_free": {
+                    "type": "integer"
+                },
+                "mem_total": {
+                    "type": "integer"
+                },
+                "mem_used": {
+                    "type": "integer"
+                },
+                "network_interfaces": {
+                    "description": "Deprecated: prefer ` + "`" + `interfaces` + "`" + `. Kept for wire compat: keyed by\ninterface name, value is a comma-separated CIDR list.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "num_cpu": {
+                    "description": "Hardware.",
+                    "type": "integer"
+                },
+                "num_cpu_physical": {
+                    "description": "physical core count (0 if unknown)",
+                    "type": "integer"
+                },
+                "os": {
+                    "type": "string"
+                },
+                "platform": {
+                    "description": "Platform identification.",
+                    "type": "string"
+                },
+                "platform_family": {
+                    "description": "\"debian\", \"rhel\", \"bsd\", ...",
+                    "type": "string"
+                },
+                "platform_version": {
+                    "description": "\"22.04\", \"14.1\", \"10.0.19045\", ...",
+                    "type": "string"
+                },
+                "primary_ip": {
+                    "description": "source IP chosen for an outbound route",
+                    "type": "string"
+                },
+                "primary_mac": {
+                    "type": "string"
+                },
+                "process_count": {
+                    "description": "Process / user session count.",
+                    "type": "integer"
+                },
+                "product_name": {
+                    "description": "e.g. \"PowerEdge R740\", \"MacBookPro18,1\"",
+                    "type": "string"
+                },
+                "product_vendor": {
+                    "description": "e.g. \"Dell Inc.\", \"Apple Inc.\"",
+                    "type": "string"
+                },
+                "protocol_version": {
+                    "description": "mirrors EnrollRequest.protocol_version",
+                    "type": "integer"
+                },
+                "public_ip": {
+                    "description": "legacy single-family probe; kept for older agents",
+                    "type": "string"
+                },
+                "public_ipv4": {
+                    "description": "Dual-stack public-IP probes. Each is the agent's apparent address\nas observed by an external resolver over the corresponding\ntransport, so both can be populated when the host has working v4\nand v6 egress (different addresses, different geo). Empty when the\nfamily has no usable egress or the probe failed within the tight\ntimeout. New agents fill these instead of public_ip; the server\nbackfills public_ip as a copy of whichever is set so older clients\nstill get something.",
+                    "type": "string"
+                },
+                "public_ipv6": {
+                    "type": "string"
+                },
+                "sampled_at_unix": {
+                    "description": "When the snapshot was captured, agent-side wall clock.",
+                    "type": "integer"
+                },
+                "swap_total": {
+                    "type": "integer"
+                },
+                "swap_used": {
+                    "type": "integer"
+                },
+                "timezone": {
+                    "description": "IANA tz name, e.g. \"Asia/Shanghai\"",
+                    "type": "string"
+                },
+                "uptime_seconds": {
+                    "type": "integer"
+                },
+                "users": {
+                    "description": "Logged-in users.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.UserSession"
+                    }
+                },
+                "virtualization": {
+                    "description": "\"kvm\", \"docker\", \"wsl\", \"\" (bare metal)",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_pkg_proto_v2.UserSession": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "integer"
+                },
+                "terminal": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
                 }
             }
         },
@@ -13147,6 +22532,29 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.RestFileEntry": {
+            "type": "object",
+            "properties": {
+                "mime": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "integer"
+                },
+                "mtime_unix_nano": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "symlink_target": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.ResumableJobResponse": {
             "type": "object",
             "properties": {
@@ -13291,6 +22699,48 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.accountPATListItem": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "last_used_ip": {
+                    "type": "string"
+                },
+                "mcp_client": {
+                    "description": "MCPClient is the AI client that last connected with the token over\nMCP: absent for an ordinary token, \"\" for one made for an AI agent\nthat has not connected yet.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "revoked": {
+                    "type": "boolean"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "token_id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.activeJobJSON": {
             "type": "object",
             "properties": {
@@ -13385,6 +22835,23 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.addMemberRequest": {
+            "type": "object",
+            "required": [
+                "role"
+            ],
+            "properties": {
+                "role": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.agentSupportJSON": {
             "type": "object",
             "properties": {
@@ -13403,6 +22870,193 @@ const docTemplate = `{
                 "legacy": {
                     "description": "Legacy: the agent advertised nothing (built before #406); the\nlists are the assumed legacy defaults.",
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.approvalDecisionRequest": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.archiveRequestBody": {
+            "type": "object",
+            "properties": {
+                "compression_level": {
+                    "type": "integer"
+                },
+                "follow_symlinks": {
+                    "type": "boolean"
+                },
+                "format": {
+                    "type": "string"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.auditResponse": {
+            "type": "object",
+            "properties": {
+                "auditors": {
+                    "description": "Auditors travels as the raw JSON the storage layer keeps; the\nshape (id/category/status/error/elapsed_ms/leak_count/coverage,\nsee configAuditorRow) matches the agent's AuditorResult proto.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "elapsed_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "leaks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.leakResponse"
+                    }
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "risk_counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.RiskCounts"
+                },
+                "started_at_unix": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.auditSummaryResponse": {
+            "type": "object",
+            "properties": {
+                "elapsed_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "risk_counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.RiskCounts"
+                },
+                "started_at_unix": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.authSessionItem": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "current": {
+                    "type": "boolean"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "idle_expires_at": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "last_used_ip": {
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                },
+                "user_agent": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.availableAuditorResponse": {
+            "type": "object",
+            "properties": {
+                "applicable": {
+                    "type": "boolean"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "references": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.availableCheckResponse": {
+            "type": "object",
+            "properties": {
+                "applicable": {
+                    "type": "boolean"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "references": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.bootstrapRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "secret",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string"
+                },
+                "secret": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },
@@ -13553,6 +23207,131 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.caResponse": {
+            "type": "object",
+            "properties": {
+                "cert_pem": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by_user": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "serial_counter": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.changePasswordRequest": {
+            "type": "object",
+            "required": [
+                "new_password",
+                "old_password"
+            ],
+            "properties": {
+                "new_password": {
+                    "type": "string"
+                },
+                "old_password": {
+                    "type": "string"
+                },
+                "revoke_tokens": {
+                    "description": "RevokeTokens also revokes the caller's personal access tokens.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.createProjectRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "slug"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.createProjectSecretRequest": {
+            "type": "object",
+            "required": [
+                "name",
+                "value"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value is the plaintext, supplied once at create time. Echoed\nback nowhere, never persisted in plaintext, and the field is\npointedly NOT included in any response shape.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.createRoleRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "is_global": {
+                    "type": "boolean"
+                },
+                "is_project": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.createUserRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "role",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string"
+                },
+                "projects": {
+                    "description": "Projects are the user's roles in single projects. The user is\ncreated with all of them or not at all.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProjectRole"
+                    }
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.deniedJSON": {
             "type": "object",
             "properties": {
@@ -13573,6 +23352,136 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.dispatchV2Request": {
+            "type": "object",
+            "required": [
+                "command"
+            ],
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "timeout": {
+                    "description": "seconds; defaults to 3",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.enableRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.enrollmentPresetItem": {
+            "type": "object",
+            "properties": {
+                "auto_approve": {
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by_user": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "is_seed": {
+                    "type": "boolean"
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pat_description": {
+                    "type": "string"
+                },
+                "pat_max_uses": {
+                    "type": "integer"
+                },
+                "plugin_specs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.PluginSpec"
+                    }
+                },
+                "preset_id": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "server_endpoint": {
+                    "type": "string"
+                },
+                "skip_tls_verification": {
+                    "type": "boolean"
+                },
+                "target_arch": {
+                    "type": "string"
+                },
+                "target_os": {
+                    "type": "string"
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.enrollmentTokenListItem": {
+            "type": "object",
+            "properties": {
+                "binding_host_alias": {
+                    "type": "string"
+                },
+                "binding_machine_id": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "issued_at": {
+                    "type": "string"
+                },
+                "issued_by_user": {
+                    "type": "string"
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "revoked": {
+                    "type": "boolean"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "revoked_reason": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "derived",
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                },
+                "uses": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.errorJSON": {
             "type": "object",
             "properties": {
@@ -13586,6 +23495,122 @@ const docTemplate = `{
                 },
                 "error": {
                     "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.execResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "description": "Error says why the command could not be started, else \"\".",
+                    "type": "string"
+                },
+                "exit_code": {
+                    "type": "integer"
+                },
+                "stderr": {
+                    "type": "string"
+                },
+                "stdout": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.findingResponse": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "check_id": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "evidence": {
+                    "type": "string"
+                },
+                "finding_id": {
+                    "description": "stable id like \"ssh.permitrootlogin\"",
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "storage row id",
+                    "type": "string"
+                },
+                "references": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "scanned_at_unix": {
+                    "type": "integer"
+                },
+                "severity": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.findingsPageResponse": {
+            "type": "object",
+            "properties": {
+                "findings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.findingResponse"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "total_capped": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.hostControlProofResponse": {
+            "type": "object",
+            "properties": {
+                "host_id": {
+                    "type": "string"
+                },
+                "issued_at": {
+                    "type": "string"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                },
+                "updated_at_unix": {
+                    "type": "integer"
+                },
+                "written_at": {
                     "type": "string"
                 }
             }
@@ -13928,6 +23953,109 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.installDownloadEvent": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "client_ip": {
+                    "type": "string"
+                },
+                "client_ua": {
+                    "type": "string"
+                },
+                "download_id": {
+                    "type": "string"
+                },
+                "error_detail": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "outcome": {
+                    "type": "string"
+                },
+                "pat_token_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.installListItem": {
+            "type": "object",
+            "properties": {
+                "auto_approve": {
+                    "type": "boolean"
+                },
+                "consumed_at": {
+                    "type": "string"
+                },
+                "consumed_ip": {
+                    "type": "string"
+                },
+                "consumed_pat_id": {
+                    "type": "string"
+                },
+                "download_id": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "issued_at": {
+                    "type": "string"
+                },
+                "issued_by_user": {
+                    "type": "string"
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "pat_binding_machine_id": {
+                    "type": "string"
+                },
+                "pat_description": {
+                    "type": "string"
+                },
+                "pat_max_uses": {
+                    "type": "integer"
+                },
+                "pat_ttl_seconds": {
+                    "type": "integer"
+                },
+                "plugin_specs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.PluginSpec"
+                    }
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "revoked": {
+                    "type": "boolean"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "server_endpoint": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "target_arch": {
+                    "type": "string"
+                },
+                "target_os": {
+                    "type": "string"
+                },
+                "uses": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.installMarketplaceRequest": {
             "type": "object",
             "required": [
@@ -14104,6 +24232,310 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.issueAccountPATRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "mcp": {
+                    "description": "MCP marks a token made for an AI agent.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.issueAccountPATResponse": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "token": {
+                    "description": "pat_\u003cid\u003e.\u003csecret\u003e",
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.issueEnrollmentTokenResponse": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "issued_at": {
+                    "type": "string"
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "token": {
+                    "description": "plt_\u003cid\u003e.\u003csecret\u003e",
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.issueInstallRequest": {
+            "type": "object",
+            "required": [
+                "server_endpoint"
+            ],
+            "properties": {
+                "auto_approve": {
+                    "description": "AutoApprove pre-authorizes the host that redeems this install\nlink — the host enrolls straight to ` + "`" + `approved` + "`" + ` without a\nhuman-in-the-loop step. Used for automation flows. Default\nfalse so the safer behaviour (admin reviews) wins by default.",
+                    "type": "boolean"
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "pat_binding_machine_id": {
+                    "type": "string"
+                },
+                "pat_description": {
+                    "type": "string"
+                },
+                "pat_max_uses": {
+                    "type": "integer"
+                },
+                "pat_ttl_seconds": {
+                    "type": "integer"
+                },
+                "plugin_specs": {
+                    "description": "PluginSpecs is the operator-chosen baseline. Each entry\ncarries plugin_id + version + granted_capabilities +\nconfig_overrides + schema_version; the install bundle\npasses this through unchanged so the agent's reconciler can\ninstall each plugin with the operator's full deployment\nintent on first boot. Empty = the agent boots with the default\nbundled system plugins (platform-filtered).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.PluginSpec"
+                    }
+                },
+                "server_endpoint": {
+                    "type": "string"
+                },
+                "target_arch": {
+                    "type": "string"
+                },
+                "target_os": {
+                    "type": "string"
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.issueInstallResponse": {
+            "type": "object",
+            "properties": {
+                "bundle_commands": {
+                    "description": "BundleCommands and BundleCommandsStrict mirror install_commands\nbut emit the bundle shape: ` + "`" + `platypus-agent \"$(\u003cfetch\u003e)\"` + "`" + ` (unix)\nor the PowerShell equivalent. Used when the operator picks the\n\"offline bundle\" tab. Same single-use install token —\nconsuming the script form burns it just like consuming the\nbundle form does.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "bundle_commands_strict": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "bundle_url": {
+                    "description": "BundleURL is the alternative single-string bootstrap form.\n` + "`" + `curl -fsSL \u003cbundle_url\u003e` + "`" + ` returns a ` + "`" + `pinst_\u003cbase64\u003e` + "`" + ` token the\noperator pastes straight into ` + "`" + `platypus-agent` + "`" + `. Use when the\ntarget machine can't pipe to a shell or when the operator\nwants to inspect the bundle before running it. Same install\ntoken underneath — choosing the script path or the bundle\npath consumes it identically.",
+                    "type": "string"
+                },
+                "download_id": {
+                    "type": "string"
+                },
+                "download_token": {
+                    "description": "dl_\u003cid\u003e.\u003csecret\u003e",
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "install_command": {
+                    "description": "InstallCommand is the OS-default downloader's one-liner in the\n\"skip TLS verification\" flavour — kept for older FE / API\nconsumers that don't know about the per-flavour maps below.",
+                    "type": "string"
+                },
+                "install_commands": {
+                    "description": "InstallCommands is keyed by downloader name (curl / wget /\npython3 / php / ruby on unix; powershell / pwsh on windows) and\nrenders the skip-TLS-verification flavour. Default for the\nwizard's \"Skip TLS verification\" toggle when ON. The toggle is\nON by default because the install endpoint is most commonly\nreached through a self-signed cert on first-boot deployments.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "install_commands_strict": {
+                    "description": "InstallCommandsStrict is the same per-downloader map but\nrenders WITHOUT skip-cert flags — for prod deployments where\nthe install endpoint serves a system-trusted cert and the\nadmin wants a clean, MITM-resistant one-liner. The wizard\nswitches to this map when the operator turns off the \"Skip\nTLS verification\" toggle.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "server_endpoint": {
+                    "type": "string"
+                },
+                "target_arch": {
+                    "type": "string"
+                },
+                "target_os": {
+                    "type": "string"
+                },
+                "uses": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.issuedCertItem": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "type": "boolean"
+                },
+                "agent_id": {
+                    "type": "string"
+                },
+                "cert_pem": {
+                    "type": "string"
+                },
+                "issued_at": {
+                    "type": "string"
+                },
+                "issued_by_user": {
+                    "type": "string"
+                },
+                "issued_reason": {
+                    "type": "string"
+                },
+                "not_after": {
+                    "type": "string"
+                },
+                "not_before": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "pubkey_pem": {
+                    "type": "string"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "revoked_reason": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.leakResponse": {
+            "type": "object",
+            "properties": {
+                "auditor_id": {
+                    "type": "string"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "leak_id": {
+                    "type": "string"
+                },
+                "location": {
+                    "type": "string"
+                },
+                "match": {
+                    "description": "already redacted on the agent",
+                    "type": "string"
+                },
+                "pattern": {
+                    "type": "string"
+                },
+                "references": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "risk": {
+                    "type": "string"
+                },
+                "scanned_at_unix": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.linkHistoryPoint": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "bytes_in": {
+                    "type": "integer"
+                },
+                "bytes_out": {
+                    "type": "integer"
+                },
+                "msgs_in": {
+                    "type": "integer"
+                },
+                "msgs_out": {
+                    "type": "integer"
+                },
+                "rtt_ns": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.listActivitiesResponse": {
             "type": "object",
             "properties": {
@@ -14122,6 +24554,99 @@ const docTemplate = `{
                 "total_capped": {
                     "description": "TotalCapped is true when more rows match than the server counts\n(storage.ActivityCountCap); Total is then that cap, a lower bound.",
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.listDirResponseJSON": {
+            "type": "object",
+            "properties": {
+                "browse": {
+                    "type": "boolean"
+                },
+                "complete": {
+                    "type": "boolean"
+                },
+                "dir_total": {
+                    "type": "integer"
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.RestFileEntry"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "offset": {
+                    "type": "integer"
+                },
+                "paged": {
+                    "type": "boolean"
+                },
+                "snapshot": {
+                    "type": "string"
+                },
+                "taken_at": {
+                    "type": "string"
+                },
+                "too_large": {
+                    "type": "boolean"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.loginRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.loginResponse": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "idle_expires_at": {
+                    "type": "string"
+                },
+                "session_token": {
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                },
+                "user": {
+                    "$ref": "#/definitions/internal_api.userBody"
+                }
+            }
+        },
+        "internal_api.machineHistoryPoint": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "cpu_percent": {
+                    "type": "number"
+                },
+                "mem_percent": {
+                    "type": "number"
                 }
             }
         },
@@ -14215,6 +24740,48 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.memberResponse": {
+            "type": "object",
+            "properties": {
+                "role": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionAccess": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "held": {
+                    "type": "boolean"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionDTO": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "resource": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.pluginCompatJSON": {
             "type": "object",
             "properties": {
@@ -14255,6 +24822,23 @@ const docTemplate = `{
                 },
                 "version": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.pluginLogEntryJSON": {
+            "type": "object",
+            "properties": {
+                "correlation_id": {
+                    "type": "string"
+                },
+                "level": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "unix_nano": {
+                    "type": "integer"
                 }
             }
         },
@@ -14342,6 +24926,88 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.previewTokenRequestBody": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.previewTokenResponse": {
+            "type": "object",
+            "properties": {
+                "exp": {
+                    "type": "integer"
+                },
+                "token": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.projectResponse": {
+            "type": "object",
+            "properties": {
+                "ai_summaries_enabled": {
+                    "description": "AISummariesEnabled mirrors the per-project opt-in for sending\nfinished terminal recordings to an LLM for a one-line summary.\nAlways present (not omitempty) so the settings UI can render the\ntoggle's real state rather than inferring off from a missing key.",
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "log_forward_level": {
+                    "description": "LogForwardLevel is the minimum level of agent and plugin log\nlines the project's agents forward: off, error, warn, info or\ndebug.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.projectSecretItem": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by_user": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "revoked": {
+                    "type": "boolean"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "secret_id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.publisherRefusedJSON": {
             "type": "object",
             "properties": {
@@ -14380,6 +25046,183 @@ const docTemplate = `{
                 "section": {
                     "description": "Section is packages, services or listeners.",
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.reauditRequest": {
+            "type": "object",
+            "properties": {
+                "auditor_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "per_auditor_timeout_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.replaceHostRequest": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "type": "string"
+                },
+                "replace_host_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.rescanRequest": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "check_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "per_check_timeout_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.roleChoice": {
+            "type": "object",
+            "properties": {
+                "assignable": {
+                    "description": "Assignable says whether the caller may give the role.",
+                    "type": "boolean"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.roleDTO": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "is_builtin": {
+                    "type": "boolean"
+                },
+                "is_global": {
+                    "type": "boolean"
+                },
+                "is_project": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.scanRequestBody": {
+            "type": "object",
+            "properties": {
+                "follow_symlinks": {
+                    "type": "boolean"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.scanResponse": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "description": "Checks travels as the raw JSON array stored on the row — the\nshape (id/category/status/error/elapsed_ms/finding_count)\nmatches the agent's CheckResult proto and the UI consumes it\ndirectly. We use json.RawMessage so the server doesn't pay\nthe unmarshal/remarshal cost on a payload it doesn't touch.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "elapsed_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "findings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.findingResponse"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "severity_counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "started_at_unix": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.scanSummaryResponse": {
+            "type": "object",
+            "properties": {
+                "elapsed_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "severity_counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "started_at_unix": {
+                    "type": "integer"
                 }
             }
         },
@@ -14464,6 +25307,50 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.sessionResponse": {
+            "type": "object",
+            "properties": {
+                "alias": {
+                    "type": "string"
+                },
+                "connected_at": {
+                    "type": "string"
+                },
+                "disconnected_at": {
+                    "type": "string"
+                },
+                "group_dispatch": {
+                    "type": "boolean"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "ingress_addr": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "remote_addr": {
+                    "type": "string"
+                },
+                "remote_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.setHostNoteBody": {
             "type": "object",
             "properties": {
@@ -14480,6 +25367,67 @@ const docTemplate = `{
                 },
                 "value": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.systemPluginInfo": {
+            "type": "object",
+            "properties": {
+                "arch_targets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "author": {
+                    "type": "string"
+                },
+                "capabilities": {
+                    "description": "Capabilities uses the typed CapabilityID (encodes as plain\nstrings in JSON since CapabilityID is string-derived) so\nthe reconciler — the only Go-side consumer — gets compile-\ntime safety against unknown families. The TS-side\nSystemPlugin.capabilities continues to receive the same\n` + "`" + `[\"fs.read\", ...]` + "`" + ` shape.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_agent_plugin.CapabilityID"
+                    }
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "license": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "os_targets": {
+                    "description": "OSTargets / ArchTargets mirror manifest.runtime.os_targets /\narch_targets. Empty slice = all platforms. Surfaced to the\nwizard so the picker can grey-out plugins that don't apply\nto the host being enrolled, and consumed by the reconciler\nto skip incompatible plugins for an already-enrolled agent.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "streams": {
+                    "description": "Streams reflects which v2pb.StreamType values this plugin\nclaims. Useful for the picker to surface \"this plugin owns\nfile_read\" without needing the wizard to know the manifest\nshape.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.systemPluginsResponse": {
+            "type": "object",
+            "properties": {
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.systemPluginInfo"
+                    }
                 }
             }
         },
@@ -14503,6 +25451,267 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.topologyLink": {
+            "type": "object",
+            "properties": {
+                "a": {
+                    "type": "string"
+                },
+                "b": {
+                    "type": "string"
+                },
+                "bytes_in": {
+                    "type": "integer"
+                },
+                "bytes_out": {
+                    "type": "integer"
+                },
+                "msgs_in": {
+                    "type": "integer"
+                },
+                "msgs_out": {
+                    "type": "integer"
+                },
+                "rtt_ns": {
+                    "type": "integer"
+                },
+                "since": {
+                    "type": "string"
+                },
+                "up": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.topologyMachine": {
+            "type": "object",
+            "properties": {
+                "fingerprint": {
+                    "type": "string"
+                },
+                "first_seen_at": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "machine_id": {
+                    "type": "string"
+                },
+                "os": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "sessions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.topologySession"
+                    }
+                },
+                "sys_info": {
+                    "$ref": "#/definitions/internal_api.topologySysInfo"
+                }
+            }
+        },
+        "internal_api.topologyMeshNodeRef": {
+            "type": "object",
+            "properties": {
+                "host_id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "\"self\" | \"agent\" | \"unknown\"",
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.topologySession": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "type": "boolean"
+                },
+                "connected_at": {
+                    "type": "string"
+                },
+                "disconnected_at": {
+                    "type": "string"
+                },
+                "hash": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "mesh_node_id": {
+                    "type": "string"
+                },
+                "remote_addr": {
+                    "type": "string"
+                },
+                "remote_info": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_ipinfo.Info"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.topologySnapshot": {
+            "type": "object",
+            "properties": {
+                "generated_at": {
+                    "type": "string"
+                },
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.topologyLink"
+                    }
+                },
+                "machines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.topologyMachine"
+                    }
+                },
+                "mesh_enabled": {
+                    "type": "boolean"
+                },
+                "mesh_nodes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.topologyMeshNodeRef"
+                    }
+                },
+                "project_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.topologySysInfo": {
+            "type": "object",
+            "properties": {
+                "cpu_percent": {
+                    "type": "number"
+                },
+                "kernel_version": {
+                    "type": "string"
+                },
+                "mem_percent": {
+                    "type": "number"
+                },
+                "mem_total_bytes": {
+                    "type": "integer"
+                },
+                "mem_used_bytes": {
+                    "type": "integer"
+                },
+                "os_distribution": {
+                    "type": "string"
+                },
+                "platform": {
+                    "type": "string"
+                },
+                "platform_version": {
+                    "type": "string"
+                },
+                "sampled_at_unix": {
+                    "type": "integer"
+                },
+                "uptime_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.transferItem": {
+            "type": "object",
+            "properties": {
+                "bytes_transferred": {
+                    "type": "integer"
+                },
+                "direction": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "finished_at": {
+                    "type": "string"
+                },
+                "format": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "wire_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.transferListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.transferItem"
+                    }
+                },
+                "next_cursor": {
+                    "description": "NextCursor is the cursor of the next page; absent on the last.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.trustPublisherRequest": {
             "type": "object",
             "required": [
@@ -14514,6 +25723,247 @@ const docTemplate = `{
                 },
                 "pubkey": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.uninstallRequest": {
+            "type": "object",
+            "properties": {
+                "purge_state": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.updateProjectRequest": {
+            "type": "object",
+            "properties": {
+                "ai_summaries_enabled": {
+                    "type": "boolean"
+                },
+                "log_forward_level": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.updateRecordingRequest": {
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.updateRoleRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "is_global": {
+                    "type": "boolean"
+                },
+                "is_project": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "description": "Pointer-typed so a missing field stays unchanged. The\npermissions slice is required if present (empty list = strip\neverything, allowed for non-admin roles).",
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.updateUserRequest": {
+            "type": "object",
+            "properties": {
+                "password": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.upgradeRequest": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "target_version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.upgradeResponse": {
+            "type": "object",
+            "properties": {
+                "bytes_done": {
+                    "type": "integer"
+                },
+                "bytes_total": {
+                    "type": "integer"
+                },
+                "error_code": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "phase": {
+                    "description": "last phase observed",
+                    "type": "string"
+                },
+                "resolved_version": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "\"exited\" | \"failed\" | \"in_progress\" | \"unknown\"",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.upsertEnrollmentPresetRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "auto_approve": {
+                    "type": "boolean"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "max_uses": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pat_description": {
+                    "type": "string"
+                },
+                "pat_max_uses": {
+                    "type": "integer"
+                },
+                "plugin_specs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.PluginSpec"
+                    }
+                },
+                "server_endpoint": {
+                    "type": "string"
+                },
+                "skip_tls_verification": {
+                    "type": "boolean"
+                },
+                "target_arch": {
+                    "type": "string"
+                },
+                "target_os": {
+                    "type": "string"
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.userBody": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "role": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.userListing": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "other_projects": {
+                    "description": "OtherProjects counts the user's projects the caller cannot see.",
+                    "type": "integer"
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProject"
+                    }
+                },
+                "role": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.userProject": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "role": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_user.Role"
+                }
+            }
+        },
+        "internal_api.userProjectRole": {
+            "type": "object",
+            "required": [
+                "project_id",
+                "role"
+            ],
+            "properties": {
+                "project_id": {
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.v2RPCExecBody": {
+            "type": "object",
+            "properties": {
+                "args": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "command": {
+                    "type": "string"
+                },
+                "cwd": {
+                    "type": "string"
+                },
+                "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "timeout_ms": {
+                    "type": "integer"
                 }
             }
         },
@@ -14557,7 +26007,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Platypus API",
-	Description:      "REST API for managing agent sessions, file transfer, and tunnels.\nAuthenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token.",
+	Description:      "REST API for managing agent sessions, file transfer, and tunnels.\nAuthenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.\nErrors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",
