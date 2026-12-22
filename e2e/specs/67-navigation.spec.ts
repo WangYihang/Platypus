@@ -78,6 +78,8 @@ for (const width of [1440, 390]) {
         await page.goto(`${P}/hosts/topology`);
         await expect(page.locator("canvas").first()).toBeVisible();
         await page.goto(`${P}/hosts`);
+        // The page listens for the key once it is there.
+        await expect(page.getByTestId("hosts-table")).toBeVisible();
         await page.keyboard.press("Control+k");
         await page.getByRole("combobox").fill("mesh");
         await page.getByRole("option", { name: /^Topology/ }).click();
