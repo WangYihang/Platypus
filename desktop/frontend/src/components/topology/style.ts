@@ -83,18 +83,11 @@ export function topologyStylesheet(): any[] {
         {
             selector: "edge",
             style: {
-                "width": "data(width)",
+                "width": 1,
                 "line-color": "data(color)",
                 "opacity": 0.85,
                 "curve-style": "bezier",
                 "target-arrow-shape": "none",
-                "label": "data(label)",
-                ...text,
-                "color": cssValue(palette.textMuted),
-                "text-rotation": "autorotate",
-                "text-background-color": cssValue(palette.surface),
-                "text-background-opacity": 0.7,
-                "text-background-padding": 2,
             },
         },
         {
@@ -126,14 +119,6 @@ export function cpuBorderColor(cpu: number | undefined): string {
     if (cpu < 30) return cssValue(palette.success);
     if (cpu < 70) return cssValue(palette.warning);
     return cssValue(palette.danger);
-}
-
-// Edge width grows with log(rate). Clamped so a heavy link doesn't
-// visually dominate the whole graph.
-export function edgeWidthForRate(bytesPerSec: number): number {
-    if (!isFinite(bytesPerSec) || bytesPerSec <= 0) return 1;
-    const kb = bytesPerSec / 1024;
-    return Math.min(8, 1 + Math.log10(1 + kb));
 }
 
 // Edge color bucketed by RTT (higher = warmer).

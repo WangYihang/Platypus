@@ -21,13 +21,11 @@ import {
 import {
     topologyStylesheet,
     cpuBorderColor,
-    edgeWidthForRate,
     edgeColorForRTT,
 } from "./style";
 import ZoomButtons from "@/components/ZoomButtons";
 import { palette } from "@/layout/theme";
 import { cssValue } from "@/lib/cssValue";
-import type { LinkRate } from "../../pages/hooks/useTopology";
 
 const FIT_PADDING = 30;
 
@@ -46,7 +44,6 @@ export interface MeshGraphProps {
     machines: TopologyMachine[];
     meshNodes: TopologyMeshNodeRef[];
     links: TopologyLink[];
-    linkRates: Map<string, LinkRate>;
     onSelectMachine?: (hostID: string | null) => void;
     onSelectLink?: (edgeKey: string | null) => void;
 }
@@ -58,8 +55,7 @@ function elementsFor({
     machines,
     meshNodes,
     links,
-    linkRates,
-}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links" | "linkRates">): ElementDefinition[] {
+}: Pick<MeshGraphProps, "machines" | "meshNodes" | "links">): ElementDefinition[] {
     const out: ElementDefinition[] = [];
 
     const meshNodesByHost = new Map<string, TopologyMeshNodeRef>();
@@ -129,9 +125,6 @@ function elementsFor({
     //    updates are easy to route.
     for (const l of links) {
         const key = l.a < l.b ? `${l.a}|${l.b}` : `${l.b}|${l.a}`;
-        const rate = linkRates.get(key);
-        const bytesRate = rate ? rate.bytesInPerSec + rate.bytesOutPerSec : 0;
-        const rttMs = rate?.rttMs ?? (l.rtt_ns ? l.rtt_ns / 1e6 : undefined);
         out.push({
             group: "edges",
             data: {
@@ -139,11 +132,7 @@ function elementsFor({
                 source: `mesh:${l.a}`,
                 target: `mesh:${l.b}`,
                 up: l.up ? "up" : "down",
-                width: edgeWidthForRate(bytesRate),
-                color: l.up ? edgeColorForRTT(rttMs) : cssValue(palette.borderStrong),
-                label: rate && bytesRate > 128 ? formatRate(bytesRate) : "",
-                bytesRate,
-                rttMs: rttMs ?? 0,
+                color: l.up ? edgeColorForRTT(l.rtt_ns ? l.rtt_ns / 1e6 : undefined) : cssValue(palette.borderStrong),
             },
         });
     }
@@ -151,15 +140,8 @@ function elementsFor({
     return out;
 }
 
-function formatRate(bps: number): string {
-    if (bps < 1024) return `${bps.toFixed(0)} B/s`;
-    if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(1)} KB/s`;
-    return `${(bps / (1024 * 1024)).toFixed(1)} MB/s`;
-}
-
 // idHash is the content hash of element ids. Used to decide whether
-// a layout re-run is necessary — rates-only updates don't change
-// this.
+// a layout re-run is necessary — new colours don't change this.
 function idHash(els: ElementDefinition[]): string {
     // Explicit comparator: ids are strings but the element type
     // allows undefined, and Array.prototype.sort's default coerces to
@@ -177,11 +159,8 @@ export default function MeshGraph(props: MeshGraphProps) {
     const cyRef = useRef<Core | null>(null);
     const lastIdHashRef = useRef<string>("");
 
-    const { machines, meshNodes, links, linkRates } = props;
-    const elements = useMemo(
-        () => elementsFor({ machines, meshNodes, links, linkRates }),
-        [machines, meshNodes, links, linkRates],
-    );
+    const { machines, meshNodes, links } = props;
+    const elements = useMemo(() => elementsFor({ machines, meshNodes, links }), [machines, meshNodes, links]);
     const currentHash = useMemo(() => idHash(elements), [elements]);
 
     // Mount once.

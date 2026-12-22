@@ -1,4 +1,4 @@
-// LinkDetailPanel — right-side Sheet for an edge. Shows live
+// LinkDetailPanel — right-side Sheet for an edge. Shows its
 // counters + RTT, plus a "load last hour" button that queries the
 // history stats endpoint and renders it with recharts.
 
@@ -17,7 +17,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { palette } from "../../layout/theme";
 import { TopologyLink, LinkHistoryPoint, fetchLinkHistory } from "../../lib/api";
-import type { LinkRate } from "../../pages/hooks/useTopology";
 import DataList from "@/components/DataList";
 import InlineError from "@/components/InlineError";
 
@@ -27,7 +26,6 @@ const LinkRateChart = lazy(() => import("./LinkRateChart"));
 export interface LinkDetailPanelProps {
     projectId: string;
     link: TopologyLink | null;
-    rate: LinkRate | undefined;
     onClose: () => void;
 }
 
@@ -38,16 +36,9 @@ function formatBytes(n: number): string {
     return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GiB`;
 }
 
-function formatRate(bps: number): string {
-    if (bps < 1024) return `${bps.toFixed(0)} B/s`;
-    if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(1)} KiB/s`;
-    return `${(bps / (1024 * 1024)).toFixed(2)} MiB/s`;
-}
-
 export default function LinkDetailPanel({
     projectId,
     link,
-    rate,
     onClose,
 }: LinkDetailPanelProps) {
     const [history, setHistory] = useState<LinkHistoryPoint[] | null>(null);
@@ -85,15 +76,13 @@ export default function LinkDetailPanel({
                             </SheetTitle>
                             <SheetDescription>
                                 {link.up ? "connected" : "disconnected"}
-                                {rate?.rttMs ? ` · ${rate.rttMs.toFixed(1)} ms RTT` : ""}
+                                {link.rtt_ns ? ` · ${(link.rtt_ns / 1e6).toFixed(1)} ms RTT` : ""}
                             </SheetDescription>
                         </SheetHeader>
 
                         <div className="px-4 pb-4 space-y-4 text-sm" style={{ color: palette.textPrimary }}>
                             <DataList
                                 items={[
-                                    { label: "In rate", value: formatRate(rate?.bytesInPerSec ?? 0) },
-                                    { label: "Out rate", value: formatRate(rate?.bytesOutPerSec ?? 0) },
                                     { label: "Total in", value: formatBytes(link.bytes_in) },
                                     { label: "Total out", value: formatBytes(link.bytes_out) },
                                     { label: "Msgs in", value: link.msgs_in.toLocaleString() },
