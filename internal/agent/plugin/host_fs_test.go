@@ -442,3 +442,74 @@ func TestCheckFSReadPath_SSHAuditScope(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckFSReadPath_LoginsScope pins what the login collector's
+// manifest (#445) lets it read: four logs with their rotated files,
+// /run/utmp, /etc/passwd and /etc/localtime, but not /var/log itself or
+// anything else in it.
+func TestCheckFSReadPath_LoginsScope(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+		"sys-logins-linux", "plugin.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range m.Capabilities.Exec.Commands {
+		if filepath.Base(c) != "journalctl" || hasGlobMeta(c) {
+			t.Errorf("exec command %q; want only journalctl", c)
+		}
+	}
+	pctx := &pluginCtx{manifest: m}
+	for path, want := range map[string]bool{
+		"/etc/passwd":                true,
+		"/run/utmp":                  true,
+		"/var/log/wtmp":              true,
+		"/var/log/wtmp.1":            true,
+		"/var/log/btmp":              true,
+		"/var/log/btmp-20261201.gz":  true,
+		"/var/log/auth.log":          true,
+		"/var/log/auth.log.2.gz":     true,
+		"/var/log/secure":            true,
+		"/var/log/secure-20261201":   true,
+		"/":                          false,
+		"/etc":                       false,
+		"/etc/shadow":                false,
+		"/etc/passwd-":               false,
+		"/run":                       false,
+		"/run/utmp.1":                false,
+		"/var/log":                   false,
+		"/var/log/syslog":            false,
+		"/var/log/messages":          false,
+		"/var/log/auth":              false,
+		"/var/log/auth.logs":         false,
+		"/var/log/securely":          false,
+		"/var/log/lastlog":           false,
+		"/var/log/wtmp.d/x":          false,
+		"/var/log/secure-old/x":      false,
+		"/var/log/mysql":             false,
+		"/var/log/mysql/error.log":   false,
+		"/var/log/audit/audit.log":   false,
+		"/var/log/journal/x/system":  false,
+		"/var/log/postgresql/btmp.1": false,
+		"/home/alice/.bash_history":  false,
+		"/root/.ssh/authorized_keys": false,
+	} {
+		if got := pctx.fsReadAllowed(path); got != want {
+			t.Errorf("fsReadAllowed(%q) = %v; want %v", path, got, want)
+		}
+	}
+	// A name in the scope that leads out of it is refused. Only resolved
+	// paths count, so this is what such a link becomes.
+	if _, err := pctx.checkFSReadPath("/var/log/../../etc/shadow"); err == nil {
+		t.Error("/var/log/../../etc/shadow allowed")
+	}
+	// The zone file behind the link can be read, through the link.
+	if _, err := os.Stat("/etc/localtime"); err == nil {
+		if _, err := pctx.checkFSReadPath("/etc/localtime"); err != nil {
+			t.Errorf("/etc/localtime: %v", err)
+		}
+	}
+}

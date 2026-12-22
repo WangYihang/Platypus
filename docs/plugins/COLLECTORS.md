@@ -308,6 +308,108 @@ lose the whole collector.
   manifest uses globs that match one path component: `/home/*` for each
   home, `/roo?` for `/root`.
 
+## Example: logs read backwards
+
+`sys-logins-linux` (#445) collects logins, failed logins, sudo and su.
+It is source only: its signed bundle is not in the server, and nothing
+collects it yet. Its one method, `collect_auth_events`, is an example
+for data that has no end but has a time, newest first:
+
+```json
+{"sources": ["wtmp", "journal"], "since": {"wtmp": 1766300000},
+ "now": 1766387000, "cursor": "", "max_items": 1000, "max_bytes": 400000}
+```
+
+```json
+{"events": [{"event_key": "6435dc312497e676c6771674f61d9252", "source": "journal",
+   "kind": "login", "ts_us": 1766386990123456, "service": "sshd",
+   "user": "alice", "user_known": true, "success": true,
+   "remote_ip": "192.0.2.1", "remote_port": 50022, "pid": 4242,
+   "method": "publickey", "key_type": "ED25519", "key_fingerprint": "SHA256:..."}],
+ "next_cursor": "eyJ...", "done": false, "truncated": false, "errors": [],
+ "sources_status": [{"source": "journal", "path": "/usr/bin/journalctl",
+   "available": true, "reason": "records start at 2025-12-19T08:00:00Z",
+   "covers_from_ts": 1766131200}]}
+```
+
+- **Request.** `sources` are `utmp`, `journal`, `auth_log`, `wtmp` and
+  `btmp`, all when empty. `since` is per source in seconds since 1970,
+  inclusive, 30 days before `now` when missing (utmp: everything) and
+  0 for everything. A plugin has no clock: without `now` it uses the
+  newest time it finds on the host. A page with a `cursor` ignores all
+  three.
+- **Paging.** A page may have no events and `done: false`. Each source's
+  status comes once, on the page that finishes it.
+- **`covers_from_ts`** says how far back a source goes: everything it has
+  from then on was read. It is in seconds, like `since`; at or before
+  `since` means the whole time asked for is covered (reading stops
+  there). When it is later, `reason` says so with `available: true`,
+  because it is no error: the log may be that young, or older rotated
+  files have names that are not looked for ("records start at ...; older
+  rotated files were not found"). When something could not be read (no
+  permission, `.xz`, a gzip file over 128 MiB, a missing number between
+  rotated files), it stops at the oldest record newer than that, and
+  `reason` says "not everything older could be read". For a log, the time
+  is that of its oldest record, or of a rotated file last written before
+  `since`; for the journal, that of an entry of root at most a week
+  before `since`, or else of the first entry of the system's journal
+  files. It is `null` when a source is not available, has no records, or
+  its start is not known, when the agent sees only part of the journal,
+  when the journal was read in place of a text log, and for utmp, which
+  is not a history. Two things cannot be seen: a missing file between
+  two dated ones, and a wrong clock after 2000 in a log's oldest record.
+- **`event_key`** is a hash of the record and its source, so collecting
+  again, in other pages or after a rotation, gives the same key. Records
+  that are identical down to the second are numbered. The same login seen
+  by two sources (wtmp and the journal) is two events with two keys.
+  `since` can therefore overlap: store by key and ignore what is there.
+- **`kind`** is `login`, `login_failed`, `logout`, `session_active`
+  (utmp), `boot`, `shutdown`, `sudo`, `su`, and from sshd `invalid_user`,
+  `login_denied`, `max_attempts`, `disconnect`, `session_opened`,
+  `session_closed`, `pam_auth_failed` (also of sudo and su). One failed
+  attempt can give several of these. Fields without a value are left out:
+  `success`, `target_user`, `target_group`, `remote_host`, `tty`, `cwd`,
+  `command`, `reason`, `count` (when the log says it happened more than
+  once), `log_host` (the host name in a line of a text log, which may
+  hold the lines of other hosts).
+- **`flags`**: `<field>_truncated`; `ambiguous`, the message can be read
+  in two ways, for example because a user name looks like the end of an
+  sshd message (the address is then the one sshd wrote last);
+  `env_omitted`, variables given to sudo, which are never returned;
+  `unverified_sender`, a journal entry that did not come from the program
+  it names. Lines in text logs cannot be checked like that: any local
+  user can write one with `logger`.
+- **Names typed as user names can be passwords.** `user_known: false`
+  says that the name is not in `/etc/passwd`.
+- **Files are read from the end** and reading stops after 200 records in
+  a row that are older than `since`, so a btmp of several GB costs what
+  the time asked for needs. One old record is not enough: a machine
+  without a clock battery starts in 1970. The cursor holds the offset and
+  a hash of the bytes after it; when they do not match, the file was
+  rotated and is looked for under its other names, or else the log is
+  started again, twice at most.
+- **Rotated files are found by name** (`.1` to `.99`, `-YYYYMMDD` up to
+  400 days back, each also `.gz`), because the manifest does not allow
+  listing `/var/log`.
+- **The journal** is read with `journalctl --reverse -n N --until`. The
+  agent keeps the end of a command's output, so a listing that is too
+  large loses its newest entries; it is then asked for again with fewer
+  lines. Entries that share the time of the page's edge are told apart by
+  journalctl's own cursor. The text logs are read only for the time
+  before the journal's first entry, or in full when it has none of these
+  programs or the agent may not see all of it.
+- **Traditional syslog times** have no year and no zone. The year comes
+  from the file's modification time and then from line to line, the zone
+  from `/etc/localtime`; such events have `ts_inferred: true`.
+
+Not read, and not reported as such: other programs that write to these
+logs (login, cron, display managers), the getty, run-level and
+clock-change records of wtmp and utmp, sshd lines without a user name,
+sshd's "Disconnecting ..." lines (too many attempts have their own line),
+the PAM session lines of sudo and su, and partial multi-factor logins.
+sshd or sudo set to log to another facility than auth and authpriv is
+not found in the journal.
+
 ## Adding an inventory kind on the server
 
 The server collects each inventory kind on connect, on the schedule

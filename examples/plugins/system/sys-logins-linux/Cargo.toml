@@ -1,0 +1,25 @@
+[package]
+name = "sys-logins-linux"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "sys_logins_linux"
+# cdylib for the wasm32 build (production); rlib so `cargo test` on
+# the host compiles the collector and parsers with a fake host.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+extism-pdk = "1.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.23"
+sha2 = { version = "0.10", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

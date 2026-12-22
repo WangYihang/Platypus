@@ -414,6 +414,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the owner's numeric `uid` and `gid` on unix agents, which advertise
   the new `fs_stat_owner` feature. Windows agents and older agents omit
   the fields; plugins treat a missing owner as unknown. (#444)
+- (plugins) New login collector for Linux,
+  `com.platypus.sys-logins-linux`, as source in
+  `examples/plugins/system/sys-logins-linux`. **It is not shipped and
+  nothing collects it yet**: its signed bundle is not in the server.
+  `collect_auth_events` pages over logins, logouts, failed logins, boots,
+  and sudo and su commands, newest first, from `wtmp`, `btmp`, `utmp`,
+  the systemd journal and, for times the journal does not cover,
+  `auth.log` or `secure`, rotated files included. It returns parsed
+  fields, never log lines, and says per source how far back its records
+  go (`covers_from_ts`); sudo and su commands are returned as logged,
+  up to 4 KiB, without the environment variables given to sudo. Its
+  scopes: `fs.read` on `/etc/passwd`, `/etc/localtime`, `/run/utmp`, and
+  `/var/log/wtmp`, `/var/log/btmp`, `/var/log/auth.log` and
+  `/var/log/secure`, each also with `.*` and `-*` appended for rotated
+  files (not `/var/log` itself or anything below another directory);
+  `exec` of `/usr/bin/journalctl` and `/bin/journalctl` only. It is
+  meant to become a mandatory, automatically collected system plugin.
+  (#445)
 - (plugins) New SSH audit collector for Linux,
   `com.platypus.sys-ssh-audit-linux`, as source in
   `examples/plugins/system/sys-ssh-audit-linux`. **Its signed bundle is
