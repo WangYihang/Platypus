@@ -5,8 +5,9 @@
 // side of "what's scheduled to fire on this host".
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { Badge, type BadgeTone } from "../shared/Badge";
+import type { Tone } from "@/layout/theme";
 import type { PluginUIProps } from "../registry";
+import { Badge } from "@/components/ui/badge";
 
 interface ScheduledTaskAction {
     execute?: string;
@@ -35,17 +36,17 @@ interface ListTasksResponse {
     hasMore?: boolean;
 }
 
-const STATE_TONE: Record<string, BadgeTone> = {
+const STATE_TONE: Record<string, Tone> = {
     Ready: "success",
     Running: "success",
-    Disabled: "muted",
+    Disabled: "neutral",
     Queued: "warning",
-    Unknown: "muted",
+    Unknown: "neutral",
 };
 
 function StateBadge({ state }: { state: string }) {
     return (
-        <Badge tone={STATE_TONE[state] ?? "muted"} shape="tag">
+        <Badge tone={STATE_TONE[state] ?? "neutral"}>
             {state}
         </Badge>
     );

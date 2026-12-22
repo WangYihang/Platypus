@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { lookupIpInfo, RemoteIpInfo } from "../lib/api";
@@ -6,7 +5,8 @@ import { formatIpLocation } from "../lib/ipinfo";
 import { qk } from "../lib/queryKeys";
 import Mono from "./Mono";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { font, palette, radius } from "@/layout/theme";
+import { font, palette } from "@/layout/theme";
+import { Badge } from "@/components/ui/badge";
 
 // IpInfo mirrors the Go-side ipinfo.Info struct serialised by the
 // API. All geo fields are optional — they only get populated for
@@ -113,19 +113,7 @@ export default function RemoteAddr({ addr, info, fetchInfo }: Props) {
                 </span>
             )}
             <Mono>{addr}</Mono>
-            {badge && (
-                <span
-                    style={{
-                        fontSize: font.size.xs,
-                        padding: "1px 6px",
-                        borderRadius: radius.pill,
-                        background: palette.surfaceHover,
-                        color: palette.textSecondary,
-                    }}
-                >
-                    {badge}
-                </span>
-            )}
+            {badge && <Badge>{badge}</Badge>}
             {!badge && location && (
                 <span
                     style={{
@@ -178,8 +166,8 @@ function RemoteAddrTooltipBody({
             </div>
             {(info?.version || classLabel) && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                    {info?.version && <Pill>IPv{info.version}</Pill>}
-                    {classLabel && <Pill>{classLabel}</Pill>}
+                    {info?.version && <Badge>IPv{info.version}</Badge>}
+                    {classLabel && <Badge>{classLabel}</Badge>}
                 </div>
             )}
             {(location || info?.isp) && (
@@ -197,13 +185,5 @@ function RemoteAddrTooltipBody({
                 <div className="text-text-muted">No enrichment data available</div>
             )}
         </div>
-    );
-}
-
-function Pill({ children }: { children: ReactNode }) {
-    return (
-        <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-            {children}
-        </span>
     );
 }

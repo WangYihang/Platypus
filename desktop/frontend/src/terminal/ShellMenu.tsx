@@ -3,14 +3,6 @@ import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
@@ -28,6 +20,8 @@ import {
     shellChoices,
     shellError,
 } from "@/lib/terminalShells";
+import FormDialog from "@/components/FormDialog";
+import Field from "@/components/Field";
 
 // The shell picker (#500): "Default (bash → sh)", the usual shells for
 // the host's OS, the host's remembered custom shell, and "Custom…".
@@ -80,48 +74,29 @@ interface CustomShellDialogProps {
 export function CustomShellDialog({ open, onOpenChange, onSubmit }: CustomShellDialogProps) {
     const [draft, setDraft] = useState("");
     const error = draft ? shellError(draft) : null;
-    const submit = () => {
-        if (shellError(draft)) return;
-        onSubmit(draft);
-        onOpenChange(false);
-    };
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[420px]">
-                <DialogHeader>
-                    <DialogTitle>Open a custom shell</DialogTitle>
-                    <DialogDescription>
-                        The command the terminal runs, e.g. /usr/bin/fish. There is no
-                        fallback: if the host lacks it, the terminal closes and says why.
-                    </DialogDescription>
-                </DialogHeader>
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        submit();
-                    }}
-                >
-                    <Input
-                        aria-label="Shell path"
-                        placeholder="/usr/bin/fish"
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        aria-invalid={!!error}
-                        className="font-mono"
-                        autoFocus
-                    />
-                    {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
-                </form>
-                <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)}>
-                        Cancel
-                    </Button>
-                    <Button onClick={submit} disabled={shellError(draft) !== null}>
-                        Open
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <FormDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title="Open a custom shell"
+            description="The command the terminal runs, e.g. /usr/bin/fish. There is no fallback: if the host lacks it, the terminal closes and says why."
+            submitLabel="Open"
+            submitDisabled={shellError(draft) !== null}
+            onSubmit={() => {
+                onSubmit(draft);
+                onOpenChange(false);
+            }}
+        >
+            <Field label="Shell path" error={error}>
+                <Input
+                    placeholder="/usr/bin/fish"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    className="font-mono"
+                    autoFocus
+                />
+            </Field>
+        </FormDialog>
     );
 }
 

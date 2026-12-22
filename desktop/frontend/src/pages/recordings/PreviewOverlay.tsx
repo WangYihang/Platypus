@@ -106,25 +106,15 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                             {` · ${formatDuration(rec.duration_ms)} · ${formatBytes(rec.size_bytes)}`}
                         </div>
                     </div>
-                    <button
+                    <Button
                         type="button"
                         onClick={onClose}
                         aria-label="Close"
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            width: 28,
-                            height: 28,
-                            borderRadius: radius.md,
-                            border: "none",
-                            background: "transparent",
-                            color: palette.textSecondary,
-                            cursor: "pointer",
-                        }}
+                        size="icon-sm"
+                        variant="ghost"
                     >
                         <X className="size-4" />
-                    </button>
+                    </Button>
                 </div>
                 <div style={{ padding: space[4] }}>
                     <RecordingPlayer

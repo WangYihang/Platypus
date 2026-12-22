@@ -107,7 +107,7 @@ describe("<InstallFromFilesDialog>", () => {
         expect(screen.getByText("me.pub")).toBeInTheDocument();
         expect(screen.getByText(/ignored: README.md/i)).toBeInTheDocument();
 
-        const manifest = await screen.findByRole("region", { name: "Manifest" });
+        const manifest = await screen.findByTestId("plugin-manifest");
         expect(manifest).toHaveTextContent("com.example.hello");
         expect(manifest).toHaveTextContent("0.1.0");
         expect(manifest).toHaveTextContent("0123456789abcdef");
@@ -121,7 +121,7 @@ describe("<InstallFromFilesDialog>", () => {
         mocked.inspect.mockResolvedValue({ ...info, publisher_key_id: undefined });
         renderOpen();
         pick(manifestFile(), wasmFile(), sigFile());
-        await screen.findByRole("region", { name: "Manifest" });
+        await screen.findByTestId("plugin-manifest");
         expect(screen.getByText(/missing \(.pub from plugin keygen\)/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: /review capabilities/i })).toBeDisabled();
     });
@@ -144,7 +144,7 @@ describe("<InstallFromFilesDialog>", () => {
         });
         const { onInstalled } = renderOpen();
         pickAll();
-        await screen.findByRole("region", { name: "Manifest" });
+        await screen.findByTestId("plugin-manifest");
         await grantReadOnlyAndInstall();
 
         await waitFor(() => expect(mocked.install).toHaveBeenCalled());
@@ -167,7 +167,7 @@ describe("<InstallFromFilesDialog>", () => {
         );
         renderOpen();
         pickAll();
-        await screen.findByRole("region", { name: "Manifest" });
+        await screen.findByTestId("plugin-manifest");
         await grantReadOnlyAndInstall();
         expect(await screen.findByText(/too old for the plugin \(missing host_fs_readlink\)/)).toBeInTheDocument();
     });
@@ -188,7 +188,7 @@ describe("<InstallFromFilesDialog>", () => {
         });
         renderOpen();
         pickAll();
-        await screen.findByRole("region", { name: "Manifest" });
+        await screen.findByTestId("plugin-manifest");
         await grantReadOnlyAndInstall();
         expect(await screen.findByText("Install failed")).toBeInTheDocument();
         expect(screen.getByText(/already trusts a different public key/)).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe("<InstallFromFilesDialog>", () => {
         });
         renderOpen();
         pickAll();
-        await screen.findByRole("region", { name: "Manifest" });
+        await screen.findByTestId("plugin-manifest");
         await grantReadOnlyAndInstall();
         expect(await screen.findByText(/changed after it was signed/)).toBeInTheDocument();
     });

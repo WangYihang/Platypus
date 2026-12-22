@@ -11,8 +11,10 @@
 import { useState } from "react";
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { font, palette, radius, space } from "../../../../layout/theme";
+import { palette, space } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
+import ViewTabs from "@/components/ViewTabs";
+import { Badge } from "@/components/ui/badge";
 
 interface Mount {
     source?: string;
@@ -43,27 +45,6 @@ interface ListMountsResponse {
     error?: string;
 }
 
-function FlagPill({ on, label }: { on: boolean | undefined; label: string }) {
-    return (
-        <span
-            style={{
-                display: "inline-block",
-                padding: "1px 6px",
-                borderRadius: radius.sm,
-                fontSize: font.size.xs,
-                fontFamily: font.mono,
-                fontWeight: 600,
-                marginRight: 4,
-                color: on ? palette.warning : palette.textMuted,
-                background: on ? palette.warningSoft : "transparent",
-                border: on ? "none" : `1px solid ${palette.border}`,
-            }}
-        >
-            {label}
-        </span>
-    );
-}
-
 const MOUNT_COLUMNS: ReadonlyArray<Column<Mount>> = [
     { field: "mountpoint", label: "Mounted on", primary: true, mono: true },
     {
@@ -78,11 +59,11 @@ const MOUNT_COLUMNS: ReadonlyArray<Column<Mount>> = [
         field: "readOnly",
         label: "Flags",
         render: (row) => (
-            <span>
-                {row.readOnly ? <FlagPill on label="ro" /> : null}
-                {row.nosuid ? <FlagPill on label="nosuid" /> : null}
-                {row.nodev ? <FlagPill on label="nodev" /> : null}
-                {row.noexec ? <FlagPill on label="noexec" /> : null}
+            <span className="inline-flex flex-wrap gap-1">
+                {row.readOnly ? <Badge tone="warning">ro</Badge> : null}
+                {row.nosuid ? <Badge tone="warning">nosuid</Badge> : null}
+                {row.nodev ? <Badge tone="warning">nodev</Badge> : null}
+                {row.noexec ? <Badge tone="warning">noexec</Badge> : null}
                 {!row.readOnly && !row.nosuid && !row.nodev && !row.noexec
                     ? "—"
                     : null}
@@ -163,7 +144,14 @@ export function Mounts({
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-            <ViewToggle value={view} onChange={setView} />
+            <ViewTabs
+                value={view}
+                onChange={setView}
+                options={[
+                    { value: "mounts", label: "Mounts" },
+                    { value: "fstab", label: "fstab" },
+                ]}
+            />
 
             {view === "mounts" ? (
                 <RPCTable<ListMountsResponse, Mount>
@@ -200,51 +188,6 @@ export function Mounts({
                     emptyText="No fstab entries (linux only; empty on darwin/windows)."
                 />
             )}
-        </div>
-    );
-}
-
-function ViewToggle({
-    value,
-    onChange,
-}: {
-    value: View;
-    onChange: (v: View) => void;
-}) {
-    return (
-        <div
-            role="tablist"
-            style={{
-                display: "inline-flex",
-                gap: 2,
-                background: palette.surfaceHover,
-                padding: 2,
-                borderRadius: radius.md,
-                width: "fit-content",
-            }}
-        >
-            {(["mounts", "fstab"] as const).map((v) => (
-                <button
-                    key={v}
-                    role="tab"
-                    aria-selected={value === v}
-                    onClick={() => onChange(v)}
-                    style={{
-                        padding: "4px 12px",
-                        fontSize: font.size.xs,
-                        fontWeight: 500,
-                        borderRadius: radius.sm,
-                        border: "none",
-                        cursor: "pointer",
-                        background:
-                            value === v ? palette.surface : "transparent",
-                        color:
-                            value === v ? palette.textPrimary : palette.textMuted,
-                    }}
-                >
-                    {v === "mounts" ? "Mounts" : "fstab"}
-                </button>
-            ))}
         </div>
     );
 }

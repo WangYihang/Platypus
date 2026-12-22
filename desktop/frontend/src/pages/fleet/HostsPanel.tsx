@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
     Boxes,
@@ -8,24 +8,20 @@ import {
     Monitor,
     Server,
 } from "lucide-react";
-import { toast } from "sonner";
-import { humanizeError } from "../../lib/humanizeError";
 import { useNavigate } from "react-router-dom";
 
 import Card from "@/components/Card";
-import EmptyState from "@/components/EmptyState";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
 import StatusDot from "@/components/StatusDot";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { font, palette, radius, space } from "@/layout/theme";
 import { Host } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { useProjectHosts } from "@/lib/queries/hosts";
 import { ApprovalStatusPill } from "@/pages/host/pills";
-import { hostDot, hostOnline } from "@/lib/time";
+import { hostState, hostOnline } from "@/lib/time";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
@@ -33,6 +29,7 @@ import HostTagChips from "./tags/HostTagChips";
 import HostsFilterToolbar from "./HostsFilterToolbar";
 import { type HostSearchField, noMatchDescription, useHostListFilter } from "./useHostListFilter";
 
+import { belowAdmin, useProjectRole } from "@/lib/useProjectRole";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -43,16 +40,16 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
 
 const searchFields: readonly HostSearchField[] = ["hostname", "primary_alias", "os", "machine_id"];
 
-// HostsPanel is the Fleet page's table view. It was previously a
-// standalone HostsPage — the page chrome (PageHeader / route entry)
-// moved out because Fleet hosts it alongside Sessions / Topology,
-// all three mounted with display:none to preserve state across view
-// toggles.
+// HostsPanel is the Hosts page's table view. It stays mounted while another
+// view shows, so its search and scroll position survive.
 export default function HostsPanel() {
     const project = useCurrentProject();
+    const role = useProjectRole(project.id);
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const {
@@ -67,18 +64,11 @@ export default function HostsPanel() {
         return queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
     };
 
-    // Surface fetch errors as a toast on the way in (the panel
-    // continues to render the previous data underneath). Replicates
-    // the previous setError + toast.error block.
-    useEffect(() => {
-        if (error) toast.error(`load hosts: ${humanizeError(error)}`);
-    }, [error]);
-
     const filter = useHostListFilter(hosts, searchFields);
     const { query, tagFilter, filterTags, filtered, shown } = filter;
 
     return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <HostsFilterToolbar
                 projectID={project.id}
                 hosts={hosts}
@@ -87,166 +77,154 @@ export default function HostsPanel() {
                 loading={loading}
                 onRefresh={refresh}
             />
-            <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
-                {error && (
-                    <div
-                        style={{
-                            marginBottom: space[4],
-                            padding: `${space[3]} ${space[4]}`,
-                            border: `1px solid ${palette.danger}`,
-                            borderRadius: radius.md,
-                            color: palette.danger,
-                            fontSize: font.size.sm,
-                        }}
-                    >
-                        {humanizeError(error)}
-                    </div>
-                )}
-                {hosts && hosts.length === 0 ? (
-                    <EmptyState
-                        icon={<Monitor className="size-5" />}
-                        title="No hosts yet"
-                        description="Hosts appear here once an agent enrolls into this project. Generate an install command or enrollment token, then run the agent on the target machine."
-                        action={
+            {hosts && <InlineError error={error} onRetry={refresh} />}
+            {hosts && hosts.length === 0 ? (
+                <StateView state="empty"
+                    icon={<Monitor className="size-5" />}
+                    title="No hosts yet"
+                    description="Hosts appear here once an agent enrolls into this project. Generate an install command or enrollment token, then run the agent on the target machine."
+                    action={
+                        !belowAdmin(role) && (
                             <Button
                                 onClick={() => navigate(`/projects/${project.slug}/hosts?enroll=1`)}
                             >
                                 Enroll agent
                             </Button>
-                        }
-                    />
-                ) : !hosts ? (
-                    <HostsTableSkeleton />
-                ) : filtered && filtered.length === 0 ? (
-                    <EmptyState
-                        title="No matches"
-                        description={noMatchDescription(query, filterTags, `No host matches "${query}".`)}
-                    />
+                        )
+                    }
+                />
+            ) : !hosts ? (
+                error ? (
+                    <StateView state="error" what="hosts" error={error} onRetry={refresh} />
                 ) : (
-                    <Card padding={0}>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-[40px]" title={machineTypeLegend} />
-                                    <TableHead>Host</TableHead>
-                                    <TableHead className="w-[180px]">OS · platform</TableHead>
-                                    <TableHead className="w-[100px]">Arch</TableHead>
-                                    <TableHead className="w-[140px]">Primary IP</TableHead>
-                                    <TableHead
-                                        className="w-[160px]"
-                                        title="Egress IP — what the server saw on TCP. For NATed agents this differs from the LAN-side primary IP."
+                    <HostsTableSkeleton />
+                )
+            ) : filtered && filtered.length === 0 ? (
+                <StateView state="no-match" what="hosts" description={noMatchDescription(query, filterTags)} onClear={filter.clear} />
+            ) : (
+                <Card flush>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[40px]" title={machineTypeLegend} />
+                                <TableHead>Host</TableHead>
+                                <TableHead className="w-[180px]">OS · platform</TableHead>
+                                <TableHead className="w-[100px]">Arch</TableHead>
+                                <TableHead className="w-[140px]">Primary IP</TableHead>
+                                <TableHead
+                                    className="w-[160px]"
+                                    title="Egress IP — what the server saw on TCP. For NATed agents this differs from the LAN-side primary IP."
+                                >
+                                    Egress
+                                </TableHead>
+                                <TableHead className="w-[90px]">CPU</TableHead>
+                                <TableHead className="w-[110px]">Memory</TableHead>
+                                <TableHead className="w-[160px]">Machine ID</TableHead>
+                                <TableHead className="w-[140px]">Last seen</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {shown.visible.map((h) => {
+                                const primary =
+                                    h.primary_alias ||
+                                    h.hostname ||
+                                    h.machine_id?.slice(0, 8) ||
+                                    "unknown";
+                                return (
+                                    <TableRow
+                                        key={h.id}
+                                        className="cursor-pointer"
+                                        onClick={() =>
+                                            navigate(
+                                                `/projects/${project.slug}/hosts/${h.id}/files`,
+                                            )
+                                        }
                                     >
-                                        Egress
-                                    </TableHead>
-                                    <TableHead className="w-[90px]">CPU</TableHead>
-                                    <TableHead className="w-[110px]">Memory</TableHead>
-                                    <TableHead className="w-[160px]">Machine ID</TableHead>
-                                    <TableHead className="w-[140px]">Last seen</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {shown.visible.map((h) => {
-                                    const primary =
-                                        h.primary_alias ||
-                                        h.hostname ||
-                                        h.machine_id?.slice(0, 8) ||
-                                        "unknown";
-                                    return (
-                                        <TableRow
-                                            key={h.id}
-                                            className="cursor-pointer"
-                                            onClick={() =>
-                                                navigate(
-                                                    `/projects/${project.slug}/hosts/${h.id}/files`,
-                                                )
-                                            }
-                                        >
-                                            <TableCell title={machineTypeLabel(h.machine_type)}>
-                                                {renderMachineTypeIcon(h.machine_type)}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex flex-col gap-1">
-                                                    <div className="flex items-center gap-2">
-                                                        <StatusDot status={hostDot(h)} />
-                                                        <span className="font-medium text-text-primary">
-                                                            {primary}
-                                                        </span>
-                                                        {h.approval_status !== "approved" && (
-                                                            <ApprovalStatusPill status={h.approval_status} />
-                                                        )}
-                                                        <AgentUpgradeBadge
-                                                            row={upgradeByHost.get(h.id)}
-                                                            latest={
-                                                                upgrades?.latest_agent_version ||
-                                                                undefined
-                                                            }
-                                                        />
-                                                    </div>
-                                                    <HostTagChips
-                                                        tags={h.tags}
-                                                        active={filterTags}
-                                                        onToggle={tagFilter.toggle}
+                                        <TableCell title={machineTypeLabel(h.machine_type)}>
+                                            {renderMachineTypeIcon(h.machine_type)}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex flex-col gap-1">
+                                                <div className="flex items-center gap-2">
+                                                    <StatusDot tone={hostState(h).tone} title={hostState(h).label} />
+                                                    <span className="font-medium text-text-primary">
+                                                        {primary}
+                                                    </span>
+                                                    {h.approval_status !== "approved" && (
+                                                        <ApprovalStatusPill status={h.approval_status} />
+                                                    )}
+                                                    <AgentUpgradeBadge
+                                                        row={upgradeByHost.get(h.id)}
+                                                        latest={
+                                                            upgrades?.latest_agent_version ||
+                                                            undefined
+                                                        }
                                                     />
                                                 </div>
-                                            </TableCell>
-                                            <TableCell>{renderOSCell(h)}</TableCell>
-                                            <TableCell>
-                                                {h.arch ? (
-                                                    <Mono>{h.arch}</Mono>
-                                                ) : (
-                                                    <span className="text-text-muted">—</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {h.primary_ip ? (
-                                                    <RemoteAddr
-                                                        addr={h.primary_ip}
-                                                        info={h.primary_ip_info}
-                                                    />
-                                                ) : (
-                                                    <span className="text-text-muted">—</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {h.egress_ip ? (
-                                                    <RemoteAddr
-                                                        addr={h.egress_ip}
-                                                        info={h.egress_ip_info}
-                                                    />
-                                                ) : (
-                                                    <span className="text-text-muted">—</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-text-secondary">
-                                                {h.num_cpu ? `${h.num_cpu}×` : "—"}
-                                            </TableCell>
-                                            <TableCell className="text-text-secondary">
-                                                {formatMem(h.mem_total_bytes)}
-                                            </TableCell>
-                                            <TableCell>
-                                                {h.machine_id ? (
-                                                    <Mono>{`${h.machine_id.slice(0, 12)}…`}</Mono>
-                                                ) : (
-                                                    <span className="text-text-muted">fp</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-text-secondary">
-                                                <RelativeTime value={h.last_seen_at} online={hostOnline(h)} />
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                        {shown.remaining > 0 && (
-                            <LoadMoreButton
-                                onClick={shown.more}
-                                label={`Show more (${shown.remaining} more)`}
-                            />
-                        )}
-                    </Card>
-                )}
-            </div>
+                                                <HostTagChips
+                                                    tags={h.tags}
+                                                    active={filterTags}
+                                                    onToggle={tagFilter.toggle}
+                                                />
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>{renderOSCell(h)}</TableCell>
+                                        <TableCell>
+                                            {h.arch ? (
+                                                <Mono>{h.arch}</Mono>
+                                            ) : (
+                                                <span className="text-text-muted">—</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {h.primary_ip ? (
+                                                <RemoteAddr
+                                                    addr={h.primary_ip}
+                                                    info={h.primary_ip_info}
+                                                />
+                                            ) : (
+                                                <span className="text-text-muted">—</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {h.egress_ip ? (
+                                                <RemoteAddr
+                                                    addr={h.egress_ip}
+                                                    info={h.egress_ip_info}
+                                                />
+                                            ) : (
+                                                <span className="text-text-muted">—</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-text-secondary">
+                                            {h.num_cpu ? `${h.num_cpu}×` : "—"}
+                                        </TableCell>
+                                        <TableCell className="text-text-secondary">
+                                            {formatMem(h.mem_total_bytes)}
+                                        </TableCell>
+                                        <TableCell>
+                                            {h.machine_id ? (
+                                                <Mono>{`${h.machine_id.slice(0, 12)}…`}</Mono>
+                                            ) : (
+                                                <span className="text-text-muted">fp</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-text-secondary">
+                                            <RelativeTime value={h.last_seen_at} online={hostOnline(h)} />
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                    {shown.remaining > 0 && (
+                        <LoadMoreButton
+                            onClick={shown.more}
+                            label={`Show more (${shown.remaining} more)`}
+                        />
+                    )}
+                </Card>
+            )}
         </div>
     );
 }
@@ -313,7 +291,7 @@ function renderMachineTypeIcon(type?: string) {
 function HostsTableSkeleton() {
     const rows = Array.from({ length: 6 });
     return (
-        <Card padding={0}>
+        <Card flush>
             <Table>
                 <TableHeader>
                     <TableRow>

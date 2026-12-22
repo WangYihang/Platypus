@@ -1,7 +1,6 @@
-import { ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useOnValueChange } from "@/lib/useOnValueChange";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,9 @@ import {
     matchingCollection,
     sortCapabilities,
 } from "@/lib/capabilities";
+import { severityTone } from "@/lib/severity";
+import { RISK_LABELS } from "@/lib/capabilities";
+import ChoiceCard from "@/components/ChoiceCard";
 
 // Declared capability shape — what the plugin's manifest asks for.
 // The `family` is the agent-side capability id ("fs.read", "exec",
@@ -188,13 +190,16 @@ export default function CapabilityConfirmDialog({
                                 onClear={clearAll}
                             />
 
-                            <button
+                            <Button
                                 type="button"
+                                variant="link"
+                                size="sm"
+                                className="self-start px-0"
+                                aria-expanded={advancedOpen}
                                 onClick={() => setAdvancedOpen((o) => !o)}
-                                className="self-start text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
                             >
                                 {advancedOpen ? "Hide" : "Show"} advanced (per-capability)
-                            </button>
+                            </Button>
 
                             {advancedOpen && (
                                 <ul
@@ -234,7 +239,7 @@ export default function CapabilityConfirmDialog({
                     <Button
                         type="button"
                         onClick={handleSubmit}
-                        disabled={submitting}
+                        loading={submitting}
                     >
                         Install
                     </Button>
@@ -269,47 +274,25 @@ function CollectionsGrid({
             {CAPABILITY_COLLECTIONS.map((c) => {
                 const declaredCount = c.families.filter((f) => declaredSet.has(f)).length;
                 const totalCount = c.families.length;
-                const disabled = declaredCount === 0;
-                const isActive = activeID === c.id;
                 return (
-                    <button
+                    <ChoiceCard
                         key={c.id}
-                        type="button"
-                        disabled={disabled}
-                        aria-pressed={isActive}
+                        title={c.label}
+                        badge={<Badge tone={severityTone(c.risk)}>{RISK_LABELS[c.risk]}</Badge>}
+                        selected={activeID === c.id}
+                        disabled={declaredCount === 0}
                         onClick={() => onPick(c)}
-                        className={[
-                            "flex flex-col items-start gap-1 rounded-md border p-3 text-left transition-colors",
-                            disabled
-                                ? "border-border opacity-50 cursor-not-allowed"
-                                : "border-border hover:bg-accent",
-                            isActive ? "border-primary ring-2 ring-primary/30" : "",
-                        ].join(" ")}
                     >
-                        <div className="flex items-center gap-2 w-full">
-                            <span className="text-sm font-medium flex-1">
-                                {c.label}
-                            </span>
-                            <RiskBadge risk={c.risk} />
-                        </div>
-                        <p className="text-xs text-muted-foreground">{c.summary}</p>
-                        <span className="text-xs text-muted-foreground">
+                        <span>{c.summary}</span>
+                        <span className="text-text-muted">
                             Grants {declaredCount} of {totalCount} families this plugin declares
                         </span>
-                    </button>
+                    </ChoiceCard>
                 );
             })}
-            <button
-                type="button"
-                onClick={onClear}
-                className="flex flex-col items-start gap-1 rounded-md border border-dashed border-border p-3 text-left hover:bg-accent transition-colors"
-            >
-                <span className="text-sm font-medium">Custom / clear</span>
-                <p className="text-xs text-muted-foreground">
-                    Reset every grant. Use the advanced panel below to tick
-                    capabilities one by one.
-                </p>
-            </button>
+            <ChoiceCard title="Custom / clear" onClick={onClear}>
+                Reset every grant. Use the advanced panel below to tick capabilities one by one.
+            </ChoiceCard>
         </div>
     );
 }
@@ -337,7 +320,7 @@ function CapabilityRow({
             <div className="flex flex-col gap-1 flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                     <span className="text-sm font-medium">{meta.label}</span>
-                    <RiskBadge risk={meta.risk} />
+                    <Badge tone={severityTone(meta.risk)}>{RISK_LABELS[meta.risk]}</Badge>
                     <span className="text-xs font-mono text-muted-foreground">
                         {cap.family}
                     </span>
@@ -357,31 +340,6 @@ function CapabilityRow({
                 )}
             </div>
         </li>
-    );
-}
-
-function RiskBadge({ risk }: { risk: "low" | "medium" | "high" }): ReactNode {
-    if (risk === "high") {
-        return (
-            <Badge variant="destructive" className="gap-1">
-                <ShieldAlert className="size-3" />
-                High risk
-            </Badge>
-        );
-    }
-    if (risk === "medium") {
-        return (
-            <Badge variant="secondary" className="gap-1">
-                <ShieldAlert className="size-3" />
-                Medium risk
-            </Badge>
-        );
-    }
-    return (
-        <Badge variant="outline" className="gap-1">
-            <ShieldCheck className="size-3" />
-            Low risk
-        </Badge>
     );
 }
 

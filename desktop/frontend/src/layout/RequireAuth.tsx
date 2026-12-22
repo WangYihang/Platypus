@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 
 import { getSession, onSessionChange, refresh } from "../lib/auth";
 import { getActiveServer, listServers } from "../lib/servers";
+import StateView from "@/components/StateView";
 
 // RequireAuth gates the protected route subtree on having a valid JWT
 // session. On first mount we try to rehydrate from the active server's
@@ -43,9 +43,7 @@ export default function RequireAuth() {
 
     if (!ready) {
         return (
-            <div className="flex items-center justify-center p-20">
-                <Loader2 className="size-6 animate-spin text-text-muted" />
-            </div>
+            <StateView state="loading" />
         );
     }
     if (!hasSession) {

@@ -8,7 +8,7 @@ import { font, palette, radius, space } from "@/layout/theme";
 import type { AgentUpgradeHost, Host } from "@/lib/api";
 import AgentUpgradeBadge from "@/pages/fleet/AgentUpgradeBadge";
 import { ApprovalStatusPill } from "@/pages/host/pills";
-import { hostDot, hostOnline } from "@/lib/time";
+import { hostState, hostOnline } from "@/lib/time";
 
 import HostTagChips from "@/pages/fleet/tags/HostTagChips";
 
@@ -79,7 +79,6 @@ export default function HostCard({
             data-approval={host.approval_status}
             style={{
                 position: "relative",
-                background: palette.surface,
                 border: `1px solid ${pending ? palette.warning : palette.border}`,
                 borderRadius: radius.md,
                 padding: `${space[4]} ${space[4]} ${space[3]}`,
@@ -102,7 +101,7 @@ export default function HostCard({
                 <span style={{ flexShrink: 0 }}>
                     <MachineTypeIcon type={host.machine_type} />
                 </span>
-                <StatusDot status={hostDot(host)} />
+                <StatusDot tone={hostState(host).tone} title={hostState(host).label} />
                 <button
                     type="button"
                     data-testid="fleet-card-open"

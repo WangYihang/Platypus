@@ -10,9 +10,10 @@
 // (windows levels are pre-mapped by the plugin).
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { Badge, type BadgeTone } from "../shared/Badge";
+import type { Tone } from "@/layout/theme";
 import { font, palette } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
+import { Badge } from "@/components/ui/badge";
 
 interface Entry {
     timestampUs?: number;
@@ -35,15 +36,15 @@ interface QueryResponse {
     nextCursor?: string;
 }
 
-const PRIORITY_TONE: Record<number, BadgeTone> = {
+const PRIORITY_TONE: Record<number, Tone> = {
     0: "danger", // emerg
     1: "danger", // alert
     2: "danger", // crit
     3: "danger", // err
     4: "warning", // warning
     5: "warning", // notice
-    6: "muted", // info
-    7: "muted", // debug
+    6: "neutral", // info
+    7: "neutral", // debug
 };
 
 const PRIORITY_LABEL: Record<number, string> = {
@@ -60,7 +61,7 @@ const PRIORITY_LABEL: Record<number, string> = {
 function PriorityBadge({ p }: { p: number | undefined }) {
     if (p === undefined) return <>—</>;
     return (
-        <Badge tone={PRIORITY_TONE[p] ?? "muted"} shape="tag">
+        <Badge tone={PRIORITY_TONE[p] ?? "neutral"}>
             {PRIORITY_LABEL[p] ?? String(p)}
         </Badge>
     );

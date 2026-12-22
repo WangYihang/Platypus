@@ -15,7 +15,7 @@ import MetricCard from "../components/MetricCard";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import RefreshButton from "../components/RefreshButton";
-import { font, palette, radius, space } from "../layout/theme";
+import { palette, space } from "../layout/theme";
 import {
     Host,
     Project,
@@ -24,10 +24,12 @@ import {
     getSessionStats,
     listProjectSessions,
 } from "../lib/api";
-import { humanizeError } from "../lib/humanizeError";
 import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
 import { fromNow, hostCounts } from "../lib/time";
+import InlineError from "@/components/InlineError";
+import ChoiceCard from "@/components/ChoiceCard";
+import StateView from "@/components/StateView";
 
 // RECENT_SESSIONS is how many sessions the activity feed shows.
 const RECENT_SESSIONS = 10;
@@ -67,9 +69,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
         return recent.map((s) => ({
                 id: s.id,
                 when: fromNow(s.connected_at),
-                status: s.disconnected_at
-                    ? ("offline" as const)
-                    : ("online" as const),
+                tone: s.disconnected_at ? ("neutral" as const) : ("success" as const),
                 actor: <Mono>{s.id.slice(0, 8)}</Mono>,
                 verb: s.disconnected_at ? "closed on" : "opened on",
                 target: <span style={{ color: palette.textPrimary }}>{hostLabel(s.host_id)}</span>,
@@ -100,67 +100,34 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                     )}
                 </>
             }
-            bodyPadding={8}
         >
-                {error && (
-                    <div
-                        style={{
-                            marginBottom: space[4],
-                            padding: `${space[3]} ${space[4]}`,
-                            border: `1px solid ${palette.danger}`,
-                            borderRadius: radius.md,
-                            color: palette.danger,
-                            fontSize: font.size.sm,
-                        }}
-                    >
-                        {humanizeError(error)}
-                    </div>
-                )}
-
-                {hosts === null || stats === null || recent === null ? (
-                    <ProjectOverviewSkeleton />
+            {hosts === null || stats === null || recent === null ? (
+                error ? (
+                    <StateView state="error" what="the overview" error={error} onRetry={refresh} />
                 ) : (
+                    <ProjectOverviewSkeleton />
+                )
+            ) : (
                 <>
-                <OverviewTiles slug={project.slug} hosts={hosts} live={stats.live} />
+                    <InlineError error={error} what="Could not refresh the overview" onRetry={refresh} />
+                    <OverviewTiles slug={project.slug} hosts={hosts} live={stats.live} />
 
-                <div
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)",
-                        gap: space[3],
-                        marginBottom: space[6],
-                    }}
-                >
-                    <LineChartCard
-                        title="Sessions (last 24h)"
-                        hint="New sessions per hour, across every host."
-                        seriesLabel="Sessions per hour"
-                        data={linePoints}
-                    />
-                    <BarChartCard
-                        title="Top hosts (24h)"
-                        seriesLabel="Sessions per host"
-                        data={barPoints}
-                    />
-                </div>
+                    <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                        <LineChartCard
+                            title="Sessions (last 24h)"
+                            hint="New sessions per hour, across every host."
+                            seriesLabel="Sessions per hour"
+                            data={linePoints}
+                        />
+                        <BarChartCard
+                            title="Top hosts (24h)"
+                            seriesLabel="Sessions per host"
+                            data={barPoints}
+                        />
+                    </div>
 
-                <div
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
-                        gap: space[3],
-                        marginBottom: space[6],
-                    }}
-                >
-                    <Card header="Ingress" padding={0}>
-                        <div
-                            style={{
-                                padding: space[5],
-                                color: palette.textSecondary,
-                                fontSize: font.size.sm,
-                                lineHeight: 1.6,
-                            }}
-                        >
+                    <div className="grid gap-3 md:grid-cols-2">
+                        <Card header="Ingress" className="text-sm text-text-secondary">
                             Agents dial a single TLS port (ALPN-multiplexed) and
                             enrol with a project-scoped PAT. The ingress address
                             below is what the install script and mesh bootstrap
@@ -168,37 +135,38 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                             <div style={{ marginTop: space[3] }}>
                                 <Mono>{publicAddr || "— not reported —"}</Mono>
                             </div>
-                        </div>
-                    </Card>
+                        </Card>
 
-                    <Card header="Recent activity">
-                        <ActivityFeed
-                            items={activity}
-                            emptyHint="No sessions in the last 24h."
-                        />
-                    </Card>
-                </div>
-
-                <Card header="Quick actions">
-                    <AutoGrid minSize={240} gap={3}>
-                        <QuickAction
-                            icon={<Monitor className="size-4" />}
-                            title="Open Hosts"
-                            description="List and topology views of every host in this project."
-                            onClick={() => navigate(`/projects/${project.slug}/hosts`)}
-                        />
-                        {onOpenMembers && (
-                            <QuickAction
-                                icon={<Users className="size-4" />}
-                                title="Invite members"
-                                description="Grant operator or viewer access to other users."
-                                onClick={onOpenMembers}
+                        <Card header="Recent activity">
+                            <ActivityFeed
+                                items={activity}
+                                emptyHint="No sessions in the last 24h."
                             />
-                        )}
-                    </AutoGrid>
-                </Card>
+                        </Card>
+                    </div>
+
+                    <Card header="Quick actions">
+                        <AutoGrid minSize={240} gap={3}>
+                            <ChoiceCard
+                                icon={<Monitor className="size-4" />}
+                                title="Open Hosts"
+                                onClick={() => navigate(`/projects/${project.slug}/hosts`)}
+                            >
+                                List and topology views of every host in this project.
+                            </ChoiceCard>
+                            {onOpenMembers && (
+                                <ChoiceCard
+                                    icon={<Users className="size-4" />}
+                                    title="Invite members"
+                                    onClick={onOpenMembers}
+                                >
+                                    Grant operator or viewer access to other users.
+                                </ChoiceCard>
+                            )}
+                        </AutoGrid>
+                    </Card>
                 </>
-                )}
+            )}
         </PageShell>
     );
 }
@@ -255,7 +223,7 @@ function OverviewTiles({ slug, hosts, live }: { slug: string; hosts: Host[]; liv
     const { online, pending } = hostCounts(hosts);
     const approved = hosts.length - pending;
     return (
-        <AutoGrid minSize={220} gap={3} style={{ marginBottom: space[6] }}>
+        <AutoGrid minSize={220} gap={3}>
             <MetricCard label="Hosts" value={hosts.length} />
             <MetricCard
                 label="Online now"
@@ -304,9 +272,9 @@ function OverviewTiles({ slug, hosts, live }: { slug: string; hosts: Host[]; liv
 function ProjectOverviewSkeleton() {
     return (
         <>
-            <AutoGrid minSize={220} gap={3} style={{ marginBottom: space[6] }}>
+            <AutoGrid minSize={220} gap={3}>
                 {Array.from({ length: 3 }).map((_, i) => (
-                    <Card key={i} padding={5} data-testid="overview-skeleton">
+                    <Card key={i} data-testid="overview-skeleton">
                         <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
                             <Skeleton className="h-3 w-16" />
                             <Skeleton className="h-7 w-20" />
@@ -315,44 +283,30 @@ function ProjectOverviewSkeleton() {
                     </Card>
                 ))}
             </AutoGrid>
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)",
-                    gap: space[3],
-                    marginBottom: space[6],
-                }}
-            >
-                <Card padding={5} data-testid="overview-skeleton">
+            <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <Card data-testid="overview-skeleton">
                     <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
                         <Skeleton className="h-4 w-40" />
                         <Skeleton className="h-3 w-56" />
                         <Skeleton className="h-40 w-full" />
                     </div>
                 </Card>
-                <Card padding={5} data-testid="overview-skeleton">
+                <Card data-testid="overview-skeleton">
                     <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
                         <Skeleton className="h-4 w-32" />
                         <Skeleton className="h-40 w-full" />
                     </div>
                 </Card>
             </div>
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
-                    gap: space[3],
-                    marginBottom: space[6],
-                }}
-            >
-                <Card padding={5} data-testid="overview-skeleton">
+            <div className="grid gap-3 md:grid-cols-2">
+                <Card data-testid="overview-skeleton">
                     <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
                         <Skeleton className="h-4 w-24" />
                         <Skeleton className="h-3 w-3/4" />
                         <Skeleton className="h-3 w-1/2" />
                     </div>
                 </Card>
-                <Card padding={5} data-testid="overview-skeleton">
+                <Card data-testid="overview-skeleton">
                     <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
                         <Skeleton className="h-4 w-32" />
                         <Skeleton className="h-3 w-full" />
@@ -362,47 +316,6 @@ function ProjectOverviewSkeleton() {
                 </Card>
             </div>
         </>
-    );
-}
-
-function QuickAction({
-    icon,
-    title,
-    description,
-    onClick,
-}: {
-    icon: React.ReactNode;
-    title: string;
-    description: string;
-    onClick: () => void;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: space[2],
-                padding: space[5],
-                background: palette.main,
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.md,
-                cursor: "pointer",
-                textAlign: "left",
-                transition: "border-color 120ms ease",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.borderColor = palette.borderStrong)}
-            onMouseLeave={(e) => (e.currentTarget.style.borderColor = palette.border)}
-        >
-            <div style={{ color: palette.textPrimary, fontSize: font.size.lg }}>{icon}</div>
-            <div style={{ color: palette.textPrimary, fontWeight: 600, fontSize: font.size.base }}>
-                {title}
-            </div>
-            <div style={{ color: palette.textSecondary, fontSize: font.size.xs, lineHeight: 1.5 }}>
-                {description}
-            </div>
-        </button>
     );
 }
 

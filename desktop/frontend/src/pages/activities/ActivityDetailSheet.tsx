@@ -1,7 +1,6 @@
 import * as React from "react";
 
 import Mono from "../../components/Mono";
-import StatusPill from "../../components/StatusPill";
 import { font, palette } from "../../layout/theme";
 import { ActivityItem } from "../../lib/api";
 import {
@@ -14,6 +13,8 @@ import {
 
 import { useCoalescedDetailRows } from "./CoalescedBadge";
 import { OUTCOME_TONE, formatDuration } from "./format";
+import { Badge } from "@/components/ui/badge";
+import DataList from "@/components/DataList";
 
 interface Props {
     item: ActivityItem | null;
@@ -62,9 +63,9 @@ export default function ActivityDetailSheet({ item, onOpenChange }: Props) {
         rows.push({
             label: "Outcome",
             value: (
-                <StatusPill tone={OUTCOME_TONE[item.outcome] ?? "neutral"}>
+                <Badge tone={OUTCOME_TONE[item.outcome] ?? "neutral"}>
                     {item.outcome}
-                </StatusPill>
+                </Badge>
             ),
         });
         if (item.error) rows.push({ label: "Error", value: <Mono>{item.error}</Mono> });
@@ -87,17 +88,7 @@ export default function ActivityDetailSheet({ item, onOpenChange }: Props) {
                     <SheetDescription>Full structured record for this event.</SheetDescription>
                 </SheetHeader>
                 <div className="px-4 pb-6 space-y-4">
-                    <div
-                        className="grid gap-x-5"
-                        style={{
-                            gridTemplateColumns: "110px 1fr",
-                            rowGap: 12,
-                        }}
-                    >
-                        {rows.map((r) => (
-                            <Row key={r.label} label={r.label} value={r.value} />
-                        ))}
-                    </div>
+                    <DataList items={rows} />
                     {item?.meta && (
                         <div>
                             <div className="mb-2 text-xs uppercase text-text-muted">
@@ -113,14 +104,5 @@ export default function ActivityDetailSheet({ item, onOpenChange }: Props) {
                 </div>
             </SheetContent>
         </Sheet>
-    );
-}
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-    return (
-        <>
-            <div className="pt-0.5 text-xs uppercase text-text-muted">{label}</div>
-            <div className="text-text-primary break-words">{value}</div>
-        </>
     );
 }

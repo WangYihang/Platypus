@@ -3,13 +3,12 @@
 // agent upgrade (#463).
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
 
 import Mono from "../../../../components/Mono";
-import { font, palette, radius, space } from "../../../../layout/theme";
 import { listInstallPlatforms, type PluginHold } from "../../../../lib/api";
 import { qk } from "../../../../lib/queryKeys";
 import { UpgradeAgentButton } from "../../UpgradeAgentButton";
+import { Alert } from "@/components/ui/alert";
 
 export default function AgentUpgradeNotice({
     feature,
@@ -38,43 +37,29 @@ export default function AgentUpgradeNotice({
     });
     const latest = platforms.data?.version || undefined;
     return (
-        <div
-            role="alert"
+        <Alert
+            tone="warning"
             data-testid={`agent-upgrade-notice-${pluginID}`}
-            style={{
-                display: "flex",
-                gap: space[3],
-                alignItems: "flex-start",
-                padding: space[3],
-                border: `1px solid ${palette.warning}`,
-                borderRadius: radius.md,
-                fontSize: font.size.xs,
-                lineHeight: 1.5,
-            }}
+            title={
+                hold.needs_agent_upgrade
+                    ? `${feature} needs a newer agent`
+                    : `${feature} cannot run on this agent`
+            }
+            action={
+                hold.needs_agent_upgrade && (
+                    <UpgradeAgentButton
+                        projectID={projectID}
+                        hostID={hostID}
+                        agentID={agentID}
+                        currentVersion={agentVersion}
+                        latestVersion={latest}
+                    />
+                )
+            }
         >
-            <AlertTriangle className="size-4 shrink-0" style={{ color: palette.warning, marginTop: 2 }} />
-            <div style={{ display: "flex", flexDirection: "column", gap: space[1], flex: 1 }}>
-                <span style={{ color: palette.textPrimary, fontWeight: 600 }}>
-                    {hold.needs_agent_upgrade
-                        ? `${feature} needs a newer agent`
-                        : `${feature} cannot run on this agent`}
-                </span>
-                <span style={{ color: palette.textSecondary }}>
-                    The server holds <Mono>{pluginID}</Mono> v{hold.version} back from this
-                    agent: {hold.reason}.{" "}
-                    {hold.needs_agent_upgrade &&
-                        `Upgrade the agent${latest ? ` to ${latest}` : ""}; the plugin is installed when it reconnects.`}
-                </span>
-            </div>
-            {hold.needs_agent_upgrade && (
-                <UpgradeAgentButton
-                    projectID={projectID}
-                    hostID={hostID}
-                    agentID={agentID}
-                    currentVersion={agentVersion}
-                    latestVersion={latest}
-                />
-            )}
-        </div>
+            The server holds <Mono>{pluginID}</Mono> v{hold.version} back from this agent: {hold.reason}.{" "}
+            {hold.needs_agent_upgrade &&
+                `Upgrade the agent${latest ? ` to ${latest}` : ""}; the plugin is installed when it reconnects.`}
+        </Alert>
     );
 }

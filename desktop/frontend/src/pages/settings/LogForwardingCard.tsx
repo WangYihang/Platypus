@@ -3,13 +3,14 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import Card from "../../components/Card";
-import { font, palette, radius, space } from "../../layout/theme";
 import {
     LOG_FORWARD_LEVELS,
     LogForwardLevel,
 } from "../../lib/api/hostLogs";
 import { setProjectLogForwardLevel } from "../../lib/api/projects";
 import { humanizeError } from "../../lib/humanizeError";
+import OptionSelect from "@/components/OptionSelect";
+import SettingRow from "@/components/SettingRow";
 
 interface Props {
     projectID: string;
@@ -43,43 +44,18 @@ export default function LogForwardingCard({ projectID, level, onChanged }: Props
     };
 
     return (
-        <Card header={t("settings.title")} padding={5}>
-            <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                <label
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: space[4],
-                        fontSize: font.size.sm,
-                        color: palette.textPrimary,
-                    }}
-                >
-                    {t("settings.label")}
-                    <select
-                        value={value}
-                        disabled={saving}
-                        onChange={(e) => void change(e.target.value as LogForwardLevel)}
-                        style={{
-                            padding: `${space[1]} ${space[2]}`,
-                            borderRadius: radius.sm,
-                            border: `1px solid ${palette.border}`,
-                            background: palette.surface,
-                            color: palette.textPrimary,
-                            fontSize: font.size.xs,
-                        }}
-                    >
-                        {LOG_FORWARD_LEVELS.map((l) => (
-                            <option key={l} value={l}>
-                                {t(`level.${l}`)}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <div style={{ color: palette.textSecondary, fontSize: font.size.xs, lineHeight: 1.5 }}>
-                    {t("settings.note")}
-                </div>
-            </div>
+        <Card header={t("settings.title")}>
+            <SettingRow label={t("settings.label")} description={t("settings.note")} htmlFor="log-level" borderless>
+                <OptionSelect
+                    id="log-level"
+                    size="sm"
+                    className="min-w-32"
+                    value={value}
+                    disabled={saving}
+                    options={LOG_FORWARD_LEVELS.map((l) => ({ value: l, label: t(`level.${l}`) }))}
+                    onChange={(v) => void change(v as LogForwardLevel)}
+                />
+            </SettingRow>
         </Card>
     );
 }

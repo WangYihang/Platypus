@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
-import StatusPill from "@/components/StatusPill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -283,9 +282,9 @@ function ExecResults({ results, names }: { results: BulkExecResult[]; names: Map
         <div className="flex flex-col gap-3" data-testid="bulk-exec-results">
             <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="bulk-exec-summary">
                 {(Object.keys(outcomeLabel) as ExecOutcome[]).map((k) => (
-                    <StatusPill key={k} tone={outcomeTone[k]}>
+                    <Badge key={k} tone={outcomeTone[k]}>
                         {counts[k]} {outcomeLabel[k]}
-                    </StatusPill>
+                    </Badge>
                 ))}
                 <CopyFailedHostsButton names={failedNames} />
             </div>
@@ -352,26 +351,28 @@ function ResultRow({
             <tr data-testid={`bulk-exec-row-${row.agent_id}`} data-outcome={outcome} className="border-t border-border">
                 <td className="px-2 py-1.5">
                     {hasOutput && (
-                        <button
+                        <Button
                             type="button"
+                            size="icon-xs"
+                            variant="ghost"
                             aria-label={expanded ? `Hide output of ${name}` : `Show output of ${name}`}
                             aria-expanded={expanded}
                             onClick={onToggle}
-                            className="inline-flex cursor-pointer text-text-muted"
+
                         >
                             {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-                        </button>
+                        </Button>
                     )}
                 </td>
                 <td className="px-2 py-1.5 font-medium">{name}</td>
                 <td className="px-2 py-1.5">
-                    <StatusPill tone={outcomeTone[outcome]}>{outcomeLabel[outcome]}</StatusPill>
+                    <Badge tone={outcomeTone[outcome]}>{outcomeLabel[outcome]}</Badge>
                 </td>
                 <td className="px-2 py-1.5 font-mono">{row.ok ? (row.exit_code ?? 0) : "—"}</td>
                 <td className="px-2 py-1.5 text-xs text-text-secondary">
                     {row.error ? row.error : firstLine(decodeOutput(row.stdout))}
                     {truncated && (
-                        <Badge variant="outline" className="ml-2">
+                        <Badge className="ml-2">
                             truncated
                         </Badge>
                     )}

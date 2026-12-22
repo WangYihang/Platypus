@@ -15,6 +15,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 import { useStatusBarMetrics } from "./useStatusBarMetrics";
 
+const REACH = {
+    online: { tone: "success", label: "Reachable", title: "server reachable" },
+    error: { tone: "danger", label: "Unreachable", title: "server unreachable" },
+    offline: { tone: "neutral", label: "Not connected", title: "not connected" },
+} as const;
+
 // StatusBar is pinned to the bottom of ShellChrome. Three zones:
 //   · left   — brand + connection health (dot + server host)
 //   · center — global-action pills (terminals, transfers)
@@ -53,6 +59,7 @@ export default function StatusBar() {
         cpuHistory,
     } = useStatusBarMetrics();
 
+    const reach = REACH[online];
     const serverHost = (() => {
         if (!session) return "not connected";
         try {
@@ -119,14 +126,8 @@ export default function StatusBar() {
                             }}
                         >
                             <StatusDot
-                                status={online === "error" ? "error" : online}
-                                title={
-                                    online === "online"
-                                        ? "server reachable"
-                                        : online === "error"
-                                          ? "server unreachable"
-                                          : "not connected"
-                                }
+                                tone={reach.tone}
+                                title={reach.title}
                             />
                         </button>
                     </PopoverTrigger>
@@ -135,11 +136,7 @@ export default function StatusBar() {
                             <div>
                                 <span className="text-text-muted">Status: </span>
                                 <span className="text-text-primary">
-                                    {online === "online"
-                                        ? "Reachable"
-                                        : online === "error"
-                                          ? "Unreachable"
-                                          : "Not connected"}
+                                    {reach.label}
                                 </span>
                             </div>
                             {lastPollAt && (

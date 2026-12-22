@@ -1,12 +1,12 @@
 import { ReactNode } from "react";
 
 import StatusDot from "./StatusDot";
-import { font, palette, space } from "../layout/theme";
+import { font, palette, space, type Tone } from "@/layout/theme";
 
 export interface ActivityItem {
     id: string;
     when: string;
-    status: "online" | "offline" | "warning" | "error";
+    tone: Tone;
     actor: ReactNode;
     verb: ReactNode;
     target?: ReactNode;
@@ -48,7 +48,7 @@ export default function ActivityFeed({ items, emptyHint }: Props) {
                     }}
                 >
                     <span style={{ display: "inline-flex", justifyContent: "center" }}>
-                        <StatusDot status={it.status} size={6} />
+                        <StatusDot tone={it.tone} size={6} />
                     </span>
                     <span style={{ color: palette.textMuted }}>
                         {it.when}

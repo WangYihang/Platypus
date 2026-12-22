@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 
-import { font, palette, radius, space } from "../../layout/theme";
 import { authFetch } from "../../lib/auth";
-import { humanizeError } from "../../lib/humanizeError";
 import { loadAsciinemaPlayer } from "./asciinemaLoader";
+import StateView from "@/components/StateView";
 
 interface Props {
     projectId: string;
@@ -34,7 +32,7 @@ interface Props {
 export default function RecordingPlayer({ projectId, recordingId, autoPlay = false }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const playerRef = useRef<{ dispose?: () => void } | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<unknown>(null);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -83,7 +81,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                 setLoading(false);
             } catch (e) {
                 if (cancelled) return;
-                setError(humanizeError(e));
+                setError(e);
                 setLoading(false);
             }
         })();
@@ -113,38 +111,11 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
     return (
         <div style={{ position: "relative", width: "100%" }}>
             {loading && (
-                <div
-                    style={{
-                        position: "absolute",
-                        inset: 0,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: space[2],
-                        color: palette.textMuted,
-                        fontSize: font.size.xs,
-                        zIndex: 1,
-                        background: palette.surface,
-                        borderRadius: radius.md,
-                    }}
-                >
-                    <Loader2 className="size-4 animate-spin" />
-                    Loading player…
+                <div className="absolute inset-0 grid place-items-center">
+                    <StateView state="loading" what="the recording" />
                 </div>
             )}
-            {error && (
-                <div
-                    style={{
-                        padding: `${space[3]} ${space[4]}`,
-                        color: palette.danger,
-                        fontSize: font.size.sm,
-                        background: palette.surface,
-                        borderRadius: radius.md,
-                    }}
-                >
-                    {error}
-                </div>
-            )}
+            {!!error && <StateView state="error" what="the recording" error={error} />}
             <div
                 ref={containerRef}
                 style={{

@@ -2,6 +2,7 @@ import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
+import { useReturnFocus } from "@/lib/returnFocus"
 import { Button } from "@/components/ui/button"
 
 function AlertDialog({
@@ -49,10 +50,12 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm"
 }) {
+  const returnFocus = useReturnFocus()
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
+        {...returnFocus}
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(

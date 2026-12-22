@@ -1,13 +1,14 @@
-import { Loader2, RefreshCw, KeyRound } from "lucide-react";
+import { RefreshCw, KeyRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import { font, palette, radius, space } from "../../../layout/theme";
+import { font, palette, space } from "../../../layout/theme";
 import type { HostConfigAudit } from "../../../lib/api";
 import { fromNow } from "../../../lib/time";
 
-import { RISKS } from "./riskTone";
-import RiskChip from "./RiskChip";
+import { RISKS, riskTone } from "./riskTone";
+import { severityTone } from "@/lib/severity";
+import { Badge } from "@/components/ui/badge";
 
 interface Props {
     audit: HostConfigAudit | null | undefined;
@@ -54,35 +55,18 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
 
             {audit && total > 0 && (
                 <div style={{ display: "inline-flex", gap: 6 }}>
-                    {RISKS.map((r) => {
-                        const n =
-                            r === "high"
-                                ? counts.high
-                                : r === "medium"
-                                ? counts.medium
-                                : r === "low"
-                                ? counts.low
-                                : counts.info;
-                        if (n === 0) return null;
-                        return <RiskChip key={r} risk={r} count={n} />;
-                    })}
+                    {RISKS.map(
+                        (r) =>
+                            counts[r] > 0 && (
+                                <Badge key={r} tone={severityTone(r)}>
+                                    {riskTone(r).label} {counts[r]}
+                                </Badge>
+                            ),
+                    )}
                 </div>
             )}
             {audit && total === 0 && (
-                <span
-                    style={{
-                        fontSize: font.size.xs,
-                        color: palette.success,
-                        background: palette.successSoft,
-                        padding: "2px 8px",
-                        borderRadius: radius.pill,
-                        fontWeight: 600,
-                        textTransform: "uppercase",
-                        letterSpacing: 0.4,
-                    }}
-                >
-                    Clean
-                </span>
+                <Badge tone="success">Clean</Badge>
             )}
 
             <span style={{ flex: 1 }} />
@@ -92,18 +76,10 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
                 size="sm"
                 variant="outline"
                 onClick={onReauditAll}
-                disabled={isAnyRunning}
+                loading={isAnyRunning}
             >
-                {isAnyRunning ? (
-                    <>
-                        <Loader2 className="size-3.5 animate-spin" /> Auditing…
-                    </>
-                ) : (
-                    <>
-                        <RefreshCw className="size-3.5" />{" "}
-                        {audit ? "Re-audit" : "Run audit"}
-                    </>
-                )}
+                <RefreshCw />
+                {isAnyRunning ? "Auditing…" : audit ? "Re-audit" : "Run audit"}
             </Button>
         </div>
     );

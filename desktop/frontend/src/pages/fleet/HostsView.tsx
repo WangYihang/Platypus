@@ -10,7 +10,7 @@ import { font, palette, radius, space } from "@/layout/theme";
 import { Host } from "@/lib/api";
 import { useProjectHostList } from "@/lib/queries/hosts";
 import { useShowMore } from "@/lib/queries/showMore";
-import { hostDot, hostOnline, hostPending } from "@/lib/time";
+import { hostState, hostOnline, hostPending } from "@/lib/time";
 import { usePreference } from "@/lib/preferences";
 
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import AgentUpgradeBanner from "./AgentUpgradeBanner";
 import PluginUpdatesPanel from "./PluginUpdatesPanel";
 import HostsCardPanel from "./HostsCardPanel";
 import HostsPanel from "./HostsPanel";
+import { PageBody } from "@/components/PageShell";
 
 type HostsLensView = "cards" | "table";
 const VIEWS: readonly HostsLensView[] = ["cards", "table"] as const;
@@ -58,73 +59,43 @@ function HostsListOnly() {
         : "table";
 
     return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <PageBody>
             {/* Agents too old for the current plugins (#408). Renders
                 nothing when no host is affected. */}
-            <div style={{ flexShrink: 0 }}>
-                <AgentUpgradeBanner projectID={project.id} />
-                {/* Plugins with a newer marketplace version (#475). */}
-                <PluginUpdatesPanel projectID={project.id} />
-            </div>
-            <div
-                style={{
-                    flexShrink: 0,
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    padding: `${space[2]} ${space[4]}`,
-                    borderBottom: `1px solid ${palette.border}`,
-                    background: palette.rail,
-                }}
+            <AgentUpgradeBanner projectID={project.id} />
+            {/* Plugins with a newer marketplace version (#475). */}
+            <PluginUpdatesPanel projectID={project.id} />
+            <span
+                className="justify-self-end"
+                data-testid="fleet-view-toggle"
+                title={`Default view: ${view}. Change the default in Preferences (browser-local).`}
             >
-                <span
-                    data-testid="fleet-view-toggle"
-                    title={`Default view: ${view}. Change the default in Preferences (browser-local).`}
-                >
-                    <ToggleGroup
-                        type="single"
-                        variant="outline"
-                        size="sm"
-                        value={view}
-                        onValueChange={(v) => {
-                            if (v === "cards" || v === "table") setStored(v);
-                        }}
-                    >
-                        <ToggleGroupItem value="cards" aria-label="Card view">
-                            <LayoutGrid className="size-3.5" />
-                            Cards
-                        </ToggleGroupItem>
-                        <ToggleGroupItem value="table" aria-label="Table view">
-                            <Rows3 className="size-3.5" />
-                            Table
-                        </ToggleGroupItem>
-                    </ToggleGroup>
-                </span>
-            </div>
-            <div style={{ flex: 1, minHeight: 0, position: "relative" }}>
-                <div
-                    data-testid="fleet-panel-cards"
-                    aria-hidden={view !== "cards"}
-                    style={{
-                        position: "absolute",
-                        inset: 0,
-                        display: view === "cards" ? "block" : "none",
+                <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    value={view}
+                    onValueChange={(v) => {
+                        if (v === "cards" || v === "table") setStored(v);
                     }}
                 >
-                    <HostsCardPanel />
-                </div>
-                <div
-                    data-testid="fleet-panel-table"
-                    aria-hidden={view !== "table"}
-                    style={{
-                        position: "absolute",
-                        inset: 0,
-                        display: view === "table" ? "block" : "none",
-                    }}
-                >
-                    <HostsPanel />
-                </div>
+                    <ToggleGroupItem value="cards" aria-label="Card view">
+                        <LayoutGrid className="size-3.5" />
+                        Cards
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="table" aria-label="Table view">
+                        <Rows3 className="size-3.5" />
+                        Table
+                    </ToggleGroupItem>
+                </ToggleGroup>
+            </span>
+            <div data-testid="fleet-panel-cards" aria-hidden={view !== "cards"} hidden={view !== "cards"}>
+                <HostsCardPanel />
             </div>
-        </div>
+            <div data-testid="fleet-panel-table" aria-hidden={view !== "table"} hidden={view !== "table"}>
+                <HostsPanel />
+            </div>
+        </PageBody>
     );
 }
 
@@ -262,7 +233,7 @@ function RailRow({
                 textAlign: "left",
             }}
         >
-            <StatusDot status={hostDot(host)} />
+            <StatusDot tone={hostState(host).tone} title={hostState(host).label} />
             <span
                 style={{
                     flex: 1,

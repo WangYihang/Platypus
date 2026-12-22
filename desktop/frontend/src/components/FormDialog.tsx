@@ -1,5 +1,6 @@
-import { ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 
+import InlineError from "@/components/InlineError";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -10,99 +11,79 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 
-interface FormDialogProps {
+interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: ReactNode;
     description?: ReactNode;
     submitLabel?: string;
-    cancelLabel?: string;
-    // When true the submit button takes a destructive tone. AlertDialog
-    // remains the right primitive for "are you sure" confirmations
-    // (different focus/aria semantics) — this flag is for forms that
-    // submit a value but happen to perform a destructive operation.
-    destructive?: boolean;
-    // Optional disabler — pass a derived `!form.isValid` to keep the
-    // submit button greyed until the form is ready. The dialog
-    // additionally disables the submit while a submission is in
-    // flight.
     submitDisabled?: boolean;
-    // Called with no args; should return a Promise that resolves
-    // when the operation is complete. The dialog manages the
-    // "submitting…" state and closes on resolve.
-    onSubmit: () => Promise<void> | void;
-    // The form body. The dialog handles everything around it
-    // (header, footer, submit/cancel buttons, escape/backdrop). The
-    // body is wrapped in a <form> so an Enter on the input still
-    // submits.
+    // The dialog is busy until this settles; if it throws, the error shows
+    // in the dialog. Closing on success is up to the caller. With
+    // react-hook-form pass form.handleSubmit(save).
+    onSubmit: () => unknown;
+    // More buttons beside submit, such as "Add another" or "Back".
+    extraActions?: ReactNode;
     children: ReactNode;
 }
 
-// FormDialog packages the surrounding chrome that every domain
-// dialog (NewFile, NewFolder, Rename, Chmod, AddServer login,
-// ProjectSidebar create-project, …) used to spell out by hand.
-// What's left in each consumer is the actual form fields plus an
-// `onSubmit` callback — typically 30-60 LOC down from 80-120.
-//
-// Why not a render-prop with `<FormDialog>{(form) => …}</FormDialog>`
-// and built-in react-hook-form? The dialogs span a wide range of
-// validation styles (zod schemas, raw refs, single-input forms with
-// trim-then-non-empty checks). Forcing one path adds friction; this
-// shape just owns the chrome and lets each dialog keep its own
-// state.
+// FormDialog is a dialog that collects input: the heading, the fields and
+// Cancel / submit. To ask "are you sure" use ConfirmDialog.
 export default function FormDialog({
     open,
     onOpenChange,
     title,
     description,
     submitLabel = "Save",
-    cancelLabel = "Cancel",
-    destructive = false,
     submitDisabled = false,
     onSubmit,
+    extraActions,
     children,
-}: FormDialogProps) {
+}: Props) {
     const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<unknown>(null);
 
-    // No reset-on-open for `submitting`: handleSubmit sets it in a
-    // `finally`, so it cannot survive a submission that threw. There
-    // used to be an effect here guarding against exactly that, which
-    // could not happen.
-    async function handleSubmit(e: React.FormEvent) {
+    function change(next: boolean) {
+        if (submitting) return;
+        setError(null);
+        onOpenChange(next);
+    }
+
+    async function submit(e: FormEvent) {
         e.preventDefault();
+        // A dialog inside another form must not submit that one too.
+        e.stopPropagation();
         if (submitting || submitDisabled) return;
         setSubmitting(true);
+        setError(null);
         try {
             await onSubmit();
+        } catch (err) {
+            setError(err);
         } finally {
             setSubmitting(false);
         }
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <form onSubmit={handleSubmit}>
+        <Dialog open={open} onOpenChange={change}>
+            <DialogContent
+                className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+                {...(description ? {} : { "aria-describedby": undefined })}
+            >
+                <form onSubmit={(e) => void submit(e)} className="grid min-w-0 gap-4">
                     <DialogHeader>
                         <DialogTitle>{title}</DialogTitle>
-                        {description ? (
-                            <DialogDescription>{description}</DialogDescription>
-                        ) : null}
+                        {description && <DialogDescription>{description}</DialogDescription>}
                     </DialogHeader>
-                    <div className="space-y-2 py-2">{children}</div>
+                    {children}
+                    <InlineError error={error} />
                     <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onOpenChange(false)}
-                        >
-                            {cancelLabel}
+                        <Button type="button" variant="outline" onClick={() => change(false)}>
+                            Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            variant={destructive ? "destructive" : "default"}
-                            disabled={submitting || submitDisabled}
-                        >
+                        {extraActions}
+                        <Button type="submit" loading={submitting} disabled={submitDisabled}>
                             {submitLabel}
                         </Button>
                     </DialogFooter>

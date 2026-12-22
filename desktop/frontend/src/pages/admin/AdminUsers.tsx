@@ -1,67 +1,24 @@
 import { useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { humanizeError } from "../../lib/humanizeError";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
-import PageShell from "../../components/PageShell";
-import RefreshButton from "../../components/RefreshButton";
-import RoleHelpIcon from "../../components/RoleHelpIcon";
-import StatusPills from "../../components/StatusPills";
-import StatusPill from "../../components/StatusPill";
-import { font, palette, radius, space } from "../../layout/theme";
-import {
-    type RBACRoleSummary,
-    UserRow,
-    createUser,
-    deleteUser,
-    listRBACRoles,
-    listUsers,
-    updateUser,
-} from "../../lib/api";
-import { qk } from "../../lib/queryKeys";
-
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import Card from "@/components/Card";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import FormDialog from "@/components/FormDialog";
+import InlineError from "@/components/InlineError";
+import OptionSelect from "@/components/OptionSelect";
+import PageShell from "@/components/PageShell";
+import RefreshButton from "@/components/RefreshButton";
+import RoleHelpIcon from "@/components/RoleHelpIcon";
+import StateView from "@/components/StateView";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import {
-    Form,
-    FormControl,
-    FormDescription,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@/components/ui/form";
+import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -70,6 +27,16 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import {
+    type UserRow,
+    createUser,
+    deleteUser,
+    listRBACRoles,
+    listUsers,
+    updateUser,
+} from "@/lib/api";
+import { humanizeError } from "@/lib/humanizeError";
+import { qk } from "@/lib/queryKeys";
 
 // Fallback role list used before the dynamic /admin/roles fetch
 // resolves, and as the dropdown contents on a network failure. Always
@@ -127,7 +94,7 @@ export default function AdminUsers() {
         queryKey: qk.adminRoles(),
         queryFn: () => listRBACRoles({ isGlobal: true }),
     });
-    const roleOptions: RBACRoleSummary[] = roleOptionsData ?? [];
+    const roleOptions = roleOptionsData ?? [];
 
     function invalidateUsers() {
         return queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
@@ -139,28 +106,18 @@ export default function AdminUsers() {
             : (DEFAULT_ROLES as readonly string[]);
 
     async function handleCreate(v: CreateUserValues) {
-        try {
-            await createUser(v.username, v.password, v.role);
-            toast.success(`Created ${v.username}`);
-            setCreateOpen(false);
-            createForm.reset({ username: "", password: "", role: "operator" });
-            void invalidateUsers();
-        } catch (e) {
-            toast.error(`create: ${humanizeError(e)}`);
-        }
+        await createUser(v.username, v.password, v.role);
+        toast.success(`Created ${v.username}`);
+        setCreateOpen(false);
+        createForm.reset();
+        void invalidateUsers();
     }
 
     async function confirmDelete() {
         if (!pendingDelete) return;
-        const u = pendingDelete;
-        setPendingDelete(null);
-        try {
-            await deleteUser(u.id);
-            toast.success(`Deleted ${u.username}`);
-            void invalidateUsers();
-        } catch (e) {
-            toast.error(`delete: ${humanizeError(e)}`);
-        }
+        await deleteUser(pendingDelete.id);
+        toast.success(`Deleted ${pendingDelete.username}`);
+        void invalidateUsers();
     }
 
     async function handleRoleChange(u: UserRow, role: string) {
@@ -175,80 +132,49 @@ export default function AdminUsers() {
 
     async function handlePasswordReset(v: ResetPasswordValues) {
         if (!pwOpen) return;
-        try {
-            await updateUser(pwOpen, { password: v.password });
-            toast.success("Password updated; existing sessions revoked");
-            setPwOpen(null);
-            pwForm.reset({ password: "" });
-        } catch (e) {
-            toast.error(`reset: ${humanizeError(e)}`);
-        }
+        await updateUser(pwOpen, { password: v.password });
+        toast.success("Password updated; existing sessions revoked");
+        setPwOpen(null);
+        pwForm.reset();
     }
 
-    const roleCounts = (users ?? []).reduce(
-        (acc, u) => {
-            acc[u.role] = (acc[u.role] ?? 0) + 1;
-            return acc;
-        },
-        {} as Record<string, number>,
-    );
+    const countOf = (role: string) => (users ?? []).filter((u) => u.role === role).length;
 
     return (
         <>
-        <PageShell
-            title="Users"
-            subtitle="Manage who can log in and what they can do"
-            pills={
-                <StatusPills
-                    pills={[
-                        { tone: "muted", count: users?.length ?? 0, label: "total" },
-                        { tone: "muted", count: roleCounts.admin ?? 0, label: "admin" },
-                        { tone: "muted", count: roleCounts.operator ?? 0, label: "operators" },
-                    ]}
-                />
-            }
-            actions={
-                <>
-                    <RefreshButton loading={loading} onClick={() => void refetch()} />
-                    <Button size="sm" onClick={() => setCreateOpen(true)}>
-                        <Plus className="size-3.5" />
-                        New user
-                    </Button>
-                </>
-            }
-            bodyPadding={8}
-        >
-                {error && (
-                    <div
-                        style={{
-                            marginBottom: space[4],
-                            padding: `${space[3]} ${space[4]}`,
-                            border: `1px solid ${palette.danger}`,
-                            borderRadius: radius.md,
-                            color: palette.danger,
-                            fontSize: font.size.sm,
-                        }}
-                    >
-                        {humanizeError(error)}
-                    </div>
-                )}
-                {users && users.length === 0 ? (
-                    <EmptyState
-                        title="No users"
-                        description="Create the first user via New user."
-                        action={
-                            <Button onClick={() => setCreateOpen(true)}>
-                                <Plus className="size-3.5" />
+            <PageShell
+                title="Users"
+                subtitle="Manage who can log in and what they can do"
+                status={
+                    users && (
+                        <Badge>
+                            {users.length} total, {countOf("admin")} admin, {countOf("operator")} operator
+                        </Badge>
+                    )
+                }
+                actions={
+                    <>
+                        <RefreshButton loading={loading} onClick={() => void refetch()} />
+                        {users && (
+                            <Button size="sm" onClick={() => setCreateOpen(true)}>
+                                <Plus />
                                 New user
                             </Button>
-                        }
+                        )}
+                    </>
+                }
+            >
+                {users && <InlineError error={error} onRetry={refetch} />}
+                {!users ? (
+                    <StateView state="loading" what="users" error={error} onRetry={refetch} />
+                ) : users.length === 0 ? (
+                    <StateView
+                        state="empty"
+                        title="No users"
+                        description="Create the first user via New user."
                     />
-                ) : !users ? (
-                    <div className="flex items-center justify-center p-20">
-                        <Loader2 className="size-5 animate-spin text-text-muted" />
-                    </div>
                 ) : (
-                    <Card padding={0}>
+                    <Card flush>
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -265,25 +191,14 @@ export default function AdminUsers() {
                                     <TableRow key={u.id}>
                                         <TableCell className="font-medium">{u.username}</TableCell>
                                         <TableCell>
-                                            <Select
+                                            <OptionSelect
+                                                size="sm"
+                                                className="min-w-[130px]"
+                                                aria-label={`Role of ${u.username}`}
                                                 value={u.role}
-                                                onValueChange={(v) =>
-                                                    handleRoleChange(u, v)
-                                                }
-                                            >
-                                                <SelectTrigger size="sm" className="min-w-[130px]">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {roleSlugs.map((r) => (
-                                                        <SelectItem key={r} value={r}>
-                                                            <StatusPill>
-                                                                {r}
-                                                            </StatusPill>
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                                options={roleSlugs}
+                                                onChange={(v) => void handleRoleChange(u, v)}
+                                            />
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex justify-end gap-1">
@@ -297,10 +212,10 @@ export default function AdminUsers() {
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    className="text-destructive hover:text-destructive"
+                                                    className="text-danger hover:text-danger"
                                                     onClick={() => setPendingDelete(u)}
                                                 >
-                                                    <Trash2 className="size-3.5" />
+                                                    <Trash2 />
                                                     Delete
                                                 </Button>
                                             </div>
@@ -311,169 +226,63 @@ export default function AdminUsers() {
                         </Table>
                     </Card>
                 )}
-        </PageShell>
+            </PageShell>
 
-            {/* Create user */}
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent className="sm:max-w-[420px]">
-                    <DialogHeader>
-                        <DialogTitle>New user</DialogTitle>
-                        <DialogDescription>
-                            The user can change their own password after logging in.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Form {...createForm}>
-                        <form
-                            onSubmit={createForm.handleSubmit(handleCreate)}
-                            className="space-y-4"
-                        >
-                            <FormField
-                                control={createForm.control}
-                                name="username"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Username</FormLabel>
-                                        <FormControl>
-                                            <Input autoFocus {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={createForm.control}
-                                name="password"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Initial password</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" {...field} />
-                                        </FormControl>
-                                        <FormDescription>Min 8 characters.</FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={createForm.control}
-                                name="role"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Role</FormLabel>
-                                        <Select
-                                            value={field.value}
-                                            onValueChange={field.onChange}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {roleSlugs.map((r) => (
-                                                    <SelectItem key={r} value={r}>
-                                                        <StatusPill>
-                                                            {r}
-                                                        </StatusPill>
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setCreateOpen(false)}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button type="submit" disabled={createForm.formState.isSubmitting}>
-                                    {createForm.formState.isSubmitting && (
-                                        <Loader2 className="size-3.5 animate-spin" />
-                                    )}
-                                    Create
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                </DialogContent>
-            </Dialog>
+            <Form {...createForm}>
+                <FormDialog
+                    open={createOpen}
+                    onOpenChange={setCreateOpen}
+                    title="New user"
+                    description="The user can change their own password after logging in."
+                    submitLabel="Create"
+                    onSubmit={createForm.handleSubmit(handleCreate)}
+                >
+                    <FormRow control={createForm.control} name="username" label="Username">
+                        {(field) => <Input autoFocus {...field} />}
+                    </FormRow>
+                    <FormRow
+                        control={createForm.control}
+                        name="password"
+                        label="Initial password"
+                        description="Min 8 characters."
+                    >
+                        {(field) => <Input type="password" {...field} />}
+                    </FormRow>
+                    <FormRow control={createForm.control} name="role" label="Role">
+                        {(field) => <OptionSelect options={roleSlugs} {...field} />}
+                    </FormRow>
+                </FormDialog>
+            </Form>
 
-            {/* Reset password */}
-            <Dialog open={pwOpen !== null} onOpenChange={(o) => !o && setPwOpen(null)}>
-                <DialogContent className="sm:max-w-[420px]">
-                    <DialogHeader>
-                        <DialogTitle>Reset password</DialogTitle>
-                        <DialogDescription>
-                            All of the user's active sessions are invalidated.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Form {...pwForm}>
-                        <form
-                            onSubmit={pwForm.handleSubmit(handlePasswordReset)}
-                            className="space-y-4"
-                        >
-                            <FormField
-                                control={pwForm.control}
-                                name="password"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>New password</FormLabel>
-                                        <FormControl>
-                                            <Input type="password" autoFocus {...field} />
-                                        </FormControl>
-                                        <FormDescription>Min 8 characters.</FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setPwOpen(null)}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button type="submit" disabled={pwForm.formState.isSubmitting}>
-                                    {pwForm.formState.isSubmitting && (
-                                        <Loader2 className="size-3.5 animate-spin" />
-                                    )}
-                                    Reset
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                </DialogContent>
-            </Dialog>
+            <Form {...pwForm}>
+                <FormDialog
+                    open={pwOpen !== null}
+                    onOpenChange={(o) => !o && setPwOpen(null)}
+                    title="Reset password"
+                    description="All of the user's active sessions are invalidated."
+                    submitLabel="Reset"
+                    onSubmit={pwForm.handleSubmit(handlePasswordReset)}
+                >
+                    <FormRow
+                        control={pwForm.control}
+                        name="password"
+                        label="New password"
+                        description="Min 8 characters."
+                    >
+                        {(field) => <Input type="password" autoFocus {...field} />}
+                    </FormRow>
+                </FormDialog>
+            </Form>
 
-            {/* Delete confirmation */}
-            <AlertDialog
+            <ConfirmDialog
                 open={pendingDelete !== null}
                 onOpenChange={(o) => !o && setPendingDelete(null)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Delete user {pendingDelete?.username}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Their refresh tokens are revoked and they can no longer log in.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={confirmDelete}
-                            variant="destructive"
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title={`Delete user ${pendingDelete?.username}?`}
+                description="Their refresh tokens are revoked and they can no longer log in."
+                confirmLabel="Delete"
+                destructive
+                onConfirm={confirmDelete}
+            />
         </>
     );
 }

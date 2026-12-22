@@ -34,7 +34,8 @@ export function useInstalledPluginIDs(
 ): {
     ids: Set<string> | null;
     isLoading: boolean;
-    isError: boolean;
+    error: unknown;
+    refetch: () => unknown;
 } {
     const q = useQuery({
         queryKey: ["agent-plugins", projectID, agentID],
@@ -46,7 +47,8 @@ export function useInstalledPluginIDs(
     return {
         ids: q.data ? new Set(q.data.filter((p) => p.enabled).map((p) => p.id)) : null,
         isLoading: q.isLoading,
-        isError: q.isError,
+        error: q.error,
+        refetch: q.refetch,
     };
 }
 

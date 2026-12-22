@@ -1,8 +1,7 @@
-import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
@@ -10,25 +9,16 @@ import Card from "../components/Card";
 import DataList from "../components/DataList";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
-import { font, palette, space } from "../layout/theme";
 import { changePassword, getSessionUser, InvalidCredentialsError } from "../lib/auth";
 import { humanizeError } from "../lib/humanizeError";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-    Form,
-    FormControl,
-    FormDescription,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@/components/ui/form";
+import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import AccountTokensTab from "./account/AccountTokensTab";
+import CheckboxLabel from "@/components/CheckboxLabel";
 
 // Account is the home of *user-level, server-side* settings:
 //
@@ -65,6 +55,7 @@ export default function Account() {
             revoke_tokens: false,
         },
     });
+    const revokeTokens = useWatch({ control: pwForm.control, name: "revoke_tokens" });
 
     async function handlePasswordChange(v: PasswordFormValues) {
         try {
@@ -84,9 +75,8 @@ export default function Account() {
         <PageShell
             title="Account"
             subtitle={user ? `Signed in as ${user.username}` : "Account"}
-            bodyPadding={8}
         >
-            <div style={{ maxWidth: 720 }}>
+            <div className="max-w-180">
                 <Tabs defaultValue="identity">
                     <TabsList data-testid="account-tabs" className="mb-4">
                         <TabsTrigger value="identity">Identity</TabsTrigger>
@@ -96,12 +86,12 @@ export default function Account() {
 
                     <TabsContent value="identity" className="space-y-4">
                         {user && (
-                            <Card header="Identity" padding={5}>
+                            <Card header="Identity">
                                 <DataList
                                     items={[
-                                        { label: "username", value: <Mono>{user.username}</Mono> },
-                                        { label: "role", value: user.role },
-                                        { label: "id", value: <Mono>{user.id}</Mono> },
+                                        { label: "Username", value: <Mono>{user.username}</Mono> },
+                                        { label: "Role", value: user.role },
+                                        { label: "ID", value: <Mono>{user.id}</Mono> },
                                     ]}
                                 />
                             </Card>
@@ -109,16 +99,8 @@ export default function Account() {
                     </TabsContent>
 
                     <TabsContent value="password" className="space-y-4">
-                        <Card header="Change password" padding={5}>
-                            <p
-                                style={{
-                                    color: palette.textSecondary,
-                                    fontSize: font.size.sm,
-                                    lineHeight: 1.5,
-                                    marginTop: 0,
-                                    marginBottom: space[4],
-                                }}
-                            >
+                        <Card header="Change password">
+                            <p className="mb-4 text-sm text-text-secondary">
                                 Updating your password ends your sessions on other
                                 devices. Personal access tokens keep working unless you
                                 also revoke them below.
@@ -128,73 +110,39 @@ export default function Account() {
                                     onSubmit={pwForm.handleSubmit(handlePasswordChange)}
                                     className="space-y-4"
                                 >
-                                    <FormField
+                                    <FormRow
                                         control={pwForm.control}
                                         name="old_password"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Current password</FormLabel>
-                                                <FormControl>
-                                                    <Input type="password" autoFocus {...field} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
+                                        label="Current password"
+                                    >
+                                        {(field) => <Input type="password" autoFocus {...field} />}
+                                    </FormRow>
+                                    <FormRow
                                         control={pwForm.control}
                                         name="new_password"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>New password</FormLabel>
-                                                <FormControl>
-                                                    <Input type="password" {...field} />
-                                                </FormControl>
-                                                <FormDescription>Min 8 characters.</FormDescription>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
+                                        label="New password"
+                                        description="Min 8 characters."
+                                    >
+                                        {(field) => <Input type="password" {...field} />}
+                                    </FormRow>
+                                    <FormRow
                                         control={pwForm.control}
                                         name="confirm"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Confirm new password</FormLabel>
-                                                <FormControl>
-                                                    <Input type="password" {...field} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
-                                        control={pwForm.control}
-                                        name="revoke_tokens"
-                                        render={({ field }) => (
-                                            <FormItem className="flex flex-row items-center gap-2">
-                                                <FormControl>
-                                                    <Checkbox
-                                                        checked={field.value}
-                                                        onCheckedChange={(v) =>
-                                                            field.onChange(v === true)
-                                                        }
-                                                    />
-                                                </FormControl>
-                                                <FormLabel className="font-normal">
-                                                    Also revoke my personal access tokens
-                                                </FormLabel>
-                                            </FormItem>
-                                        )}
-                                    />
+                                        label="Confirm new password"
+                                    >
+                                        {(field) => <Input type="password" {...field} />}
+                                    </FormRow>
+                                    <CheckboxLabel
+                                        checked={revokeTokens}
+                                        onChange={(v) => pwForm.setValue("revoke_tokens", v)}
+                                    >
+                                        Also revoke my personal access tokens
+                                    </CheckboxLabel>
                                     <div className="flex justify-end">
                                         <Button
                                             type="submit"
-                                            disabled={pwForm.formState.isSubmitting}
+                                            loading={pwForm.formState.isSubmitting}
                                         >
-                                            {pwForm.formState.isSubmitting && (
-                                                <Loader2 className="size-3.5 animate-spin" />
-                                            )}
                                             Update password
                                         </Button>
                                     </div>

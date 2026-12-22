@@ -1,18 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
-import { humanizeError } from "../../lib/humanizeError";
+import { ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
 import LoadMoreButton from "../../components/LoadMoreButton";
 import Mono from "../../components/Mono";
-import StatusPill from "../../components/StatusPill";
 import FilterToolbar from "../../components/FilterToolbar";
 import { useCurrentProject } from "../../layout/ProjectShell";
-import { font, palette, radius, space } from "../../layout/theme";
 import {
     Host,
     listProjectSessions,
@@ -32,6 +27,10 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
+import { PageBody } from "@/components/PageShell";
 
 type FilterMode = "live" | "all";
 
@@ -75,12 +74,8 @@ export default function SessionsPanel() {
         void queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
     };
 
-    useEffect(() => {
-        if (error) toast.error(`load sessions: ${humanizeError(error)}`);
-    }, [error]);
-
     return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <PageBody>
             <FilterToolbar
                 search={{
                     value: query,
@@ -104,125 +99,111 @@ export default function SessionsPanel() {
                 }
                 count={
                     sessions === null
-                        ? "Loading…"
+                        ? ""
                         : `${sessions.length}${hasMore ? "+" : ""} ${q ? "matching" : filter === "live" ? "live" : "total"}`
                 }
                 refreshLoading={loading}
                 onRefresh={refresh}
             />
-            <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
-                {error && (
-                    <div
-                        style={{
-                            marginBottom: space[4],
-                            padding: `${space[3]} ${space[4]}`,
-                            border: `1px solid ${palette.danger}`,
-                            borderRadius: radius.md,
-                            color: palette.danger,
-                            fontSize: font.size.sm,
-                        }}
-                    >
-                        {humanizeError(error)}
-                    </div>
-                )}
-                {!sessions && (
-                    <div className="flex items-center justify-center p-20">
-                        <Loader2 className="size-5 animate-spin text-text-muted" />
-                    </div>
-                )}
-                {sessions?.length === 0 && <NoSessions live={filter === "live"} q={q} />}
-                {sessions && sessions.length > 0 && (
-                    <Card padding={0}>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-[180px]">Session</TableHead>
-                                    <TableHead>Host</TableHead>
-                                    <TableHead>Ingress</TableHead>
-                                    <TableHead className="w-[120px]">User</TableHead>
-                                    <TableHead className="w-[140px]">Connected</TableHead>
-                                    <TableHead className="w-[180px]">Status</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {sessions.map((s) => {
-                                    const host = hostsByID[s.host_id];
-                                    const primary =
-                                        host?.primary_alias ||
-                                        host?.hostname ||
-                                        host?.machine_id?.slice(0, 8) ||
-                                        "—";
-                                    return (
-                                        <TableRow
-                                            key={s.id}
-                                            className="cursor-pointer"
-                                            onClick={() =>
-                                                navigate(
-                                                    `/projects/${project.slug}/hosts/${s.host_id}/files`,
+            {sessions && <InlineError error={error} onRetry={refresh} />}
+            {!sessions && (
+                <StateView state="loading" what="sessions" error={error} onRetry={refresh} />
+            )}
+            {sessions?.length === 0 && <NoSessions live={filter === "live"} q={q} onClear={() => setQuery("")} />}
+            {sessions && sessions.length > 0 && (
+                <Card flush>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[180px]">Session</TableHead>
+                                <TableHead>Host</TableHead>
+                                <TableHead>Ingress</TableHead>
+                                <TableHead className="w-[120px]">User</TableHead>
+                                <TableHead className="w-[140px]">Connected</TableHead>
+                                <TableHead className="w-[180px]">Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {sessions.map((s) => {
+                                const host = hostsByID[s.host_id];
+                                const primary =
+                                    host?.primary_alias ||
+                                    host?.hostname ||
+                                    host?.machine_id?.slice(0, 8) ||
+                                    "—";
+                                return (
+                                    <TableRow
+                                        key={s.id}
+                                        className="cursor-pointer"
+                                        onClick={() =>
+                                            navigate(
+                                                `/projects/${project.slug}/hosts/${s.host_id}/files`,
+                                            )
+                                        }
+                                    >
+                                        <TableCell>
+                                            <Mono>{`${s.id.slice(0, 16)}…`}</Mono>
+                                        </TableCell>
+                                        <TableCell>
+                                            {host ? (
+                                                <span className="text-text-primary">
+                                                    {primary}
+                                                </span>
+                                            ) : (
+                                                <Mono>{`${s.host_id.slice(0, 8)}…`}</Mono>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {s.ingress_addr ? (
+                                                <Mono>{s.ingress_addr}</Mono>
+                                            ) : (
+                                                "—"
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {s.user ? (
+                                                s.user === "root" ? (
+                                                    <Badge tone="warning">root</Badge>
+                                                ) : (
+                                                    <Mono>{s.user}</Mono>
                                                 )
-                                            }
-                                        >
-                                            <TableCell>
-                                                <Mono>{`${s.id.slice(0, 16)}…`}</Mono>
-                                            </TableCell>
-                                            <TableCell>
-                                                {host ? (
-                                                    <span className="text-text-primary">
-                                                        {primary}
-                                                    </span>
-                                                ) : (
-                                                    <Mono>{`${s.host_id.slice(0, 8)}…`}</Mono>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {s.ingress_addr ? (
-                                                    <Mono>{s.ingress_addr}</Mono>
-                                                ) : (
-                                                    "—"
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {s.user ? (
-                                                    s.user === "root" ? (
-                                                        <StatusPill tone="warning">root</StatusPill>
-                                                    ) : (
-                                                        <Mono>{s.user}</Mono>
-                                                    )
-                                                ) : (
-                                                    "—"
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-text-secondary">
-                                                {fromNow(s.connected_at)}
-                                            </TableCell>
-                                            <TableCell>
-                                                {s.disconnected_at ? (
-                                                    <StatusPill tone="neutral">
-                                                        {`closed ${fromNow(s.disconnected_at)}`}
-                                                    </StatusPill>
-                                                ) : (
-                                                    <StatusPill tone="success">live</StatusPill>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                    </Card>
-                )}
-                {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
-            </div>
-        </div>
+                                            ) : (
+                                                "—"
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-text-secondary">
+                                            {fromNow(s.connected_at)}
+                                        </TableCell>
+                                        <TableCell>
+                                            {s.disconnected_at ? (
+                                                <Badge tone="neutral">
+                                                    {`closed ${fromNow(s.disconnected_at)}`}
+                                                </Badge>
+                                            ) : (
+                                                <Badge tone="success">live</Badge>
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </Card>
+            )}
+            {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
+        </PageBody>
     );
 }
 
-// NoSessions says why the list is empty: nothing matches the search q,
-// or there is nothing to list.
-function NoSessions({ live, q }: { live: boolean; q: string }) {
-    if (q) return <EmptyState title="No matches" description={`No session matches "${q}".`} />;
+// NoSessions says why there is nothing to list.
+function NoSessions({ live, q, onClear }: { live: boolean; q: string; onClear: () => void }) {
+    if (q) {
+        return (
+            <StateView state="no-match" what="sessions" description={`No session matches "${q}".`} onClear={onClear} />
+        );
+    }
     return (
-        <EmptyState
+        <StateView state="empty"
             icon={<ShieldCheck className="size-5" />}
             title={live ? "No live sessions" : "No sessions yet"}
             description={

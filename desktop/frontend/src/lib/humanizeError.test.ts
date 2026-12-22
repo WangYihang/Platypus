@@ -71,6 +71,13 @@ describe("humanizeError — plugin_not_installed", () => {
 // a plain object — a parsed JSON error body, a rejected non-Error —
 // reached the user's toast as the literal "[object Object]". That is
 // worse than the raw message this module was written to replace.
+describe("humanizeError — offline host", () => {
+    it("says the host is offline, not that it no longer exists", () => {
+        expect(humanizeError(new Error('404: {"error":"agent not connected"}'))).toMatch(/offline/);
+        expect(humanizeError(new Error('404: {"error":"host not found"}'))).toMatch(/no longer exists/);
+    });
+});
+
 describe("humanizeError on non-Error throws", () => {
     it("never renders [object Object]", () => {
         for (const thrown of [

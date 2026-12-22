@@ -1,34 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Card from "../../../components/Card";
-import EmptyState from "../../../components/EmptyState";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../../components/Mono";
 import RefreshButton from "../../../components/RefreshButton";
 import Toolbar from "../../../components/Toolbar";
-import { font, palette, radius, space } from "../../../layout/theme";
 import {
     InstallArtifactListItem,
     IssueInstallResponse,
     listInstallArtifacts,
     revokeInstallArtifact,
 } from "../../../lib/api";
-import { humanizeError } from "../../../lib/humanizeError";
 import { fromNow } from "../../../lib/time";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
     Table,
@@ -43,6 +30,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import StatusBadge from "../StatusBadge";
 import IssueInstallDialog from "./IssueInstallDialog";
 import IssuedInstallDialog from "./IssuedInstallDialog";
+import StateView from "@/components/StateView";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import InlineError from "@/components/InlineError";
+import { isForbidden } from "@/lib/deniedPermission";
 
 interface Props {
     projectID: string;
@@ -82,23 +73,11 @@ export default function InstallPanel({ projectID, projectSlug }: Props) {
         void queryClient.invalidateQueries({ queryKey: installArtifactsKey });
     }, [queryClient, installArtifactsKey]);
 
-    useEffect(() => {
-        if (error) {
-            toast.error(`Couldn't load install commands: ${humanizeError(error)}`);
-        }
-    }, [error]);
-
     async function confirmRevoke() {
         if (!pendingRevoke) return;
-        const r = pendingRevoke;
-        setPendingRevoke(null);
-        try {
-            await revokeInstallArtifact(projectID, r.download_id);
-            toast.success("Install link revoked");
-            refresh();
-        } catch (e) {
-            toast.error(`Couldn't revoke: ${humanizeError(e)}`);
-        }
+        await revokeInstallArtifact(projectID, pendingRevoke.download_id);
+        toast.success("Install link revoked");
+        refresh();
     }
 
     return (
@@ -121,34 +100,21 @@ export default function InstallPanel({ projectID, projectSlug }: Props) {
                 right={
                     <>
                         <RefreshButton loading={loading} onClick={refresh} />
-                        <Button size="sm" onClick={() => setIssueOpen(true)}>
-                            <Plus className="size-3.5" />
-                            Generate install command
-                        </Button>
+                        {!isForbidden(error) && (
+                            <Button size="sm" onClick={() => setIssueOpen(true)}>
+                                <Plus className="size-3.5" />
+                                Generate install command
+                            </Button>
+)}
                     </>
                 }
             />
-            {error && (
-                <div
-                    style={{
-                        marginBottom: space[3],
-                        padding: `${space[3]} ${space[4]}`,
-                        border: `1px solid ${palette.danger}`,
-                        borderRadius: radius.md,
-                        color: palette.danger,
-                        fontSize: font.size.sm,
-                    }}
-                >
-                    {humanizeError(error)}
-                </div>
-            )}
-            <Card padding={0}>
+            {rows && <InlineError error={error} onRetry={refresh} />}
+            <Card flush>
                 {rows === null ? (
-                    <div className="flex items-center justify-center p-10">
-                        <Loader2 className="size-5 animate-spin text-text-muted" />
-                    </div>
+                    <StateView state="loading" what="install commands" error={error} onRetry={refresh} />
                 ) : rows.length === 0 ? (
-                    <EmptyState
+                    <StateView state="empty"
                         title="No install commands yet"
                         description="Generate one for a host in this project."
                     />
@@ -182,28 +148,15 @@ export default function InstallPanel({ projectID, projectSlug }: Props) {
                 onClose={() => setLastIssued(null)}
             />
 
-            <AlertDialog
+            <ConfirmDialog
                 open={pendingRevoke !== null}
                 onOpenChange={(o) => !o && setPendingRevoke(null)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Revoke install link?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            The curl command will stop working immediately.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={confirmRevoke}
-                            variant="destructive"
-                        >
-                            Revoke
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title="Revoke install link?"
+                description="The curl command will stop working immediately."
+                confirmLabel="Revoke"
+                destructive
+                onConfirm={confirmRevoke}
+            />
         </>
     );
 }
@@ -266,8 +219,9 @@ function InstallArtifactsTable({
                             {!r.revoked && r.status !== "consumed" && (
                                 <Button
                                     variant="ghost"
-                                    size="sm"
-                                    className="h-auto px-2 py-1 text-destructive hover:text-destructive"
+                                    size="icon-sm"
+                                    className="text-danger hover:text-danger"
+                                    aria-label={`Revoke ${r.download_id}`}
                                     onClick={() => onRevoke(r)}
                                 >
                                     <Trash2 className="size-3.5" />

@@ -2,7 +2,7 @@ import { CSSProperties } from "react";
 
 import { font, palette, radius } from "../layout/theme";
 
-// InlineBar renders the thin "[▰▰▰░░] 42%" style inline progress bar
+// UsageBar renders the thin "[▰▰▰░░] 42%" style inline progress bar
 // the redesign uses for CPU / MEM / DISK on every host listing. The
 // bar is neutral until the value needs attention: amber from 80%.
 //
@@ -23,7 +23,7 @@ interface Props {
     "data-testid"?: string;
 }
 
-export default function InlineBar({
+export default function UsageBar({
     value,
     width = 64,
     color,

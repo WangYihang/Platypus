@@ -24,6 +24,17 @@ vi.mock("../lib/api/hosts", async (orig) => ({
     setInventoryPolicy: vi.fn(),
 }));
 
+// Settings are for admins.
+vi.mock("@/lib/auth", async (orig) => ({
+    ...(await orig<typeof import("@/lib/auth")>()),
+    getSessionUser: vi.fn(() => ({ id: "u1", username: "ada", role: "admin" })),
+}));
+
+vi.mock("@/lib/api", async (orig) => ({
+    ...(await orig<typeof import("@/lib/api")>()),
+    listProjectMembers: vi.fn(async () => [{ user_id: "u2", username: "vera", role: "viewer" }]),
+}));
+
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("../layout/ProjectShell", () => {
@@ -47,6 +58,8 @@ import { setProjectLogForwardLevel } from "../lib/api/projects";
 import { getInventoryPolicy, setInventoryPolicy } from "../lib/api/hosts";
 import { toast } from "sonner";
 import ProjectSettings from "./ProjectSettings";
+import { getSessionUser } from "@/lib/auth";
+import { pickOption } from "@/testing/dialogs";
 
 const basePolicy = {
     project_id: "p1",
@@ -69,10 +82,18 @@ function renderInRouter(ui: React.ReactElement) {
 }
 
 describe("<ProjectSettings>", () => {
+    it("tells a viewer which role is needed instead of showing the editors", async () => {
+        vi.mocked(getSessionUser).mockReturnValue({ id: "u2", username: "vera", role: "viewer" });
+        renderInRouter(<ProjectSettings />);
+        expect(await screen.findByText(/admin role/i)).toBeInTheDocument();
+        expect(screen.queryByText(/danger zone/i)).not.toBeInTheDocument();
+        vi.mocked(getSessionUser).mockReturnValue({ id: "u1", username: "ada", role: "admin" });
+    });
+
     it("renders the Identity card with project metadata", () => {
         renderInRouter(<ProjectSettings />);
         expect(screen.getByText(/identity/i)).toBeInTheDocument();
-        // The slug appears twice: once in the PageHeader subtitle
+        // The slug appears twice: once in the page subtitle
         // ("Project · test-project") and once in the Identity card's
         // Mono. Just assert at least one match.
         expect(screen.getAllByText(/test-project/i).length).toBeGreaterThan(0);
@@ -102,13 +123,13 @@ describe("<ProjectSettings>", () => {
         expect(screen.getByText("Log forwarding")).toBeInTheDocument();
         expect(screen.getByText(/encrypted agent link/)).toBeInTheDocument();
         const select = screen.getByRole("combobox", { name: /forward agent/i });
-        expect(select).toHaveValue("warn");
-        fireEvent.change(select, { target: { value: "info" } });
+        expect(select).toHaveTextContent(/warn/i);
+        await pickOption(select, /info/i);
         await waitFor(() =>
             expect(setProjectLogForwardLevel).toHaveBeenCalledWith("p1", "info"),
         );
         await waitFor(() => expect(refresh).toHaveBeenCalled());
-        expect(select).toHaveValue("info");
+        expect(select).toHaveTextContent(/info/i);
     });
 
     it("saves a masked inventory policy with custom patterns", async () => {
@@ -121,7 +142,7 @@ describe("<ProjectSettings>", () => {
         renderInRouter(<ProjectSettings />);
         const modeSelect = () => screen.getByRole("combobox", { name: /inventory policy mode/i });
         await waitFor(() => expect(modeSelect()).not.toBeDisabled());
-        fireEvent.change(modeSelect(), { target: { value: "masked" } });
+        await pickOption(modeSelect(), /mask/i);
         const patterns = screen.getByRole("textbox", { name: /redact patterns/i });
         fireEvent.change(patterns, { target: { value: "DB_*\n\n" } });
         fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
@@ -141,7 +162,7 @@ describe("<ProjectSettings>", () => {
         vi.mocked(setInventoryPolicy).mockResolvedValue({ ...basePolicy, collect_history: false });
         renderInRouter(<ProjectSettings />);
         const toggle = () =>
-            screen.getByRole("checkbox", { name: /collect command history automatically/i });
+            screen.getByRole("checkbox", { name: "Command history" });
         await waitFor(() => expect(toggle()).not.toBeDisabled());
         expect(toggle()).toBeChecked();
         fireEvent.click(toggle());
@@ -164,10 +185,10 @@ describe("<ProjectSettings>", () => {
         });
         renderInRouter(<ProjectSettings />);
         const toggle = () =>
-            screen.getByRole("checkbox", { name: /collect command history automatically/i });
+            screen.getByRole("checkbox", { name: "Command history" });
         await waitFor(() => expect(toggle()).not.toBeDisabled());
         expect(toggle()).not.toBeChecked();
-        expect(screen.getByRole("checkbox", { name: /collect environment automatically/i })).toBeChecked();
+        expect(screen.getByRole("checkbox", { name: "Environment" })).toBeChecked();
     });
 
     it("names the missing permission when saving is refused", async () => {
@@ -179,7 +200,7 @@ describe("<ProjectSettings>", () => {
         await waitFor(() => expect(save()).not.toBeDisabled());
         fireEvent.click(save());
         await waitFor(() =>
-            expect(toast.error).toHaveBeenCalledWith("Your project role lacks inventory:policy"),
+            expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("lacks the inventory:policy permission")),
         );
     });
 });

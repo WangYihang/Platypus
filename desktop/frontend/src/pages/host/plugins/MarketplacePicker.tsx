@@ -5,17 +5,17 @@
 import { useMemo, useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 
 import type { DeclaredCapability } from "@/components/CapabilityConfirmDialog";
-import EmptyState from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { font, palette, radius, space } from "@/layout/theme";
-import { humanizeError } from "@/lib/humanizeError";
+import { space } from "@/layout/theme";
 import { MarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
 
 import PublisherBadge from "./PublisherBadge";
+import StateView from "@/components/StateView";
+import { Button } from "@/components/ui/button";
+import ChoiceCard from "@/components/ChoiceCard";
 
 /** The search box's hint: the server matches name, id and description. */
 export const MARKETPLACE_SEARCH_PLACEHOLDER = "Search by plugin name, id or description…";
@@ -43,23 +43,16 @@ export function TagChips({ filter }: { filter: ReturnType<typeof useTagFilter> }
     return (
         <div data-testid="marketplace-tags" style={{ display: "flex", flexWrap: "wrap", gap: space[1] }}>
             {filter.tags.map((t) => (
-                <button
+                <Button
                     key={t}
                     type="button"
+                    size="xs"
+                    variant={filter.active === t ? "secondary" : "outline"}
                     aria-pressed={filter.active === t}
                     onClick={() => filter.toggle(t)}
-                    style={{
-                        fontSize: font.size.xs,
-                        padding: "1px 8px",
-                        borderRadius: radius.pill,
-                        cursor: "pointer",
-                        border: `1px solid ${filter.active === t ? palette.info : palette.border}`,
-                        color: filter.active === t ? palette.info : palette.textSecondary,
-                        background: "transparent",
-                    }}
                 >
                     {t}
-                </button>
+                </Button>
             ))}
         </div>
     );
@@ -81,6 +74,7 @@ export function MarketplacePicker({ open, onPick }: { open: boolean; onPick: (p:
             plugins={plugins.data ?? []}
             isLoading={plugins.isLoading}
             error={plugins.error}
+            onRetry={plugins.refetch}
             onPick={onPick}
         />
     );
@@ -102,6 +96,7 @@ function PickerBody({
     plugins,
     isLoading,
     error,
+    onRetry,
     onPick,
 }: {
     query: string;
@@ -109,6 +104,7 @@ function PickerBody({
     plugins: MarketplacePlugin[];
     isLoading: boolean;
     error: unknown;
+    onRetry: () => unknown;
     onPick: (p: MarketplacePlugin) => void;
 }) {
     const tags = useTagFilter(plugins);
@@ -121,17 +117,10 @@ function PickerBody({
                 autoFocus
             />
             <TagChips filter={tags} />
-            {isLoading ? (
-                <div style={{ display: "flex", justifyContent: "center", padding: space[5] }}>
-                    <Loader2 className="size-5 animate-spin" />
-                </div>
-            ) : error ? (
-                <EmptyState
-                    title="Couldn't load marketplace"
-                    description={humanizeError(error)}
-                />
+            {isLoading || error ? (
+                <StateView state="loading" what="the marketplace" error={error} onRetry={onRetry} />
             ) : plugins.length === 0 ? (
-                <EmptyState
+                <StateView state="empty"
                     title="No plugins"
                     description={
                         query
@@ -153,71 +142,19 @@ function PickerBody({
                     >
                         {tags.filtered.map((p) => (
                             <li key={`${p.plugin_id}@${p.version}`}>
-                                <button
-                                    type="button"
-                                    onClick={() => onPick(p)}
-                                    style={{
-                                        width: "100%",
-                                        textAlign: "left",
-                                        border: `1px solid ${palette.border}`,
-                                        borderRadius: radius.lg,
-                                        padding: space[3],
-                                        background: palette.surface,
-                                        cursor: "pointer",
-                                        display: "flex",
-                                        flexDirection: "column",
-                                        gap: 2,
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            display: "flex",
-                                            justifyContent: "space-between",
-                                            alignItems: "baseline",
-                                        }}
-                                    >
-                                        <span
-                                            style={{
-                                                fontSize: font.size.sm,
-                                                fontWeight: 600,
-                                                color: palette.textPrimary,
-                                            }}
-                                        >
-                                            {p.name}
-                                        </span>
-                                        <span
-                                            style={{
-                                                fontSize: font.size.xs,
-                                                color: palette.textMuted,
-                                                display: "flex",
-                                                gap: space[2],
-                                                alignItems: "center",
-                                            }}
-                                        >
+                                <ChoiceCard
+                                    title={p.name}
+                                    badge={
+                                        <>
                                             <PublisherBadge status="marketplace" keyID={p.publisher_key_id} />
-                                            v{p.version}
-                                        </span>
-                                    </div>
-                                    <div
-                                        style={{
-                                            fontSize: font.size.xs,
-                                            color: palette.textMuted,
-                                            fontFamily: font.mono,
-                                        }}
-                                    >
-                                        {p.plugin_id}
-                                    </div>
-                                    {p.description && (
-                                        <div
-                                            style={{
-                                                fontSize: font.size.xs,
-                                                color: palette.textSecondary,
-                                            }}
-                                        >
-                                            {p.description}
-                                        </div>
-                                    )}
-                                </button>
+                                            <span className="font-mono text-xs text-text-muted">v{p.version}</span>
+                                        </>
+                                    }
+                                    onClick={() => onPick(p)}
+                                >
+                                    <span className="font-mono text-text-muted">{p.plugin_id}</span>
+                                    {p.description && <span>{p.description}</span>}
+                                </ChoiceCard>
                             </li>
                         ))}
                     </ul>

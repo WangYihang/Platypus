@@ -87,8 +87,8 @@ describe("<HistoryActivity>", () => {
             new Error('403: {"error":"insufficient project role","permission":"inventory:history"}'),
         );
         renderActivity();
-        expect(await screen.findByText(/cannot view this host's command history/)).toBeInTheDocument();
-        expect(screen.getByText("inventory:history")).toBeInTheDocument();
+        expect(await screen.findByText(/cannot see/i)).toBeInTheDocument();
+        expect(screen.getByText(/lacks the inventory:history permission/)).toBeInTheDocument();
     });
 
     it("says when the policy masked secrets", async () => {

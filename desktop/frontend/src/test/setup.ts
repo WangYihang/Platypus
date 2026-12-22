@@ -54,6 +54,10 @@ if (typeof window !== "undefined") {
                 dispatchEvent: () => false,
             } as unknown as MediaQueryList);
     }
+    // Radix Select scrolls the chosen option into view.
+    if (!("scrollIntoView" in Element.prototype)) {
+        Object.assign(Element.prototype, { scrollIntoView: () => {} });
+    }
     if (!("ResizeObserver" in window)) {
         class ResizeObserverStub {
             observe() {}

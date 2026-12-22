@@ -26,7 +26,11 @@ export function useHostListFilter(hosts: Host[] | null, fields: readonly HostSea
     // A large fleet renders a window at a time (#518); a new filter
     // starts again from the first window.
     const shown = useShowMore(filtered ?? [], `${query}\u0000${filterTags.join("\u0000")}`);
-    return { query, setQuery, tagFilter, filterTags, filtered, allTags, filtering, shown };
+    const clear = () => {
+        setQuery("");
+        tagFilter.clear();
+    };
+    return { query, setQuery, clear, tagFilter, filterTags, filtered, allTags, filtering, shown };
 }
 
 export type HostListFilter = ReturnType<typeof useHostListFilter>;
@@ -46,10 +50,9 @@ function hostMatchesFilter(
         .some((v) => String(v).toLowerCase().includes(q));
 }
 
-// noMatchDescription is the "No matches" empty-state text. fallback
-// is used when only the search text (no tag) is filtering.
-export function noMatchDescription(query: string, tags: readonly string[], fallback: string): string {
-    if (tags.length === 0) return fallback;
-    const matching = query.trim() ? ` matching "${query}"` : "";
-    return `No host${matching} carries all of: ${tags.join(", ")}.`;
+// noMatchDescription says what a search and tag filter looked for.
+export function noMatchDescription(query: string, tags: readonly string[]): string {
+    const q = query.trim();
+    if (tags.length === 0) return `No host matches "${q}".`;
+    return `No host${q && ` matching "${q}"`} carries all of: ${tags.join(", ")}.`;
 }

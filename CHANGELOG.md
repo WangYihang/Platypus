@@ -415,6 +415,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   **The collector `com.platypus.sys-ssh-audit-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation,
   with the scopes listed below. (#444)
+- (ui) The web and desktop UI share one set of building blocks. (#528) A
+  page that cannot load says why and offers Retry, instead of a spinner
+  that never ends or a message that disappears; a missing permission
+  says that your role does not allow it instead of blaming the agent.
+  Actions a role cannot perform are hidden or disabled on the pages that
+  know the role. A search or filter that hides everything says so and
+  can be cleared. Every dialog that deletes, revokes or stops something
+  has a red button and shows a failure inside the dialog. A secret shown
+  once (install command, enrollment token, personal access token) closes
+  only with "I have saved this"; generating an install command no longer
+  moves you to the hosts page, a notification offers it. Every page has
+  its title, and cards are bordered boxes without a fill.
 - (ui) One source for the look of the web and desktop UI. (#527)
   - `src/style.css` holds every colour, radius, spacing step and font;
     `layout/theme.ts` refers to its CSS variables. A test keeps raw

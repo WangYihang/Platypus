@@ -4,9 +4,8 @@ import { KeyRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import EmptyState from "../../components/EmptyState";
 import ResumableJobsPanel from "../../components/ResumableJobsPanel";
-import { font, radius, space, tones } from "../../layout/theme";
+import { space } from "../../layout/theme";
 import {
     AuditorResult,
     AvailableAuditor,
@@ -15,7 +14,6 @@ import {
     listAvailableAuditors,
     reauditHost,
 } from "../../lib/api";
-import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
 
 import CoveragePanel from "./config/CoveragePanel";
@@ -25,6 +23,8 @@ import {
     MetaStrip,
     useRefreshInterval,
 } from "./plugins/shared/MetaStrip";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
 
 interface Props {
     projectID: string;
@@ -169,17 +169,11 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                 onJobDone={onBackgroundAuditDone}
             />
 
-            {auditQuery.error && (
-                <Alert kind="danger">{humanizeError(auditQuery.error)}</Alert>
-            )}
-            {reaudit.error && (
-                <Alert kind="warning">
-                    Audit failed — {humanizeError(reaudit.error)}
-                </Alert>
-            )}
+            <InlineError error={auditQuery.error} onRetry={() => void auditQuery.refetch()} />
+            <InlineError error={reaudit.error} what="Audit failed" />
 
             {hasNeverAudited && auditors.length === 0 && (
-                <EmptyState
+                <StateView state="empty"
                     icon={<KeyRound />}
                     title="This host has not been audited yet"
                     description="Run a configuration audit to scan for credentials in environment variables, shell history, and known config files."
@@ -188,9 +182,9 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                             type="button"
                             size="sm"
                             onClick={() => reaudit.mutate({})}
-                            disabled={isAnyRunning}
+                            loading={isAnyRunning}
                         >
-                            {isAnyRunning ? "Auditing…" : "Run first audit"}
+                            Run first audit
                         </Button>
                     }
                 />
@@ -228,31 +222,6 @@ function useDerivedAuditors(
             applicable: a.status !== "skipped",
         }));
     }, [live, audit]);
-}
-
-function Alert({
-    kind,
-    children,
-}: {
-    kind: "danger" | "warning";
-    children: React.ReactNode;
-}) {
-    const { fg, bg } = tones[kind];
-    return (
-        <div
-            role="alert"
-            style={{
-                fontSize: font.size.xs,
-                color: fg,
-                background: bg,
-                border: `1px solid ${fg}`,
-                borderRadius: radius.sm,
-                padding: `${space[2]} ${space[3]}`,
-            }}
-        >
-            {children}
-        </div>
-    );
 }
 
 export default ConfigTab;

@@ -1,6 +1,6 @@
 import { CircleOff, Clock } from "lucide-react";
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/alert";
 import type { ListRecordingsResponse } from "../../lib/api";
 
 /** The recording settings a recordings list reports (#519). */
@@ -25,22 +25,19 @@ export default function RecordingPolicyNotice({ policy }: { policy?: RecordingPo
     const days = policy?.retention_days ?? 0;
     if (!off && days <= 0) return null;
     return (
-        <Alert className="mb-4" data-testid="recording-policy-notice">
-            {off ? <CircleOff /> : <Clock />}
-            <AlertTitle>
-                {off ? "Terminal recording is turned off" : "Recordings are kept for a limited time"}
-            </AlertTitle>
-            <AlertDescription>
-                {off && (
-                    <p>New terminal sessions are not recorded. Existing recordings stay viewable.</p>
-                )}
-                {days > 0 && (
-                    <p>
-                        Recordings that started more than {days} day{days === 1 ? "" : "s"} ago are
-                        deleted automatically.
-                    </p>
-                )}
-            </AlertDescription>
+        <Alert
+            data-testid="recording-policy-notice"
+            tone={off ? "warning" : "neutral"}
+            icon={off ? <CircleOff className="text-warning" /> : <Clock />}
+            title={off ? "Terminal recording is turned off" : "Recordings are kept for a limited time"}
+        >
+            {off && <p>New terminal sessions are not recorded. Existing recordings stay viewable.</p>}
+            {days > 0 && (
+                <p>
+                    Recordings that started more than {days} day{days === 1 ? "" : "s"} ago are deleted
+                    automatically.
+                </p>
+            )}
         </Alert>
     );
 }

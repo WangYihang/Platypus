@@ -1,4 +1,4 @@
-import { Loader2, Pencil, Plus, Trash2, AlertTriangle } from "lucide-react";
+import { Pencil, Plus, Trash2, AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -11,6 +11,9 @@ import {
 } from "../../../../lib/api";
 import { archLabel, osLabel } from "../../../enrollment/platforms";
 import { humanizeError } from "../../../../lib/humanizeError";
+import StateView from "@/components/StateView";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 
 export type PresetsState =
     | { status: "loading" }
@@ -47,18 +50,8 @@ export default function PickPresetStep({
 }: Props) {
     if (state.status === "loading") {
         return (
-            <div
-                data-testid="enroll-wizard-pick-preset"
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    fontSize: font.size.sm,
-                    color: palette.textMuted,
-                    padding: space[4],
-                }}
-            >
-                <Loader2 className="size-4 animate-spin" /> Loading presets…
+            <div data-testid="enroll-wizard-pick-preset">
+                <StateView state="loading" what="presets" />
             </div>
         );
     }
@@ -68,9 +61,9 @@ export default function PickPresetStep({
                 data-testid="enroll-wizard-pick-preset"
                 className="space-y-3"
             >
-                <div style={{ fontSize: font.size.sm, color: palette.danger }}>
+                <Alert tone="danger">
                     Couldn't load presets: {state.message}
-                </div>
+                </Alert>
                 <Button
                     variant="outline"
                     size="sm"
@@ -173,7 +166,7 @@ function PresetCard({
         <div
             role="listitem"
             data-testid={`enroll-wizard-preset-${preset.preset_id}`}
-            className="rounded border border-border bg-surface"
+            className="rounded-lg border border-border"
             style={{ padding: space[3] }}
         >
             <div
@@ -196,20 +189,7 @@ function PresetCard({
                         }}
                     >
                         <span>{preset.name}</span>
-                        {preset.is_seed && (
-                            <span
-                                style={{
-                                    fontSize: font.size.xs,
-                                    color: palette.textMuted,
-                                    fontWeight: 500,
-                                    border: `1px solid ${palette.border}`,
-                                    borderRadius: radius.sm,
-                                    padding: "0 4px",
-                                }}
-                            >
-                                system
-                            </span>
-                        )}
+                        {preset.is_seed && <Badge>system</Badge>}
                     </div>
                     <div
                         style={{
@@ -262,6 +242,7 @@ function PresetCard({
                         size="sm"
                         onClick={onEdit}
                         title="Edit in wizard"
+                        aria-label={`Edit preset ${preset.name}`}
                         data-testid={`enroll-wizard-preset-edit-${preset.preset_id}`}
                     >
                         <Pencil className="size-3.5" />
@@ -269,7 +250,7 @@ function PresetCard({
                     <Button
                         variant="ghost"
                         size="sm"
-                        disabled={deleting}
+                        loading={deleting}
                         onClick={async () => {
                             setDeleting(true);
                             try {
@@ -287,13 +268,10 @@ function PresetCard({
                             }
                         }}
                         title="Delete preset"
+                        aria-label={`Delete preset ${preset.name}`}
                         data-testid={`enroll-wizard-preset-delete-${preset.preset_id}`}
                     >
-                        {deleting ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                            <Trash2 className="size-3.5" />
-                        )}
+                        <Trash2 className="size-3.5" />
                     </Button>
                 </div>
             </div>

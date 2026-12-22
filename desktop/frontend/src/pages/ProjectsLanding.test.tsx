@@ -27,7 +27,7 @@ function renderInRouter(ui: React.ReactElement) {
 // something they can act on.
 
 describe("<ProjectsLanding> empty state", () => {
-    it("tells admins they can create projects from the sidebar", () => {
+    it("tells admins they can create projects from the project menu", () => {
         useShellMock.mockReturnValue({
             projects: [],
             project: null,
@@ -41,7 +41,7 @@ describe("<ProjectsLanding> empty state", () => {
         });
         renderInRouter(<ProjectsLanding />);
         expect(
-            screen.getByText(/create projects from the sidebar/i),
+            screen.getByText(/use new project in the project menu/i),
         ).toBeInTheDocument();
     });
 
@@ -62,7 +62,7 @@ describe("<ProjectsLanding> empty state", () => {
             screen.getByText(/ask your admin/i),
         ).toBeInTheDocument();
         expect(
-            screen.queryByText(/create projects from the sidebar/i),
+            screen.queryByText(/use new project/i),
         ).toBeNull();
     });
 });

@@ -7,12 +7,12 @@ import {
     useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Loader2, TerminalSquare } from "lucide-react";
+import { Archive, TerminalSquare } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { font, palette, radius, space } from "../layout/theme";
+import { space } from "../layout/theme";
 import {
     Host,
     HostSysInfo,
@@ -22,18 +22,7 @@ import {
     getHostSysInfo,
     listHostSessions,
 } from "../lib/api";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { useMutation } from "@tanstack/react-query";
 import { humanizeError } from "../lib/humanizeError";
 import { NotifyEvent, SessionEventPayload, onNotify } from "../lib/notify";
 import { qk } from "../lib/queryKeys";
@@ -61,6 +50,10 @@ import {
 import PluginsTab from "./host/PluginsTab";
 
 import { Button } from "@/components/ui/button";
+import StateView from "@/components/StateView";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { hostLastSeen, hostOnline, hostPending } from "@/lib/time";
+import { belowAdmin, useProjectRole } from "@/lib/useProjectRole";
 
 interface Props {
     projectID: string;
@@ -132,15 +125,10 @@ export default function HostView({ projectID, hostID }: Props) {
     );
     const sysInfo: HostSysInfo | null = sysInfoQuery.data ?? null;
     const sysInfoError: string | null = sysInfoQuery.error
-        ? String(sysInfoQuery.error)
+        ? humanizeError(sysInfoQuery.error)
         : null;
     const sysInfoLoading = sysInfoQuery.isFetching;
     const loading = hostQuery.isFetching || sessionsQuery.isFetching;
-    const error: string | null = hostQuery.error
-        ? String(hostQuery.error)
-        : sessionsQuery.error
-          ? String(sessionsQuery.error)
-          : null;
 
     // pickedSessionID drives which session Terminal / Files operate
     // on. Despite the name, the value is the host's agent_id, not the
@@ -163,6 +151,7 @@ export default function HostView({ projectID, hostID }: Props) {
     }, [sessions, host?.agent_id]);
 
     const project = useCurrentProject();
+    const role = useProjectRole(project.id);
     const navigate = useNavigate();
     const { openShell } = useGlobalTerminal();
     const { tab: tabParam } = useParams<{ tab?: string }>();
@@ -198,19 +187,15 @@ export default function HostView({ projectID, hostID }: Props) {
     // the hook count is the same on every render — see PluginsTab for
     // what happens when a guard sneaks above a hook.
     const [archiveOpen, setArchiveOpen] = useState(false);
-    const archiveMu = useMutation({
-        mutationFn: (reason: string = "") => archiveHost(project.id, hostID, reason),
-        onSuccess: () => {
-            toast.success("Host archived");
-            void queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
-            void queryClient.invalidateQueries({ queryKey: qk.archivedHosts(project.id) });
-            void queryClient.invalidateQueries({ queryKey: qk.pendingHosts(project.id) });
-            void queryClient.invalidateQueries({ queryKey: qk.pendingHostsCount(project.id) });
-            setArchiveOpen(false);
-            void navigate(`/projects/${project.slug}/hosts`);
-        },
-        onError: (e) => toast.error(humanizeError(e)),
-    });
+    async function archive() {
+        await archiveHost(project.id, hostID, "");
+        toast.success("Host archived");
+        void queryClient.invalidateQueries({ queryKey: qk.hosts(project.id) });
+        void queryClient.invalidateQueries({ queryKey: qk.archivedHosts(project.id) });
+        void queryClient.invalidateQueries({ queryKey: qk.pendingHosts(project.id) });
+        void queryClient.invalidateQueries({ queryKey: qk.pendingHostsCount(project.id) });
+        void navigate(`/projects/${project.slug}/hosts`);
+    }
 
     // Per-activity scroll preservation. Each activity panel shares one
     // scroll container; without help every switch resets scrollTop to
@@ -266,37 +251,22 @@ export default function HostView({ projectID, hostID }: Props) {
         return () => offs.forEach((off) => off());
     }, [projectID, hostID, refetchSessions]);
 
-    if (loading && !host) {
+    if (!host) {
         return (
-            <div className="flex items-center justify-center p-20">
-                <Loader2 className="size-5 animate-spin text-text-muted" />
-            </div>
+            <StateView
+                state="loading"
+                what="the host"
+                error={hostQuery.error}
+                onRetry={hostQuery.refetch}
+            />
         );
     }
-    if (error && !host) {
-        return (
-            <div style={{ padding: space[5] }}>
-                <div
-                    style={{
-                        padding: `${space[3]} ${space[4]}`,
-                        border: `1px solid ${palette.danger}`,
-                        borderRadius: radius.md,
-                        color: palette.danger,
-                        fontSize: font.size.sm,
-                    }}
-                >
-                    {error}
-                </div>
-            </div>
-        );
-    }
-    if (!host) return null;
 
     const primary =
         host.primary_alias || host.hostname || host.machine_id?.slice(0, 8) || "unknown";
+    const offline = !hostPending(host) && !hostOnline(host);
     const liveSessions = sessions.filter((s) => !s.disconnected_at);
     const liveCount = liveSessions.length;
-    const canOpenShell = liveCount > 0 && !!host.agent_id;
     // shell undefined opens the host's remembered shell (#500).
     const openHostShell = (shell?: string) => {
         if (!host.agent_id) return;
@@ -310,75 +280,28 @@ export default function HostView({ projectID, hostID }: Props) {
         });
     };
 
-    const headerActions = (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
-            <span style={{ display: "inline-flex" }}>
-                <Button
-                    size="icon-sm"
-                    variant="outline"
-                    disabled={!canOpenShell}
-                    onClick={() => openHostShell()}
-                    className="rounded-r-none"
-                    aria-label="Open terminal"
-                    title={canOpenShell ? "Open a shell in the bottom drawer" : "No live agent session"}
-                >
-                    <TerminalSquare className="size-3.5" />
-                </Button>
-                <ShellPickerButton
-                    os={host.os}
-                    hostId={hostID}
-                    disabled={!canOpenShell}
-                    onOpen={openHostShell}
-                />
-            </span>
-            <Button
-                size="icon-sm"
-                variant="outline"
-                onClick={() => setArchiveOpen(true)}
-                aria-label="Archive host"
-                title="Archive this host — removes it from the fleet list, keeps its history"
-            >
-                <Archive className="size-3.5" />
-            </Button>
-            <RefreshButton
-                loading={loading}
-                onClick={refresh}
-                iconOnly
-                aria-label="Refresh"
-                title="Refresh host"
-            />
-        </span>
-    );
-
-    const archiveDialog = (
-        <AlertDialog open={archiveOpen} onOpenChange={setArchiveOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Archive {primary}?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        It drops out of the fleet list and the approval queue. Its
-                        terminal recordings, security scans and config audits are kept,
-                        and you can restore it from Hosts → Archived. If the agent
-                        reconnects, the host comes back on its own.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={() => archiveMu.mutate("")}
-                        disabled={archiveMu.isPending}
-                    >
-                        Archive
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-    );
-
     return (
         <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-            <HostHeaderBar project={project} host={host} actions={headerActions} />
-            {archiveDialog}
+            <HostHeaderBar project={project} host={host} actions={
+                <HostActions
+                    os={host.os}
+                    hostID={hostID}
+                    role={role}
+                    live={liveCount > 0 && !!host.agent_id}
+                    loading={loading}
+                    onOpenShell={openHostShell}
+                    onArchive={() => setArchiveOpen(true)}
+                    onRefresh={refresh}
+                />
+            } />
+            <ConfirmDialog
+                open={archiveOpen}
+                onOpenChange={setArchiveOpen}
+                title={`Archive ${primary}?`}
+                description="It drops out of the fleet list and the approval queue. Its terminal recordings, security scans and config audits are kept, and you can restore it from Hosts → Archived. If the agent reconnects, the host comes back on its own."
+                confirmLabel="Archive"
+                onConfirm={archive}
+            />
             <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
                 <ActivityBar
                     active={activeActivity}
@@ -400,122 +323,127 @@ export default function HostView({ projectID, hostID }: Props) {
                         refreshSysInfo,
                     }}
                 >
-                <div
-                    style={{
-                        flex: 1,
-                        minWidth: 0,
-                        minHeight: 0,
-                        display: "flex",
-                        flexDirection: "column",
-                    }}
-                >
                     <div
-                        ref={scrollRef}
                         style={{
                             flex: 1,
+                            minWidth: 0,
                             minHeight: 0,
-                            // Files manages its own internal scroll (file
-                            // list and viewer scroll independently); the
-                            // outer container must not race with the inner
-                            // regions or the toggle/breadcrumb chrome
-                            // would slide below the fold. Other activities
-                            // are card stacks that need outer scroll.
-                            overflow: activeActivity === "files" ? "hidden" : "auto",
                             display: "flex",
                             flexDirection: "column",
                         }}
                     >
-                        {/* Q2-Q4 moved Files / Info / Sessions /
-                            Processes / Security / Config into
-                            PLUGIN_UI_REGISTRY. The pluginEntries.map
-                            block below renders them via activityKey
-                            lookup, with adapters reading host / sysInfo
-                            / sessions / hostID from HostContextProvider.
-                            Only the Plugins catalogue tab stays hardcoded
-                            — it's the registry's manager itself. */}
+                        {offline && (
+                            <div className="px-4 pt-4">
+                                <StateView state="offline" lastSeen={hostLastSeen(host)} />
+                            </div>
+                        )}
                         <div
+                            ref={scrollRef}
                             style={{
-                                display: activeActivity === "plugins" ? "block" : "none",
-                                padding: space[4],
+                                flex: 1,
+                                minHeight: 0,
+                                // Files manages its own internal scroll (file
+                                // list and viewer scroll independently); the
+                                // outer container must not race with the inner
+                                // regions or the toggle/breadcrumb chrome
+                                // would slide below the fold. Other activities
+                                // are card stacks that need outer scroll.
+                                overflow: activeActivity === "files" ? "hidden" : "auto",
+                                display: "flex",
+                                flexDirection: "column",
                             }}
                         >
-                            <PluginsTab
+                            {/* Q2-Q4 moved Files / Info / Sessions /
+                                Processes / Security / Config into
+                                PLUGIN_UI_REGISTRY. The pluginEntries.map
+                                block below renders them via activityKey
+                                lookup, with adapters reading host / sysInfo
+                                / sessions / hostID from HostContextProvider.
+                                Only the Plugins catalogue tab stays hardcoded
+                                — it's the registry's manager itself. */}
+                            <div
+                                style={{
+                                    display: activeActivity === "plugins" ? "block" : "none",
+                                    padding: space[4],
+                                }}
+                            >
+                                <PluginsTab
+                                    projectID={projectID}
+                                    hostID={hostID}
+                                    agentID={agentID}
+                                    hostOS={hostOS}
+                                    active={activeActivity === "plugins"}
+                                />
+                            </div>
+                            {/* Plugin-shipped activity bodies. Each
+                                registry entry gets its own keyed-by-id
+                                container so React preserves component
+                                state when the operator switches between
+                                sibling plugin tabs. */}
+                            {pluginEntries.map((entry) => {
+                                const isActive =
+                                    activeActivity === entryActivityKey(entry);
+                                const Component = entry.component;
+                                // The Files tab needs special padding +
+                                // flex sizing (the file browser is full-
+                                // bleed); other tabs are card stacks that
+                                // get the standard space[4] gutter. The
+                                // Q2 migration kept this special-case so
+                                // FilesActivity-as-plugin-entry visually
+                                // matches the legacy hardcoded path.
+                                const isFilesEntry =
+                                    entryActivityKey(entry) === "files";
+                                return (
+                                    <div
+                                        key={entry.pluginID}
+                                        data-testid={`host-tab-body-${entry.pluginID}`}
+                                        style={
+                                            isFilesEntry
+                                                ? {
+                                                      display: isActive
+                                                          ? "flex"
+                                                          : "none",
+                                                      flexDirection: "column",
+                                                      flex: 1,
+                                                      minHeight: 0,
+                                                      padding: space[3],
+                                                  }
+                                                : {
+                                                      display: isActive
+                                                          ? "block"
+                                                          : "none",
+                                                      padding: space[4],
+                                                  }
+                                        }
+                                    >
+                                        <Component
+                                            projectID={projectID}
+                                            agentID={agentID}
+                                            hostOS={hostOS}
+                                            active={isActive}
+                                        />
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <BottomPanel
+                            open={bottomOpen}
+                            activeTab={bottomTab}
+                            onActiveTabChange={setBottomTab}
+                            onToggle={() => setBottomOpen((o) => !o)}
+                            onClose={() => setBottomOpen(false)}
+                            height={bottomHeight}
+                            onHeightChange={setBottomHeight}
+                        >
+                            <BottomPanelBody
+                                tab={bottomTab}
+                                open={bottomOpen}
                                 projectID={projectID}
                                 hostID={hostID}
                                 agentID={agentID}
-                                hostOS={hostOS}
-                                active={activeActivity === "plugins"}
                             />
-                        </div>
-                        {/* Plugin-shipped activity bodies. Each
-                            registry entry gets its own keyed-by-id
-                            container so React preserves component
-                            state when the operator switches between
-                            sibling plugin tabs. */}
-                        {pluginEntries.map((entry) => {
-                            const isActive =
-                                activeActivity === entryActivityKey(entry);
-                            const Component = entry.component;
-                            // The Files tab needs special padding +
-                            // flex sizing (the file browser is full-
-                            // bleed); other tabs are card stacks that
-                            // get the standard space[4] gutter. The
-                            // Q2 migration kept this special-case so
-                            // FilesActivity-as-plugin-entry visually
-                            // matches the legacy hardcoded path.
-                            const isFilesEntry =
-                                entryActivityKey(entry) === "files";
-                            return (
-                                <div
-                                    key={entry.pluginID}
-                                    data-testid={`host-tab-body-${entry.pluginID}`}
-                                    style={
-                                        isFilesEntry
-                                            ? {
-                                                  display: isActive
-                                                      ? "flex"
-                                                      : "none",
-                                                  flexDirection: "column",
-                                                  flex: 1,
-                                                  minHeight: 0,
-                                                  padding: space[3],
-                                              }
-                                            : {
-                                                  display: isActive
-                                                      ? "block"
-                                                      : "none",
-                                                  padding: space[4],
-                                              }
-                                    }
-                                >
-                                    <Component
-                                        projectID={projectID}
-                                        agentID={agentID}
-                                        hostOS={hostOS}
-                                        active={isActive}
-                                    />
-                                </div>
-                            );
-                        })}
+                        </BottomPanel>
                     </div>
-                    <BottomPanel
-                        open={bottomOpen}
-                        activeTab={bottomTab}
-                        onActiveTabChange={setBottomTab}
-                        onToggle={() => setBottomOpen((o) => !o)}
-                        onClose={() => setBottomOpen(false)}
-                        height={bottomHeight}
-                        onHeightChange={setBottomHeight}
-                    >
-                        <BottomPanelBody
-                            tab={bottomTab}
-                            open={bottomOpen}
-                            projectID={projectID}
-                            hostID={hostID}
-                            agentID={agentID}
-                        />
-                    </BottomPanel>
-                </div>
                 </HostContextProvider>
             </div>
         </div>
@@ -550,5 +478,77 @@ function BottomPanelBody({
                 <HostLogsView projectID={projectID} hostID={hostID} active={open} />
             )}
         </div>
+    );
+}
+
+// HostActions are the buttons in the host header: those the caller's role
+// reaches.
+function HostActions({
+    os,
+    hostID,
+    role,
+    live,
+    loading,
+    onOpenShell,
+    onArchive,
+    onRefresh,
+}: {
+    os?: string;
+    hostID: string;
+    role: ReturnType<typeof useProjectRole>;
+    // An agent session is connected.
+    live: boolean;
+    loading: boolean;
+    onOpenShell: (shell?: string) => void;
+    onArchive: () => void;
+    onRefresh: () => void;
+}) {
+    const canOpenShell = live && role !== "viewer";
+    return (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
+            <span style={{ display: "inline-flex" }}>
+                <Button
+                    size="icon-sm"
+                    variant="outline"
+                    disabled={!canOpenShell}
+                    onClick={() => onOpenShell()}
+                    className="rounded-r-none"
+                    aria-label="Open terminal"
+                    title={
+                        role === "viewer"
+                            ? "You need the operator role to open a terminal"
+                            : canOpenShell
+                              ? "Open a shell in the bottom drawer"
+                              : "No live agent session"
+                    }
+                >
+                    <TerminalSquare className="size-3.5" />
+                </Button>
+                <ShellPickerButton
+                    os={os}
+                    hostId={hostID}
+                    disabled={!canOpenShell}
+                    onOpen={onOpenShell}
+                />
+            </span>
+            {!belowAdmin(role) && (
+                <Button
+                    size="icon-sm"
+                    variant="outline"
+                    onClick={onArchive}
+                    aria-label="Archive host"
+                    title="Archive this host — removes it from the fleet list, keeps its history"
+                >
+                    <Archive className="size-3.5" />
+                </Button>
+)}
+            <RefreshButton
+                loading={loading}
+                onClick={onRefresh}
+                iconOnly
+                aria-label="Refresh"
+                title="Refresh host"
+            />
+        </span>
     );
 }

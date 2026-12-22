@@ -1,18 +1,7 @@
 import { useState } from "react";
 
 import { useResetOnOpen } from "@/lib/useOnValueChange";
-import { Loader2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import { font, palette, radius, space } from "../../../layout/theme";
 import Mono from "@/components/Mono";
 
 import {
@@ -21,6 +10,8 @@ import {
     archiveLabel,
     suggestedArchiveFilename,
 } from "./archive";
+import FormDialog from "@/components/FormDialog";
+import { Badge } from "@/components/ui/badge";
 
 interface Props {
     open: boolean;
@@ -51,157 +42,56 @@ export default function FolderArchiveDialog({
     onConfirm,
 }: Props) {
     const [format, setFormat] = useState<ArchiveFormat>("tar.gz");
-    const [submitting, setSubmitting] = useState(false);
-
     // Reset to tar.gz every time the dialog re-opens so the choice
     // doesn't sticky-leak across unrelated downloads.
     useResetOnOpen(open, () => {
         setFormat("tar.gz");
-        setSubmitting(false);
     });
-
-    async function handleConfirm() {
-        setSubmitting(true);
-        try {
-            await onConfirm(format);
-        } finally {
-            setSubmitting(false);
-        }
-    }
 
     const filename = suggestedArchiveFilename(names, format);
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[440px]">
-                <DialogHeader>
-                    <DialogTitle>Download as archive</DialogTitle>
-                    <DialogDescription>
-                        Folders can't be saved through the OS file picker
-                        directly — pick how to package the selection.
-                    </DialogDescription>
-                </DialogHeader>
-                <div
-                    style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: space[3],
-                        paddingTop: space[1],
-                    }}
-                >
-                    <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                        Packaging:
-                    </div>
-                    <div
-                        style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            gap: space[1],
-                            border: `1px solid ${palette.border}`,
-                            borderRadius: radius.sm,
-                            padding: `${space[2]} ${space[3]}`,
-                            maxHeight: 100,
-                            overflowY: "auto",
-                            fontSize: font.size.xs,
-                            fontFamily: font.mono,
-                            color: palette.textPrimary,
-                        }}
-                    >
-                        {names.map((n) => (
-                            <span
-                                key={n}
-                                style={{
-                                    background: palette.surface,
-                                    border: `1px solid ${palette.border}`,
-                                    borderRadius: radius.sm,
-                                    padding: `1px ${space[2]}`,
-                                }}
-                            >
-                                {n}
-                            </span>
-                        ))}
-                    </div>
-                    <fieldset
-                        style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: space[2],
-                            border: 0,
-                            margin: 0,
-                            padding: 0,
-                        }}
-                    >
-                        <legend
-                            style={{
-                                fontSize: font.size.xs,
-                                color: palette.textMuted,
-                                marginBottom: space[1],
-                            }}
-                        >
-                            Archive format
-                        </legend>
-                        {ARCHIVE_FORMATS.map((f) => (
-                            <label
-                                key={f}
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: space[2],
-                                    padding: `${space[2]} ${space[3]}`,
-                                    border: `1px solid ${
-                                        format === f ? palette.borderStrong : palette.border
-                                    }`,
-                                    borderRadius: radius.sm,
-                                    cursor: "pointer",
-                                    fontSize: font.size.sm,
-                                    color: palette.textPrimary,
-                                    background:
-                                        format === f
-                                            ? palette.surfaceHover
-                                            : "transparent",
-                                }}
-                            >
-                                <input
-                                    type="radio"
-                                    name="archive-format"
-                                    value={f}
-                                    checked={format === f}
-                                    onChange={() => setFormat(f)}
-                                    // The accessible name is just the
-                                    // bare format key — tests can match
-                                    // /^tar.gz$/ without colliding with
-                                    // the "gzip-compressed" copy in the
-                                    // visible label.
-                                    aria-label={f}
-                                />
-                                <span>{archiveLabel(f)}</span>
-                            </label>
-                        ))}
-                    </fieldset>
-                    <div
-                        style={{
-                            fontSize: font.size.xs,
-                            color: palette.textMuted,
-                        }}
-                    >
-                        Saved as <Mono color={palette.textSecondary}>{filename}</Mono>
-                    </div>
+        <FormDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title="Download as archive"
+            description="Folders can't be saved through the OS file picker directly — pick how to package the selection."
+            submitLabel="Download"
+            onSubmit={() => onConfirm(format)}
+        >
+            <div className="grid gap-1 text-xs text-text-secondary">
+                Packaging:
+                <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto rounded-md border border-border p-2">
+                    {names.map((n) => (
+                        <Badge key={n} className="font-mono">
+                            {n}
+                        </Badge>
+                    ))}
                 </div>
-                <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                        disabled={submitting}
+            </div>
+            <fieldset className="grid gap-2">
+                <legend className="mb-1 text-xs text-text-secondary">Archive format</legend>
+                {ARCHIVE_FORMATS.map((f) => (
+                    <label
+                        key={f}
+                        className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm has-checked:border-border-strong has-checked:bg-surface-hover"
                     >
-                        Cancel
-                    </Button>
-                    <Button type="button" onClick={handleConfirm} disabled={submitting}>
-                        {submitting && <Loader2 className="size-3.5 animate-spin" />}
-                        Download
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                        <input
+                            type="radio"
+                            name="archive-format"
+                            value={f}
+                            checked={format === f}
+                            onChange={() => setFormat(f)}
+                            // The accessible name is the bare format key.
+                            aria-label={f}
+                        />
+                        {archiveLabel(f)}
+                    </label>
+                ))}
+            </fieldset>
+            <p className="text-xs text-text-secondary">
+                Saved as <Mono>{filename}</Mono>
+            </p>
+        </FormDialog>
     );
 }

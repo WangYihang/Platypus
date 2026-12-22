@@ -5,8 +5,9 @@
 // windows is similar enough to share one component.
 
 import RPCTable, { type Column, type RowAction } from "../shared/RPCTable";
-import { Badge, type BadgeTone } from "../shared/Badge";
+import type { Tone } from "@/layout/theme";
 import type { PluginUIProps } from "../registry";
+import { Badge } from "@/components/ui/badge";
 
 interface Unit {
     name?: string; // Windows
@@ -25,17 +26,17 @@ interface ListUnitsResponse {
     hasMore?: boolean;
 }
 
-const STATE_TONE: Record<string, BadgeTone> = {
+const STATE_TONE: Record<string, Tone> = {
     running: "success",
     active: "success",
-    stopped: "muted",
-    inactive: "muted",
+    stopped: "neutral",
+    inactive: "neutral",
     failed: "danger",
     paused: "warning",
 };
 
 function StateBadge({ state }: { state: string }) {
-    return <Badge tone={STATE_TONE[state] ?? "muted"}>{state}</Badge>;
+    return <Badge tone={STATE_TONE[state] ?? "neutral"}>{state}</Badge>;
 }
 
 const COLUMNS: ReadonlyArray<Column<Unit>> = [

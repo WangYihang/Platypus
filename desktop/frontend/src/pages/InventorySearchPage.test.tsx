@@ -69,7 +69,7 @@ describe("<InventorySearchPage>", () => {
         renderAt("/?kind=history");
         expect(screen.getByRole("button", { name: "Export CSV" })).toHaveProperty("disabled", true);
         fireEvent.click(screen.getByRole("button", { name: "Search" }));
-        await waitFor(() => expect(screen.getByText("inventory:history")).toBeTruthy());
+        await waitFor(() => expect(screen.getByText(/lacks the inventory:history permission/)).toBeTruthy());
     });
 
     it("reports entries withheld by a masking policy", async () => {

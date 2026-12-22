@@ -16,6 +16,7 @@ import {
     CreateProjectSecretRequest,
     ProjectSecretRedacted,
 } from "../lib/api";
+import InlineError from "@/components/InlineError";
 
 interface Props {
     projectID: string;
@@ -250,11 +251,7 @@ function InlineCreate({
             >
                 Cancel
             </Button>
-            {error && (
-                <span style={{ fontSize: font.size.xs, color: palette.danger }}>
-                    {error}
-                </span>
-            )}
+            <InlineError error={error} className="basis-full" />
         </div>
     );
 }

@@ -2,7 +2,6 @@ import { Download, Pencil, Play, Trash2 } from "lucide-react";
 
 import Card from "../../components/Card";
 import Mono from "../../components/Mono";
-import StatusPill from "../../components/StatusPill";
 import { icons } from "../../lib/icons";
 import { font, palette, radius, space } from "../../layout/theme";
 import { TerminalRecording } from "../../lib/api";
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 
 import { STATUS_TONE, formatDuration } from "./format";
 import RecordingThumbnail from "./RecordingThumbnail";
+import { Badge } from "@/components/ui/badge";
 
 interface Props {
     rec: TerminalRecording;
@@ -41,7 +41,7 @@ export default function RecordingCard({
             ` · ${new Date(rec.started_at).toLocaleString()}`;
 
     return (
-        <Card padding={0}>
+        <Card flush>
             {thumbAvailable && (
                 <div
                     style={{
@@ -79,7 +79,7 @@ export default function RecordingCard({
                     >
                         {title}
                     </div>
-                    <StatusPill tone={tone}>{rec.status}</StatusPill>
+                    <Badge tone={tone}>{rec.status}</Badge>
                 </div>
                 <div
                     style={{
@@ -113,7 +113,6 @@ export default function RecordingCard({
                     justifyContent: "space-between",
                     padding: `${space[2]} ${space[3]}`,
                     borderTop: `1px solid ${palette.border}`,
-                    background: palette.surface,
                     borderBottomLeftRadius: radius.md,
                     borderBottomRightRadius: radius.md,
                 }}

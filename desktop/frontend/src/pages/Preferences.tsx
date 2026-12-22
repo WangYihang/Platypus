@@ -12,7 +12,6 @@ import {
     SUPPORTED_LANGUAGES,
     type SupportedLanguage,
 } from "../i18n";
-import { font, palette, space } from "../layout/theme";
 import {
     PreferenceDefs,
     preferenceDefaults,
@@ -30,13 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import OptionSelect from "@/components/OptionSelect";
 
 // Preferences is the *client-local* settings surface. Storage scope is
 // "this browser × this server profile" (see lib/preferences.ts), which
@@ -59,9 +52,8 @@ export default function Preferences() {
         <PageShell
             title={t("title")}
             subtitle={t("subtitle")}
-            bodyPadding={8}
         >
-            <div style={{ maxWidth: 720 }}>
+            <div className="max-w-180">
                 <Tabs defaultValue="display">
                     <TabsList
                         data-testid="preferences-tabs"
@@ -100,71 +92,65 @@ function DisplayTab() {
     );
 
     return (
-        <Card header="Display" padding={5}>
+        <Card header="Display">
             <LanguageRow />
 
             <SettingRow
+                htmlFor="pref-1"
                 label="UI density"
                 description="Comfortable spacing reads better; compact fits more rows on a small screen."
             >
-                <Select
+                <OptionSelect
+                    id="pref-1"
+                    size="sm"
+                    className="w-45"
                     value={density}
-                    onValueChange={(v) => setDensity(v as PreferenceDefs["ui.density"])}
-                >
-                    <SelectTrigger className="h-8 w-[180px]">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="comfortable">Comfortable</SelectItem>
-                        <SelectItem value="compact">Compact</SelectItem>
-                    </SelectContent>
-                </Select>
+                    onChange={(v) => setDensity(v as PreferenceDefs["ui.density"])}
+                    options={[
+                        { value: "comfortable", label: "Comfortable" },
+                        { value: "compact", label: "Compact" },
+                    ]}
+                />
             </SettingRow>
 
             <SettingRow
+                htmlFor="pref-2"
                 label="Default Fleet view"
                 description="Which view (cards, table, timeline, graph) Fleet opens to."
             >
-                <Select
+                <OptionSelect
+                    id="pref-2"
+                    size="sm"
+                    className="w-45"
                     value={fleetView}
-                    onValueChange={(v) =>
-                        setFleetView(v as PreferenceDefs["ui.fleet.defaultView"])
-                    }
-                >
-                    <SelectTrigger className="h-8 w-[180px]">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="cards">Cards</SelectItem>
-                        <SelectItem value="table">Table</SelectItem>
-                        <SelectItem value="timeline">Timeline</SelectItem>
-                        <SelectItem value="graph">Graph</SelectItem>
-                    </SelectContent>
-                </Select>
+                    onChange={(v) => setFleetView(v as PreferenceDefs["ui.fleet.defaultView"])}
+                    options={[
+                        { value: "cards", label: "Cards" },
+                        { value: "table", label: "Table" },
+                        { value: "timeline", label: "Timeline" },
+                        { value: "graph", label: "Graph" },
+                    ]}
+                />
             </SettingRow>
 
             <SettingRow
+                htmlFor="pref-3"
                 label="Activities default range"
                 description="Time window applied when first opening Activities."
             >
-                <Select
+                <OptionSelect
+                    id="pref-3"
+                    size="sm"
+                    className="w-45"
                     value={activitiesRange}
-                    onValueChange={(v) =>
-                        setActivitiesRange(
-                            v as PreferenceDefs["ui.activities.defaultRange"],
-                        )
-                    }
-                >
-                    <SelectTrigger className="h-8 w-[180px]">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="24h">Last 24 hours</SelectItem>
-                        <SelectItem value="7d">Last 7 days</SelectItem>
-                        <SelectItem value="30d">Last 30 days</SelectItem>
-                        <SelectItem value="all">All time</SelectItem>
-                    </SelectContent>
-                </Select>
+                    onChange={(v) => setActivitiesRange(v as PreferenceDefs["ui.activities.defaultRange"])}
+                    options={[
+                        { value: "24h", label: "Last 24 hours" },
+                        { value: "7d", label: "Last 7 days" },
+                        { value: "30d", label: "Last 30 days" },
+                        { value: "all", label: "All time" },
+                    ]}
+                />
             </SettingRow>
 
             <ResetRow
@@ -184,12 +170,14 @@ function TerminalTab() {
     const [scrollback, setScrollback] = usePreference("terminal.scrollback");
 
     return (
-        <Card header="Terminal" padding={5}>
+        <Card header="Terminal">
             <SettingRow
+                htmlFor="pref-4"
                 label="Font size"
                 description="Pixel size of the xterm cell. Defaults to 13."
             >
                 <Input
+                    id="pref-4"
                     type="number"
                     min={9}
                     max={28}
@@ -203,20 +191,24 @@ function TerminalTab() {
             </SettingRow>
 
             <SettingRow
+                htmlFor="pref-5"
                 label="Blinking cursor"
                 description="Animate the cursor block. Disable on low-end remote displays to save GPU."
             >
                 <Switch
+                    id="pref-5"
                     checked={cursorBlink}
                     onCheckedChange={(v) => setCursorBlink(v)}
                 />
             </SettingRow>
 
             <SettingRow
+                htmlFor="pref-6"
                 label="Scrollback lines"
                 description="How many lines xterm keeps in its scrollback buffer per shell."
             >
                 <Input
+                    id="pref-6"
                     type="number"
                     min={500}
                     max={50000}
@@ -245,12 +237,14 @@ function BehaviourTab() {
     const [confirmDelete, setConfirmDelete] = usePreference("ui.confirmDelete");
 
     return (
-        <Card header="Behaviour" padding={5}>
+        <Card header="Behaviour">
             <SettingRow
+                htmlFor="pref-7"
                 label="Confirm before deleting"
                 description="Show a confirmation dialog before destructive actions. Off skips the prompt — use only if you trust your muscle memory."
             >
                 <Switch
+                    id="pref-7"
                     checked={confirmDelete}
                     onCheckedChange={(v) => setConfirmDelete(v)}
                 />
@@ -303,8 +297,9 @@ function NotificationsTab() {
     };
 
     return (
-        <Card header="Notifications" padding={5}>
+        <Card header="Notifications">
             <SettingRow
+                htmlFor="pref-8"
                 label={t("notifications.hostOnline.label")}
                 description={
                     <>
@@ -319,6 +314,7 @@ function NotificationsTab() {
                 }
             >
                 <Switch
+                    id="pref-8"
                     checked={hostOnline && granted}
                     disabled={permission === "unsupported"}
                     onCheckedChange={(v) => {
@@ -328,6 +324,7 @@ function NotificationsTab() {
             </SettingRow>
 
             <SettingRow
+                htmlFor="pref-9"
                 label={t("notifications.test.label")}
                 description={t("notifications.test.description")}
             >
@@ -351,11 +348,6 @@ function NotificationsTab() {
     );
 }
 
-// SettingRow was inlined here; it's now at
-// `components/SettingRow.tsx` so Account / AdminSettings can reuse
-// the same layout. Local call sites continue to use the imported
-// name without churn.
-
 function ResetRow({ keys }: { keys: Array<keyof PreferenceDefs> }) {
     const onReset = () => {
         keys.forEach((k) => resetPreference(k));
@@ -369,26 +361,12 @@ function ResetRow({ keys }: { keys: Array<keyof PreferenceDefs> }) {
         .join(" · ");
 
     return (
-        <div
-            style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: space[4],
-                paddingTop: space[3],
-            }}
-        >
-            <span
-                style={{
-                    fontSize: font.size.xs,
-                    color: palette.textMuted,
-                }}
-                title={defaultsSummary}
-            >
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-3">
+            <span className="text-xs text-text-muted" title={defaultsSummary}>
                 Defaults: {defaultsSummary}
             </span>
             <Button variant="outline" size="sm" onClick={onReset}>
-                <RotateCcw className="size-3.5" />
+                <RotateCcw />
                 Reset to default
             </Button>
         </div>
@@ -422,26 +400,18 @@ function LanguageRow() {
         (i18n.resolvedLanguage as SupportedLanguage) || "en-US";
     return (
         <SettingRow
+            htmlFor="pref-10"
             label={t("language.label")}
             description={t("language.hint")}
         >
-            <Select
+            <OptionSelect
+                id="pref-10"
+                size="sm"
+                className="w-45"
                 value={current}
-                onValueChange={(v) => {
-                    void i18n.changeLanguage(v);
-                }}
-            >
-                <SelectTrigger className="h-8 w-[180px]">
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    {SUPPORTED_LANGUAGES.map((lang) => (
-                        <SelectItem key={lang} value={lang}>
-                            {LANGUAGE_LABELS[lang]}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
+                onChange={(v) => void i18n.changeLanguage(v)}
+                options={SUPPORTED_LANGUAGES.map((lang) => ({ value: lang, label: LANGUAGE_LABELS[lang] }))}
+            />
         </SettingRow>
     );
 }

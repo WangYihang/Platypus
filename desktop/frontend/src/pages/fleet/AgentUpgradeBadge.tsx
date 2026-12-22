@@ -1,7 +1,7 @@
-import StatusPill from "../../components/StatusPill";
 import type { AgentUpgradeHost } from "../../lib/api";
 
 import { upgradeReasons } from "./agentUpgrades";
+import { Badge } from "@/components/ui/badge";
 
 // AgentUpgradeBadge marks a host row whose agent needs an upgrade
 // (#408): plugin versions are held back from it, or its build trails
@@ -23,7 +23,7 @@ export default function AgentUpgradeBadge({
             title={upgradeReasons(row, latest).join("\n")}
             style={{ display: "inline-flex" }}
         >
-            <StatusPill tone="warning">{label}</StatusPill>
+            <Badge tone="warning">{label}</Badge>
         </span>
     );
 }

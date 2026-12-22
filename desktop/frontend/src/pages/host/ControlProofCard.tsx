@@ -7,8 +7,7 @@ import Card from "../../components/Card";
 import CopyButton from "../../components/CopyButton";
 import DataList from "../../components/DataList";
 import Mono from "../../components/Mono";
-import StatusPill from "../../components/StatusPill";
-import { font, palette, space } from "../../layout/theme";
+import { palette, space } from "../../layout/theme";
 import {
     HostControlProof,
     getHostControlProof,
@@ -19,6 +18,8 @@ import { qk } from "../../lib/queryKeys";
 import { fromNow } from "../../lib/time";
 
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
 
 interface Props {
     projectID: string;
@@ -32,15 +33,15 @@ function proofTimestamp(value: string | undefined): string {
 
 function proofStatusPill(proof: HostControlProof | undefined): ReactNode {
     if (!proof?.token) {
-        return <StatusPill tone="neutral">not issued</StatusPill>;
+        return <Badge tone="neutral">not issued</Badge>;
     }
     if (proof.last_error) {
-        return <StatusPill tone="danger">write failed</StatusPill>;
+        return <Badge tone="danger">write failed</Badge>;
     }
     if (proof.written_at) {
-        return <StatusPill tone="success">written</StatusPill>;
+        return <Badge tone="success">written</Badge>;
     }
-    return <StatusPill tone="warning">pending write</StatusPill>;
+    return <Badge tone="warning">pending write</Badge>;
 }
 
 function tokenValue(token: string | undefined): ReactNode {
@@ -107,31 +108,6 @@ function ProofDetails({ proof }: { proof: HostControlProof | undefined }) {
     );
 }
 
-function ProofError({
-    error,
-    onRetry,
-}: {
-    error: unknown;
-    onRetry: () => void;
-}) {
-    return (
-        <div
-            role="alert"
-            style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: space[3],
-            }}
-        >
-            <span>Failed to load control proof: {humanizeError(error)}</span>
-            <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-                Retry
-            </Button>
-        </div>
-    );
-}
-
 function notifyProofRotated(fresh: HostControlProof) {
     if (fresh.last_error) {
         toast.error(`Token rotated, but write failed: ${fresh.last_error}`);
@@ -169,66 +145,47 @@ export default function ControlProofCard({ projectID, hostID }: Props) {
     });
 
     const proof = proofQuery.data;
-    let body: ReactNode = <ProofDetails proof={proof} />;
-    if (proofQuery.isLoading) {
-        body = <div data-testid="control-proof-loading">Loading…</div>;
-    } else if (proofQuery.error) {
-        body = (
-            <ProofError
-                error={proofQuery.error}
-                onRetry={() => void proofQuery.refetch()}
-            />
-        );
-    }
 
     return (
         <Card
             data-testid="host-control-proof-card"
             header={
-                <span
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: space[2],
-                        width: "100%",
-                    }}
-                >
-                    <span
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: space[2],
-                        }}
-                    >
-                        <span>Control proof</span>
-                        {proofStatusPill(proof)}
-                    </span>
+                <span className="flex items-center gap-2">
+                    Control proof
+                    {proof && proofStatusPill(proof)}
+                </span>
+            }
+            actions={
+                proof && (
                     <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={rotate.isPending}
+                        loading={rotate.isPending}
                         onClick={() => rotate.mutate()}
-                        title="Regenerate the control proof token"
+                        title="Replace the token and write the new one to the host"
                     >
-                        {rotate.isPending ? "生成中…" : "重新生成"}
+                        {proof.token ? "New token" : "Issue token"}
                     </Button>
-                </span>
+                )
             }
-            padding={5}
+            footer={
+                <>
+                    Verify by reading <Mono>~/.platypus/proof.json</Mono> on the target host and comparing its
+                    token with the value above.
+                </>
+            }
         >
-            {body}
-            <div
-                style={{
-                    marginTop: space[3],
-                    color: palette.textMuted,
-                    fontSize: font.size.xs,
-                }}
-            >
-                Verify by reading <Mono>~/.platypus/proof.json</Mono> on the
-                target host and comparing its token with the value above.
-            </div>
+            {proof ? (
+                <ProofDetails proof={proof} />
+            ) : (
+                <StateView
+                    state="loading"
+                    what="the control proof"
+                    error={proofQuery.error}
+                    onRetry={proofQuery.refetch}
+                />
+            )}
         </Card>
     );
 }

@@ -23,6 +23,7 @@ vi.mock("@/lib/api/plugin_publishers", async (orig) => ({
 }));
 
 import AdminPluginPublishers from "./AdminPluginPublishers";
+import { confirmWith } from "@/testing/dialogs";
 
 const PUB = "untrusted comment: minisign public key C5EEA69EB5A9A8A0\nRWTF7qaetamooN2dBV21sRsESKXr2LeGIVNziI8hD0M91PQB3qmlIc3I\n";
 
@@ -69,7 +70,7 @@ describe("<AdminPluginPublishers>", () => {
     it("trusts a listed key only with its own public key", async () => {
         setup();
         await userEvent.click(await screen.findByTestId("trust-c5eea69eb5a9a8a0"));
-        const save = screen.getByTestId("trust-publisher-save");
+        const save = screen.getByRole("button", { name: "Trust key" });
         expect(save).toBeDisabled();
         await userEvent.type(screen.getByLabelText(/public key/i), "RWQBAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJico");
         expect(screen.getByRole("alert")).toHaveTextContent(/not c5eea69eb5a9a8a0/);
@@ -86,7 +87,7 @@ describe("<AdminPluginPublishers>", () => {
     it("untrusts after confirmation and toggles unknown publishers", async () => {
         setup();
         await userEvent.click(await screen.findByTestId("untrust-bbbbbbbbbbbbbbbb"));
-        await userEvent.click(screen.getByTestId("untrust-confirm"));
+        await confirmWith("Stop trusting");
         await waitFor(() => expect(untrustPluginPublisher).toHaveBeenCalledWith("bbbbbbbbbbbbbbbb"));
 
         const sw = await screen.findByTestId("allow-unknown-switch");

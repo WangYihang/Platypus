@@ -2,16 +2,6 @@ import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -22,13 +12,13 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { type AgentUpgradeBatch, type Host, MAX_BULK_AGENTS, startBulkAgentUpgrade } from "@/lib/api";
-import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 
 import { plural, useAgentUpgradeSummary } from "../agentUpgrades";
 import BulkTargetList from "./BulkTargetList";
 import { BatchProgress, useUpgradeBatch } from "./UpgradeBatchProgress";
 import { targetsFromHosts } from "./bulkTargets";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 // BulkUpgradeDialog upgrades the agents of the previewed hosts of a
 // tag-filtered list (#502) to the latest published build, a few at a
@@ -74,8 +64,6 @@ export default function BulkUpgradeDialog({
             setBatchID(b.id);
             toast.info(`Agent upgrade started on ${plural(b.items.length, "host")}`);
         },
-        onError: (e) => toast.error(`Bulk upgrade: ${humanizeError(e)}`),
-        onSettled: () => setConfirming(false),
     });
 
     const target = latest ?? "the latest published build";
@@ -131,33 +119,14 @@ export default function BulkUpgradeDialog({
                     )}
                 </DialogFooter>
 
-                <AlertDialog open={confirming} onOpenChange={(o) => !o && !start.isPending && setConfirming(false)}>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>
-                                Upgrade {plural(n, "agent")}
-                                {latest ? ` to ${latest}` : ""}?
-                            </AlertDialogTitle>
-                            <AlertDialogDescription>
-                                Each agent fetches the signed manifest, verifies it, replaces its binary and
-                                restarts under the new build; a few run at a time. Offline hosts are skipped.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel disabled={start.isPending}>Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                                disabled={start.isPending}
-                                data-testid="bulk-upgrade-confirm"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    start.mutate();
-                                }}
-                            >
-                                {start.isPending ? "Starting…" : "Upgrade"}
-                            </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+                <ConfirmDialog
+                    open={confirming}
+                    onOpenChange={setConfirming}
+                    title={`Upgrade ${plural(n, "agent")}${latest ? ` to ${latest}` : ""}?`}
+                    description="Each agent fetches the signed manifest, verifies it, replaces its binary and restarts under the new build; a few run at a time. Offline hosts are skipped."
+                    confirmLabel="Upgrade"
+                    onConfirm={() => start.mutateAsync()}
+                />
             </DialogContent>
         </Dialog>
     );

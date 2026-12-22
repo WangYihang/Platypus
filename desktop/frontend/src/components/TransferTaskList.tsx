@@ -1,8 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, ChevronRight } from "lucide-react";
 
-import { palette, radius, space } from "../layout/theme";
-import { humanizeError } from "../lib/humanizeError";
+import { palette, radius } from "../layout/theme";
 import { type Host, listHosts } from "../lib/api";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import {
@@ -20,14 +19,9 @@ import {
     type TransferStatus,
 } from "../lib/transfers";
 import { Button } from "./ui/button";
-import EmptyState from "./EmptyState";
-import StatusPill from "./StatusPill";
 import {
     detailCellStyle,
-    detailGridStyle,
-    detailKeyStyle,
     detailRowStyle,
-    detailValueStyle,
     inlineErrorCellStyle,
     inlineErrorRowStyle,
     pathInnerStyle,
@@ -48,6 +42,11 @@ import {
     trExpandedStyle,
     trStyle,
 } from "./transfers/styles";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
+import DataList from "@/components/DataList";
+import { toast } from "sonner";
+import { humanizeError } from "@/lib/humanizeError";
 
 interface Props {
     /** Restrict the list to a single project. Omit for the global view. */
@@ -114,7 +113,7 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
     const [rows, setRows] = useState<TransferItem[]>(() => store.snapshot());
     const [loaded, setLoaded] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const [loadError, setLoadError] = useState<unknown>(null);
     const [hostsByID, setHostsByID] = useState<Record<string, Host>>({});
     // Set of transfer ids currently expanded into the detail row.
     const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -126,7 +125,7 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
                 if (!cancelled) setLoaded(true);
             },
             (err) => {
-                if (!cancelled) setLoadError(humanizeError(err));
+                if (!cancelled) setLoadError(err);
             },
         );
         const unsub = store.subscribe(setRows);
@@ -179,10 +178,7 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
                 transferId: it.id,
             });
         } catch (err) {
-            // Surface as console for now; toast wiring lives at the
-            // page layer. Failures here are usually "already finished".
-            // eslint-disable-next-line no-console
-            console.error("cancel transfer:", err);
+            toast.error(`Could not cancel: ${humanizeError(err)}`);
         }
     }
 
@@ -195,17 +191,12 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
         });
     }
 
-    if (loadError) {
-        return (
-            <EmptyState
-                title="Could not load transfers"
-                description={loadError}
-            />
-        );
+    if (!loaded && rows.length === 0) {
+        return <StateView state="loading" what="transfers" error={loadError} />;
     }
     if (loaded && rows.length === 0) {
         return (
-            <EmptyState
+            <StateView state="empty"
                 title="No transfers yet"
                 description="Downloads and uploads from the file browser appear here."
             />
@@ -260,7 +251,7 @@ export default function TransferTaskList({ projectId, hostId }: Props) {
                         setLoadingMore(true);
                         store
                             .loadMore()
-                            .catch((err) => setLoadError(humanizeError(err)))
+                            .catch((err) => setLoadError(err))
                             .finally(() => setLoadingMore(false));
                     }}
                 />
@@ -340,7 +331,7 @@ function Row({ it, expanded, tickNow, onToggle, onCancel }: RowProps) {
                 {transferElapsed(it, tickNow)}
             </td>
             <td style={tdStyle}>
-                <StatusPill tone={STATUS_TONES[it.status]}>{it.status}</StatusPill>
+                <Badge tone={STATUS_TONES[it.status]}>{it.status}</Badge>
             </td>
             <td style={tdStyle}>
                 {!TERMINAL.has(it.status) ? (
@@ -376,78 +367,30 @@ function DetailRow({
     return (
         <tr style={detailRowStyle} data-testid="transfer-detail-row">
             <td colSpan={VISIBLE_COLUMNS} style={detailCellStyle}>
-                <dl style={detailGridStyle}>
-                    <DetailKV k="Host" v={`${hostLabel} · ${it.host_id}`} />
-                    <DetailKV k="Format" v={it.format || "—"} />
-                    <DetailKV k="Direction" v={it.direction} />
-                    <DetailKV k="Kind" v={it.kind} />
-                    <DetailKV k="Started" v={new Date(it.started_at).toISOString()} />
-                    <DetailKV k="Finished" v={finishedAbs} />
-                    <DetailKV
-                        k="Source bytes"
-                        v={String(it.bytes_transferred)}
-                    />
-                    <DetailKV k="Wire bytes" v={String(it.wire_bytes)} />
-                    <DetailKV
-                        k="Total bytes"
-                        v={it.total_bytes > 0 ? String(it.total_bytes) : "unknown"}
-                    />
-                    {it.paths.length > 1 ? (
-                        <DetailKV
-                            k="Paths"
-                            v={it.paths.join("\n")}
-                            wide
-                        />
-                    ) : null}
-                    {it.error_message ? (
-                        <DetailKV
-                            k="Error"
-                            v={it.error_message}
-                            wide
-                            tone="danger"
-                        />
-                    ) : null}
-                </dl>
+                <DataList
+                    items={[
+                        { label: "Host", value: `${hostLabel} · ${it.host_id}` },
+                        { label: "Format", value: it.format || "—" },
+                        { label: "Direction", value: it.direction },
+                        { label: "Kind", value: it.kind },
+                        { label: "Started", value: new Date(it.started_at).toISOString() },
+                        { label: "Finished", value: finishedAbs },
+                        { label: "Source bytes", value: String(it.bytes_transferred) },
+                        { label: "Wire bytes", value: String(it.wire_bytes) },
+                        { label: "Total bytes", value: it.total_bytes > 0 ? String(it.total_bytes) : "unknown" },
+                        ...(it.paths.length > 1
+                            ? [{ label: "Paths", value: <span className="whitespace-pre-wrap">{it.paths.join("\n")}</span> }]
+                            : []),
+                        ...(it.error_message
+                            ? [{ label: "Error", value: <span className="text-danger">{it.error_message}</span> }]
+                            : []),
+                    ]}
+                />
             </td>
         </tr>
     );
 }
 
-function DetailKV({
-    k,
-    v,
-    wide,
-    tone,
-}: {
-    k: string;
-    v: string;
-    wide?: boolean;
-    tone?: "danger";
-}) {
-    return (
-        <div
-            style={{
-                gridColumn: wide ? "span 2" : "span 1",
-                display: "flex",
-                gap: space[2],
-            }}
-        >
-            <dt style={detailKeyStyle}>{k}</dt>
-            <dd
-                style={{
-                    ...detailValueStyle,
-                    color: tone === "danger" ? palette.danger : palette.textPrimary,
-                    whiteSpace: wide ? "pre-wrap" : "nowrap",
-                    overflow: wide ? "visible" : "hidden",
-                    textOverflow: wide ? "clip" : "ellipsis",
-                    margin: 0,
-                }}
-            >
-                {v}
-            </dd>
-        </div>
-    );
-}
 
 interface ProgressBarProps {
     pct: number | null;

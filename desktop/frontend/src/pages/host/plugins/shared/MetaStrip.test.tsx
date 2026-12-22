@@ -5,13 +5,14 @@
 // rely on tested primitives.
 
 import { describe, expect, it, beforeEach } from "vitest";
-import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { render, renderHook, screen } from "@testing-library/react";
 
 import {
     MetaStrip,
     formatRelativeAge,
     useRefreshInterval,
 } from "./MetaStrip";
+import { pickOption } from "@/testing/dialogs";
 
 beforeEach(() => {
     try {
@@ -115,12 +116,8 @@ describe("<MetaStrip>", () => {
         );
         const select = screen.getByRole("combobox", {
             name: /auto refresh interval/i,
-        }) as HTMLSelectElement;
-        expect(select.value).toBe("7000");
-        // Synthetic option has the seconds-style label.
-        expect(
-            Array.from(select.options).some((o) => o.label === "7s"),
-        ).toBe(true);
+        });
+        expect(select).toHaveTextContent("7s");
     });
 
     it("disables the refresh button while fetching", () => {
@@ -137,7 +134,7 @@ describe("<MetaStrip>", () => {
         expect(btn).toBeDisabled();
     });
 
-    it("emits onIntervalChange with the chosen number when the operator picks", () => {
+    it("emits onIntervalChange with the chosen number when the operator picks", async () => {
         let picked: number | null = null;
         render(
             <MetaStrip
@@ -153,7 +150,7 @@ describe("<MetaStrip>", () => {
         const select = screen.getByRole("combobox", {
             name: /auto refresh interval/i,
         });
-        fireEvent.change(select, { target: { value: "10000" } });
+        await pickOption(select, "10s");
         expect(picked).toBe(10000);
     });
 });

@@ -5,7 +5,6 @@ import {
     ArrowUpCircle,
     Download,
     History,
-    Loader2,
     MoreHorizontal,
     Plus,
     ScrollText,
@@ -16,18 +15,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -35,8 +23,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import EmptyState from "../../components/EmptyState";
-import { font, palette, radius, space } from "../../layout/theme";
+import { space } from "../../layout/theme";
 import { humanizeError } from "../../lib/humanizeError";
 import {
     InstalledPlugin,
@@ -58,7 +45,11 @@ import UpgradePluginDialog, { usePluginLatest } from "./plugins/UpgradePluginDia
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
 import { viewsNeedingPlugin } from "./plugins/registry";
-import Mono from "@/components/Mono";
+import StateView from "@/components/StateView";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import InlineError from "@/components/InlineError";
+import CheckboxLabel from "@/components/CheckboxLabel";
+import PluginItem from "./PluginItem";
 
 interface Props {
     projectID: string;
@@ -164,17 +155,12 @@ export default function PluginsTab({
     const [confirming, setConfirming] = useState<InstalledPlugin | null>(null);
     const [purgeState, setPurgeState] = useState(false);
 
-    const uninstall = useMutation({
-        mutationFn: (vars: { id: string; purgeState: boolean }) =>
-            uninstallPlugin(projectID, agentID, vars.id, { purgeState: vars.purgeState }),
-        onSuccess: () => {
-            toast.success("Plugin uninstalled");
-            setConfirming(null);
-            setPurgeState(false);
-            void queryClient.invalidateQueries({ queryKey });
-        },
-        onError: (err) => toast.error(humanizeError(err)),
-    });
+    async function uninstall() {
+        if (!confirming) return;
+        await uninstallPlugin(projectID, agentID, confirming.id, { purgeState });
+        toast.success("Plugin uninstalled");
+        void queryClient.invalidateQueries({ queryKey });
+    }
 
     const [logsTarget, setLogsTarget] = useState<InstalledPlugin | null>(null);
     const [upgrading, setUpgrading] = useState<InstalledPlugin | null>(null);
@@ -262,28 +248,15 @@ export default function PluginsTab({
     // predicate, so nothing is fetched while we are in this state.
     if (agentID === "") {
         return (
-            <EmptyState
+            <StateView state="empty"
                 title="Agent not enrolled"
                 description="This host record exists but no agent has connected yet. Plugins can be managed once the agent has connected."
             />
         );
     }
 
-    if (plugins.isLoading) {
-        return (
-            <div style={{ display: "flex", justifyContent: "center", padding: space[6] }}>
-                <Loader2 className="size-5 animate-spin" />
-            </div>
-        );
-    }
-
-    if (plugins.error) {
-        return (
-            <EmptyState
-                title="Couldn't load plugins"
-                description={humanizeError(plugins.error)}
-            />
-        );
+    if (!plugins.data) {
+        return <StateView state="loading" what="plugins" error={plugins.error} onRetry={plugins.refetch} />;
     }
 
     return (
@@ -298,8 +271,9 @@ export default function PluginsTab({
                     Install from Marketplace
                 </Button>
             </div>
+            <InlineError error={plugins.error} onRetry={plugins.refetch} />
             {list.length === 0 ? (
-                <EmptyState
+                <StateView state="empty"
                     title="No plugins installed"
                     description="Install plugins from the marketplace, or from files you built and signed, to give this agent capabilities."
                 />
@@ -308,16 +282,7 @@ export default function PluginsTab({
                     <SectionHeading>
                         Installed ({list.length})
                     </SectionHeading>
-                    <ul
-                        style={{
-                            listStyle: "none",
-                            padding: 0,
-                            margin: 0,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: space[2],
-                        }}
-                    >
+                    <ul className="grid gap-2">
                         {list.map((p) => (
                             <PluginRow
                                 key={p.id}
@@ -341,37 +306,11 @@ export default function PluginsTab({
                     <SectionHeading>
                         Held back ({heldBackOnly.length})
                     </SectionHeading>
-                    <ul
-                        style={{
-                            listStyle: "none",
-                            padding: 0,
-                            margin: 0,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: space[2],
-                        }}
-                    >
+                    <ul className="grid gap-2">
                         {heldBackOnly.map((b) => (
-                            <li
-                                key={b.plugin_id}
-                                style={{
-                                    border: `1px solid ${palette.border}`,
-                                    borderRadius: radius.lg,
-                                    padding: space[3],
-                                    background: palette.surface,
-                                }}
-                            >
-                                <div
-                                    style={{
-                                        fontSize: font.size.xs,
-                                        color: palette.textMuted,
-                                        fontFamily: font.mono,
-                                    }}
-                                >
-                                    {b.plugin_id}
-                                </div>
+                            <PluginItem key={b.plugin_id} id={b.plugin_id} name={b.plugin_id}>
                                 <HeldBackNotice block={b} />
-                            </li>
+                            </PluginItem>
                         ))}
                     </ul>
                 </section>
@@ -382,16 +321,7 @@ export default function PluginsTab({
                     <SectionHeading>
                         Available ({available.length})
                     </SectionHeading>
-                    <ul
-                        style={{
-                            listStyle: "none",
-                            padding: 0,
-                            margin: 0,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: space[2],
-                        }}
-                    >
+                    <ul className="grid gap-2">
                         {available.map((p) => (
                             <AvailablePluginRow
                                 key={p.id}
@@ -407,7 +337,7 @@ export default function PluginsTab({
                 </section>
             )}
 
-            <AlertDialog
+            <ConfirmDialog
                 open={confirming !== null}
                 onOpenChange={(open) => {
                     if (!open) {
@@ -415,45 +345,16 @@ export default function PluginsTab({
                         setPurgeState(false);
                     }
                 }}
+                title={`Uninstall ${confirming?.name}?`}
+                description="The plugin will be removed from this agent. Any RPC or stream that depends on it will fail until it's reinstalled."
+                confirmLabel="Uninstall"
+                destructive
+                onConfirm={uninstall}
             >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Uninstall {confirming?.name}?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            The plugin will be removed from this agent. Any RPC
-                            or stream that depends on it will fail until it's
-                            reinstalled.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <div className="flex items-center gap-2 px-1">
-                        <Checkbox
-                            id="purge-state"
-                            checked={purgeState}
-                            onCheckedChange={(v) => setPurgeState(v === true)}
-                        />
-                        <Label htmlFor="purge-state" className="text-sm">
-                            Also purge plugin state (host_kv data)
-                        </Label>
-                    </div>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => {
-                                if (!confirming) return;
-                                uninstall.mutate({
-                                    id: confirming.id,
-                                    purgeState,
-                                });
-                            }}
-                            disabled={uninstall.isPending}
-                        >
-                            Uninstall
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                <CheckboxLabel checked={purgeState} onChange={setPurgeState}>
+                    Also purge plugin state (host_kv data)
+                </CheckboxLabel>
+            </ConfirmDialog>
 
             <PluginLogsDrawer
                 projectID={projectID}
@@ -515,25 +416,17 @@ function heldBackHint(block: PluginInstallBlock): string {
 
 function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
     return (
-        <div
+        <p
             role="status"
             data-testid={`held-back-${block.plugin_id}`}
-            style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: space[1],
-                marginTop: space[1],
-                fontSize: font.size.xs,
-                color: palette.warning,
-                lineHeight: 1.4,
-            }}
+            className="flex gap-1.5 text-xs text-warning"
         >
-            <AlertTriangle className="size-3.5 shrink-0" style={{ marginTop: 2 }} />
+            <AlertTriangle className="mt-px size-3.5 shrink-0" />
             <span>
                 v{block.version} held back: {block.reason}
                 {heldBackHint(block)}
             </span>
-        </div>
+        </p>
     );
 }
 
@@ -557,37 +450,13 @@ function PluginRow({
     onUpgrade: () => void;
 }) {
     return (
-        <li
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.lg,
-                padding: space[3],
-                background: palette.surface,
-                display: "flex",
-                alignItems: "center",
-                gap: space[3],
-            }}
-        >
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                    style={{
-                        display: "flex",
-                        alignItems: "baseline",
-                        gap: space[2],
-                    }}
-                >
-                    <span
-                        style={{
-                            fontSize: font.size.base,
-                            fontWeight: 600,
-                            color: palette.textPrimary,
-                        }}
-                    >
-                        {plugin.name}
-                    </span>
-                    <Mono color={palette.textMuted}>
-                        v{plugin.version}
-                    </Mono>
+        <PluginItem
+            id={plugin.id}
+            name={plugin.name}
+            version={plugin.version}
+            capabilities={plugin.granted_capabilities}
+            badges={
+                <>
                     <PublisherBadge status={plugin.publisher_status} keyID={plugin.publisher_key_id} />
                     {latest && (
                         <Button
@@ -601,104 +470,61 @@ function PluginRow({
                             Update to v{latest}
                         </Button>
                     )}
-                </div>
-                <div
-                    style={{
-                        fontSize: font.size.xs,
-                        color: palette.textMuted,
-                        fontFamily: font.mono,
-                    }}
-                >
-                    {plugin.id}
-                </div>
-                {block && <HeldBackNotice block={block} />}
-                {plugin.granted_capabilities.length > 0 && (
-                    <div
-                        style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            gap: space[1],
-                            marginTop: space[1],
-                        }}
+                </>
+            }
+            actions={
+                <>
+                    <Label
+                        htmlFor={`enable-${plugin.id}`}
+                        className="text-xs text-muted-foreground"
                     >
-                        {plugin.granted_capabilities.map((c) => (
-                            <span
-                                key={c}
-                                style={{
-                                    fontSize: font.size.xs,
-                                    background: palette.surfaceHover,
-                                    color: palette.textPrimary,
-                                    padding: "2px 6px",
-                                    borderRadius: radius.sm,
-                                    fontFamily: font.mono,
-                                }}
+                        Enabled
+                    </Label>
+                    <Switch
+                        id={`enable-${plugin.id}`}
+                        aria-label="Enabled"
+                        checked={plugin.enabled}
+                        onCheckedChange={(next) => onToggle(next)}
+                    />
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label="More actions"
                             >
-                                {c}
-                            </span>
-                        ))}
-                    </div>
-                )}
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-                <Label
-                    htmlFor={`enable-${plugin.id}`}
-                    className="text-xs text-muted-foreground"
-                >
-                    Enabled
-                </Label>
-                <Switch
-                    id={`enable-${plugin.id}`}
-                    aria-label="Enabled"
-                    checked={plugin.enabled}
-                    onCheckedChange={(next) => onToggle(next)}
-                />
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="More actions"
-                        >
-                            <MoreHorizontal className="size-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={onViewLogs}>
-                            <ScrollText className="size-4" />
-                            View logs
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={onUpgrade}>
-                            <History className="size-4" />
-                            Change version…
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onClick={onUninstall}
-                            variant="destructive"
-                        >
-                            <Trash2 className="size-4" />
-                            Uninstall
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
-        </li>
+                                <MoreHorizontal className="size-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={onViewLogs}>
+                                <ScrollText className="size-4" />
+                                View logs
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={onUpgrade}>
+                                <History className="size-4" />
+                                Change version…
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={onUninstall}
+                                variant="destructive"
+                            >
+                                <Trash2 className="size-4" />
+                                Uninstall
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </>
+            }
+        >
+            {block && <HeldBackNotice block={block} />}
+        </PluginItem>
     );
 }
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
     return (
-        <h3
-            style={{
-                fontSize: font.size.xs,
-                fontWeight: 600,
-                textTransform: "uppercase",
-                letterSpacing: 0.6,
-                color: palette.textMuted,
-                margin: 0,
-                marginBottom: space[2],
-            }}
-        >
+        <h3 className="mb-2 text-sm font-semibold">
             {children}
         </h3>
     );
@@ -714,105 +540,18 @@ function AvailablePluginRow({
     onInstall: () => void;
 }) {
     return (
-        <li
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.lg,
-                padding: space[3],
-                background: palette.surface,
-                display: "flex",
-                alignItems: "center",
-                gap: space[3],
-            }}
-        >
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                    style={{
-                        display: "flex",
-                        alignItems: "baseline",
-                        gap: space[2],
-                    }}
-                >
-                    <span
-                        style={{
-                            fontSize: font.size.base,
-                            fontWeight: 600,
-                            color: palette.textPrimary,
-                        }}
-                    >
-                        {plugin.name}
-                    </span>
-                    <Mono color={palette.textMuted}>
-                        v{plugin.version}
-                    </Mono>
-                </div>
-                <div
-                    style={{
-                        fontSize: font.size.xs,
-                        color: palette.textMuted,
-                        fontFamily: font.mono,
-                    }}
-                >
-                    {plugin.id}
-                </div>
-                {plugin.description && (
-                    <div
-                        style={{
-                            fontSize: font.size.xs,
-                            color: palette.textMuted,
-                            marginTop: space[1],
-                            lineHeight: 1.4,
-                        }}
-                    >
-                        {plugin.description}
-                    </div>
-                )}
-                {plugin.capabilities.length > 0 && (
-                    <div
-                        style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            gap: space[1],
-                            marginTop: space[1],
-                        }}
-                    >
-                        {plugin.capabilities.map((c) => (
-                            <span
-                                key={c}
-                                style={{
-                                    fontSize: font.size.xs,
-                                    background: palette.surfaceHover,
-                                    color: palette.textPrimary,
-                                    padding: "2px 6px",
-                                    borderRadius: radius.sm,
-                                    fontFamily: font.mono,
-                                }}
-                            >
-                                {c}
-                            </span>
-                        ))}
-                    </div>
-                )}
-            </div>
-
-            <Button
-                size="sm"
-                variant="outline"
-                onClick={onInstall}
-                disabled={installing}
-            >
-                {installing ? (
-                    <>
-                        <Loader2 className="size-3.5 animate-spin" />
-                        Installing
-                    </>
-                ) : (
-                    <>
-                        <Download className="size-3.5" />
-                        Install
-                    </>
-                )}
-            </Button>
-        </li>
+        <PluginItem
+            id={plugin.id}
+            name={plugin.name}
+            version={plugin.version}
+            description={plugin.description}
+            capabilities={plugin.capabilities}
+            actions={
+                <Button size="sm" variant="outline" onClick={onInstall} loading={installing}>
+                    <Download />
+                    Install
+                </Button>
+            }
+        />
     );
 }

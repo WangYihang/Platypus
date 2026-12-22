@@ -1,20 +1,8 @@
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import CapabilityConfirmDialog, { type DeclaredCapability } from "@/components/CapabilityConfirmDialog";
-import StatusPill from "@/components/StatusPill";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -54,6 +42,10 @@ import {
     mergeBulkRows,
     targetsFromHosts,
 } from "./bulkTargets";
+import { Badge } from "@/components/ui/badge";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { Alert } from "@/components/ui/alert";
+import { InstallingView } from "@/pages/host/plugins/InstallProgressView";
 
 /** The plugin build chosen in the first step. */
 type Picked = { kind: "marketplace"; plugin: MarketplacePlugin } | { kind: "files" };
@@ -118,6 +110,7 @@ export default function BulkInstallPluginDialog({
     const agentIDs = useMemo(() => targetsFromHosts(hosts.filter((h) => selected.has(h.id))), [hosts, selected]);
     const n = agentIDs.length;
     const plugin = pluginRef(picked, files);
+    const title = plugin ? `${plugin.name} ${plugin.version}` : "a plugin";
 
     const run = useMutation({
         mutationFn: async (v: { caps: string[]; agents: string[]; approve?: ScopeApproval }) =>
@@ -133,8 +126,6 @@ export default function BulkInstallPluginDialog({
                 `${all.plugin_id}: installed on ${c.installed} of ${all.results.length} hosts`,
             );
         },
-        onError: (e) => toast.error(`Install plugin: ${explainInstallError(e)}`),
-        onSettled: () => setGranted(null),
     });
 
     const names = useMemo(
@@ -147,7 +138,7 @@ export default function BulkInstallPluginDialog({
             <DialogContent className="sm:max-w-3xl" data-testid="bulk-install-dialog">
                 <DialogHeader>
                     <DialogTitle>
-                        Install {plugin ? `${plugin.name} ${plugin.version}` : "a plugin"} on {hostsLabel(n)}
+                        Install {title} on {hostsLabel(n)}
                     </DialogTitle>
                     <DialogDescription>
                         {selector ? <>Hosts matching <span className="font-mono">{selector}</span>, as listed when this opened. </> : null}
@@ -155,6 +146,7 @@ export default function BulkInstallPluginDialog({
                     </DialogDescription>
                 </DialogHeader>
 
+                {run.isError && <Alert tone="danger">{explainInstallError(run.error)}</Alert>}
                 {results ? (
                     <>
                         <InstallResults response={results} names={names} />
@@ -167,7 +159,7 @@ export default function BulkInstallPluginDialog({
                         />
                     </>
                 ) : run.isPending ? (
-                    <Installing n={n} />
+                    <InstallingView>Installing on {hostsLabel(n)}, four at a time…</InstallingView>
                 ) : !picked ? (
                     <PickBuild files={files} onPick={setPicked} />
                 ) : (
@@ -206,60 +198,16 @@ export default function BulkInstallPluginDialog({
                     />
                 )}
 
-                <ConfirmInstall
-                    plugin={plugin}
-                    n={n}
-                    granted={granted}
-                    onCancel={() => !run.isPending && setGranted(null)}
-                    onConfirm={(caps) => run.mutate({ caps, agents: agentIDs })}
+                <ConfirmDialog
+                    open={granted !== null}
+                    onOpenChange={(o) => !o && setGranted(null)}
+                    title={`Install ${title} on ${hostsLabel(n)}?`}
+                    description={`Granting ${granted?.join(", ") || "no capabilities"} on every host. The server installs it on four hosts at a time and keeps going if you close this tab; offline hosts are reported, not retried.`}
+                    confirmLabel={`Install on ${hostsLabel(n)}`}
+                    onConfirm={() => granted && run.mutate({ caps: granted, agents: agentIDs })}
                 />
             </DialogContent>
         </Dialog>
-    );
-}
-
-// ConfirmInstall is the last check: the plugin, how many hosts, and
-// the capabilities granted on all of them.
-function ConfirmInstall({
-    plugin,
-    n,
-    granted,
-    onCancel,
-    onConfirm,
-}: {
-    plugin: PluginRef | null;
-    n: number;
-    granted: string[] | null;
-    onCancel: () => void;
-    onConfirm: (granted: string[]) => void;
-}) {
-    return (
-        <AlertDialog open={granted !== null} onOpenChange={(o) => !o && onCancel()}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        Install {plugin?.name} {plugin?.version} on {hostsLabel(n)}?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Granting {granted?.length ? granted.join(", ") : "no capabilities"} on every host.
-                        The server installs it on four hosts at a time and keeps going if you close
-                        this tab; offline hosts are reported, not retried.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                        data-testid="bulk-install-confirm"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            if (granted) onConfirm(granted);
-                        }}
-                    >
-                        Install on {hostsLabel(n)}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
     );
 }
 
@@ -345,15 +293,6 @@ function Footer({
     );
 }
 
-function Installing({ n }: { n: number }) {
-    return (
-        <div className="flex flex-col items-center gap-2 p-6 text-sm text-text-secondary">
-            <Loader2 className="size-6 animate-spin" />
-            Installing on {hostsLabel(n)}, four at a time…
-        </div>
-    );
-}
-
 export function InstallResults({ response, names }: { response: BulkInstallResponse; names: ReadonlyMap<string, string> }) {
     const counts = useMemo(() => countInstallOutcomes(response.results), [response]);
     const name = (r: BulkInstallRow) => names.get(r.agent_id) ?? r.agent_id;
@@ -364,9 +303,9 @@ export function InstallResults({ response, names }: { response: BulkInstallRespo
                 {(Object.keys(outcomeLabel) as InstallOutcome[])
                     .filter((k) => k === "installed" || counts[k] > 0)
                     .map((k) => (
-                        <StatusPill key={k} tone={outcomeTone[k]}>
+                        <Badge key={k} tone={outcomeTone[k]}>
                             {counts[k]} {outcomeLabel[k]}
-                        </StatusPill>
+                        </Badge>
                     ))}
                 <CopyFailedHostsButton names={failed} />
             </div>
@@ -389,7 +328,7 @@ export function InstallResults({ response, names }: { response: BulkInstallRespo
                             >
                                 <td className="px-2 py-1.5 font-medium whitespace-nowrap">{name(r)}</td>
                                 <td className="px-2 py-1.5">
-                                    <StatusPill tone={outcomeTone[r.status]}>{installStatusLabel(r)}</StatusPill>
+                                    <Badge tone={outcomeTone[r.status]}>{installStatusLabel(r)}</Badge>
                                 </td>
                                 <td className="px-2 py-1.5 text-xs text-text-secondary">{explainBulkInstallRow(r)}</td>
                             </tr>

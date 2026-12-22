@@ -1,25 +1,12 @@
 import { useMemo, useState } from "react";
 
 import { useResetOnOpen } from "@/lib/useOnValueChange";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { humanizeError } from "../lib/humanizeError";
 
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import FieldError from "@/components/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
-import { font, palette, space } from "./theme";
 import {
     ServerProfile,
     addServer,
@@ -37,6 +24,9 @@ import {
     InvalidCredentialsError,
 } from "../lib/auth";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
+import FormDialog from "@/components/FormDialog";
+import Field from "@/components/Field";
+import { Alert } from "@/components/ui/alert";
 
 interface Props {
     open: boolean;
@@ -59,9 +49,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
     // Shared fields across phases
     const [url, setUrl] = useState(defaultServerURL());
     const [name, setName] = useState("");
-    const [probing, setProbing] = useState(false);
     const [probeInfo, setProbeInfo] = useState<PublicServerInfo | null>(null);
-    const [probeError, setProbeError] = useState<string | null>(null);
 
     // Login
     const [username, setUsername] = useState("");
@@ -74,12 +62,9 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
     const [bootstrapUsername, setBootstrapUsername] = useState("admin");
     const [bootstrapPassword, setBootstrapPassword] = useState("");
 
-    const [busy, setBusy] = useState(false);
-
     useResetOnOpen(open, () => {
         setPhase("probe");
         setProbeInfo(null);
-        setProbeError(null);
         setUsername("");
         setPassword("");
         setWrongLogin(false);
@@ -94,19 +79,12 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
         [name, url],
     );
 
+    // A failure is thrown to FormDialog, which shows it. A refused login or
+    // secret goes to its field instead.
     async function doProbe() {
-        setProbing(true);
-        setProbeInfo(null);
-        setProbeError(null);
-        try {
-            const info = await probeServer(url);
-            setProbeInfo(info);
-            setPhase(info.admin_bootstrapped ? "login" : "bootstrap");
-        } catch (err) {
-            setProbeError(humanizeError(err));
-        } finally {
-            setProbing(false);
-        }
+        const info = await probeServer(url);
+        setProbeInfo(info);
+        setPhase(info.admin_bootstrapped ? "login" : "bootstrap");
     }
 
     async function finish(profile: ServerProfile) {
@@ -117,23 +95,19 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
     }
 
     async function doLogin() {
-        setBusy(true);
         setWrongLogin(false);
         const profile = addServer({ name: displayName, url });
         try {
             await login(profile, username, password);
             await finish(profile);
         } catch (err) {
-            if (err instanceof InvalidCredentialsError) setWrongLogin(true);
-            else toast.error(`login: ${humanizeError(err)}`);
             forgetAndRemoveServer(profile.id);
-        } finally {
-            setBusy(false);
+            if (!(err instanceof InvalidCredentialsError)) throw err;
+            setWrongLogin(true);
         }
     }
 
     async function doBootstrap() {
-        setBusy(true);
         setWrongSecret(false);
         const profile = addServer({ name: displayName, url });
         try {
@@ -143,196 +117,126 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
             showAdminCreatedToast();
             onOpenChange(false);
         } catch (err) {
-            if (err instanceof InvalidCredentialsError) setWrongSecret(true);
-            else toast.error(`bootstrap: ${humanizeError(err)}`);
             forgetAndRemoveServer(profile.id);
-        } finally {
-            setBusy(false);
+            if (!(err instanceof InvalidCredentialsError)) throw err;
+            setWrongSecret(true);
         }
     }
 
+    const submit = {
+        probe: { label: t("addServer.submitProbe"), run: doProbe, ready: !!url },
+        login: { label: t("addServer.submitLogin"), run: doLogin, ready: !!username && !!password },
+        bootstrap: {
+            label: t("addServer.submitBootstrap"),
+            run: doBootstrap,
+            ready: !!secret && !!bootstrapUsername && !!bootstrapPassword,
+        },
+    }[phase];
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[460px]">
-                <DialogHeader>
-                    <DialogTitle>{t("addServer.title")}</DialogTitle>
-                    <DialogDescription>{t("addServer.description")}</DialogDescription>
-                </DialogHeader>
-
-                {phase === "probe" && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        <Field label={tc("labels.serverUrl")}>
-                            <Input
-                                data-testid="add-server-url"
-                                value={url}
-                                onChange={(e) => setUrl(e.target.value)}
-                                placeholder="http://127.0.0.1:7331"
-                                autoFocus
-                            />
-                        </Field>
-                        <Field label={tc("labels.displayName")}>
-                            <Input
-                                data-testid="add-server-name"
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder={hostnameFromURL(url)}
-                            />
-                        </Field>
-                        {probeError && (
-                            <div
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: space[2],
-                                    color: palette.danger,
-                                    fontSize: font.size.xs,
-                                }}
-                            >
-                                <XCircle className="size-3.5" />
-                                <span>{probeError}</span>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {(phase === "login" || phase === "bootstrap") && probeInfo && (
-                    <div
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: space[2],
-                            color: palette.success,
-                            fontSize: font.size.xs,
-                            marginBottom: space[2],
-                        }}
-                    >
-                        <CheckCircle2 className="size-3.5" />
-                        <span>
-                            {t("addServer.connectedHint", {
-                                url: normaliseURL(url),
-                                state: probeInfo.admin_bootstrapped
-                                    ? t("addServer.stateLogin")
-                                    : t("addServer.stateBootstrap"),
-                            })}
-                        </span>
-                    </div>
-                )}
-
-                {phase === "login" && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        <Field label={tc("labels.username")}>
-                            <Input
-                                data-testid="add-server-username"
-                                autoFocus
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value)}
-                            />
-                        </Field>
-                        <Field label={tc("labels.password")}>
-                            <Input
-                                data-testid="add-server-password"
-                                type="password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                aria-invalid={wrongLogin}
-                            />
-                            <FieldError show={wrongLogin} message={tc("errors.wrongCredentials")} />
-                        </Field>
-                    </div>
-                )}
-
-                {phase === "bootstrap" && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        <Field label={to("bootstrap.secretLabel")}>
-                            <Input
-                                autoFocus
-                                type="password"
-                                value={secret}
-                                onChange={(e) => setSecret(e.target.value)}
-                                aria-invalid={wrongSecret}
-                            />
-                            <FieldError show={wrongSecret} message={tc("errors.wrongBootstrapSecret")} />
-                        </Field>
-                        <Field label={to("bootstrap.adminUsername")}>
-                            <Input
-                                value={bootstrapUsername}
-                                onChange={(e) => setBootstrapUsername(e.target.value)}
-                            />
-                        </Field>
-                        <Field label={to("bootstrap.adminPassword")}>
-                            <Input
-                                type="password"
-                                value={bootstrapPassword}
-                                onChange={(e) => setBootstrapPassword(e.target.value)}
-                            />
-                        </Field>
-                    </div>
-                )}
-
-                <DialogFooter>
-                    {(phase === "login" || phase === "bootstrap") && (
-                        <Button variant="outline" onClick={() => setPhase("probe")}>
-                            {tc("actions.back")}
-                        </Button>
-                    )}
-                    <Button variant="outline" onClick={() => onOpenChange(false)}>
-                        {tc("actions.cancel")}
+        <FormDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title={t("addServer.title")}
+            description={t("addServer.description")}
+            submitLabel={submit.label}
+            submitDisabled={!submit.ready}
+            onSubmit={submit.run}
+            extraActions={
+                phase !== "probe" && (
+                    <Button type="button" variant="outline" onClick={() => setPhase("probe")}>
+                        {tc("actions.back")}
                     </Button>
-                    {phase === "probe" && (
-                        <Button onClick={doProbe} disabled={!url || probing}>
-                            {probing && <Loader2 className="size-3.5 animate-spin" />}
-                            {t("addServer.submitProbe")}
-                        </Button>
-                    )}
-                    {phase === "login" && (
-                        <Button
-                            onClick={doLogin}
-                            disabled={busy || !username || !password}
-                        >
-                            {busy && <Loader2 className="size-3.5 animate-spin" />}
-                            {t("addServer.submitLogin")}
-                        </Button>
-                    )}
-                    {phase === "bootstrap" && (
-                        <Button
-                            onClick={doBootstrap}
-                            disabled={
-                                busy ||
-                                !secret ||
-                                !bootstrapUsername ||
-                                !bootstrapPassword
-                            }
-                        >
-                            {busy && <Loader2 className="size-3.5 animate-spin" />}
-                            {t("addServer.submitBootstrap")}
-                        </Button>
-                    )}
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-}
+                )
+            }
+        >
+            {phase !== "probe" && probeInfo && (
+                <Alert tone="success">
+                    {t("addServer.connectedHint", {
+                        url: normaliseURL(url),
+                        state: probeInfo.admin_bootstrapped
+                            ? t("addServer.stateLogin")
+                            : t("addServer.stateBootstrap"),
+                    })}
+                </Alert>
+            )}
 
-function Field({
-    label,
-    children,
-}: {
-    label: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div>
-            <Label
-                style={{
-                    fontSize: font.size.xs,
-                    color: palette.textSecondary,
-                    marginBottom: 4,
-                    display: "inline-block",
-                }}
-            >
-                {label}
-            </Label>
-            {children}
-        </div>
+            {phase === "probe" && (
+                <>
+                    <Field label={tc("labels.serverUrl")}>
+                        <Input
+                            data-testid="add-server-url"
+                            value={url}
+                            onChange={(e) => setUrl(e.target.value)}
+                            placeholder="http://127.0.0.1:7331"
+                            autoFocus
+                        />
+                    </Field>
+                    <Field label={tc("labels.displayName")}>
+                        <Input
+                            data-testid="add-server-name"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder={hostnameFromURL(url)}
+                        />
+                    </Field>
+                </>
+            )}
+
+            {phase === "login" && (
+                <>
+                    <Field label={tc("labels.username")}>
+                        <Input
+                            data-testid="add-server-username"
+                            autoFocus
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                        />
+                    </Field>
+                    <Field
+                        label={tc("labels.password")}
+                        error={wrongLogin && tc("errors.wrongCredentials")}
+                    >
+                        <Input
+                            data-testid="add-server-password"
+                            type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            aria-invalid={wrongLogin}
+                        />
+                    </Field>
+                </>
+            )}
+
+            {phase === "bootstrap" && (
+                <>
+                    <Field
+                        label={to("bootstrap.secretLabel")}
+                        error={wrongSecret && tc("errors.wrongBootstrapSecret")}
+                    >
+                        <Input
+                            autoFocus
+                            type="password"
+                            value={secret}
+                            onChange={(e) => setSecret(e.target.value)}
+                            aria-invalid={wrongSecret}
+                        />
+                    </Field>
+                    <Field label={to("bootstrap.adminUsername")}>
+                        <Input
+                            value={bootstrapUsername}
+                            onChange={(e) => setBootstrapUsername(e.target.value)}
+                        />
+                    </Field>
+                    <Field label={to("bootstrap.adminPassword")}>
+                        <Input
+                            type="password"
+                            value={bootstrapPassword}
+                            onChange={(e) => setBootstrapPassword(e.target.value)}
+                        />
+                    </Field>
+                </>
+            )}
+        </FormDialog>
     );
 }

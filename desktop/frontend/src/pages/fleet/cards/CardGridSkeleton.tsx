@@ -20,7 +20,6 @@ export default function CardGridSkeleton() {
                     key={i}
                     data-testid="hosts-card-skeleton"
                     style={{
-                        background: palette.surface,
                         border: `1px solid ${palette.border}`,
                         borderRadius: radius.md,
                         padding: space[4],

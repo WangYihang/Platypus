@@ -8,9 +8,8 @@ import {
     useEffect,
     useState,
 } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Outlet, useNavigate, useParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { qk } from "../lib/queryKeys";
@@ -18,12 +17,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import EmptyState from "../components/EmptyState";
 import StatusBar from "../components/StatusBar";
 import TerminalDock from "../terminal/TerminalDock";
 import { TransfersDrawer, TransfersDrawerProvider } from "../components/TransfersPill";
 import { Project, createProject, listProjects } from "../lib/api";
-import { humanizeError } from "../lib/humanizeError";
 import { getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { listServers, setActiveServerId } from "../lib/servers";
@@ -43,25 +40,10 @@ import NavTabs from "./NavTabs";
 import TopBar from "./TopBar";
 import { palette } from "./theme";
 
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import {
-    Form,
-    FormControl,
-    FormDescription,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@/components/ui/form";
+import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import StateView from "@/components/StateView";
+import FormDialog from "@/components/FormDialog";
 
 interface ShellState {
     projects: Project[];
@@ -69,8 +51,7 @@ interface ShellState {
     refresh: () => Promise<void>;
     // loading is true while the initial /projects fetch is in flight.
     // Surfaced so routes that render at a loading state (today:
-    // ProjectsLanding) can show their own skeleton instead of the
-    // shell-level Loader2 spinner.
+    // ProjectsLanding) can show their own skeleton.
     loading: boolean;
 }
 
@@ -151,32 +132,54 @@ export default function ProjectShell({ requireProject = false }: Props) {
                         currentSlug={params.projectSlug}
                         refresh={refresh}
                     >
-                        {loading && requireProject ? (
-                            // For project-scoped routes (Fleet, Members,
-                            // Settings, …) the slug must resolve to a real
-                            // project before the page can render anything
-                            // useful, so we still hold them with the
-                            // shell-level spinner. Non-project routes
-                            // (today: ProjectsLanding at /projects) get
-                            // the Outlet during loading and render their
-                            // own skeleton via useShell().loading.
-                            <Centered>
-                                <Loader2 className="size-5 animate-spin text-text-muted" />
-                            </Centered>
-                        ) : requireProject && !project ? (
-                            <EmptyState
-                                title="Project not found"
-                                description={`No project with slug "${params.projectSlug}". It may have been deleted, or you may have lost access.`}
-                                fill
-                            />
-                        ) : (
-                            <Outlet />
-                        )}
+                        <ShellContent
+                            projectsQuery={projectsQuery}
+                            slug={params.projectSlug}
+                            requireProject={requireProject}
+                            found={project !== null}
+                        />
                     </ShellChrome>
                 </TransfersDrawerProvider>
             </GlobalTerminalProvider>
         </ProjectShellContext.Provider>
     );
+}
+
+// ShellContent is the routed page, or why it cannot show.
+function ShellContent({
+    projectsQuery,
+    slug,
+    requireProject,
+    found,
+}: {
+    projectsQuery: UseQueryResult<Project[]>;
+    slug?: string;
+    requireProject: boolean;
+    found: boolean;
+}) {
+    // Routes inside a project need the slug resolved first. The others
+    // (ProjectsLanding) render during loading, with their own skeleton.
+    if (requireProject && projectsQuery.isPending) return <StateView state="loading" what="the project" />;
+    if (projectsQuery.error && !projectsQuery.data) {
+        return (
+            <StateView
+                state="error"
+                what="your projects"
+                error={projectsQuery.error}
+                onRetry={projectsQuery.refetch}
+            />
+        );
+    }
+    if (requireProject && !found) {
+        return (
+            <StateView
+                state="empty"
+                title="Project not found"
+                description={`No project with slug "${slug}". It may have been deleted, or you may have lost access.`}
+            />
+        );
+    }
+    return <Outlet />;
 }
 
 function ShellChrome({
@@ -291,89 +294,48 @@ function CreateProjectDialog({
     });
 
     async function onSubmit(v: FormValues) {
-        try {
-            await createProject(v.name, v.slug);
-            toast.success(`Created project ${v.slug}`);
-            onOpenChange(false);
-            form.reset({ name: "", slug: "" });
-            onCreated();
-            // Land inside the new project on Hosts — Overview at zero
-            // hosts is uninformative; Hosts is the canonical "now
-            // enrol your first agent" surface.
-            void navigate(`/projects/${v.slug}/hosts`);
-        } catch (e) {
-            toast.error(`create: ${humanizeError(e)}`);
-        }
+        await createProject(v.name, v.slug);
+        toast.success(`Created project ${v.slug}`);
+        onOpenChange(false);
+        form.reset();
+        onCreated();
+        // Land inside the new project on Hosts — Overview at zero
+        // hosts is uninformative; Hosts is the canonical "now
+        // enrol your first agent" surface.
+        void navigate(`/projects/${v.slug}/hosts`);
     }
 
     return (
-        <Dialog
-            open={open}
-            onOpenChange={(o) => {
-                onOpenChange(o);
-                if (!o) form.reset({ name: "", slug: "" });
-            }}
-        >
-            <DialogContent className="sm:max-w-[420px]">
-                <DialogHeader>
-                    <DialogTitle>New project</DialogTitle>
-                    <DialogDescription>
-                        Projects scope every resource (hosts, sessions, tokens).
-                    </DialogDescription>
-                </DialogHeader>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                        <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Project name</FormLabel>
-                                    <FormControl>
-                                        <Input autoFocus placeholder="Production" {...field} />
-                                    </FormControl>
-                                    <FormDescription>
-                                        Human-friendly — shown in the top bar.
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="slug"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Slug</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="prod" {...field} />
-                                    </FormControl>
-                                    <FormDescription>
-                                        URL-safe id, unique across projects.
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting && (
-                                    <Loader2 className="size-3.5 animate-spin" />
-                                )}
-                                Create
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
-            </DialogContent>
-        </Dialog>
+        <Form {...form}>
+            <FormDialog
+                open={open}
+                onOpenChange={(o) => {
+                    onOpenChange(o);
+                    if (!o) form.reset();
+                }}
+                title="New project"
+                description="Projects scope every resource (hosts, sessions, tokens)."
+                submitLabel="Create"
+                onSubmit={form.handleSubmit(onSubmit)}
+            >
+                <FormRow
+                    control={form.control}
+                    name="name"
+                    label="Project name"
+                    description="Human-friendly — shown in the top bar."
+                >
+                    {(field) => <Input autoFocus placeholder="Production" {...field} />}
+                </FormRow>
+                <FormRow
+                    control={form.control}
+                    name="slug"
+                    label="Slug"
+                    description="URL-safe id, unique across projects."
+                >
+                    {(field) => <Input placeholder="prod" {...field} />}
+                </FormRow>
+            </FormDialog>
+        </Form>
     );
 }
 
@@ -464,19 +426,4 @@ function useServerSwitchHotkeys() {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, []);
-}
-
-function Centered({ children }: { children: ReactNode }) {
-    return (
-        <div
-            style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                height: "100%",
-            }}
-        >
-            {children}
-        </div>
-    );
 }

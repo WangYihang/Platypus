@@ -86,7 +86,6 @@ describe("<PdfViewer>", () => {
                 projectID="p"
                 sessionHash="s"
                 path="/tmp/spec.pdf"
-                size={PDF_BYTES.length}
             />,
         );
 
@@ -104,7 +103,6 @@ describe("<PdfViewer>", () => {
                 projectID="p"
                 sessionHash="s"
                 path="/tmp/spec.pdf"
-                size={PDF_BYTES.length}
             />,
         );
 
@@ -141,7 +139,6 @@ describe("<PdfViewer>", () => {
                 projectID="p"
                 sessionHash="s"
                 path="/tmp/spec.pdf"
-                size={PDF_BYTES.length}
             />,
         );
 
@@ -165,7 +162,6 @@ describe("<PdfViewer>", () => {
                 projectID="p"
                 sessionHash="s"
                 path="/tmp/spec.pdf"
-                size={4}
             />,
         );
 
@@ -194,7 +190,6 @@ describe("<PdfViewer> (web / preview-URL path)", () => {
                 projectID="p"
                 sessionHash="a"
                 path="/tmp/spec.pdf"
-                size={9001}
             />,
         );
 
@@ -223,7 +218,6 @@ describe("<PdfViewer> (web / preview-URL path)", () => {
                 projectID="p"
                 sessionHash="a"
                 path="/tmp/spec.pdf"
-                size={4}
             />,
         );
 

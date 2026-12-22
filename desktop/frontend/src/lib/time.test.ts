@@ -4,7 +4,7 @@ import {
     absoluteTimestamp,
     fromNowPrecise,
     hostCounts,
-    hostDot,
+    hostState,
     hostLastSeen,
 } from "./time";
 
@@ -83,6 +83,6 @@ describe("host presence", () => {
             { approval_status: "pending", online: true },
         ];
         expect(hostCounts(hosts)).toEqual({ online: 1, offline: 1, pending: 1 });
-        expect(hosts.map(hostDot)).toEqual(["online", "offline", "warning"]);
+        expect(hosts.map((h) => hostState(h).tone)).toEqual(["success", "neutral", "warning"]);
     });
 });

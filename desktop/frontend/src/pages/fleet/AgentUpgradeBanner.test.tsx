@@ -25,6 +25,7 @@ import {
 import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
 import AgentUpgradeBanner from "./AgentUpgradeBanner";
+import { confirmWith } from "@/testing/dialogs";
 
 const summaryMock = vi.mocked(getAgentUpgradeSummary);
 const startMock = vi.mocked(startBulkAgentUpgrade);
@@ -137,7 +138,7 @@ describe("<AgentUpgradeBanner>", () => {
         renderWithQueryClient(<AgentUpgradeBanner projectID="p1" />);
 
         fireEvent.click(await screen.findByTestId("agent-upgrade-all"));
-        fireEvent.click(await screen.findByTestId("agent-upgrade-confirm"));
+        await confirmWith("Upgrade");
         await waitFor(() =>
             expect(startMock).toHaveBeenCalledWith("p1", {
                 all_affected: true,
@@ -179,7 +180,7 @@ describe("<AgentUpgradeBanner>", () => {
         expect(screen.getByTestId("agent-upgrade-selected")).toBeDisabled();
         fireEvent.click(screen.getByRole("checkbox", { name: "Select bravo" }));
         fireEvent.click(screen.getByTestId("agent-upgrade-selected"));
-        fireEvent.click(await screen.findByTestId("agent-upgrade-confirm"));
+        await confirmWith("Upgrade");
         await waitFor(() =>
             expect(startMock).toHaveBeenCalledWith("p1", {
                 agent_ids: ["a2"],
@@ -194,8 +195,8 @@ describe("<AgentUpgradeBanner>", () => {
         startMock.mockRejectedValue(new Error("forbidden"));
         renderWithQueryClient(<AgentUpgradeBanner projectID="p1" />);
         fireEvent.click(await screen.findByTestId("agent-upgrade-all"));
-        fireEvent.click(await screen.findByTestId("agent-upgrade-confirm"));
-        await waitFor(() => expect(toastMocks.error).toHaveBeenCalled());
+        await confirmWith("Upgrade");
+        expect(await screen.findByText("Forbidden")).toBeInTheDocument();
         expect(screen.queryByTestId("agent-upgrade-batch")).toBeNull();
     });
 });

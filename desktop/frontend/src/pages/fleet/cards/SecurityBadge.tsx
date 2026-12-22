@@ -1,11 +1,11 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { font, palette, radius, space, tones } from "../../../layout/theme";
+import { palette } from "../../../layout/theme";
 import type { SeverityCounts } from "../../../lib/api";
 import { fromNow } from "../../../lib/time";
-
-type Severity = "critical" | "high" | "medium" | "low" | "info";
+import { severityTone } from "@/lib/severity";
+import { Badge } from "@/components/ui/badge";
 
 interface Props {
     counts?: SeverityCounts | null;
@@ -65,7 +65,6 @@ export default function SecurityBadge({ counts, scannedAtUnix, compact = false }
         );
     }
 
-    const { tone, label, count } = worst;
     const tip = [
         t("indicator.tooltip", {
             critical: counts.critical,
@@ -78,63 +77,22 @@ export default function SecurityBadge({ counts, scannedAtUnix, compact = false }
         .join(" — ");
 
     return (
-        <span
-            title={tip}
-            aria-label={tip}
-            style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: space[1],
-                padding: `2px ${space[compact ? 1 : 2]}`,
-                borderRadius: radius.pill,
-                background: tone.bg,
-                color: tone.fg,
-                fontSize: font.size.xs,
-                fontWeight: 600,
-                lineHeight: 1.2,
-                flexShrink: 0,
-            }}
-        >
-            <ShieldAlert className="size-3" />
-            {compact ? count : `${label} ${count}`}
-        </span>
+        <Badge tone={severityTone(worst.severity)} title={tip} aria-label={tip}>
+            <ShieldAlert />
+            {compact ? worst.count : `${worst.label} ${worst.count}`}
+        </Badge>
     );
 }
 
-// severityTone is the text and fill of a severity, the same on this
-// badge, the host's findings and the project's.
-export function severityTone(severity: Severity): { fg: string; bg: string } {
-    return SEVERITY_TONES[severity];
-}
-
-const SEVERITY_TONES: Record<Severity, { fg: string; bg: string }> = {
-    critical: { fg: palette.onSolid, bg: palette.dangerSolid },
-    high: tones.danger,
-    medium: tones.warning,
-    low: tones.neutral,
-    info: tones.info,
-};
+// Info findings are not worth a badge on the host.
+const WORST_FIRST = [
+    { severity: "critical", label: "Crit" },
+    { severity: "high", label: "High" },
+    { severity: "medium", label: "Med" },
+    { severity: "low", label: "Low" },
+] as const;
 
 function pickWorst(counts: SeverityCounts) {
-    if (counts.critical > 0) {
-        return {
-            tone: severityTone("critical"),
-            label: "Crit",
-            count: counts.critical,
-        };
-    }
-    if (counts.high > 0) {
-        return { tone: severityTone("high"), label: "High", count: counts.high };
-    }
-    if (counts.medium > 0) {
-        return {
-            tone: severityTone("medium"),
-            label: "Med",
-            count: counts.medium,
-        };
-    }
-    if (counts.low > 0) {
-        return { tone: severityTone("low"), label: "Low", count: counts.low };
-    }
-    return null;
+    const worst = WORST_FIRST.find(({ severity }) => counts[severity] > 0);
+    return worst && { ...worst, count: counts[worst.severity] };
 }

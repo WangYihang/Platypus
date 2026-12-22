@@ -66,13 +66,15 @@ export default function MultiSelectPopover({
                 {selected.length > 0 && (
                     <>
                         <div className="my-1 h-px bg-border" />
-                        <button
+                        <Button
                             type="button"
+                            size="xs"
+                            variant="ghost"
+                            className="w-full"
                             onClick={() => onChange([])}
-                            className="flex w-full items-center justify-center rounded-sm px-2 py-1.5 text-xs text-text-muted hover:bg-accent hover:text-text-primary"
                         >
                             Clear
-                        </button>
+                        </Button>
                     </>
                 )}
             </PopoverContent>

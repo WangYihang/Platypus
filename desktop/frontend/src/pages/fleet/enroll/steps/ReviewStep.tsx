@@ -1,4 +1,4 @@
-import { Loader2, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -44,7 +44,7 @@ export default function ReviewStep({
                 {summary.map((item) => (
                     <div
                         key={item.label}
-                        className="flex items-center justify-between rounded border border-border bg-surface p-2"
+                        className="flex items-center justify-between rounded border border-border p-2"
                     >
                         <div style={{ fontSize: font.size.xs }}>
                             <div style={{ color: palette.textMuted }}>{item.label}</div>
@@ -112,7 +112,7 @@ function SaveAsPreset({
     }
     return (
         <div
-            className="rounded border border-border bg-surface"
+            className="rounded border border-border"
             style={{ padding: space[3] }}
         >
             <div
@@ -151,7 +151,8 @@ function SaveAsPreset({
                 </Button>
                 <Button
                     size="sm"
-                    disabled={saving || !name.trim()}
+                    disabled={!name.trim()}
+                    loading={saving}
                     onClick={async () => {
                         setSaving(true);
                         try {
@@ -186,7 +187,6 @@ function SaveAsPreset({
                     }}
                     data-testid="enroll-wizard-preset-save-confirm"
                 >
-                    {saving && <Loader2 className="size-3.5 animate-spin" />}
                     {editingPresetID ? "Update" : "Save"}
                 </Button>
             </div>

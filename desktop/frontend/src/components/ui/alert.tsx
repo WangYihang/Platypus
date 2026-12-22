@@ -1,66 +1,63 @@
 import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import { AlertTriangle, CheckCircle2, CircleAlert, Info } from "lucide-react"
 
 import { cn } from "@/lib/cn"
 
-const alertVariants = cva(
-  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
-  {
-    variants: {
-      variant: {
-        default: "bg-card text-card-foreground",
-        destructive:
-          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
+export type AlertTone = "neutral" | "info" | "success" | "warning" | "danger"
 
-function Alert({
+const ICONS: Record<AlertTone, React.ReactNode> = {
+  neutral: <Info />,
+  info: <Info className="text-info" />,
+  success: <CheckCircle2 className="text-success" />,
+  warning: <AlertTriangle className="text-warning" />,
+  danger: <CircleAlert className="text-danger" />,
+}
+
+const BORDERS: Record<AlertTone, string> = {
+  neutral: "border-border",
+  info: "border-info",
+  success: "border-success",
+  warning: "border-warning",
+  danger: "border-danger",
+}
+
+// Alert is the bordered row for a message about the content next to it:
+// icon, optional title, text and an optional action. For a failed request
+// use InlineError.
+export function Alert({
+  tone = "neutral",
+  icon = ICONS[tone],
+  title,
+  action,
   className,
-  variant,
+  children,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+}: Omit<React.ComponentProps<"div">, "title"> & {
+  tone?: AlertTone
+  icon?: React.ReactNode
+  title?: React.ReactNode
+  action?: React.ReactNode
+}) {
   return (
     <div
       data-slot="alert"
-      role="alert"
-      className={cn(alertVariants({ variant }), className)}
-      {...props}
-    />
-  )
-}
-
-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-title"
+      data-tone={tone}
+      role={tone === "danger" || tone === "warning" ? "alert" : "status"}
       className={cn(
-        "col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight",
+        "flex w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-4 py-2.5 text-sm text-text-secondary",
+        BORDERS[tone],
         className
       )}
       {...props}
-    />
+    >
+      <div className="flex min-w-0 flex-1 basis-60 items-start gap-3 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0">
+        {icon}
+        <div className="min-w-0 flex-1 break-words">
+          {title && <div className="font-medium text-text-primary">{title}</div>}
+          {children}
+        </div>
+      </div>
+      {action}
+    </div>
   )
 }
-
-function AlertDescription({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="alert-description"
-      className={cn(
-        "col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-export { Alert, AlertTitle, AlertDescription }

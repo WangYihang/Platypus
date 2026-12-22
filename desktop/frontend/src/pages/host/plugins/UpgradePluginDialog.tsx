@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { type UseQueryResult, useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import EmptyState from "@/components/EmptyState";
 import {
     Dialog,
     DialogContent,
@@ -11,8 +9,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { font, palette, radius, space } from "@/layout/theme";
 import {
     type InstalledPlugin,
     type PluginUpgradePreview,
@@ -22,13 +18,16 @@ import {
     upgradePlugin,
 } from "@/lib/api/agents/plugins";
 import { pluginVersions } from "@/lib/api/marketplace";
-import { humanizeError } from "@/lib/humanizeError";
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 
 import ApproveScopeChange from "./ApproveScopeChange";
 import PublisherBadge from "./PublisherBadge";
 import { explainInstallError, explainPublisher, installFailureHint, scopeChangeOf } from "./installErrors";
 import { compareVersions, updateKey } from "./pluginVersions";
+import StateView from "@/components/StateView";
+import OptionSelect from "@/components/OptionSelect";
+import Field from "@/components/Field";
+import { Alert } from "@/components/ui/alert";
 
 /**
  * usePluginLatest reads the project's available plugin updates (#475)
@@ -144,6 +143,8 @@ export default function UpgradePluginDialog({
                     installed={plugin?.version ?? ""}
                     value={target}
                     loading={versions.isLoading}
+                    error={versions.error}
+                    onRetry={versions.refetch}
                     onChange={setPicked}
                 />
                 <PreviewSection
@@ -165,17 +166,12 @@ function PreviewSection({
     busy: boolean;
     onGo: (approve?: ScopeApproval) => void;
 }) {
-    if (preview.isLoading) {
+    if (preview.isPending && preview.fetchStatus === "idle") return null;
+    if (!preview.data) {
         return (
-            <div className="flex justify-center p-4">
-                <Loader2 className="size-5 animate-spin" />
-            </div>
+            <StateView state="loading" what="the preview" error={preview.error} onRetry={preview.refetch} />
         );
     }
-    if (preview.error) {
-        return <EmptyState title="Couldn't preview this version" description={humanizeError(preview.error)} />;
-    }
-    if (!preview.data) return null;
     return (
         <PreviewBody key={preview.data.scope_change.digest} preview={preview.data} busy={busy} onGo={onGo} />
     );
@@ -186,43 +182,33 @@ function VersionPicker({
     installed,
     value,
     loading,
+    error,
+    onRetry,
     onChange,
 }: {
     choices: string[];
     installed: string;
     value: string | null;
     loading: boolean;
+    error: unknown;
+    onRetry: () => unknown;
     onChange: (v: string) => void;
 }) {
-    if (loading) return <Loader2 className="size-4 animate-spin" />;
+    if (loading || error) {
+        return <StateView state="loading" what="versions" error={error} onRetry={onRetry} />;
+    }
     if (choices.length === 0) {
-        return <EmptyState title="No marketplace versions" description="The marketplace lists no version of this plugin." />;
+        return <StateView state="empty" title="No marketplace versions" description="The marketplace lists no version of this plugin." />;
     }
     return (
-        <div className="flex items-center gap-2">
-            <Label htmlFor="upgrade-version">Version</Label>
-            <select
-                id="upgrade-version"
+        <Field label="Version">
+            <OptionSelect
                 data-testid="upgrade-version"
                 value={value ?? ""}
-                onChange={(e) => onChange(e.target.value)}
-                style={{
-                    padding: `${space[1]} ${space[2]}`,
-                    borderRadius: radius.sm,
-                    border: `1px solid ${palette.border}`,
-                    background: palette.surface,
-                    color: palette.textPrimary,
-                    fontSize: font.size.xs,
-                }}
-            >
-                {choices.map((v) => (
-                    <option key={v} value={v}>
-                        {v}
-                        {v === installed ? " (installed)" : ""}
-                    </option>
-                ))}
-            </select>
-        </div>
+                onChange={onChange}
+                options={choices.map((v) => ({ value: v, label: v === installed ? `${v} (installed)` : v }))}
+            />
+        </Field>
     );
 }
 
@@ -256,12 +242,7 @@ function PreviewBody({
                 <span className="font-mono text-xs">{preview.publisher.key_id}</span>
                 <PublisherBadge status={preview.publisher.status} keyID={preview.publisher.key_id} />
             </div>
-            {why && (
-                <div role="alert" className="flex items-start gap-2 text-sm text-danger">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                    {why}
-                </div>
-            )}
+            {why && <Alert tone="danger">{why}</Alert>}
             <ApproveScopeChange
                 change={preview.scope_change}
                 needsApproval={preview.needs_approval}

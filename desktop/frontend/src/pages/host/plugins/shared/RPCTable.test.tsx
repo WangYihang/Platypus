@@ -34,6 +34,7 @@ vi.mock("../../../../lib/api/agents/plugins", () => ({
 
 import { invokePluginRPC } from "../../../../lib/api/agents/plugins";
 import RPCTable from "./RPCTable";
+import { pickOption } from "@/testing/dialogs";
 
 interface ListUnitsResponse {
     units: Array<{
@@ -156,7 +157,6 @@ describe("<RPCTable>", () => {
     it("buildRequest is called with form values; form changes refetch", async () => {
         mocked.invokePluginRPC.mockImplementation(async () => stubUnits);
 
-        const user = userEvent.setup();
         render(
             <Wrapper>
                 <RPCTable<ListUnitsResponse, ListUnitsResponse["units"][number]>
@@ -202,7 +202,7 @@ describe("<RPCTable>", () => {
 
         // Operator picks "failed" — refetch with the new request.
         const select = screen.getByRole("combobox", { name: /state/i });
-        await user.selectOptions(select, "failed");
+        await pickOption(select, "Failed");
 
         await waitFor(() => {
             expect(mocked.invokePluginRPC).toHaveBeenCalledWith(
@@ -448,7 +448,6 @@ describe("<RPCTable>", () => {
     it("MetaStrip: changing the interval persists the choice to localStorage", async () => {
         mocked.invokePluginRPC.mockResolvedValue(stubUnits);
 
-        const user = userEvent.setup();
         render(
             <Wrapper>
                 <RPCTable<ListUnitsResponse, ListUnitsResponse["units"][number]>
@@ -466,12 +465,9 @@ describe("<RPCTable>", () => {
 
         await waitFor(() => screen.getByText("ssh.service"));
 
-        await user.selectOptions(
-            screen.getByRole("combobox", {
+        await pickOption(screen.getByRole("combobox", {
                 name: /auto refresh interval/i,
-            }),
-            "5000",
-        );
+            }), "5s");
 
         // Persistence key matches the readPersistedInterval helper:
         // `rpc-refresh:<pluginID>:<agentID>`.
@@ -511,8 +507,8 @@ describe("<RPCTable>", () => {
         await waitFor(() => screen.getByText("ssh.service"));
         const select = screen.getByRole("combobox", {
             name: /auto refresh interval/i,
-        }) as HTMLSelectElement;
-        expect(select.value).toBe("10000");
+        });
+        expect(select).toHaveTextContent("10s");
     });
 
     // -----------------------------------------------------------------------
@@ -759,10 +755,7 @@ describe("<RPCTable>", () => {
 
         // Pick a filter — paging state should snap to offset 0 since
         // the dataset effectively changed.
-        await user.selectOptions(
-            screen.getByRole("combobox", { name: /state/i }),
-            "failed",
-        );
+        await pickOption(screen.getByRole("combobox", { name: /state/i }), "Failed");
         await waitFor(() => {
             expect(mocked.invokePluginRPC).toHaveBeenLastCalledWith(
                 "proj1",

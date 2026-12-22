@@ -1,9 +1,72 @@
 {
     "colour": {},
-    "paletteClass": {},
+    "dialogOrSpinner": {
+        "components/CapabilityConfirmDialog.tsx": 1,
+        "components/EnrollmentWaitBanner.tsx": 1,
+        "components/FormDialog.tsx": 1,
+        "components/SecretDialog.tsx": 1,
+        "components/StateView.tsx": 1,
+        "components/ui/button.tsx": 1,
+        "pages/fleet/bulk/BulkExecDialog.tsx": 1,
+        "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
+        "pages/fleet/bulk/BulkPluginUpgradeDialog.tsx": 1,
+        "pages/fleet/bulk/BulkUpgradeDialog.tsx": 1,
+        "pages/fleet/cards/HostConflict.tsx": 1,
+        "pages/fleet/enroll/EnrollAgentWizard.tsx": 1,
+        "pages/host/SecurityTab.tsx": 1,
+        "pages/host/plugins/InstallFromFilesDialog.tsx": 1,
+        "pages/host/plugins/InstallFromMarketplaceDialog.tsx": 1,
+        "pages/host/plugins/InstallProgressView.tsx": 1,
+        "pages/host/plugins/UpgradePluginDialog.tsx": 1
+    },
     "fontSize": {
         "components/ui/input.tsx": 1,
         "components/ui/textarea.tsx": 1
+    },
+    "paletteClass": {},
+    "rawButton": {
+        "components/ChoiceCard.tsx": 1,
+        "components/Disclosure.tsx": 1,
+        "components/StatusBar.tsx": 1,
+        "components/TransferThroughputPill.tsx": 1,
+        "components/TransfersPill.tsx": 2,
+        "layout/ProjectSwitcher.tsx": 3,
+        "layout/ServerSwitcher.tsx": 1,
+        "layout/TopBar.tsx": 3,
+        "layout/UserMenu.tsx": 3,
+        "layout/server-switcher/SortableServerRow.tsx": 2,
+        "pages/fleet/HostsView.tsx": 1,
+        "pages/fleet/cards/HostCard.tsx": 1,
+        "pages/fleet/tags/HostTagChips.tsx": 1,
+        "pages/host/ActivityBar.tsx": 2,
+        "pages/host/BottomPanel.tsx": 3,
+        "pages/host/HostNotesCard.tsx": 1,
+        "pages/host/config/LeaksList.tsx": 1,
+        "pages/host/files/Crumb.tsx": 1,
+        "pages/host/files/FileGrid.tsx": 1,
+        "pages/host/plugins/sys-env/EnvActivity.tsx": 1,
+        "pages/recordings/RecordingThumbnail.tsx": 1,
+        "terminal/TerminalDrawer.tsx": 4,
+        "terminal/TerminalsPill.tsx": 2
+    },
+    "rawClipboard": {
+        "lib/clipboard.ts": 1
+    },
+    "rawField": {
+        "components/ui/input.tsx": 1,
+        "components/ui/textarea.tsx": 1,
+        "pages/host/files/FilePagination.tsx": 2,
+        "pages/host/files/FolderArchiveDialog.tsx": 1,
+        "pages/host/plugins/PluginFilesPicker.tsx": 1,
+        "pages/host/plugins/shared/RPCTable.tsx": 1,
+        "pages/security/FindingsPagination.tsx": 1
+    },
+    "rawTable": {
+        "components/TransferTaskList.tsx": 1,
+        "components/ui/table.tsx": 1,
+        "pages/fleet/bulk/BulkExecDialog.tsx": 1,
+        "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
+        "pages/marketplace/PluginDetailPage.tsx": 1
     },
     "tokenMaths": {}
 }

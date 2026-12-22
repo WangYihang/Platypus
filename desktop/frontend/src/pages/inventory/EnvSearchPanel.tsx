@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
 import { font, space } from "../../layout/theme";
 import { EnvMatch, EnvSearchOpts, Host, envSearchParams, searchProjectEnvironment } from "../../lib/api";
@@ -14,19 +13,14 @@ import {
     HostGroupHeader,
     HostSelect,
     Note,
-    SearchError,
     groupByHost,
 } from "./shared";
 
 import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import StateView from "@/components/StateView";
+import OptionSelect from "@/components/OptionSelect";
+import CheckboxLabel from "@/components/CheckboxLabel";
 
 const PAGE_LIMIT = 500;
 
@@ -60,20 +54,21 @@ function EnvFilters({
                 onChange={(e) => set({ value: e.target.value })}
                 style={{ maxWidth: 200 }}
             />
-            <label style={{ display: "flex", gap: space[1], alignItems: "center" }}>
-                <input type="checkbox" checked={!!draft.exact} onChange={(e) => set({ exact: e.target.checked })} />
+            <CheckboxLabel checked={!!draft.exact} onChange={(exact) => set({ exact })}>
                 exact
-            </label>
-            <Select value={draft.source || "_any"} onValueChange={(v) => set({ source: v === "_any" ? "" : (v as "process" | "file") })}>
-                <SelectTrigger size="sm" aria-label="Source" style={{ minWidth: 130 }}>
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="_any">Any source</SelectItem>
-                    <SelectItem value="process">Processes</SelectItem>
-                    <SelectItem value="file">Env files</SelectItem>
-                </SelectContent>
-            </Select>
+            </CheckboxLabel>
+            <OptionSelect
+                aria-label="Source"
+                size="sm"
+                className="min-w-32"
+                value={draft.source ?? ""}
+                onChange={(v) => set({ source: v as "" | "process" | "file" })}
+                options={[
+                    { value: "", label: "Any source" },
+                    { value: "process", label: "Processes" },
+                    { value: "file", label: "Env files" },
+                ]}
+            />
             <HostSelect hosts={hosts} value={draft.hosts?.[0] ?? ""} onChange={(v) => set({ hosts: v ? [v] : [] })} />
         </FilterRow>
     );
@@ -85,7 +80,7 @@ function EnvResults({ matches, projectSlug }: { matches: EnvMatch[]; projectSlug
             {groupByHost(matches).map((g) => (
                 <div key={g.hostID}>
                     <HostGroupHeader projectSlug={projectSlug} group={g} tab="environment" />
-                    <Card padding={0}>
+                    <Card flush>
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -142,7 +137,8 @@ export default function EnvSearchPanel({
                     params={applied ? envSearchParams(applied) : null}
                 />
             </div>
-            {q.error != null && <SearchError error={q.error} what="environment variables" />}
+            {q.isFetching && !res && <StateView state="loading" what="matches" />}
+            {q.error != null && <StateView state="error" what="environment variables" error={q.error} onRetry={q.refetch} />}
             {res && <RedactionNotice redaction={res.redaction} />}
             {res && (
                 <Note>
@@ -151,7 +147,7 @@ export default function EnvSearchPanel({
                     {res.truncated && ` Showing the first ${res.limit}; narrow the search or export for more.`}
                 </Note>
             )}
-            {res && res.matches.length === 0 && <EmptyState title="No matching variables" />}
+            {res && res.matches.length === 0 && <StateView state="empty" title="No matching variables" />}
             {res && res.matches.length > 0 && <EnvResults matches={res.matches} projectSlug={projectSlug} />}
         </div>
     );

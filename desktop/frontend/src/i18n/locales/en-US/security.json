@@ -10,6 +10,7 @@
     "neverScannedHint": "Run a scan to see hardening findings (kernel, sysctl, SSH, filesystem).",
     "empty.title": "No hardening findings",
     "empty.subtitle": "All registered checks ran cleanly.",
+    "empty.noMatch": "No findings match",
     "severity.critical": "Critical",
     "severity.high": "High",
     "severity.medium": "Medium",

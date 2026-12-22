@@ -152,11 +152,11 @@ test.describe("plugin publishers and upgrades", () => {
         await expect(page.getByTestId("allow-unknown-switch")).toBeEnabled();
 
         await page.getByTestId("trust-publisher").click();
-        const dialog = page.getByTestId("trust-publisher-dialog");
+        const dialog = page.getByRole("dialog");
         await dialog.getByLabel(/public key/i).fill(PUB_LINE);
         await expect(dialog.getByText(KEY_ID)).toBeVisible();
         await dialog.getByLabel(/^name/i).fill("Acme e2e");
-        await page.getByTestId("trust-publisher-save").click();
+        await dialog.getByRole("button", { name: "Trust key" }).click();
         await expect(dialog).toBeHidden();
 
         const row = page.getByTestId(`publisher-${KEY_ID}`);
@@ -165,7 +165,7 @@ test.describe("plugin publishers and upgrades", () => {
         await page.screenshot({ path: shotPath("60-admin-plugin-publishers.png") });
 
         await page.getByTestId(`untrust-${KEY_ID}`).click();
-        await page.getByTestId("untrust-confirm").click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Stop trusting" }).click();
         await expect(row.getByTestId("publisher-badge")).toHaveAttribute("data-status", "unknown");
     });
 

@@ -1,82 +1,23 @@
-import { CheckCircle2 } from "lucide-react";
 
 import { font, palette, radius, space } from "../../layout/theme";
 import { normaliseURL } from "../../lib/servers";
-import { Label } from "@/components/ui/label";
+import { Alert } from "@/components/ui/alert";
 
 // Shared bits used by multiple onboarding steps.
 
-export function Field({
-    label,
-    helper,
-    children,
-}: {
-    label: string;
-    // Optional guidance below the input. Used by the bootstrap-secret
-    // field to point operators at <data-dir>/bootstrap.secret since the
-    // secret no longer appears in stdout (security audit M2).
-    helper?: React.ReactNode;
-    children: React.ReactNode;
-}) {
+export function ConfirmedBanner({ url, hint }: { url: string; hint: string }) {
     return (
-        <div>
-            <Label
-                style={{
-                    fontSize: font.size.xs,
-                    color: palette.textSecondary,
-                    marginBottom: 4,
-                    display: "inline-block",
-                }}
-            >
-                {label}
-            </Label>
-            {children}
-            {helper && (
-                <div
-                    style={{
-                        marginTop: 6,
-                        fontSize: font.size.xs,
-                        color: palette.textMuted,
-                        lineHeight: 1.5,
-                    }}
-                >
-                    {helper}
-                </div>
-            )}
-        </div>
+        <Alert tone="success" title={<span className="font-mono text-xs">{normaliseURL(url)}</span>}>
+            {hint}
+        </Alert>
     );
 }
 
-export function ConfirmedBanner({ url, hint }: { url: string; hint: string }) {
+export function StepHeading({ title, subtitle }: { title: string; subtitle: string }) {
     return (
-        <div
-            style={{
-                display: "flex",
-                alignItems: "center",
-                gap: space[2],
-                padding: space[3],
-                background: palette.surface,
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.md,
-                color: palette.textSecondary,
-                fontSize: font.size.xs,
-            }}
-        >
-            <CheckCircle2 className="size-4" style={{ color: palette.success }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                    style={{
-                        fontFamily: font.mono,
-                        color: palette.textPrimary,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                    }}
-                >
-                    {normaliseURL(url)}
-                </div>
-                <div>{hint}</div>
-            </div>
+        <div>
+            <h2 className="text-lg font-semibold">{title}</h2>
+            <p className="mt-1 text-sm text-text-secondary">{subtitle}</p>
         </div>
     );
 }

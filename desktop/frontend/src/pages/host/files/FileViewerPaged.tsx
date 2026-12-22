@@ -2,13 +2,14 @@ import { useCallback, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { EditorState } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
-import { ChevronLeft, ChevronRight, Download, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { humanize } from "../../../lib/format";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useRemoteFileRangeText } from "./remoteFile";
+import StateView from "@/components/StateView";
 
 // Read-only paged viewer for files that are too big to load into a
 // CodeMirror editor in full. Each page is 64 KiB — small enough to
@@ -44,6 +45,7 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
         text,
         error: loadError,
         isFetching: loading,
+        refetch,
     } = useRemoteFileRangeText({
         projectID,
         sessionHash,
@@ -52,9 +54,6 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
         length: wantBytes,
     });
     const content = text ?? "";
-    const error = loadError
-        ? String(loadError instanceof Error ? loadError.message : loadError)
-        : null;
 
     // The jump-to box follows the offset unless the user is editing it.
     useOnValueChange(offset, (next) => setGotoInput(String(next)));
@@ -122,15 +121,13 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
                 </form>
             </div>
             <div className="flex-1 overflow-hidden">
-                {loading ? (
-                    <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                        <Loader2 className="size-4 animate-spin" />
-                        Reading bytes {offset}–{Math.min(offset + PAGE_SIZE, size)}…
-                    </div>
-                ) : error ? (
-                    <div className="flex h-full items-center justify-center text-sm text-danger">
-                        {error}
-                    </div>
+                {loading || loadError ? (
+                    <StateView
+                        state="loading"
+                        what="this page"
+                        error={loading ? null : loadError}
+                        onRetry={refetch}
+                    />
                 ) : (
                     <CodeMirror
                         value={content}

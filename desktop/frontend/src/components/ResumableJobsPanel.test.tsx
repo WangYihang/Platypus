@@ -30,6 +30,7 @@ import {
     startResumableJob,
 } from "../lib/api/resumable_jobs";
 import ResumableJobsPanel from "./ResumableJobsPanel";
+import { pickOption } from "@/testing/dialogs";
 
 const mocked = {
     list: vi.mocked(listResumableJobs),
@@ -199,7 +200,7 @@ describe("ResumableJobsPanel", () => {
         expect(await screen.findByText(/Runs weekly/)).toBeTruthy();
         expect(screen.queryByText(/Runs daily/)).toBeNull();
 
-        await userEvent.selectOptions(screen.getByLabelText("Schedule cadence"), "hourly");
+        await pickOption(screen.getByLabelText("Schedule cadence"), /hour/i);
         await userEvent.click(screen.getByRole("button", { name: /Schedule$/ }));
         await waitFor(() =>
             expect(mocked.createSchedule).toHaveBeenCalledWith(

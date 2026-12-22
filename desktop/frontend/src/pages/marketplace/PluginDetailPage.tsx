@@ -1,12 +1,10 @@
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ExternalLink, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 
-import EmptyState from "../../components/EmptyState";
 import { font, palette, radius, space } from "../../layout/theme";
 import {
     capabilityMeta,
@@ -16,8 +14,11 @@ import {
     MarketplacePlugin,
     pluginVersions,
 } from "../../lib/api/marketplace";
-import { humanizeError } from "../../lib/humanizeError";
 import Mono from "@/components/Mono";
+import StateView from "@/components/StateView";
+import { severityTone } from "@/lib/severity";
+import { RISK_LABELS } from "@/lib/capabilities";
+import { PageBody } from "@/components/PageShell";
 
 // PluginDetailPage is the destination at /marketplace/plugins/:id —
 // where an operator clicking a card on the marketplace listing lands
@@ -56,40 +57,29 @@ export default function PluginDetailPage() {
         );
     }, [versions.data]);
 
-    if (versions.isLoading) {
+    if (!versions.data) {
         return (
-            <div style={{ display: "flex", justifyContent: "center", padding: space[6] }}>
-                <Loader2 className="size-5 animate-spin" />
-            </div>
-        );
-    }
-
-    if (versions.error) {
-        return (
-            <div style={{ padding: space[4] }}>
+            <PageBody>
                 <BackLink />
-                <EmptyState
-                    title="Couldn't load plugin"
-                    description={humanizeError(versions.error)}
-                />
-            </div>
+                <StateView state="loading" what="this plugin" error={versions.error} onRetry={versions.refetch} />
+            </PageBody>
         );
     }
 
     if (!latest) {
         return (
-            <div style={{ padding: space[4] }}>
+            <PageBody>
                 <BackLink />
-                <EmptyState
+                <StateView state="empty"
                     title="Plugin not found"
                     description={`No marketplace entry for ${id}. The catalog may be stale — try refreshing from /marketplace.`}
                 />
-            </div>
+            </PageBody>
         );
     }
 
     return (
-        <div style={{ padding: space[4], display: "flex", flexDirection: "column", gap: space[4] }}>
+        <PageBody>
             <BackLink />
             <Header plugin={latest} />
             {latest.description && (
@@ -102,7 +92,7 @@ export default function PluginDetailPage() {
                 versions={versions.data ?? []}
                 latestVersion={latest.latest_version}
             />
-        </div>
+        </PageBody>
     );
 }
 
@@ -224,7 +214,6 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
                                 padding: space[2],
                                 border: `1px solid ${palette.border}`,
                                 borderRadius: radius.md,
-                                background: palette.surface,
                             }}
                         >
                             <RiskIcon risk={meta.risk} />
@@ -239,7 +228,7 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
                                     <span style={{ fontSize: font.size.sm, fontWeight: 600 }}>
                                         {meta.label}
                                     </span>
-                                    <RiskBadge risk={meta.risk} />
+                                    <Badge tone={severityTone(meta.risk)}>{RISK_LABELS[meta.risk]}</Badge>
                                     <span
                                         style={{
                                             fontSize: font.size.xs,
@@ -289,7 +278,7 @@ function VersionsTable({
                             <td style={{ padding: space[2], fontFamily: font.mono }}>
                                 {v.version}
                                 {v.version === latestVersion && (
-                                    <Badge variant="secondary" className="ml-2">
+                                    <Badge className="ml-2">
                                         latest
                                     </Badge>
                                 )}
@@ -321,12 +310,6 @@ function RiskIcon({ risk }: { risk: "low" | "medium" | "high" }) {
     return <ShieldCheck className="size-4 text-success mt-0.5" />;
 }
 
-function RiskBadge({ risk }: { risk: "low" | "medium" | "high" }) {
-    if (risk === "high") return <Badge variant="destructive">High risk</Badge>;
-    if (risk === "medium") return <Badge variant="secondary">Medium risk</Badge>;
-    return <Badge variant="outline">Low risk</Badge>;
-}
-
 const sectionHeader: React.CSSProperties = {
     margin: 0,
     fontSize: font.size.base,
@@ -334,12 +317,3 @@ const sectionHeader: React.CSSProperties = {
     color: palette.textPrimary,
     marginBottom: space[2],
 };
-
-// Surface a button-typed back-affordance too — the lightweight Link
-// is enough but Button helps the design system regression suite catch
-// future rev styling drift. Currently unused; reserved.
-const _BackButton = () => (
-    <Button asChild variant="ghost" size="sm">
-        <Link to="/marketplace">Back</Link>
-    </Button>
-);

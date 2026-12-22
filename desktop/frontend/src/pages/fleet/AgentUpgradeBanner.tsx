@@ -1,34 +1,23 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpCircle, ChevronDown, ChevronRight } from "lucide-react";
-import { toast } from "sonner";
 
 import StatusDot from "../../components/StatusDot";
-import StatusPill from "../../components/StatusPill";
-import { font, palette, radius, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import {
-    type AgentUpgradeBatch,
     type AgentUpgradeSummary,
     type BulkAgentUpgradeRequest,
     startBulkAgentUpgrade,
 } from "../../lib/api";
-import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
 import { plural, upgradeReasons, useAgentUpgradeSummary } from "./agentUpgrades";
 import { BatchProgress, useUpgradeBatch } from "./bulk/UpgradeBatchProgress";
+import { Badge } from "@/components/ui/badge";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { Alert } from "@/components/ui/alert";
 
 // AgentUpgradeBanner is the fleet-level answer to "which agents are
 // too old for the current plugins?" (#408). It sits above the host
@@ -49,18 +38,6 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
     const [confirm, setConfirm] = useState<null | "all" | "selected">(null);
     const [batchID, setBatchID] = useState<string | null>(null);
 
-    const startMu = useMutation<AgentUpgradeBatch, Error, BulkAgentUpgradeRequest>({
-        mutationFn: (body) => startBulkAgentUpgrade(projectID, body),
-        onSuccess: (b) => {
-            qc.setQueryData(qk.agentUpgradeBatch(projectID, b.id), b);
-            setBatchID(b.id);
-            setSelected(new Set());
-            setExpanded(false);
-        },
-        onError: (e) => toast.error(`Bulk upgrade: ${humanizeError(e)}`),
-        onSettled: () => setConfirm(null),
-    });
-
     // Polls the batch; when it finishes, says so once and refreshes
     // what it changed.
     const batch = useUpgradeBatch(projectID, batchID);
@@ -70,64 +47,55 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
 
     const running = !!batchID && !batch?.done;
     const latest = summary.latest_agent_version || undefined;
-    const request = (body: BulkAgentUpgradeRequest) =>
-        startMu.mutate({ ...body, target_version: latest, channel: "stable" });
+    async function start(body: BulkAgentUpgradeRequest) {
+        const b = await startBulkAgentUpgrade(projectID, {
+            ...body,
+            target_version: latest,
+            channel: "stable",
+        });
+        qc.setQueryData(qk.agentUpgradeBatch(projectID, b.id), b);
+        setBatchID(b.id);
+        setSelected(new Set());
+        setExpanded(false);
+    }
 
     return (
-        <div
-            data-testid="agent-upgrade-banner"
-            style={{
-                margin: `${space[3]} ${space[8]} 0`,
-                padding: `${space[3]} ${space[4]}`,
-                border: `1px solid ${palette.warning}`,
-                borderRadius: radius.md,
-                color: palette.textPrimary,
-                fontSize: font.size.sm,
-                display: "flex",
-                flexDirection: "column",
-                gap: space[3],
-            }}
-        >
+        <div data-testid="agent-upgrade-banner" className="grid gap-3 [&:not(:has(>*))]:hidden">
             {summary.affected_hosts > 0 && (
-                <div style={{ display: "flex", alignItems: "center", gap: space[3] }}>
-                    <span style={{ color: palette.warning, display: "inline-flex" }}>
-                        <ArrowUpCircle className="size-4" />
-                    </span>
-                    <div style={{ flex: 1, lineHeight: 1.4 }}>
-                        <div style={{ fontWeight: 500 }} data-testid="agent-upgrade-headline">
-                            {headline(summary)}
+                <Alert
+                    tone="warning"
+                    icon={<ArrowUpCircle className="text-warning" />}
+                    title={<span data-testid="agent-upgrade-headline">{headline(summary)}</span>}
+                    action={
+                        <div className="flex gap-2">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                aria-expanded={expanded}
+                                onClick={() => setExpanded((v) => !v)}
+                                data-testid="agent-upgrade-toggle"
+                            >
+                                {expanded ? <ChevronDown /> : <ChevronRight />}
+                                {expanded ? "Hide hosts" : "Show hosts"}
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={() => setConfirm("all")}
+                                disabled={running || summary.online_affected_hosts === 0}
+                                title={
+                                    summary.online_affected_hosts === 0
+                                        ? "No affected host is online"
+                                        : undefined
+                                }
+                                data-testid="agent-upgrade-all"
+                            >
+                                Upgrade all affected
+                            </Button>
                         </div>
-                        <div style={{ color: palette.textSecondary, marginTop: 2, fontSize: font.size.xs }}>
-                            {detailLine(summary)}
-                        </div>
-                    </div>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setExpanded((v) => !v)}
-                        data-testid="agent-upgrade-toggle"
-                    >
-                        {expanded ? (
-                            <ChevronDown className="size-3.5" />
-                        ) : (
-                            <ChevronRight className="size-3.5" />
-                        )}
-                        {expanded ? "Hide hosts" : "Show hosts"}
-                    </Button>
-                    <Button
-                        size="sm"
-                        onClick={() => setConfirm("all")}
-                        disabled={running || startMu.isPending || summary.online_affected_hosts === 0}
-                        title={
-                            summary.online_affected_hosts === 0
-                                ? "No affected host is online"
-                                : undefined
-                        }
-                        data-testid="agent-upgrade-all"
-                    >
-                        Upgrade all affected
-                    </Button>
-                </div>
+                    }
+                >
+                    {detailLine(summary)}
+                </Alert>
             )}
 
             {expanded && summary.affected_hosts > 0 && (
@@ -143,7 +111,7 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                         })
                     }
                     onUpgradeSelected={() => setConfirm("selected")}
-                    disabled={running || startMu.isPending}
+                    disabled={running}
                 />
             )}
 
@@ -151,37 +119,20 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                 <BatchProgress batch={batch} onDismiss={() => setBatchID(null)} />
             )}
 
-            <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {confirm === "all"
-                                ? `Upgrade ${plural(summary.online_affected_hosts, "agent")}${latest ? ` to ${latest}` : ""}?`
-                                : `Upgrade ${plural(selected.size, "selected agent")}${latest ? ` to ${latest}` : ""}?`}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Each agent fetches the signed manifest, verifies it, replaces its
-                            binary and restarts under the new build; a few run at a time.
-                            Offline hosts are skipped. Once an agent is back, the server
-                            installs the plugin versions held back from it.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={startMu.isPending}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            disabled={startMu.isPending}
-                            data-testid="agent-upgrade-confirm"
-                            onClick={(e) => {
-                                e.preventDefault();
-                                if (confirm === "all") request({ all_affected: true });
-                                else request({ agent_ids: [...selected] });
-                            }}
-                        >
-                            {startMu.isPending ? "Starting…" : "Upgrade"}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={confirm !== null}
+                onOpenChange={(o) => !o && setConfirm(null)}
+                title={`Upgrade ${
+                    confirm === "all"
+                        ? plural(summary.online_affected_hosts, "agent")
+                        : plural(selected.size, "selected agent")
+                }${latest ? ` to ${latest}` : ""}?`}
+                description="Each agent fetches the signed manifest, verifies it, replaces its binary and restarts under the new build; a few run at a time. Offline hosts are skipped. Once an agent is back, the server installs the plugin versions held back from it."
+                confirmLabel="Upgrade"
+                onConfirm={() =>
+                    start(confirm === "all" ? { all_affected: true } : { agent_ids: [...selected] })
+                }
+            />
         </div>
     );
 }
@@ -239,14 +190,14 @@ function HostList({
                         onCheckedChange={() => onToggle(h.agent_id)}
                         aria-label={`Select ${h.hostname || h.agent_id}`}
                     />
-                    <StatusDot status={h.online ? "online" : "offline"} />
+                    <StatusDot tone={h.online ? "success" : "neutral"} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: "flex", gap: space[2], alignItems: "center" }}>
                             <span style={{ fontWeight: 500 }}>{h.hostname || h.agent_id}</span>
                             <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                                 {h.build_version || "unknown build"}
                             </span>
-                            {!h.online && <StatusPill tone="neutral">offline</StatusPill>}
+                            {!h.online && <Badge tone="neutral">offline</Badge>}
                         </div>
                         <ul style={{ margin: "2px 0 0", paddingLeft: 16, color: palette.textSecondary, fontSize: font.size.xs }}>
                             {upgradeReasons(h, latest).map((r) => (

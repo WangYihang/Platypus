@@ -3,10 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 
-import StatusPill from "@/components/StatusPill";
 import { font, palette, space } from "@/layout/theme";
 import { type AgentUpgradeBatch, type AgentUpgradeBatchItem, getAgentUpgradeBatch } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 const BATCH_POLL_MS = 1500;
 
@@ -89,13 +90,9 @@ export function BatchProgress({ batch, onDismiss }: { batch: AgentUpgradeBatch; 
                         : `Upgrading agents: ${c.finished} of ${batch.items.length} done (up to ${batch.max_concurrency} at a time)`}
                 </span>
                 {batch.done && onDismiss && (
-                    <button
-                        aria-label="Dismiss"
-                        onClick={onDismiss}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: palette.textMuted, display: "inline-flex", padding: 4 }}
-                    >
-                        <X className="size-4" />
-                    </button>
+                    <Button type="button" size="icon-xs" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
+                        <X />
+                    </Button>
                 )}
             </div>
             {batch.items.map((it) => (
@@ -106,7 +103,7 @@ export function BatchProgress({ batch, onDismiss }: { batch: AgentUpgradeBatch; 
                     style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: font.size.xs }}
                 >
                     <span style={{ minWidth: 160 }}>{it.hostname || it.agent_id}</span>
-                    <StatusPill tone={stateTone[it.state]}>{stateLabel[it.state]}</StatusPill>
+                    <Badge tone={stateTone[it.state]}>{stateLabel[it.state]}</Badge>
                     <span style={{ color: palette.textMuted }}>
                         {itemDetail(it)}
                     </span>

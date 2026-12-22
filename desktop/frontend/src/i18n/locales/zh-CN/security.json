@@ -10,6 +10,7 @@
     "neverScannedHint": "运行一次扫描以查看加固建议（kernel / sysctl / SSH / 文件系统）。",
     "empty.title": "未发现加固问题",
     "empty.subtitle": "所有已注册的检查项都通过了。",
+    "empty.noMatch": "没有符合条件的问题",
     "severity.critical": "严重",
     "severity.high": "高",
     "severity.medium": "中",

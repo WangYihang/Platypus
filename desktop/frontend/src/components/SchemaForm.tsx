@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import { font, palette, space } from "../layout/theme";
+import { space } from "../layout/theme";
+import OptionSelect from "@/components/OptionSelect";
 
 // JSON-Schema-driven form for plugin config. The renderer is small
 // on purpose: we cover the schema features the canonical
@@ -88,16 +89,15 @@ export default function SchemaForm({
                 const isSecret = secretFields.includes(path);
                 const fieldValue = (value ?? {})[key];
                 return (
-                    <div
-                        key={key}
-                        data-testid={`schema-form-field-${key}`}
-                        className="space-y-1"
-                    >
-                        <FieldLabel
-                            htmlFor={`schema-form-input-${key}`}
-                            label={prop.description ?? key}
-                            required={isRequired}
-                        />
+                    <div key={key} data-testid={`schema-form-field-${key}`} className="space-y-1">
+                        <Label htmlFor={`schema-form-input-${key}`}>
+                            {prop.description ?? key}
+                            {isRequired && (
+                                <span className="text-danger" aria-label="required">
+                                    *
+                                </span>
+                            )}
+                        </Label>
                         {isSecret && renderSecretWidget ? (
                             renderSecretWidget({
                                 path,
@@ -120,42 +120,6 @@ export default function SchemaForm({
                 );
             })}
         </div>
-    );
-}
-
-// FieldLabel renders the human-facing label plus the required
-// asterisk. Wrapping it in a labelled <Label> via htmlFor pairs
-// keeps screen readers happy.
-function FieldLabel({
-    htmlFor,
-    label,
-    required,
-}: {
-    htmlFor: string;
-    label: string;
-    required: boolean;
-}) {
-    return (
-        <Label
-            htmlFor={htmlFor}
-            style={{
-                fontSize: font.size.xs,
-                color: palette.textPrimary,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-            }}
-        >
-            {label}
-            {required && (
-                <span
-                    style={{ color: palette.danger }}
-                    aria-label="required"
-                >
-                    *
-                </span>
-            )}
-        </Label>
     );
 }
 
@@ -224,18 +188,12 @@ function LeafField({
     // Default: string. enum becomes a select.
     if (Array.isArray(schema.enum) && schema.enum.length > 0) {
         return (
-            <select
+            <OptionSelect
                 id={id}
                 value={leafText(value ?? schema.default ?? "")}
-                onChange={(e) => onChange(e.target.value)}
-                className="border rounded px-2 py-1 text-sm bg-surface"
-            >
-                {schema.enum.map((opt) => (
-                    <option key={String(opt)} value={String(opt)}>
-                        {String(opt)}
-                    </option>
-                ))}
-            </select>
+                onChange={onChange}
+                options={schema.enum.map(String)}
+            />
         );
     }
     return (
@@ -288,12 +246,12 @@ function ArrayField({
                     />
                     <Button
                         variant="ghost"
-                        size="sm"
+                        size="icon-sm"
                         onClick={() => {
                             const next = value.filter((_, j) => j !== i);
                             onChange(next);
                         }}
-                        title="Remove"
+                        aria-label={`Remove item ${i + 1}`}
                     >
                         <Trash2 className="size-3.5" />
                     </Button>

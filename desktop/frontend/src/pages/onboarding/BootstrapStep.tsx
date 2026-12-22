@@ -1,13 +1,12 @@
-import { Loader2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import CopyButton from "../../components/CopyButton";
-import { font, palette, radius, space } from "../../layout/theme";
-import FieldError from "@/components/FieldError";
+import { space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { ConfirmedBanner, Field } from "./common";
+import { ConfirmedBanner,  StepHeading } from "./common";
+import Field from "@/components/Field";
+import CopyBlock from "@/components/CopyBlock";
 
 // The server image is distroless (no shell, no cat), so `docker compose
 // exec ... cat` cannot read the secret; `docker compose cp` to stdout
@@ -48,59 +47,21 @@ export default function BootstrapStep({
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <ConfirmedBanner url={url} hint={t("bootstrap.title")} />
-            <div>
-                <h2 style={{ margin: 0, fontSize: font.size.lg, fontWeight: 600 }}>
-                    {t("bootstrap.title")}
-                </h2>
-                <p
-                    style={{
-                        margin: `${space[1]} 0 0`,
-                        color: palette.textSecondary,
-                        fontSize: font.size.sm,
-                    }}
-                >
-                    {t("bootstrap.subtitle")}
-                </p>
-            </div>
+            <StepHeading title={t("bootstrap.title")} subtitle={t("bootstrap.subtitle")} />
             <Field
                 label={t("bootstrap.secretLabel")}
-                helper={
-                    <>
-                        <Trans
-                            ns="onboarding"
-                            i18nKey="bootstrap.secretHint"
-                            components={{ code: <code /> }}
-                        />
-                        <div
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: space[2],
-                                marginTop: space[2],
-                            }}
-                        >
-                            <code
-                                style={{
-                                    flex: 1,
-                                    minWidth: 0,
-                                    overflow: "auto",
-                                    whiteSpace: "nowrap",
-                                    background: palette.surface,
-                                    border: `1px solid ${palette.border}`,
-                                    borderRadius: radius.sm,
-                                    padding: `4px ${space[2]}`,
-                                    fontSize: font.size.xs,
-                                }}
-                            >
-                                {BOOTSTRAP_SECRET_COMMAND}
-                            </code>
-                            <CopyButton
-                                text={BOOTSTRAP_SECRET_COMMAND}
-                                label=""
-                                successMessage="Command copied"
+                error={wrongSecret && tc("errors.wrongBootstrapSecret")}
+                hint={
+                    <div className="grid gap-2">
+                        <span>
+                            <Trans
+                                ns="onboarding"
+                                i18nKey="bootstrap.secretHint"
+                                components={{ code: <code /> }}
                             />
-                        </div>
-                    </>
+                        </span>
+                        <CopyBlock text={BOOTSTRAP_SECRET_COMMAND} />
+                    </div>
                 }
             >
                 <Input
@@ -111,7 +72,6 @@ export default function BootstrapStep({
                     data-testid="onboarding-secret"
                     aria-invalid={wrongSecret}
                 />
-                <FieldError show={wrongSecret} message={tc("errors.wrongBootstrapSecret")} />
             </Field>
             <Field label={t("bootstrap.adminUsername")}>
                 <Input
@@ -132,10 +92,9 @@ export default function BootstrapStep({
                 </Button>
                 <Button
                     onClick={onSubmit}
-                    disabled={busy || !secret || !username || !password}
+                    disabled={!secret || !username || !password} loading={busy}
                     style={{ marginLeft: "auto" }}
                 >
-                    {busy && <Loader2 className="size-3.5 animate-spin" />}
                     {t("bootstrap.submit")}
                 </Button>
             </div>

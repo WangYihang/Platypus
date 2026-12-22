@@ -6,7 +6,6 @@ import {
     CheckCircle2,
     ChevronDown,
     ChevronRight,
-    Loader2,
     MinusCircle,
     RefreshCw,
     Shield,
@@ -14,7 +13,6 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
 import { font, palette, radius, space } from "../../layout/theme";
 import {
@@ -28,11 +26,9 @@ import {
     listAvailableChecks,
     rescanHost,
 } from "../../lib/api";
-import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
 import { fromNow } from "../../lib/time";
 
-import { severityTone } from "../fleet/cards/SecurityBadge";
 
 import {
     MetaStrip,
@@ -40,6 +36,13 @@ import {
 } from "./plugins/shared/MetaStrip";
 
 import { Button } from "@/components/ui/button";
+import StateView from "@/components/StateView";
+import { Spinner } from "@/components/ui/spinner";
+import { severityTone } from "@/lib/severity";
+import { Badge } from "@/components/ui/badge";
+import InlineError from "@/components/InlineError";
+import { Alert } from "@/components/ui/alert";
+import Disclosure from "@/components/Disclosure";
 
 interface Props {
     projectID: string;
@@ -192,17 +195,11 @@ export default function SecurityTab({
                 onIntervalChange={chooseInterval}
             />
 
-            {scanQuery.error && (
-                <Alert kind="danger">{humanizeError(scanQuery.error)}</Alert>
-            )}
-            {rescan.error && (
-                <Alert kind="warning">
-                    {t("errors.scanFailed")} — {humanizeError(rescan.error)}
-                </Alert>
-            )}
+            <InlineError error={scanQuery.error} onRetry={() => void scanQuery.refetch()} />
+            <InlineError error={rescan.error} what={t("errors.scanFailed")} />
 
             {noChecklist && (
-                <EmptyState
+                <StateView state="empty"
                     icon={<Shield />}
                     title={t("neverScanned")}
                     description={t("neverScannedHint")}
@@ -211,9 +208,9 @@ export default function SecurityTab({
                             type="button"
                             size="sm"
                             onClick={() => rescan.mutate({})}
-                            disabled={isAnyRunning}
+                            loading={isAnyRunning}
                         >
-                            {isAnyRunning ? t("rescan.running") : t("rescan.first")}
+                            {t("rescan.first")}
                         </Button>
                     }
                 />
@@ -242,7 +239,6 @@ export default function SecurityTab({
 // immediately see this is not a CIS replacement.
 function CoveragePanel({ checks }: { checks: AvailableCheck[] }) {
     const { t } = useTranslation("security");
-    const [open, setOpen] = useState(false);
 
     const grouped = useMemo(() => {
         const map = new Map<string, AvailableCheck[]>();
@@ -262,87 +258,25 @@ function CoveragePanel({ checks }: { checks: AvailableCheck[] }) {
     }, [checks]);
 
     return (
-        <div
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.md,
-                background: palette.surface,
-                overflow: "hidden",
-            }}
+        <Disclosure
+            summary={
+                <>
+                    <BookOpen className="size-3.5 text-info" />
+                    <strong>{t("coverage.heading")}</strong>
+                    <span className="text-xs text-text-secondary">
+                        {t("coverage.totalChecks", { count: checks.length })}
+                    </span>
+                </>
+            }
         >
-            <button
-                type="button"
-                onClick={() => setOpen((v) => !v)}
-                style={{
-                    all: "unset",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: `${space[2]} ${space[3]}`,
-                    width: "100%",
-                    boxSizing: "border-box",
-                }}
-                aria-expanded={open}
-            >
-                {open ? (
-                    <ChevronDown className="size-3.5" />
-                ) : (
-                    <ChevronRight className="size-3.5" />
-                )}
-                <BookOpen className="size-3.5" style={{ color: palette.info }} />
-                <strong style={{ fontSize: font.size.sm, color: palette.textPrimary }}>
-                    {t("coverage.heading")}
-                </strong>
-                <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
-                    {t("coverage.totalChecks", { count: checks.length })}
-                </span>
-                <span style={{ flex: 1 }} />
-                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    {open ? t("coverage.hide") : t("coverage.show")}
-                </span>
-            </button>
-            {open && (
-                <div
-                    style={{
-                        padding: `${space[3]} ${space[3]}`,
-                        borderTop: `1px solid ${palette.border}`,
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: space[3],
-                    }}
-                >
-                    <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
-                        {t("coverage.intro")}
-                    </p>
-                    <div
-                        style={{
-                            border: `1px solid ${palette.warning}`,
-                            borderRadius: radius.sm,
-                            padding: `${space[2]} ${space[3]}`,
-                            background: palette.warningSoft,
-                            fontSize: font.size.xs,
-                            color: palette.textSecondary,
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 4,
-                        }}
-                    >
-                        <strong style={{ color: palette.warning }}>
-                            {t("coverage.scopeNote")}
-                        </strong>
-                        <span>{t("coverage.scopeBody")}</span>
-                    </div>
-                    {grouped.map(([category, items]) => (
-                        <CoverageGroup
-                            key={category}
-                            category={category}
-                            items={items}
-                        />
-                    ))}
-                </div>
-            )}
-        </div>
+            <p>{t("coverage.intro")}</p>
+            <Alert tone="warning" title={t("coverage.scopeNote")}>
+                {t("coverage.scopeBody")}
+            </Alert>
+            {grouped.map(([category, items]) => (
+                <CoverageGroup key={category} category={category} items={items} />
+            ))}
+        </Disclosure>
     );
 }
 
@@ -378,86 +312,36 @@ function CoverageGroup({
 
 function CoverageRow({ c }: { c: AvailableCheck }) {
     const { t } = useTranslation("security");
-    const [open, setOpen] = useState(false);
-    const expandable = !!(c.description || (c.references && c.references.length > 0));
-
+    const references = c.references ?? [];
     return (
-        <div
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.sm,
-                opacity: c.applicable ? 1 : 0.6,
-                background: palette.main,
-            }}
+        <Disclosure
+            summary={
+                <>
+                    <Mono>{c.id}</Mono>
+                    <span className="flex-1 text-xs text-text-secondary">{c.title}</span>
+                    <span className={c.applicable ? "text-xs text-success" : "text-xs text-text-muted"}>
+                        {c.applicable ? t("coverage.applicable") : t("coverage.notApplicable")}
+                    </span>
+                </>
+            }
         >
-            <button
-                type="button"
-                onClick={() => expandable && setOpen((v) => !v)}
-                style={{
-                    all: "unset",
-                    cursor: expandable ? "pointer" : "default",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: `${space[2]} ${space[3]}`,
-                    width: "100%",
-                    boxSizing: "border-box",
-                }}
-                aria-expanded={expandable ? open : undefined}
-            >
-                <span style={{ width: 16, display: "inline-flex" }}>
-                    {expandable ? (
-                        open ? (
-                            <ChevronDown className="size-3" />
-                        ) : (
-                            <ChevronRight className="size-3" />
-                        )
-                    ) : null}
-                </span>
-                <Mono>{c.id}</Mono>
-                <span style={{ flex: 1, fontSize: font.size.xs, color: palette.textSecondary }}>
-                    {c.title || ""}
-                </span>
-                <span
-                    style={{
-                        fontSize: font.size.xs,
-                        color: c.applicable ? palette.success : palette.textMuted,
-                    }}
-                >
-                    {c.applicable ? t("coverage.applicable") : t("coverage.notApplicable")}
-                </span>
-            </button>
-            {open && expandable && (
-                <div
-                    style={{
-                        padding: `${space[2]} ${space[3]} ${space[3]} ${space[6]}`,
-                        borderTop: `1px solid ${palette.border}`,
-                        fontSize: font.size.xs,
-                        color: palette.textSecondary,
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: space[2],
-                    }}
-                >
-                    {c.description && (
-                        <span style={{ whiteSpace: "pre-wrap" }}>{c.description}</span>
-                    )}
-                    {c.references && c.references.length > 0 && (
+            {(c.description || references.length > 0) && (
+                <>
+                    {c.description && <span className="whitespace-pre-wrap">{c.description}</span>}
+                    {references.length > 0 && (
                         <div>
-                            <strong style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                                {t("coverage.referencesLabel")}:
-                            </strong>{" "}
-                            {c.references.map((r, i) => (
-                                <span key={`${r}-${i}`}>
-                                    {i > 0 ? ", " : ""}
+                            <strong className="text-text-muted">{t("coverage.referencesLabel")}:</strong>{" "}
+                            {references.map((r, n) => (
+                                <span key={`${r}-${n}`}>
+                                    {n > 0 ? ", " : ""}
                                     {linkifyReference(r)}
                                 </span>
                             ))}
                         </div>
                     )}
-                </div>
+                </>
             )}
-        </div>
+        </Disclosure>
     );
 }
 
@@ -497,21 +381,10 @@ function Header({
                 size="sm"
                 variant="default"
                 onClick={onRescanAll}
-                disabled={isAnyRunning}
+                loading={isAnyRunning}
             >
-                {isAnyRunning ? (
-                    <>
-                        <Loader2 className="size-3.5 animate-spin" />
-                        {t("rescan.running")}
-                    </>
-                ) : scan ? (
-                    <>
-                        <RefreshCw className="size-3.5" />
-                        {t("checklist.rerunAll")}
-                    </>
-                ) : (
-                    t("checklist.runAll")
-                )}
+                {scan && <RefreshCw />}
+                {isAnyRunning ? t("rescan.running") : scan ? t("checklist.rerunAll") : t("checklist.runAll")}
             </Button>
         </div>
     );
@@ -521,32 +394,11 @@ function SeverityChips({ counts }: { counts: SeverityCounts }) {
     const { t } = useTranslation("security");
     return (
         <div style={{ display: "inline-flex", gap: space[2], flexWrap: "wrap" }}>
-            {SEVERITIES.map((s) => {
-                const n = counts[s];
-                const tone = severityTone(s);
-                const muted = n === 0;
-                return (
-                    <span
-                        key={s}
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: space[1],
-                            padding: `2px ${space[2]}`,
-                            borderRadius: radius.pill,
-                            background: muted ? "transparent" : tone.bg,
-                            color: muted ? palette.textMuted : tone.fg,
-                            border: `1px solid ${
-                                muted ? palette.border : "transparent"
-                            }`,
-                            fontSize: font.size.xs,
-                            fontWeight: muted ? 500 : 600,
-                        }}
-                    >
-                        {t(`severity.${s}`)} {n}
-                    </span>
-                );
-            })}
+            {SEVERITIES.map((s) => (
+                <Badge key={s} tone={counts[s] > 0 ? severityTone(s) : "neutral"}>
+                    {t(`severity.${s}`)} {counts[s]}
+                </Badge>
+            ))}
         </div>
     );
 }
@@ -566,7 +418,6 @@ function Checklist({
             style={{
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.md,
-                background: palette.surface,
                 overflow: "hidden",
             }}
         >
@@ -638,17 +489,7 @@ function ChecklistRow({
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>
                         <Mono size="sm">{row.id}</Mono>
-                        <span
-                            style={{
-                                fontSize: font.size.xs,
-                                color: palette.textMuted,
-                                padding: `0 ${space[2]}`,
-                                borderRadius: radius.pill,
-                                border: `1px solid ${palette.border}`,
-                            }}
-                        >
-                            {row.category}
-                        </span>
+                        <Badge>{row.category}</Badge>
                         {!row.applicable && (
                             <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                                 {t("checklist.notApplicable")}
@@ -672,15 +513,11 @@ function ChecklistRow({
                         e.stopPropagation();
                         onRerun();
                     }}
-                    disabled={rerunDisabled}
+                    disabled={rerunDisabled} loading={row.status === "running"}
                     title={t("checklist.rerunOne")}
                     aria-label={t("checklist.rerunOne")}
                 >
-                    {row.status === "running" ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                        <RefreshCw className="size-3.5" />
-                    )}
+                    <RefreshCw className="size-3.5" />
                 </Button>
             </div>
             {open && expandable && (
@@ -709,7 +546,7 @@ function ChecklistRow({
 function StatusIcon({ status }: { status: RowStatus }) {
     switch (status) {
         case "running":
-            return <Loader2 className="size-4 animate-spin" style={{ color: palette.info }} />;
+            return <Spinner className="text-info" />;
         case "pass":
             return <CheckCircle2 className="size-4" style={{ color: palette.success }} />;
         case "findings":
@@ -755,14 +592,12 @@ function StatusLabel({ row }: { row: RowModel }) {
 
 function FindingDetail({ f }: { f: SecurityFinding }) {
     const { t } = useTranslation("security");
-    const tone = severityTone(f.severity);
     return (
         <div
             style={{
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.md,
                 padding: `${space[2]} ${space[3]}`,
-                background: palette.surface,
                 display: "flex",
                 flexDirection: "column",
                 gap: space[2],
@@ -770,21 +605,7 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
             }}
         >
             <div style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
-                <span
-                    style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        padding: `2px ${space[2]}`,
-                        borderRadius: radius.pill,
-                        background: tone.bg,
-                        color: tone.fg,
-                        fontSize: font.size.xs,
-                        fontWeight: 600,
-                        textTransform: "capitalize",
-                    }}
-                >
-                    {t(`severity.${f.severity}`)}
-                </span>
+                <Badge tone={severityTone(f.severity)}>{t(`severity.${f.severity}`)}</Badge>
                 <strong>{f.title}</strong>
             </div>
             <DetailBlock label={t("details.description")} body={f.description} />
@@ -827,29 +648,6 @@ function DetailBlock({
             ) : (
                 <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
             )}
-        </div>
-    );
-}
-
-function Alert({
-    kind,
-    children,
-}: {
-    kind: "danger" | "warning";
-    children: React.ReactNode;
-}) {
-    const color = kind === "danger" ? palette.danger : palette.warning;
-    return (
-        <div
-            style={{
-                padding: `${space[2]} ${space[3]}`,
-                border: `1px solid ${color}`,
-                borderRadius: radius.md,
-                color,
-                fontSize: font.size.xs,
-            }}
-        >
-            {children}
         </div>
     );
 }

@@ -1,13 +1,14 @@
-import { Loader2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { font, palette, space } from "../../layout/theme";
+import { space } from "../../layout/theme";
 import { hostnameFromURL } from "../../lib/servers";
 import { PublicServerInfo } from "../../lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { Field } from "./common";
+import {  StepHeading } from "./common";
+import Field from "@/components/Field";
+import InlineError from "@/components/InlineError";
 
 interface Props {
     url: string;
@@ -38,20 +39,7 @@ export default function ProbeStep({
     const { t: tc } = useTranslation("common");
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
-            <div>
-                <h2 style={{ margin: 0, fontSize: font.size.lg, fontWeight: 600 }}>
-                    {t("probe.title")}
-                </h2>
-                <p
-                    style={{
-                        margin: `${space[1]} 0 0`,
-                        color: palette.textSecondary,
-                        fontSize: font.size.sm,
-                    }}
-                >
-                    {t("probe.subtitle")}
-                </p>
-            </div>
+            <StepHeading title={t("probe.title")} subtitle={t("probe.subtitle")} />
             <Field label={tc("labels.serverUrl")}>
                 <Input
                     value={url}
@@ -70,18 +58,8 @@ export default function ProbeStep({
                 />
             </Field>
             {probeError && (
-                <div
-                    data-testid="onboarding-probe-error"
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: space[2],
-                        color: palette.danger,
-                        fontSize: font.size.xs,
-                    }}
-                >
-                    <XCircle className="size-3.5" />
-                    <span>{probeError}</span>
+                <div data-testid="onboarding-probe-error">
+                    <InlineError error={probeError} />
                 </div>
             )}
             <div style={{ display: "flex", gap: space[2] }}>
@@ -90,11 +68,10 @@ export default function ProbeStep({
                 </Button>
                 <Button
                     onClick={onNext}
-                    disabled={!url || probing || blocked}
+                    disabled={!url || blocked} loading={probing}
                     style={{ marginLeft: "auto" }}
                     data-testid="onboarding-probe"
                 >
-                    {probing && <Loader2 className="size-3.5 animate-spin" />}
                     {tc("actions.continue")}
                 </Button>
             </div>

@@ -20,6 +20,8 @@ import { Separator } from "@/components/ui/separator";
 import { palette } from "../../layout/theme";
 import { TopologyLink, LinkHistoryPoint, fetchLinkHistory } from "../../lib/api";
 import type { LinkRate } from "../../pages/hooks/useTopology";
+import DataList from "@/components/DataList";
+import InlineError from "@/components/InlineError";
 
 export interface LinkDetailPanelProps {
     projectId: string;
@@ -48,11 +50,13 @@ export default function LinkDetailPanel({
     onClose,
 }: LinkDetailPanelProps) {
     const [history, setHistory] = useState<LinkHistoryPoint[] | null>(null);
+    const [historyError, setHistoryError] = useState<unknown>(null);
     const [historyLoading, setHistoryLoading] = useState(false);
 
     async function loadHistory() {
         if (!link) return;
         setHistoryLoading(true);
+        setHistoryError(null);
         try {
             const until = new Date();
             const since = new Date(until.getTime() - 60 * 60 * 1000);
@@ -62,8 +66,8 @@ export default function LinkDetailPanel({
                 max: 300,
             });
             setHistory(pts);
-        } catch {
-            setHistory([]);
+        } catch (e) {
+            setHistoryError(e);
         } finally {
             setHistoryLoading(false);
         }
@@ -85,24 +89,27 @@ export default function LinkDetailPanel({
                         </SheetHeader>
 
                         <div className="px-4 pb-4 space-y-4 text-sm" style={{ color: palette.textPrimary }}>
-                            <section className="grid grid-cols-2 gap-3">
-                                <Metric label="In rate" value={formatRate(rate?.bytesInPerSec ?? 0)} />
-                                <Metric label="Out rate" value={formatRate(rate?.bytesOutPerSec ?? 0)} />
-                                <Metric label="Total in" value={formatBytes(link.bytes_in)} />
-                                <Metric label="Total out" value={formatBytes(link.bytes_out)} />
-                                <Metric label="Msgs in" value={link.msgs_in.toLocaleString()} />
-                                <Metric label="Msgs out" value={link.msgs_out.toLocaleString()} />
-                            </section>
+                            <DataList
+                                items={[
+                                    { label: "In rate", value: formatRate(rate?.bytesInPerSec ?? 0) },
+                                    { label: "Out rate", value: formatRate(rate?.bytesOutPerSec ?? 0) },
+                                    { label: "Total in", value: formatBytes(link.bytes_in) },
+                                    { label: "Total out", value: formatBytes(link.bytes_out) },
+                                    { label: "Msgs in", value: link.msgs_in.toLocaleString() },
+                                    { label: "Msgs out", value: link.msgs_out.toLocaleString() },
+                                ]}
+                            />
 
                             <Separator />
 
                             <section>
                                 <div className="flex items-center justify-between mb-2">
                                     <span className="text-xs" style={{ color: palette.textMuted }}>Last hour</span>
-                                    <Button size="sm" variant="outline" onClick={loadHistory} disabled={historyLoading}>
-                                        {historyLoading ? "Loading..." : history ? "Reload" : "Load"}
+                                    <Button size="sm" variant="outline" onClick={loadHistory} loading={historyLoading}>
+                                        {history ? "Reload" : "Load"}
                                     </Button>
                                 </div>
+                                <InlineError error={historyError} />
                                 {history && history.length > 0 && (
                                     <div className="h-36">
                                         <ChartContainer height="100%">
@@ -126,9 +133,9 @@ export default function LinkDetailPanel({
                                                     dot={false}
                                                     isAnimationActive={false}
                                                 />
-                                                </LineChart>
-                                                </ChartContainer>
-                                                </div>
+                                            </LineChart>
+                                        </ChartContainer>
+                                    </div>
 
                                 )}
                                 {history && history.length === 0 && (
@@ -142,14 +149,5 @@ export default function LinkDetailPanel({
                 )}
             </SheetContent>
         </Sheet>
-    );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-    return (
-        <div>
-            <div className="text-xs" style={{ color: palette.textMuted }}>{label}</div>
-            <div className="font-mono">{value}</div>
-        </div>
     );
 }

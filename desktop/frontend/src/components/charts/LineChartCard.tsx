@@ -9,9 +9,9 @@ import {
 } from "recharts";
 
 import Card from "../Card";
-import EmptyState from "../EmptyState";
 import ChartContainer from "./ChartContainer";
 import { font, palette, radius, space } from "../../layout/theme";
+import StateView from "@/components/StateView";
 
 export interface LinePoint {
     label: string;
@@ -88,7 +88,7 @@ export default function LineChartCard({
             )}
             {data.length === 0 ? (
                 <div style={{ height }}>
-                    <EmptyState title="No data" description="Nothing to plot for this window." />
+                    <StateView state="empty" title="No data" description="Nothing to plot for this window." />
                 </div>
             ) : (
                 <div style={{ width: "100%", height }}>

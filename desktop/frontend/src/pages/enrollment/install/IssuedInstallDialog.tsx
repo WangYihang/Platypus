@@ -1,24 +1,16 @@
 import { useMemo, useState } from "react";
-import { Copy } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import Mono from "../../../components/Mono";
 import { IssueInstallResponse } from "../../../lib/api";
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DownloaderPicker, {
     defaultDownloader,
 } from "../../fleet/enroll/DownloaderPicker";
+import SecretDialog from "@/components/SecretDialog";
+import CopyBlock from "@/components/CopyBlock";
 
 interface Props {
     result: IssueInstallResponse | null;
@@ -56,14 +48,14 @@ export default function IssuedInstallDialog({
     // it off to copy a stricter, MITM-resistant one-liner.
     const [skipTLS, setSkipTLS] = useState<boolean>(true);
 
-    async function copy(text: string) {
-        await navigator.clipboard.writeText(text);
-        toast.success("Copied to clipboard");
-    }
-
     function done() {
         onClose();
-        void navigate(`/projects/${projectSlug}/hosts?await=enroll`);
+        toast("New agents appear under Hosts a few seconds after the command runs.", {
+            action: {
+                label: "Open Hosts",
+                onClick: () => void navigate(`/projects/${projectSlug}/hosts?await=enroll`),
+            },
+        });
     }
 
     // Pick the per-flavour map for both the script and bundle tabs.
@@ -96,106 +88,50 @@ export default function IssuedInstallDialog({
     const bundleOneLiner = bundleCommands[downloader] ?? "";
 
     return (
-        <Dialog open={result !== null} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="sm:max-w-[640px]">
-                <DialogHeader>
-                    <DialogTitle>Install command generated</DialogTitle>
-                    <DialogDescription>
-                        This is the only time the command is shown. After closing, the
-                        server discards the plaintext.{" "}
-                        {(result?.max_uses ?? 1) > 1
-                            ? `This link can be fetched up to ${result?.max_uses} times.`
-                            : "This link can be fetched once."}
-                    </DialogDescription>
-                </DialogHeader>
-                <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
-                    <TabsList>
-                        <TabsTrigger value="script">script | sh</TabsTrigger>
-                        <TabsTrigger value="bundle">offline bundle</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="script" className="mt-3 space-y-2">
-                        <div className="text-xs text-text-muted">
-                            Run on the target machine. Downloads the agent binary, then
-                            enrols using the freshly-minted PAT.
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs text-text-muted">Downloader</span>
-                                <DownloaderPicker
-                                    value={downloader}
-                                    onChange={setDownloader}
-                                    available={Object.keys(scriptCommands)}
-                                    targetOS={result?.target_os}
-                                />
-                            </div>
-                            <label
-                                className="flex cursor-pointer items-center gap-2 text-xs text-text-muted"
-                                title="Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert."
-                            >
-                                <Switch
-                                    checked={skipTLS}
-                                    onCheckedChange={setSkipTLS}
-                                    data-testid="skip-tls-toggle"
-                                />
-                                Skip TLS verification
-                            </label>
-                        </div>
-                        <pre className="rounded border border-border bg-surface p-3 font-mono text-xs break-all whitespace-pre-wrap">
-                            {scriptOneLiner}
-                        </pre>
-                    </TabsContent>
-                    <TabsContent value="bundle" className="mt-3 space-y-2">
-                        <div className="text-xs text-text-muted">
-                            For air-gapped or scripted bootstraps where{" "}
-                            <Mono>| sh</Mono> isn't appropriate. The downloader returns
-                            a self-contained <Mono>pinst_</Mono> token; pipe it straight
-                            to <Mono>platypus-agent</Mono> (binary must already be on the
-                            host).
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs text-text-muted">Downloader</span>
-                                <DownloaderPicker
-                                    value={downloader}
-                                    onChange={setDownloader}
-                                    available={Object.keys(scriptCommands)}
-                                    targetOS={result?.target_os}
-                                />
-                            </div>
-                            <label
-                                className="flex cursor-pointer items-center gap-2 text-xs text-text-muted"
-                                title="Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert."
-                            >
-                                <Switch
-                                    checked={skipTLS}
-                                    onCheckedChange={setSkipTLS}
-                                    data-testid="skip-tls-toggle"
-                                />
-                                Skip TLS verification
-                            </label>
-                        </div>
-                        <pre className="rounded border border-border bg-surface p-3 font-mono text-xs break-all whitespace-pre-wrap">
-                            {bundleOneLiner}
-                        </pre>
-                    </TabsContent>
-                </Tabs>
-                <div className="text-xs text-text-muted">
-                    After running it on the host, return to Fleet — new agents appear
-                    there automatically within a few seconds.
+        <SecretDialog
+            open={result !== null}
+            title="Install command generated"
+            description={
+                (result?.max_uses ?? 1) > 1
+                    ? `This link can be fetched up to ${result?.max_uses} times.`
+                    : "This link can be fetched once."
+            }
+            onSaved={done}
+        >
+            <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
+                <TabsList>
+                    <TabsTrigger value="script">script | sh</TabsTrigger>
+                    <TabsTrigger value="bundle">offline bundle</TabsTrigger>
+                </TabsList>
+                <TabsContent value="script" className="mt-3 text-xs text-text-muted">
+                    Run on the target machine. Downloads the agent binary, then enrols using the freshly-minted
+                    PAT.
+                </TabsContent>
+                <TabsContent value="bundle" className="mt-3 text-xs text-text-muted">
+                    For offline or scripted hosts where <Mono>| sh</Mono> isn't appropriate. The downloader
+                    returns a self-contained <Mono>pinst_</Mono> token; pipe it straight to{" "}
+                    <Mono>platypus-agent</Mono> (binary must already be on the host).
+                </TabsContent>
+            </Tabs>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">
+                <div className="flex items-center gap-2">
+                    Downloader
+                    <DownloaderPicker
+                        value={downloader}
+                        onChange={setDownloader}
+                        available={Object.keys(scriptCommands)}
+                        targetOS={result?.target_os}
+                    />
                 </div>
-                <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={() =>
-                            copy(tab === "script" ? scriptOneLiner : bundleOneLiner)
-                        }
-                    >
-                        <Copy className="size-3.5" />
-                        Copy
-                    </Button>
-                    <Button onClick={done}>I'll run this — show me Fleet</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                <label
+                    className="flex cursor-pointer items-center gap-2"
+                    title="Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert."
+                >
+                    <Switch checked={skipTLS} onCheckedChange={setSkipTLS} data-testid="skip-tls-toggle" />
+                    Skip TLS verification
+                </label>
+            </div>
+            <CopyBlock text={tab === "script" ? scriptOneLiner : bundleOneLiner} />
+        </SecretDialog>
     );
 }

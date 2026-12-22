@@ -20,6 +20,7 @@ import {
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import BulkUpgradeDialog from "./BulkUpgradeDialog";
+import { confirmWith } from "@/testing/dialogs";
 
 const startMock = vi.mocked(startBulkAgentUpgrade);
 const batchMock = vi.mocked(getAgentUpgradeBatch);
@@ -57,7 +58,7 @@ describe("<BulkUpgradeDialog>", () => {
 
         fireEvent.click(screen.getByTestId("bulk-upgrade-start"));
         expect(startMock).not.toHaveBeenCalled();
-        fireEvent.click(await screen.findByTestId("bulk-upgrade-confirm"));
+        await confirmWith("Upgrade");
         await waitFor(() =>
             expect(startMock).toHaveBeenCalledWith("p1", {
                 agent_ids: ["a1", "a3"],

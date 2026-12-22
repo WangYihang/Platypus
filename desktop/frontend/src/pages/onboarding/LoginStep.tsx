@@ -1,12 +1,11 @@
-import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { font, palette, space } from "../../layout/theme";
-import FieldError from "@/components/FieldError";
+import { space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { ConfirmedBanner, Field } from "./common";
+import { ConfirmedBanner,  StepHeading } from "./common";
+import Field from "@/components/Field";
 
 interface Props {
     url: string;
@@ -37,20 +36,7 @@ export default function LoginStep({
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <ConfirmedBanner url={url} hint={t("login.title")} />
-            <div>
-                <h2 style={{ margin: 0, fontSize: font.size.lg, fontWeight: 600 }}>
-                    {t("login.title")}
-                </h2>
-                <p
-                    style={{
-                        margin: `${space[1]} 0 0`,
-                        color: palette.textSecondary,
-                        fontSize: font.size.sm,
-                    }}
-                >
-                    {t("login.subtitle")}
-                </p>
-            </div>
+            <StepHeading title={t("login.title")} subtitle={t("login.subtitle")} />
             <Field label={tc("labels.username")}>
                 <Input
                     autoFocus
@@ -59,7 +45,7 @@ export default function LoginStep({
                     data-testid="onboarding-username"
                 />
             </Field>
-            <Field label={tc("labels.password")}>
+            <Field label={tc("labels.password")} error={wrongLogin && tc("errors.wrongCredentials")}>
                 <Input
                     type="password"
                     value={password}
@@ -67,7 +53,6 @@ export default function LoginStep({
                     data-testid="onboarding-password"
                     aria-invalid={wrongLogin}
                 />
-                <FieldError show={wrongLogin} message={tc("errors.wrongCredentials")} />
             </Field>
             <div style={{ display: "flex", gap: space[2] }}>
                 <Button variant="outline" onClick={onBack}>
@@ -75,11 +60,10 @@ export default function LoginStep({
                 </Button>
                 <Button
                     onClick={onSubmit}
-                    disabled={busy || !username || !password}
+                    disabled={!username || !password} loading={busy}
                     style={{ marginLeft: "auto" }}
                     data-testid="onboarding-login"
                 >
-                    {busy && <Loader2 className="size-3.5 animate-spin" />}
                     {tc("actions.logIn")}
                 </Button>
             </div>

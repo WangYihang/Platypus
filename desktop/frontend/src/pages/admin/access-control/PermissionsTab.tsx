@@ -1,19 +1,17 @@
 import { useMemo } from "react";
-import { Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import Card from "../../../components/Card";
 import Mono from "../../../components/Mono";
 import { font, palette } from "../../../layout/theme";
 import { type RBACPermission, listRBACPermissions } from "../../../lib/api";
-import { humanizeError } from "../../../lib/humanizeError";
 import { qk } from "../../../lib/queryKeys";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 
-import ErrorBox from "./ErrorBox";
+import StateView from "@/components/StateView";
 
 export default function PermissionsTab() {
-    const { data: rows = null, error } = useQuery({
+    const { data: rows = null, error, refetch } = useQuery({
         queryKey: qk.adminPermissions(),
         queryFn: () => listRBACPermissions(),
     });
@@ -31,19 +29,16 @@ export default function PermissionsTab() {
 
     if (rows === null) {
         return (
-            <Card padding={5}>
-                <div className="flex items-center justify-center p-6">
-                    <Loader2 className="size-5 animate-spin text-text-muted" />
-                </div>
+            <Card>
+                <StateView state="loading" what="permissions" error={error} onRetry={refetch} />
             </Card>
         );
     }
-    if (error) return <ErrorBox text={humanizeError(error)} />;
 
     return (
         <div className="space-y-4">
             {grouped?.map(([resource, perms]) => (
-                <Card key={resource} header={resource} padding={0}>
+                <Card key={resource} header={resource} flush>
                     <Table>
                         <TableBody>
                             {perms.map((p) => (

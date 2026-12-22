@@ -9,9 +9,9 @@ import {
 } from "recharts";
 
 import Card from "../Card";
-import EmptyState from "../EmptyState";
 import ChartContainer from "./ChartContainer";
 import { font, palette, radius, space } from "../../layout/theme";
+import StateView from "@/components/StateView";
 
 export interface BarPoint {
     label: string;
@@ -66,7 +66,7 @@ export default function BarChartCard({
             )}
             {data.length === 0 ? (
                 <div style={{ height }}>
-                    <EmptyState title="No data" description="Nothing to rank yet." />
+                    <StateView state="empty" title="No data" description="Nothing to rank yet." />
                 </div>
             ) : (
                 <div style={{ width: "100%", height }}>

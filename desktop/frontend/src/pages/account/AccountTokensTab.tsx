@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
+import { KeyRound, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
 import RefreshButton from "../../components/RefreshButton";
 import Toolbar from "../../components/Toolbar";
-import { font, palette, radius, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import { MCP_DOCS_URL } from "../../lib/docsLinks";
-import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
 import { fromNow } from "../../lib/time";
 import {
@@ -19,18 +17,7 @@ import {
     listAccountPATs,
     revokeAccountPAT,
 } from "../../lib/api";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
     Table,
     TableBody,
@@ -42,6 +29,10 @@ import {
 
 import IssueAccountPATDialog from "./IssueAccountPATDialog";
 import IssuedAccountPATDialog from "./IssuedAccountPATDialog";
+import StateView from "@/components/StateView";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import InlineError from "@/components/InlineError";
+import CheckboxLabel from "@/components/CheckboxLabel";
 
 export default function AccountTokensTab() {
     const [includeRevoked, setIncludeRevoked] = useState(false);
@@ -61,28 +52,16 @@ export default function AccountTokensTab() {
     });
     const rows = tokens.data ?? null;
     const loading = tokens.isFetching;
-    const error = tokens.error ? humanizeError(tokens.error) : null;
+    const error = tokens.error;
     const refresh = useCallback(() => {
         void tokens.refetch();
     }, [tokens]);
 
-    useEffect(() => {
-        if (tokens.error) {
-            toast.error(`Couldn't load tokens: ${humanizeError(tokens.error)}`);
-        }
-    }, [tokens.error]);
-
     async function confirmRevoke() {
         if (!pendingRevoke) return;
-        const r = pendingRevoke;
-        setPendingRevoke(null);
-        try {
-            await revokeAccountPAT(r.token_id);
-            toast.success("Token revoked");
-            refresh();
-        } catch (e) {
-            toast.error(`Couldn't revoke: ${humanizeError(e)}`);
-        }
+        await revokeAccountPAT(pendingRevoke.token_id);
+        toast.success("Token revoked");
+        refresh();
     }
 
     return (
@@ -108,22 +87,9 @@ export default function AccountTokensTab() {
             </p>
             <Toolbar
                 left={
-                    <label
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: space[2],
-                            fontSize: font.size.sm,
-                            color: palette.textSecondary,
-                            cursor: "pointer",
-                        }}
-                    >
-                        <Checkbox
-                            checked={includeRevoked}
-                            onCheckedChange={(v) => setIncludeRevoked(Boolean(v))}
-                        />
+                    <CheckboxLabel checked={includeRevoked} onChange={setIncludeRevoked}>
                         Show revoked
-                    </label>
+                    </CheckboxLabel>
                 }
                 right={
                     <>
@@ -135,27 +101,12 @@ export default function AccountTokensTab() {
                     </>
                 }
             />
-            {error && (
-                <div
-                    style={{
-                        marginBottom: space[3],
-                        padding: `${space[3]} ${space[4]}`,
-                        border: `1px solid ${palette.danger}`,
-                        borderRadius: radius.md,
-                        color: palette.danger,
-                        fontSize: font.size.sm,
-                    }}
-                >
-                    {error}
-                </div>
-            )}
-            <Card padding={0}>
+            {rows && <InlineError error={error} onRetry={refresh} />}
+            <Card flush>
                 {rows === null ? (
-                    <div className="flex items-center justify-center p-10">
-                        <Loader2 className="size-5 animate-spin text-text-muted" />
-                    </div>
+                    <StateView state="loading" what="tokens" error={error} onRetry={refresh} />
                 ) : rows.length === 0 ? (
-                    <EmptyState
+                    <StateView state="empty"
                         icon={<KeyRound className="size-7" />}
                         title="No personal access tokens"
                         description="Tokens you issue will appear here. The plaintext shows once at creation — copy it then."
@@ -182,29 +133,20 @@ export default function AccountTokensTab() {
                 onClose={() => setLastIssued(null)}
             />
 
-            <AlertDialog
+            <ConfirmDialog
                 open={pendingRevoke !== null}
                 onOpenChange={(o) => !o && setPendingRevoke(null)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Revoke this token?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Anyone using <Mono>{pendingRevoke?.name}</Mono> will start
-                            getting 401s on the next request.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={confirmRevoke}
-                            variant="destructive"
-                        >
-                            Revoke
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title="Revoke this token?"
+                description={
+                    <>
+                        Anyone using <Mono>{pendingRevoke?.name}</Mono> will start getting 401s on the next
+                        request.
+                    </>
+                }
+                confirmLabel="Revoke"
+                destructive
+                onConfirm={confirmRevoke}
+            />
         </>
     );
 }
@@ -268,8 +210,8 @@ function PATTable({
                             {!r.revoked && (
                                 <Button
                                     variant="ghost"
-                                    size="sm"
-                                    className="h-auto px-2 py-1 text-destructive hover:text-destructive"
+                                    size="icon-sm"
+                                    className="text-danger hover:text-danger"
                                     onClick={() => onRevoke(r)}
                                     aria-label={`Revoke ${r.name}`}
                                 >

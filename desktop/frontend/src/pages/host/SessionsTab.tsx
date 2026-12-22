@@ -1,8 +1,6 @@
 import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
 import RemoteAddr from "../../components/RemoteAddr";
-import StatusPill from "../../components/StatusPill";
 import { SessionRow } from "../../lib/api";
 import { fromNow } from "../../lib/time";
 import {
@@ -13,6 +11,8 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
 
 interface Props {
     sessions: SessionRow[];
@@ -29,8 +29,8 @@ interface Props {
 export default function SessionsTab({ sessions }: Props) {
     if (sessions.length === 0) {
         return (
-            <Card padding={0}>
-                <EmptyState
+            <Card flush>
+                <StateView state="empty"
                     title="No sessions"
                     description="No connections recorded for this host yet."
                 />
@@ -38,7 +38,7 @@ export default function SessionsTab({ sessions }: Props) {
         );
     }
     return (
-        <Card padding={0}>
+        <Card flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -63,7 +63,7 @@ export default function SessionsTab({ sessions }: Props) {
                             <TableCell>
                                 {r.user ? (
                                     r.user === "root" ? (
-                                        <StatusPill tone="warning">root</StatusPill>
+                                        <Badge tone="warning">root</Badge>
                                     ) : (
                                         <Mono>{r.user}</Mono>
                                     )
@@ -86,11 +86,11 @@ export default function SessionsTab({ sessions }: Props) {
                             </TableCell>
                             <TableCell>
                                 {r.disconnected_at ? (
-                                    <StatusPill tone="neutral">
+                                    <Badge tone="neutral">
                                         {`closed ${fromNow(r.disconnected_at)}`}
-                                    </StatusPill>
+                                    </Badge>
                                 ) : (
-                                    <StatusPill tone="success">live</StatusPill>
+                                    <Badge tone="success">live</Badge>
                                 )}
                             </TableCell>
                         </TableRow>

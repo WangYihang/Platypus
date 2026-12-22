@@ -123,27 +123,6 @@ export const detailCellStyle: React.CSSProperties = {
     padding: `${space[3]} ${space[5]}`,
 };
 
-export const detailGridStyle: React.CSSProperties = {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: `${space[2]} ${space[5]}`,
-    margin: 0,
-    fontSize: font.size.xs,
-};
-
-export const detailKeyStyle: React.CSSProperties = {
-    color: palette.textMuted,
-    minWidth: 100,
-    whiteSpace: "nowrap",
-    fontWeight: 500,
-};
-
-export const detailValueStyle: React.CSSProperties = {
-    color: palette.textPrimary,
-    fontFamily: font.mono,
-    fontVariantNumeric: "tabular-nums",
-};
-
 // Track + label side-by-side. Fixed track width + min-width keeps the
 // column from collapsing when the table fights for space.
 export const progressWrapperStyle: React.CSSProperties = {

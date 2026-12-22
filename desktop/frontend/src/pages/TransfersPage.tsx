@@ -1,6 +1,6 @@
 import TransferTaskList from "../components/TransferTaskList";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { space } from "../layout/theme";
+import { PageBody } from "@/components/PageShell";
 
 // TransfersPage is the project-scoped global view of every file
 // transfer (downloads + uploads) across all hosts in the project.
@@ -9,8 +9,8 @@ import { space } from "../layout/theme";
 export default function TransfersPage() {
     const project = useCurrentProject();
     return (
-        <div style={{ flex: 1, padding: space[4], overflow: "auto" }}>
+        <PageBody>
             <TransferTaskList projectId={project.id} />
-        </div>
+        </PageBody>
     );
 }

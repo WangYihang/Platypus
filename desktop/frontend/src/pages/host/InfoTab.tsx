@@ -6,8 +6,7 @@ import DataList from "../../components/DataList";
 import Mono from "../../components/Mono";
 import RemoteAddr from "../../components/RemoteAddr";
 import RefreshButton from "../../components/RefreshButton";
-import StatusPill from "../../components/StatusPill";
-import { font, palette, space } from "../../layout/theme";
+import { space } from "../../layout/theme";
 import {
     Host,
     HostSysInfo,
@@ -15,7 +14,7 @@ import {
     listInstallPlatforms,
 } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
-import { fromNow, hostLastSeen } from "../../lib/time";
+import { fromNow, hostLastSeen, hostOnline } from "@/lib/time";
 import {
     Table,
     TableBody,
@@ -42,6 +41,8 @@ import {
     MachineTypePill,
 } from "./pills";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
+import { Badge } from "@/components/ui/badge";
+import InlineError from "@/components/InlineError";
 
 interface Props {
     host: Host;
@@ -74,6 +75,7 @@ export default function InfoTab({
     onRefreshSysInfo,
 }: Props) {
     // Prefer live sysInfo values; fall through to DB-cached Host.
+    const metricsError = !sysInfo && hostOnline(host) ? sysInfoError : null;
     const kernel = sysInfo?.kernel_version || host.kernel_version;
     const platform = sysInfo?.platform || host.platform;
     const platformVersion = sysInfo?.platform_version || host.platform_version;
@@ -110,11 +112,11 @@ export default function InfoTab({
     const latestVersion = installPlatformsQuery.data?.version || undefined;
 
     const liveBadge = sysInfoLoading ? (
-        <StatusPill tone="neutral">refreshing…</StatusPill>
+        <Badge tone="neutral">refreshing…</Badge>
     ) : sysInfo ? (
-        <StatusPill tone="success">live</StatusPill>
+        <Badge tone="success">live</Badge>
     ) : (
-        <StatusPill tone="warning">cached</StatusPill>
+        <Badge tone="warning">cached</Badge>
     );
 
     return (
@@ -138,33 +140,18 @@ export default function InfoTab({
 
                 <Card
                     header={
-                        <span
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: space[2],
-                                justifyContent: "space-between",
-                                width: "100%",
-                            }}
-                        >
-                            <span
-                                style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: space[2],
-                                }}
-                            >
-                                <span>System</span>
-                                {liveBadge}
-                            </span>
-                            <RefreshButton
-                                variant="ghost"
-                                loading={sysInfoLoading}
-                                onClick={onRefreshSysInfo}
-                            />
+                        <span className="flex items-center gap-2">
+                            System
+                            {liveBadge}
                         </span>
                     }
-                    padding={5}
+                    actions={
+                        <RefreshButton
+                            variant="ghost"
+                            loading={sysInfoLoading}
+                            onClick={onRefreshSysInfo}
+                        />
+                    }
                 >
                     <DataList
                         items={[
@@ -303,18 +290,12 @@ export default function InfoTab({
                             },
                         ]}
                     />
-                    {sysInfoError && !sysInfo && (
-                        <div
-                            style={{
-                                marginTop: space[3],
-                                fontSize: font.size.xs,
-                                color: palette.textSecondary,
-                            }}
-                        >
-                            Live metrics unavailable — showing last-known values. (
-                            {sysInfoError})
-                        </div>
-                    )}
+                    <InlineError
+                        className="mt-3"
+                        error={metricsError}
+                        what="No live metrics; showing the last known values"
+                        onRetry={onRefreshSysInfo}
+                    />
                 </Card>
 
                 <NetworkCard
@@ -358,7 +339,7 @@ function IdentityCard({
     sysInfo: HostSysInfo | null;
 }) {
     return (
-        <Card header={<span>Identity</span>} padding={5}>
+        <Card header="Identity">
             <DataList
                 items={[
                     {
@@ -387,7 +368,7 @@ function IdentityCard({
                         value: host.machine_id ? (
                             <Mono>{host.machine_id}</Mono>
                         ) : (
-                            <StatusPill tone="warning">fingerprint fallback</StatusPill>
+                            <Badge tone="warning">fingerprint fallback</Badge>
                         ),
                     },
                     {
@@ -461,7 +442,7 @@ function NetworkCard({
               ? legacyPublicIPInfo
               : undefined;
     return (
-        <Card header="Network" padding={5}>
+        <Card header="Network">
             <DataList
                 items={[
                     {
@@ -567,9 +548,9 @@ function NetworkCard({
                                     </TableCell>
                                     <TableCell>
                                         {ifi.is_up ? (
-                                            <StatusPill tone="success">up</StatusPill>
+                                            <Badge tone="success">up</Badge>
                                         ) : (
-                                            <StatusPill tone="neutral">down</StatusPill>
+                                            <Badge tone="neutral">down</Badge>
                                         )}
                                     </TableCell>
                                 </TableRow>
@@ -584,7 +565,7 @@ function NetworkCard({
 
 function StorageCard({ sysInfo }: { sysInfo: HostSysInfo }) {
     return (
-        <Card header="Storage" padding={5}>
+        <Card header="Storage">
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -621,7 +602,7 @@ function StorageCard({ sysInfo }: { sysInfo: HostSysInfo }) {
 
 function UsersCard({ sysInfo }: { sysInfo: HostSysInfo }) {
     return (
-        <Card header="Logged-in users" padding={5} style={{ gridColumn: "1 / -1" }}>
+        <Card header="Logged-in users" className="col-span-full">
             <Table>
                 <TableHeader>
                     <TableRow>

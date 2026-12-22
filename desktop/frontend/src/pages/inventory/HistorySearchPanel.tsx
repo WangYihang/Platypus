@@ -2,7 +2,6 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
 import { font, space } from "../../layout/theme";
 import {
@@ -20,13 +19,13 @@ import {
     HostGroupHeader,
     HostSelect,
     Note,
-    SearchError,
     groupByHost,
 } from "./shared";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import StateView from "@/components/StateView";
 
 export const HISTORY_SEARCH_LIMIT = 200;
 const MAX_DISPLAYED_COMMAND = 2000;
@@ -96,7 +95,7 @@ function HistoryResults({ entries, projectSlug }: { entries: HistoryMatch[]; pro
             {groupByHost(entries).map((g) => (
                 <div key={g.hostID}>
                     <HostGroupHeader projectSlug={projectSlug} group={g} tab="history" />
-                    <Card padding={0}>
+                    <Card flush>
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -191,10 +190,11 @@ export default function HistorySearchPanel({
                     params={applied ? historySearchParams(applied) : null}
                 />
             </div>
-            {q.error != null && <SearchError error={q.error} what="command history" />}
+            {q.isFetching && !res && <StateView state="loading" what="matches" />}
+            {q.error != null && <StateView state="error" what="command history" error={q.error} onRetry={q.refetch} />}
             {res && <RedactionNotice redaction={res.redaction} />}
             {res && <Note>{summary(res.total, res.withheld)}</Note>}
-            {res && res.entries.length === 0 && <EmptyState title="No matching commands" />}
+            {res && res.entries.length === 0 && <StateView state="empty" title="No matching commands" />}
             {res && res.entries.length > 0 && <HistoryResults entries={res.entries} projectSlug={projectSlug} />}
             {res && applied && (
                 <Pager

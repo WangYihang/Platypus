@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock, Loader2, X } from "lucide-react";
+import { Clock, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { font, palette, radius, space } from "../layout/theme";
 import { Host, listHosts } from "../lib/api";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { Alert } from "@/components/ui/alert";
 
 // EnrollmentWaitBanner is the "did my agent show up yet?" affordance
 // shown above Fleet after a user has just generated an install
@@ -116,16 +117,15 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
         return (
             <Frame
                 tone="success"
-                icon={<CheckCircle2 className="size-4" />}
                 title={
                     state.newHosts.length === 1
                         ? `Agent ${label} enrolled`
                         : `${state.newHosts.length} agents enrolled`
                 }
                 action={
-                    <Link to={hostHref}>
-                        <Button size="sm">Open host</Button>
-                    </Link>
+                    <Button asChild size="sm">
+                        <Link to={hostHref}>Open host</Link>
+                    </Button>
                 }
                 onDismiss={dismiss}
             />
@@ -136,7 +136,7 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
         return (
             <Frame
                 tone="warning"
-                icon={<Clock className="size-4" />}
+                icon={<Clock className="text-warning" />}
                 title="Still waiting for an agent"
                 description="No new host has dialled back yet. Re-run the install command on the target machine, or check that the network can reach this server."
                 onDismiss={dismiss}
@@ -147,7 +147,7 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
     return (
         <Frame
             tone="info"
-            icon={<Loader2 className="size-4 animate-spin" />}
+            icon={<Spinner className="text-info" />}
             title="Waiting for an agent to enroll"
             description="Run the install command on the target machine. New hosts appear here automatically, usually within 10 seconds."
             onDismiss={dismiss}
@@ -155,59 +155,39 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
     );
 }
 
-interface FrameProps {
+function Frame({
+    tone,
+    icon,
+    title,
+    description,
+    action,
+    onDismiss,
+}: {
     tone: "info" | "success" | "warning";
-    icon: React.ReactNode;
+    icon?: React.ReactNode;
     title: string;
     description?: string;
     action?: React.ReactNode;
     onDismiss: () => void;
-}
-
-function Frame({ tone, icon, title, description, action, onDismiss }: FrameProps) {
-    const colour =
-        tone === "success" ? palette.success : tone === "warning" ? palette.warning : palette.info;
+}) {
     return (
-        <div
-            data-testid="enrollment-wait-banner"
-            data-tone={tone}
-            style={{
-                margin: `${space[3]} ${space[8]} 0`,
-                padding: `${space[3]} ${space[4]}`,
-                border: `1px solid ${colour}`,
-                borderRadius: radius.md,
-                background: "transparent",
-                display: "flex",
-                alignItems: "center",
-                gap: space[3],
-                color: palette.textPrimary,
-                fontSize: font.size.sm,
-            }}
-        >
-            <span style={{ color: colour, display: "inline-flex" }}>{icon}</span>
-            <div style={{ flex: 1, lineHeight: 1.4 }}>
-                <div style={{ fontWeight: 500 }}>{title}</div>
-                {description && (
-                    <div style={{ color: palette.textSecondary, marginTop: 2, fontSize: font.size.xs }}>
-                        {description}
+        <div className="px-4 pt-3 md:px-8">
+            <Alert
+                data-testid="enrollment-wait-banner"
+                tone={tone}
+                icon={icon}
+                title={title}
+                action={
+                    <div className="flex items-center gap-1">
+                        {action}
+                        <Button size="icon-sm" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
+                            <X />
+                        </Button>
                     </div>
-                )}
-            </div>
-            {action}
-            <button
-                aria-label="Dismiss"
-                onClick={onDismiss}
-                style={{
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    color: palette.textMuted,
-                    display: "inline-flex",
-                    padding: 4,
-                }}
+                }
             >
-                <X className="size-4" />
-            </button>
+                {description}
+            </Alert>
         </div>
     );
 }

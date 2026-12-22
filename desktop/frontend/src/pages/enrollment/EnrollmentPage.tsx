@@ -2,7 +2,7 @@ import { ShieldCheck, Zap } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 
-import PageHeader from "../../components/PageHeader";
+import PageShell from "@/components/PageShell";
 import { useCurrentProject } from "../../layout/ProjectShell";
 import { pendingApprovalCount } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ApprovalsPage from "../ApprovalsPage";
 import InstallPanel from "./install/InstallPanel";
 import PATPanel from "./tokens/PATPanel";
-import { font, palette, radius } from "@/layout/theme";
+import { Badge } from "@/components/ui/badge";
 
 const TABS = ["install", "tokens", "approvals"] as const;
 type EnrollmentTab = (typeof TABS)[number];
@@ -51,18 +51,11 @@ export default function EnrollmentPage() {
     });
 
     return (
-        <>
-            <PageHeader
-                title="Enrollment"
-                subtitle="Issue install commands or raw tokens, and approve fresh agents waiting to join"
-            />
-            <Tabs
-                value={tab}
-                onValueChange={(v) =>
-                    navigate(`/projects/${project.slug}/enrollment/${v}`)
-                }
-                className="px-8 pt-4"
-            >
+        <PageShell
+            title="Enrollment"
+            subtitle="Issue install commands or raw tokens, and approve fresh agents waiting to join"
+        >
+            <Tabs value={tab} onValueChange={(v) => navigate(`/projects/${project.slug}/enrollment/${v}`)}>
                 <TabsList>
                     <TabsTrigger value="install">
                         <Zap className="size-3.5" />
@@ -73,38 +66,22 @@ export default function EnrollmentPage() {
                         <ShieldCheck className="size-3.5" />
                         Approvals
                         {pendingCount > 0 && (
-                            <span
-                                aria-label={`${pendingCount} pending`}
-                                style={{
-                                    marginLeft: 6,
-                                    minWidth: 16,
-                                    height: 16,
-                                    padding: "0 4px",
-                                    borderRadius: radius.pill,
-                                    background: palette.warningSoft,
-                                    color: palette.warning,
-                                    fontSize: font.size.xs,
-                                    fontWeight: 600,
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                }}
-                            >
+                            <Badge tone="warning" aria-label={`${pendingCount} pending`}>
                                 {pendingCount}
-                            </span>
+                            </Badge>
                         )}
                     </TabsTrigger>
                 </TabsList>
-                <TabsContent value="install" className="mt-4">
+                <TabsContent value="install" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
                     <InstallPanel projectID={project.id} projectSlug={project.slug} />
                 </TabsContent>
-                <TabsContent value="tokens" className="mt-4">
+                <TabsContent value="tokens" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
                     <PATPanel projectID={project.id} />
                 </TabsContent>
-                <TabsContent value="approvals" className="mt-4">
+                <TabsContent value="approvals" className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
                     <ApprovalsPage />
                 </TabsContent>
             </Tabs>
-        </>
+        </PageShell>
     );
 }

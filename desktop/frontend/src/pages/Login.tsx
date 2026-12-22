@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 
 import Card from "../components/Card";
 import Mono from "../components/Mono";
-import WizardCard from "../components/WizardCard";
+import CenteredPage from "../components/CenteredPage";
 import { bootstrap, InvalidCredentialsError, login } from "../lib/auth";
 import { initialBootstrapSecret } from "../lib/bootstrapLink";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
@@ -119,204 +119,156 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     }
 
     return (
-        <WizardCard width={440}>
-                <div style={{ marginBottom: space[6], textAlign: "left" }}>
-                    {hasSavedServers && (
-                        <button
-                            onClick={() =>
-                                // /projects is gated by RequireAuth, so without a
-                                // session it just bounces back here pinned to the
-                                // active server. Route through /onboarding instead
-                                // — that page is unauthenticated and lets the user
-                                // probe a different URL or finish first-time setup.
-                                navigate(pinnedProfile ? "/onboarding" : "/projects")
-                            }
+        <CenteredPage>
+            <div style={{ marginBottom: space[6], textAlign: "left" }}>
+                {hasSavedServers && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="mb-2 -ml-1.5 text-text-muted"
+                        onClick={() =>
+                            // /projects is gated by RequireAuth, so without a
+                            // session it just bounces back here pinned to the
+                            // active server. Route through /onboarding instead
+                            // — that page is unauthenticated and lets the user
+                            // probe a different URL or finish first-time setup.
+                            navigate(pinnedProfile ? "/onboarding" : "/projects")
+                        }
+                    >
+                        <ArrowLeft />
+                        {t("backToServers")}
+                    </Button>
+                )}
+                <h1
+                    style={{
+                        margin: 0,
+                        color: palette.textPrimary,
+                        fontWeight: 600,
+                        fontSize: font.size.xl,
+                        lineHeight: 1.2,
+                        letterSpacing: -0.2,
+                    }}
+                >
+                    {pinnedProfile ? pinnedProfile.name : t("title")}
+                </h1>
+                <p
+                    style={{
+                        margin: `${space[2]} 0 0`,
+                        color: palette.textSecondary,
+                        fontSize: font.size.base,
+                        lineHeight: 1.5,
+                    }}
+                >
+                    {pinnedProfile
+                        ? t("subtitlePinned", { url: pinnedProfile.url })
+                        : t("subtitleDefault")}
+                </p>
+            </div>
+
+            <Card>
+                <Tabs defaultValue={linkSecret ? "bootstrap" : "login"} className="w-full">
+                    <TabsList className="mb-4 grid w-full grid-cols-2">
+                        <TabsTrigger value="login">{t("tabs.login")}</TabsTrigger>
+                        <TabsTrigger value="bootstrap">{t("tabs.bootstrap")}</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="login">
+                        <Form {...loginForm}>
+                            <form
+                                onSubmit={loginForm.handleSubmit(doLogin)}
+                                className="space-y-4"
+                            >
+                                {!pinnedProfile && (
+                                    <FormField
+                                        control={loginForm.control}
+                                        name="url"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>{tc("labels.serverUrl")}</FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        placeholder="http://127.0.0.1:7331"
+                                                        {...field}
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                )}
+                                {pinnedProfile && (
+                                    <div
+                                        style={{
+                                            fontFamily: font.mono,
+                                            fontSize: font.size.xs,
+                                            color: palette.textMuted,
+                                            marginBottom: space[2],
+                                        }}
+                                    >
+                                        {pinnedProfile.url}
+                                    </div>
+                                )}
+                                <FormField
+                                    control={loginForm.control}
+                                    name="username"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>{tc("labels.username")}</FormLabel>
+                                            <FormControl>
+                                                <Input autoFocus placeholder="admin" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={loginForm.control}
+                                    name="password"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>{tc("labels.password")}</FormLabel>
+                                            <FormControl>
+                                                <Input type="password" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <Button type="submit" className="w-full" loading={busy}>
+                                    {tc("actions.logIn")}
+                                </Button>
+                            </form>
+                        </Form>
+                    </TabsContent>
+
+                    <TabsContent value="bootstrap">
+                        <p
                             style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 4,
-                                background: "none",
-                                border: "none",
-                                color: palette.textMuted,
-                                fontSize: font.size.xs,
-                                cursor: "pointer",
-                                padding: 0,
-                                marginBottom: space[2],
+                                margin: `0 0 ${space[4]}`,
+                                color: palette.textSecondary,
+                                fontSize: font.size.sm,
+                                lineHeight: 1.5,
                             }}
                         >
-                            <ArrowLeft className="size-3" />
-                            {t("backToServers")}
-                        </button>
-                    )}
-                    <h1
-                        style={{
-                            margin: 0,
-                            color: palette.textPrimary,
-                            fontWeight: 600,
-                            fontSize: font.size.xl,
-                            lineHeight: 1.2,
-                            letterSpacing: -0.2,
-                        }}
-                    >
-                        {pinnedProfile ? pinnedProfile.name : t("title")}
-                    </h1>
-                    <p
-                        style={{
-                            margin: `${space[2]} 0 0`,
-                            color: palette.textSecondary,
-                            fontSize: font.size.base,
-                            lineHeight: 1.5,
-                        }}
-                    >
-                        {pinnedProfile
-                            ? t("subtitlePinned", { url: pinnedProfile.url })
-                            : t("subtitleDefault")}
-                    </p>
-                </div>
-
-                <Card padding={6}>
-                    <Tabs defaultValue={linkSecret ? "bootstrap" : "login"} className="w-full">
-                        <TabsList className="mb-4 grid w-full grid-cols-2">
-                            <TabsTrigger value="login">{t("tabs.login")}</TabsTrigger>
-                            <TabsTrigger value="bootstrap">{t("tabs.bootstrap")}</TabsTrigger>
-                        </TabsList>
-
-                        <TabsContent value="login">
-                            <Form {...loginForm}>
-                                <form
-                                    onSubmit={loginForm.handleSubmit(doLogin)}
-                                    className="space-y-4"
-                                >
-                                    {!pinnedProfile && (
-                                        <FormField
-                                            control={loginForm.control}
-                                            name="url"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>{tc("labels.serverUrl")}</FormLabel>
-                                                    <FormControl>
-                                                        <Input
-                                                            placeholder="http://127.0.0.1:7331"
-                                                            {...field}
-                                                        />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    )}
-                                    {pinnedProfile && (
-                                        <div
-                                            style={{
-                                                fontFamily: font.mono,
-                                                fontSize: font.size.xs,
-                                                color: palette.textMuted,
-                                                marginBottom: space[2],
-                                            }}
-                                        >
-                                            {pinnedProfile.url}
-                                        </div>
-                                    )}
-                                    <FormField
-                                        control={loginForm.control}
-                                        name="username"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>{tc("labels.username")}</FormLabel>
-                                                <FormControl>
-                                                    <Input autoFocus placeholder="admin" {...field} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
-                                        control={loginForm.control}
-                                        name="password"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>{tc("labels.password")}</FormLabel>
-                                                <FormControl>
-                                                    <Input type="password" {...field} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <Button type="submit" className="w-full" disabled={busy}>
-                                        {busy && <Loader2 className="size-3.5 animate-spin" />}
-                                        {tc("actions.logIn")}
-                                    </Button>
-                                </form>
-                            </Form>
-                        </TabsContent>
-
-                        <TabsContent value="bootstrap">
-                            <p
-                                style={{
-                                    margin: `0 0 ${space[4]}`,
-                                    color: palette.textSecondary,
-                                    fontSize: font.size.sm,
-                                    lineHeight: 1.5,
-                                }}
+                            <Trans
+                                ns="login"
+                                i18nKey="bootstrap.intro"
+                                components={{ mono: <Mono /> }}
+                            />
+                        </p>
+                        <Form {...bootstrapForm}>
+                            <form
+                                onSubmit={bootstrapForm.handleSubmit(doBootstrap)}
+                                className="space-y-4"
                             >
-                                <Trans
-                                    ns="login"
-                                    i18nKey="bootstrap.intro"
-                                    components={{ mono: <Mono /> }}
-                                />
-                            </p>
-                            <Form {...bootstrapForm}>
-                                <form
-                                    onSubmit={bootstrapForm.handleSubmit(doBootstrap)}
-                                    className="space-y-4"
-                                >
-                                    {!pinnedProfile && (
-                                        <FormField
-                                            control={bootstrapForm.control}
-                                            name="url"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>{tc("labels.serverUrl")}</FormLabel>
-                                                    <FormControl>
-                                                        <Input {...field} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    )}
-                                    {pinnedProfile && (
-                                        <div
-                                            style={{
-                                                fontFamily: font.mono,
-                                                fontSize: font.size.xs,
-                                                color: palette.textMuted,
-                                                marginBottom: space[2],
-                                            }}
-                                        >
-                                            {pinnedProfile.url}
-                                        </div>
-                                    )}
+                                {!pinnedProfile && (
                                     <FormField
                                         control={bootstrapForm.control}
-                                        name="secret"
+                                        name="url"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>{t("bootstrap.secretLabel")}</FormLabel>
-                                                <FormControl>
-                                                    <Input type="password" {...field} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
-                                        control={bootstrapForm.control}
-                                        name="username"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>{t("bootstrap.adminUsername")}</FormLabel>
+                                                <FormLabel>{tc("labels.serverUrl")}</FormLabel>
                                                 <FormControl>
                                                     <Input {...field} />
                                                 </FormControl>
@@ -324,28 +276,66 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                             </FormItem>
                                         )}
                                     />
-                                    <FormField
-                                        control={bootstrapForm.control}
-                                        name="password"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>{t("bootstrap.adminPassword")}</FormLabel>
-                                                <FormControl>
-                                                    <Input type="password" {...field} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <Button type="submit" className="w-full" disabled={busy}>
-                                        {busy && <Loader2 className="size-3.5 animate-spin" />}
-                                        {t("bootstrap.submit")}
-                                    </Button>
-                                </form>
-                            </Form>
-                        </TabsContent>
-                    </Tabs>
-                </Card>
-        </WizardCard>
+                                )}
+                                {pinnedProfile && (
+                                    <div
+                                        style={{
+                                            fontFamily: font.mono,
+                                            fontSize: font.size.xs,
+                                            color: palette.textMuted,
+                                            marginBottom: space[2],
+                                        }}
+                                    >
+                                        {pinnedProfile.url}
+                                    </div>
+                                )}
+                                <FormField
+                                    control={bootstrapForm.control}
+                                    name="secret"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>{t("bootstrap.secretLabel")}</FormLabel>
+                                            <FormControl>
+                                                <Input type="password" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={bootstrapForm.control}
+                                    name="username"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>{t("bootstrap.adminUsername")}</FormLabel>
+                                            <FormControl>
+                                                <Input {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={bootstrapForm.control}
+                                    name="password"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>{t("bootstrap.adminPassword")}</FormLabel>
+                                            <FormControl>
+                                                <Input type="password" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <Button type="submit" className="w-full" loading={busy}>
+                                    {t("bootstrap.submit")}
+                                </Button>
+                            </form>
+                        </Form>
+                    </TabsContent>
+                </Tabs>
+            </Card>
+        </CenteredPage>
     );
 }

@@ -15,11 +15,11 @@
 //     (pluginID, agentID) to localStorage so it survives reloads.
 
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { font, palette, radius, space } from "../../../../layout/theme";
+import { font, palette, space } from "../../../../layout/theme";
+import OptionSelect from "@/components/OptionSelect";
+import RefreshButton from "@/components/RefreshButton";
 
 // 15s is included so Network (refreshMs=15000) lands on a fixed
 // option rather than rendering as a blank <select>; 30s/60s cover
@@ -172,65 +172,29 @@ export function MetaStrip({
                     gap: space[2],
                 }}
             >
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={onRefresh}
-                    disabled={isFetching}
-                    aria-label="Refresh now"
-                >
-                    <RefreshCw
-                        className={
-                            isFetching
-                                ? "size-4 animate-spin"
-                                : "size-4"
-                        }
-                    />
-                </Button>
-                <Label
-                    htmlFor="rpc-refresh-interval"
-                    style={{ fontSize: font.size.xs, color: palette.textMuted }}
-                >
+                <RefreshButton iconOnly label="Refresh now" loading={isFetching} onClick={onRefresh} />
+                <Label htmlFor="rpc-refresh-interval" className="text-xs text-text-muted">
                     Auto refresh
                 </Label>
-                <select
+                <OptionSelect
                     id="rpc-refresh-interval"
                     aria-label="Auto refresh interval"
+                    size="sm"
                     value={String(intervalMs)}
-                    onChange={(e) =>
-                        onIntervalChange(Number(e.target.value))
-                    }
-                    style={{
-                        height: 28,
-                        padding: "0 6px",
-                        background: palette.surface,
-                        color: palette.textPrimary,
-                        border: `1px solid ${palette.border}`,
-                        borderRadius: radius.md,
-                    }}
-                >
-                    {(() => {
-                        const knownValues = new Set(
-                            INTERVAL_OPTIONS.map((o) => o.ms),
-                        );
-                        const orphan = !knownValues.has(intervalMs);
-                        const opts = orphan
-                            ? [
-                                  ...INTERVAL_OPTIONS,
-                                  {
-                                      ms: intervalMs,
-                                      label: `${Math.round(intervalMs / 1000)}s`,
-                                  },
-                              ]
-                            : INTERVAL_OPTIONS;
-                        return opts.map((opt) => (
-                            <option key={opt.ms} value={String(opt.ms)}>
-                                {opt.label}
-                            </option>
-                        ));
-                    })()}
-                </select>
+                    onChange={(v) => onIntervalChange(Number(v))}
+                    options={intervalOptions(intervalMs)}
+                />
             </div>
         </div>
     );
+}
+
+// intervalOptions lists the choices, with a stored interval that is no
+// longer one of them added.
+function intervalOptions(current: number) {
+    const known = INTERVAL_OPTIONS.some((o) => o.ms === current);
+    const all = known
+        ? INTERVAL_OPTIONS
+        : [...INTERVAL_OPTIONS, { ms: current, label: `${Math.round(current / 1000)}s` }];
+    return all.map((o) => ({ value: String(o.ms), label: o.label }));
 }

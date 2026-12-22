@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 
 import { formatModeOctal } from "./paths";
 import type { FileEntryDTO } from "../../../platform/App.web";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 interface BaseProps {
     open: boolean;
@@ -178,7 +179,7 @@ export function DeleteConfirmDialog({ open, onOpenChange, entries, onConfirm }: 
     const hasDir = entries.some((e) => e.isDir);
 
     return (
-        <FormDialog
+        <ConfirmDialog
             open={open}
             onOpenChange={onOpenChange}
             title={`Delete ${
@@ -189,16 +190,9 @@ export function DeleteConfirmDialog({ open, onOpenChange, entries, onConfirm }: 
                     ? "Directories will be removed recursively. This cannot be undone."
                     : "This cannot be undone."
             }
-            submitLabel="Delete"
+            confirmLabel="Delete"
             destructive
-            onSubmit={async () => {
-                await onConfirm();
-                onOpenChange(false);
-            }}
-        >
-            {/* Confirm dialog has no body fields. The empty children
-                slot collapses to an empty space-y-2 wrapper. */}
-            <></>
-        </FormDialog>
+            onConfirm={onConfirm}
+        />
     );
 }

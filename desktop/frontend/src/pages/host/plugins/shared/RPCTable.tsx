@@ -13,28 +13,13 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useOnValueChange } from "@/lib/useOnValueChange";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-    ChevronLeft,
-    ChevronRight,
-    Loader2,
-    MoreHorizontal,
-} from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -50,11 +35,14 @@ import {
     TableRow,
 } from "@/components/ui/table";
 
-import EmptyState from "../../../../components/EmptyState";
 import { font, palette, radius, space } from "../../../../layout/theme";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { invokePluginRPC } from "../../../../lib/api/agents/plugins";
 import { MetaStrip, useRefreshInterval } from "./MetaStrip";
+import StateView from "@/components/StateView";
+import OptionSelect from "@/components/OptionSelect";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { Checkbox } from "@/components/ui/checkbox";
 
 // ---------------------------------------------------------------------------
 // Type surface: props consumed by every plugin's wrapper component.
@@ -215,7 +203,7 @@ export interface RowAction<TRow> {
     /** Build the action's RPC payload from the row being acted on. */
     args: (row: TRow) => unknown;
     /**
-     * When supplied, the action opens an AlertDialog with this text
+     * When supplied, the action asks with this text
      * before firing the RPC. The action button label is derived from
      * `label`. Without `confirm`, the RPC fires immediately.
      */
@@ -423,33 +411,18 @@ export default function RPCTable<TResponse, TRow>(
         row: TRow;
     } | null>(null);
 
-    const actionMutation = useMutation({
-        mutationFn: async (vars: { action: RowAction<TRow>; row: TRow }) => {
-            await invokePluginRPC(
-                projectID,
-                agentID,
-                pluginID,
-                vars.action.method,
-                vars.action.args(vars.row),
-            );
-        },
-        onSuccess: (_res, vars) => {
-            toast.success(`${vars.action.label} ${rowKey(vars.row)}: ok`);
-            setPendingAction(null);
-            void queryClient.invalidateQueries({ queryKey });
-        },
-        onError: (err) => {
-            toast.error(humanizeError(err));
-            setPendingAction(null);
-        },
-    });
+    async function runAction({ action, row }: { action: RowAction<TRow>; row: TRow }) {
+        await invokePluginRPC(projectID, agentID, pluginID, action.method, action.args(row));
+        toast.success(`${action.label} ${rowKey(row)}: ok`);
+        void queryClient.invalidateQueries({ queryKey });
+    }
 
     function fireAction(action: RowAction<TRow>, row: TRow) {
         if (action.confirm) {
             setPendingAction({ action, row });
             return;
         }
-        actionMutation.mutate({ action, row });
+        runAction({ action, row }).catch((err) => toast.error(humanizeError(err)));
     }
 
     // ----- render -----
@@ -510,23 +483,10 @@ export default function RPCTable<TResponse, TRow>(
                 />
             )}
 
-            {query.isLoading ? (
-                <div
-                    style={{
-                        display: "flex",
-                        justifyContent: "center",
-                        padding: space[6],
-                    }}
-                >
-                    <Loader2 className="size-5 animate-spin" />
-                </div>
-            ) : query.error ? (
-                <EmptyState
-                    title="Couldn't load"
-                    description={humanizeError(query.error)}
-                />
+            {query.isLoading || query.error ? (
+                <StateView state="loading" what="this list" error={query.error} onRetry={query.refetch} />
             ) : rows.length === 0 ? (
-                <EmptyState
+                <StateView state="empty"
                     title="Nothing to show"
                     description={emptyText ?? "The plugin returned no rows."}
                 />
@@ -662,40 +622,17 @@ export default function RPCTable<TResponse, TRow>(
                     />
                 )}
 
-            <AlertDialog
+            <ConfirmDialog
                 open={pendingAction !== null}
                 onOpenChange={(open) => {
                     if (!open) setPendingAction(null);
                 }}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {pendingAction
-                                ? pendingAction.action.label
-                                : ""}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {pendingAction
-                                ? pendingAction.action.confirm?.(pendingAction.row)
-                                : ""}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => {
-                                if (pendingAction) {
-                                    actionMutation.mutate(pendingAction);
-                                }
-                            }}
-                            variant={pendingAction?.action.danger ? "destructive" : "default"}
-                        >
-                            {pendingAction?.action.label ?? ""}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title={pendingAction?.action.label ?? ""}
+                description={pendingAction?.action.confirm?.(pendingAction.row)}
+                confirmLabel={pendingAction?.action.label ?? ""}
+                destructive={pendingAction?.action.danger}
+                onConfirm={() => pendingAction && runAction(pendingAction)}
+            />
         </div>
     );
 }
@@ -985,39 +922,21 @@ function renderInput(
                 />
             );
         case "select":
-            // shadcn's <Select> uses Radix portal which is finicky in
-            // jsdom; native <select> matches userEvent.selectOptions
-            // reliably and renders identically inside our theme.
             return (
-                <select
+                <OptionSelect
                     id={id}
                     aria-label={f.label}
                     value={(values[f.field] as string) ?? ""}
-                    onChange={(e) => setOne(f.field, e.target.value)}
-                    style={{
-                        height: 32,
-                        padding: "0 8px",
-                        background: palette.surface,
-                        color: palette.textPrimary,
-                        border: `1px solid ${palette.border}`,
-                        borderRadius: radius.md,
-                    }}
-                >
-                    {f.options.map((o) => (
-                        <option key={o.value} value={o.value}>
-                            {o.label}
-                        </option>
-                    ))}
-                </select>
+                    onChange={(v) => setOne(f.field, v)}
+                    options={f.options}
+                />
             );
         case "toggle":
             return (
-                <input
+                <Checkbox
                     id={id}
-                    type="checkbox"
                     checked={Boolean(values[f.field])}
-                    onChange={(e) => setOne(f.field, e.target.checked)}
-                    style={{ width: 16, height: 16 }}
+                    onCheckedChange={(v) => setOne(f.field, v === true)}
                 />
             );
     }

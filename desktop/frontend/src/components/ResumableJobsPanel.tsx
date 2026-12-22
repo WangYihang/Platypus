@@ -19,11 +19,13 @@ import {
     progressPercent,
     startResumableJob,
 } from "../lib/api/resumable_jobs";
-import { humanizeError } from "../lib/humanizeError";
 import { qk } from "../lib/queryKeys";
 import { fromNow } from "../lib/time";
+import { Badge } from "@/components/ui/badge";
+import OptionSelect from "@/components/OptionSelect";
+import InlineError from "@/components/InlineError";
+import StateView from "@/components/StateView";
 
-import StatusPill from "./StatusPill";
 
 interface Props {
     projectID: string;
@@ -140,69 +142,39 @@ export default function ResumableJobsPanel({
     const schedules = (schedulesQuery.data ?? []).filter((s) => s.enabled || s.disabled_reason);
 
     return (
-        <section
-            aria-label={title}
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.md,
-                padding: space[3],
-                display: "flex",
-                flexDirection: "column",
-                gap: space[2],
-            }}
-        >
-            <div style={{ display: "flex", alignItems: "center", gap: space[2], flexWrap: "wrap" }}>
-                <strong style={{ fontSize: font.size.sm, color: palette.textPrimary }}>{title}</strong>
-                <span style={{ flex: 1 }} />
+        <section aria-label={title} className="grid gap-2 rounded-lg border border-border p-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <strong className="grow text-sm font-semibold">{title}</strong>
                 <Button
                     type="button"
-                    size="xs"
+                    size="sm"
                     onClick={() => start.mutate()}
-                    disabled={!!running || start.isPending}
+                    disabled={!!running}
+                    loading={start.isPending}
                     title={running ? "A job is already running for this agent" : undefined}
                 >
                     <Play /> Run in background
                 </Button>
-                <select
+                <OptionSelect
                     aria-label="Schedule cadence"
+                    size="sm"
                     value={every}
-                    onChange={(e) => setEvery(e.target.value as ScheduleEvery)}
-                    style={{
-                        fontSize: font.size.xs,
-                        background: palette.surface,
-                        color: palette.textPrimary,
-                        border: `1px solid ${palette.border}`,
-                        borderRadius: radius.sm,
-                        height: 24,
-                    }}
-                >
-                    {EVERY_OPTIONS.map((e) => (
-                        <option key={e} value={e}>
-                            {e}
-                        </option>
-                    ))}
-                </select>
+                    onChange={(v) => setEvery(v as ScheduleEvery)}
+                    options={EVERY_OPTIONS}
+                />
                 <Button
                     type="button"
-                    size="xs"
+                    size="sm"
                     variant="outline"
                     onClick={() => schedule.mutate()}
-                    disabled={schedule.isPending}
+                    loading={schedule.isPending}
                 >
                     <CalendarClock /> Schedule
                 </Button>
             </div>
 
-            {mutationError && (
-                <div role="alert" style={{ fontSize: font.size.xs, color: palette.danger }}>
-                    {humanizeError(mutationError)}
-                </div>
-            )}
-            {jobsQuery.error && (
-                <div role="alert" style={{ fontSize: font.size.xs, color: palette.danger }}>
-                    {humanizeError(jobsQuery.error)}
-                </div>
-            )}
+            <InlineError error={mutationError} />
+            <InlineError error={jobsQuery.error} onRetry={jobsQuery.refetch} />
 
             {schedules.map((s) => (
                 <div
@@ -232,7 +204,7 @@ export default function ResumableJobsPanel({
                 </div>
             ))}
 
-            {jobs.length === 0 && !jobsQuery.isLoading && (
+            {jobsQuery.data?.length === 0 && (
                 <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>No background jobs yet.</div>
             )}
 
@@ -284,7 +256,7 @@ function JobRow({
                 >
                     {expanded ? <ChevronDown /> : <ChevronRight />}
                 </Button>
-                <StatusPill tone={stateTone[job.state]}>{job.state}</StatusPill>
+                <Badge tone={stateTone[job.state]}>{job.state}</Badge>
                 <span style={{ color: palette.textSecondary }}>
                     {total > 0 ? `${done} / ${total}` : done > 0 ? `${done} done` : ""}
                     {note ? ` · ${note}` : ""}
@@ -300,7 +272,7 @@ function JobRow({
                         size="xs"
                         variant="outline"
                         onClick={onCancel}
-                        disabled={cancelling}
+                        loading={cancelling}
                     >
                         <X /> Cancel
                     </Button>
@@ -346,9 +318,8 @@ function JobResult({ projectID, job }: { projectID: string; job: ResumableJob })
         queryFn: () => getResumableJob(projectID, job.id),
         refetchOnWindowFocus: false,
     });
-    if (q.isLoading) return <div style={{ color: palette.textMuted }}>Loading result…</div>;
-    if (q.error) return <div style={{ color: palette.danger }}>{humanizeError(q.error)}</div>;
-    const result = q.data?.result;
+    if (!q.data) return <StateView state="loading" what="the result" error={q.error} onRetry={q.refetch} />;
+    const result = q.data.result;
     if (result === undefined || result === null) {
         return <div style={{ color: palette.textMuted, marginTop: space[1] }}>No result yet.</div>;
     }

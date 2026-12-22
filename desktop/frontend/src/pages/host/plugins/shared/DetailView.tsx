@@ -5,11 +5,8 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 
-import EmptyState from "../../../../components/EmptyState";
-import { font, palette, space } from "../../../../layout/theme";
-import { humanizeError } from "../../../../lib/humanizeError";
+import { font, palette } from "../../../../layout/theme";
 import { invokePluginRPC } from "../../../../lib/api/agents/plugins";
 import {
     Table,
@@ -19,6 +16,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import StateView from "@/components/StateView";
 
 export interface DetailViewProps<TResponse> {
     projectID: string;
@@ -75,30 +73,12 @@ export default function DetailView<TResponse>(props: DetailViewProps<TResponse>)
         return out;
     }, [query.data, rowsFrom, primaryKey]);
 
-    if (query.isLoading) {
-        return (
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "center",
-                    padding: space[6],
-                }}
-            >
-                <Loader2 className="size-5 animate-spin" />
-            </div>
-        );
-    }
-    if (query.error) {
-        return (
-            <EmptyState
-                title="Couldn't load"
-                description={humanizeError(query.error)}
-            />
-        );
+    if (!query.data) {
+        return <StateView state="loading" what="the details" error={query.error} onRetry={query.refetch} />;
     }
     if (entries.length === 0) {
         return (
-            <EmptyState
+            <StateView state="empty"
                 title="Nothing to show"
                 description="The plugin returned no properties."
             />

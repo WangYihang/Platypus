@@ -108,7 +108,7 @@ test.describe("host History tab", () => {
         await search.fill(".zsh_history");
         await expect(rows).toHaveCount(3);
         await search.fill("no-such-command");
-        await expect(tab.getByText("No matching history entries")).toBeVisible();
+        await expect(tab.getByText("No commands match")).toBeVisible();
         await expect(table).toHaveCount(0);
     });
 

@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import baseline from "./designTokens.baseline.json";
 
-// src/style.css is the only place for colour and type-size values (#527).
-// designTokens.baseline.json lists what is still written elsewhere, per
-// file; like complexity-baseline.json it may only shrink.
+// src/style.css is the only place for colour and type-size values (#527),
+// and the shared components are the only place for the elements they wrap
+// (#528). designTokens.baseline.json lists what is still written elsewhere,
+// per file; like complexity-baseline.json it may only shrink.
 const SOURCES: Record<string, string> = import.meta.glob(["../**/*.{ts,tsx,css}", "!../**/*.test.{ts,tsx}"], {
     query: "?raw",
     import: "default",
@@ -25,6 +26,17 @@ const RULES: Record<string, RegExp> = {
     // Tokens are var() and calc() strings: a unit, an alpha suffix or plain
     // arithmetic on one gives invalid CSS. ${space[2]}px, -radius.md, space[2] + 8
     tokenMaths: /\$\{(?:space\[[^\]]*\]|(?:radius|palette|font\.size)\.\w+)\}[\w%]|(?:^|[^\w.])-(?:space\[|radius\.)|\b(?:space\[[^\]]*\]|(?:radius|font\.size)\.\w+)\s*[-+*/]\s*[\w(]/g,
+    // Use ui/button, ChoiceCard, Disclosure or ViewTabs.
+    rawButton: /<button\b/g,
+    // Use ui/input, ui/textarea, ui/checkbox, CheckboxLabel or OptionSelect.
+    rawField: /<(?:input|select|textarea)\b/g,
+    // Use ui/table.
+    rawTable: /<table\b/g,
+    // Use lib/clipboard through CopyButton.
+    rawClipboard: /\bnavigator\.clipboard\b/g,
+    // FormDialog, SecretDialog and ConfirmDialog cover a dialog with one
+    // step; Button's loading and StateView cover waiting.
+    dialogOrSpinner: /from "@\/components\/ui\/(?:dialog|spinner)"/g,
 };
 
 const stripComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
@@ -42,8 +54,8 @@ function scan(): Record<string, Record<string, number>> {
     return found;
 }
 
-describe("design tokens", () => {
-    it("has no colour or font size outside style.css beyond the baseline", () => {
+describe("shared styles and components", () => {
+    it("has no value or raw element beyond the baseline", () => {
         // Fewer is a difference too: lower the baseline with the fix.
         expect(scan()).toEqual(baseline);
     });

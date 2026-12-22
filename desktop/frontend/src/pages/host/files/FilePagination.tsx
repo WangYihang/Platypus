@@ -7,7 +7,6 @@ import {
     ChevronLast,
     ChevronLeft,
     ChevronRight,
-    Loader2,
     RefreshCw,
 } from "lucide-react";
 
@@ -108,10 +107,10 @@ export default function FilePagination({ paging, onRefresh, refreshing }: Props)
                         variant="ghost"
                         className="h-6 px-1.5 text-xs"
                         onClick={onRefresh}
-                        disabled={refreshing}
+                        loading={refreshing}
                         data-testid="files-snapshot-refresh"
                     >
-                        {refreshing ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+                        <RefreshCw className="size-3" />
                         {t("pagination.refresh")}
                     </Button>
                 </span>

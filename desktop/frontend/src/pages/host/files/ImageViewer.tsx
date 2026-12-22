@@ -1,7 +1,7 @@
-import { Loader2 } from "lucide-react";
 
 import { humanize } from "../../../lib/format";
 import { useRemoteObjectURL } from "./remoteFile";
+import StateView from "@/components/StateView";
 
 // 16 MiB caps the bytes the viewer is willing to base64 through React
 // state. The blob path is fine for typical screenshots / icons; a
@@ -33,11 +33,6 @@ export default function ImageViewer({ projectID, sessionHash, path, size, mime }
         mime: mime || "image/*",
         enabled: !tooLarge,
     });
-    const error = loadError
-        ? loadError instanceof Error
-            ? loadError.message
-            : String(loadError)
-        : null;
 
     if (tooLarge) {
         return (
@@ -56,22 +51,7 @@ export default function ImageViewer({ projectID, sessionHash, path, size, mime }
         );
     }
 
-    if (error) {
-        return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
-                {error}
-            </div>
-        );
-    }
-
-    if (!url) {
-        return (
-            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                Loading {humanize(size)}…
-            </div>
-        );
-    }
+    if (!url) return <StateView state="loading" what="the file" error={loadError} />;
 
     return (
         <div className="flex h-full flex-col">

@@ -67,6 +67,8 @@ import FilesChrome, { type FilesChromeHandle } from "./FilesChrome";
 import EmptyDirectoryState from "./EmptyDirectoryState";
 import IncompleteListingNotice from "./IncompleteListingNotice";
 import { pickViewerKind } from "./viewerKind";
+import { copyText } from "@/lib/clipboard";
+import StateView from "@/components/StateView";
 
 interface Props {
     projectID: string;
@@ -214,14 +216,6 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
     }
     const menuTargets = menuTargetsOf(menuEntry, selected, selectedEntries);
 
-    async function copyText(text: string, what: string) {
-        try {
-            await navigator.clipboard.writeText(text);
-            toast.success(`Copied ${what}`);
-        } catch (err) {
-            toast.error(`copy: ${humanizeError(err)}`);
-        }
-    }
 
     function editEntry(entry: FileEntryDTO) {
         setSelected(new Set([entry.name]));
@@ -548,8 +542,8 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                 isEditable: isEditableEntry,
                 rename: () => setShowRename(true),
                 chmod: () => setShowChmod(true),
-                copyPath: (e) => void copyText(joinPath(dir.path, e.name), "path"),
-                copyName: (e) => void copyText(e.name, "name"),
+                copyPath: (e) => void copyText(joinPath(dir.path, e.name), "Copied path"),
+                copyName: (e) => void copyText(e.name, "Copied name"),
                 openInTerminal: terminal ? handleOpenInTerminal : undefined,
             })}
             onDownload={handleDownloadClick}
@@ -568,23 +562,9 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                 {...dropHandlers}
             >
                 {dir.error ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm">
-                        <div className="text-center">
-                            <div className="font-medium text-danger">
-                                Could not load directory
-                            </div>
-                            <div className="mt-1 max-w-md break-all text-xs text-muted-foreground">
-                                {dir.error}
-                            </div>
-                        </div>
+                    <div className="flex h-full flex-col items-center justify-center">
+                        <StateView state="error" what="this directory" error={dir.error} onRetry={dir.reload} />
                         <div className="flex gap-2">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={dir.reload}
-                            >
-                                Retry
-                            </Button>
                             {dir.canBack && (
                                 <Button
                                     size="sm"
@@ -711,15 +691,17 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                     {!previewExpanded && (
                         <Tooltip>
                             <TooltipTrigger asChild>
-                                <button
+                                <Button
                                     type="button"
                                     aria-label="Open preview"
                                     data-testid="files-preview-rail"
                                     onClick={() => preview.setOpen(true)}
-                                    className="flex w-6 shrink-0 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                    size="icon-xs"
+                                    variant="outline"
+                                    className="h-full shrink-0"
                                 >
                                     <PanelRightOpen className="size-3.5" />
-                                </button>
+                                </Button>
                             </TooltipTrigger>
                             <TooltipContent side="left">Preview</TooltipContent>
                         </Tooltip>

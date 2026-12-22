@@ -55,7 +55,7 @@ export const palette = {
     ],
 } as const;
 
-export type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+export type Tone = "neutral" | "success" | "warning" | "danger" | "critical" | "info";
 
 // tones is text (or an icon) on its own tint: badges, chips, severity.
 export const tones: Record<Tone, { fg: string; bg: string }> = {
@@ -63,6 +63,8 @@ export const tones: Record<Tone, { fg: string; bg: string }> = {
     success: { fg: palette.success, bg: palette.successSoft },
     warning: { fg: palette.warning, bg: palette.warningSoft },
     danger: { fg: palette.danger, bg: palette.dangerSoft },
+    // One step above danger: critical findings.
+    critical: { fg: palette.onSolid, bg: palette.dangerSolid },
     info: { fg: palette.info, bg: palette.infoSoft },
 };
 

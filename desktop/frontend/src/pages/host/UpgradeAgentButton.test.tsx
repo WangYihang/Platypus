@@ -26,6 +26,7 @@ vi.mock("../../lib/api", () => ({
 import { triggerAgentUpgrade } from "../../lib/api";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { BuildVersionValue } from "./pills";
+import { confirmWith } from "@/testing/dialogs";
 
 function makeClient(): QueryClient {
     return new QueryClient({
@@ -144,7 +145,7 @@ describe("<UpgradeAgentButton>", () => {
             />,
         );
         fireEvent.click(screen.getByTestId("host-upgrade-button"));
-        fireEvent.click(await screen.findByTestId("host-upgrade-confirm"));
+        await confirmWith("Upgrade");
         await waitFor(() => {
             expect(trigger).toHaveBeenCalledWith("p1", "h1", {
                 target_version: "1.6.0",
@@ -168,7 +169,7 @@ describe("<UpgradeAgentButton>", () => {
             />,
         );
         fireEvent.click(screen.getByTestId("host-upgrade-button"));
-        fireEvent.click(await screen.findByTestId("host-upgrade-confirm"));
+        await confirmWith("Upgrade");
         await waitFor(() => {
             expect(trigger).toHaveBeenCalledWith("p1", "agent-1", {
                 target_version: "1.6.0",

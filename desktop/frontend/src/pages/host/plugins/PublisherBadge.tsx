@@ -1,5 +1,5 @@
-import StatusPill from "@/components/StatusPill";
 import type { PublisherStatus } from "@/lib/api/agents/plugins";
+import { Badge } from "@/components/ui/badge";
 
 // PublisherBadge says who signed a plugin, as the server judges the
 // key (#475): the system key, a key a server admin trusts, a key the
@@ -39,7 +39,7 @@ export default function PublisherBadge({ status, keyID }: { status?: PublisherSt
             data-status={s}
             title={keyID ? `${MEANING[s]} Key ${keyID}.` : MEANING[s]}
         >
-            <StatusPill tone={TONE[s]}>{LABEL[s]}</StatusPill>
+            <Badge tone={TONE[s]}>{LABEL[s]}</Badge>
         </span>
     );
 }

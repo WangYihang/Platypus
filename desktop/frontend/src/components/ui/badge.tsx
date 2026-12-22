@@ -1,48 +1,44 @@
 import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { Slot } from "radix-ui"
 
+import StatusDot from "@/components/StatusDot"
+import type { Tone } from "@/layout/theme"
 import { cn } from "@/lib/cn"
 
-const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        destructive:
-          "bg-danger-solid text-on-solid focus-visible:ring-destructive/40 [a&]:hover:bg-danger-solid/90",
-        outline:
-          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  }
-)
-
-function Badge({
-  className,
-  variant = "default",
-  asChild = false,
-  ...props
-}: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "span"
-
-  return (
-    <Comp
-      data-slot="badge"
-      data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
-      {...props}
-    />
-  )
+const TONES: Record<Tone, string> = {
+  neutral: "border-border text-text-secondary",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
+  critical: "bg-danger-solid text-on-solid",
+  info: "bg-info-soft text-info",
 }
 
-export { Badge, badgeVariants }
+// Badge is the only label for a status, a count or a tag. With `dot` it is
+// a dot and plain text, for a state such as online; without, a tinted box.
+// The text says what the colour means, so colour is never the only signal.
+// Machine values (tags, capabilities, IDs) add className="font-mono".
+export function Badge({
+  tone = "neutral",
+  dot = false,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"span"> & { tone?: Tone; dot?: boolean }) {
+  return (
+    <span
+      data-slot="badge"
+      data-tone={tone}
+      className={cn(
+        "inline-flex w-fit max-w-full shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0",
+        dot
+          ? "gap-1.5 text-text-secondary"
+          : cn("rounded-sm border border-transparent px-1.5 py-0.5", TONES[tone]),
+        className
+      )}
+      {...props}
+    >
+      {dot && <StatusDot tone={tone} />}
+      {children}
+    </span>
+  )
+}

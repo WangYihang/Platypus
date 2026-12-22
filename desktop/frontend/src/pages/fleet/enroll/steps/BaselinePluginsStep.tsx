@@ -1,20 +1,12 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-    ChevronDown,
-    ChevronRight,
-    Loader2,
-    Settings2,
-    ShieldAlert,
-    ShieldCheck,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, Settings2, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-import EmptyState from "../../../../components/EmptyState";
 import { font, palette, radius, space } from "../../../../layout/theme";
 import { capabilityMeta, sortCapabilities } from "../../../../lib/capabilities";
 import { useCurrentProject } from "../../../../layout/ProjectShell";
@@ -31,12 +23,13 @@ import {
     BaselinePreset,
     matchingPreset,
 } from "../../../../lib/baselinePresets";
-import { humanizeError } from "../../../../lib/humanizeError";
 import PluginSpecEditor, {
     PluginSpecDraft,
 } from "../../../../components/PluginSpecEditor";
 import { MarketplacePlugin } from "../../../../lib/api";
 import Mono from "@/components/Mono";
+import StateView from "@/components/StateView";
+import ChoiceCard from "@/components/ChoiceCard";
 
 interface Props {
     /** PluginSpec drafts the operator has selected so far. The
@@ -107,33 +100,24 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
         onChange(ids.map((id) => byID.get(id) ?? { plugin_id: id }));
     }
 
-    if (plugins.isLoading) {
-        return (
-            <div
-                data-testid="enroll-wizard-baseline-plugins"
-                style={{ display: "flex", justifyContent: "center", padding: space[4] }}
-            >
-                <Loader2 className="size-5 animate-spin" />
-            </div>
-        );
-    }
-
-    if (plugins.error) {
+    if (!plugins.data) {
         return (
             <div data-testid="enroll-wizard-baseline-plugins">
-                <EmptyState
-                    title="Couldn't load system plugins"
-                    description={humanizeError(plugins.error)}
+                <StateView
+                    state="loading"
+                    what="system plugins"
+                    error={plugins.error}
+                    onRetry={plugins.refetch}
                 />
             </div>
         );
     }
 
-    const list = plugins.data ?? [];
+    const list = plugins.data;
     if (list.length === 0) {
         return (
             <div data-testid="enroll-wizard-baseline-plugins">
-                <EmptyState
+                <StateView state="empty"
                     title="No system plugins available"
                     description="The server hasn't been seeded with system plugins yet. In dev, the agent-publisher sidecar populates this on the first `docker compose up`. In production, your operator needs to stage signed bundles under <data-dir>/system-plugins/."
                 />
@@ -266,54 +250,20 @@ function PresetGrid({
             }}
         >
             {BASELINE_PRESETS.map((p) => {
-                const isActive = active?.id === p.id;
                 const declaredCount = p.pluginIDs.filter((id) => catalogIDs.has(id)).length;
                 const totalCount = p.pluginIDs.length;
                 const missing = totalCount - declaredCount;
                 return (
-                    <button
-                        key={p.id}
-                        type="button"
-                        aria-pressed={isActive}
-                        onClick={() => onPick(p)}
-                        style={{
-                            textAlign: "left",
-                            padding: space[3],
-                            borderRadius: radius.md,
-                            border: `1px solid ${isActive ? palette.accent : palette.border}`,
-                            background: isActive ? palette.surfaceHover : palette.surface,
-                            color: palette.textPrimary,
-                            cursor: "pointer",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 4,
-                        }}
-                    >
-                        <span style={{ fontSize: font.size.sm, fontWeight: 600 }}>{p.label}</span>
-                        <p
-                            style={{
-                                margin: 0,
-                                fontSize: font.size.xs,
-                                color: palette.textSecondary,
-                                lineHeight: 1.4,
-                            }}
-                        >
-                            {p.summary}
-                        </p>
-                        <span
-                            style={{
-                                marginTop: 4,
-                                fontSize: font.size.xs,
-                                color: palette.textMuted,
-                            }}
-                        >
+                    <ChoiceCard key={p.id} title={p.label} selected={active?.id === p.id} onClick={() => onPick(p)}>
+                        <span>{p.summary}</span>
+                        <span className="text-text-muted">
                             {totalCount === 0
                                 ? "Empty selection"
                                 : missing > 0
-                                ? `${declaredCount} of ${totalCount} plugins available`
-                                : `${declaredCount} plugin${declaredCount === 1 ? "" : "s"}`}
+                                  ? `${declaredCount} of ${totalCount} plugins available`
+                                  : `${declaredCount} plugin${declaredCount === 1 ? "" : "s"}`}
                         </span>
-                    </button>
+                    </ChoiceCard>
                 );
             })}
         </div>
@@ -396,7 +346,6 @@ function PluginRow({
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.md,
                 padding: space[3],
-                background: palette.surface,
             }}
         >
             <div

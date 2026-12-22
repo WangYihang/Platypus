@@ -1,4 +1,3 @@
-import { Loader2 } from "lucide-react";
 
 import { palette, space } from "../../../layout/theme";
 import { Button } from "@/components/ui/button";
@@ -77,11 +76,10 @@ export default function WizardFooter({
                     <Button
                         type="button"
                         size="sm"
-                        disabled={!canGenerate || submitting}
+                        disabled={!canGenerate} loading={submitting}
                         onClick={onGenerate}
                         data-testid="enroll-wizard-generate"
                     >
-                        {submitting && <Loader2 className="size-3.5 animate-spin" />}
                         Generate
                     </Button>
                 ) : (

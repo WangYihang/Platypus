@@ -1,13 +1,11 @@
 import { ReactNode, useState } from "react";
-import { CheckCircle2, Loader2, Plus, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Plus, ShieldAlert } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
-import EmptyState from "../../components/EmptyState";
-import { font, palette, radius, space } from "../../layout/theme";
-import { capabilityMeta } from "../../lib/capabilities";
+import { font, palette, space } from "../../layout/theme";
 import { humanizeError } from "../../lib/humanizeError";
 import {
     installFromSystem,
@@ -19,6 +17,8 @@ import { Activity } from "./ActivityBar";
 import { missingFor, useInstalledPluginIDs } from "../../lib/activityPlugins";
 import { useHostContext } from "./HostContext";
 import Mono from "@/components/Mono";
+import StateView from "@/components/StateView";
+import PluginItem from "./PluginItem";
 
 interface Props {
     projectID: string;
@@ -58,11 +58,13 @@ export default function RequiresPlugins({
     const { host } = useHostContext();
     const missing = missingFor(activity, installed.ids, host.os ?? "");
 
-    if (installed.isError) {
+    if (installed.error) {
         return (
-            <EmptyState
-                title="Couldn't check installed plugins"
-                description="The agent didn't respond. The tab can't gate on plugin availability without that data."
+            <StateView
+                state="error"
+                what="this host's plugins"
+                error={installed.error}
+                onRetry={installed.refetch}
             />
         );
     }
@@ -141,18 +143,13 @@ function InstallGuide({
         },
     });
 
-    if (catalog.isLoading) {
+    if (!catalog.data) {
         return (
-            <div style={{ display: "flex", justifyContent: "center", padding: space[6] }}>
-                <Loader2 className="size-5 animate-spin" />
-            </div>
-        );
-    }
-    if (catalog.error) {
-        return (
-            <EmptyState
-                title="Couldn't load the plugin catalog"
-                description={humanizeError(catalog.error)}
+            <StateView
+                state="loading"
+                what="the plugin catalog"
+                error={catalog.error}
+                onRetry={catalog.refetch}
             />
         );
     }
@@ -201,137 +198,35 @@ function InstallGuide({
                 </div>
             </div>
 
-            <ul
-                style={{
-                    listStyle: "none",
-                    padding: 0,
-                    margin: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: space[2],
-                }}
-            >
+            <ul className="grid gap-2">
                 {entries.map(({ id, entry }) => (
-                    <li
+                    <PluginItem
                         key={id}
-                        style={{
-                            display: "flex",
-                            gap: space[3],
-                            alignItems: "flex-start",
-                            border: `1px solid ${palette.border}`,
-                            borderRadius: radius.md,
-                            padding: space[3],
-                            background: palette.surface,
-                        }}
+                        id={id}
+                        name={entry?.name ?? id}
+                        version={entry?.version}
+                        description={entry?.description}
+                        capabilities={entry?.capabilities}
+                        actions={
+                            <Button
+                                size="sm"
+                                disabled={!entry}
+                                loading={installing.has(id)}
+                                onClick={() => entry && installOne.mutate(entry)}
+                            >
+                                <Plus />
+                                {entry ? "Install" : "Unavailable"}
+                            </Button>
+                        }
                     >
-                        <div
-                            style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: 2,
-                                flex: 1,
-                                minWidth: 0,
-                            }}
-                        >
-                            <div
-                                style={{
-                                    display: "flex",
-                                    alignItems: "baseline",
-                                    gap: space[2],
-                                }}
-                            >
-                                <span style={{ fontSize: font.size.base, fontWeight: 600 }}>
-                                    {entry?.name ?? id}
-                                </span>
-                                {entry && (
-                                    <Mono color={palette.textMuted}>
-                                        v{entry.version}
-                                    </Mono>
-                                )}
-                            </div>
-                            <span
-                                style={{
-                                    fontSize: font.size.xs,
-                                    color: palette.textMuted,
-                                    fontFamily: font.mono,
-                                }}
-                            >
-                                {id}
-                            </span>
-                            {entry?.description && (
-                                <p
-                                    style={{
-                                        margin: "4px 0 0",
-                                        fontSize: font.size.xs,
-                                        color: palette.textSecondary,
-                                    }}
-                                >
-                                    {entry.description}
-                                </p>
-                            )}
-                            {entry && entry.capabilities.length > 0 && (
-                                <div
-                                    style={{
-                                        marginTop: 6,
-                                        display: "flex",
-                                        flexWrap: "wrap",
-                                        gap: 4,
-                                    }}
-                                >
-                                    {entry.capabilities.map((c) => (
-                                        <span
-                                            key={c}
-                                            title={capabilityMeta(c).summary}
-                                            style={{
-                                                fontSize: font.size.xs,
-                                                padding: "2px 6px",
-                                                borderRadius: radius.sm,
-                                                background: palette.surfaceHover,
-                                                color: palette.textPrimary,
-                                                fontFamily: font.mono,
-                                            }}
-                                        >
-                                            {c}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                            {!entry && (
-                                <p
-                                    style={{
-                                        margin: "4px 0 0",
-                                        fontSize: font.size.xs,
-                                        color: palette.warning,
-                                    }}
-                                >
-                                    Not in the server's system-plugin catalog. Ask
-                                    your operator to seed{" "}
-                                    <code>{"<data-dir>/system-plugins/"}</code>{" "}
-                                    or pick a different baseline at enroll time.
-                                </p>
-                            )}
-                        </div>
-                        <div style={{ flexShrink: 0 }}>
-                            {entry ? (
-                                <Button
-                                    size="sm"
-                                    onClick={() => installOne.mutate(entry)}
-                                    disabled={installing.has(entry.id)}
-                                >
-                                    {installing.has(entry.id) ? (
-                                        <Loader2 className="size-3.5 animate-spin" />
-                                    ) : (
-                                        <Plus className="size-3.5" />
-                                    )}
-                                    Install
-                                </Button>
-                            ) : (
-                                <Button size="sm" disabled>
-                                    Unavailable
-                                </Button>
-                            )}
-                        </div>
-                    </li>
+                        {!entry && (
+                            <p className="text-xs text-warning">
+                                Not in the server's system-plugin catalog. Ask your operator to seed{" "}
+                                <Mono>{"<data-dir>/system-plugins/"}</Mono> or pick a different baseline at
+                                enroll time.
+                            </p>
+                        )}
+                    </PluginItem>
                 ))}
             </ul>
 
@@ -345,13 +240,9 @@ function InstallGuide({
                                 }
                             }
                         }}
-                        disabled={allInstalling}
+                        loading={allInstalling}
                     >
-                        {allInstalling ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                            <CheckCircle2 className="size-3.5" />
-                        )}
+                        <CheckCircle2 />
                         Install all {installable.length}
                     </Button>
                 </div>

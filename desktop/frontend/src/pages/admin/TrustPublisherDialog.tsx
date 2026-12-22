@@ -1,22 +1,12 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { publisherKeyID, trustPluginPublisher } from "@/lib/api/plugin_publishers";
-import { humanizeError } from "@/lib/humanizeError";
 import { useResetOnOpen } from "@/lib/useOnValueChange";
+import FormDialog from "@/components/FormDialog";
+import Field from "@/components/Field";
 
 /** What the dialog opens with: a listed key (its id, and its public
  *  key when the server has it) or nothing, to paste one. */
@@ -57,72 +47,45 @@ export default function TrustPublisherDialog({
     const derived = publisherKeyID(pubkey);
     const problem = keyProblem(pubkey, derived, initial?.keyID);
 
-    const trust = useMutation({
-        mutationFn: () => trustPluginPublisher(derived ?? "", pubkey, name.trim()),
-        onSuccess: (p) => {
-            toast.success(`Trusting ${p.name || p.key_id}`);
-            onTrusted();
-            onClose();
-        },
-        onError: (e) => toast.error(`Trust: ${humanizeError(e)}`),
-    });
+    async function trust() {
+        const p = await trustPluginPublisher(derived ?? "", pubkey, name.trim());
+        toast.success(`Trusting ${p.name || p.key_id}`);
+        onTrusted();
+        onClose();
+    }
 
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="sm:max-w-xl" data-testid="trust-publisher-dialog">
-                <DialogHeader>
-                    <DialogTitle>Trust a publisher key{initial?.keyID ? ` ${initial.keyID}` : ""}</DialogTitle>
-                    <DialogDescription>
-                        Plugins signed by a trusted key install even when unknown publishers are not allowed. Check
-                        the key id with the publisher before you trust it.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="trust-pubkey">Public key (.pub file)</Label>
-                        <Textarea
-                            id="trust-pubkey"
-                            className="font-mono text-xs"
-                            rows={3}
-                            placeholder={"untrusted comment: minisign public key …\nRWT…"}
-                            value={pubkey}
-                            onChange={(e) => setPubkey(e.target.value)}
-                        />
-                        <div className="text-xs text-text-secondary">
-                            {problem ? (
-                                <span role="alert" className="text-danger">
-                                    {problem}
-                                </span>
-                            ) : derived ? (
-                                <>
-                                    Key id <span className="font-mono">{derived}</span>
-                                </>
-                            ) : null}
-                        </div>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="trust-name">Name</Label>
-                        <Input
-                            id="trust-name"
-                            placeholder="Acme Corp"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                        />
-                    </div>
-                </div>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button
-                        data-testid="trust-publisher-save"
-                        disabled={!derived || !!problem || trust.isPending}
-                        onClick={() => trust.mutate()}
-                    >
-                        Trust key
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <FormDialog
+            open={open}
+            onOpenChange={(o) => !o && onClose()}
+            title={`Trust a publisher key${initial?.keyID ? ` ${initial.keyID}` : ""}`}
+            description="Plugins signed by a trusted key install even when unknown publishers are not allowed. Check the key id with the publisher before you trust it."
+            submitLabel="Trust key"
+            submitDisabled={!derived || !!problem}
+            onSubmit={trust}
+        >
+            <Field
+                label="Public key (.pub file)"
+                error={problem}
+                hint={
+                    derived && (
+                        <>
+                            Key id <span className="font-mono">{derived}</span>
+                        </>
+                    )
+                }
+            >
+                <Textarea
+                    className="font-mono text-xs"
+                    rows={3}
+                    placeholder={"untrusted comment: minisign public key …\nRWT…"}
+                    value={pubkey}
+                    onChange={(e) => setPubkey(e.target.value)}
+                />
+            </Field>
+            <Field label="Name">
+                <Input placeholder="Acme Corp" value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+        </FormDialog>
     );
 }

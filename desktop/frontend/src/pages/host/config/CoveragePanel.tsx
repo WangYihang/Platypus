@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
-import { BookOpen, ChevronDown, ChevronRight, Loader2, Play } from "lucide-react";
+import { useMemo } from "react";
+import { BookOpen, Play } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
 import Mono from "../../../components/Mono";
 import { font, palette, radius, space } from "../../../layout/theme";
 import type { AuditCoverage, AuditorResult, AvailableAuditor } from "../../../lib/api";
+import { Badge } from "@/components/ui/badge";
+import Disclosure from "@/components/Disclosure";
 
 interface Props {
     auditors: AvailableAuditor[];
@@ -35,8 +37,6 @@ export function CoveragePanel({
     isAnyRunning,
     onRerun,
 }: Props) {
-    const [open, setOpen] = useState(false);
-
     const grouped = useMemo(() => {
         const map = new Map<string, AvailableAuditor[]>();
         for (const a of auditors) {
@@ -56,78 +56,37 @@ export function CoveragePanel({
     }, [auditors]);
 
     return (
-        <div
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.md,
-                background: palette.surface,
-                overflow: "hidden",
-            }}
+        <Disclosure
+            summary={
+                <>
+                    <BookOpen className="size-3.5 text-info" />
+                    <strong>What does this audit cover?</strong>
+                    <span className="text-xs text-text-secondary">
+                        {auditors.length} auditor{auditors.length === 1 ? "" : "s"}
+                    </span>
+                </>
+            }
         >
-            <button
-                type="button"
-                onClick={() => setOpen((v) => !v)}
-                style={{
-                    all: "unset",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: `${space[2]} ${space[3]}`,
-                    width: "100%",
-                    boxSizing: "border-box",
-                }}
-                aria-expanded={open}
-            >
-                {open ? (
-                    <ChevronDown className="size-3.5" />
-                ) : (
-                    <ChevronRight className="size-3.5" />
-                )}
-                <BookOpen className="size-3.5" style={{ color: palette.info }} />
-                <strong style={{ fontSize: font.size.sm, color: palette.textPrimary }}>
-                    What does this audit cover?
-                </strong>
-                <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
-                    {auditors.length} auditor{auditors.length === 1 ? "" : "s"}
-                </span>
-                <span style={{ flex: 1 }} />
-                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    {open ? "hide" : "show"}
-                </span>
-            </button>
-            {open && (
-                <div
-                    style={{
-                        padding: space[3],
-                        borderTop: `1px solid ${palette.border}`,
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: space[3],
-                    }}
-                >
-                    <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
-                        Each auditor enumerates a specific source on the host —
-                        process environment, shell history, well-known
-                        credential dotfiles, database / web app config files.
-                        Detection of credential-shaped strings is delegated to
-                        the gitleaks ruleset; we handle the "where to look".
-                        Secrets are redacted on the agent before leaving it.
-                    </p>
-                    {grouped.map(([cat, items]) => (
-                        <CategorySection
-                            key={cat}
-                            category={cat}
-                            items={items}
-                            lastResults={lastResults}
-                            runningSet={runningSet}
-                            isAnyRunning={isAnyRunning}
-                            onRerun={onRerun}
-                        />
-                    ))}
-                </div>
-            )}
-        </div>
+            <p>
+                Each auditor enumerates a specific source on the host —
+                process environment, shell history, well-known
+                credential dotfiles, database / web app config files.
+                Detection of credential-shaped strings is delegated to
+                the gitleaks ruleset; we handle the "where to look".
+                Secrets are redacted on the agent before leaving it.
+            </p>
+            {grouped.map(([cat, items]) => (
+                <CategorySection
+                    key={cat}
+                    category={cat}
+                    items={items}
+                    lastResults={lastResults}
+                    runningSet={runningSet}
+                    isAnyRunning={isAnyRunning}
+                    onRerun={onRerun}
+                />
+            ))}
+        </Disclosure>
     );
 }
 
@@ -229,18 +188,14 @@ function AuditorRow({
                 size="xs"
                 variant="ghost"
                 onClick={onRerun}
-                disabled={isAnyRunning || !auditor.applicable}
+                disabled={isAnyRunning || !auditor.applicable} loading={running}
                 title={
                     auditor.applicable
                         ? `Re-run ${auditor.id}`
                         : "Auditor not applicable on this host"
                 }
             >
-                {running ? (
-                    <Loader2 className="size-3 animate-spin" />
-                ) : (
-                    <Play className="size-3" />
-                )}
+                <Play className="size-3" />
             </Button>
         </div>
     );
@@ -255,67 +210,35 @@ function StatusBadge({
     running: boolean;
     applicable: boolean;
 }) {
-    if (running) {
-        return (
-            <span style={{ fontSize: font.size.xs, color: palette.info }}>auditing…</span>
-        );
-    }
-    if (!applicable) {
-        return (
-            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                not applicable
-            </span>
-        );
-    }
-    if (!last) {
-        return (
-            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>not run</span>
-        );
-    }
+    if (running) return <Badge tone="info">auditing…</Badge>;
+    if (!applicable) return <Badge>not applicable</Badge>;
+    if (!last) return <Badge>not run</Badge>;
     if (last.status === "error") {
         return (
-            <span
-                style={{ fontSize: font.size.xs, color: palette.danger }}
-                title={last.error}
-            >
+            <Badge tone="danger" title={last.error}>
                 error
-            </span>
+            </Badge>
         );
     }
-    if (last.status === "skipped") {
-        return (
-            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>skipped</span>
-        );
-    }
+    if (last.status === "skipped") return <Badge>skipped</Badge>;
     const coverage = coverageSummary(last.coverage);
+    const leaks = last.leak_count > 0 ? `${last.leak_count} leak${last.leak_count === 1 ? "" : "s"}` : "";
     if (last.status === "truncated") {
-        const leaks =
-            last.leak_count > 0
-                ? `, ${last.leak_count} leak${last.leak_count === 1 ? "" : "s"}`
-                : "";
         return (
-            <span
-                style={{ fontSize: font.size.xs, color: palette.warning }}
+            <Badge
+                tone="warning"
                 title={
-                    "Scan did not cover the whole scope; not a clean pass." +
-                    (coverage ? `\n${coverage}` : "")
+                    "Scan did not cover the whole scope; not a clean pass." + (coverage ? `\n${coverage}` : "")
                 }
             >
-                incomplete{leaks}
-            </span>
-        );
-    }
-    if (last.leak_count > 0) {
-        return (
-            <span style={{ fontSize: font.size.xs, color: palette.warning }} title={coverage}>
-                {last.leak_count} leak{last.leak_count === 1 ? "" : "s"}
-            </span>
+                {leaks ? `incomplete, ${leaks}` : "incomplete"}
+            </Badge>
         );
     }
     return (
-        <span style={{ fontSize: font.size.xs, color: palette.success }} title={coverage}>
-            clean
-        </span>
+        <Badge tone={leaks ? "warning" : "success"} title={coverage}>
+            {leaks || "clean"}
+        </Badge>
     );
 }
 

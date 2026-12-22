@@ -22,23 +22,23 @@ import {
 } from "@/components/ui/table";
 
 import Card from "../../../../components/Card";
-import EmptyState from "../../../../components/EmptyState";
 import Mono from "../../../../components/Mono";
 import RefreshButton from "../../../../components/RefreshButton";
-import { font, palette, radius, space } from "../../../../layout/theme";
+import { font, palette, space } from "../../../../layout/theme";
 import {
     HostCommandHistoryEntry,
     listHostCommandHistory,
     refreshHostCommandHistory,
 } from "../../../../lib/api";
-import { deniedPermission } from "../../../../lib/deniedPermission";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { qk } from "../../../../lib/queryKeys";
 
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
 import CollectionStatus from "../shared/CollectionStatus";
-import { InventoryAccessDenied, RedactionNotice } from "../shared/InventoryNotice";
+import { RedactionNotice } from "../shared/InventoryNotice";
+import StateView from "@/components/StateView";
+import { Input } from "@/components/ui/input";
 
 const HISTORY_PAGE_LIMIT = 1000;
 const MAX_DISPLAYED_COMMAND = 4000;
@@ -60,7 +60,7 @@ function HistoryTable({
     entries: HostCommandHistoryEntry[];
 }) {
     return (
-        <Card padding={0} style={{ maxHeight: 640, overflow: "auto" }} data-testid="history-table">
+        <Card flush className="max-h-160 overflow-auto" data-testid="history-table">
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -144,28 +144,20 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
             void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
     });
 
-    if (historyQuery.isLoading) {
+    if (!historyQuery.data) {
         return (
-            <div style={{ color: palette.textSecondary, fontSize: font.size.sm }}>
-                Loading command history…
-            </div>
-        );
-    }
-    const denied = deniedPermission(historyQuery.error);
-    if (denied) {
-        return <InventoryAccessDenied what="command history" permission={denied} />;
-    }
-    if (historyQuery.error) {
-        return (
-            <div style={{ color: palette.danger, fontSize: font.size.sm }}>
-                {humanizeError(historyQuery.error)}
-            </div>
+            <StateView
+                state="loading"
+                what="command history"
+                error={historyQuery.error}
+                onRetry={historyQuery.refetch}
+            />
         );
     }
 
     const page = historyQuery.data;
-    const entries = page?.entries ?? [];
-    const total = page?.total ?? 0;
+    const entries = page.entries ?? [];
+    const total = page.total ?? 0;
 
     return (
         <div
@@ -184,22 +176,13 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
                     gap: space[2],
                 }}
             >
-                <input
+                <Input
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search commands, paths or users…"
                     aria-label="Search command history"
-                    style={{
-                        flex: "1 1 260px",
-                        minWidth: 220,
-                        padding: "6px 10px",
-                        background: palette.surface,
-                        color: palette.textPrimary,
-                        border: `1px solid ${palette.border}`,
-                        borderRadius: radius.md,
-                        fontSize: font.size.sm,
-                    }}
+                    className="h-8 min-w-55 flex-1"
                 />
                 <span data-testid="history-total" style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
                     {total} recorded
@@ -220,22 +203,19 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
                 kind="command_history"
                 active={active}
             />
-            <RedactionNotice redaction={page?.redaction} masked={page?.masked_values} />
+            <RedactionNotice redaction={page.redaction} masked={page.masked_values} />
 
             {entries.length === 0 ? (
-                <EmptyState
-                    icon={<ScrollText />}
-                    title={
-                        query
-                            ? "No matching history entries"
-                            : "No command history recorded yet"
-                    }
-                    description={
-                        query
-                            ? "Try a broader search."
-                            : "History files are scanned automatically when the agent connects. You can also trigger a collection now."
-                    }
-                />
+                query ? (
+                    <StateView state="no-match" what="commands" onClear={() => setSearch("")} />
+                ) : (
+                    <StateView
+                        state="empty"
+                        icon={<ScrollText />}
+                        title="No command history recorded yet"
+                        description="History files are scanned automatically when the agent connects. You can also trigger a collection now."
+                    />
+                )
             ) : (
                 <HistoryTable entries={entries} />
             )}

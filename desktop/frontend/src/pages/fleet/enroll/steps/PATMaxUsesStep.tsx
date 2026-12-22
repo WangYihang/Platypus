@@ -1,5 +1,6 @@
-import { Input } from "@/components/ui/input";
 import { font, palette } from "../../../../layout/theme";
+import NumberInput from "@/components/NumberInput";
+import Field from "@/components/Field";
 
 interface Props {
     patMaxUses: number | undefined;
@@ -13,18 +14,9 @@ export default function PATMaxUsesStep({ patMaxUses, onChange }: Props) {
                 Set max redemptions for each PAT minted from this install link.
                 (Use the previous step for how many times the URL itself can be fetched.)
             </div>
-            <Input
-                type="number"
-                inputMode="numeric"
-                placeholder="1"
-                value={patMaxUses ?? ""}
-                onChange={(e) =>
-                    onChange(e.target.value === "" ? undefined : Number(e.target.value))
-                }
-            />
-            <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                Default is 1 redemption.
-            </div>
+            <Field label="Token max uses" hint="Default is 1 redemption.">
+                <NumberInput placeholder="1" value={patMaxUses} onChange={onChange} />
+            </Field>
         </div>
     );
 }

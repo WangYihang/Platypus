@@ -2,7 +2,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import PageShell from "../components/PageShell";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ViewTabs from "@/components/ViewTabs";
 
 // ActivityShell is the project-wide rollup of every per-host time-
 // series resource: live sessions, recorded shells, audit events, and
@@ -33,23 +33,14 @@ export default function ActivityShell() {
             title="Activity"
             subtitle={`What's happening across ${project.name}`}
             tabs={
-                <Tabs
+                <ViewTabs
+                    data-testid="activity-subtabs"
                     value={activeTab}
-                    onValueChange={(v) =>
-                        navigate(`/projects/${project.slug}/activity/${v}`)
-                    }
-                >
-                    <TabsList className="h-7" data-testid="activity-subtabs">
-                        {TABS.map((t) => (
-                            <TabsTrigger key={t} value={t}>
-                                {TAB_LABELS[t]}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </Tabs>
+                    onChange={(v) => navigate(`/projects/${project.slug}/activity/${v}`)}
+                    options={TABS.map((t) => ({ value: t, label: TAB_LABELS[t] }))}
+                />
             }
-            bodyPadding={0}
-            bodyStyle={{ display: "flex", flexDirection: "column", padding: 0 }}
+            flush
         >
             <Outlet />
         </PageShell>

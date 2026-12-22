@@ -40,6 +40,22 @@
     // that one still has a backlog.
     "eslint/max-depth": ["error", { "max": 4 }],
 
+    // One implementation per building block (#528). Raw elements are
+    // counted by src/__tests__/designTokens.test.ts instead.
+    "eslint/no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "lucide-react",
+            "importNames": ["Loader2", "Loader2Icon", "LoaderCircle", "LoaderCircleIcon"],
+            "message": "Use Button's loading, or StateView."
+          }
+        ],
+        "patterns": [{ "group": ["**/ui/alert-dialog"], "message": "Use ConfirmDialog." }]
+      }
+    ],
+
     // React 17+ automatic JSX transform — importing React is not
     // required and this rule fires ~4400 times if left on.
     "react/react-in-jsx-scope": "off",
@@ -87,6 +103,17 @@
     "react/hooks": "warn",
     "eslint/no-unsafe-optional-chaining": "warn"
   },
+
+  "overrides": [
+    {
+      "files": [
+        "src/components/ConfirmDialog.tsx",
+        "src/components/ui/sonner.tsx",
+        "src/components/ui/spinner.tsx"
+      ],
+      "rules": { "eslint/no-restricted-imports": "off" }
+    }
+  ],
 
   "ignorePatterns": ["dist/**", "dist-web/**", "wailsjs/**", "node_modules/**"]
 }

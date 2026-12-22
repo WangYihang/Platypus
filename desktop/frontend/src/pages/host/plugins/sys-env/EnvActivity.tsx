@@ -8,7 +8,7 @@
 // masks values the caller may not see (inventory:secrets) or that the
 // host's inventory policy redacts; RedactionNotice explains which.
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
@@ -25,11 +25,9 @@ import {
 
 import Card from "../../../../components/Card";
 import DataList from "../../../../components/DataList";
-import EmptyState from "../../../../components/EmptyState";
 import Mono from "../../../../components/Mono";
 import RefreshButton from "../../../../components/RefreshButton";
-import StatusPill from "../../../../components/StatusPill";
-import { font, palette, radius, space } from "../../../../layout/theme";
+import { font, palette, space } from "../../../../layout/theme";
 import {
     HostEnvFile,
     HostEnvProcess,
@@ -37,7 +35,6 @@ import {
     getHostEnvironment,
     refreshHostEnvironment,
 } from "../../../../lib/api";
-import { deniedPermission } from "../../../../lib/deniedPermission";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { qk } from "../../../../lib/queryKeys";
 import { fromNow } from "../../../../lib/time";
@@ -45,7 +42,11 @@ import { fromNow } from "../../../../lib/time";
 import type { PluginUIProps } from "../registry";
 import { useHostContext } from "../../HostContext";
 import CollectionStatus from "../shared/CollectionStatus";
-import { InventoryAccessDenied, RedactionNotice } from "../shared/InventoryNotice";
+import { RedactionNotice } from "../shared/InventoryNotice";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/cn";
 
 function formatUnix(unix?: number): string {
     if (!unix) return "—";
@@ -170,7 +171,7 @@ function ProcessDetail({
 }) {
     if (!proc) {
         return (
-            <Card header="Process" padding={5} data-testid="env-process-detail">
+            <Card header="Process" data-testid="env-process-detail">
                 <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                     No process selected.
                 </span>
@@ -184,14 +185,12 @@ function ProcessDetail({
                 <span style={{ display: "flex", alignItems: "center", gap: space[2] }}>
                     <span>Process {proc.pid}</span>
                     {proc.name ? <Mono>{proc.name}</Mono> : null}
-                    <StatusPill tone="neutral">{envCount} vars</StatusPill>
+                    <Badge tone="neutral">{envCount} vars</Badge>
                 </span>
             }
-            padding={5}
             data-testid="env-process-detail"
         >
             <DataList
-                columnLabelWidth={110}
                 items={[
                     { label: "pid / ppid", value: `${proc.pid} / ${proc.ppid ?? "—"}` },
                     {
@@ -249,9 +248,9 @@ function ProcessesPane({
         >
             <Card
                 header={`Processes (${processes.length})`}
-                padding={0}
+                flush
                 data-testid="env-process-list"
-                style={{ maxHeight: 620, overflow: "auto" }}
+                className="max-h-155 overflow-auto"
             >
                 {processes.length === 0 ? (
                     <div style={{ padding: space[4], color: palette.textMuted, fontSize: font.size.xs }}>
@@ -262,23 +261,10 @@ function ProcessesPane({
                         const active = selected?.pid === p.pid;
                         const envCount = Object.keys(p.environment ?? {}).length;
                         return (
-                            <button
+                            <PickRow
                                 key={p.pid}
-                                type="button"
                                 onClick={() => setSelectedPID(p.pid)}
-                                style={{
-                                    display: "block",
-                                    width: "100%",
-                                    textAlign: "left",
-                                    padding: `${space[3]} ${space[4]}`,
-                                    background: active
-                                        ? palette.surfaceHover
-                                        : "transparent",
-                                    border: "none",
-                                    borderBottom: `1px solid ${palette.border}`,
-                                    color: palette.textPrimary,
-                                    cursor: "pointer",
-                                }}
+                                active={active}
                             >
                                 <div style={{ display: "flex", gap: space[2], alignItems: "baseline" }}>
                                     <Mono>{p.pid}</Mono>
@@ -302,7 +288,7 @@ function ProcessesPane({
                                 >
                                     {(p.cmdline ?? []).join(" ") || p.executable || "—"}
                                 </div>
-                            </button>
+                            </PickRow>
                         );
                     })
                 )}
@@ -321,7 +307,7 @@ function FileDetail({
 }) {
     if (!file) {
         return (
-            <Card header="File" padding={5} data-testid="env-file-detail">
+            <Card header="File" data-testid="env-file-detail">
                 <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                     No file selected.
                 </span>
@@ -334,14 +320,12 @@ function FileDetail({
             header={
                 <span style={{ display: "flex", alignItems: "center", gap: space[2] }}>
                     <Mono>{file.path}</Mono>
-                    <StatusPill tone="neutral">{count} vars</StatusPill>
+                    <Badge tone="neutral">{count} vars</Badge>
                 </span>
             }
-            padding={5}
             data-testid="env-file-detail"
         >
             <DataList
-                columnLabelWidth={110}
                 items={[
                     { label: "kind", value: file.kind || "—" },
                     { label: "user", value: file.user || "—" },
@@ -384,9 +368,9 @@ function FilesPane({
         >
             <Card
                 header={`Environment files (${files.length})`}
-                padding={0}
+                flush
                 data-testid="env-file-list"
-                style={{ maxHeight: 620, overflow: "auto" }}
+                className="max-h-155 overflow-auto"
             >
                 {files.length === 0 ? (
                     <div style={{ padding: space[4], color: palette.textMuted, fontSize: font.size.xs }}>
@@ -397,23 +381,10 @@ function FilesPane({
                         const active = selected?.path === f.path;
                         const count = Object.keys(f.variables ?? {}).length;
                         return (
-                            <button
+                            <PickRow
                                 key={f.path}
-                                type="button"
                                 onClick={() => setSelectedPath(f.path)}
-                                style={{
-                                    display: "block",
-                                    width: "100%",
-                                    textAlign: "left",
-                                    padding: `${space[3]} ${space[4]}`,
-                                    background: active
-                                        ? palette.surfaceHover
-                                        : "transparent",
-                                    border: "none",
-                                    borderBottom: `1px solid ${palette.border}`,
-                                    color: palette.textPrimary,
-                                    cursor: "pointer",
-                                }}
+                                active={active}
                             >
                                 <div
                                     style={{
@@ -430,13 +401,30 @@ function FilesPane({
                                     {f.kind || "file"}
                                     {f.user ? ` · ${f.user}` : ""} · {count} vars
                                 </div>
-                            </button>
+                            </PickRow>
                         );
                     })
                 )}
             </Card>
             <FileDetail file={selected} query={query} />
         </div>
+    );
+}
+
+// PickRow is one entry of a list whose selection opens beside it.
+function PickRow({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+    return (
+        <button
+            type="button"
+            aria-current={active || undefined}
+            onClick={onClick}
+            className={cn(
+                "block w-full cursor-pointer border-b border-border px-4 py-3 text-left hover:bg-surface-hover",
+                active && "bg-surface-hover",
+            )}
+        >
+            {children}
+        </button>
     );
 }
 
@@ -452,35 +440,25 @@ function SnapshotSummary({
     return (
         <Card
             header={
-                <span
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: space[2],
-                        width: "100%",
-                    }}
-                >
                     <span style={{ display: "flex", alignItems: "center", gap: space[2] }}>
                         <span>Environment snapshot</span>
                         {snapshot.truncated ? (
-                            <StatusPill tone="warning">truncated</StatusPill>
+                            <Badge tone="warning">truncated</Badge>
                         ) : (
-                            <StatusPill tone="success">complete</StatusPill>
+                            <Badge tone="success">complete</Badge>
                         )}
                     </span>
+            }
+            actions={
                     <RefreshButton
                         loading={refreshing}
                         onClick={onRefresh}
                         label="Collect now"
                     />
-                </span>
             }
-            padding={5}
             data-testid="env-snapshot-summary"
         >
             <DataList
-                columnLabelWidth={150}
                 items={[
                     {
                         label: "collected",
@@ -555,6 +533,7 @@ function useEnvSnapshot(projectID: string, hostID: string, active: boolean, quer
         policyMode: envQuery.data?.policy_mode,
         isLoading: envQuery.isLoading,
         error: envQuery.error,
+        refetch: envQuery.refetch,
         isFetching: envQuery.isFetching,
         refresh,
         processes,
@@ -564,13 +543,13 @@ function useEnvSnapshot(projectID: string, hostID: string, active: boolean, quer
 
 function EnvActivityEmpty({ onRefresh, pending }: { onRefresh: () => void; pending: boolean }) {
     return (
-        <EmptyState
+        <StateView state="empty"
             icon={<KeyRound />}
             title="No environment snapshot yet"
             description="The environment is collected automatically when the agent connects. You can also trigger a collection now."
             action={
-                <Button type="button" size="sm" onClick={onRefresh} disabled={pending}>
-                    {pending ? "Collecting…" : "Collect now"}
+                <Button type="button" size="sm" onClick={onRefresh} loading={pending}>
+                    Collect now
                 </Button>
             }
         />
@@ -585,22 +564,14 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
     const data = useEnvSnapshot(projectID, hostID, active, query);
     const snapshot = data.snapshot;
 
-    if (data.isLoading) {
+    if (data.isLoading || data.error) {
         return (
-            <div style={{ color: palette.textSecondary, fontSize: font.size.sm }}>
-                Loading environment snapshot…
-            </div>
-        );
-    }
-    const denied = deniedPermission(data.error);
-    if (denied) {
-        return <InventoryAccessDenied what="environment" permission={denied} />;
-    }
-    if (data.error) {
-        return (
-            <div style={{ color: palette.danger, fontSize: font.size.sm }}>
-                {humanizeError(data.error)}
-            </div>
+            <StateView
+                state="loading"
+                what="the environment"
+                error={data.error}
+                onRetry={data.refetch}
+            />
         );
     }
     if (!snapshot) {
@@ -650,22 +621,13 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                     gap: space[2],
                 }}
             >
-                <input
+                <Input
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search processes, files, variable names or values…"
                     aria-label="Search environment"
-                    style={{
-                        flex: "1 1 260px",
-                        minWidth: 220,
-                        padding: "6px 10px",
-                        background: palette.surface,
-                        color: palette.textPrimary,
-                        border: `1px solid ${palette.border}`,
-                        borderRadius: radius.md,
-                        fontSize: font.size.sm,
-                    }}
+                    className="h-8 min-w-55 flex-1"
                 />
                 <div style={{ display: "flex", gap: space[1] }}>
                     <Button

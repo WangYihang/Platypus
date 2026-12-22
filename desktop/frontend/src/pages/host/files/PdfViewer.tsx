@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { humanize } from "../../../lib/format";
 import { useRemotePreviewURL } from "./remoteFile";
 // Absolute import (rather than "./pdfWorkerSrc") so vitest's alias
 // table can swap in a stub — vitest aliases only match against the
 // import specifier as written, before relative-path resolution.
 import workerSrc from "@/pages/host/files/pdfWorkerSrc";
+import StateView from "@/components/StateView";
 
 // react-pdf needs an explicit worker URL. The URL comes from a
 // dedicated module so Vite can rewrite the `?url` import to the
@@ -22,10 +22,9 @@ interface Props {
     projectID: string;
     sessionHash: string;
     path: string;
-    size: number;
 }
 
-export default function PdfViewer({ projectID, sessionHash, path, size }: Props) {
+export default function PdfViewer({ projectID, sessionHash, path }: Props) {
     // Web mode hands pdf.js a preview URL so it can Range-fetch pages
     // lazily; desktop reads the whole file and wraps it in a blob URL,
     // because pdf.js cannot Range-fetch over Wails IPC. Both live in
@@ -42,22 +41,7 @@ export default function PdfViewer({ projectID, sessionHash, path, size }: Props)
         mime: "application/pdf",
     });
 
-    if (loadError) {
-        return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
-                {loadError instanceof Error ? loadError.message : String(loadError)}
-            </div>
-        );
-    }
-
-    if (!url) {
-        return (
-            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                Loading {humanize(size)}…
-            </div>
-        );
-    }
+    if (!url) return <StateView state="loading" what="the file" error={loadError} />;
 
     // Keyed on the url so page position and page count are discarded
     // when the document changes. They belong to one document, so the
@@ -74,9 +58,7 @@ function PdfDocument({ url, path }: { url: string; path: string }) {
 
     if (renderError) {
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
-                {renderError}
-            </div>
+            <StateView state="error" what="the PDF" error={renderError} />
         );
     }
 
@@ -126,10 +108,7 @@ function PdfDocument({ url, path }: { url: string; path: string }) {
                         setRenderError(err instanceof Error ? err.message : String(err))
                     }
                     loading={
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <Loader2 className="size-4 animate-spin" />
-                            Rendering…
-                        </div>
+                        <StateView state="loading" what="the page" />
                     }
                 >
                     <Page pageNumber={pageNumber} />

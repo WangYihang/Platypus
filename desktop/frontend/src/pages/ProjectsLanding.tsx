@@ -3,7 +3,6 @@ import { FolderOpen, LayoutGrid } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import Card from "../components/Card";
-import EmptyState from "../components/EmptyState";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import { useShell } from "../layout/ProjectShell";
@@ -12,6 +11,7 @@ import { Project } from "../lib/api";
 import { getSessionUser } from "../lib/auth";
 import { fromNow } from "../lib/time";
 import { Skeleton } from "@/components/ui/skeleton";
+import StateView from "@/components/StateView";
 
 // ProjectsLanding is the / and /projects route. Tile grid of every
 // project the user can see; clicking a tile navigates into that
@@ -34,40 +34,39 @@ export default function ProjectsLanding() {
     // exist for them.
     const emptyDescription =
         user?.role === "admin"
-            ? "Use 'New project' in the sidebar to create projects from the sidebar. Each project scopes its own hosts, sessions, and access."
+            ? "Use New project in the project menu at the top to create one. Each project scopes its own hosts, sessions, and access."
             : "Ask your admin to create a project or invite you to an existing one. Projects scope hosts, sessions, and access — you'll see them here once you have access.";
 
     return (
         <PageShell
             title="Projects"
             subtitle="Pick a project to inspect its fleet and activity"
-            bodyPadding={8}
         >
-                {loading ? (
-                    <ProjectsLandingSkeleton />
-                ) : list.length === 0 ? (
-                    <EmptyState
-                        icon={<FolderOpen className="size-5" />}
-                        title="No projects yet"
-                        description={emptyDescription}
-                    />
-                ) : (
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-                            gap: space[3],
-                        }}
-                    >
-                        {list.map((p) => (
-                            <ProjectTile
-                                key={p.id}
-                                project={p}
-                                onOpen={() => navigate(`/projects/${p.slug}/overview`)}
-                            />
-                        ))}
-                    </div>
-                )}
+            {loading ? (
+                <ProjectsLandingSkeleton />
+            ) : list.length === 0 ? (
+                <StateView state="empty"
+                    icon={<FolderOpen className="size-5" />}
+                    title="No projects yet"
+                    description={emptyDescription}
+                />
+            ) : (
+                <div
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                        gap: space[3],
+                    }}
+                >
+                    {list.map((p) => (
+                        <ProjectTile
+                            key={p.id}
+                            project={p}
+                            onOpen={() => navigate(`/projects/${p.slug}/overview`)}
+                        />
+                    ))}
+                </div>
+            )}
         </PageShell>
     );
 }
@@ -89,7 +88,6 @@ function ProjectsLandingSkeleton() {
             {tiles.map((_, i) => (
                 <Card
                     key={i}
-                    padding={5}
                     data-testid="project-tile-skeleton"
                 >
                     <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
@@ -114,7 +112,7 @@ function ProjectsLandingSkeleton() {
 
 function ProjectTile({ project, onOpen }: { project: Project; onOpen: () => void }) {
     return (
-        <Card interactive onClick={onOpen} padding={5}>
+        <Card onClick={onOpen}>
             <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
                 <div
                     style={{

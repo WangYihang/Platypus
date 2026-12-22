@@ -5,6 +5,9 @@ import type { ConfigLeak, Risk } from "../../../lib/api";
 
 import LeakRow from "./LeakRow";
 import { compareRisk, RISKS, riskTone } from "./riskTone";
+import { severityTone } from "@/lib/severity";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 
 interface Props {
     leaks: ConfigLeak[];
@@ -158,48 +161,25 @@ function FilterBar({
             <div style={{ display: "inline-flex", gap: 4 }}>
                 {RISKS.map((r) => {
                     const active = riskFilter.has(r);
-                    const tone = riskTone(r);
                     return (
                         <button
                             key={r}
                             type="button"
                             onClick={() => onToggleRisk(r)}
-                            style={{
-                                all: "unset",
-                                cursor: "pointer",
-                                padding: "2px 8px",
-                                fontSize: font.size.xs,
-                                fontWeight: 600,
-                                textTransform: "uppercase",
-                                letterSpacing: 0.4,
-                                color: active ? tone.fg : palette.textMuted,
-                                background: active ? tone.bg : "transparent",
-                                border: `1px solid ${active ? tone.fg : palette.border}`,
-                                borderRadius: radius.pill,
-                                lineHeight: 1.4,
-                            }}
                             aria-pressed={active}
+                            className="inline-flex min-h-6 cursor-pointer items-center"
                         >
-                            {tone.label}
+                            <Badge tone={active ? severityTone(r) : "neutral"}>{riskTone(r).label}</Badge>
                         </button>
                     );
                 })}
             </div>
-            <input
+            <Input
                 type="search"
                 value={q}
                 onChange={(e) => onQChange(e.target.value)}
                 placeholder="Filter by title, location, pattern…"
-                style={{
-                    flex: 1,
-                    minWidth: 200,
-                    background: palette.surface,
-                    color: palette.textPrimary,
-                    border: `1px solid ${palette.border}`,
-                    borderRadius: radius.sm,
-                    padding: `${space[1]} ${space[2]}`,
-                    fontSize: font.size.xs,
-                }}
+                className="h-8 min-w-50 flex-1"
             />
             <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                 {shown === total ? `${total} leak${total === 1 ? "" : "s"}` : `${shown} / ${total}`}

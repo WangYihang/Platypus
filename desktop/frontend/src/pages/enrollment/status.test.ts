@@ -5,7 +5,7 @@ import { STATUS_LABEL, STATUS_TONE } from "./status";
 // status.ts is the single source of truth for enrollment-status
 // vocabulary. The labels (Unused / Used / Expired / Revoked) abstract
 // the back-end's lifecycle words so the screen reads in user terms,
-// and the tones drive the StatusPill colour. The pinning here is:
+// and the tones drive the badge's colour. The pinning here is:
 //
 //   · "pending" is "ready to be consumed" — it must NOT read as an
 //     inert/disabled neutral pill, which is what the previous gray

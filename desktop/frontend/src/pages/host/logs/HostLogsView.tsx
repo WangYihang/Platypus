@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { font, palette, radius, space } from "../../../layout/theme";
-import { humanizeError } from "../../../lib/humanizeError";
+import { font, palette, space } from "../../../layout/theme";
 import {
     HostLogEntry,
     HostLogForwarding,
     HostLogsQuery,
     hostLogs,
 } from "../../../lib/api/hostLogs";
+import StateView from "@/components/StateView";
+import OptionSelect from "@/components/OptionSelect";
+import InlineError from "@/components/InlineError";
 
 export const HOST_LOGS_LIMIT = 200;
 export const HOST_LOGS_REFRESH_MS = 5_000;
@@ -48,51 +49,33 @@ export default function HostLogsView({ projectID, hostID, plugin, active }: Prop
         retry: false,
     });
 
-    if (logs.isLoading) {
-        return (
-            <div style={{ display: "flex", justifyContent: "center", padding: space[6] }}>
-                <Loader2 className="size-5 animate-spin" />
-            </div>
-        );
-    }
-    if (logs.error) {
-        return (
-            <div role="alert" style={{ padding: space[4], color: palette.danger }}>
-                {humanizeError(logs.error)}
-            </div>
-        );
+    if (!logs.data) {
+        return <StateView state="loading" what="logs" error={logs.error} onRetry={logs.refetch} />;
     }
     return (
-        <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
+        <div className="grid gap-2">
+            <InlineError error={logs.error} onRetry={logs.refetch} />
             <div style={{ display: "flex", alignItems: "center", gap: space[3] }}>
-                {logs.data && <ForwardingNote forwarding={logs.data.forwarding} />}
+                <ForwardingNote forwarding={logs.data.forwarding} />
                 <span style={{ flex: 1 }} />
                 {plugin === undefined && (
-                    <select
+                    <OptionSelect
                         aria-label={t("filter.all")}
+                        size="sm"
                         value={source}
-                        onChange={(e) => setSource(e.target.value as SourceFilter)}
-                        style={selectStyle}
-                    >
-                        <option value="">{t("filter.all")}</option>
-                        <option value="agent">{t("filter.agent")}</option>
-                        <option value="plugin">{t("filter.plugin")}</option>
-                    </select>
+                        onChange={(v) => setSource(v as SourceFilter)}
+                        options={[
+                            { value: "", label: t("filter.all") },
+                            { value: "agent", label: t("filter.agent") },
+                            { value: "plugin", label: t("filter.plugin") },
+                        ]}
+                    />
                 )}
             </div>
-            <LogLines entries={logs.data?.entries ?? []} />
+            <LogLines entries={logs.data.entries ?? []} />
         </div>
     );
 }
-
-const selectStyle = {
-    padding: `${space[1]} ${space[2]}`,
-    borderRadius: radius.sm,
-    border: `1px solid ${palette.border}`,
-    background: palette.surface,
-    color: palette.textPrimary,
-    fontSize: font.size.xs,
-};
 
 // forwardingMessage picks the one status line worth showing; null
 // means "forwarding normally" and the level note is shown instead.

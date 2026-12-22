@@ -24,7 +24,7 @@ for (const [width, height] of [[1440, 900], [1280, 720], [390, 844]]) {
             await expect(row.getByText(key, { exact: false }).last()).toBeInViewport({ ratio: 1 });
         }
         const clipped = await page
-            .locator(".pl-card")
+            .locator("[data-slot=card]")
             .evaluateAll((cards) => cards.filter((c) => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1).length);
         expect(clipped).toBe(0);
     });

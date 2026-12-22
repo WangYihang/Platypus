@@ -16,9 +16,8 @@ export default function AdminAccessControl() {
         <PageShell
             title="Access control"
             subtitle="Roles and permissions · admin only"
-            bodyPadding={8}
         >
-            <div style={{ maxWidth: 960 }}>
+            <div className="max-w-240">
                 <Tabs defaultValue="roles">
                     <TabsList data-testid="access-control-tabs" className="mb-4">
                         <TabsTrigger value="roles">Roles</TabsTrigger>

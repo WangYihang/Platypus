@@ -1,67 +1,24 @@
 import { useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { humanizeError } from "../lib/humanizeError";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import Card from "../components/Card";
-import EmptyState from "../components/EmptyState";
-import PageShell from "../components/PageShell";
-import RefreshButton from "../components/RefreshButton";
-import StatusPills from "../components/StatusPills";
-import RoleHelpIcon from "../components/RoleHelpIcon";
-import StatusPill from "../components/StatusPill";
-import { font, palette, radius, space } from "../layout/theme";
-import {
-    Project,
-    ProjectMember,
-    UserRow,
-    addProjectMember,
-    listProjectMembers,
-    listUsers,
-    removeProjectMember,
-} from "../lib/api";
-import { getSessionUser } from "../lib/auth";
-import { qk } from "../lib/queryKeys";
-import { memberRemovalWarning } from "./members/warnings";
-
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import Card from "@/components/Card";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import FormDialog from "@/components/FormDialog";
+import InlineError from "@/components/InlineError";
+import OptionSelect from "@/components/OptionSelect";
+import PageShell from "@/components/PageShell";
+import RefreshButton from "@/components/RefreshButton";
+import RoleHelpIcon from "@/components/RoleHelpIcon";
+import StateView from "@/components/StateView";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import {
-    Form,
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@/components/ui/form";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Form, FormRow } from "@/components/ui/form";
 import {
     Table,
     TableBody,
@@ -70,6 +27,20 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import {
+    type Project,
+    type ProjectMember,
+    addProjectMember,
+    listProjectMembers,
+    listUsers,
+    removeProjectMember,
+} from "@/lib/api";
+import { getSessionUser } from "@/lib/auth";
+import { humanizeError } from "@/lib/humanizeError";
+import { qk } from "@/lib/queryKeys";
+
+import { memberRemovalWarning } from "./members/warnings";
+import { useProjectRole } from "@/lib/useProjectRole";
 
 const ROLES = ["admin", "operator", "viewer"] as const;
 type Role = (typeof ROLES)[number];
@@ -90,7 +61,6 @@ interface Props {
 export default function ProjectMembers({ project }: Props) {
     const queryClient = useQueryClient();
     const [addOpen, setAddOpen] = useState(false);
-    const [candidates, setCandidates] = useState<UserRow[] | null>(null);
     const [pendingRemove, setPendingRemove] = useState<ProjectMember | null>(null);
 
     const me = getSessionUser();
@@ -120,27 +90,18 @@ export default function ProjectMembers({ project }: Props) {
         return queryClient.invalidateQueries({ queryKey: qk.members(project.id) });
     }
 
-    async function openAddDialog() {
-        setAddOpen(true);
-        if (!candidates) {
-            try {
-                setCandidates(await listUsers());
-            } catch (e) {
-                toast.error(`load users: ${humanizeError(e)}`);
-            }
-        }
-    }
+    const usersQuery = useQuery({
+        queryKey: qk.adminUsers(),
+        queryFn: () => listUsers(),
+        enabled: addOpen,
+    });
 
     async function handleAdd(v: AddMemberValues) {
-        try {
-            await addProjectMember(project.id, v.user_id, v.role);
-            toast.success("Member added");
-            addForm.reset({ user_id: "", role: "operator" });
-            if (closeAfterAdd) setAddOpen(false);
-            void invalidateMembers();
-        } catch (e) {
-            toast.error(`add: ${humanizeError(e)}`);
-        }
+        await addProjectMember(project.id, v.user_id, v.role);
+        toast.success("Member added");
+        addForm.reset();
+        if (closeAfterAdd) setAddOpen(false);
+        void invalidateMembers();
     }
 
     async function handleRoleChange(m: ProjectMember, role: Role) {
@@ -155,96 +116,50 @@ export default function ProjectMembers({ project }: Props) {
 
     async function confirmRemove() {
         if (!pendingRemove) return;
-        const m = pendingRemove;
-        setPendingRemove(null);
-        try {
-            await removeProjectMember(project.id, m.user_id);
-            toast.success(`${m.username} removed`);
-            void invalidateMembers();
-        } catch (e) {
-            toast.error(`remove: ${humanizeError(e)}`);
-        }
+        await removeProjectMember(project.id, pendingRemove.user_id);
+        toast.success(`${pendingRemove.username} removed`);
+        void invalidateMembers();
     }
 
     const existingIds = new Set(members?.map((m) => m.user_id));
-    const availableCandidates = (candidates ?? []).filter((u) => !existingIds.has(u.id));
-
-    const roleCounts = (members ?? []).reduce(
-        (acc, m) => {
-            acc[m.role] = (acc[m.role] ?? 0) + 1;
-            return acc;
-        },
-        {} as Record<string, number>,
-    );
+    const candidates = (usersQuery.data ?? []).filter((u) => !existingIds.has(u.id));
+    // Changing members takes a project admin; global admins count as one.
+    const canManage = useProjectRole(project.id) === "admin";
+    const removalWarning =
+        pendingRemove &&
+        memberRemovalWarning({
+            memberCount: members?.length ?? 0,
+            isProjectAdmin: pendingRemove.role === "admin",
+        });
 
     return (
         <>
-        <PageShell
-            title={`${project.name} · members`}
-            pills={
-                <StatusPills
-                    pills={[
-                        { tone: "muted", count: roleCounts.admin ?? 0, label: "admin" },
-                        { tone: "muted", count: roleCounts.operator ?? 0, label: "operators" },
-                        { tone: "muted", count: roleCounts.viewer ?? 0, label: "viewers" },
-                    ]}
-                />
-            }
-            actions={
-                <>
-                    <RefreshButton loading={loading} onClick={() => void refetch()} />
-                    {canAdd && (
-                        <Button size="sm" onClick={openAddDialog}>
-                            <Plus className="size-3.5" />
-                            Add member
-                        </Button>
-                    )}
-                </>
-            }
-            bodyPadding={8}
-        >
-                {error && (
-                    <div
-                        style={{
-                            marginBottom: space[4],
-                            padding: `${space[3]} ${space[4]}`,
-                            border: `1px solid ${palette.danger}`,
-                            borderRadius: radius.md,
-                            color: palette.danger,
-                            fontSize: font.size.sm,
-                        }}
-                    >
-                        {humanizeError(error)}
-                    </div>
-                )}
-                {!canAdd && (
-                    <p
-                        style={{
-                            margin: `0 0 ${space[4]}`,
-                            color: palette.textSecondary,
-                            fontSize: font.size.sm,
-                            lineHeight: 1.5,
-                        }}
-                    >
-                        Adding new members requires global admin. Ask one to add the user, then
-                        you can adjust their project role from this table.
-                    </p>
-                )}
-                {members && members.length === 0 ? (
-                    <EmptyState
-                        title="No members"
-                        description={
-                            canAdd
-                                ? "Members give Operator or Viewer access to this project. Global admins (you included) can already see every project — they don't need to be members."
-                                : "No members on this project yet. Global admins still have access; ask one to add a user if other operators or viewers need it."
-                        }
-                    />
-                ) : !members ? (
-                    <div className="flex items-center justify-center p-20">
-                        <Loader2 className="size-5 animate-spin text-text-muted" />
-                    </div>
+            <PageShell
+                title="Members"
+                subtitle={`Who can use ${project.name}`}
+                status={
+                    members && <RoleCounts members={members} />
+                }
+                actions={
+                    <>
+                        <RefreshButton loading={loading} onClick={() => void refetch()} />
+                        {canAdd && (
+                            <Button size="sm" onClick={() => setAddOpen(true)}>
+                                <Plus />
+                                Add member
+                            </Button>
+                        )}
+                    </>
+                }
+            >
+                {members && <InlineError error={error} onRetry={refetch} />}
+                {members && !canAdd && <MembersNote canManage={canManage} />}
+                {!members ? (
+                    <StateView state="loading" what="members" error={error} onRetry={refetch} />
+                ) : members.length === 0 ? (
+                    <NoMembers canAdd={canAdd} />
                 ) : (
-                    <Card padding={0}>
+                    <Card flush>
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -253,7 +168,7 @@ export default function ProjectMembers({ project }: Props) {
                                         Role
                                         <RoleHelpIcon />
                                     </TableHead>
-                                    <TableHead className="w-[140px] text-right" />
+                                    {canManage && <TableHead className="w-[140px] text-right" />}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -261,214 +176,133 @@ export default function ProjectMembers({ project }: Props) {
                                     <TableRow key={m.user_id}>
                                         <TableCell className="font-medium">{m.username}</TableCell>
                                         <TableCell>
-                                            <Select
-                                                value={m.role}
-                                                onValueChange={(v) =>
-                                                    handleRoleChange(m, v as Role)
-                                                }
-                                            >
-                                                <SelectTrigger size="sm" className="min-w-[130px]">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {ROLES.map((r) => (
-                                                        <SelectItem key={r} value={r}>
-                                                            <StatusPill>
-                                                                {r}
-                                                            </StatusPill>
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            {canManage ? (
+                                                <OptionSelect
+                                                    size="sm"
+                                                    className="min-w-[130px]"
+                                                    aria-label={`Role of ${m.username}`}
+                                                    value={m.role}
+                                                    options={ROLES}
+                                                    onChange={(v) => void handleRoleChange(m, v as Role)}
+                                                />
+                                            ) : (
+                                                <Badge>{m.role}</Badge>
+                                            )}
                                         </TableCell>
-                                        <TableCell>
-                                            <div className="flex justify-end">
+                                        {canManage && (
+                                            <TableCell className="text-right">
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    className="text-destructive hover:text-destructive"
+                                                    className="text-danger hover:text-danger"
                                                     onClick={() => setPendingRemove(m)}
                                                 >
-                                                    <Trash2 className="size-3.5" />
+                                                    <Trash2 />
                                                     Remove
                                                 </Button>
-                                            </div>
-                                        </TableCell>
+                                            </TableCell>
+                                        )}
                                     </TableRow>
                                 ))}
                             </TableBody>
                         </Table>
                     </Card>
                 )}
-        </PageShell>
+            </PageShell>
 
-            {/* Add member */}
-            <Dialog
-                open={addOpen}
-                onOpenChange={(o) => {
-                    setAddOpen(o);
-                    if (!o) addForm.reset({ user_id: "", role: "operator" });
-                }}
-            >
-                <DialogContent className="sm:max-w-[420px]">
-                    <DialogHeader>
-                        <DialogTitle>Add project member</DialogTitle>
-                        <DialogDescription>
-                            Grant a global user access to this project.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Form {...addForm}>
-                        <form onSubmit={addForm.handleSubmit(handleAdd)} className="space-y-4">
-                            <FormField
-                                control={addForm.control}
-                                name="user_id"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>User</FormLabel>
-                                        <Select
-                                            value={field.value}
-                                            onValueChange={field.onChange}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select a user" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {availableCandidates.length === 0 && (
-                                                    <div className="px-2 py-1.5 text-xs text-text-muted">
-                                                        No eligible users
-                                                    </div>
-                                                )}
-                                                {availableCandidates.map((u) => (
-                                                    <SelectItem key={u.id} value={u.id}>
-                                                        <span className="text-text-primary">
-                                                            {u.username}
-                                                        </span>
-                                                        <span className="ml-1 text-xs text-text-secondary">
-                                                            ({u.role})
-                                                        </span>
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
+            <Form {...addForm}>
+                <FormDialog
+                    open={addOpen}
+                    onOpenChange={(o) => {
+                        setAddOpen(o);
+                        if (!o) addForm.reset();
+                    }}
+                    title="Add project member"
+                    description="Grant a global user access to this project."
+                    submitLabel="Add"
+                    onSubmit={addForm.handleSubmit(handleAdd)}
+                    extraActions={
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            onClick={() => setCloseAfterAdd(false)}
+                            title="Add this member and keep the dialog open"
+                        >
+                            Add another
+                        </Button>
+                    }
+                >
+                    <InlineError error={usersQuery.error} what="Could not load users" />
+                    <FormRow control={addForm.control} name="user_id" label="User">
+                        {(field) => (
+                            <OptionSelect
+                                placeholder="Select a user"
+                                options={candidates.map((u) => ({
+                                    value: u.id,
+                                    label: `${u.username} (${u.role})`,
+                                }))}
+                                {...field}
                             />
-                            <FormField
-                                control={addForm.control}
-                                name="role"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Project role</FormLabel>
-                                        <Select
-                                            value={field.value}
-                                            onValueChange={field.onChange}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {ROLES.map((r) => (
-                                                    <SelectItem key={r} value={r}>
-                                                        <StatusPill>
-                                                            {r}
-                                                        </StatusPill>
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setAddOpen(false)}
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    variant="outline"
-                                    disabled={addForm.formState.isSubmitting}
-                                    onClick={() => setCloseAfterAdd(false)}
-                                    title="Add this member and keep the dialog open"
-                                >
-                                    {addForm.formState.isSubmitting && (
-                                        <Loader2 className="size-3.5 animate-spin" />
-                                    )}
-                                    Add another
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={addForm.formState.isSubmitting}
-                                    onClick={() => setCloseAfterAdd(true)}
-                                >
-                                    {addForm.formState.isSubmitting && (
-                                        <Loader2 className="size-3.5 animate-spin" />
-                                    )}
-                                    Add
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                </DialogContent>
-            </Dialog>
+                        )}
+                    </FormRow>
+                    <FormRow control={addForm.control} name="role" label="Project role">
+                        {(field) => <OptionSelect options={ROLES} {...field} />}
+                    </FormRow>
+                </FormDialog>
+            </Form>
 
-            {/* Remove member */}
-            <AlertDialog
+            <ConfirmDialog
                 open={pendingRemove !== null}
                 onOpenChange={(o) => !o && setPendingRemove(null)}
+                title={`Remove ${pendingRemove?.username} from ${project.slug}?`}
+                description="They lose access to this project. Other projects and their global account are untouched."
+                confirmLabel="Remove"
+                destructive
+                onConfirm={confirmRemove}
             >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Remove {pendingRemove?.username} from {project.slug}?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            They lose access to this project. Other projects and their global
-                            account are untouched.
-                        </AlertDialogDescription>
-                        {pendingRemove && (() => {
-                            const warning = memberRemovalWarning({
-                                memberCount: members?.length ?? 0,
-                                isProjectAdmin: pendingRemove.role === "admin",
-                            });
-                            return warning ? (
-                                <div
-                                    data-testid="member-remove-warning"
-                                    style={{
-                                        marginTop: space[2],
-                                        padding: `${space[2]} ${space[3]}`,
-                                        border: `1px solid ${palette.warning}`,
-                                        borderRadius: radius.md,
-                                        color: palette.warning,
-                                        fontSize: font.size.xs,
-                                        lineHeight: 1.5,
-                                    }}
-                                >
-                                    {warning}
-                                </div>
-                            ) : null;
-                        })()}
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={confirmRemove}
-                            variant="destructive"
-                        >
-                            Remove
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                {removalWarning && (
+                    <Alert tone="warning" data-testid="member-remove-warning">
+                        {removalWarning}
+                    </Alert>
+                )}
+            </ConfirmDialog>
         </>
+    );
+}
+
+function RoleCounts({ members }: { members: readonly ProjectMember[] }) {
+    if (members.length === 0) return null;
+    const counts = ROLES.map((r) => [members.filter((m) => m.role === r).length, r] as const);
+    return (
+        <Badge>
+            {counts
+                .filter(([n]) => n > 0)
+                .map(([n, r]) => `${n} ${r}`)
+                .join(", ")}
+        </Badge>
+    );
+}
+
+function NoMembers({ canAdd }: { canAdd: boolean }) {
+    return (
+        <StateView
+            state="empty"
+            title="No members"
+            description={
+                canAdd
+                    ? "Members give Operator or Viewer access to this project. Global admins (you included) can already see every project — they don't need to be members."
+                    : "No members on this project yet. Global admins still have access; ask one to add a user if other operators or viewers need it."
+            }
+        />
+    );
+}
+
+function MembersNote({ canManage }: { canManage: boolean }) {
+    return (
+        <Alert>
+            {canManage
+                ? "Adding new members requires global admin. Ask one to add the user, then you can adjust their project role from this table."
+                : "You need the admin role in this project to change its members."}
+        </Alert>
     );
 }

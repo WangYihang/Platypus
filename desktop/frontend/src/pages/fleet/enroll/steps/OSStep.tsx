@@ -1,4 +1,3 @@
-import { Loader2 } from "lucide-react";
 
 import { font, palette } from "../../../../layout/theme";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -62,11 +61,7 @@ export default function OSStep({
 function PlatformsHint({ platforms }: { platforms: PlatformsState }) {
     let body: React.ReactNode;
     if (platforms.status === "loading") {
-        body = (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <Loader2 className="size-3 animate-spin" /> Loading platforms…
-            </span>
-        );
+        body = "Loading platforms…";
     } else if (platforms.status === "empty") {
         body = `No agent binaries on channel "${platforms.channel}" yet — the install command still works (auto-detect at runtime).`;
     } else if (platforms.status === "error") {

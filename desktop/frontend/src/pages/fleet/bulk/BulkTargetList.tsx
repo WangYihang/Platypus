@@ -68,7 +68,7 @@ export default function BulkTargetList({
                                 onCheckedChange={() => toggle(h.id)}
                                 aria-label={`Include ${hostLabel(h)}`}
                             />
-                            <StatusDot status={online ? "online" : "offline"} />
+                            <StatusDot tone={online ? "success" : "neutral"} title={online ? "Online" : "Offline"} />
                             <span className="font-medium text-text-primary">{hostLabel(h)}</span>
                             <span className="text-xs text-text-muted">{h.build_version || "unknown build"}</span>
                             {!pickable ? (
@@ -78,7 +78,7 @@ export default function BulkTargetList({
                             )}
                             <span className="ml-auto flex flex-wrap justify-end gap-1">
                                 {(h.tags ?? []).map((t) => (
-                                    <Badge key={t.key} variant="outline" className="font-mono text-xs">
+                                    <Badge key={t.key} className="font-mono">
                                         {formatTag(t)}
                                     </Badge>
                                 ))}

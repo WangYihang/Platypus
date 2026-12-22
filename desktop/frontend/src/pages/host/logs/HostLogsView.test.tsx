@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -9,6 +9,7 @@ vi.mock("../../../lib/api/hostLogs", () => ({
 
 import { hostLogs, HostLogs } from "../../../lib/api/hostLogs";
 import HostLogsView from "./HostLogsView";
+import { pickOption } from "@/testing/dialogs";
 
 const mockedHostLogs = vi.mocked(hostLogs);
 
@@ -109,7 +110,7 @@ describe("<HostLogsView>", () => {
         mockedHostLogs.mockResolvedValue(response());
         renderView();
         const select = await screen.findByRole("combobox");
-        fireEvent.change(select, { target: { value: "plugin" } });
+        await pickOption(select, /plugin/i);
         await waitFor(() =>
             expect(mockedHostLogs).toHaveBeenLastCalledWith("p1", "h1", {
                 limit: 200,

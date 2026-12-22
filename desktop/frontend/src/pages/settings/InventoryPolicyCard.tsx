@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 import Card from "../../components/Card";
-import { font, palette, radius, space } from "../../layout/theme";
 import {
     InventoryKind,
     InventoryPolicy,
@@ -13,8 +12,13 @@ import {
     getInventoryPolicy,
     setInventoryPolicy,
 } from "../../lib/api";
-import { deniedPermission } from "../../lib/deniedPermission";
 import { humanizeError } from "../../lib/humanizeError";
+import InlineError from "@/components/InlineError";
+import Field from "@/components/Field";
+import OptionSelect from "@/components/OptionSelect";
+import CheckboxLabel from "@/components/CheckboxLabel";
+import SettingRow from "@/components/SettingRow";
+import { Textarea } from "@/components/ui/textarea";
 
 const MODES: Array<{ value: InventoryPolicyMode; label: string; note: string }> = [
     {
@@ -74,14 +78,9 @@ export default function InventoryPolicyCard({ projectID }: { projectID: string }
     });
     const policy = policyQuery.data;
     if (policyQuery.error) {
-        const perm = deniedPermission(policyQuery.error);
         return (
-            <Card header="Host inventory" padding={5}>
-                <div style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
-                    {perm
-                        ? `Your project role lacks ${perm}.`
-                        : humanizeError(policyQuery.error)}
-                </div>
+            <Card header="Host inventory">
+                <InlineError error={policyQuery.error} onRetry={policyQuery.refetch} />
             </Card>
         );
     }
@@ -102,11 +101,6 @@ function initialForm(policy?: InventoryPolicy) {
         patterns: (policy?.redact_patterns ?? []).join("\n"),
         collect: collectSwitches(policy),
     };
-}
-
-function saveErrorMessage(e: unknown): string {
-    const perm = deniedPermission(e);
-    return perm ? `Your project role lacks ${perm}` : `Inventory policy: ${humanizeError(e)}`;
 }
 
 function PolicyForm({ projectID, policy }: { projectID: string; policy?: InventoryPolicy }) {
@@ -130,7 +124,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
             queryClient.setQueryData(["inventoryPolicy", projectID], next);
             toast.success("Inventory policy saved");
         } catch (e) {
-            toast.error(saveErrorMessage(e));
+            toast.error(`Inventory policy: ${humanizeError(e)}`);
         } finally {
             setSaving(false);
         }
@@ -139,139 +133,65 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
     const current = MODES.find((m) => m.value === mode);
     const locked = saving || !policy;
     return (
-        <Card header="Host inventory" padding={5}>
-            <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                <label
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: space[4],
-                        fontSize: font.size.sm,
-                        color: palette.textPrimary,
-                    }}
-                >
-                    Collection and redaction
-                    <select
-                        aria-label="Inventory policy mode"
-                        value={mode}
-                        disabled={locked}
-                        onChange={(e) => setMode(e.target.value as InventoryPolicyMode)}
-                        style={{
-                            padding: `${space[1]} ${space[2]}`,
-                            borderRadius: radius.sm,
-                            border: `1px solid ${palette.border}`,
-                            background: palette.surface,
-                            color: palette.textPrimary,
-                            fontSize: font.size.xs,
-                        }}
-                    >
-                        {MODES.map((m) => (
-                            <option key={m.value} value={m.value}>
-                                {m.label}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <div style={{ color: palette.textSecondary, fontSize: font.size.xs, lineHeight: 1.5 }}>
-                    {current?.note}
-                </div>
+        <Card
+            header="Host inventory"
+            actions={
+                <Button type="button" size="sm" onClick={() => void save()} loading={saving} disabled={!policy}>
+                    Save
+                </Button>
+            }
+            footer="Viewing values needs inventory:secrets, the command history inventory:history and collecting on demand inventory:refresh. Every view, collection and policy change is recorded in the activity log."
+        >
+            <SettingRow
+                label="Collection and redaction"
+                description={current?.note}
+                borderless={mode === "disabled"}
+            >
+                <OptionSelect
+                    size="sm"
+                    className="min-w-32"
+                    aria-label="Inventory policy mode"
+                    value={mode}
+                    disabled={locked}
+                    options={MODES}
+                    onChange={(v) => setMode(v as InventoryPolicyMode)}
+                />
+            </SettingRow>
+            <div className="grid gap-4 [&:not(:empty)]:pt-3">
                 {mode === "masked" && (
-                    <label style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: font.size.xs }}>
-                        <span style={{ color: palette.textSecondary }}>
-                            Variable name patterns to mask, one per line (* and ? wildcards,
-                            case-insensitive). Leave empty for the defaults.
-                        </span>
-                        <textarea
-                            aria-label="Redact patterns"
+                    <Field
+                        label="Redact patterns"
+                        hint="Variable name patterns to mask, one per line (* and ? wildcards, case-insensitive). Leave empty for the defaults."
+                    >
+                        <Textarea
+                            className="font-mono text-xs"
                             value={patterns}
                             disabled={saving}
                             onChange={(e) => setPatterns(e.target.value)}
                             rows={5}
                             placeholder={(policy?.default_redact_patterns ?? []).join("\n")}
-                            style={{
-                                fontFamily: font.mono,
-                                fontSize: font.size.xs,
-                                padding: space[2],
-                                borderRadius: radius.sm,
-                                border: `1px solid ${palette.border}`,
-                                background: palette.surface,
-                                color: palette.textPrimary,
-                            }}
                         />
-                    </label>
+                    </Field>
                 )}
                 {mode !== "disabled" && (
-                    <CollectToggles
-                        value={collect}
-                        disabled={locked}
-                        onChange={(kind, on) => setCollect((c) => ({ ...c, [kind]: on }))}
-                    />
+                    <fieldset className="grid gap-1">
+                        <legend className="mb-1 text-xs text-text-muted">
+                            Collect automatically, when an agent connects and on the server&apos;s schedule.
+                            &ldquo;Collect now&rdquo; on a host works either way.
+                        </legend>
+                        {COLLECT_KINDS.map(({ kind, label }) => (
+                            <CheckboxLabel
+                                key={kind}
+                                checked={collect[kind]}
+                                disabled={locked}
+                                onChange={(on) => setCollect((c) => ({ ...c, [kind]: on }))}
+                            >
+                                {label}
+                            </CheckboxLabel>
+                        ))}
+                    </fieldset>
                 )}
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <Button type="button" size="sm" onClick={() => void save()} disabled={locked}>
-                        {saving ? "Saving…" : "Save"}
-                    </Button>
-                </div>
-                <div style={{ color: palette.textMuted, fontSize: font.size.xs, lineHeight: 1.5 }}>
-                    Viewing values needs inventory:secrets, the command history
-                    inventory:history and collecting on demand inventory:refresh. Every
-                    view, collection and policy change is recorded in the activity log.
-                </div>
             </div>
         </Card>
-    );
-}
-
-function CollectToggle({
-    label,
-    checked,
-    disabled,
-    onChange,
-}: {
-    label: string;
-    checked: boolean;
-    disabled: boolean;
-    onChange: (v: boolean) => void;
-}) {
-    return (
-        <label style={{ display: "flex", alignItems: "center", gap: space[2], color: palette.textPrimary }}>
-            <input
-                type="checkbox"
-                aria-label={`Collect ${label.toLowerCase()} automatically`}
-                checked={checked}
-                disabled={disabled}
-                onChange={(e) => onChange(e.target.checked)}
-            />
-            {label}
-        </label>
-    );
-}
-
-function CollectToggles({
-    value,
-    disabled,
-    onChange,
-}: {
-    value: CollectSwitches;
-    disabled: boolean;
-    onChange: (kind: InventoryKind, on: boolean) => void;
-}) {
-    return (
-        <div style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: font.size.xs }}>
-            <span style={{ color: palette.textSecondary }}>
-                Collect automatically, when an agent connects and on the server&apos;s schedule.
-                &ldquo;Collect now&rdquo; on a host works either way.
-            </span>
-            {COLLECT_KINDS.map(({ kind, label }) => (
-                <CollectToggle
-                    key={kind}
-                    label={label}
-                    checked={value[kind]}
-                    disabled={disabled}
-                    onChange={(on) => onChange(kind, on)}
-                />
-            ))}
-        </div>
     );
 }

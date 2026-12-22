@@ -43,6 +43,7 @@ import {
 import Crumb from "./Crumb";
 import { quickPathsForHost } from "./quickPaths";
 import type { FileSortId } from "./sortEntries";
+import CheckboxLabel from "@/components/CheckboxLabel";
 
 interface Props {
     crumbs: Array<{ path: string; label: string }>;
@@ -340,14 +341,16 @@ export default function FilesChrome({
                     data-testid="files-filter"
                 />
                 {filter && (
-                    <button
+                    <Button
                         type="button"
+                        size="icon-xs"
+                        variant="ghost"
                         onClick={() => setFilter("")}
                         aria-label="Clear filter"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-accent"
+                        className="absolute top-1/2 right-0.5 -translate-y-1/2"
                     >
                         <X className="size-3" />
-                    </button>
+                    </Button>
                 )}
             </div>
 
@@ -557,13 +560,7 @@ export default function FilesChrome({
                             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                                 Behaviour
                             </span>
-                            <label className="flex items-start gap-2 leading-tight">
-                                <input
-                                    type="checkbox"
-                                    checked={useTrash}
-                                    onChange={(e) => setUseTrash(e.target.checked)}
-                                    className="mt-0.5"
-                                />
+                            <CheckboxLabel checked={useTrash} onChange={setUseTrash}>
                                 <span className="flex-1">
                                     <span className="inline-flex items-center gap-1 font-medium">
                                         <Trash2 className="size-3" />
@@ -573,7 +570,7 @@ export default function FilesChrome({
                                         Renames into /tmp/.platypus-trash instead of unlinking. Cleared on host reboot.
                                     </span>
                                 </span>
-                            </label>
+                            </CheckboxLabel>
                         </div>
                     </div>
                 </PopoverContent>

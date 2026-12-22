@@ -2,13 +2,12 @@ import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import Mono from "../../components/Mono";
-import { font, palette, radius, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import {
     HostProcess,
     ListHostProcessesOpts,
     listHostProcesses,
 } from "../../lib/api";
-import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
 import { fromNow } from "../../lib/time";
 import {
@@ -24,6 +23,11 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import InlineError from "@/components/InlineError";
+import OptionSelect from "@/components/OptionSelect";
+import StateView from "@/components/StateView";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 interface Props {
     projectID: string;
@@ -111,18 +115,15 @@ export default function ProcessesTab({
     const headerLabel = (key: SortKey, label: string) => {
         const isActive = sort === key;
         return (
-            <button
+            <Button
+                variant="ghost"
+                size="xs"
+                className={isActive ? "-ml-2 font-semibold text-text-primary" : "-ml-2 text-text-secondary"}
                 onClick={() => setSort(key)}
-                style={{
-                    all: "unset",
-                    cursor: "pointer",
-                    color: isActive ? palette.textPrimary : palette.textSecondary,
-                    fontWeight: isActive ? 600 : 500,
-                }}
             >
                 {label}
                 {isActive ? " ↓" : ""}
-            </button>
+            </Button>
         );
     };
 
@@ -143,52 +144,24 @@ export default function ProcessesTab({
                     flexWrap: "wrap",
                 }}
             >
-                <input
+                <Input
                     type="search"
                     placeholder="filter by pid / name / user / cmdline"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    style={{
-                        flex: "1 1 260px",
-                        minWidth: 240,
-                        padding: `${space[2]} ${space[3]}`,
-                        borderRadius: radius.md,
-                        border: `1px solid ${palette.border}`,
-                        background: palette.surface,
-                        color: palette.textPrimary,
-                        fontSize: font.size.sm,
-                    }}
+                    aria-label="Filter processes"
+                    className="h-8 min-w-60 flex-1"
                 />
-                <label
-                    style={{
-                        display: "inline-flex",
-                        gap: space[2],
-                        alignItems: "center",
-                        fontSize: font.size.xs,
-                        color: palette.textSecondary,
-                    }}
-                >
+                <label className="inline-flex items-center gap-2 text-xs text-text-secondary">
                     top
-                    <select
-                        value={top}
+                    <OptionSelect
+                        size="sm"
+                        value={String(top)}
                         disabled={!!needle}
                         title={needle ? "A search covers every process the agent returns" : undefined}
-                        onChange={(e) => setTop(Number(e.target.value))}
-                        style={{
-                            padding: `${space[1]} ${space[2]}`,
-                            borderRadius: radius.sm,
-                            border: `1px solid ${palette.border}`,
-                            background: palette.surface,
-                            color: palette.textPrimary,
-                            fontSize: font.size.xs,
-                        }}
-                    >
-                        {[30, 100, 200, 500].map((n) => (
-                            <option key={n} value={n}>
-                                {n}
-                            </option>
-                        ))}
-                    </select>
+                        onChange={(v) => setTop(Number(v))}
+                        options={["30", "100", "200", "500"]}
+                    />
                 </label>
                 <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                     {data?.total_count !== undefined
@@ -199,43 +172,35 @@ export default function ProcessesTab({
                 </span>
             </div>
 
-            {error && (
-                <div
-                    style={{
-                        padding: `${space[3]} ${space[4]}`,
-                        border: `1px solid ${palette.danger}`,
-                        borderRadius: radius.md,
-                        color: palette.danger,
-                        fontSize: font.size.xs,
-                    }}
-                >
-                    {humanizeError(error)}
-                </div>
-            )}
+            {data && <InlineError error={error} onRetry={refetch} />}
 
             {needle && data && !query.isPlaceholderData && (
                 <SearchCoverage searched={procs.length} total={data.total_count ?? 0} sort={sort} />
             )}
 
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead className="w-[80px]">{headerLabel("pid", "pid")}</TableHead>
-                        <TableHead className="w-[140px]">user</TableHead>
-                        <TableHead>name</TableHead>
-                        <TableHead className="w-[80px]">{headerLabel("cpu", "cpu %")}</TableHead>
-                        <TableHead className="w-[80px]">{headerLabel("mem", "mem %")}</TableHead>
-                        <TableHead className="w-[110px]">{headerLabel("rss", "rss")}</TableHead>
-                        <TableHead className="w-[80px]">threads</TableHead>
-                        <TableHead className="w-[140px]">started</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {filtered.map((p) => (
-                        <ProcessRow key={p.pid} p={p} />
-                    ))}
-                </TableBody>
-            </Table>
+            {!data ? (
+                <StateView state="loading" what="processes" error={error} onRetry={refetch} />
+            ) : (
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="w-[80px]">{headerLabel("pid", "pid")}</TableHead>
+                            <TableHead className="w-[140px]">user</TableHead>
+                            <TableHead>name</TableHead>
+                            <TableHead className="w-[80px]">{headerLabel("cpu", "cpu %")}</TableHead>
+                            <TableHead className="w-[80px]">{headerLabel("mem", "mem %")}</TableHead>
+                            <TableHead className="w-[110px]">{headerLabel("rss", "rss")}</TableHead>
+                            <TableHead className="w-[80px]">threads</TableHead>
+                            <TableHead className="w-[140px]">started</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {filtered.map((p) => (
+                            <ProcessRow key={p.pid} p={p} />
+                        ))}
+                    </TableBody>
+                </Table>
+            )}
         </div>
     );
 }

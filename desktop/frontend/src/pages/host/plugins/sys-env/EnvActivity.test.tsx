@@ -147,7 +147,7 @@ describe("<EnvActivity>", () => {
             new Error('403: {"error":"insufficient project role","permission":"inventory:read"}'),
         );
         renderActivity();
-        expect(await screen.findByText(/cannot view this host's environment/)).toBeInTheDocument();
-        expect(screen.getByText("inventory:read")).toBeInTheDocument();
+        expect(await screen.findByText(/cannot see/i)).toBeInTheDocument();
+        expect(screen.getByText(/lacks the inventory:read permission/)).toBeInTheDocument();
     });
 });

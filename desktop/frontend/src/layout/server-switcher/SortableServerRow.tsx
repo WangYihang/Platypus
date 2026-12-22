@@ -3,25 +3,7 @@ import { GripVertical, LogOut, Pencil, Trash2 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS as DndCSS } from "@dnd-kit/utilities";
 
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 
@@ -36,6 +18,9 @@ import { forgetAndRemoveServer, forgetServer } from "../../lib/auth";
 import { useUnread } from "../../lib/unread";
 
 import { useConnectionState, useHasPersistedSession } from "./hooks";
+import FormDialog from "@/components/FormDialog";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import Field from "@/components/Field";
 
 interface Props {
     profile: ServerProfile;
@@ -106,7 +91,7 @@ export default function SortableServerRow({
                     aria-label="Drag to reorder"
                     {...attributes}
                     {...listeners}
-                    className="flex size-4 cursor-grab items-center justify-center text-text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                    className="flex size-6 cursor-grab items-center justify-center text-text-muted opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                     onClick={(e) => e.stopPropagation()}
                 >
                     <GripVertical className="size-3.5" />
@@ -224,58 +209,31 @@ export default function SortableServerRow({
                 )}
             </div>
 
-            <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
-                <DialogContent className="sm:max-w-[400px]">
-                    <DialogHeader>
-                        <DialogTitle>Rename server</DialogTitle>
-                        <DialogDescription>
-                            The display name shows up in the switcher and the
-                            Manage Servers dialog.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Input
-                        autoFocus
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") commitRename();
-                            if (e.key === "Escape") setRenameOpen(false);
-                        }}
-                    />
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setRenameOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button onClick={commitRename} disabled={!renameValue.trim()}>
-                            Save
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <FormDialog
+                open={renameOpen}
+                onOpenChange={setRenameOpen}
+                title="Rename server"
+                description="The display name shows up in the switcher and on the Servers page."
+                submitDisabled={!renameValue.trim()}
+                onSubmit={commitRename}
+            >
+                <Field label="Display name">
+                    <Input autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
+                </Field>
+            </FormDialog>
 
-            <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Remove {profile.name}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            The saved URL, display name, and refresh token will
-                            be deleted from this client. The server itself is
-                            untouched — you can always add it back.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => {
-                                forgetAndRemoveServer(profile.id);
-                                onCloseMenu();
-                            }}
-                        >
-                            Remove
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={removeOpen}
+                onOpenChange={setRemoveOpen}
+                title={`Remove ${profile.name}?`}
+                description="The saved URL, display name, and refresh token will be deleted from this client. The server itself is untouched — you can always add it back."
+                confirmLabel="Remove"
+                destructive
+                onConfirm={() => {
+                    forgetAndRemoveServer(profile.id);
+                    onCloseMenu();
+                }}
+            />
         </>
     );
 }

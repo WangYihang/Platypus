@@ -1,25 +1,15 @@
 import { useState } from "react";
-import { Hourglass, Loader2, Trash2 } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Hourglass, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Mono from "../../../components/Mono";
-import StatusPill from "../../../components/StatusPill";
 import { font, palette, radius, space } from "../../../layout/theme";
 import { InstallArtifactListItem, revokeInstallArtifact } from "../../../lib/api";
-import { humanizeError } from "../../../lib/humanizeError";
 import { fromNow } from "../../../lib/time";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 interface Props {
     projectID: string;
@@ -46,14 +36,11 @@ export default function PendingArtifactCard({
     const qc = useQueryClient();
     const [confirmRevoke, setConfirmRevoke] = useState(false);
 
-    const revokeMu = useMutation({
-        mutationFn: () => revokeInstallArtifact(projectID, artifact.download_id),
-        onSuccess: () => {
-            toast.success("Install link revoked");
-            void qc.invalidateQueries({ queryKey: invalidationKey });
-        },
-        onError: (e) => toast.error(`Couldn't revoke: ${humanizeError(e)}`),
-    });
+    async function revoke() {
+        await revokeInstallArtifact(projectID, artifact.download_id);
+        toast.success("Install link revoked");
+        void qc.invalidateQueries({ queryKey: invalidationKey });
+    }
 
     const targetLabel =
         artifact.target_os || artifact.target_arch
@@ -65,7 +52,6 @@ export default function PendingArtifactCard({
             data-testid="fleet-pending-artifact"
             data-download-id={artifact.download_id}
             style={{
-                background: palette.surface,
                 border: `1px dashed ${palette.warning}`,
                 borderRadius: radius.md,
                 padding: `${space[4]} ${space[4]} ${space[3]}`,
@@ -101,7 +87,7 @@ export default function PendingArtifactCard({
                 >
                     {artifact.pat_description || "Waiting for agent…"}
                 </span>
-                <StatusPill tone="warning">pending</StatusPill>
+                <Badge tone="warning">pending</Badge>
             </div>
 
             <div style={{ fontSize: font.size.xs, color: palette.textSecondary, lineHeight: 1.5 }}>
@@ -153,45 +139,26 @@ export default function PendingArtifactCard({
                 <Mono>{artifact.download_id}</Mono>
                 <Button
                     variant="ghost"
-                    size="sm"
-                    className="h-auto px-2 py-1 text-destructive hover:text-destructive"
+                    size="icon-sm"
+                    className="text-danger hover:text-danger"
+                    aria-label="Revoke this install command"
                     onClick={() => setConfirmRevoke(true)}
-                    disabled={revokeMu.isPending}
                     data-testid="fleet-pending-artifact-revoke"
                     title="Revoke this install command"
                 >
-                    {revokeMu.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                        <Trash2 className="size-3.5" />
-                    )}
+                    <Trash2 className="size-3.5" />
                 </Button>
             </div>
 
-            <AlertDialog open={confirmRevoke} onOpenChange={setConfirmRevoke}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Revoke install link?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            The curl command will stop working immediately. The host
-                            it was issued for has to be re-enrolled with a fresh
-                            install token to try again.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => {
-                                setConfirmRevoke(false);
-                                revokeMu.mutate();
-                            }}
-                            variant="destructive"
-                        >
-                            Revoke
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={confirmRevoke}
+                onOpenChange={setConfirmRevoke}
+                title="Revoke install link?"
+                description="The curl command will stop working immediately. The host it was issued for has to be re-enrolled with a fresh install token to try again."
+                confirmLabel="Revoke"
+                destructive
+                onConfirm={revoke}
+            />
         </div>
     );
 }

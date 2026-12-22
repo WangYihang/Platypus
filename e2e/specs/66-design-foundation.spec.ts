@@ -51,9 +51,11 @@ async function audit(page: Page) {
             // Border-bottom, not all sides: rows, headers, cards and inputs all have one.
             if (el instanceof HTMLElement && cs.borderBottomStyle === "solid" && parseFloat(cs.borderBottomWidth) === 1) {
                 borders++;
-                // Near-white is what Tailwind's currentColor default gave.
+                // Near-white is what Tailwind's currentColor default gave. A
+                // checked checkbox is filled white: no line to see there.
                 const [r, g, b, a] = rgba(cs.borderBottomColor);
-                if (a > 0 && Math.min(r, g, b) > 200) brightBorders.push(name);
+                const filled = cs.borderBottomColor === cs.backgroundColor;
+                if (a > 0 && !filled && Math.min(r, g, b) > 200) brightBorders.push(name);
             }
             const ownText = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
             if (ownText && rgba(cs.color).join() === muted) {
@@ -90,10 +92,11 @@ test("text is Geist Sans, machine values are Geist Mono, both bundled", async ({
 
     const family = (text: string) =>
         page.getByText(text, { exact: true }).first().evaluate((el) => getComputedStyle(el).fontFamily.split(",")[0].replaceAll('"', ""));
-    await expect(page.getByText("Primary IP", { exact: true })).toBeVisible();
+    // The skeleton has the same headings: wait for the loaded table.
+    const address = page.locator("tbody").getByText(/^\d+\.\d+\.\d+\.\d+$/).first();
+    await expect(address).toBeVisible();
     expect(await family("Primary IP")).toBe("Geist");
     expect(await family("Last seen")).toBe("Geist");
-    const address = page.locator("tbody").getByText(/^\d+\.\d+\.\d+\.\d+$/).first();
     expect(await address.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"Geist Mono"/);
 
     // The faces loaded, from this app and not from the network.

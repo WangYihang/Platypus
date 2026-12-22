@@ -1,7 +1,6 @@
 
 import Card from "../../components/Card";
 import Mono from "../../components/Mono";
-import StatusPill from "../../components/StatusPill";
 import { font, palette } from "../../layout/theme";
 import { ActivityItem } from "../../lib/api";
 import { fromNow } from "../../lib/time";
@@ -18,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 import CoalescedBadge from "./CoalescedBadge";
 import { OUTCOME_TONE, formatDuration } from "./format";
+import { Badge } from "@/components/ui/badge";
 
 interface Props {
     items: ActivityItem[];
@@ -35,7 +35,7 @@ export default function ActivityTable({
     onSelect,
 }: Props) {
     return (
-        <Card padding={0}>
+        <Card flush>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -97,9 +97,9 @@ export default function ActivityTable({
                                 <TargetCell item={it} />
                             </TableCell>
                             <TableCell>
-                                <StatusPill tone={OUTCOME_TONE[it.outcome] ?? "neutral"}>
+                                <Badge tone={OUTCOME_TONE[it.outcome] ?? "neutral"}>
                                     {it.outcome}
-                                </StatusPill>
+                                </Badge>
                             </TableCell>
                             <TableCell>
                                 {typeof it.duration_ms === "number" ? (

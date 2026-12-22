@@ -17,7 +17,7 @@ import {
     type TransferStatus,
 } from "../lib/transfers";
 import { Button } from "./ui/button";
-import StatusPill from "./StatusPill";
+import { Badge } from "@/components/ui/badge";
 
 // TransfersDrawerContext is a tiny app-level toggle for the right-side
 // transfers drawer. Lives at the same layer as GlobalTerminalProvider
@@ -325,7 +325,7 @@ function TransferRow({ item }: { item: TransferItem }) {
                 >
                     {formatPaths(item.paths)}
                 </span>
-                <StatusPill tone={STATUS_TONES[item.status]}>{item.status}</StatusPill>
+                <Badge tone={STATUS_TONES[item.status]}>{item.status}</Badge>
             </div>
             <div
                 style={{

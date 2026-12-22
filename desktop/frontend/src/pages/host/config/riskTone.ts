@@ -3,24 +3,21 @@
 // auditor checklist) renders the same colours; changing the
 // vocabulary or the palette here updates the whole tab.
 
-import { tones } from "@/layout/theme";
 import type { Risk } from "../../../lib/api";
 
 export const RISKS: Risk[] = ["high", "medium", "low", "info"];
 
 interface RiskTone {
     label: string;
-    fg: string;
-    bg: string;
     /** order index, lower = higher risk; used by sort comparators. */
     rank: number;
 }
 
 const TONE: Record<Risk, RiskTone> = {
-    high: { label: "High", ...tones.danger, rank: 0 },
-    medium: { label: "Medium", ...tones.warning, rank: 1 },
-    low: { label: "Low", ...tones.neutral, rank: 2 },
-    info: { label: "Info", ...tones.info, rank: 3 },
+    high: { label: "High", rank: 0 },
+    medium: { label: "Medium", rank: 1 },
+    low: { label: "Low", rank: 2 },
+    info: { label: "Info", rank: 3 },
 };
 
 export function riskTone(risk: Risk): RiskTone {

@@ -16,6 +16,12 @@
 
 export type CapabilityRisk = "low" | "medium" | "high";
 
+export const RISK_LABELS: Record<CapabilityRisk, string> = {
+    low: "Low risk",
+    medium: "Medium risk",
+    high: "High risk",
+};
+
 export type CapabilityFamily =
     | "log"
     | "kv"

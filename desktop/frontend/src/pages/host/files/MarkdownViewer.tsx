@@ -1,9 +1,9 @@
-import { Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { humanize } from "../../../lib/format";
 import { useRemoteFileText } from "./remoteFile";
+import StateView from "@/components/StateView";
 
 // 4 MiB is the cap the viewer is willing to feed react-markdown +
 // remark-gfm. Above this point the parser walk and the rendered
@@ -27,11 +27,6 @@ export default function MarkdownViewer({ projectID, sessionHash, path, size }: P
         path,
         enabled: !tooLarge,
     });
-    const error = loadError
-        ? loadError instanceof Error
-            ? loadError.message
-            : String(loadError)
-        : null;
 
     if (tooLarge) {
         return (
@@ -48,22 +43,7 @@ export default function MarkdownViewer({ projectID, sessionHash, path, size }: P
         );
     }
 
-    if (error) {
-        return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
-                {error}
-            </div>
-        );
-    }
-
-    if (text === null) {
-        return (
-            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                Loading {humanize(size)}…
-            </div>
-        );
-    }
+    if (text === null) return <StateView state="loading" what="the file" error={loadError} />;
 
     return (
         <div className="flex h-full flex-col">

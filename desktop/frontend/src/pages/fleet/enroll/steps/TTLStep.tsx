@@ -1,6 +1,7 @@
-import { Input } from "@/components/ui/input";
 import { font, palette } from "../../../../layout/theme";
 import { formatSeconds } from "../../../../lib/time";
+import NumberInput from "@/components/NumberInput";
+import Field from "@/components/Field";
 
 interface Props {
     ttlSeconds: number | undefined;
@@ -21,46 +22,27 @@ export default function TTLStep({
                 Set how long this install URL remains valid and how many times
                 it can be fetched.
             </div>
-            <label className="block space-y-1">
-                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    Expires in (seconds)
-                </span>
-                <Input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="300 (= 5m)"
-                    value={ttlSeconds ?? ""}
-                    onChange={(e) =>
-                        onChange(e.target.value === "" ? undefined : Number(e.target.value))
-                    }
-                />
-                <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    {typeof ttlSeconds === "number" && ttlSeconds > 0
+            <Field
+                label="Expires in (seconds)"
+                hint={
+                    typeof ttlSeconds === "number" && ttlSeconds > 0
                         ? `Current: ${formatSeconds(ttlSeconds)}`
-                        : "Default 300 seconds (5 minutes). Use 2592000 for 30d or 31536000 for 1y."}
-                </div>
-            </label>
-            <label className="block space-y-1">
-                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    Max URL uses
-                </span>
-                <Input
-                    type="number"
-                    inputMode="numeric"
+                        : "Default 300 seconds (5 minutes). Use 2592000 for 30d or 31536000 for 1y."
+                }
+            >
+                <NumberInput placeholder="300 (= 5m)" value={ttlSeconds} onChange={onChange} />
+            </Field>
+            <Field
+                label="Max URL uses"
+                hint="Each fetch mints a fresh single-use enrollment token. Default 1 (one-shot); set higher for a reusable install link."
+            >
+                <NumberInput
                     placeholder="1"
                     data-testid="enroll-wizard-install-max-uses"
-                    value={maxUses ?? ""}
-                    onChange={(e) =>
-                        onMaxUsesChange(
-                            e.target.value === "" ? undefined : Number(e.target.value),
-                        )
-                    }
+                    value={maxUses}
+                    onChange={onMaxUsesChange}
                 />
-                <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                    Each fetch mints a fresh single-use enrollment token. Default 1
-                    (one-shot); set higher for a reusable install link.
-                </div>
-            </label>
+            </Field>
         </div>
     );
 }

@@ -18,6 +18,7 @@ import { type MarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
+import { confirmWith } from "@/testing/dialogs";
 
 const installMock = vi.mocked(bulkInstallPlugin);
 const searchMock = vi.mocked(searchPlugins);
@@ -60,9 +61,9 @@ async function grantAndConfirm(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByTestId("bulk-install-next"));
     await user.click(await screen.findByRole("button", { name: /read-only inspection/i }));
     await user.click(screen.getByRole("button", { name: /^install$/i }));
-    const confirm = await screen.findByTestId("bulk-install-confirm");
+    await screen.findByRole("alertdialog");
     expect(screen.getByRole("alertdialog")).toHaveTextContent("Install Hello 0.2.0 on 3 hosts?");
-    await user.click(confirm);
+    await confirmWith(/^Install on/);
 }
 
 describe("<BulkInstallPluginDialog>", () => {
@@ -132,7 +133,7 @@ describe("<BulkInstallPluginDialog>", () => {
         await user.click(screen.getByTestId("bulk-install-files-next"));
         await user.click(screen.getByTestId("bulk-install-next"));
         await user.click(await screen.findByRole("button", { name: /^install$/i }));
-        await user.click(await screen.findByTestId("bulk-install-confirm"));
+        await confirmWith(/^Install on/);
 
         await screen.findByTestId("bulk-install-results");
         const source = installMock.mock.calls[0]![3];
@@ -155,7 +156,7 @@ describe("<BulkInstallPluginDialog>", () => {
         await user.click(await screen.findByText("Hello"));
         await user.click(screen.getByRole("checkbox", { name: "Include delta" }));
         await grantAndConfirm(user);
-        await waitFor(() => expect(toastMocks.error).toHaveBeenCalled());
+        expect(await screen.findByText(/plugins:manage/)).toBeInTheDocument();
         expect(screen.queryByTestId("bulk-install-results")).toBeNull();
         expect(screen.getByTestId("bulk-target-list")).toBeInTheDocument();
     });

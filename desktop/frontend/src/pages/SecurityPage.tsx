@@ -3,21 +3,18 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 
-import EmptyState from "../components/EmptyState";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { font, palette, radius, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import { Host, SecurityFinding, Severity } from "../lib/api";
-import { humanizeError } from "../lib/humanizeError";
 import { useProjectHosts } from "../lib/queries/hosts";
 import { fromNow } from "../lib/time";
 import { useDebouncedValue } from "../lib/useDebouncedValue";
 
-import { severityTone } from "./fleet/cards/SecurityBadge";
 import FindingsPagination from "./security/FindingsPagination";
-import { useFindingsPager } from "./security/useFindingsPager";
+import { type FindingsPager, useFindingsPager } from "./security/useFindingsPager";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +34,10 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import StateView from "@/components/StateView";
+import { severityTone } from "@/lib/severity";
+import { Badge } from "@/components/ui/badge";
+import InlineError from "@/components/InlineError";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const CATEGORIES = ["kernel", "sysctl", "ssh", "filesystem"];
@@ -100,6 +101,7 @@ export default function SecurityPage() {
         }
         setParams(p, { replace: true });
     }
+    const clear = () => patchParams({ severity: null, category: null, host_id: null, q: null });
 
     return (
         <PageShell
@@ -120,40 +122,14 @@ export default function SecurityPage() {
                     onCategory={(v) => patchParams({ category: v })}
                     onHostID={(v) => patchParams({ host_id: v })}
                     onQuery={(v) => patchParams({ q: v })}
-                    onClear={() =>
-                        patchParams({
-                            severity: null,
-                            category: null,
-                            host_id: null,
-                            q: null,
-                        })
-                    }
+                    onClear={clear}
                     hasFilters={hasFilters}
                 />
 
-                {pager.error != null && (
-                    <div
-                        style={{
-                            padding: `${space[2]} ${space[3]}`,
-                            border: `1px solid ${palette.danger}`,
-                            borderRadius: radius.md,
-                            color: palette.danger,
-                            fontSize: font.size.xs,
-                        }}
-                    >
-                        {humanizeError(pager.error)}
-                    </div>
-                )}
-
-                {!pager.isFetching && findings.length === 0 && (
-                    <EmptyState
-                        title={t("empty.title")}
-                        description={
-                            hasFilters
-                                ? t("filter.clear")
-                                : t("empty.subtitle")
-                        }
-                    />
+                {findings.length > 0 ? (
+                    <InlineError error={pager.error} onRetry={pager.refetch} />
+                ) : (
+                    <NoFindings pager={pager} filtered={hasFilters} onClear={clear} />
                 )}
 
                 {findings.length > 0 && (
@@ -168,6 +144,36 @@ export default function SecurityPage() {
             </div>
         </PageShell>
     );
+}
+
+// NoFindings says why there is nothing to list.
+function NoFindings({
+    pager,
+    filtered,
+    onClear,
+}: {
+    pager: FindingsPager;
+    filtered: boolean;
+    onClear: () => void;
+}) {
+    const { t } = useTranslation("security");
+    if (pager.error || pager.isFetching) {
+        return <StateView state="loading" what="security findings" error={pager.error} onRetry={pager.refetch} />;
+    }
+    if (filtered) {
+        return (
+            <StateView
+                state="empty"
+                title={t("empty.noMatch")}
+                action={
+                    <Button type="button" size="sm" variant="outline" onClick={onClear}>
+                        {t("filter.clear")}
+                    </Button>
+                }
+            />
+        );
+    }
+    return <StateView state="empty" title={t("empty.title")} description={t("empty.subtitle")} />;
 }
 
 function FilterBar({
@@ -324,7 +330,6 @@ function FindingRow({
 }) {
     const { t } = useTranslation("security");
     const [open, setOpen] = useState(false);
-    const tone = severityTone(f.severity);
     const hostHref = f.host_id
         ? `/projects/${projectSlug}/hosts/${f.host_id}/security`
         : null;
@@ -337,21 +342,7 @@ function FindingRow({
                 aria-expanded={open}
             >
                 <TableCell>
-                    <span
-                        style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            padding: `2px ${space[2]}`,
-                            borderRadius: radius.pill,
-                            background: tone.bg,
-                            color: tone.fg,
-                            fontSize: font.size.xs,
-                            fontWeight: 600,
-                            textTransform: "capitalize",
-                        }}
-                    >
-                        {t(`severity.${f.severity}`)}
-                    </span>
+                    <Badge tone={severityTone(f.severity)}>{t(`severity.${f.severity}`)}</Badge>
                 </TableCell>
                 <TableCell>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>

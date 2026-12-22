@@ -72,7 +72,7 @@ test.describe("humanizeError mapping", () => {
 
         const want: Record<string, RegExp> = {
             "401": /session expired/i,
-            "403": /don'?t have permission/i,
+            "403": /role does not allow this/i,
             "404": /no longer exists/i,
             "409": /conflict.*slug already taken/i,
             "409-no-body": /conflict/i,

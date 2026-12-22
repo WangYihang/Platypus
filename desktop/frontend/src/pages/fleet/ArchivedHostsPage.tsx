@@ -1,15 +1,14 @@
 import { useState } from "react";
-import { ArchiveRestore, Loader2 } from "lucide-react";
+import { ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import EmptyState from "../../components/EmptyState";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../components/Mono";
 import RefreshButton from "../../components/RefreshButton";
 import { useCurrentProject } from "../../layout/ProjectShell";
-import { font, palette, space } from "../../layout/theme";
+import { palette } from "../../layout/theme";
 import { Host, listArchivedHosts, restoreHost } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
@@ -22,6 +21,11 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import StateView from "@/components/StateView";
+import { PageBody } from "@/components/PageShell";
+import InlineError from "@/components/InlineError";
+import Card from "@/components/Card";
+import Toolbar from "@/components/Toolbar";
 
 // ArchivedHostsPage lists the project's archived hosts and offers the
 // one action that matters here: putting one back.
@@ -40,11 +44,10 @@ export default function ArchivedHostsPage() {
 
     // Paged on the server (#518): a page at a time, "Load more" for the
     // next one.
-    const { items, isLoading, isFetching, refetch, hasMore, loadingMore, loadMore } = usePagedList(
+    const { items: hosts, error, isFetching, refetch, hasMore, loadingMore, loadMore } = usePagedList(
         qk.archivedHosts(project.id),
         (cursor) => listArchivedHosts(project.id, cursor),
     );
-    const hosts = items ?? [];
 
     const restoreMu = useMutation({
         mutationFn: (hid: string) => restoreHost(project.id, hid),
@@ -58,43 +61,30 @@ export default function ArchivedHostsPage() {
         onError: (e) => toast.error(humanizeError(e)),
     });
 
-    if (isLoading) {
-        return (
-            <div style={{ display: "flex", justifyContent: "center", padding: space[6] }}>
-                <Loader2 className="size-5 animate-spin" />
-            </div>
-        );
+    if (!hosts) {
+        return <StateView state="loading" what="archived hosts" error={error} onRetry={refetch} />;
     }
 
     return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-            <div
-                style={{
-                    flexShrink: 0,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: `${space[2]} ${space[4]}`,
-                    borderBottom: `1px solid ${palette.border}`,
-                    background: palette.rail,
-                    fontSize: font.size.xs,
-                    color: palette.textMuted,
-                }}
-            >
-                <span data-testid="archived-hosts-count">
-                    {hosts.length}
-                    {hasMore ? "+" : ""} archived {hosts.length === 1 && !hasMore ? "host" : "hosts"}
-                </span>
-                <RefreshButton loading={isFetching} onClick={() => void refetch()} />
-            </div>
+        <PageBody>
+            <Toolbar
+                left={
+                    <span className="text-xs text-text-muted" data-testid="archived-hosts-count">
+                        {hosts.length}
+                        {hasMore ? "+" : ""} archived {hosts.length === 1 && !hasMore ? "host" : "hosts"}
+                    </span>
+                }
+                right={                <RefreshButton loading={isFetching} onClick={() => void refetch()} />}
+            />
+            <InlineError error={error} onRetry={refetch} />
 
             {hosts.length === 0 ? (
-                <EmptyState
+                <StateView state="empty"
                     title="Nothing archived"
                     description="Archived hosts drop out of the fleet list but keep their recordings, scans and audit history. Archive one from its host page and it will show up here."
                 />
             ) : (
-                <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+                <Card flush>
                     <Table data-testid="archived-hosts-table">
                         <TableHeader>
                             <TableRow>
@@ -124,15 +114,11 @@ export default function ArchivedHostsPage() {
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            disabled={restoring === h.id}
+                                            loading={restoring === h.id}
                                             onClick={() => restoreMu.mutate(h.id)}
                                             aria-label={`Restore ${h.hostname || h.id}`}
                                         >
-                                            {restoring === h.id ? (
-                                                <Loader2 className="size-3.5 animate-spin" />
-                                            ) : (
-                                                <ArchiveRestore className="size-3.5" />
-                                            )}
+                                            <ArchiveRestore className="size-3.5" />
                                             Restore
                                         </Button>
                                     </TableCell>
@@ -141,8 +127,8 @@ export default function ArchivedHostsPage() {
                         </TableBody>
                     </Table>
                     {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
-                </div>
+                </Card>
             )}
-        </div>
+        </PageBody>
     );
 }

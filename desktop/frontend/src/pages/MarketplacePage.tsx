@@ -1,13 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import EmptyState from "../components/EmptyState";
 import { font, palette, radius, space } from "../layout/theme";
 import {
     MarketplacePlugin,
@@ -17,9 +14,11 @@ import {
     searchPlugins,
 } from "../lib/api/marketplace";
 import { humanizeError } from "../lib/humanizeError";
-import { icons } from "../lib/icons";
 import { MARKETPLACE_SEARCH_PLACEHOLDER, TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
 import Mono from "@/components/Mono";
+import StateView from "@/components/StateView";
+import PageShell from "@/components/PageShell";
+import RefreshButton from "@/components/RefreshButton";
 
 // /marketplace — global page (not project-scoped) listing plugins
 // from the server's cached marketplace catalog. The cache is a SQLite
@@ -57,53 +56,14 @@ export default function MarketplacePage() {
         onError: (err) => toast.error(humanizeError(err)),
     });
 
-    const I = icons;
-
     return (
-        <div style={{ padding: space[4], display: "flex", flexDirection: "column", gap: space[3] }}>
-            <header
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                }}
-            >
-                <div>
-                    <h1
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: space[2],
-                            margin: 0,
-                            fontSize: font.size.lg,
-                            fontWeight: 600,
-                            color: palette.textPrimary,
-                        }}
-                    >
-                        <I.marketplace className="size-5" />
-                        Marketplace
-                    </h1>
-                    <p style={{ margin: 0, color: palette.textMuted, fontSize: font.size.xs }}>
-                        Community plugins cached from the platypus-plugins index. Pick one to
-                        install on a host.
-                    </p>
-                </div>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => refresh.mutate()}
-                    disabled={refresh.isPending}
-                >
-                    {refresh.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                        <RefreshCw className="size-3.5" />
-                    )}
-                    Refresh
-                </Button>
-            </header>
+        <PageShell
+            title="Marketplace"
+            subtitle="Community plugins cached from the platypus-plugins index. Pick one to install on a host."
+            actions={<RefreshButton onClick={() => refresh.mutate()} loading={refresh.isPending} />}
+        >
 
-            <RefreshStatusLine status={status.data} />
+            {status.isSuccess && <RefreshStatusLine status={status.data} />}
 
             <Input
                 placeholder={MARKETPLACE_SEARCH_PLACEHOLDER}
@@ -111,29 +71,20 @@ export default function MarketplacePage() {
                 onChange={(e) => setQuery(e.target.value)}
             />
 
-            {plugins.isLoading ? (
-                <div
-                    style={{
-                        display: "flex",
-                        justifyContent: "center",
-                        padding: space[6],
-                    }}
-                >
-                    <Loader2 className="size-5 animate-spin" />
-                </div>
-            ) : plugins.data && plugins.data.length > 0 ? (
+            {!plugins.data ? (
+                <StateView state="loading" what="the marketplace" error={plugins.error} onRetry={plugins.refetch} />
+            ) : plugins.data.length > 0 ? (
                 <PluginList plugins={plugins.data} />
+            ) : query ? (
+                <StateView state="no-match" what="plugins" onClear={() => setQuery("")} />
             ) : (
-                <EmptyState
-                    title="No plugins found"
-                    description={
-                        query
-                            ? `No marketplace plugin matches "${query}".`
-                            : "The marketplace catalog is empty. Configure PLATYPUS_PLUGIN_INDEX on the server and click Refresh."
-                    }
+                <StateView
+                    state="empty"
+                    title="No plugins yet"
+                    description="The marketplace catalog is empty. Configure PLATYPUS_PLUGIN_INDEX on the server and click Refresh."
                 />
             )}
-        </div>
+        </PageShell>
     );
 }
 
@@ -202,7 +153,6 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
             style={{
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.lg,
-                background: palette.surface,
             }}
         >
             <Link
@@ -216,75 +166,75 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                     textDecoration: "none",
                 }}
             >
-            <div
-                style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    justifyContent: "space-between",
-                }}
-            >
-                <h3
+                <div
                     style={{
-                        margin: 0,
-                        fontSize: font.size.base,
-                        fontWeight: 600,
-                        color: palette.textPrimary,
+                        display: "flex",
+                        alignItems: "baseline",
+                        justifyContent: "space-between",
                     }}
                 >
-                    {plugin.name}
-                </h3>
-                <Mono color={palette.textMuted}>v{plugin.version}</Mono>
-            </div>
-            <div
-                style={{
-                    fontSize: font.size.xs,
-                    color: palette.textMuted,
-                    fontFamily: font.mono,
-                }}
-            >
-                {plugin.plugin_id}
-            </div>
-            {plugin.description && (
-                <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
-                    {plugin.description}
-                </p>
-            )}
-            <div
-                style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: space[1],
-                    marginTop: space[1],
-                }}
-            >
-                {plugin.capabilities.map((c) => (
-                    <span
-                        key={c}
+                    <h3
                         style={{
-                            fontSize: font.size.xs,
-                            background: palette.surfaceHover,
+                            margin: 0,
+                            fontSize: font.size.base,
+                            fontWeight: 600,
                             color: palette.textPrimary,
-                            padding: "2px 6px",
-                            borderRadius: radius.sm,
-                            fontFamily: font.mono,
                         }}
                     >
-                        {c}
-                    </span>
-                ))}
-            </div>
-            <div
-                style={{
-                    fontSize: font.size.xs,
-                    color: palette.textMuted,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    marginTop: space[1],
-                }}
-            >
-                <span>{plugin.author || "unknown"}</span>
-                {plugin.license && <span>{plugin.license}</span>}
-            </div>
+                        {plugin.name}
+                    </h3>
+                    <Mono color={palette.textMuted}>v{plugin.version}</Mono>
+                </div>
+                <div
+                    style={{
+                        fontSize: font.size.xs,
+                        color: palette.textMuted,
+                        fontFamily: font.mono,
+                    }}
+                >
+                    {plugin.plugin_id}
+                </div>
+                {plugin.description && (
+                    <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
+                        {plugin.description}
+                    </p>
+                )}
+                <div
+                    style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: space[1],
+                        marginTop: space[1],
+                    }}
+                >
+                    {plugin.capabilities.map((c) => (
+                        <span
+                            key={c}
+                            style={{
+                                fontSize: font.size.xs,
+                                background: palette.surfaceHover,
+                                color: palette.textPrimary,
+                                padding: "2px 6px",
+                                borderRadius: radius.sm,
+                                fontFamily: font.mono,
+                            }}
+                        >
+                            {c}
+                        </span>
+                    ))}
+                </div>
+                <div
+                    style={{
+                        fontSize: font.size.xs,
+                        color: palette.textMuted,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        marginTop: space[1],
+                    }}
+                >
+                    <span>{plugin.author || "unknown"}</span>
+                    {plugin.license && <span>{plugin.license}</span>}
+                </div>
             </Link>
         </li>
     );

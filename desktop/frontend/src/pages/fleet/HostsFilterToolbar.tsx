@@ -47,7 +47,7 @@ export default function HostsFilterToolbar({ projectID, hosts, filter, placehold
 }
 
 function hostCountLabel(hosts: Host[] | null, filtered: Host[] | null, tags: readonly string[]): string {
-    if (hosts === null) return "Loading…";
+    if (hosts === null) return "";
     const { online, pending } = hostCounts(hosts);
     const shown = tags.length > 0 ? `${filtered?.length ?? 0} of ` : "";
     return `${shown}${hosts.length} total · ${online} online${pending > 0 ? ` · ${pending} pending approval` : ""}`;

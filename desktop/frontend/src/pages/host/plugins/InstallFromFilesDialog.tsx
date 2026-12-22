@@ -18,9 +18,10 @@ import { InstallResult, type ScopeApproval, type ScopeChange, installFromFiles }
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 
 import { InstallingView, InstallResultView } from "./InstallProgressView";
-import { Note, PluginFilesPicker, readPluginBuild, usePluginFiles } from "./PluginFilesPicker";
+import { PluginFilesPicker, readPluginBuild, usePluginFiles } from "./PluginFilesPicker";
 import ApproveScopeChange from "./ApproveScopeChange";
 import { explainInstallError, installFailureHint, scopeChangeOf } from "./installErrors";
+import { Alert } from "@/components/ui/alert";
 
 interface Props {
     open: boolean;
@@ -90,7 +91,6 @@ export default function InstallFromFilesDialog({
             if (change) return;
             const msg = explainInstallError(err);
             setInstallError(msg);
-            toast.error(msg);
         },
     });
 
@@ -118,7 +118,7 @@ export default function InstallFromFilesDialog({
                             onReset={() => setResult(null)}
                         />
                     ) : install.isPending ? (
-                        <InstallingView />
+                        <InstallingView>Installing — verifying signature, extracting, loading…</InstallingView>
                     ) : pending ? (
                         <ApproveScopeChange
                             key={pending.change.digest}
@@ -130,7 +130,7 @@ export default function InstallFromFilesDialog({
                     ) : (
                         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
                             <PluginFilesPicker state={{ ...picked, add: addFiles }} />
-                            {installError && <Note tone="danger">{installError}</Note>}
+                            {installError && <Alert tone="danger">{installError}</Alert>}
                             <DialogFooter>
                                 <Button variant="outline" onClick={onClose}>
                                     Cancel

@@ -1,7 +1,7 @@
 import { HelpCircle } from "lucide-react";
 
-import { palette } from "../layout/theme";
 import { formatRoleSummary } from "../lib/roles";
+import { Button } from "@/components/ui/button";
 
 // RoleHelpIcon is a small help affordance to drop next to any column
 // header that displays a role label. It surfaces the per-role
@@ -16,29 +16,18 @@ import { formatRoleSummary } from "../lib/roles";
 export default function RoleHelpIcon() {
     const summary = formatRoleSummary();
     return (
-        <button
+        <Button
+            variant="ghost"
+            size="icon-xs"
+            className="cursor-help align-middle text-text-muted"
             type="button"
             aria-label={`Role descriptions: ${summary}`}
             title={summary}
             // Preventing default so clicks don't trigger a nearby
             // form submit if this lives inside one.
             onClick={(e) => e.preventDefault()}
-            style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: 16,
-                height: 16,
-                padding: 0,
-                marginLeft: 4,
-                background: "none",
-                border: "none",
-                color: palette.textMuted,
-                cursor: "help",
-                verticalAlign: "middle",
-            }}
         >
             <HelpCircle className="size-3" />
-        </button>
+        </Button>
     );
 }

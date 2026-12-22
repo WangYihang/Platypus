@@ -11,7 +11,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import EnrollmentWaitBanner from "../components/EnrollmentWaitBanner";
 import PageShell from "../components/PageShell";
-import StatusPills from "../components/StatusPills";
 import { useCurrentProject } from "../layout/ProjectShell";
 import { icons } from "../lib/icons";
 import { pendingApprovalCount } from "../lib/api";
@@ -19,10 +18,12 @@ import { HOST_SUBVIEWS } from "../lib/hostRoutes";
 import { qk } from "../lib/queryKeys";
 import { useProjectHosts } from "../lib/queries/hosts";
 import { hostCounts } from "../lib/time";
+import { belowAdmin, useProjectRole } from "@/lib/useProjectRole";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import EnrollAgentWizard from "./fleet/enroll/EnrollAgentWizard";
+import { Badge } from "@/components/ui/badge";
+import ViewTabs from "@/components/ViewTabs";
 
 // HostsShell is the parent route for /projects/:slug/hosts/*. Owns
 // the page title (Hosts), online/offline pills, Enroll button, and
@@ -49,6 +50,7 @@ const VIEW_LABELS: Record<HostsView, string> = {
 
 export default function HostsShell() {
     const project = useCurrentProject();
+    const role = useProjectRole(project.id);
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const { hostId } = useParams<{ hostId?: string }>();
@@ -80,7 +82,7 @@ export default function HostsShell() {
 
     const EnrollIcon = icons.enrollment;
     const actions = (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        <>
             {pendingCount > 0 && (
                 <Button asChild variant="outline" size="sm" data-testid="hosts-pending-approvals">
                     <Link
@@ -92,73 +94,68 @@ export default function HostsShell() {
                     </Link>
                 </Button>
             )}
-            <Button asChild variant="outline" size="sm">
-                <Link to="?enroll=1" data-testid="hosts-enroll-trigger">
-                    <EnrollIcon className="size-3.5" />
-                    Enroll agent
-                </Link>
-            </Button>
-        </span>
+            {!belowAdmin(role) && (
+                <Button asChild variant="outline" size="sm">
+                    <Link to="?enroll=1" data-testid="hosts-enroll-trigger">
+                        <EnrollIcon className="size-3.5" />
+                        Enroll agent
+                    </Link>
+                </Button>
+            )}
+        </>
     );
 
-    // The List/Topology toggle hides itself when a specific host is
-    // selected — the host detail view fills the surface and the
-    // toggle would be visually unrelated to the master-detail rail.
-    const tabs = !hostId ? (
-        <Tabs
+    const tabs = (
+        <ViewTabs
+            data-testid="hosts-subtabs"
             value={activeView}
-            onValueChange={(v) =>
+            onChange={(v) =>
                 navigate(
                     v === "list"
                         ? `/projects/${project.slug}/hosts`
                         : `/projects/${project.slug}/hosts/${v}`,
                 )
             }
-        >
-            <TabsList className="h-7" data-testid="hosts-subtabs">
-                {VIEWS.map((v) => (
-                    <TabsTrigger key={v} value={v}>
-                        {VIEW_LABELS[v]}
-                    </TabsTrigger>
-                ))}
-            </TabsList>
-        </Tabs>
-    ) : null;
+            options={VIEWS.map((v) => ({ value: v, label: VIEW_LABELS[v] }))}
+        />
+    );
+
+    const body = (
+        <>
+            <EnrollmentWaitBanner projectID={project.id} projectSlug={project.slug} />
+            {/* Mounted at the parent so the wizard floats over any
+                sub-view. Open / closed state is driven by the
+                `?enroll=1` URL param via useEnrollWizardOpen. */}
+            <EnrollAgentWizard />
+            <div className="flex min-h-0 flex-1 flex-col">
+                <Outlet />
+            </div>
+        </>
+    );
+
+    // One host is a page of its own, with its own heading.
+    if (hostId) return <div className="flex h-full flex-col">{body}</div>;
 
     return (
         <PageShell
             title="Hosts"
             actions={actions}
             tabs={tabs}
-            pills={
-                <StatusPills
-                    pills={[
-                        { tone: "success", count: counts.online, label: "online" },
-                        { tone: "muted", count: counts.offline, label: "offline" },
-                    ]}
-                />
+            status={
+                hosts && (
+                    <>
+                        <Badge tone={counts.online > 0 ? "success" : "neutral"} dot>
+                            {counts.online} online
+                        </Badge>
+                        {counts.offline > 0 && (
+                            <Badge dot>{counts.offline} offline</Badge>
+                        )}
+                    </>
+)
             }
-            bodyPadding={0}
-            bodyStyle={{ display: "flex", flexDirection: "column", padding: 0 }}
+            flush
         >
-            <EnrollmentWaitBanner projectID={project.id} projectSlug={project.slug} />
-            {/* Mounted at the parent so the wizard floats over any
-                sub-view. Open / closed state is driven by the
-                `?enroll=1` URL param via useEnrollWizardOpen. */}
-            <EnrollAgentWizard />
-            <HostsBody />
+            {body}
         </PageShell>
-    );
-}
-
-// HostsBody is just the routed view now. The terminal drawer used to be
-// stacked here, which meant clicking Overview unmounted it and closed
-// every open shell's WebSocket. It lives in ShellChrome instead — see
-// terminal/TerminalDock.
-function HostsBody() {
-    return (
-        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-            <Outlet />
-        </div>
     );
 }

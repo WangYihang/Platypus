@@ -1,8 +1,6 @@
 import { useEffect } from "react";
-import { Loader2 } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { toast } from "sonner";
 
 import Mono from "../../../components/Mono";
 import {
@@ -10,31 +8,16 @@ import {
     getServerInfo,
     issueInstallArtifact,
 } from "../../../lib/api";
-import { humanizeError } from "../../../lib/humanizeError";
 import { formatSeconds } from "../../../lib/time";
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
-import {
-    Form,
-    FormControl,
-    FormDescription,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@/components/ui/form";
+import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 
 import PlatformPickerField from "../PlatformPickerField";
 import { useInstallPlatforms } from "../platforms";
 import { InstallFormValues, installSchema } from "../schemas";
+import FormDialog from "@/components/FormDialog";
+import NumberInput from "@/components/NumberInput";
+import CheckboxLabel from "@/components/CheckboxLabel";
 
 interface Props {
     open: boolean;
@@ -98,170 +81,63 @@ export default function IssueInstallDialog({
             });
     }, [open, form]);
 
+    const ttl = useWatch({ control: form.control, name: "ttl_seconds" });
+    const autoApprove = useWatch({ control: form.control, name: "auto_approve" });
+
     async function submit(v: InstallFormValues) {
-        try {
-            const r = await issueInstallArtifact(projectID, v);
-            onIssued(r);
-            form.reset({ server_endpoint: "", target_os: "", target_arch: "" });
-        } catch (e) {
-            toast.error(`Couldn't generate install command: ${humanizeError(e)}`);
-        }
+        onIssued(await issueInstallArtifact(projectID, v));
+        form.reset();
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[480px]">
-                <DialogHeader>
-                    <DialogTitle>Generate install command</DialogTitle>
-                    <DialogDescription>
-                        `curl ... | sh` bootstrap that issues a fresh enrollment
-                        token on every fetch. One-shot by default; raise max uses
-                        for a reusable fleet install link.
-                    </DialogDescription>
-                </DialogHeader>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(submit)} className="space-y-4">
-                        <FormField
-                            control={form.control}
-                            name="server_endpoint"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Agent should dial</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            autoFocus
-                                            placeholder="203.0.113.5:13337"
-                                            {...field}
-                                        />
-                                    </FormControl>
-                                    <FormDescription>
-                                        host:port agents dial; defaults to this server's
-                                        unified ingress address
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <PlatformPickerField form={form} platforms={platforms} />
-                        <FormField
-                            control={form.control}
-                            name="ttl_seconds"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Expires in (seconds)</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="number"
-                                            inputMode="numeric"
-                                            placeholder="300 (= 5m)"
-                                            value={field.value ?? ""}
-                                            onChange={(e) =>
-                                                field.onChange(
-                                                    e.target.value === ""
-                                                        ? undefined
-                                                        : Number(e.target.value),
-                                                )
-                                            }
-                                            onBlur={field.onBlur}
-                                            name={field.name}
-                                            ref={field.ref}
-                                        />
-                                    </FormControl>
-                                    <FormDescription>
-                                        How long the install URL stays valid.{" "}
-                                        {typeof field.value === "number" && field.value > 0
-                                            ? `= ${formatSeconds(field.value)}`
-                                            : "Default 300 (= 5m). Use 2592000 for 30d or 31536000 for 1y."}
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="max_uses"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Max uses</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="number"
-                                            inputMode="numeric"
-                                            placeholder="1"
-                                            value={field.value ?? ""}
-                                            onChange={(e) =>
-                                                field.onChange(
-                                                    e.target.value === ""
-                                                        ? undefined
-                                                        : Number(e.target.value),
-                                                )
-                                            }
-                                            onBlur={field.onBlur}
-                                            name={field.name}
-                                            ref={field.ref}
-                                        />
-                                    </FormControl>
-                                    <FormDescription>
-                                        How many times this install URL can be fetched.
-                                        Each fetch mints a fresh single-use enrollment
-                                        token. Default 1 (one-shot); set higher for a
-                                        reusable install link.
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="auto_approve"
-                            render={({ field }) => (
-                                <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-3">
-                                    <FormControl>
-                                        <input
-                                            type="checkbox"
-                                            checked={!!field.value}
-                                            onChange={(e) => field.onChange(e.target.checked)}
-                                            onBlur={field.onBlur}
-                                            ref={field.ref}
-                                            name={field.name}
-                                            style={{ marginTop: 4 }}
-                                        />
-                                    </FormControl>
-                                    <div className="space-y-1 leading-none">
-                                        <FormLabel className="cursor-pointer">
-                                            Skip admin approval (automation)
-                                        </FormLabel>
-                                        <FormDescription>
-                                            When off (default), the host that uses this
-                                            install link lands in <Mono>pending</Mono> and
-                                            an admin has to click Approve on Fleet →
-                                            Approvals before the agent can open a link.
-                                            Turn on for unattended flows (Ansible, CI,
-                                            cloud-init) where there's no human-in-the-loop
-                                            step.
-                                        </FormDescription>
-                                    </div>
-                                </FormItem>
-                            )}
-                        />
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => onOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting && (
-                                    <Loader2 className="size-3.5 animate-spin" />
-                                )}
-                                Generate
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </Form>
-            </DialogContent>
-        </Dialog>
+        <Form {...form}>
+            <FormDialog
+                open={open}
+                onOpenChange={onOpenChange}
+                title="Generate install command"
+                description="`curl ... | sh` bootstrap that issues a fresh enrollment token on every fetch. One-shot by default; raise max uses for a reusable fleet install link."
+                submitLabel="Generate"
+                onSubmit={form.handleSubmit(submit)}
+            >
+                <FormRow
+                    control={form.control}
+                    name="server_endpoint"
+                    label="Agent should dial"
+                    description="host:port agents dial; defaults to this server's unified ingress address"
+                >
+                    {(field) => <Input autoFocus placeholder="203.0.113.5:13337" {...field} />}
+                </FormRow>
+                <PlatformPickerField form={form} platforms={platforms} />
+                <FormRow
+                    control={form.control}
+                    name="ttl_seconds"
+                    label="Expires in (seconds)"
+                    description={`How long the install URL stays valid. ${ttl ? `= ${formatSeconds(ttl)}` : "Default 300 (= 5m). Use 2592000 for 30d or 31536000 for 1y."}`}
+                >
+                    {(field) => <NumberInput placeholder="300 (= 5m)" {...field} />}
+                </FormRow>
+                <FormRow
+                    control={form.control}
+                    name="max_uses"
+                    label="Max uses"
+                    description="How many times this install URL can be fetched. Each fetch mints a fresh single-use enrollment token. Default 1 (one-shot); set higher for a reusable install link."
+                >
+                    {(field) => <NumberInput placeholder="1" {...field} />}
+                </FormRow>
+                <div className="grid gap-1.5">
+                    <CheckboxLabel
+                        checked={autoApprove ?? false}
+                        onChange={(v) => form.setValue("auto_approve", v)}
+                    >
+                        Skip admin approval (automation)
+                    </CheckboxLabel>
+                    <p className="text-xs text-text-muted">
+                        When off (default), the host that uses this install link lands in <Mono>pending</Mono> and
+                        an admin has to approve it under Approvals before the agent can open a link. Turn on for
+                        unattended flows (Ansible, CI, cloud-init) where there's no human-in-the-loop step.
+                    </p>
+                </div>
+            </FormDialog>
+        </Form>
     );
 }

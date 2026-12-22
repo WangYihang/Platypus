@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +27,7 @@ import { InstallResults } from "./BulkInstallPluginDialog";
 import BulkTargetList from "./BulkTargetList";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { countInstallOutcomes, hostLabel, mergeBulkRows, targetsFromHosts } from "./bulkTargets";
+import { InstallingView } from "@/pages/host/plugins/InstallProgressView";
 
 function hostsLabel(n: number): string {
     return n === 1 ? "1 host" : `${n} hosts`;
@@ -112,10 +112,7 @@ export default function BulkPluginUpgradeDialog({
                         />
                     </>
                 ) : run.isPending ? (
-                    <div className="flex flex-col items-center gap-2 p-6 text-sm text-text-secondary">
-                        <Loader2 className="size-6 animate-spin" />
-                        Upgrading {hostsLabel(n)}, four at a time…
-                    </div>
+                    <InstallingView>Upgrading {hostsLabel(n)}, four at a time…</InstallingView>
                 ) : (
                     <div className="flex flex-col gap-3">
                         <BulkTargetList hosts={hosts} selected={selected} onChange={setSelected} />

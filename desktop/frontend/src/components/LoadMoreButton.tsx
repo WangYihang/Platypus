@@ -1,6 +1,3 @@
-import { Loader2 } from "lucide-react";
-
-import { space } from "@/layout/theme";
 import { Button } from "@/components/ui/button";
 
 // LoadMoreButton is the footer of a paged list: it fetches (or shows)
@@ -15,15 +12,8 @@ export default function LoadMoreButton({
     label?: string;
 }) {
     return (
-        <div style={{ padding: space[4], display: "flex", justifyContent: "center" }}>
-            <Button
-                variant="outline"
-                size="sm"
-                disabled={loading}
-                onClick={onClick}
-                data-testid="load-more"
-            >
-                {loading && <Loader2 className="size-3.5 animate-spin" />}
+        <div className="flex justify-center p-4">
+            <Button variant="outline" size="sm" loading={loading} onClick={onClick} data-testid="load-more">
                 {label}
             </Button>
         </div>

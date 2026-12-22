@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
-import EmptyState from "../components/EmptyState";
 import FilterToolbar from "../components/FilterToolbar";
 import { icons } from "../lib/icons";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { font, palette, radius, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import {
     RecordingStatus,
     TerminalRecording,
@@ -21,28 +20,20 @@ import { getSession } from "../lib/auth";
 import { humanizeError } from "../lib/humanizeError";
 
 import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 
 import PreviewOverlay from "./recordings/PreviewOverlay";
 import RecordingCard from "./recordings/RecordingCard";
 import RecordingPolicyNotice, {
     emptyRecordingsDescription,
 } from "./recordings/RecordingPolicyNotice";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
+import { PageBody } from "@/components/PageShell";
+import OptionSelect from "@/components/OptionSelect";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import FormDialog from "@/components/FormDialog";
+import Field from "@/components/Field";
 
 const PAGE_SIZE = 24;
 
@@ -106,14 +97,10 @@ export default function RecordingsPage() {
     const error = recordingsQuery.error;
 
     const refresh = useCallback(
-        (_cursor?: string) =>
+        () =>
             queryClient.invalidateQueries({ queryKey: recordingsKey }),
         [queryClient, recordingsKey],
     );
-
-    useEffect(() => {
-        if (error) toast.error(`load recordings: ${humanizeError(error)}`);
-    }, [error]);
 
     // Reset to page 1 whenever the filter or query changes. Same
     // shape as RPCTable: the dependencies are the trigger, the body
@@ -121,11 +108,6 @@ export default function RecordingsPage() {
     useOnValueChange(`${project.id}:${statusFilter}:${debouncedQuery}`, () => {
         setPageStack([undefined]);
     });
-
-    const totalPagesHint = useMemo(() => {
-        if (total <= PAGE_SIZE) return 1;
-        return Math.ceil(total / PAGE_SIZE);
-    }, [total]);
 
     const handleNextPage = () => {
         if (!nextCursor) return;
@@ -138,26 +120,17 @@ export default function RecordingsPage() {
     };
 
     const handleDelete = async (rec: TerminalRecording) => {
-        try {
-            await deleteRecording(project.id, rec.id);
-            toast.success("Recording deleted");
-            setDeleting(null);
-            void refresh(currentCursor);
-        } catch (e) {
-            toast.error(`delete: ${humanizeError(e)}`);
-        }
+        await deleteRecording(project.id, rec.id);
+        toast.success("Recording deleted");
+        void refresh();
     };
 
     const handleRename = async () => {
         if (!renaming) return;
-        try {
-            await updateRecording(project.id, renaming.id, { title: renameDraft });
-            toast.success("Recording renamed");
-            setRenaming(null);
-            void refresh(currentCursor);
-        } catch (e) {
-            toast.error(`rename: ${humanizeError(e)}`);
-        }
+        await updateRecording(project.id, renaming.id, { title: renameDraft });
+        toast.success("Recording renamed");
+        setRenaming(null);
+        void refresh();
     };
 
     // <a download> can't carry an Authorization header, so we fetch the blob
@@ -194,10 +167,8 @@ export default function RecordingsPage() {
         }
     };
 
-    const I = icons;
-
     return (
-        <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
+        <PageBody>
             <FilterToolbar
                 search={{
                     value: query,
@@ -206,128 +177,91 @@ export default function RecordingsPage() {
                     minWidth: 280,
                 }}
                 filters={
-                    <Select
-                        value={statusFilter || "__all__"}
-                        onValueChange={(v) =>
-                            setStatusFilter(v === "__all__" ? "" : (v as RecordingStatus))
-                        }
-                    >
-                        <SelectTrigger size="sm" className="min-w-[150px]">
-                            <SelectValue placeholder="Status" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="__all__">All statuses</SelectItem>
-                            <SelectItem value="completed">completed</SelectItem>
-                            <SelectItem value="recording">recording</SelectItem>
-                            <SelectItem value="failed">failed</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <OptionSelect
+                        aria-label="Status"
+                        size="sm"
+                        className="min-w-[150px]"
+                        value={statusFilter}
+                        onChange={(v) => setStatusFilter(v as RecordingStatus | "")}
+                        options={[{ value: "", label: "All statuses" }, "completed", "recording", "failed"]}
+                    />
                 }
-                count={
-                    items === null
-                        ? "Loading…"
-                        : `${total.toLocaleString()} session${total === 1 ? "" : "s"}${
-                              totalPagesHint > 1
-                                  ? ` · page ${pageNumber} of ${totalPagesHint}`
-                                  : ""
-                          }`
-                }
+                count={countLabel(items === null ? null : total, pageNumber)}
                 refreshLoading={loading}
-                onRefresh={() => refresh(currentCursor)}
+                onRefresh={() => refresh()}
             />
 
-            <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
-                <RecordingPolicyNotice policy={recordingsQuery.data} />
-                {error && (
-                    <div
-                        style={{
-                            marginBottom: space[4],
-                            padding: `${space[3]} ${space[4]}`,
-                            border: `1px solid ${palette.danger}`,
-                            borderRadius: radius.md,
-                            color: palette.danger,
-                            fontSize: font.size.sm,
-                        }}
-                    >
-                        {humanizeError(error)}
-                    </div>
-                )}
-                {!items && (
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent: "center",
-                            alignItems: "center",
-                            padding: 80,
-                        }}
-                    >
-                        <Loader2 className="size-5 animate-spin text-text-muted" />
-                    </div>
-                )}
-                {items && items.length === 0 && (
-                    <EmptyState
-                        icon={<I.shell className="size-5" />}
-                        title="No recordings yet"
-                        description={emptyRecordingsDescription(recordingsQuery.data)}
-                    />
-                )}
-                {items && items.length > 0 && (
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
-                            gap: space[4],
-                        }}
-                    >
-                        {items.map((rec) => (
-                            <RecordingCard
-                                key={rec.id}
-                                rec={rec}
-                                projectId={project.id}
-                                onPreview={() => setPreviewing(rec)}
-                                onRename={() => {
-                                    setRenameDraft(rec.title || "");
-                                    setRenaming(rec);
-                                }}
-                                onDelete={() => setDeleting(rec)}
-                                onDownload={() => downloadRecording(rec)}
-                            />
-                        ))}
-                    </div>
-                )}
+            <RecordingPolicyNotice policy={recordingsQuery.data} />
+            {items && <InlineError error={error} onRetry={() => refresh()} />}
+            {!items && (
+                <StateView state="loading" what="recordings" error={error} onRetry={() => refresh()} />
+            )}
+            {items?.length === 0 && (
+                <NoRecordings
+                    filtered={debouncedQuery !== "" || statusFilter !== ""}
+                    policy={recordingsQuery.data}
+                    onClear={() => {
+                        setQuery("");
+                        setStatusFilter("");
+                    }}
+                />
+            )}
+            {items && items.length > 0 && (
+                <div
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+                        gap: space[4],
+                    }}
+                >
+                    {items.map((rec) => (
+                        <RecordingCard
+                            key={rec.id}
+                            rec={rec}
+                            projectId={project.id}
+                            onPreview={() => setPreviewing(rec)}
+                            onRename={() => {
+                                setRenameDraft(rec.title || "");
+                                setRenaming(rec);
+                            }}
+                            onDelete={() => setDeleting(rec)}
+                            onDownload={() => downloadRecording(rec)}
+                        />
+                    ))}
+                </div>
+            )}
 
-                {items && items.length > 0 && (
-                    <div
-                        style={{
-                            display: "flex",
-                            justifyContent: "center",
-                            alignItems: "center",
-                            gap: space[3],
-                            marginTop: space[6],
-                        }}
+            {items && items.length > 0 && (
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "center",
+                        alignItems: "center",
+                        gap: space[3],
+                        marginTop: space[6],
+                    }}
+                >
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={pageStack.length <= 1 || loading}
+                        onClick={handlePrevPage}
                     >
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={pageStack.length <= 1 || loading}
-                            onClick={handlePrevPage}
-                        >
-                            <ChevronLeft className="size-3.5" /> Previous
-                        </Button>
-                        <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
-                            Page {pageNumber}
-                        </span>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={!nextCursor || loading}
-                            onClick={handleNextPage}
-                        >
-                            Next <ChevronRight className="size-3.5" />
-                        </Button>
-                    </div>
-                )}
-            </div>
+                        <ChevronLeft className="size-3.5" /> Previous
+                    </Button>
+                    <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
+                        Page {pageNumber}
+                    </span>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!nextCursor || loading}
+                        onClick={handleNextPage}
+                    >
+                        Next <ChevronRight className="size-3.5" />
+                    </Button>
+                </div>
+            )}
 
             {previewing && (
                 <PreviewOverlay
@@ -338,51 +272,60 @@ export default function RecordingsPage() {
                 />
             )}
 
-            <Dialog open={renaming !== null} onOpenChange={(o) => !o && setRenaming(null)}>
-                <DialogContent className="sm:max-w-[420px]">
-                    <DialogHeader>
-                        <DialogTitle>Rename recording</DialogTitle>
-                        <DialogDescription>
-                            Give this session a memorable label so you can find it later.
-                        </DialogDescription>
-                    </DialogHeader>
+            <FormDialog
+                open={renaming !== null}
+                onOpenChange={(o) => !o && setRenaming(null)}
+                title="Rename recording"
+                description="Give this session a memorable label so you can find it later."
+                submitLabel="Save"
+                onSubmit={handleRename}
+            >
+                <Field label="Title">
                     <Input
                         placeholder="rotating wp creds on web-04"
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
                         autoFocus
                     />
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setRenaming(null)}>
-                            Cancel
-                        </Button>
-                        <Button onClick={handleRename}>Save</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                </Field>
+            </FormDialog>
 
-            <Dialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
-                <DialogContent className="sm:max-w-[420px]">
-                    <DialogHeader>
-                        <DialogTitle>Delete recording?</DialogTitle>
-                        <DialogDescription>
-                            This removes the .cast file from disk and the audit row. This
-                            action can't be undone.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleting(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={() => deleting && handleDelete(deleting)}
-                        >
-                            Delete
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-        </div>
+            <ConfirmDialog
+                open={deleting !== null}
+                onOpenChange={(o) => !o && setDeleting(null)}
+                title="Delete recording?"
+                description="This removes the .cast file from disk and the audit row. This action can't be undone."
+                confirmLabel="Delete"
+                destructive
+                onConfirm={() => deleting && handleDelete(deleting)}
+            />
+        </PageBody>
+    );
+}
+
+function countLabel(total: number | null, page: number): string {
+    if (total === null) return "";
+    const sessions = `${total.toLocaleString()} session${total === 1 ? "" : "s"}`;
+    return total > PAGE_SIZE ? `${sessions} · page ${page} of ${Math.ceil(total / PAGE_SIZE)}` : sessions;
+}
+
+// NoRecordings says why there is nothing to list.
+function NoRecordings({
+    filtered,
+    policy,
+    onClear,
+}: {
+    filtered: boolean;
+    policy: Parameters<typeof emptyRecordingsDescription>[0];
+    onClear: () => void;
+}) {
+    if (filtered) return <StateView state="no-match" what="recordings" onClear={onClear} />;
+    return (
+        <StateView
+            state="empty"
+            icon={<icons.shell className="size-5" />}
+            title="No recordings yet"
+            description={emptyRecordingsDescription(policy)}
+        />
     );
 }

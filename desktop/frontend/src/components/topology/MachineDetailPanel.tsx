@@ -18,6 +18,8 @@ import { Separator } from "@/components/ui/separator";
 import { TopologyMachine, TopologySession } from "@/lib/api";
 import { fromNowPrecise } from "@/lib/time";
 import { palette } from "@/layout/theme";
+import DataList from "@/components/DataList";
+import StatusDot from "@/components/StatusDot";
 
 interface Props {
     machine: TopologyMachine | null;
@@ -25,6 +27,9 @@ interface Props {
     liveSessions: TopologySession[];
     onClose: () => void;
 }
+
+const UP = { tone: "success", title: "Connected" } as const;
+const DOWN = { tone: "neutral", title: "Not connected" } as const;
 
 export default function MachineDetailPanel({
     machine,
@@ -42,20 +47,13 @@ export default function MachineDetailPanel({
                     <>
                         <SheetHeader className="mb-6">
                             <div className="flex items-center gap-2 mb-1">
-                                <div
-                                    className="size-2.5 rounded-full"
-                                    style={{
-                                        background: isUp
-                                            ? palette.success
-                                            : palette.textMuted,
-                                    }}
-                                />
+                                <StatusDot {...(isUp ? UP : DOWN)} />
                                 <SheetTitle className="text-lg">
                                     {machine.hostname || machine.host_id.slice(0, 12)}
                                 </SheetTitle>
                             </div>
                             <SheetDescription className="flex items-center gap-2">
-                                <Badge variant="outline" className="font-mono font-normal">
+                                <Badge className="font-mono">
                                     {machine.host_id.slice(0, 8)}
                                 </Badge>
                                 <span>•</span>
@@ -92,13 +90,15 @@ export default function MachineDetailPanel({
 
                             <section>
                                 <h3 className="text-sm font-medium mb-4">Host Information</h3>
-                                <dl className="grid grid-cols-[100px_1fr] gap-y-3">
-                                    <Kv k="OS" v={machine.os} />
-                                    <Kv k="Platform" v={sys?.platform} />
-                                    <Kv k="Kernel" v={sys?.kernel_version} />
-                                    <Kv k="Platform Ver" v={sys?.platform_version} />
-                                    <Kv k="Last Seen" v={fromNowPrecise(machine.last_seen_at)} />
-                                </dl>
+                                <DataList
+                                    items={[
+                                    { label: "OS", value: machine.os },
+                                    { label: "Platform", value: sys?.platform },
+                                    { label: "Kernel", value: sys?.kernel_version },
+                                    { label: "Platform Ver", value: sys?.platform_version },
+                                    { label: "Last Seen", value: fromNowPrecise(machine.last_seen_at) },
+                                    ]}
+                                />
                             </section>
 
                             {(sys?.mem_total_bytes ?? 0) > 0 && (
@@ -108,10 +108,12 @@ export default function MachineDetailPanel({
                                         <h3 className="text-sm font-medium mb-3">
                                             Hardware
                                         </h3>
-                                        <dl className="grid grid-cols-[100px_1fr] gap-y-3">
-                                            <Kv k="Total RAM" v={`${((sys?.mem_total_bytes ?? 0) / 1024 / 1024 / 1024).toFixed(1)} GiB`} />
-                                            <Kv k="Uptime" v={`${((sys?.uptime_seconds ?? 0) / 3600).toFixed(1)} hours`} />
-                                        </dl>
+                                        <DataList
+                                            items={[
+                                                    { label: "Total RAM", value: `${((sys?.mem_total_bytes ?? 0) / 1024 / 1024 / 1024).toFixed(1)} GiB` },
+                                                    { label: "Uptime", value: `${((sys?.uptime_seconds ?? 0) / 3600).toFixed(1)} hours` },
+                                            ]}
+                                        />
                                     </section>
                                 </>
                             )}
@@ -120,15 +122,6 @@ export default function MachineDetailPanel({
                 )}
             </SheetContent>
         </Sheet>
-    );
-}
-
-function Kv({ k, v, mono }: { k: string; v?: string; mono?: boolean }) {
-    return (
-        <>
-            <dt className="text-xs" style={{ color: palette.textMuted }}>{k}</dt>
-            <dd className={mono ? "font-mono text-xs truncate" : "text-xs"}>{v ?? "—"}</dd>
-        </>
     );
 }
 

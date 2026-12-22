@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { CheckCircle2, Loader2, ShieldX, XCircle } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import EmptyState from "../components/EmptyState";
 import Mono from "../components/Mono";
 import RemoteAddr from "../components/RemoteAddr";
 import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { font, palette, radius, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import {
     Host,
     approveHost,
@@ -17,19 +16,8 @@ import {
 } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
 import { qk } from "../lib/queryKeys";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApproveButton, PendingConflict } from "./fleet/cards/HostConflict";
+import { ApproveButton, PendingConflict, RejectButton } from "./fleet/cards/HostConflict";
 import {
     Table,
     TableBody,
@@ -38,6 +26,11 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
+import { Badge } from "@/components/ui/badge";
+import Card from "@/components/Card";
+import Toolbar from "@/components/Toolbar";
 
 // ApprovalsPage is the per-project queue of fresh agent enrollments
 // awaiting an admin decision. Every fresh enroll lands here unless
@@ -45,9 +38,7 @@ import {
 // check the reported hostname / IP / OS, optionally drop a reason
 // note, and click Approve or Reject.
 //
-// Renders body-only — the parent FleetPage owns the page chrome
-// (Fleet title, sub-tab strip, Enroll button) so this surface only
-// adds a small toolbar (count + refresh) and the table.
+// A tab of EnrollmentPage, which owns the heading.
 //
 // Reject is destructive (the agent's cert chain still validates, but
 // the link gate refuses the next reconnect — to retry, the host has
@@ -59,7 +50,7 @@ export default function ApprovalsPage() {
     const project = useCurrentProject();
     const qc = useQueryClient();
 
-    const { data, isFetching, refetch } = useQuery({
+    const { data: hosts, error, isFetching, refetch } = useQuery({
         queryKey: qk.pendingHosts(project.id),
         queryFn: () => listPendingApprovals(project.id),
         // Live polling so a host that just enrolled appears within a
@@ -67,7 +58,6 @@ export default function ApprovalsPage() {
         refetchInterval: 5000,
         refetchIntervalInBackground: false,
     });
-    const hosts = data ?? [];
 
     function invalidatePending() {
         void qc.invalidateQueries({ queryKey: qk.pendingHosts(project.id) });
@@ -91,43 +81,36 @@ export default function ApprovalsPage() {
             toast.success("Host rejected");
             invalidatePending();
         },
-        onError: (e) => toast.error(humanizeError(e)),
     });
 
     return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-            <div
-                style={{
-                    flexShrink: 0,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: `${space[2]} ${space[4]}`,
-                    borderBottom: `1px solid ${palette.border}`,
-                    background: palette.rail,
-                    fontSize: font.size.xs,
-                    color: palette.textMuted,
-                }}
-            >
-                <span>
-                    {hosts.length} pending · auto-expire 24 h
-                </span>
-                <RefreshButton
-                    onClick={() => void refetch()}
-                    loading={isFetching}
-                    aria-label="Refresh pending approvals"
-                />
-            </div>
-            <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: space[4] }}>
-                {hosts.length === 0 ? (
-                    <EmptyState
-                        icon={<CheckCircle2 />}
-                        title="No pending hosts"
-                        description="Fresh enrollments land here. New agents that try to open a link
-                            before approval are turned away with HTTP 425; they retry on a
-                            backoff and connect automatically once you Approve."
+        <div className="grid gap-4">
+            <Toolbar
+                left={
+                    <span className="text-xs text-text-muted">
+                        {hosts ? `${hosts.length} pending · ` : ""}auto-expire 24 h
+                    </span>
+                }
+                right={
+                    <RefreshButton
+                        onClick={() => void refetch()}
+                        loading={isFetching}
+                        aria-label="Refresh pending approvals"
                     />
-                ) : (
+                }
+            />
+            {hosts && <InlineError error={error} onRetry={refetch} />}
+            {!hosts ? (
+                <StateView state="loading" what="pending hosts" error={error} onRetry={refetch} />
+            ) : hosts.length === 0 ? (
+                <StateView
+                    state="empty"
+                    icon={<CheckCircle2 />}
+                    title="No pending hosts"
+                    description="Fresh enrollments land here. New agents that try to open a link before approval are turned away with HTTP 425; they retry on a backoff and connect automatically once you Approve."
+                />
+            ) : (
+                <Card flush>
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -151,14 +134,14 @@ export default function ApprovalsPage() {
                                         approveMu.mutate({ hid: h.id, reason })
                                     }
                                     onReject={(reason) =>
-                                        rejectMu.mutate({ hid: h.id, reason })
+                                        rejectMu.mutateAsync({ hid: h.id, reason })
                                     }
                                 />
                             ))}
                         </TableBody>
                     </Table>
-                )}
-            </div>
+                </Card>
+            )}
         </div>
     );
 }
@@ -174,10 +157,9 @@ function ApprovalRow({
     approving: boolean;
     rejecting: boolean;
     onApprove: (reason: string) => void;
-    onReject: (reason: string) => void;
+    onReject: (reason: string) => unknown;
 }) {
     const [reason, setReason] = useState("");
-    const [confirmReject, setConfirmReject] = useState(false);
 
     return (
         <TableRow>
@@ -212,20 +194,12 @@ function ApprovalRow({
                     {host.fingerprint.slice(0, 16)}…
                 </Mono>
                 {host.fingerprint_fallback && (
-                    <span
+                    <Badge
+                        className="ml-1.5"
                         title="Agent didn't report a stable platform machine_id; identity is hostname + sorted MACs"
-                        style={{
-                            marginLeft: 6,
-                            padding: "1px 5px",
-                            borderRadius: radius.sm,
-                            fontSize: font.size.xs,
-                            background: palette.surface,
-                            border: `1px solid ${palette.border}`,
-                            color: palette.textMuted,
-                        }}
                     >
                         fallback
-                    </span>
+                    </Badge>
                 )}
             </TableCell>
             <TableCell>
@@ -250,61 +224,16 @@ function ApprovalRow({
                         onApprove={() => onApprove(reason.trim())}
                         reason={reason.trim()}
                     />
-                    <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={approving || rejecting}
-                        onClick={() => setConfirmReject(true)}
-                        title="Refuse this enrollment; the host must re-enroll with a fresh install token to try again"
-                    >
-                        {rejecting ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                            <XCircle className="size-3.5" />
-                        )}
-                        Reject
-                    </Button>
+                    <RejectButton
+                        host={host}
+                        disabled={approving}
+                        rejecting={rejecting}
+                        onReject={() => onReject(reason.trim())}
+                        reason={reason.trim()}
+                    />
                 </div>
             </TableCell>
 
-            <AlertDialog open={confirmReject} onOpenChange={setConfirmReject}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            <ShieldX
-                                className="size-4 inline-block mr-2"
-                                style={{ color: palette.danger }}
-                            />
-                            Reject {host.hostname || "this host"}?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            The agent's cert chain stays valid, but the link gate
-                            will refuse the next reconnect. To retry, the operator
-                            of <Mono>{host.hostname || host.fingerprint.slice(0, 16)}</Mono>{" "}
-                            must re-enroll with a fresh install token.
-                            {reason ? (
-                                <>
-                                    <br />
-                                    <br />
-                                    Recorded reason: <em>{reason}</em>
-                                </>
-                            ) : null}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => {
-                                setConfirmReject(false);
-                                onReject(reason.trim());
-                            }}
-                        >
-                            Reject host
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
         </TableRow>
     );
 }

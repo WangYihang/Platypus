@@ -5,11 +5,12 @@ import {
     createBrowserRouter,
     useRouteError,
 } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 
-import { font, palette, radius } from "./layout/theme";
+import { font, palette } from "./layout/theme";
 import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
+import StateView from "@/components/StateView";
+import { Button } from "@/components/ui/button";
 
 // Every page component is code-split into its own chunk. The app shell
 // (RequireAuth + ProjectShell + layout primitives) stays eagerly
@@ -50,19 +51,7 @@ const Servers = lazy(() => import("./pages/Servers"));
 // jank around the sidebar chrome that's already mounted.
 function routeFallback(): ReactNode {
     return (
-        <div
-            style={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                width: "100%",
-                height: "100%",
-                minHeight: 200,
-                background: palette.main,
-            }}
-        >
-            <Loader2 className="size-5 animate-spin text-text-muted" />
-        </div>
+        <StateView state="loading" />
     );
 }
 
@@ -118,20 +107,7 @@ function RootErrorBoundary() {
             <p style={{ marginBottom: "2rem", color: palette.textMuted, maxWidth: "600px" }}>
                 {error?.message || "An unknown error occurred while rendering this page."}
             </p>
-            <button
-                style={{
-                    padding: "0.5rem 1rem",
-                    borderRadius: radius.md,
-                    background: palette.accent,
-                    color: palette.accentFg,
-                    border: "none",
-                    cursor: "pointer",
-                    fontWeight: 500,
-                }}
-                onClick={() => window.location.reload()}
-            >
-                Reload Page
-            </button>
+            <Button onClick={() => window.location.reload()}>Reload page</Button>
         </div>
     );
 }

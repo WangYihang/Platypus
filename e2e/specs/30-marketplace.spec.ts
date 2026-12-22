@@ -28,13 +28,14 @@ test.describe("marketplace", () => {
         // configured in the e2e env so the search returns nothing
         // and the status row reads "never synced".
         await expect(page.getByText(/Catalog has never been synced\./i)).toBeVisible();
-        await expect(page.getByText(/No plugins found/i)).toBeVisible();
+        await expect(page.getByText(/No plugins yet/i)).toBeVisible();
 
         // Search box renders + is editable.
         const search = page.getByPlaceholder(/Search by plugin name/i);
         await search.fill("noop");
-        // Empty + filtered → empty-state copy mentions the query.
-        await expect(page.getByText(/No marketplace plugin matches "noop"/i)).toBeVisible();
+        // Empty + filtered → the no-match state, which can be cleared.
+        await expect(page.getByText(/No plugins match/i)).toBeVisible();
+        await expect(page.getByRole("button", { name: /Clear/i })).toBeVisible();
 
         await page.screenshot({
             path: shotPath("30-marketplace-empty.png"),

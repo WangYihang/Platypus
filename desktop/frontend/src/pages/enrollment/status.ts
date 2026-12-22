@@ -4,8 +4,7 @@
 // "pending" + green and conclude the action has succeeded; the actual
 // success state is "consumed", which we surface as "Used" in green.
 //
-// Tones map to StatusPill's existing tone vocabulary
-// (desktop/frontend/src/components/StatusPill.tsx). "pending" used to
+// Tones are those of ui/badge. "pending" used to
 // be "neutral" (gray), which read as inert/disabled — operators saw
 // "Unused" + gray and assumed the install command had gone stale.
 // Switching to "info" (blue) signals "ready, waiting for the agent",

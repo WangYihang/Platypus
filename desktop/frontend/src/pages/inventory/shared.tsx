@@ -3,23 +3,12 @@ import { ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
-import EmptyState from "../../components/EmptyState";
-import Mono from "../../components/Mono";
-import { font, palette, radius, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import { ExportFormat, Host, exportInventoryBlob } from "../../lib/api";
-import { deniedPermission } from "../../lib/deniedPermission";
 import { humanizeError } from "../../lib/humanizeError";
 
 import { Button } from "@/components/ui/button";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-
-const ALL = "_all";
+import OptionSelect from "@/components/OptionSelect";
 
 export function HostSelect({
     hosts,
@@ -31,19 +20,17 @@ export function HostSelect({
     onChange: (v: string) => void;
 }) {
     return (
-        <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? "" : v)}>
-            <SelectTrigger style={{ minWidth: 180 }} size="sm" aria-label="Host">
-                <SelectValue placeholder="All hosts" />
-            </SelectTrigger>
-            <SelectContent>
-                <SelectItem value={ALL}>All hosts</SelectItem>
-                {hosts.map((h) => (
-                    <SelectItem key={h.id} value={h.id}>
-                        {h.primary_alias || h.hostname || h.id}
-                    </SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
+        <OptionSelect
+            aria-label="Host"
+            size="sm"
+            className="min-w-44"
+            value={value}
+            onChange={onChange}
+            options={[
+                { value: "", label: "All hosts" },
+                ...hosts.map((h) => ({ value: h.id, label: h.primary_alias || h.hostname || h.id })),
+            ]}
+        />
     );
 }
 
@@ -106,36 +93,6 @@ export function ExportButtons({
                     Export {f.toUpperCase()}
                 </Button>
             ))}
-        </div>
-    );
-}
-
-export function SearchError({ error, what }: { error: unknown; what: string }) {
-    const perm = deniedPermission(error);
-    if (perm) {
-        return (
-            <EmptyState
-                title={`You cannot search ${what}`}
-                description={
-                    <span>
-                        Your project role lacks the <Mono>{perm}</Mono> permission.
-                    </span>
-                }
-            />
-        );
-    }
-    return (
-        <div
-            role="alert"
-            style={{
-                padding: `${space[2]} ${space[3]}`,
-                border: `1px solid ${palette.danger}`,
-                borderRadius: radius.md,
-                color: palette.danger,
-                fontSize: font.size.xs,
-            }}
-        >
-            {humanizeError(error)}
         </div>
     );
 }

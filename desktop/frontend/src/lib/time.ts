@@ -3,6 +3,7 @@
 
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
+import type { Tone } from "@/layout/theme";
 
 dayjs.extend(relativeTime);
 
@@ -83,10 +84,12 @@ export function hostPending(h: HostPresence): boolean {
     return h.approval_status === "pending";
 }
 
-// hostDot is the StatusDot status of a host.
-export function hostDot(h: HostPresence): "online" | "offline" | "warning" {
-    if (hostPending(h)) return "warning";
-    return hostOnline(h) ? "online" : "offline";
+// hostState is how a host's presence reads, for StatusDot and Badge.
+export function hostState(h: HostPresence): { tone: Tone; label: string } {
+    if (hostPending(h)) return { tone: "warning", label: "Pending approval" };
+    return hostOnline(h)
+        ? { tone: "success", label: "Online" }
+        : { tone: "neutral", label: "Offline" };
 }
 
 // hostCounts splits a host list by presence; pending hosts are neither

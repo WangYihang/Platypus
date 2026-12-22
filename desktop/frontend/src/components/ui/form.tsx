@@ -7,6 +7,7 @@ import {
   useFormContext,
   useFormState,
   type ControllerProps,
+  type ControllerRenderProps,
   type FieldPath,
   type FieldValues,
 } from "react-hook-form"
@@ -153,6 +154,35 @@ function FormMessage({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
+// FormRow is one labelled field of a react-hook-form form: label, control,
+// hint and error, wired together.
+function FormRow<TFieldValues extends FieldValues, TName extends FieldPath<TFieldValues>>({
+  control,
+  name,
+  label,
+  description,
+  children,
+}: Pick<ControllerProps<TFieldValues, TName>, "control" | "name"> & {
+  label: React.ReactNode
+  description?: React.ReactNode
+  children: (field: ControllerRenderProps<TFieldValues, TName>) => React.ReactNode
+}) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>{children(field)}</FormControl>
+          {description && <FormDescription>{description}</FormDescription>}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  )
+}
+
 export {
   useFormField,
   Form,
@@ -162,4 +192,5 @@ export {
   FormDescription,
   FormMessage,
   FormField,
+  FormRow,
 }

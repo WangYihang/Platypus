@@ -705,13 +705,16 @@ processes / tunnels) stay the same so deep links keep working.
 
 | Need                               | Reuse                                                    |
 |------------------------------------|----------------------------------------------------------|
-| Page chrome / header               | `components/PageShell.tsx`, `PageHeader.tsx`             |
+| Page chrome / header               | `components/PageShell.tsx`                               |
 | Sub-tab strips                     | `components/ui/tabs` (already used by AuditPage)         |
 | Search + facets + count + ⟳        | `components/FilterToolbar.tsx`                           |
 | KPI tiles                          | `components/MetricCard.tsx`                              |
 | Charts                             | `components/charts/LineChartCard.tsx`, `BarChartCard.tsx`|
 | Mesh graph                         | `components/topology/MeshGraph.tsx`                      |
-| Status badges in header            | `components/StatusPills.tsx`                             |
+| Status badges                      | `components/ui/badge.tsx`                                |
+| Loading, empty, error, no access   | `components/StateView.tsx`, `InlineError.tsx`            |
+| Dialogs                            | `components/FormDialog.tsx`, `ConfirmDialog.tsx`,        |
+|                                    | `SecretDialog.tsx`                                       |
 | Per-user toggle (cards/table)      | `lib/preferences.ts` `usePreference`                     |
 | Cmd-K                              | `layout/CommandPalette.tsx` (register new routes)        |
 | Terminal session lifecycle         | `terminal/GlobalTerminalContext.ts` — wire into the new  |

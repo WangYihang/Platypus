@@ -8,8 +8,8 @@ import {
 } from "lucide-react";
 
 import Mono from "../../components/Mono";
-import StatusPill from "../../components/StatusPill";
 import { palette, space } from "../../layout/theme";
+import { Badge } from "@/components/ui/badge";
 
 // Small presentational helpers shared across the Host Info / Sessions
 // surfaces. Co-located so adding a new pill / status mapping doesn't
@@ -25,12 +25,12 @@ export function ApprovalStatusPill({
     status: "pending" | "approved" | "rejected";
 }) {
     if (status === "approved") {
-        return <StatusPill tone="success">approved</StatusPill>;
+        return <Badge tone="success">approved</Badge>;
     }
     if (status === "rejected") {
-        return <StatusPill tone="danger">rejected</StatusPill>;
+        return <Badge tone="danger">rejected</Badge>;
     }
-    return <StatusPill tone="warning">Pending approval</StatusPill>;
+    return <Badge tone="warning">Pending approval</Badge>;
 }
 
 // BuildVersionValue renders the host's running agent build_version
@@ -56,9 +56,9 @@ export function BuildVersionValue({
     return (
         <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
             <Mono>{version}</Mono>
-            {cmp === "match" && <StatusPill tone="success">up to date</StatusPill>}
+            {cmp === "match" && <Badge tone="success">up to date</Badge>}
             {cmp === "mismatch" && (
-                <StatusPill tone="warning">{`outdated · latest ${latest}`}</StatusPill>
+                <Badge tone="warning">{`outdated · latest ${latest}`}</Badge>
             )}
         </span>
     );

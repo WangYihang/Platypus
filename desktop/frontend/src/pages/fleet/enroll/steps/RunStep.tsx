@@ -1,14 +1,12 @@
 import { useMemo, useState } from "react";
-import { Copy } from "lucide-react";
-import { toast } from "sonner";
 
 import Mono from "../../../../components/Mono";
 import { font, palette } from "../../../../layout/theme";
 import { IssueInstallResponse } from "../../../../lib/api";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DownloaderPicker, { defaultDownloader } from "../DownloaderPicker";
+import CopyBlock from "@/components/CopyBlock";
 
 interface Props {
     result: IssueInstallResponse;
@@ -93,11 +91,6 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
         </>
     );
 
-    async function copy(text: string) {
-        await navigator.clipboard.writeText(text);
-        toast.success("Copied to clipboard");
-    }
-
     return (
         <div className="space-y-3" data-testid="enroll-wizard-run">
             <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
@@ -121,8 +114,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                         skipTLS={skipTLS}
                         onSkipTLSChange={setSkipTLS}
                     />
-                    <CodeBlock>{scriptOneLiner}</CodeBlock>
-                    <CopyRow text={scriptOneLiner} onCopy={copy} />
+                    <CopyBlock text={scriptOneLiner} />
                 </TabsContent>
                 <TabsContent value="bundle" className="mt-3 space-y-2">
                     <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
@@ -136,8 +128,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                         skipTLS={skipTLS}
                         onSkipTLSChange={setSkipTLS}
                     />
-                    <CodeBlock>{bundleOneLiner}</CodeBlock>
-                    <CopyRow text={bundleOneLiner} onCopy={copy} />
+                    <CopyBlock text={bundleOneLiner} />
                 </TabsContent>
             </Tabs>
         </div>
@@ -184,31 +175,6 @@ function OptionsRow({
                 />
                 Skip TLS verification
             </label>
-        </div>
-    );
-}
-
-function CodeBlock({ children }: { children: React.ReactNode }) {
-    return (
-        <pre className="rounded border border-border bg-surface p-3 font-mono text-xs break-all whitespace-pre-wrap">
-            {children}
-        </pre>
-    );
-}
-
-function CopyRow({
-    text,
-    onCopy,
-}: {
-    text: string;
-    onCopy: (text: string) => void;
-}) {
-    return (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <Button variant="outline" size="sm" onClick={() => onCopy(text)}>
-                <Copy className="size-3.5" />
-                Copy
-            </Button>
         </div>
     );
 }

@@ -1,11 +1,12 @@
 import { Suspense, lazy } from "react";
-import { Eye, Loader2, Pencil, X } from "lucide-react";
+import { Eye, Pencil, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { FileEntryDTO } from "@wails/go/app/App";
 
 import { joinPath } from "./paths";
 import { pickViewerKind } from "./viewerKind";
+import StateView from "@/components/StateView";
 
 // Lazy-loaded so CodeMirror's ~300 KiB payload doesn't land unless a file is opened.
 const FileEditor = lazy(() => import("./FileEditor"));
@@ -87,10 +88,7 @@ export default function FilePreview({
                 {entry ? (
                     <Suspense
                         fallback={
-                            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                                <Loader2 className="size-4 animate-spin" />
-                                Loading editor…
-                            </div>
+                            <StateView state="loading" what="the viewer" />
                         }
                     >
                         <Viewer
@@ -149,7 +147,6 @@ function Viewer({
                 projectID={projectID}
                 sessionHash={sessionHash}
                 path={fullPath}
-                size={entry.size}
             />
         );
     }
@@ -191,7 +188,6 @@ function Viewer({
             projectID={projectID}
             sessionHash={sessionHash}
             path={fullPath}
-            size={entry.size}
             onSaved={onReload}
         />
     );

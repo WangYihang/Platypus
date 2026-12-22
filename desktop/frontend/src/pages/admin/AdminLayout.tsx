@@ -1,15 +1,13 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { palette, space } from "../../layout/theme";
+import ViewTabs from "@/components/ViewTabs";
+import StateView from "@/components/StateView";
+import { getSessionUser } from "@/lib/auth";
 
 // AdminLayout is the parent route for /admin/* — Users, Access Control,
-// Settings and Plugin publishers share the sub-tab strip the Admin
-// top-tab opens. Body
-// stays an Outlet so each child page keeps owning its own PageShell
-// (StatusPills, RefreshButton, primary actions). The strip lives in a
-// thin band above the outlet rather than inside PageHeader so the
-// individual pages don't have to plumb identical Tabs JSX through.
+// Settings and Plugin publishers share one strip of tabs. Each child page
+// keeps its own PageShell.
 const TABS = ["users", "access-control", "settings", "plugin-publishers"] as const;
 type AdminTab = (typeof TABS)[number];
 
@@ -39,21 +37,18 @@ export default function AdminLayout() {
                     borderBottom: `1px solid ${palette.border}`,
                 }}
             >
-                <Tabs
+                <ViewTabs
                     value={activeTab}
-                    onValueChange={(v) => navigate(`/admin/${v}`)}
-                >
-                    <TabsList className="h-7">
-                        {TABS.map((t) => (
-                            <TabsTrigger key={t} value={t}>
-                                {TAB_LABELS[t]}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </Tabs>
+                    onChange={(v) => navigate(`/admin/${v}`)}
+                    options={TABS.map((t) => ({ value: t, label: TAB_LABELS[t] }))}
+                />
             </div>
             <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-                <Outlet />
+                {getSessionUser()?.role === "admin" ? (
+                    <Outlet />
+                ) : (
+                    <StateView state="denied" what="server administration" role="admin" />
+                )}
             </div>
         </div>
     );

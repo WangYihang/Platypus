@@ -23,20 +23,21 @@ export default function HostTagChips({
                 const tag = formatTag(t);
                 const on = active.includes(tag);
                 return (
-                    <Badge key={t.key} asChild variant={on ? "default" : "outline"}>
-                        <button
-                            type="button"
-                            aria-pressed={on}
-                            title={on ? `Stop filtering by ${tag}` : `Show only hosts tagged ${tag}`}
-                            className="cursor-pointer font-mono text-xs"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onToggle(tag);
-                            }}
-                        >
+                    <button
+                        key={t.key}
+                        type="button"
+                        aria-pressed={on}
+                        title={on ? `Stop filtering by ${tag}` : `Show only hosts tagged ${tag}`}
+                        className="inline-flex min-h-6 cursor-pointer items-center"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggle(tag);
+                        }}
+                    >
+                        <Badge tone={on ? "info" : "neutral"} className="font-mono">
                             {tag}
-                        </button>
-                    </Badge>
+                        </Badge>
+                    </button>
                 );
             })}
         </span>

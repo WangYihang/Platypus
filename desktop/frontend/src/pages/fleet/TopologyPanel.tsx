@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
 
 import Card from "../../components/Card";
 import { useCurrentProject } from "../../layout/ProjectShell";
@@ -9,6 +8,8 @@ import MeshGraph from "../../components/topology/MeshGraph";
 import MachineDetailPanel from "../../components/topology/MachineDetailPanel";
 import LinkDetailPanel from "../../components/topology/LinkDetailPanel";
 import { useTopology } from "../hooks/useTopology";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
 
 // TopologyPanel is the Fleet page's graph view. Kept mounted under
 // FleetPage so the Cytoscape layout and user-pan/zoom state survive
@@ -38,35 +39,19 @@ export default function TopologyPanel() {
                 display: "flex",
                 flexDirection: "column",
                 gap: space[4],
-                height: "100%",
-                padding: space[6],
+                flex: 1,
+                minHeight: 0,
+                padding: `${space[1]} ${space[8]} ${space[8]}`,
             }}
         >
-            {state.loading && !state.snapshot && (
-                <Card>
-                    <div
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: space[2],
-                            padding: space[6],
-                            color: palette.textMuted,
-                        }}
-                    >
-                        <Loader2 className="size-4 animate-spin" />
-                        <span>Fetching mesh snapshot…</span>
-                    </div>
-                </Card>
-            )}
-
-            {state.error && (
-                <Card>
-                    <div style={{ padding: space[4], color: palette.danger }}>{state.error}</div>
-                </Card>
+            {!state.snapshot ? (
+                <StateView state="loading" what="the mesh" error={state.error} />
+            ) : (
+                <InlineError error={state.error} />
             )}
 
             {state.snapshot && (
-                <Card>
+                <Card flush>
                     <div
                         style={{
                             height: "calc(100vh - 260px)",

@@ -39,7 +39,7 @@ export default function HardwareCard({ host, sysInfo }: Props) {
     const gpus = sysInfo?.gpus || [];
 
     return (
-        <Card header="Hardware" padding={5}>
+        <Card header="Hardware">
             <DataList
                 items={[
                     {

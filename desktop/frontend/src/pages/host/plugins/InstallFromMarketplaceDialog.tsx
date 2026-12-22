@@ -24,6 +24,7 @@ import { InstallingView, InstallResultView } from "./InstallProgressView";
 import { explainInstallError, scopeChangeOf } from "@/pages/host/plugins/installErrors";
 import type { MarketplacePlugin } from "../../../lib/api/marketplace";
 import { MarketplacePicker, pickedDeclared } from "./MarketplacePicker";
+import { Alert } from "@/components/ui/alert";
 
 interface InstallVars {
     pluginID: string;
@@ -68,14 +69,6 @@ export default function InstallFromMarketplaceDialog({
     // waits here for approval (#475).
     const [pending, setPending] = useState<{ change: ScopeChange; vars: InstallVars } | null>(null);
 
-    // Reset the picker on every reopen — re-using state across opens
-    // would surprise an operator who closed mid-flow then reopened.
-    useResetOnOpen(open, () => {
-        setPicked(null);
-        setInstallResult(null);
-        setPending(null);
-    });
-
     const install = useMutation({
         mutationFn: (vars: InstallVars) =>
             installFromMarketplace(projectID, agentID, {
@@ -101,8 +94,15 @@ export default function InstallFromMarketplaceDialog({
             setPicked(null);
             const change = scopeChangeOf(err);
             setPending(change ? { change, vars } : null);
-            if (!change) toast.error(explainInstallError(err));
         },
+    });
+
+    // Reset the picker on every reopen — re-using state across opens
+    // would surprise an operator who closed mid-flow then reopened.
+    useResetOnOpen(open, () => {
+        setPicked(null);
+        setInstallResult(null);
+        setPending(null);
     });
 
     return (
@@ -110,7 +110,9 @@ export default function InstallFromMarketplaceDialog({
             <Dialog
                 open={open}
                 onOpenChange={(next) => {
-                    if (!next) onClose();
+                    if (next) return;
+                    install.reset();
+                    onClose();
                 }}
             >
                 <DialogContent className="max-w-2xl">
@@ -129,7 +131,7 @@ export default function InstallFromMarketplaceDialog({
                             onReset={() => setInstallResult(null)}
                         />
                     ) : install.isPending ? (
-                        <InstallingView />
+                        <InstallingView>Installing — verifying signature, extracting, loading…</InstallingView>
                     ) : pending ? (
                         <ApproveScopeChange
                             key={pending.change.digest}
@@ -139,7 +141,15 @@ export default function InstallFromMarketplaceDialog({
                             onGo={(approve) => install.mutate({ ...pending.vars, approve })}
                         />
                     ) : (
-                        <MarketplacePicker open={open} onPick={setPicked} />
+                        <>
+                            {install.isError && (
+                                <Alert tone="danger">{explainInstallError(install.error)}</Alert>
+                            )}
+                            <MarketplacePicker open={open} onPick={(p) => {
+                                    install.reset();
+                                    setPicked(p);
+                                }} />
+                        </>
                     )}
                 </DialogContent>
             </Dialog>

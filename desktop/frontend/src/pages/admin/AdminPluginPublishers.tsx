@@ -1,28 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, ShieldCheck, ShieldOff } from "lucide-react";
+import { ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 
 import Card from "@/components/Card";
-import EmptyState from "@/components/EmptyState";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import PageShell from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
-import StatusPill from "@/components/StatusPill";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { space } from "@/layout/theme";
 import { listSettings, updateSetting } from "@/lib/api";
 import {
     type PluginPublisher,
@@ -35,6 +22,11 @@ import { qk } from "@/lib/queryKeys";
 import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
 
 import TrustPublisherDialog from "./TrustPublisherDialog";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import InlineError from "@/components/InlineError";
+import SettingRow from "@/components/SettingRow";
 
 const ALLOW_UNKNOWN = "plugins.allow_unknown_publishers";
 const PUBLISHERS_KEY = ["plugin-publishers"] as const;
@@ -52,46 +44,29 @@ export default function AdminPluginPublishers() {
     const [untrusting, setUntrusting] = useState<PluginPublisher | null>(null);
     const refresh = () => qc.invalidateQueries({ queryKey: PUBLISHERS_KEY });
 
-    const untrust = useMutation({
-        mutationFn: (keyID: string) => untrustPluginPublisher(keyID),
-        onSuccess: (_r, keyID) => {
-            toast.success(`No longer trusting ${keyID}`);
-            setUntrusting(null);
-            void refresh();
-        },
-        onError: (e) => toast.error(`Untrust: ${humanizeError(e)}`),
-    });
 
     return (
         <PageShell
             title="Plugin publishers"
             subtitle="Keys that may sign the plugins this server installs · admin only"
-            bodyPadding={4}
-            bodyStyle={{ display: "flex", flexDirection: "column", gap: space[4] }}
         >
             <UnknownPublishersCard />
             <Card
-                padding={0}
+                flush
                 data-testid="plugin-publishers"
-                header={
-                    <div className="flex items-center justify-between">
-                        <span className="font-medium">Publisher keys</span>
-                        <Button size="sm" onClick={() => setTrusting({})} data-testid="trust-publisher">
-                            <ShieldCheck className="size-3.5" />
-                            Trust a key…
-                        </Button>
-                    </div>
+                header="Publisher keys"
+                actions={
+                    <Button size="sm" onClick={() => setTrusting({})} data-testid="trust-publisher">
+                        <ShieldCheck className="size-3.5" />
+                        Trust a key…
+                    </Button>
                 }
             >
-                {list.isLoading ? (
-                    <div className="flex justify-center p-6">
-                        <Loader2 className="size-5 animate-spin" />
-                    </div>
-                ) : list.error ? (
-                    <EmptyState title="Couldn't load publisher keys" description={humanizeError(list.error)} />
+                {!list.items ? (
+                    <StateView state="loading" what="publisher keys" error={list.error} onRetry={refresh} />
                 ) : (
                     <PublisherTable
-                        rows={list.items ?? []}
+                        rows={list.items}
                         onTrust={(p) => setTrusting({ keyID: p.key_id, pubkey: p.pubkey, name: p.name })}
                         onUntrust={setUntrusting}
                     />
@@ -105,31 +80,26 @@ export default function AdminPluginPublishers() {
                 onTrusted={() => void refresh()}
             />
 
-            <AlertDialog open={untrusting !== null} onOpenChange={(o) => !o && setUntrusting(null)}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Stop trusting {untrusting?.name || untrusting?.key_id}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Plugins already installed keep running. New installs and upgrades signed by key{" "}
-                            <span className="font-mono">{untrusting?.key_id}</span> are refused unless unknown publishers
-                            are allowed or the marketplace lists the key for the plugin.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            data-testid="untrust-confirm"
-                            disabled={untrust.isPending}
-                            onClick={(e) => {
-                                e.preventDefault();
-                                if (untrusting) untrust.mutate(untrusting.key_id);
-                            }}
-                        >
-                            Stop trusting
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <ConfirmDialog
+                open={untrusting !== null}
+                onOpenChange={(o) => !o && setUntrusting(null)}
+                title={`Stop trusting ${untrusting?.name || untrusting?.key_id}?`}
+                description={
+                    <>
+                        Plugins already installed keep running. New installs and upgrades signed by key{" "}
+                        <span className="font-mono">{untrusting?.key_id}</span> are refused unless unknown publishers
+                        are allowed or the marketplace lists the key for the plugin.
+                    </>
+                }
+                confirmLabel="Stop trusting"
+                destructive
+                onConfirm={async () => {
+                    if (!untrusting) return;
+                    await untrustPluginPublisher(untrusting.key_id);
+                    toast.success(`No longer trusting ${untrusting.key_id}`);
+                    void refresh();
+                }}
+            />
         </PageShell>
     );
 }
@@ -149,29 +119,28 @@ function UnknownPublishersCard() {
     });
     return (
         <Card data-testid="allow-unknown-publishers">
-            <div className="flex items-center gap-4">
-                <div className="flex-1">
-                    <div className="flex items-center gap-2 font-medium">
+            <SettingRow
+                label={
+                    <span className="flex items-center gap-2">
                         Allow unknown publishers
-                        {d && <StatusPill tone={d.source === "db" ? "info" : "neutral"}>{d.source}</StatusPill>}
-                    </div>
-                    <div className="mt-1 text-xs text-text-secondary">
-                        {d?.description ??
-                            "Install plugins signed by keys that are neither the system key, listed by the marketplace, nor trusted here."}
-                    </div>
-                </div>
-                {settings.isLoading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                ) : (
-                    <Switch
-                        aria-label="Allow unknown publishers"
-                        data-testid="allow-unknown-switch"
-                        checked={d?.effective === true}
-                        disabled={!d || save.isPending}
-                        onCheckedChange={(v) => save.mutate(v)}
-                    />
-                )}
-            </div>
+                        {d && <Badge tone={d.source === "db" ? "info" : "neutral"}>{d.source}</Badge>}
+                    </span>
+                }
+                description={
+                    d?.description ??
+                    "Install plugins signed by keys that are neither the system key, listed by the marketplace, nor trusted here."
+                }
+                borderless
+            >
+                <Switch
+                    aria-label="Allow unknown publishers"
+                    data-testid="allow-unknown-switch"
+                    checked={d?.effective === true}
+                    disabled={!d || save.isPending}
+                    onCheckedChange={(v) => save.mutate(v)}
+                />
+            </SettingRow>
+            <InlineError error={settings.error} what="Could not load this setting" onRetry={settings.refetch} />
         </Card>
     );
 }

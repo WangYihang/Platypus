@@ -5,9 +5,10 @@
 // detected backend is surfaced in the empty-state line.
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { Badge, type BadgeTone } from "../shared/Badge";
+import type { Tone } from "@/layout/theme";
 import { palette } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
+import { Badge } from "@/components/ui/badge";
 
 interface FirewallRule {
     id?: string;
@@ -34,7 +35,7 @@ interface ListFirewallRulesResponse {
     hasMore?: boolean;
 }
 
-const ACTION_TONE: Record<string, BadgeTone> = {
+const ACTION_TONE: Record<string, Tone> = {
     allow: "success",
     pass: "success",
     deny: "danger",
@@ -47,7 +48,7 @@ const ACTION_TONE: Record<string, BadgeTone> = {
 
 function ActionBadge({ action }: { action: string }) {
     return (
-        <Badge tone={ACTION_TONE[action.toLowerCase()] ?? "muted"} shape="tag">
+        <Badge tone={ACTION_TONE[action.toLowerCase()] ?? "neutral"}>
             {action || "—"}
         </Badge>
     );

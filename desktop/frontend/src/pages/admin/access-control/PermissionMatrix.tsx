@@ -1,87 +1,58 @@
 import { useMemo } from "react";
 
-import Mono from "../../../components/Mono";
-import { font, palette, space } from "../../../layout/theme";
-import { type RBACPermission } from "../../../lib/api";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import CheckboxLabel from "@/components/CheckboxLabel";
+import Mono from "@/components/Mono";
+import type { RBACPermission } from "@/lib/api";
+
+type Permission = Pick<RBACPermission, "slug" | "resource"> & Partial<RBACPermission>;
 
 interface Props {
-    permissions: RBACPermission[];
+    label?: string;
+    permissions: Permission[];
     selected: Set<string>;
-    onToggle: (slug: string) => void;
+    onChange: (selected: Set<string>) => void;
 }
 
-// Resource-grouped checkbox grid for picking a role's permission set.
-// Used by both Create and Edit role dialogs.
-export default function PermissionMatrix({ permissions, selected, onToggle }: Props) {
+// PermissionMatrix picks permissions, grouped by the resource they are on:
+// what a role holds, and the scopes of an access token.
+export default function PermissionMatrix({ label = "Permissions", permissions, selected, onChange }: Props) {
     const grouped = useMemo(() => {
-        const m = new Map<string, RBACPermission[]>();
-        for (const p of permissions) {
-            const list = m.get(p.resource) ?? [];
-            list.push(p);
-            m.set(p.resource, list);
-        }
+        const m = new Map<string, Permission[]>();
+        for (const p of permissions) m.set(p.resource, [...(m.get(p.resource) ?? []), p]);
         return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
     }, [permissions]);
 
+    function toggle(slug: string, on: boolean) {
+        const next = new Set(selected);
+        if (on) next.add(slug);
+        else next.delete(slug);
+        onChange(next);
+    }
+
     return (
-        <div className="space-y-3">
-            <Label>Permissions</Label>
+        <fieldset className="grid gap-3">
+            <legend className="mb-2 text-sm font-medium">{label}</legend>
             {grouped.map(([resource, perms]) => (
                 <div key={resource}>
-                    <div
-                        style={{
-                            fontSize: font.size.xs,
-                            color: palette.textMuted,
-                            marginBottom: space[1],
-                            textTransform: "uppercase",
-                            letterSpacing: 0.5,
-                        }}
-                    >
-                        {resource}
-                    </div>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                            gap: space[2],
-                        }}
-                    >
+                    <div className="mb-1 font-mono text-xs text-text-muted">{resource}</div>
+                    <div className="grid gap-x-2 sm:grid-cols-2">
                         {perms.map((p) => (
-                            <label
+                            <CheckboxLabel
                                 key={p.slug}
-                                htmlFor={`perm-${p.slug}`}
-                                style={{
-                                    display: "flex",
-                                    alignItems: "flex-start",
-                                    gap: space[2],
-                                    fontSize: font.size.sm,
-                                    cursor: "pointer",
-                                }}
+                                checked={selected.has(p.slug)}
+                                onChange={(on) => toggle(p.slug, on)}
                             >
-                                <Checkbox
-                                    id={`perm-${p.slug}`}
-                                    checked={selected.has(p.slug)}
-                                    onCheckedChange={() => onToggle(p.slug)}
-                                />
-                                <div>
+                                <span className="py-1">
                                     <Mono>{p.slug}</Mono>
-                                    <div
-                                        style={{
-                                            color: palette.textMuted,
-                                            fontSize: font.size.xs,
-                                            marginTop: 2,
-                                        }}
-                                    >
-                                        {p.description}
-                                    </div>
-                                </div>
-                            </label>
+                                    {p.description && (
+                                        <span className="block text-xs text-text-muted">{p.description}</span>
+                                    )}
+                                </span>
+                            </CheckboxLabel>
                         ))}
                     </div>
                 </div>
             ))}
-        </div>
+        </fieldset>
     );
 }

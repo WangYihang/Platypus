@@ -5,8 +5,9 @@
 import { useState } from "react";
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { font, palette, radius, space } from "../../../../layout/theme";
+import { space } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
+import ViewTabs from "@/components/ViewTabs";
 
 interface Listener {
     proto: string;
@@ -99,7 +100,14 @@ export function Network({
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-            <ViewToggle value={view} onChange={setView} />
+            <ViewTabs
+                value={view}
+                onChange={setView}
+                options={[
+                    { value: "listeners", label: "Listeners" },
+                    { value: "connections", label: "Connections" },
+                ]}
+            />
 
             {view === "listeners" ? (
                 <RPCTable<ListenersResponse, Listener>
@@ -146,51 +154,6 @@ export function Network({
                     pagination={{ kind: "offset" }}
                 />
             )}
-        </div>
-    );
-}
-
-function ViewToggle({
-    value,
-    onChange,
-}: {
-    value: View;
-    onChange: (v: View) => void;
-}) {
-    return (
-        <div
-            role="tablist"
-            style={{
-                display: "inline-flex",
-                gap: 2,
-                background: palette.surfaceHover,
-                padding: 2,
-                borderRadius: radius.md,
-                width: "fit-content",
-            }}
-        >
-            {(["listeners", "connections"] as const).map((v) => (
-                <button
-                    key={v}
-                    role="tab"
-                    aria-selected={value === v}
-                    onClick={() => onChange(v)}
-                    style={{
-                        padding: "4px 12px",
-                        fontSize: font.size.xs,
-                        fontWeight: 500,
-                        borderRadius: radius.sm,
-                        border: "none",
-                        cursor: "pointer",
-                        background:
-                            value === v ? palette.surface : "transparent",
-                        color:
-                            value === v ? palette.textPrimary : palette.textMuted,
-                    }}
-                >
-                    {v === "listeners" ? "Listeners" : "Connections"}
-                </button>
-            ))}
         </div>
     );
 }

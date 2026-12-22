@@ -15,6 +15,8 @@
 // sites stay free to render however they like (toast.error, inline,
 // alert dialog, etc.).
 
+import { deniedPermission } from "./deniedPermission";
+
 /** Parsed shape of an HTTP rejection. */
 interface ParsedHTTP {
     status: number;
@@ -66,7 +68,7 @@ function isNetworkError(e: unknown): boolean {
  * string. Returns:
  *
  *   · 401  "Session expired — please log in again."
- *   · 403  "You don't have permission for this action."
+ *   · 403  "Your role does not allow this. …", with the permission if known
  *   · 404  "That resource no longer exists. Refresh and try again."
  *   · 409  "Conflict: <server message or fallback>."
  *   · 5xx  "Server error (<code>) — try again in a moment."
@@ -137,9 +139,9 @@ export function humanizeError(e: unknown): string {
             case 401:
                 return "Session expired — please log in again.";
             case 403:
-                return "You don't have permission for this action.";
+                return forbiddenText(e);
             case 404:
-                return "That resource no longer exists. Refresh and try again.";
+                return notFoundText(http);
             case 409:
                 return http.serverMessage
                     ? `Conflict: ${http.serverMessage}.`
@@ -176,6 +178,21 @@ export function humanizeError(e: unknown): string {
 
     const text = errorText(e).trim();
     return text === "" ? "Something went wrong. Try again." : capitalise(text);
+}
+
+// The host routes answer 404 for an agent that is not connected.
+function notFoundText(http: ParsedHTTP): string {
+    return http.serverMessage === "agent not connected"
+        ? "The host is offline. Try again once it is back."
+        : "That resource no longer exists. Refresh and try again.";
+}
+
+// Which permission is missing tells the user what to ask an admin for.
+function forbiddenText(e: unknown): string {
+    const permission = deniedPermission(e);
+    return permission
+        ? `Your role lacks the ${permission} permission. Ask an admin for access.`
+        : "Your role does not allow this. Ask an admin for access.";
 }
 
 function capitalise(s: string): string {

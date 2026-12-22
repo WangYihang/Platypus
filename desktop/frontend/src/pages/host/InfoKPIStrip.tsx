@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 
 import AutoGrid from "../../components/AutoGrid";
-import InlineBar from "../../components/InlineBar";
+import UsageBar from "../../components/UsageBar";
 import MetricCard from "../../components/MetricCard";
 import { Host, HostSysInfo } from "../../lib/api";
 
@@ -52,7 +52,7 @@ export default function InfoKPIStrip({ host, sysInfo }: Props) {
 function collectTiles(host: Host, sysInfo: HostSysInfo | null): Tile[] {
     const tiles: Tile[] = [];
 
-    // CPU %. Warn at 70, danger at 90 — InlineBar already picks the
+    // CPU %. Warn at 70, danger at 90 — UsageBar already picks the
     // right tone for the bar, but we echo it onto MetricCard's accent
     // so the value text colour matches.
     if (sysInfo?.cpu_percent !== undefined) {
@@ -61,7 +61,7 @@ function collectTiles(host: Host, sysInfo: HostSysInfo | null): Tile[] {
             key: "cpu",
             label: "CPU",
             value: (
-                <InlineBar
+                <UsageBar
                     value={pct}
                     width={120}
                     label="CPU usage"
@@ -82,7 +82,7 @@ function collectTiles(host: Host, sysInfo: HostSysInfo | null): Tile[] {
             key: "mem",
             label: "Memory",
             value: (
-                <InlineBar
+                <UsageBar
                     value={pct}
                     width={120}
                     label="Memory usage"
@@ -129,7 +129,7 @@ function collectTiles(host: Host, sysInfo: HostSysInfo | null): Tile[] {
                 key: "disk",
                 label: "Disk",
                 value: (
-                    <InlineBar
+                    <UsageBar
                         value={worst.pct}
                         width={120}
                         label="Disk usage"

@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import Card from "../components/Card";
-import WizardCard from "../components/WizardCard";
+import CenteredPage from "../components/CenteredPage";
 import { font, palette, space } from "../layout/theme";
 import { humanizeError } from "../lib/humanizeError";
 import {
@@ -29,6 +29,7 @@ import LoginStep from "./onboarding/LoginStep";
 import ProbeStep from "./onboarding/ProbeStep";
 import WelcomeStep from "./onboarding/WelcomeStep";
 import { ProgressPill } from "./onboarding/common";
+import { Button } from "@/components/ui/button";
 
 type Step = "welcome" | "probe" | "login" | "bootstrap";
 
@@ -148,9 +149,9 @@ export default function Onboarding() {
     const stepNumber = step === "welcome" ? 1 : step === "probe" ? 2 : 3;
 
     return (
-        <WizardCard width={480}>
+        <CenteredPage>
             <ProgressPill step={stepNumber} total={totalSteps} />
-            <Card padding={6}>
+            <Card>
                 {step === "welcome" && <WelcomeStep onNext={() => setStep("probe")} />}
 
                 {step === "probe" && (
@@ -207,22 +208,10 @@ export default function Onboarding() {
                     fontSize: font.size.xs,
                 }}
             >
-                <button
-                    onClick={() => navigate("/login")}
-                    style={{
-                        background: "none",
-                        border: "none",
-                        color: palette.textMuted,
-                        fontSize: font.size.xs,
-                        cursor: "pointer",
-                        padding: 0,
-                        textDecoration: "underline",
-                        textDecorationStyle: "dotted",
-                    }}
-                >
+                <Button type="button" variant="link" size="xs" className="text-text-muted" onClick={() => navigate("/login")}>
                     {t("classicLogin")}
-                </button>
+                </Button>
             </div>
-        </WizardCard>
+        </CenteredPage>
     );
 }

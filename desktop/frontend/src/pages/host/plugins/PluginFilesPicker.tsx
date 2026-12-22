@@ -2,7 +2,7 @@
 // manifest on the server: shared by "Install from files" on one host
 // and the bulk install on many (#508).
 
-import { ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CircleDashed, FileUp } from "lucide-react";
@@ -23,6 +23,10 @@ import {
     fileBytes,
     missingSlots,
 } from "./pluginFiles";
+import { Alert } from "@/components/ui/alert";
+import DataList from "@/components/DataList";
+import Card from "@/components/Card";
+import Mono from "@/components/Mono";
 
 export type PluginFilesState = ReturnType<typeof usePluginFiles>;
 
@@ -96,9 +100,9 @@ export function PluginFilesPicker({ state }: { state: PluginFilesState }) {
         <>
             <FilePicker onAdd={add} />
             <SlotList files={files} />
-            {ignored.length > 0 && <Note tone="muted">Not a plugin file, ignored: {ignored.join(", ")}</Note>}
-            {inspect.isFetching && !info && <Note tone="muted">Reading the manifest…</Note>}
-            {inspect.error ? <Note tone="danger">{explainInstallError(inspect.error)}</Note> : null}
+            {ignored.length > 0 && <p className="text-xs text-text-muted">Not a plugin file, ignored: {ignored.join(", ")}</p>}
+            {inspect.isFetching && !info && <p className="text-xs text-text-muted">Reading the manifest…</p>}
+            {inspect.error ? <Alert tone="danger">{explainInstallError(inspect.error)}</Alert> : null}
             {info && <ManifestSummary info={info} />}
         </>
     );
@@ -116,7 +120,6 @@ function FilePicker({ onAdd }: { onAdd: (files: File[]) => void }) {
                     padding: space[4],
                     border: `1px dashed ${palette.border}`,
                     borderRadius: radius.md,
-                    background: palette.surface,
                 }}
             >
                 <FileUp className="size-5" style={{ color: palette.textMuted }} />
@@ -168,61 +171,54 @@ function SlotList({ files }: { files: PluginFiles }) {
 }
 
 function ManifestSummary({ info }: { info: PluginBundleInfo }) {
-    const rows: [string, string][] = [
-        ["Plugin", `${info.name} (${info.plugin_id})`],
-        ["Version", info.version],
-        ["Author", info.author || "—"],
-        ["Publisher key id", info.manifest_key_id],
-    ];
-    if (info.publisher_key_id) rows.push(["Public key", info.publisher_key_id]);
     return (
-        <section
-            aria-label="Manifest"
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.md,
-                padding: space[3],
-                display: "grid",
-                gap: 4,
-            }}
-        >
-            {rows.map(([k, v]) => (
-                <div key={k} style={{ display: "flex", gap: space[2], fontSize: font.size.xs }}>
-                    <span style={{ width: 130, color: palette.textMuted }}>{k}</span>
-                    <span style={{ fontFamily: font.mono, color: palette.textPrimary }}>{v}</span>
-                </div>
-            ))}
-            {info.publisher_status && (
-                <div style={{ display: "flex", gap: space[2], fontSize: font.size.xs, alignItems: "baseline" }}>
-                    <span style={{ width: 130, color: palette.textMuted }}>Publisher</span>
-                    <PublisherBadge status={info.publisher_status} keyID={info.publisher_key_id} />
-                    {info.publisher_status === "unknown" && (
-                        <span style={{ color: palette.textMuted }}>{publisherMeaning("unknown")}</span>
-                    )}
-                </div>
+        <Card header="Manifest" data-testid="plugin-manifest">
+            <DataList
+                items={[
+                    { label: "Plugin", value: `${info.name} (${info.plugin_id})` },
+                    { label: "Version", value: <Mono>{info.version}</Mono> },
+                    { label: "Author", value: info.author || "—" },
+                    { label: "Publisher key id", value: <Mono>{info.manifest_key_id}</Mono> },
+                    ...(info.publisher_key_id
+                        ? [{ label: "Public key", value: <Mono>{info.publisher_key_id}</Mono> }]
+                        : []),
+                    ...(info.publisher_status
+                        ? [
+                              {
+                                  label: "Publisher",
+                                  value: (
+                                      <>
+                                          <PublisherBadge
+                                              status={info.publisher_status}
+                                              keyID={info.publisher_key_id}
+                                          />
+                                          {info.publisher_status === "unknown" && (
+                                              <p className="text-xs text-text-muted">{publisherMeaning("unknown")}</p>
+                                          )}
+                                      </>
+                                  ),
+                              },
+                          ]
+                        : []),
+                    {
+                        label: "Requests",
+                        value: (
+                            <span className="flex flex-wrap gap-1">
+                                {info.capabilities.map((c) => (
+                                    <Badge key={c.family} className="font-mono">
+                                        {c.family}
+                                    </Badge>
+                                ))}
+                            </span>
+                        ),
+                    },
+                ]}
+            />
+            {info.key_id_error && (
+                <Alert tone="danger">
+                    {info.key_id_error}. Pick the .pub that matches the key the plugin was signed with.
+                </Alert>
             )}
-            <div style={{ display: "flex", gap: space[2], fontSize: font.size.xs, alignItems: "baseline" }}>
-                <span style={{ width: 130, color: palette.textMuted }}>Requests</span>
-                <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                    {info.capabilities.map((c) => (
-                        <Badge key={c.family} variant="outline">
-                            {c.family}
-                        </Badge>
-                    ))}
-                </span>
-            </div>
-            {info.key_id_error && <Note tone="danger">{info.key_id_error}. Pick the .pub that matches the key the plugin was signed with.</Note>}
-        </section>
-    );
-}
-
-export function Note({ tone, children }: { tone: "muted" | "danger"; children: ReactNode }) {
-    return (
-        <div
-            role={tone === "danger" ? "alert" : undefined}
-            style={{ fontSize: font.size.xs, color: tone === "danger" ? palette.danger : palette.textMuted }}
-        >
-            {children}
-        </div>
+        </Card>
     );
 }

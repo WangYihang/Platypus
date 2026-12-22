@@ -2,28 +2,21 @@
 // agent installs, and the result with the phases the agent reported.
 // Used by the marketplace and the install-from-files dialogs.
 
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { font, palette, radius, space } from "@/layout/theme";
+import { font, palette, space } from "@/layout/theme";
 import type { InstallProgress, InstallResult } from "@/lib/api/agents/plugins";
 import Mono from "@/components/Mono";
+import { Spinner } from "@/components/ui/spinner";
+import { Alert } from "@/components/ui/alert";
 
-export function InstallingView() {
+// InstallingView is what a dialog shows while hosts work.
+export function InstallingView({ children }: { children: ReactNode }) {
     return (
-        <div
-            style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: space[2],
-                padding: space[5],
-            }}
-        >
-            <Loader2 className="size-6 animate-spin" />
-            <span style={{ fontSize: font.size.sm, color: palette.textMuted }}>
-                Installing — verifying signature, extracting, loading…
-            </span>
+        <div role="status" className="flex flex-col items-center gap-2 p-5 text-sm text-text-muted">
+            <Spinner className="size-6" />
+            {children}
         </div>
     );
 }
@@ -44,36 +37,12 @@ export function InstallResultView({
     const ok = result.status === "installed";
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-            <div
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: space[3],
-                    border: `1px solid ${palette.border}`,
-                    borderRadius: radius.lg,
-                    background: palette.surface,
-                }}
-            >
-                {ok ? (
-                    <CheckCircle2 className="size-5 text-success" />
-                ) : (
-                    <XCircle className="size-5 text-danger" />
-                )}
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: font.size.sm, fontWeight: 600 }}>
-                        {ok ? "Installed" : "Install failed"}
-                    </span>
-                    <Mono color={palette.textMuted}>
-                        {result.plugin_id} v{result.version}
-                    </Mono>
-                </div>
-            </div>
-            {hint && (
-                <div role="alert" style={{ fontSize: font.size.xs, color: palette.danger }}>
-                    {hint}
-                </div>
-            )}
+            <Alert tone={ok ? "success" : "danger"} title={ok ? "Installed" : "Install failed"}>
+                <Mono>
+                    {result.plugin_id} v{result.version}
+                </Mono>
+                {hint && <p>{hint}</p>}
+            </Alert>
             <ol
                 style={{
                     margin: 0,

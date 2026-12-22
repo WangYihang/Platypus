@@ -11,7 +11,6 @@ import {
     HOST_NOTE_MAX_BYTES,
     HOST_TAG_KEY_MAX,
     HOST_TAG_VALUE_MAX,
-    type HostAnnotations,
     type HostNote,
     type HostTag,
     deleteHostTag,
@@ -24,6 +23,8 @@ import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { fromNow } from "@/lib/time";
 import { formatTag } from "@/pages/fleet/tags/hostTags";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
 
 interface Props {
     projectID: string;
@@ -114,97 +115,69 @@ export default function HostNotesCard({ projectID, hostID }: Props) {
         setError(null);
     };
 
-    let body;
-    if (query.isLoading) {
-        body = <div className="text-sm text-muted-foreground">Loading…</div>;
-    } else if (query.error) {
-        body = (
-            <div role="alert" className="text-sm text-destructive">
-                Failed to load notes and tags: {humanizeError(query.error)}
-            </div>
-        );
-    } else if (data) {
-        body = (
-            <div className="flex flex-col gap-4">
-                <section aria-label="Tags" className="flex flex-col gap-2">
-                    <TagList
-                        tags={data.tags}
-                        canEdit={canEdit}
-                        removing={removeTag.isPending}
-                        onRemove={(key) => removeTag.mutate(key)}
-                    />
-                    {canEdit && (
-                        <AddTagForm
-                            tagKey={tagKey}
-                            tagValue={tagValue}
-                            onKeyChange={setTagKey}
-                            onValueChange={setTagValue}
-                            adding={addTag.isPending}
-                            onSubmit={submitTag}
-                        />
-                    )}
-                </section>
-
-                <section aria-label="Note" className="flex flex-col gap-2">
-                    {editing ? (
-                        <NoteEditor
-                            draft={draft ?? ""}
-                            onChange={setDraft}
-                            saving={saveNote.isPending}
-                            onSave={() => saveNote.mutate(draft ?? "")}
-                            onCancel={cancelEdit}
-                        />
-                    ) : (
-                        <NoteView note={data.note} />
-                    )}
-                </section>
-
-                {error && (
-                    <div role="alert" className="text-sm text-destructive">
-                        {error}
-                    </div>
-                )}
-            </div>
-        );
-    }
-
     return (
         <Card
             data-testid="host-notes-card"
-            header={<NotesCardHeader data={data} canEdit={canEdit} editing={editing} onEdit={startEdit} />}
-            padding={5}
+            header="Notes &amp; tags"
+            actions={
+                data &&
+                !editing &&
+                (canEdit ? (
+                    <Button type="button" size="sm" variant="outline" onClick={startEdit}>
+                        <Pencil />
+                        {data.note.note ? "Edit note" : "Add note"}
+                    </Button>
+                ) : (
+                    <span className="text-xs text-text-muted">Read-only</span>
+                ))
+            }
         >
-            {body}
-        </Card>
-    );
-}
+            {data ? (
+                <div className="flex flex-col gap-4">
+                    <section aria-label="Tags" className="flex flex-col gap-2">
+                        <TagList
+                            tags={data.tags}
+                            canEdit={canEdit}
+                            removing={removeTag.isPending}
+                            onRemove={(key) => removeTag.mutate(key)}
+                        />
+                        {canEdit && (
+                            <AddTagForm
+                                tagKey={tagKey}
+                                tagValue={tagValue}
+                                onKeyChange={setTagKey}
+                                onValueChange={setTagValue}
+                                adding={addTag.isPending}
+                                onSubmit={submitTag}
+                            />
+                        )}
+                    </section>
 
-function NotesCardHeader({
-    data,
-    canEdit,
-    editing,
-    onEdit,
-}: {
-    data: HostAnnotations | undefined;
-    canEdit: boolean;
-    editing: boolean;
-    onEdit: () => void;
-}) {
-    return (
-        <span className="flex w-full items-center justify-between gap-2">
-            <span>Notes &amp; tags</span>
-            {canEdit && !editing && (
-                <Button type="button" size="sm" variant="outline" onClick={onEdit}>
-                    <Pencil />
-                    {data?.note.note ? "Edit note" : "Add note"}
-                </Button>
+                    <section aria-label="Note" className="flex flex-col gap-2">
+                        {editing ? (
+                            <NoteEditor
+                                draft={draft ?? ""}
+                                onChange={setDraft}
+                                saving={saveNote.isPending}
+                                onSave={() => saveNote.mutate(draft ?? "")}
+                                onCancel={cancelEdit}
+                            />
+                        ) : (
+                            <NoteView note={data.note} />
+                        )}
+                    </section>
+
+                    <InlineError error={error} />
+                </div>
+            ) : (
+                <StateView
+                    state="loading"
+                    what="notes and tags"
+                    error={query.error}
+                    onRetry={query.refetch}
+                />
             )}
-            {data && !canEdit && (
-                <span className="text-xs font-normal text-muted-foreground">
-                    Read-only
-                </span>
-            )}
-        </span>
+        </Card>
     );
 }
 
@@ -228,14 +201,14 @@ function TagList({
                 const tag = formatTag(t);
                 return (
                     <li key={t.key}>
-                        <Badge variant="outline" className="font-mono text-xs">
+                        <Badge className="font-mono">
                             {tag}
                             {canEdit && (
                                 <button
                                     type="button"
                                     aria-label={`Remove tag ${tag}`}
                                     title={`Remove tag ${tag}`}
-                                    className="-mr-1 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                                    className="-mr-1 cursor-pointer grid size-6 place-items-center rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
                                     disabled={removing}
                                     onClick={() => onRemove(t.key)}
                                 >
@@ -289,7 +262,8 @@ function AddTagForm({
                 type="submit"
                 size="sm"
                 variant="outline"
-                disabled={!tagKey.trim() || adding}
+                disabled={!tagKey.trim()}
+                loading={adding}
             >
                 Add tag
             </Button>

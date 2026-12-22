@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { humanizeError } from "../../lib/humanizeError";
 import { leafText } from "@/lib/displayValue";
@@ -8,10 +8,7 @@ import { useOnValueChange } from "@/lib/useOnValueChange";
 import { qk } from "@/lib/queryKeys";
 
 import Card from "../../components/Card";
-import EmptyState from "../../components/EmptyState";
 import PageShell from "../../components/PageShell";
-import StatusPill from "../../components/StatusPill";
-import { font, palette, radius, space } from "../../layout/theme";
 import {
     SettingDescriptor,
     listSettings,
@@ -20,8 +17,12 @@ import {
 } from "../../lib/api";
 
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
+import SettingRow from "@/components/SettingRow";
 
 // Section order on the page. Anything outside this list appears at the
 // end under "Other".
@@ -45,7 +46,7 @@ const SOURCE_TONE: Record<SettingDescriptor["source"], "danger" | "info" | "neut
 // formValueFor produces the string form-value for an input, given the
 // effective typed value. We use strings throughout the form state; the
 // submit path parses them back to the right type before sending.
-// string_list values are rendered newline-separated so a <textarea>
+// string_list values are rendered newline-separated so a <Textarea>
 // stays simple ("one peer per line").
 function formValueFor(d: SettingDescriptor): string {
     if (d.effective === undefined || d.effective === null) return "";
@@ -122,9 +123,7 @@ export default function AdminSettings() {
         queryFn: listSettings,
         refetchOnWindowFocus: false,
     });
-    const descs = settingsQuery.isPending ? null : settingsQuery.data ?? null;
-    const loading = settingsQuery.isFetching;
-    const error = settingsQuery.error ? String(settingsQuery.error) : null;
+    const descs = settingsQuery.data ?? null;
 
     // Seeded, not derived: the operator edits these, so they have to
     // be written once per arrival rather than recomputed each render.
@@ -199,161 +198,93 @@ export default function AdminSettings() {
         <PageShell
             title="Server settings"
             subtitle="Runtime policy knobs. Changes take effect immediately — no restart needed."
-            bodyPadding={4}
-            bodyStyle={{
-                display: "flex",
-                flexDirection: "column",
-                gap: space[4],
-                background: palette.main,
-            }}
         >
-
-            {loading && descs === null && (
-                <div style={{ display: "flex", justifyContent: "center", padding: space[6] }}>
-                    <Loader2 className="size-5 animate-spin text-text-muted" />
-                </div>
-            )}
-
-            {error && (
-                <EmptyState
-                    title="Couldn't load settings"
-                    description={error}
-                    action={
-                        <Button variant="outline" onClick={refresh}>
-                            Retry
-                        </Button>
-                    }
+            {!descs && (
+                <StateView
+                    state="loading"
+                    what="settings"
+                    error={settingsQuery.error}
+                    onRetry={refresh}
                 />
             )}
-
-            {descs && sections.map(({ id, title, rows }) => (
-                <Card key={id}>
-                    <div
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            marginBottom: space[3],
-                        }}
-                    >
-                        <h2
-                            style={{
-                                fontSize: font.size.base,
-                                fontWeight: 600,
-                                color: palette.textPrimary,
-                                margin: 0,
-                            }}
-                        >
-                            {title}
-                        </h2>
+            {sections.map(({ id, title, rows }) => (
+                <Card
+                    key={id}
+                    header={title}
+                    actions={
                         <Button
                             size="sm"
+                            loading={saving === id}
                             disabled={saving !== null}
-                            onClick={() => handleSave(id, rows)}
+                            onClick={() => void handleSave(id, rows)}
                         >
-                            {saving === id ? (
-                                <>
-                                    <Loader2 className="size-3 animate-spin" />
-                                    Saving
-                                </>
-                            ) : (
-                                "Save"
-                            )}
+                            Save
                         </Button>
-                    </div>
-
-                    <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-                        {rows.map((d) => (
-                            <AdminSettingRow
-                                key={d.key}
-                                d={d}
-                                value={draft[d.key] ?? formValueFor(d)}
-                                onChange={(v) =>
-                                    setDraft((prev) => ({ ...prev, [d.key]: v }))
-                                }
-                                onReset={() => handleReset(d)}
-                                disabled={saving !== null}
-                            />
-                        ))}
-                    </div>
+                    }
+                >
+                    {rows.map((d, i) => (
+                        <AdminSettingRow
+                            key={d.key}
+                            d={d}
+                            value={draft[d.key] ?? formValueFor(d)}
+                            onChange={(v) => setDraft((prev) => ({ ...prev, [d.key]: v }))}
+                            onReset={() => void handleReset(d)}
+                            disabled={saving !== null}
+                            last={i === rows.length - 1}
+                        />
+                    ))}
                 </Card>
             ))}
         </PageShell>
     );
 }
 
-// AdminSettingRow is the admin-server-config row shape: label +
-// source-tone pill + description + key/default text + control +
-// reset button. Distinct from `components/SettingRow.tsx` (the
-// browser-local Preferences row) because admin settings carry more
-// metadata per row (where the value came from, the canonical key,
-// the default that "Reset" returns to). Forcing both onto one
-// primitive would bloat both call sites.
 interface AdminSettingRowProps {
     d: SettingDescriptor;
     value: string;
     onChange: (next: string) => void;
     onReset: () => void;
     disabled: boolean;
+    last: boolean;
 }
 
-function AdminSettingRow({ d, value, onChange, onReset, disabled }: AdminSettingRowProps) {
+// AdminSettingRow fills a SettingRow with what a server setting has: where
+// the value came from, its key and default, and a reset.
+function AdminSettingRow({ d, value, onChange, onReset, disabled, last }: AdminSettingRowProps) {
     return (
-        <div
-            // One column on a phone: beside the control the text has no room.
-            className="grid grid-cols-1 items-center sm:grid-cols-[minmax(0,1fr)_240px_auto]"
+        <SettingRow
             data-testid={`setting-${d.key}`}
-            style={{
-                gap: space[3],
-                padding: `${space[2]} 0`,
-                borderBottom: `1px solid ${palette.border}`,
-            }}
-        >
-            <div style={{ minWidth: 0 }}>
-                <div
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: space[2],
-                        fontSize: font.size.base,
-                        fontWeight: 500,
-                        color: palette.textPrimary,
-                    }}
-                >
-                    <span>{d.label}</span>
-                    <StatusPill tone={SOURCE_TONE[d.source]}>{d.source}</StatusPill>
-                </div>
-                <div
-                    style={{ fontSize: font.size.xs, color: palette.textMuted, marginTop: space[1] }}
-                >
+            htmlFor={d.key}
+            borderless={last}
+            label={
+                <span className="flex items-center gap-2">
+                    {d.label}
+                    <Badge tone={SOURCE_TONE[d.source]}>{d.source}</Badge>
+                </span>
+            }
+            description={
+                <>
                     {d.description}
-                </div>
-                <div
-                    style={{
-                        fontSize: font.size.xs,
-                        color: palette.textMuted,
-                        marginTop: space[1],
-                        fontFamily: font.mono,
-                        overflowWrap: "anywhere",
-                    }}
+                    <span className="mt-1 block font-mono wrap-anywhere">
+                        {d.key} · default: {String(d.default)}
+                    </span>
+                </>
+            }
+        >
+            <div className="flex items-center gap-2">
+                <div className="w-60">{renderInput(d, value, onChange, disabled)}</div>
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={disabled || d.source !== "db"}
+                    onClick={onReset}
+                    aria-label={`Reset ${d.label}`}
+                    title={d.source === "db" ? "Reset to default" : "No override to reset"}
                 >
-                    {d.key} · default: {String(d.default)}
-                </div>
+                    <RotateCcw />
+                </Button>
             </div>
-
-            <div>{renderInput(d, value, onChange, disabled)}</div>
-
-            <Button
-                variant="ghost"
-                size="sm"
-                className="justify-self-start"
-                disabled={disabled || d.source !== "db"}
-                onClick={onReset}
-                title={d.source === "db" ? "Reset to default" : "No override to reset"}
-            >
-                <RotateCcw className="size-3.5" />
-            </Button>
-        </div>
+        </SettingRow>
     );
 }
 
@@ -367,6 +298,7 @@ function renderInput(
         return (
             <Switch
                 checked={value === "true"}
+                id={d.key}
                 disabled={disabled}
                 onCheckedChange={(v) => onChange(v ? "true" : "false")}
             />
@@ -377,6 +309,7 @@ function renderInput(
             <Input
                 type="number"
                 inputMode="numeric"
+                id={d.key}
                 disabled={disabled}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
@@ -385,29 +318,20 @@ function renderInput(
     }
     if (d.type === "string_list") {
         return (
-            <textarea
+            <Textarea
+                id={d.key}
                 disabled={disabled}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 rows={Math.max(2, (value.match(/\n/g)?.length ?? 0) + 1)}
                 placeholder={"one per line\nhost:9443"}
-                style={{
-                    width: "100%",
-                    minHeight: 60,
-                    padding: "6px 8px",
-                    fontFamily: font.mono,
-                    fontSize: font.size.xs,
-                    border: `1px solid ${palette.border}`,
-                    borderRadius: radius.sm,
-                    background: palette.surface,
-                    color: palette.textPrimary,
-                    resize: "vertical",
-                }}
+                className="font-mono text-xs"
             />
         );
     }
     return (
         <Input
+            id={d.key}
             type="text"
             disabled={disabled}
             value={value}

@@ -434,7 +434,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/RemoteAddr.tsx",
       "func": "RemoteAddr",
-      "score": 18
+      "score": 17
     },
     {
       "lang": "ts",
@@ -460,13 +460,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/StatusBar.tsx",
-      "func": "StatusBar",
-      "score": 20
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/topology/MachineDetailPanel.tsx",
       "func": "MachineDetailPanel",
       "score": 25
@@ -476,14 +469,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/components/topology/MeshGraph.tsx",
       "func": "elementsFor",
-      "score": 25
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/layout/AddServerDialog.tsx",
-      "func": "AddServerDialog",
-      "score": 23
+      "score": 24
     },
     {
       "lang": "ts",
@@ -509,37 +495,30 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/ActivitiesPage.tsx",
-      "func": "ActivitiesPage",
-      "score": 16
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/HostView.tsx",
       "func": "HostView",
-      "score": 31
+      "score": 26
     },
     {
       "lang": "ts",
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/ProjectMembers.tsx",
       "func": "ProjectMembers",
-      "score": 19
+      "score": 17
     },
     {
       "lang": "ts",
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/RecordingsPage.tsx",
       "func": "RecordingsPage",
-      "score": 22
+      "score": 20
     },
     {
       "lang": "ts",
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/SecurityPage.tsx",
       "func": "SecurityPage",
-      "score": 19
+      "score": 16
     },
     {
       "lang": "ts",
@@ -553,14 +532,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/fleet/AgentUpgradeBanner.tsx",
       "func": "AgentUpgradeBanner",
-      "score": 22
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/fleet/TopologyPanel.tsx",
-      "func": "TopologyPanel",
-      "score": 17
+      "score": 18
     },
     {
       "lang": "ts",
@@ -596,13 +568,6 @@
       "file": "desktop/frontend/src/pages/host/InfoTab.tsx",
       "func": "NetworkCard",
       "score": 34
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/SecurityTab.tsx",
-      "func": "CoverageRow",
-      "score": 16
     },
     {
       "lang": "ts",
@@ -658,7 +623,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/host/plugins/shared/RPCTable.tsx",
       "func": "RPCTable",
-      "score": 60
+      "score": 58
     }
   ]
 }

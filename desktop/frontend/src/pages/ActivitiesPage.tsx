@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock, Download, Loader2, Search } from "lucide-react";
+import { Clock, Download, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import EmptyState from "../components/EmptyState";
 import RefreshButton from "../components/RefreshButton";
 import Toolbar from "../components/Toolbar";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { font, palette, radius, space } from "../layout/theme";
 import { getSessionUser } from "../lib/auth";
 import { humanizeError } from "../lib/humanizeError";
 import {
@@ -25,13 +23,6 @@ import { useDebouncedValue } from "../lib/useDebouncedValue";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
@@ -45,7 +36,10 @@ import {
 import ActivityDetailSheet from "./activities/ActivityDetailSheet";
 import ActivityTable from "./activities/ActivityTable";
 import MultiSelectPopover from "./activities/MultiSelectPopover";
-import QuickFilterChip from "./activities/QuickFilterChip";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
+import OptionSelect from "@/components/OptionSelect";
+import { PageBody } from "@/components/PageShell";
 
 // ACTIVITY_SEARCH_DEBOUNCE_MS is how long the search box waits after
 // the last keystroke before it queries the server (#427).
@@ -160,10 +154,6 @@ export default function ActivitiesPage() {
         });
     }, [activitiesQuery, nextCursor]);
 
-    useEffect(() => {
-        if (error) toast.error(`load activities: ${humanizeError(error)}`);
-    }, [error]);
-
     const handleExport = useCallback(
         async (format: "jsonl" | "csv") => {
             try {
@@ -191,205 +181,177 @@ export default function ActivitiesPage() {
     );
 
     return (
-        <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
-            <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
-                <div
-                    data-testid="activities-quick-filters"
-                    style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: space[2],
-                        padding: `${space[2]} ${space[4]} 0`,
-                    }}
+        <PageBody>
+            <div
+                data-testid="activities-quick-filters"
+                className="flex flex-wrap gap-2"
+            >
+                <Button
+                    size="xs"
+                    variant="outline"
+                    title="Filter to your actions over the last 24h"
+                    disabled={!me?.username}
+                    onClick={() => onQuickFilter("my")}
                 >
-                    <QuickFilterChip
-                        label="My actions"
-                        title="Filter to your actions over the last 24h"
-                        disabled={!me?.username}
-                        onClick={() => onQuickFilter("my")}
-                    />
-                    <QuickFilterChip
-                        label="Failures"
-                        title="Show only events with outcome = error"
-                        onClick={() => onQuickFilter("failures")}
-                    />
-                    <QuickFilterChip
-                        label="Last 24h"
-                        title="Narrow the time window to the last 24 hours"
-                        onClick={() => onQuickFilter("24h")}
-                    />
-                    <QuickFilterChip
-                        label="Clear"
-                        title="Reset every filter"
-                        variant="ghost"
-                        onClick={() => onQuickFilter("clear")}
-                    />
-                </div>
-                <Toolbar
-                    left={
-                        // Wraps, so the actor and search boxes keep a usable
-                        // width: they are the only way to filter by them.
-                        <div className="flex flex-wrap items-center gap-2">
-                            <ToggleGroup
-                                type="single"
-                                value={sources[0] ?? "all"}
-                                variant="outline"
-                                size="sm"
-                                onValueChange={(v) => {
-                                    if (!v || v === "all") setSources([]);
-                                    else setSources([v as ActivitySource]);
-                                }}
-                            >
-                                <ToggleGroupItem value="all" title="All sources">
-                                    All
-                                </ToggleGroupItem>
-                                <ToggleGroupItem value="human" title="Actions initiated by a user or API token">
-                                    Users
-                                </ToggleGroupItem>
-                                <ToggleGroupItem value="agent" title="Agent link lifecycle events">
-                                    Agents
-                                </ToggleGroupItem>
-                                <ToggleGroupItem value="system" title="Server-side background events">
-                                    System
-                                </ToggleGroupItem>
-                            </ToggleGroup>
-
-                            <ToggleGroup
-                                type="single"
-                                value={range}
-                                variant="outline"
-                                size="sm"
-                                onValueChange={(v) => {
-                                    if (v) setRange(v as TimeRange);
-                                }}
-                            >
-                                <ToggleGroupItem value="24h">24h</ToggleGroupItem>
-                                <ToggleGroupItem value="7d">7d</ToggleGroupItem>
-                                <ToggleGroupItem value="30d">30d</ToggleGroupItem>
-                                <ToggleGroupItem value="all">All</ToggleGroupItem>
-                            </ToggleGroup>
-
-                            <MultiSelectPopover
-                                label="Category"
-                                options={CATEGORY_OPTIONS}
-                                selected={categories}
-                                onChange={setCategories}
-                            />
-
-                            <Select
-                                value={outcome || "__all__"}
-                                onValueChange={(v) =>
-                                    setOutcome(v === "__all__" ? "" : (v as ActivityOutcome))
-                                }
-                            >
-                                <SelectTrigger size="sm" className="min-w-[140px]">
-                                    <SelectValue placeholder="Outcome" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="__all__">All outcomes</SelectItem>
-                                    <SelectItem value="success">success</SelectItem>
-                                    <SelectItem value="denied">denied</SelectItem>
-                                    <SelectItem value="error">error</SelectItem>
-                                </SelectContent>
-                            </Select>
-
-                            <Input
-                                placeholder="Actor (username)"
-                                value={actor}
-                                onChange={(e) => setActor(e.target.value)}
-                                className="h-8 w-[180px]"
-                            />
-
-                            <div className="relative w-[260px]">
-                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" />
-                                <Input
-                                    placeholder={t("search.placeholder")}
-                                    value={query}
-                                    onChange={(e) => setQuery(e.target.value)}
-                                    className="h-8 pl-8"
-                                />
-                            </div>
-                        </div>
-                    }
-                    right={
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <span style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
-                                {subtitle}
-                            </span>
-                            <span style={{ color: palette.textSecondary, fontSize: font.size.xs, marginLeft: 8 }}>
-                                Include global
-                            </span>
-                            <Switch checked={includeGlobal} onCheckedChange={setIncludeGlobal} />
-                            <Button size="sm" variant="outline" onClick={() => handleExport("jsonl")}>
-                                <Download className="size-3.5" />
-                                JSONL
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => handleExport("csv")}>
-                                <Download className="size-3.5" />
-                                CSV
-                            </Button>
-                            <RefreshButton
-                                loading={loading}
-                                onClick={refresh}
-                                iconOnly
-                                aria-label="Refresh"
-                            />
-                        </div>
-                    }
-                />
-
-                <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
-                    {error && (
-                        <div
-                            style={{
-                                marginBottom: space[4],
-                                padding: `${space[3]} ${space[4]}`,
-                                border: `1px solid ${palette.danger}`,
-                                borderRadius: radius.md,
-                                color: palette.danger,
-                                fontSize: font.size.sm,
-                            }}
-                        >
-                            {humanizeError(error)}
-                        </div>
-                    )}
-                    {!items && (
-                        <div
-                            style={{
-                                display: "flex",
-                                justifyContent: "center",
-                                alignItems: "center",
-                                padding: 80,
-                            }}
-                        >
-                            <Loader2 className="size-5 animate-spin text-text-muted" />
-                        </div>
-                    )}
-                    {items && items.length === 0 && (
-                        <EmptyState
-                            icon={<Clock className="size-5" />}
-                            title="No activities yet"
-                            description="As users, agents, and the server do things, their actions appear here in real time."
-                        />
-                    )}
-                    {items && items.length > 0 && (
-                        <ActivityTable
-                            items={items}
-                            nextCursor={nextCursor}
-                            loadingMore={loadingMore}
-                            onLoadMore={loadMore}
-                            onSelect={setSelected}
-                        />
-                    )}
-                </div>
-
-                <ActivityDetailSheet
-                    item={selected}
-                    onOpenChange={(open) => {
-                        if (!open) setSelected(null);
-                    }}
-                />
+                    My actions
+                </Button>
+                <Button
+                    size="xs"
+                    variant="outline"
+                    title="Show only events with outcome = error"
+                    onClick={() => onQuickFilter("failures")}
+                >
+                    Failures
+                </Button>
+                <Button
+                    size="xs"
+                    variant="outline"
+                    title="Narrow the time window to the last 24 hours"
+                    onClick={() => onQuickFilter("24h")}
+                >
+                    Last 24h
+                </Button>
+                <Button
+                    size="xs"
+                    title="Reset every filter"
+                    variant="ghost"
+                    onClick={() => onQuickFilter("clear")}
+                >
+                    Clear
+                </Button>
             </div>
-        </div>
+            <Toolbar
+                left={
+                    // Wraps, so the actor and search boxes keep a usable
+                    // width: they are the only way to filter by them.
+                    <div className="flex flex-wrap items-center gap-2">
+                        <ToggleGroup
+                            type="single"
+                            value={sources[0] ?? "all"}
+                            variant="outline"
+                            size="sm"
+                            onValueChange={(v) => {
+                                if (!v || v === "all") setSources([]);
+                                else setSources([v as ActivitySource]);
+                            }}
+                        >
+                            <ToggleGroupItem value="all" title="All sources">
+                                All
+                            </ToggleGroupItem>
+                            <ToggleGroupItem value="human" title="Actions initiated by a user or API token">
+                                Users
+                            </ToggleGroupItem>
+                            <ToggleGroupItem value="agent" title="Agent link lifecycle events">
+                                Agents
+                            </ToggleGroupItem>
+                            <ToggleGroupItem value="system" title="Server-side background events">
+                                System
+                            </ToggleGroupItem>
+                        </ToggleGroup>
+
+                        <ToggleGroup
+                            type="single"
+                            value={range}
+                            variant="outline"
+                            size="sm"
+                            onValueChange={(v) => {
+                                if (v) setRange(v as TimeRange);
+                            }}
+                        >
+                            <ToggleGroupItem value="24h">24h</ToggleGroupItem>
+                            <ToggleGroupItem value="7d">7d</ToggleGroupItem>
+                            <ToggleGroupItem value="30d">30d</ToggleGroupItem>
+                            <ToggleGroupItem value="all">All</ToggleGroupItem>
+                        </ToggleGroup>
+
+                        <MultiSelectPopover
+                            label="Category"
+                            options={CATEGORY_OPTIONS}
+                            selected={categories}
+                            onChange={setCategories}
+                        />
+
+                        <OptionSelect
+                            aria-label="Outcome"
+                            size="sm"
+                            className="min-w-[140px]"
+                            value={outcome}
+                            onChange={(v) => setOutcome(v as ActivityOutcome | "")}
+                            options={[{ value: "", label: "All outcomes" }, "success", "denied", "error"]}
+                        />
+
+                        <Input
+                            placeholder="Actor (username)"
+                            value={actor}
+                            onChange={(e) => setActor(e.target.value)}
+                            className="h-8 w-[180px]"
+                        />
+
+                        <div className="relative w-[260px]">
+                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-text-muted pointer-events-none" />
+                            <Input
+                                placeholder={t("search.placeholder")}
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                className="h-8 pl-8"
+                            />
+                        </div>
+                    </div>
+                }
+                right={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-text-secondary">
+                            {subtitle}
+                        </span>
+                        <label className="ml-2 flex min-h-6 items-center gap-2 text-xs text-text-secondary">
+                            Include global
+                            <Switch checked={includeGlobal} onCheckedChange={setIncludeGlobal} />
+                        </label>
+                        <Button size="sm" variant="outline" onClick={() => handleExport("jsonl")}>
+                            <Download className="size-3.5" />
+                            JSONL
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleExport("csv")}>
+                            <Download className="size-3.5" />
+                            CSV
+                        </Button>
+                        <RefreshButton
+                            loading={loading}
+                            onClick={refresh}
+                            iconOnly
+                            aria-label="Refresh"
+                        />
+                    </div>
+                }
+            />
+
+            {items && <InlineError error={error} onRetry={refresh} />}
+            {!items && (
+                <StateView state="loading" what="activities" error={error} onRetry={refresh} />
+            )}
+            {items && items.length === 0 && (
+                <StateView state="empty"
+                    icon={<Clock className="size-5" />}
+                    title="No activities yet"
+                    description="As users, agents, and the server do things, their actions appear here in real time."
+                />
+            )}
+            {items && items.length > 0 && (
+                <ActivityTable
+                    items={items}
+                    nextCursor={nextCursor}
+                    loadingMore={loadingMore}
+                    onLoadMore={loadMore}
+                    onSelect={setSelected}
+                />
+            )}
+
+            <ActivityDetailSheet
+                item={selected}
+                onOpenChange={(open) => {
+                    if (!open) setSelected(null);
+                }}
+            />
+        </PageBody>
     );
 }

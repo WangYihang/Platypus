@@ -9,9 +9,10 @@
 // outliers up front; toggle to surface every cap'd file.
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { Badge, type BadgeTone } from "../shared/Badge";
 import { palette } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
+import { Badge } from "@/components/ui/badge";
+import { severityTone } from "@/lib/severity";
 
 interface FileCap {
     path?: string;
@@ -26,15 +27,10 @@ interface ListFileCapsResponse {
     error?: string;
 }
 
-const RISK_TONE: Record<string, BadgeTone> = {
-    low: "muted",
-    medium: "warning",
-    high: "danger",
-};
 
 function RiskBadge({ risk }: { risk: string }) {
     return (
-        <Badge tone={RISK_TONE[risk.toLowerCase()] ?? "muted"} shape="tag">
+        <Badge tone={severityTone(risk)}>
             {risk || "—"}
         </Badge>
     );

@@ -3,8 +3,9 @@
 // configuration over a generic <RPCTable>.
 
 import RPCTable, { type Column, type RowAction } from "../shared/RPCTable";
-import { Badge, type BadgeTone } from "../shared/Badge";
+import type { Tone } from "@/layout/theme";
 import type { PluginUIProps } from "../registry";
+import { Badge } from "@/components/ui/badge";
 
 interface Unit {
     name: string;
@@ -23,16 +24,16 @@ interface ListUnitsResponse {
 
 const PLUGIN_ID = "com.platypus.sys-systemd-linux";
 
-const STATE_TONE: Record<string, BadgeTone> = {
+const STATE_TONE: Record<string, Tone> = {
     active: "success",
-    inactive: "muted",
+    inactive: "neutral",
     failed: "danger",
     activating: "warning",
     deactivating: "warning",
 };
 
 function StateBadge({ state }: { state: string }) {
-    return <Badge tone={STATE_TONE[state] ?? "muted"}>{state}</Badge>;
+    return <Badge tone={STATE_TONE[state] ?? "neutral"}>{state}</Badge>;
 }
 
 const COLUMNS: ReadonlyArray<Column<Unit>> = [

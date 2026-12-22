@@ -7,9 +7,7 @@ import {
     verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 
-import EmptyState from "../components/EmptyState";
 import PageShell from "../components/PageShell";
-import StatusPills from "../components/StatusPills";
 import AddServerDialog from "../layout/AddServerDialog";
 import SortableServerRow from "../layout/server-switcher/SortableServerRow";
 import {
@@ -22,9 +20,10 @@ import {
     reorderServers,
 } from "../lib/servers";
 import { useDragSensors } from "../lib/dnd";
-import { palette, radius } from "../layout/theme";
 
 import { Button } from "@/components/ui/button";
+import StateView from "@/components/StateView";
+import Card from "@/components/Card";
 
 // Servers is the global "/servers" page — promoted from the legacy
 // ManageServersDialog so the same surface bookmarks, deep-links, and
@@ -64,13 +63,6 @@ export default function Servers() {
         <PageShell
             title="Servers"
             subtitle="Manage the Platypus servers saved in this client"
-            pills={
-                <StatusPills
-                    pills={[
-                        { tone: "muted", count: profiles.length, label: "saved" },
-                    ]}
-                />
-            }
             actions={
                 <Button size="sm" onClick={() => setAddOpen(true)}>
                     <Plus className="size-3.5" />
@@ -79,47 +71,32 @@ export default function Servers() {
             }
         >
             {profiles.length === 0 ? (
-                <EmptyState
+                <StateView state="empty"
                     title="No servers saved"
                     description="Add the URL of a Platypus server to get started. Saved profiles persist locally and let you flip between servers from the top-bar switcher."
-                    fill
-                    action={
-                        <Button onClick={() => setAddOpen(true)}>
-                            <Plus className="size-3.5" />
-                            Add server
-                        </Button>
-                    }
                 />
             ) : (
-                <div
-                    style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 4,
-                        background: palette.surface,
-                        border: `1px solid ${palette.border}`,
-                        borderRadius: radius.lg,
-                        padding: 6,
-                    }}
-                >
-                    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-                        <SortableContext
-                            items={profiles.map((p) => p.id)}
-                            strategy={verticalListSortingStrategy}
-                        >
-                            {profiles.map((p, i) => (
-                                <SortableServerRow
-                                    key={p.id}
-                                    profile={p}
-                                    index={i}
-                                    active={p.id === activeId}
-                                    onActivate={() => onActivate(p)}
-                                    onCloseMenu={() => {}}
-                                />
-                            ))}
-                        </SortableContext>
-                    </DndContext>
-                </div>
+                <Card flush>
+                    <div className="flex flex-col gap-1 p-1.5">
+                        <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+                            <SortableContext
+                                items={profiles.map((p) => p.id)}
+                                strategy={verticalListSortingStrategy}
+                            >
+                                {profiles.map((p, i) => (
+                                    <SortableServerRow
+                                        key={p.id}
+                                        profile={p}
+                                        index={i}
+                                        active={p.id === activeId}
+                                        onActivate={() => onActivate(p)}
+                                        onCloseMenu={() => {}}
+                                    />
+                                ))}
+                            </SortableContext>
+                        </DndContext>
+                    </div>
+                </Card>
             )}
             <AddServerDialog open={addOpen} onOpenChange={setAddOpen} />
         </PageShell>

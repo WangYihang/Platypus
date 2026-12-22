@@ -1,24 +1,23 @@
 import { CSSProperties, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import Mono from "../../../components/Mono";
-import { font, palette, radius } from "../../../layout/theme";
 import { Host, getHost, replaceHost } from "../../../lib/api";
-import { humanizeError } from "../../../lib/humanizeError";
 import { qk } from "../../../lib/queryKeys";
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import InlineError from "@/components/InlineError";
+import { Badge } from "@/components/ui/badge";
 
 // An identity conflict: the agent of a pending host reported the
 // machine id or fingerprint of another host that is bound to a
@@ -56,23 +55,14 @@ export function ConflictBadge({ host }: { host: Host }) {
     const name = target.data ? hostLabel(target.data) : host.conflict_host_id.slice(0, 8);
     const field = fieldLabel[host.conflict_field ?? ""] ?? "identity";
     return (
-        <span
+        <Badge
+            tone="warning"
             data-testid="host-conflict-badge"
             title={`This agent reported the ${field} of host ${name}, which belongs to another agent. Approve it as a new host, or let it replace ${name} if that machine reinstalled its agent.`}
-            style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                padding: "1px 6px",
-                borderRadius: radius.sm,
-                fontSize: font.size.xs,
-                border: `1px solid ${palette.warning}`,
-                color: palette.warning,
-            }}
         >
-            <AlertTriangle className="size-3" />
+            <AlertTriangle />
             {field} matches host <Mono>{name}</Mono>
-        </span>
+        </Badge>
     );
 }
 
@@ -87,7 +77,7 @@ interface DecisionProps {
 
 // ConflictDecisionDialog is what Approve opens for a conflicting
 // host: approve it as a new host, or replace the host it conflicts
-// with.
+// with. A choice of two, so it is not a ConfirmDialog.
 export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew, reason = "" }: DecisionProps) {
     const qc = useQueryClient();
     const target = useConflictTarget(host);
@@ -102,22 +92,18 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
             void qc.invalidateQueries({ queryKey: qk.pendingHosts(host.project_id) });
             void qc.invalidateQueries({ queryKey: qk.pendingHostsCount(host.project_id) });
             void qc.invalidateQueries({ queryKey: qk.host(host.project_id, targetID) });
+            onOpenChange(false);
         },
-        onError: (e) => toast.error(humanizeError(e)),
     });
 
     return (
-        <AlertDialog open={open} onOpenChange={onOpenChange}>
-            <AlertDialogContent data-testid="host-conflict-dialog">
-                <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        <AlertTriangle
-                            className="size-4 inline-block mr-2"
-                            style={{ color: palette.warning }}
-                        />
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent data-testid="host-conflict-dialog">
+                <DialogHeader>
+                    <DialogTitle>
                         {host.hostname || "This host"} reports the {field} of {name}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
+                    </DialogTitle>
+                    <DialogDescription>
                         Host <Mono>{name}</Mono> belongs to another agent. If this is a
                         different machine, approve it as a new host. If it is{" "}
                         <Mono>{name}</Mono> with a reinstalled agent, replace{" "}
@@ -125,26 +111,34 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
                         agent's certificate is revoked and its link closed. Anyone holding an
                         enrollment token can claim any {field}, so replace only a machine you
                         know was reinstalled.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
+                    </DialogDescription>
+                </DialogHeader>
+                <InlineError error={replaceMu.error} />
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>
+                        Cancel
+                    </Button>
+                    <Button
                         data-testid="host-conflict-approve-new"
-                        onClick={() => onApproveNew()}
+                        disabled={replaceMu.isPending}
+                        onClick={() => {
+                            onOpenChange(false);
+                            onApproveNew();
+                        }}
                     >
                         Approve as a new host
-                    </AlertDialogAction>
-                    <AlertDialogAction
+                    </Button>
+                    <Button
+                        variant="destructive"
                         data-testid="host-conflict-replace"
-                        disabled={replaceMu.isPending}
+                        loading={replaceMu.isPending}
                         onClick={() => replaceMu.mutate()}
                     >
                         Replace {name}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -181,7 +175,7 @@ export function ApproveButton({ host, disabled, approving, onApprove, reason, st
             <Button
                 type="button"
                 size="sm"
-                disabled={disabled}
+                disabled={disabled} loading={approving}
                 onClick={() => (conflicting ? setChoosing(true) : onApprove())}
                 title={
                     conflicting
@@ -191,11 +185,7 @@ export function ApproveButton({ host, disabled, approving, onApprove, reason, st
                 data-testid={rest["data-testid"]}
                 style={style}
             >
-                {approving ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                    <CheckCircle2 className="size-3.5" />
-                )}
+                <CheckCircle2 className="size-3.5" />
                 {conflicting ? "Approve…" : "Approve"}
             </Button>
             {conflicting && (
@@ -207,6 +197,61 @@ export function ApproveButton({ host, disabled, approving, onApprove, reason, st
                     reason={reason}
                 />
             )}
+        </>
+    );
+}
+
+interface RejectButtonProps {
+    host: Host;
+    disabled: boolean;
+    rejecting: boolean;
+    onReject: () => unknown;
+    reason?: string;
+    style?: CSSProperties;
+    "data-testid"?: string;
+}
+
+// RejectButton refuses a pending host, after asking.
+export function RejectButton({ host, disabled, rejecting, onReject, reason, style, ...rest }: RejectButtonProps) {
+    const [asking, setAsking] = useState(false);
+    return (
+        <>
+            <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={disabled}
+                loading={rejecting}
+                onClick={() => setAsking(true)}
+                title="Refuse this enrollment; the host must re-enroll with a fresh install token to try again"
+                data-testid={rest["data-testid"]}
+                style={style}
+            >
+                <XCircle />
+                Reject
+            </Button>
+            <ConfirmDialog
+                open={asking}
+                onOpenChange={setAsking}
+                title={`Reject ${host.hostname || "this host"}?`}
+                description={
+                    <>
+                        The agent's cert chain stays valid, but the link gate will refuse the next reconnect.
+                        To retry, the operator of{" "}
+                        <Mono>{host.hostname || host.fingerprint.slice(0, 16)}</Mono> must re-enroll with a
+                        fresh install token.
+                    </>
+                }
+                confirmLabel="Reject host"
+                destructive
+                onConfirm={onReject}
+            >
+                {reason && (
+                    <p className="text-sm text-text-secondary">
+                        Recorded reason: <em>{reason}</em>
+                    </p>
+                )}
+            </ConfirmDialog>
         </>
     );
 }

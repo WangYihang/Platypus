@@ -1,12 +1,13 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-
 import Mono from "../../../components/Mono";
-import { font, palette, radius, space } from "../../../layout/theme";
+import { font, palette } from "../../../layout/theme";
 import type { ConfigLeak } from "../../../lib/api";
 
 import MatchCell from "./MatchCell";
-import RiskChip from "./RiskChip";
+import { riskTone } from "./riskTone";
+import { severityTone } from "@/lib/severity";
+import { Badge } from "@/components/ui/badge";
+import Disclosure from "@/components/Disclosure";
+import DataList from "@/components/DataList";
 
 interface Props {
     leak: ConfigLeak;
@@ -18,129 +19,41 @@ interface Props {
 // row's full description. Expanded reveals description / remediation /
 // references.
 export function LeakRow({ leak }: Props) {
-    const [open, setOpen] = useState(false);
     return (
-        <div
-            style={{
-                border: `1px solid ${palette.border}`,
-                borderRadius: radius.sm,
-                background: palette.surface,
-                overflow: "hidden",
-            }}
-        >
-            <button
-                type="button"
-                onClick={() => setOpen((v) => !v)}
-                style={{
-                    all: "unset",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: space[2],
-                    padding: `${space[2]} ${space[3]}`,
-                    width: "100%",
-                    boxSizing: "border-box",
-                }}
-                aria-expanded={open}
-            >
-                {open ? (
-                    <ChevronDown className="size-3.5" />
-                ) : (
-                    <ChevronRight className="size-3.5" />
-                )}
-                <RiskChip risk={leak.risk} dense />
-                <span title={leak.pattern}>
-                    <Mono
-                        style={{
-                            fontSize: font.size.xs,
-                            color: palette.textPrimary,
-                            whiteSpace: "nowrap",
-                        }}
-                    >
-                        {leak.pattern}
-                    </Mono>
-                </span>
-                <span
-                    style={{
-                        fontSize: font.size.xs,
-                        color: palette.textSecondary,
-                        flex: 1,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                    }}
-                    title={leak.title}
-                >
-                    {leak.title}
-                </span>
-                <span title={leak.location}>
-                    <Mono
-                        style={{
-                            fontSize: font.size.xs,
-                            color: palette.textMuted,
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            maxWidth: 280,
-                            display: "inline-block",
-                        }}
-                    >
+        <Disclosure
+            summary={
+                <>
+                    <Badge tone={severityTone(leak.risk)}>{riskTone(leak.risk).label}</Badge>
+                    <span className="font-mono text-xs whitespace-nowrap">{leak.pattern}</span>
+                    <span className="min-w-0 flex-1 truncate text-xs text-text-secondary" title={leak.title}>
+                        {leak.title}
+                    </span>
+                    <span className="max-w-70 truncate font-mono text-xs text-text-muted" title={leak.location}>
                         {leak.location}
-                    </Mono>
-                </span>
-                <MatchCell value={leak.match} />
-            </button>
-            {open && <Details leak={leak} />}
-        </div>
-    );
-}
-
-function Details({ leak }: { leak: ConfigLeak }) {
-    return (
-        <div
-            style={{
-                padding: space[3],
-                borderTop: `1px solid ${palette.border}`,
-                display: "flex",
-                flexDirection: "column",
-                gap: space[2],
-                fontSize: font.size.xs,
-                color: palette.textSecondary,
-                lineHeight: 1.55,
-            }}
+                    </span>
+                    <MatchCell value={leak.match} />
+                </>
+            }
         >
-            {leak.description && (
-                <Section label="Description">{leak.description}</Section>
-            )}
-            {leak.remediation && (
-                <Section label="Remediation">{leak.remediation}</Section>
-            )}
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "auto 1fr",
-                    gap: `4px ${space[3]}`,
-                    fontSize: font.size.xs,
-                    color: palette.textMuted,
-                }}
-            >
-                <span>Auditor</span>
-                <Mono>{leak.auditor_id}</Mono>
-                <span>Category</span>
-                <Mono>{leak.category}</Mono>
-                <span>Leak ID</span>
-                <Mono>{leak.leak_id}</Mono>
-            </div>
+            {leak.description && <Section label="Description">{leak.description}</Section>}
+            {leak.remediation && <Section label="Remediation">{leak.remediation}</Section>}
+            <DataList
+                items={[
+                    { label: "Auditor", value: <Mono>{leak.auditor_id}</Mono> },
+                    { label: "Category", value: <Mono>{leak.category}</Mono> },
+                    { label: "Leak ID", value: <Mono>{leak.leak_id}</Mono> },
+                ]}
+            />
             {leak.references && leak.references.length > 0 && (
                 <Section label="References">
-                    <ul style={{ margin: 0, paddingLeft: space[4] }}>
+                    <ul className="list-disc pl-4">
                         {leak.references.map((r) => (
                             <li key={r}>{r}</li>
                         ))}
                     </ul>
                 </Section>
             )}
-        </div>
+        </Disclosure>
     );
 }
 

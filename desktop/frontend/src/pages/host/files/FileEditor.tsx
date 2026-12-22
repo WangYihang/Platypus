@@ -3,16 +3,16 @@ import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { EditorState, Extension } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
-import { Loader2, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { toast } from "sonner";
-import { humanizeError } from "../../../lib/humanizeError";
 
 import { Button } from "@/components/ui/button";
 import { WriteFile } from "@wails/go/app/App";
-import { humanize } from "../../../lib/format";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useRemoteFileText } from "./remoteFile";
 import { useLanguageExtension } from "./languageExtension";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
 
 // SMALL_FILE_LIMIT is the in-memory edit threshold. Below: full load,
 // edit, save. Above: caller should route to FileViewerPaged instead.
@@ -26,14 +26,14 @@ interface Props {
     projectID: string;
     sessionHash: string;
     path: string;
-    size: number;
     onSaved?: () => void;
 }
 
-export default function FileEditor({ projectID, sessionHash, path, size, onSaved }: Props) {
+export default function FileEditor({ projectID, sessionHash, path, onSaved }: Props) {
     const [content, setContent] = useState("");
     const [dirty, setDirty] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState<unknown>(null);
 
     // The read is a query keyed on the path, so the stale-response
     // problem it used to guard against with a pathRef — open a file,
@@ -41,11 +41,6 @@ export default function FileEditor({ projectID, sessionHash, path, size, onSaved
     // the editor — cannot arise: a response only ever populates the
     // key it was requested for.
     const file = useRemoteFileText({ projectID, sessionHash, path });
-    const loading = file.isFetching;
-    const loaded = file.text !== null;
-    const loadError = file.error
-        ? String(file.error instanceof Error ? file.error.message : file.error)
-        : null;
 
     // Seeded, not derived: this is the editor buffer, so once the
     // bytes land the operator owns it. Re-seeding on each arrival is
@@ -82,6 +77,7 @@ export default function FileEditor({ projectID, sessionHash, path, size, onSaved
     const save = useCallback(async () => {
         if (!dirty || saving) return;
         setSaving(true);
+        setSaveError(null);
         try {
             const bytes = new TextEncoder().encode(content);
             // First chunk overwrites; subsequent append. Matches the
@@ -98,7 +94,7 @@ export default function FileEditor({ projectID, sessionHash, path, size, onSaved
             toast.success(`Saved ${path}`);
             onSaved?.();
         } catch (err) {
-            toast.error(`save: ${humanizeError(err)}`);
+            setSaveError(err);
         } finally {
             setSaving(false);
         }
@@ -126,22 +122,9 @@ export default function FileEditor({ projectID, sessionHash, path, size, onSaved
         return exts;
     }, [langExt, keymapExt]);
 
-    if (loading) {
-        return (
-            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" />
-                Loading {humanize(size)}…
-            </div>
-        );
+    if (file.isFetching || file.text === null) {
+        return <StateView state="loading" what="the file" error={file.error} onRetry={file.refetch} />;
     }
-    if (loadError) {
-        return (
-            <div className="flex h-full items-center justify-center text-sm text-danger">
-                Load error: {loadError}
-            </div>
-        );
-    }
-    if (!loaded) return null;
 
     return (
         <div className="flex h-full flex-col">
@@ -149,16 +132,13 @@ export default function FileEditor({ projectID, sessionHash, path, size, onSaved
                 <div className="truncate font-mono">{path}</div>
                 <div className="flex items-center gap-2">
                     {dirty && <span className="text-xs text-warning">unsaved</span>}
-                    <Button type="button" size="sm" disabled={!dirty || saving} onClick={save}>
-                        {saving ? (
-                            <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                            <Save className="size-3.5" />
-                        )}
+                    <Button type="button" size="sm" disabled={!dirty} loading={saving} onClick={save}>
+                        <Save className="size-3.5" />
                         Save
                     </Button>
                 </div>
             </div>
+            <InlineError error={saveError} className="m-3" />
             <div className="flex-1 overflow-hidden">
                 <CodeMirror
                     value={content}

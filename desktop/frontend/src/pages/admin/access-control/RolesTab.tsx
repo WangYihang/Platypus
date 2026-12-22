@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { Loader2, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Card from "../../../components/Card";
-import EmptyState from "../../../components/EmptyState";
 import FilterToolbar from "../../../components/FilterToolbar";
 import Mono from "../../../components/Mono";
-import StatusPill from "../../../components/StatusPill";
 import { font, palette } from "../../../layout/theme";
 import { humanizeError } from "../../../lib/humanizeError";
 import {
@@ -20,16 +18,6 @@ import {
     listRBACRoles,
 } from "../../../lib/api";
 import { qk } from "../../../lib/queryKeys";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
     Table,
@@ -42,7 +30,10 @@ import {
 
 import CreateRoleDialog from "./CreateRoleDialog";
 import EditRoleDialog from "./EditRoleDialog";
-import ErrorBox from "./ErrorBox";
+import { Badge } from "@/components/ui/badge";
+import StateView from "@/components/StateView";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import InlineError from "@/components/InlineError";
 
 export default function RolesTab() {
     const queryClient = useQueryClient();
@@ -79,15 +70,9 @@ export default function RolesTab() {
 
     async function confirmDelete() {
         if (!pendingDelete) return;
-        const r = pendingDelete;
-        setPendingDelete(null);
-        try {
-            await deleteRBACRole(r.slug);
-            toast.success("Role deleted");
-            refresh();
-        } catch (e) {
-            toast.error(`Couldn't delete: ${humanizeError(e)}`);
-        }
+        await deleteRBACRole(pendingDelete.slug);
+        toast.success("Role deleted");
+        refresh();
     }
 
     return (
@@ -103,14 +88,12 @@ export default function RolesTab() {
                     </Button>
                 }
             />
-            {error && <ErrorBox text={humanizeError(error)} />}
-            <Card padding={0}>
+            {rows && <InlineError error={error} onRetry={refresh} />}
+            <Card flush>
                 {rows === null ? (
-                    <div className="flex items-center justify-center p-10">
-                        <Loader2 className="size-5 animate-spin text-text-muted" />
-                    </div>
+                    <StateView state="loading" what="roles" error={rolesQuery.error} onRetry={refresh} />
                 ) : rows.length === 0 ? (
-                    <EmptyState
+                    <StateView state="empty"
                         icon={<ShieldCheck className="size-7" />}
                         title="No roles defined"
                         description="Builtin roles (viewer / operator / admin) ship with the server. Create custom roles to fit your team."
@@ -160,9 +143,9 @@ export default function RolesTab() {
                                         </span>
                                     </TableCell>
                                     <TableCell>
-                                        <StatusPill tone={r.is_builtin ? "info" : "neutral"}>
+                                        <Badge tone={r.is_builtin ? "info" : "neutral"}>
                                             {r.is_builtin ? "builtin" : "custom"}
-                                        </StatusPill>
+                                        </Badge>
                                     </TableCell>
                                     <TableCell>
                                         {!r.is_builtin && (
@@ -206,30 +189,20 @@ export default function RolesTab() {
                 permissions={permissions}
             />
 
-            <AlertDialog
+            <ConfirmDialog
                 open={pendingDelete !== null}
                 onOpenChange={(o) => !o && setPendingDelete(null)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Delete role?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            <Mono>{pendingDelete?.slug}</Mono> will be removed. The
-                            request fails with 409 if any user or project member is
-                            still assigned this role.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={confirmDelete}
-                            variant="destructive"
-                        >
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                title="Delete role?"
+                description={
+                    <>
+                        <Mono>{pendingDelete?.slug}</Mono> will be removed. This fails while any user or
+                        project member still has the role.
+                    </>
+                }
+                confirmLabel="Delete"
+                destructive
+                onConfirm={confirmDelete}
+            />
         </>
     );
 }

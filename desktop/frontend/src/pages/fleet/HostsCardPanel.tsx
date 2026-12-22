@@ -1,16 +1,13 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 
-import EmptyState from "../../components/EmptyState";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { useCurrentProject } from "../../layout/ProjectShell";
 import { space } from "../../layout/theme";
 import { type Host, type InstallArtifactListItem, listInstallArtifacts, MAX_PAGE_LIMIT } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 import { useProjectHosts } from "../../lib/queries/hosts";
-import { humanizeError } from "../../lib/humanizeError";
 
 import CardGridSkeleton from "./cards/CardGridSkeleton";
 import EnrollAgentTile from "./cards/EnrollAgentTile";
@@ -21,6 +18,8 @@ import { upgradeRowsByHostID, useAgentUpgradeSummary } from "./agentUpgrades";
 import { fleetHasPending, fleetPollInterval, useHostsPush } from "./fleetPolling";
 import HostsFilterToolbar from "./HostsFilterToolbar";
 import { type HostSearchField, noMatchDescription, useHostListFilter } from "./useHostListFilter";
+import StateView from "@/components/StateView";
+import InlineError from "@/components/InlineError";
 
 const searchFields: readonly HostSearchField[] = ["hostname", "primary_alias", "os", "machine_id", "primary_ip"];
 
@@ -84,12 +83,6 @@ export default function HostsCardPanel() {
     // memoisation entirely and re-runs the effects on every render.
     const artifacts = useMemo(() => artifactsQuery.data ?? [], [artifactsQuery.data]);
 
-    useEffect(() => {
-        if (hostsQuery.error) {
-            toast.error(`load hosts: ${humanizeError(hostsQuery.error)}`);
-        }
-    }, [hostsQuery.error]);
-
     const filter = useHostListFilter(hosts, searchFields);
     const { query, tagFilter, filterTags, filtered: filteredHosts, filtering, shown } = filter;
 
@@ -116,7 +109,7 @@ export default function HostsCardPanel() {
         filtering;
 
     return (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             <HostsFilterToolbar
                 projectID={project.id}
                 hosts={hosts}
@@ -125,74 +118,70 @@ export default function HostsCardPanel() {
                 loading={loading}
                 onRefresh={refresh}
             />
-            <div style={{ flex: 1, overflow: "auto", padding: space[8] }}>
-                {hosts === null ? (
-                    <CardGridSkeleton />
-                ) : noResults ? (
-                    <EmptyState
-                        title="No matches"
-                        description={noMatchDescription(
-                            query,
-                            filterTags,
-                            `No host or pending enrollment matches "${query}".`,
-                        )}
-                    />
+            {hosts && <InlineError error={hostsQuery.error} onRetry={refresh} />}
+            {hosts === null ? (
+                hostsQuery.error ? (
+                    <StateView state="error" what="hosts" error={hostsQuery.error} onRetry={refresh} />
                 ) : (
-                    <div
-                        data-testid="fleet-cards-grid"
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "repeat(auto-fill, minmax(280px, 1fr))",
-                            gap: space[3],
-                        }}
-                    >
-                        <EnrollAgentTile />
-                        {pendingArtifacts.map((a) => (
-                            <PendingArtifactCard
-                                key={a.download_id}
-                                projectID={project.id}
-                                artifact={a}
-                                invalidationKey={artifactsKey}
-                            />
-                        ))}
-                        {shown.visible.map((h) => (
-                            <HostCard
-                                key={h.id}
-                                host={h}
-                                upgrade={upgradeByHost.get(h.id)}
-                                activeTags={filterTags}
-                                onToggleTag={tagFilter.toggle}
-                                latestAgentVersion={
-                                    upgrades?.latest_agent_version || undefined
-                                }
-                                approving={
-                                    approveMu.isPending &&
-                                    approveMu.variables?.hid === h.id
-                                }
-                                rejecting={
-                                    rejectMu.isPending &&
-                                    rejectMu.variables?.hid === h.id
-                                }
-                                onApprove={() =>
-                                    approveMu.mutate({ hid: h.id, reason: "" })
-                                }
-                                onReject={() =>
-                                    rejectMu.mutate({ hid: h.id, reason: "" })
-                                }
-                                onOpen={() =>
-                                    navigate(
-                                        `/projects/${project.slug}/hosts/${h.id}/files`,
-                                    )
-                                }
-                            />
-                        ))}
-                    </div>
-                )}
-                {shown.remaining > 0 && (
-                    <LoadMoreButton onClick={shown.more} label={`Show more (${shown.remaining} more)`} />
-                )}
-            </div>
+                    <CardGridSkeleton />
+                )
+            ) : noResults ? (
+                <StateView state="no-match" what="hosts" description={noMatchDescription(query, filterTags)} onClear={filter.clear} />
+            ) : (
+                <div
+                    data-testid="fleet-cards-grid"
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                            "repeat(auto-fill, minmax(280px, 1fr))",
+                        gap: space[3],
+                    }}
+                >
+                    <EnrollAgentTile />
+                    {pendingArtifacts.map((a) => (
+                        <PendingArtifactCard
+                            key={a.download_id}
+                            projectID={project.id}
+                            artifact={a}
+                            invalidationKey={artifactsKey}
+                        />
+                    ))}
+                    {shown.visible.map((h) => (
+                        <HostCard
+                            key={h.id}
+                            host={h}
+                            upgrade={upgradeByHost.get(h.id)}
+                            activeTags={filterTags}
+                            onToggleTag={tagFilter.toggle}
+                            latestAgentVersion={
+                                upgrades?.latest_agent_version || undefined
+                            }
+                            approving={
+                                approveMu.isPending &&
+                                approveMu.variables?.hid === h.id
+                            }
+                            rejecting={
+                                rejectMu.isPending &&
+                                rejectMu.variables?.hid === h.id
+                            }
+                            onApprove={() =>
+                                approveMu.mutate({ hid: h.id, reason: "" })
+                            }
+                            onReject={() =>
+                                rejectMu.mutate({ hid: h.id, reason: "" })
+                            }
+                            onOpen={() =>
+                                navigate(
+                                    `/projects/${project.slug}/hosts/${h.id}/files`,
+                                )
+                            }
+                        />
+                    ))}
+                </div>
+            )}
+            {shown.remaining > 0 && (
+                <LoadMoreButton onClick={shown.more} label={`Show more (${shown.remaining} more)`} />
+            )}
         </div>
     );
 }

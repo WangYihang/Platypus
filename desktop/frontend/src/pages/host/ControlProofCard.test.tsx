@@ -63,7 +63,7 @@ describe("<ControlProofCard>", () => {
     it("renders loading state while the proof query is pending", () => {
         mockedGet.mockReturnValue(new Promise(() => {}));
         renderCard();
-        expect(screen.getByTestId("control-proof-loading")).toBeInTheDocument();
+        expect(screen.getByText("Loading the control proof…")).toBeInTheDocument();
     });
 
     it("shows the token, path, timestamps and status", async () => {
@@ -109,7 +109,7 @@ describe("<ControlProofCard>", () => {
         });
         renderCard();
         await screen.findByTestId("control-proof-token");
-        fireEvent.click(screen.getByRole("button", { name: /重新生成/ }));
+        fireEvent.click(screen.getByRole("button", { name: /(new|issue) token/i }));
         await waitFor(() => expect(mockedRotate).toHaveBeenCalledWith("p1", "h1"));
         expect(await screen.findByTestId("control-proof-token")).toHaveTextContent(
             "NewToken_9876543210",
@@ -122,7 +122,7 @@ describe("<ControlProofCard>", () => {
         mockedRotate.mockRejectedValueOnce(new Error("boom"));
         renderCard();
         await screen.findByTestId("control-proof-token");
-        fireEvent.click(screen.getByRole("button", { name: /重新生成/ }));
+        fireEvent.click(screen.getByRole("button", { name: /(new|issue) token/i }));
         await waitFor(() => expect(toastMocks.error).toHaveBeenCalled());
         expect(screen.getByTestId("control-proof-token")).toHaveTextContent(baseProof.token);
     });
