@@ -628,6 +628,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
+  share of the time in which something waited for CPU, memory or disk, the
+  services that used most in a busy minute, and the processes the kernel
+  ended for lack of memory, with their container or service. See
+  [usage](docs/hosts.md#usage). The metrics route and the MCP tool
+  `host_metrics` return it. It needs an updated agent, and one that runs as
+  root to name the ended processes; only fields of those records leave the
+  host. This adds about 0.1 GB for 1,000 hosts in 7 days.
 - (inventory) Network security: what can be reached on a Linux host, what
   filters it, who answers its DNS questions, and its TLS certificates
   (#477). You see which services other hosts may reach although they often
