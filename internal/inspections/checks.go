@@ -30,6 +30,7 @@ const (
 	Certificates    = "certificates"
 	AllowedPorts    = "allowed_ports"
 	Disk            = "disk"
+	Hardware        = "hardware"
 )
 
 const (
@@ -75,6 +76,7 @@ var Checks = []Check{
 		"certificate_expired", "certificate_expires_soon", "weak_certificate")},
 	{ID: AllowedPorts, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.InventoryRead},
 	{ID: Disk, Kind: storage.PolicyKindMetrics, Reads: authz.HostsRead},
+	{ID: Hardware, Kind: storage.InventoryKindHardware, Reads: authz.InventoryRead, others: true},
 }
 
 func prefixed(prefix string, ids ...string) []string {

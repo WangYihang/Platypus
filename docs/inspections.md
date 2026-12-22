@@ -42,13 +42,14 @@ there are; evidence and remediation are on the page of the host.
 | `certificates` | certificates that expired, expire soon or are weak | `severity` |
 | `allowed_ports` | a port that others can reach and that is not in `ports` | `ports`, such as `22`, `8000-8100`, `53/udp` |
 | `disk` | a file system that was at least `percent` full when last measured | `percent`, default 90 |
+| `hardware` | findings on the hardware and the kernel, such as a degraded RAID or memory errors | `severity` |
 
 `severity` is `medium` unless you give another. Each check also takes
 `max_age_hours`, default 48.
 
 **Not covered:** pending package updates, a change in what starts by itself
 that no rule objects to, kernel settings, SUID files, and findings on
-hardware and the kernel.
+Git repositories.
 
 ## Compared with the run before
 
@@ -64,7 +65,7 @@ does not change old results.
 
 | To | Needs |
 |---|---|
-| read inspections, runs and results | `hosts:read`; for `allowed_ports` also `inventory:read` |
+| read inspections, runs and results | `hosts:read`; for `allowed_ports` and `hardware` also `inventory:read` |
 | start a run | `hosts:scan` |
 | create, change and delete | `alerts:manage`, and for each check what reading its results needs |
 

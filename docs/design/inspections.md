@@ -44,10 +44,11 @@ A check reads stored data and has a parameter or two. Its result is one of:
 | Certificates | expired or expiring | severity |
 | Allowed ports | a listener reachable from outside whose port is not in the list | ports |
 | Disk | a mount at or above P % in the newest minute stored | P (90) |
+| Hardware | findings on hardware and kernel (#449) | severity |
 
 A check names its findings by group in Go; a test fails when a new rule is in
-no group. A result keeps up to 5 findings (id, severity, title) and the total,
-and the time of the data. **Evidence is not copied**: the link to the host's
+no group, or a new kind of findings has no check. A result keeps up to 5
+findings (id, severity, title) and the total, and the time of the data. **Evidence is not copied**: the link to the host's
 view has it, under that view's permission.
 
 **Not in the first version, though the issue names them:**
@@ -72,7 +73,7 @@ view has it, under that view's permission.
   change old results.
 - At most 20 inspections in a project.
 
-Measured on 4 cores with every kind of data on each host, all 11 checks, two
+Measured on 4 cores with every kind of data on each host, the first 11 checks, two
 of them failing and three a warning on every host, compared with a run before
 (`go test ./internal/inspections -run '^$' -bench . -benchtime 1x`):
 
