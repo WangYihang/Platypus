@@ -1,56 +1,51 @@
 # Platypus Desktop + standalone Web UI
 
-Two UI flavours share this React codebase:
+`frontend/` is the one React app of Platypus. It is built three ways, with
+the same code in each:
 
-- **Desktop** (Wails v2) — native window, OS-keychain-backed credentials,
-  `desktop/build/bin/<name>` after `task desktop:build`. Install once, use
-  anywhere.
-- **Standalone web UI** — same pages, built into a static bundle
-  (`desktop/frontend/dist-web/`) you can host anywhere. Useful for quick
-  feature verification without installing the native app, or for remoting
-  into a headless ops box.
+- **In the server**: `platypus-server` serves it at its own address. This is
+  the complete one.
+- **Desktop** (Wails v2): a native window with the UI inside,
+  `desktop/build/bin/<name>` after `task desktop:build`.
+- **Standalone**: a static bundle (`desktop/frontend/dist-web/`) for any
+  static host.
 
-Both point at the same `platypus-server` REST+WS API. The server also has the
-web UI built in and serves it at its own address.
+## What the desktop app and a standalone UI cannot do
 
-## Architecture
+- **Terminals and live updates.** The server takes WebSockets only from pages
+  it served itself, unless it runs with `--dev`. A terminal says so and names
+  the address to open in a browser. Lists still refresh, by asking again.
+  Ways to change this: [`docs/design/desktop-origin.md`](../docs/design/desktop-origin.md).
+- **A self-signed certificate** (desktop app). A browser lets you accept it;
+  the window does not, so signing in fails. Give the server a certificate the
+  system trusts.
+- **Downloads** (desktop app). The window has no "Save as". On Linux a file
+  goes to the download folder, or to the home folder when there is none, and
+  replaces a file of the same name. On macOS downloads are not expected to
+  work; nobody has tried yet.
+- **Updates** (desktop app). There is no updater: install the new release.
 
-| Layer | Tech | Notes |
-|---|---|---|
-| Shell | Wails v2 / browser | Native WKWebView/webkit2gtk/WebView2 or any browser |
-| UI | React 18 + Vite + TypeScript + antd 6 + xterm.js | |
-| Glue (desktop) | Wails JS↔Go bindings | Auto-generated under `frontend/wailsjs/`; Go owns HTTP/WS/keychain/file IO |
-| Glue (web) | `frontend/src/platform/*.web.ts` | Drop-in shim — same names as the Wails bindings, backed by `fetch` + browser WebSocket. Credentials cached in `localStorage`. |
+An `https://` page cannot call an `http://` server, so a standalone UI and its
+servers must both use HTTPS, or both HTTP.
 
-Vite picks the glue at build time: default mode → Wails bindings, `--mode web`
-aliases the three wailsjs imports (`go/app/App`, `runtime/runtime`, `go/models`)
-to the shims under `src/platform/`. Every page under `src/pages/` is shared
-verbatim across both modes.
+The sign-in is kept in the `localStorage` of the browser or window, not in the
+keychain of the system.
 
 ## Layout
 
 ```
 desktop/
-├── main.go                       # Wails entry — wires app.App into wails.Run
-├── internal/
-│   ├── api/         # HTTP client, /notify + /ws/:hash WebSocket clients
-│   ├── app/         # Wails-bindable App struct (one method per UI action)
-│   ├── keychain/    # zalando/go-keyring wrapper
-│   └── profile/     # Saved server profiles (JSON file at user config dir)
+├── main.go            # opens the window with frontend/dist inside
+├── internal/page/     # answers every page address with index.html
 ├── frontend/
-│   ├── src/
-│   │   ├── App.tsx               # Tab container + connection routing
-│   │   └── pages/
-│   │       ├── Connect.tsx       # Pre-connection: profile CRUD, secret entry
-│   │       ├── Sessions.tsx      # Active sessions table + live notify events
-│   │       ├── Terminal.tsx      # xterm.js per session
-│   │       ├── Listeners.tsx     # CRUD agent ingress listeners
-│   │       ├── Files.tsx         # Chunked upload/download
-│   │       └── Tunnels.tsx       # pull/push/dynamic SOCKS5/internet
-│   ├── wailsjs/                  # auto-generated; gitignored
+│   ├── src/pages/     # one folder per page
+│   ├── src/platform/  # calls to the server, and the few desktop-only lines
 │   └── package.json
 └── wails.json
 ```
+
+The Go side does nothing but show the window: the UI talks to the server by
+`fetch` and WebSocket, as in a browser.
 
 ## Develop
 
@@ -61,7 +56,6 @@ Desktop (Wails):
 
 ```bash
 task desktop:deps         # one-time: install Wails CLI + pnpm packages
-task gen -- wails         # any time you add/remove App methods on the Go side
 task desktop:dev          # hot-reload dev mode
 ```
 
@@ -71,11 +65,6 @@ Web UI:
 task build -- ts          # builds desktop/frontend/dist-web/
 task web-ui:serve         # serves dist-web/ at http://localhost:7777
 ```
-
-Any static host works — GitHub Pages, Netlify, S3, nginx. CORS on
-platypus-server is `*`, so cross-origin fetch + WebSocket work out of the
-box. Only requirement: UI and server must share URL scheme (both HTTP
-locally, both HTTPS in prod).
 
 On Linux, install the WebKit/GTK dev libs first:
 
@@ -91,12 +80,9 @@ ships webkit2gtk-4.0. macOS / Windows ignore the tag.
 ## Test
 
 ```bash
-task test -- desktop      # runs go test -race ./internal/...
+task test -- desktop ts   # Go and frontend unit tests
+task check                # also builds the frontend for the desktop app
 ```
-
-The Go side is fully covered by httptest-driven tests. The React side relies
-on TypeScript + Vite build for static checking; UI smoke testing is manual
-in `wails dev` for now.
 
 ## Build
 
@@ -111,36 +97,5 @@ documented at https://wails.io/docs/reference/cli.
 
 ## Connect to a server
 
-1. Create a user account on the server (first run bootstraps the first
-   admin), then mint an access token to connect with: either a personal
-   access token (**Account → Personal access tokens** in the Web UI,
-   prefix `pat_`) or reuse a session token. The legacy single-secret
-   `/api/v1/auth/token` exchange is refused once the server is set up.
-2. Pick a client:
-   - **Desktop**: launch the native app, click **Add Profile**, paste
-     URL + access token, **Connect**. The token lives in the OS keychain
-     (Keychain on macOS, Credential Vault on Windows, Secret Service on
-     Linux) and is sent as the `Authorization: Bearer` header directly.
-   - **Web UI**: open `http://localhost:7777` (from `task web-ui:serve`),
-     sign in with username + password; the session token caches to
-     `localStorage`; Disconnect clears it.
-3. Install and run the agent on a managed host:
-   `curl -fsSL http://<server>:13339/agent/<server>:13337 | sh`
-4. The session appears in the Sessions tab; click **Open Terminal** to
-   interact, or use **Group**+**Dispatch Command** to fan out a shell
-   command to multiple sessions.
-
-## Out of MVP scope
-
-- Real-time `/notify` push events in the web UI (new-session toast, upgrade
-  progress bar). Desktop has this via Wails events; web mode currently
-  relies on a Refresh button.
-- Directory listing in the file browser (server only exposes read/write/size).
-- WebGL renderer for xterm (Wails WebView compatibility varies across
-  platforms — using Canvas).
-- File transfer with `rz` and `sz` in the desktop app's terminal; the web UI
-  has it.
-- OpenAPI-codegen desktop client. Server now ships Swagger at
-  `/swagger/index.html` (regenerated via `task gen -- swagger`); switching the
-  desktop HTTP layer to `oapi-codegen` is ~300-500 lines of churn and
-  was deferred.
+Start the app, enter the address of the server, and sign in with your user
+name and password. More servers can be added on the **Servers** page.

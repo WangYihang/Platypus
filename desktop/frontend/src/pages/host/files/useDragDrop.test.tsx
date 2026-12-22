@@ -1,34 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, waitFor } from "@testing-library/react";
 
-// Wails EventsOn registry: capture handlers so tests can synthesise
-// the desktop OS-drop event without going through the real bridge.
-const wailsListeners = new Map<string, (payload: unknown) => void | Promise<void>>();
-
-vi.mock("@wails/runtime/runtime", () => ({
-    EventsOn: (name: string, fn: (payload: unknown) => void) => {
-        wailsListeners.set(name, fn);
-    },
-    EventsOff: (name: string) => {
-        wailsListeners.delete(name);
-    },
-}));
-
-// Both UploadFile and UploadBrowserFile resolve to src/platform/App.web.ts
-// under the vitest alias map (see vitest.config.ts), so we mock that
-// module once with both names.
-const uploadFileMock = vi.fn().mockResolvedValue(undefined);
 const uploadBrowserFileMock = vi.fn().mockResolvedValue(undefined);
 vi.mock("@/platform/App.web", () => ({
-    UploadFile: (...args: unknown[]) => uploadFileMock(...args),
     UploadBrowserFile: (...args: unknown[]) => uploadBrowserFileMock(...args),
 }));
 
 import { useDragDrop } from "./useDragDrop";
 
 beforeEach(() => {
-    wailsListeners.clear();
-    uploadFileMock.mockClear();
     uploadBrowserFileMock.mockClear();
 });
 
@@ -139,32 +119,6 @@ describe("useDragDrop onStart hook", () => {
         expect(uploadBrowserFileMock).not.toHaveBeenCalled();
     });
 
-    it("calls onStart once before UploadFile on the desktop OS-drop branch", async () => {
-        const onStart = vi.fn();
-        render(<Harness onStart={onStart} />);
-
-        // The hook subscribed to "files:os-drop" — invoke its handler
-        // with two paths to simulate Wails delivering an OS drop event.
-        const handler = wailsListeners.get("files:os-drop");
-        expect(handler).toBeDefined();
-        await handler!({ paths: ["/Users/x/a.txt", "/Users/x/b.txt"] });
-
-        expect(onStart).toHaveBeenCalledTimes(1);
-        expect(uploadFileMock).toHaveBeenCalledTimes(2);
-        const startOrder = onStart.mock.invocationCallOrder[0];
-        const uploadOrder = uploadFileMock.mock.invocationCallOrder[0];
-        expect(startOrder).toBeLessThan(uploadOrder);
-    });
-
-    it("does NOT call onStart for an OS-drop with empty paths", async () => {
-        const onStart = vi.fn();
-        render(<Harness onStart={onStart} />);
-        const handler = wailsListeners.get("files:os-drop");
-        await handler!({ paths: [] });
-        expect(onStart).not.toHaveBeenCalled();
-        expect(uploadFileMock).not.toHaveBeenCalled();
-    });
-
     it("takes nothing from who may not write, nor leaves the file to the browser", async () => {
         const { getByTestId } = render(<Harness enabled={false} />);
         const dataTransfer = { types: ["Files"], files: [new File(["a"], "a.txt")] };
@@ -173,6 +127,5 @@ describe("useDragDrop onStart hook", () => {
         expect(fireEvent.drop(getByTestId("zone"), { dataTransfer })).toBe(false);
         await Promise.resolve();
         expect(uploadBrowserFileMock).not.toHaveBeenCalled();
-        expect(wailsListeners.has("files:os-drop")).toBe(false);
     });
 });

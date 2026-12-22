@@ -2,7 +2,7 @@ import { Suspense, lazy } from "react";
 import { Eye, Pencil, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { FileEntryDTO } from "@wails/go/app/App";
+import type { FileEntryDTO } from "@/platform/App.web";
 
 import { joinPath } from "./paths";
 import { pickViewerKind } from "./viewerKind";

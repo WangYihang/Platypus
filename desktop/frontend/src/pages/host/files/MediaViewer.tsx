@@ -13,13 +13,9 @@ interface Props {
 }
 
 // MediaViewer renders <video> / <audio> for video and audio files. In
-// web mode it mints a short-lived preview URL and hands it to the
+// both builds it mints a short-lived preview URL and hands it to the
 // native element so the browser can issue Range requests directly —
-// scrubbing past the first KB doesn't force a full re-download. In
-// desktop / non-web mode (no preview-token endpoint over Wails IPC)
-// it falls back to the legacy "load all bytes via ReadFile + Blob URL"
-// path; that's still acceptable because desktop file access is local
-// and a full read is cheap.
+// scrubbing past the first KB doesn't force a full re-download.
 export default function MediaViewer({
     projectID,
     sessionHash,
@@ -32,7 +28,6 @@ export default function MediaViewer({
         projectID,
         sessionHash,
         path,
-        mime: mime || (kind === "video" ? "video/*" : "audio/*"),
     });
 
     if (!url) return <StateView state="loading" what="the file" error={loadError} />;

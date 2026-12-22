@@ -84,6 +84,11 @@ jobs:
         working-directory: desktop/frontend
         run: pnpm test
 
+      # The job below builds it too, but needs a runner of each system.
+      - name: Build for the desktop app
+        working-directory: desktop/frontend
+        run: pnpm run build:desktop
+
   build:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -128,13 +133,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/bin/wails
-          key: ${{ runner.os }}-wails-v2.15.0
+          key: ${{ runner.os }}-wails-v2.17.3
 
       # Must match the wails/v2 version in desktop/go.mod — the CLI
       # generates the bindings and the runtime shim the library then
       # links against.
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.15.0
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.3
 
       - name: Install pnpm deps
         working-directory: desktop/frontend
