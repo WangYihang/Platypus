@@ -1,4 +1,4 @@
-import type { AlertKind, AlertRuleParams, ChannelEvent, ChannelKind, Severity } from "@/lib/api";
+import type { AlertItem, AlertKind, AlertRuleParams, ChannelEvent, ChannelKind, Severity } from "@/lib/api";
 
 interface Kind {
     label: string;
@@ -28,6 +28,14 @@ function usageWhen({ metric = "disk", limit_percent = 0, high_min }: AlertRulePa
     const of = metric === "memory_pressure" ? "of the time" : "used";
     return `${METRICS[metric].is} ${limit_percent}% ${of} or more for ${high_min === 1 ? "a minute" : minutes(high_min)}. The alert ends below ${limit_percent - 2}%.`;
 }
+
+/** What a rule about new items can tell of, with its label. */
+export const NEW_ITEMS: Readonly<Record<AlertItem, string>> = {
+    entry: "Autostart entry",
+    container: "Container",
+    port: "Port",
+    program: "Program",
+};
 
 // The kinds of alert rules, in the order of the built-in ones.
 export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
@@ -80,6 +88,14 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         view: "usage",
         when: () => "The kernel of a Linux host ends a process for lack of memory. The alert ends after 24 hours without another.",
         params: {},
+        severity: "medium",
+    },
+    item_new: {
+        label: "New on a host",
+        view: "timeline",
+        when: (p) =>
+            `A collection finds a new ${new Intl.ListFormat("en", { type: "disjunction" }).format((p.items ?? []).map((i) => NEW_ITEMS[i].toLowerCase()))} on a host. More than 10 of a kind at once open one alert.`,
+        params: { items: ["entry", "container", "port"] },
         severity: "medium",
     },
     host_health: {

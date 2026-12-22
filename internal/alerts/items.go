@@ -8,6 +8,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
+// itemsOnly: there is no rule about source, but what changes in it is
+// recorded.
+func itemsOnly(source string) bool { return changes.Recorded(source) }
+
 // itemChanges adds to out what changed in src since it was last evaluated
 // (#453), and what is known of it now. Rules have no part in this.
 func (e *Engine) itemChanges(ctx context.Context, src storage.AlertSource, out *storage.AlertChanges) error {

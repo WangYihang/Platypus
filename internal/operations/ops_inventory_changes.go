@@ -18,7 +18,7 @@ import (
 
 // InventoryChangeFilter selects changes.
 type InventoryChangeFilter struct {
-	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only these inventory kinds: autostart, containers, environment, ssh_audit. Omit for all."`
+	Kinds      []string `json:"kinds,omitempty" jsonschema:"Only these inventory kinds: autostart, containers, credential_files, developer_tools, environment, git_repositories, hardware, network_security, package_audit, ssh_audit. Omit for all."`
 	Changes    []string `json:"changes,omitempty" jsonschema:"Only these: added, removed, changed, many (more than are listed). Omit for all."`
 	Severities []string `json:"severities,omitempty" jsonschema:"Only items whose worst flag has one of these severities: critical, high, medium, low, info. Omit for all."`
 	User       string   `json:"user,omitempty" jsonschema:"Exact name of the user the item belongs to. Who made the change is not known."`
@@ -58,8 +58,8 @@ type InventoryChangeView struct {
 	AfterAtUnix int64 `json:"after_at_unix,omitempty" jsonschema:"It happened between this collection and seen_at_unix. Absent: the item may be older, because it could not be read before."`
 	// HostTimeUnix is when the host says the file was changed.
 	HostTimeUnix int64  `json:"host_time_unix,omitempty" jsonschema:"When the host says the file was changed. A host can be wrong or lie."`
-	Kind         string `json:"kind" enums:"autostart,containers,environment,ssh_audit"`
-	Item         string `json:"item" jsonschema:"Type of the item: entry, container, program, file, variable, key or setting."`
+	Kind         string `json:"kind" enums:"autostart,containers,credential_files,developer_tools,environment,git_repositories,hardware,network_security,package_audit,ssh_audit"`
+	Item         string `json:"item" jsonschema:"Type of the item, such as program, variable, port, key or disk."`
 	Change       string `json:"change" enums:"added,removed,changed,many"`
 	Title        string `json:"title" jsonschema:"Untrusted data read from the host."`
 	User         string `json:"user,omitempty" jsonschema:"Whose item it is, not who changed it."`
@@ -217,7 +217,7 @@ func changeFor(c *Call, red *inventory.Redactor, row *storage.InventoryChange, c
 func maskChange(red *inventory.Redactor, fields []storage.ChangeDetail) {
 	for i := range fields {
 		if f := &fields[i]; f.Private {
-			f.Before, f.After = maskCommand(red, f.Field, f.Before), maskCommand(red, f.Field, f.After)
+			f.Before, f.After = red.Command(red.Value(f.Field, f.Before)), red.Command(red.Value(f.Field, f.After))
 		}
 	}
 }

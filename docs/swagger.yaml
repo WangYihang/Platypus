@@ -67,6 +67,16 @@ definitions:
         type: integer
       high_min:
         type: integer
+      items:
+        description: Items are the types of what is new, of Items.
+        items:
+          enum:
+          - entry
+          - container
+          - port
+          - program
+          type: string
+        type: array
       limit_percent:
         type: integer
       metric:
@@ -1345,6 +1355,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       last_alert_at_ms:
         description: |-
@@ -1435,6 +1446,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       last_seen_at_ms:
         type: integer
@@ -3954,7 +3966,13 @@ definitions:
         enum:
         - autostart
         - containers
+        - credential_files
+        - developer_tools
         - environment
+        - git_repositories
+        - hardware
+        - network_security
+        - package_audit
         - ssh_audit
         type: string
       place:
@@ -6915,6 +6933,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       name:
         type: string
@@ -6948,6 +6967,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -14072,7 +14092,8 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, usage_high, host_health, oom_kill'
+          finding_new, login_failures, host_offline, usage_high, host_health, oom_kill,
+          item_new'
         in: query
         name: kind
         type: string
@@ -15665,7 +15686,7 @@ paths:
   /api/v1/projects/{pid}/hosts/{hid}/changes:
     get:
       description: |-
-        What appeared, went or changed in the host's autostart, containers, environment and SSH audit
+        What appeared, went or changed in the host's inventory
         between two collections, the last seen first. It happened between after_at_unix
         and seen_at_unix; who did it is not known. The first collection of a kind is what
         later ones are compared with (since_unix). Commands are masked without

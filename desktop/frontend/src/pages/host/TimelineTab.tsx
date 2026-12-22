@@ -200,7 +200,7 @@ export default function TimelineTab({ projectID, hostID, active }: Pick<PluginUI
             <RedactionNotice
                 redaction={page.first?.redaction}
                 masked={page.first?.masked_values}
-                hidden="Commands and names that may be passwords are hidden"
+                hidden="Commands, serial numbers and names that may be passwords are hidden"
             />
             <DataTable<Entry>
                 mode="server"

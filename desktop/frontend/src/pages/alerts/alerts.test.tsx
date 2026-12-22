@@ -157,6 +157,7 @@ describe("<AlertRulePreview>", () => {
         ["ssh_key_added", { found: 0, hosts: 0 }, "0 SSH keys known now"],
         ["login_failures", {}, "1 alert in the last 7 days on 1 host"],
         ["oom_kill", {}, "1 alert in the last 7 days on 1 host"],
+        ["item_new", { found: 4, hosts: 2 }, "4 new in the last 7 days on 2 hosts"],
     ] as const)("says what %s counts", (kind, over, title) => {
         renderWithQueryClient(<AlertRulePreview kind={kind} preview={preview(over)} />);
         expect(screen.getByText(title)).toBeInTheDocument();
@@ -171,6 +172,14 @@ describe("a rule on usage", () => {
         expect(when({ metric: "memory_pressure", ...METRICS.memory_pressure.limits })).toBe(
             "A Linux host waits for memory 10% of the time or more for 5 minutes. The alert ends below 8%.",
         );
+    });
+});
+
+describe("a rule on new items", () => {
+    const when = ALERT_KINDS.item_new.when;
+    it("says what it tells of", () => {
+        expect(when(ALERT_KINDS.item_new.params)).toMatch(/^A collection finds a new autostart entry, container, or port on a host\./);
+        expect(when({ items: ["program"] })).toMatch(/^A collection finds a new program on a host\./);
     });
 });
 

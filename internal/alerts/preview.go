@@ -84,6 +84,8 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		if usageEvery > 0 {
 			err = previewUsage(ctx, usageReader{db: db, now: now, every: usageEvery}, r, out)
 		}
+	case storage.AlertItemNew:
+		err = previewItems(ctx, db, r, now, out)
 	case storage.AlertOomKill:
 		err = previewOom(ctx, db, r, now, out)
 	default:
@@ -106,6 +108,20 @@ func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) 
 	out.Found, out.Hosts = total, hosts
 	for _, f := range found {
 		out.Examples = append(out.Examples, PreviewExample{HostID: f.HostID, Hostname: f.Hostname, Title: f.Title, Detail: f.Severity})
+	}
+	return nil
+}
+
+func previewItems(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
+	from := now.Add(-previewSpan)
+	out.FromMs = from.UnixMilli()
+	found, total, hosts, err := db.InventoryChanges().AddedInScope(ctx, r.ProjectID, r.Scope, r.Items, from.Unix(), previewExamples)
+	if err != nil {
+		return err
+	}
+	out.Found, out.Hosts = total, hosts
+	for _, c := range found {
+		out.Examples = append(out.Examples, PreviewExample{HostID: c.HostID, Hostname: c.Hostname, Title: c.Title, Detail: itemSeen(&c)})
 	}
 	return nil
 }

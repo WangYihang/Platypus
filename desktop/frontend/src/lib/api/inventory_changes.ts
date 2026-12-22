@@ -2,7 +2,17 @@ import type { Severity } from "./hosts";
 
 // What appeared, went or changed on a host between two collections (#453).
 
-export type ChangeKind = "autostart" | "containers" | "environment" | "ssh_audit";
+export type ChangeKind =
+    | "autostart"
+    | "containers"
+    | "credential_files"
+    | "developer_tools"
+    | "environment"
+    | "git_repositories"
+    | "hardware"
+    | "network_security"
+    | "package_audit"
+    | "ssh_audit";
 export type ChangeType = "added" | "removed" | "changed" | "many";
 
 /** One field, before and after. Of an added item only after is set. */

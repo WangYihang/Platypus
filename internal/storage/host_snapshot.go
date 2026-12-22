@@ -206,6 +206,8 @@ func (db *DB) SnapshotStamp(ctx context.Context, kind, hostID string) (hash stri
 		store.table = sshAuditTable
 	case InventoryKindEnv:
 		store.table = "host_env_snapshots"
+	case InventoryKindDeveloperTools: // it has no findings
+		store = auditStore(kind)
 	}
 	query, args := equal(`SELECT content_hash, collected_at_unix FROM `+store.table+` WHERE host_id = ?`, []any{hostID}, "kind", store.kind) //nolint:gosec // G202: constant table name, values bound
 	err = db.QueryRowContext(ctx, query, args...).Scan(&hash, &at)
