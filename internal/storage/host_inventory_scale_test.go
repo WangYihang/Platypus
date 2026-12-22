@@ -371,3 +371,23 @@ func TestCommandHistoryUpsertBatches(t *testing.T) {
 		}
 	}
 }
+
+// The total is right on a full page, on the last one, past the end and
+// when nothing matches.
+func TestCommandHistoryPageTotal(t *testing.T) {
+	db := storage.OpenTestDB(t, ":memory:")
+	h := storagetest.SeedFleet(t, db, 1, 1).Hosts[0][0]
+	repo := db.CommandHistory()
+	if _, err := repo.UpsertEntries(t.Context(), h.ID, h.ProjectID, storagetest.History(25, 20, true), 100); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ offset, limit, rows, total int }{{0, 10, 10, 25}, {20, 10, 5, 25}, {15, 10, 10, 25}, {25, 10, 0, 25}, {90, 10, 0, 25}, {0, 30, 25, 25}} {
+		page, err := repo.List(t.Context(), h.ID, storage.CommandHistoryFilter{Limit: tc.limit, Offset: tc.offset})
+		if err != nil || len(page.Entries) != tc.rows || page.Total != tc.total {
+			t.Errorf("offset %d, limit %d: %d rows of %d, %v; want %d of %d", tc.offset, tc.limit, len(page.Entries), page.Total, err, tc.rows, tc.total)
+		}
+	}
+	if page, err := repo.List(t.Context(), h.ID, storage.CommandHistoryFilter{Query: "no-such-command"}); err != nil || page.Total != 0 {
+		t.Errorf("no match: %+v, %v", page, err)
+	}
+}
