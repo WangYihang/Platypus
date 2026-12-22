@@ -597,7 +597,7 @@ definitions:
   github_com_WangYihang_Platypus_internal_operations.ComparedCell:
     properties:
       count:
-        description: Count is how many processes the values of a process are from.
+        description: Count is how many processes of one name the values are from.
         type: integer
       incomplete:
         description: 'Incomplete: the collection may have missed some of it.'
@@ -656,6 +656,9 @@ definitions:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ComparedCell'
         type: array
       group:
+        type: string
+      key:
+        description: Key asks for the row with whole values; only where some are cut.
         type: string
       kind:
         description: |-
@@ -6644,7 +6647,8 @@ paths:
         One section of 2 to 10 hosts of the project, from what is stored about
         them, one row per item and one cell per host. A row is different, missing
         (a host is known not to have it), hidden (a value is masked, so nothing is
-        said about it), unknown (the data does not say) or same. Hosts without data
+        said about it), unknown (the data does not say) or same;
+        rows come in that order, then by kind, group and name. Hosts without data
         are listed with collected=false and do not count. Values are cut at 4 KiB
         and 20 a cell, and a page at about 4 MiB. Facts and tags need hosts:read as
         well; packages, services and listeners need rpc:invoke.
@@ -6680,6 +6684,11 @@ paths:
         in: query
         name: q
         type: string
+      - description: 'The key of a row whose values are cut: only that row, with whole
+          values'
+        in: query
+        name: row
+        type: string
       - description: Rows per page (default 50, max 200)
         in: query
         name: limit
@@ -6696,7 +6705,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Comparison'
         "400":
-          description: invalid section, status, limit or cursor, or not 2 to 10 hosts
+          description: invalid section, status, row, limit or cursor, or not 2 to
+            10 hosts
           schema:
             additionalProperties:
               type: string

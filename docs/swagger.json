@@ -4511,7 +4511,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "One section of 2 to 10 hosts of the project, from what is stored about\nthem, one row per item and one cell per host. A row is different, missing\n(a host is known not to have it), hidden (a value is masked, so nothing is\nsaid about it), unknown (the data does not say) or same. Hosts without data\nare listed with collected=false and do not count. Values are cut at 4 KiB\nand 20 a cell, and a page at about 4 MiB. Facts and tags need hosts:read as\nwell; packages, services and listeners need rpc:invoke.",
+                "description": "One section of 2 to 10 hosts of the project, from what is stored about\nthem, one row per item and one cell per host. A row is different, missing\n(a host is known not to have it), hidden (a value is masked, so nothing is\nsaid about it), unknown (the data does not say) or same;\nrows come in that order, then by kind, group and name. Hosts without data\nare listed with collected=false and do not count. Values are cut at 4 KiB\nand 20 a cell, and a page at about 4 MiB. Facts and tags need hosts:read as\nwell; packages, services and listeners need rpc:invoke.",
                 "produces": [
                     "application/json"
                 ],
@@ -4562,6 +4562,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "The key of a row whose values are cut: only that row, with whole values",
+                        "name": "row",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Rows per page (default 50, max 200)",
                         "name": "limit",
@@ -4582,7 +4588,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid section, status, limit or cursor, or not 2 to 10 hosts",
+                        "description": "invalid section, status, row, limit or cursor, or not 2 to 10 hosts",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -6591,7 +6597,7 @@
             "type": "object",
             "properties": {
                 "count": {
-                    "description": "Count is how many processes the values of a process are from.",
+                    "description": "Count is how many processes of one name the values are from.",
                     "type": "integer"
                 },
                 "incomplete": {
@@ -6666,6 +6672,10 @@
                     }
                 },
                 "group": {
+                    "type": "string"
+                },
+                "key": {
+                    "description": "Key asks for the row with whole values; only where some are cut.",
                     "type": "string"
                 },
                 "kind": {

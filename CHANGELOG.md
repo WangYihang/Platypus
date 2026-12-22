@@ -425,9 +425,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.
   Facts, tags, environment, processes, sshd settings, packages, services
-  and listening ports, one section at a time, with search, a filter by
-  status and an export; the link keeps all of it. Masked values are not
-  compared, and data that is old, incomplete or not there is said and
+  and listening ports, one section at a time, differences first, with
+  search, a filter by status and an export; the link keeps all of it. A row
+  with a masked value is not compared, and data that is old, incomplete or not there is said and
   never shown as a difference. Packages, services and ports are not
   collected automatically: **Read now** (`rpc:invoke`) reads them and
   stores each host's last list. New: `GET

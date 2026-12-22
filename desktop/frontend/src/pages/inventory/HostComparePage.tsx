@@ -35,7 +35,8 @@ import { useTableState } from "@/lib/useTableState";
 import { ExportButtons } from "./SearchPanel";
 import ComparedHosts from "./ComparedHosts";
 import { SECTIONS } from "./compareSections";
-import { CellDetail, compareColumns } from "./compareColumns";
+import CompareDetail from "./CompareDetail";
+import { compareColumns } from "./compareColumns";
 
 const FILTERS = ["status"] as const;
 
@@ -165,7 +166,7 @@ function ComparisonView({ ids, section, names }: ViewProps) {
                     // The counts are of the rows that match the search.
                     totalUnfiltered={first && !opts.q ? total(first.counts, []) : undefined}
                     rowID={rowID}
-                    detail={(row) => <CellDetail row={row} hosts={hosts ?? []} />}
+                    detail={(row) => <CompareDetail row={row} hosts={hosts ?? []} section={section.value} />}
                     search={`Search ${section.search}`}
                     toolbar={
                         <>

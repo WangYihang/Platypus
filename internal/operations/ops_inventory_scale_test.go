@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"runtime"
 	"testing"
 	"time"
 
@@ -319,4 +320,75 @@ func BenchmarkInventoryHistoryWalk(b *testing.B) {
 			}
 		}
 	})
+}
+
+// BenchmarkInventoryCompare compares 10 hosts with a snapshot of about
+// 15 MiB each: all the same, and with no value in common. peak-MiB is how
+// much the heap grows during a call.
+func BenchmarkInventoryCompare(b *testing.B) {
+	f := newScaleFixture(b, MaxCompareHosts)
+	storagetest.SeedSnapshots(b, f.svc.db, f.hosts(), storagetest.Snapshot(4096, 32, 32, 96))
+	benchCompare(b, f, "same")
+	for i, h := range f.hosts() {
+		snap := storagetest.Snapshot(4096, 32, 32, 96)
+		for _, p := range snap.Processes {
+			for name, v := range p.Environment {
+				p.Environment[name] = fmt.Sprintf("%02d%s", i, v[2:])
+			}
+		}
+		storagetest.SeedSnapshots(b, f.svc.db, []*storage.Host{h}, snap)
+	}
+	benchCompare(b, f, "different")
+}
+
+func benchCompare(b *testing.B, f *scaleFixture, name string) {
+	b.Helper()
+	req := CompareHostsRequest{Project: f.project()}
+	for _, h := range f.hosts() {
+		req.HostIDs = append(req.HostIDs, h.ID)
+	}
+	rest := *f.mcp
+	rest.Origin = OriginREST
+	for _, section := range []string{"environment", "processes"} {
+		b.Run(storagetest.Engine()+"/hosts=10/15MiB/"+name+"/"+section, func(b *testing.B) {
+			req.Section = section
+			peak := heapPeak(b)
+			for b.Loop() {
+				if res, err := f.svc.CompareHosts.Do(context.Background(), &rest, &req); err != nil || len(res.Rows) == 0 {
+					b.Fatalf("%v", err)
+				}
+			}
+			b.ReportMetric(peak(), "peak-MiB")
+		})
+	}
+}
+
+// heapPeak watches the heap until the returned function is called, which
+// says by how many MiB it grew at most.
+func heapPeak(b *testing.B) func() float64 {
+	b.Helper()
+	heap := func() uint64 {
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	runtime.GC()
+	before, most := heap(), uint64(0)
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(5 * time.Millisecond):
+				most = max(most, heap())
+			}
+		}
+	}()
+	return func() float64 {
+		close(stop)
+		<-done
+		return float64(max(most, before)-before) / (1 << 20)
+	}
 }

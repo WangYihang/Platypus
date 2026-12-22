@@ -23,7 +23,7 @@ func registerInventoryCompareRoutes(g *gin.RouterGroup, h *HostsHandler) {
 func compareRequest(c *gin.Context) *operations.CompareHostsRequest {
 	return &operations.CompareHostsRequest{
 		Project: c.Param("pid"), HostIDs: c.QueryArray("host"), Section: c.Query("section"),
-		Status: c.QueryArray("status"), Query: c.Query("q"), ListPage: listPage(c),
+		Status: c.QueryArray("status"), Query: c.Query("q"), Row: c.Query("row"), ListPage: listPage(c),
 	}
 }
 
@@ -33,7 +33,8 @@ func compareRequest(c *gin.Context) *operations.CompareHostsRequest {
 // @Description One section of 2 to 10 hosts of the project, from what is stored about
 // @Description them, one row per item and one cell per host. A row is different, missing
 // @Description (a host is known not to have it), hidden (a value is masked, so nothing is
-// @Description said about it), unknown (the data does not say) or same. Hosts without data
+// @Description said about it), unknown (the data does not say) or same;
+// @Description rows come in that order, then by kind, group and name. Hosts without data
 // @Description are listed with collected=false and do not count. Values are cut at 4 KiB
 // @Description and 20 a cell, and a page at about 4 MiB. Facts and tags need hosts:read as
 // @Description well; packages, services and listeners need rpc:invoke.
@@ -44,10 +45,11 @@ func compareRequest(c *gin.Context) *operations.CompareHostsRequest {
 // @Param       section query string   true  "facts | tags | environment | processes | ssh | packages | services | listeners"
 // @Param       status  query []string false "Only rows of these statuses: different | missing | hidden | unknown | same (repeatable)" collectionFormat(multi)
 // @Param       q       query string   false "Substring of the row's group or name"
+// @Param       row     query string   false "The key of a row whose values are cut: only that row, with whole values"
 // @Param       limit   query int      false "Rows per page (default 50, max 200)"
 // @Param       cursor  query string   false "next_cursor of the previous page"
 // @Success     200 {object} operations.Comparison
-// @Failure     400 {object} map[string]string "invalid section, status, limit or cursor, or not 2 to 10 hosts"
+// @Failure     400 {object} map[string]string "invalid section, status, row, limit or cursor, or not 2 to 10 hosts"
 // @Failure     403 {object} map[string]string "missing inventory:read, or what the section needs"
 // @Failure     404 {object} map[string]string "a host is not in the project, or is archived"
 // @Security    BearerAuth

@@ -39,10 +39,14 @@ type compareBounds struct {
 	bytes int
 	// values per cell, valueBytes per value.
 	values, valueBytes int
+	// opens: a row that is cut can be asked for whole.
+	opens bool
 }
 
 var (
-	comparePage    = compareBounds{rows: pageBounds{def: storage.DefaultPageLimit, max: storage.MaxPageLimit}, bytes: 4 << 20, values: 20, valueBytes: 4 << 10}
+	comparePage = compareBounds{rows: pageBounds{def: storage.DefaultPageLimit, max: storage.MaxPageLimit}, bytes: 4 << 20, values: 20, valueBytes: 4 << 10, opens: true}
+	// compareOne is one row, asked for by its key.
+	compareOne     = compareBounds{rows: pageBounds{def: 1, max: 1}}
 	compareMCPPage = compareBounds{rows: comparePage.rows, bytes: 128 << 10, values: MaxMCPCompareValues, valueBytes: MaxInventoryValueBytes}
 	compareExport  = compareBounds{rows: pageBounds{def: storage.MaxSearchLimit, max: storage.MaxSearchLimit}, bytes: 32 << 20}
 )
@@ -54,6 +58,9 @@ type CompareHostsRequest struct {
 	Section string   `json:"section" jsonschema:"facts, tags, environment, processes, ssh, packages, services or listeners."`
 	Status  []string `json:"status,omitempty" jsonschema:"Only rows of these statuses: different, missing (a host is known not to have it), hidden (a value is masked and so not compared), unknown (not enough data), same. Omit for all."`
 	Query   string   `json:"query,omitempty" jsonschema:"Case-insensitive substring of the row's group or name."`
+	// Row is the Key of a cut row, to get that one with whole values. Not
+	// over MCP, whose answers stay small.
+	Row string `json:"-"`
 	ListPage
 }
 
@@ -85,8 +92,8 @@ type ComparedCell struct {
 	// values were compared.
 	ValuesOmitted  int  `json:"values_omitted,omitempty"`
 	ValueTruncated bool `json:"value_truncated,omitempty"`
-	// Count is how many processes the values of a process are from.
-	Count int `json:"count,omitempty"`
+	// Count is how many processes of one name the values are from.
+	Count int `json:"count,omitempty" jsonschema:"How many processes of this name the values are from, when there are several."`
 	// Masked: a value, or a part of one, is hidden.
 	Masked bool `json:"masked,omitempty"`
 	// Incomplete: the collection may have missed some of it.
@@ -101,12 +108,14 @@ type ComparedRow struct {
 	Group  string                  `json:"group,omitempty"`
 	Name   string                  `json:"name"`
 	Status inventory.CompareStatus `json:"status"`
+	// Key asks for the row with whole values; only where some are cut.
+	Key string `json:"key,omitempty"`
 	// Cells are in the order of Comparison.Hosts.
 	Cells []ComparedCell `json:"cells"`
 }
 
-// Comparison is one page of a section's rows, ordered by kind, group and
-// name.
+// Comparison is one page of a section's rows, ordered by status (as in
+// CompareStatuses), kind, group and name.
 type Comparison struct {
 	Section string         `json:"section"`
 	Hosts   []ComparedHost `json:"hosts"`
@@ -206,7 +215,7 @@ func (s *Service) compareHosts(export bool) RunFunc[CompareHostsRequest, Compari
 		if err := s.mayInProject(ctx, c.Caller, section.action, req.Project); err != nil {
 			return nil, fromAuthz(err)
 		}
-		view, err := newCompareView(req, compareBoundsFor(c, export))
+		view, err := newCompareView(req, compareBoundsFor(c, req, export))
 		if err != nil {
 			return nil, err
 		}
@@ -241,17 +250,24 @@ func (s *Service) comparedSides(ctx context.Context, section compareSection, red
 		if err != nil {
 			return nil, nil, err
 		}
+		if i > 0 {
+			side.Seal(sides[i-1])
+		} else {
+			side.Seal(nil)
+		}
 		compared[i], sides[i] = comparedHost(h, side), &side.CompareSide
 	}
 	return compared, sides, nil
 }
 
-func compareBoundsFor(c *Call, export bool) compareBounds {
+func compareBoundsFor(c *Call, req *CompareHostsRequest, export bool) compareBounds {
 	switch {
 	case export:
 		return compareExport
 	case c.Caller.Origin.bounded():
 		return compareMCPPage
+	case req.Row != "":
+		return compareOne
 	}
 	return comparePage
 }
@@ -292,7 +308,8 @@ func comparedHost(h *storage.Host, side *compareSide) ComparedHost {
 type compareView struct {
 	statuses []string
 	query    string
-	after    *inventory.CompareKey
+	after    *inventory.ComparePlace
+	only     *inventory.CompareKey
 	limit    int
 	bounds   compareBounds
 }
@@ -312,64 +329,84 @@ func newCompareView(req *CompareHostsRequest, b compareBounds) (*compareView, er
 		limit: boundedLimit(opts.Limit, b.rows), bounds: b,
 	}
 	if req.Cursor != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(req.Cursor)
-		if err != nil || json.Unmarshal(raw, &v.after) != nil || v.after == nil {
+		if v.after = decodeCompareKey[inventory.ComparePlace](req.Cursor); v.after == nil {
 			return nil, Errorf(KindInvalidArgument, "invalid cursor")
+		}
+	}
+	if req.Row != "" {
+		if v.only = decodeCompareKey[inventory.CompareKey](req.Row); v.only == nil {
+			return nil, Errorf(KindInvalidArgument, "invalid row")
 		}
 	}
 	return v, nil
 }
 
+func encodeCompareKey(key any) string {
+	raw, _ := json.Marshal(key)
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+func decodeCompareKey[K any](s string) *K {
+	var key *K
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil || json.Unmarshal(raw, &key) != nil {
+		return nil
+	}
+	return key
+}
+
 func (v *compareView) matches(r *inventory.CompareRow) bool {
+	if v.only != nil {
+		return r.CompareKey == *v.only
+	}
 	return v.query == "" || strings.Contains(strings.ToLower(r.Name), v.query) || strings.Contains(strings.ToLower(r.Group), v.query)
+}
+
+// wants reports whether a row that matches is to be listed on this page
+// or a later one.
+func (v *compareView) wants(r *inventory.CompareRow) bool {
+	return (len(v.statuses) == 0 || slices.Contains(v.statuses, string(r.Status))) &&
+		(v.after == nil || r.Compare(*v.after) > 0)
 }
 
 // page fills in out's rows, counts and cursor, and returns how many cells
 // it cut.
-func (v *compareView) page(out *Comparison, rows []inventory.CompareRow) int {
+func (v *compareView) page(out *Comparison, compared *inventory.Compared) int {
 	out.Rows, out.Counts = []ComparedRow{}, map[inventory.CompareStatus]int{}
 	for _, st := range inventory.CompareStatuses {
 		out.Counts[st] = 0
 	}
-	cut, size, last := 0, 0, inventory.CompareKey{}
-	for i := range rows {
-		r := &rows[i]
+	cut, size, last := 0, 0, inventory.ComparePlace{}
+	for i := range compared.Rows {
+		r := &compared.Rows[i]
 		if !v.matches(r) {
 			continue
 		}
 		out.Counts[r.Status]++
-		if (len(v.statuses) > 0 && !slices.Contains(v.statuses, string(r.Status))) ||
-			(v.after != nil && r.Compare(*v.after) <= 0) || out.NextCursor != "" {
+		if !v.wants(r) || out.NextCursor != "" {
 			continue
 		}
 		if len(out.Rows) == v.limit || (len(out.Rows) > 0 && size >= v.bounds.bytes) {
-			raw, _ := json.Marshal(last)
-			out.NextCursor = base64.RawURLEncoding.EncodeToString(raw)
+			out.NextCursor = encodeCompareKey(last)
 			continue
 		}
-		row, n, bytes := v.row(r, out.Section == "processes")
+		row, n, bytes := v.row(r, compared.Cells(r), out.Section == "processes" || r.Kind == compareKindProcess)
+		if n > 0 && v.bounds.opens {
+			row.Key = encodeCompareKey(r.CompareKey)
+		}
 		out.Rows = append(out.Rows, row)
-		cut, size, last = cut+n, size+bytes, r.CompareKey
+		cut, size, last = cut+n, size+bytes, r.ComparePlace
 	}
 	return cut
 }
 
-func (v *compareView) row(r *inventory.CompareRow, count bool) (row ComparedRow, cut, size int) {
-	row = ComparedRow{Kind: r.Kind, Group: r.Group, Name: r.Name, Status: r.Status, Cells: make([]ComparedCell, len(r.Cells))}
-	for i, c := range r.Cells {
-		cell := ComparedCell{State: c.State, Values: c.Values, Masked: c.Masked, Incomplete: c.Uncertain}
-		if count {
-			cell.Count = c.Count
-		}
-		if n := len(c.Values) - v.bounds.values; v.bounds.values > 0 && n > 0 {
-			cell.Values, cell.ValuesOmitted = c.Values[:v.bounds.values], n
-		}
-		if v.bounds.valueBytes > 0 {
-			cell.Values = slices.Clone(cell.Values)
-			for j := range cell.Values {
-				short, did := clipText(cell.Values[j], v.bounds.valueBytes)
-				cell.Values[j], cell.ValueTruncated = short, cell.ValueTruncated || did
-			}
+func (v *compareView) row(r *inventory.CompareRow, cells []inventory.CompareCell, count bool) (row ComparedRow, cut, size int) {
+	row = ComparedRow{Kind: r.Kind, Group: r.Group, Name: r.Name, Status: r.Status, Cells: make([]ComparedCell, len(cells))}
+	size = len(r.Group) + len(r.Name)
+	for i := range cells {
+		cell := v.cell(&cells[i])
+		if count && cells[i].Count > 1 {
+			cell.Count = cells[i].Count
 		}
 		for _, val := range cell.Values {
 			size += len(val)
@@ -377,7 +414,22 @@ func (v *compareView) row(r *inventory.CompareRow, count bool) (row ComparedRow,
 		cut += boolInt(cell.ValueTruncated || cell.ValuesOmitted > 0)
 		row.Cells[i] = cell
 	}
-	return row, cut, size + len(r.Group) + len(r.Name)
+	return row, cut, size
+}
+
+// cell cuts c to the bounds.
+func (v *compareView) cell(c *inventory.CompareCell) ComparedCell {
+	cell := ComparedCell{State: c.State, Values: c.Values, Masked: c.Masked, Incomplete: c.Uncertain}
+	if n := len(c.Values) - v.bounds.values; v.bounds.values > 0 && n > 0 {
+		cell.Values, cell.ValuesOmitted = c.Values[:v.bounds.values], n
+	}
+	if v.bounds.valueBytes > 0 {
+		for j := range cell.Values {
+			short, did := clipText(cell.Values[j], v.bounds.valueBytes)
+			cell.Values[j], cell.ValueTruncated = short, cell.ValueTruncated || did
+		}
+	}
+	return cell
 }
 
 // --- reading the lists that are not collected ---

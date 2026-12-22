@@ -638,7 +638,7 @@ Each row has a status:
 |---|---|
 | `different` | the values that could be compared differ |
 | `missing` | at least one host is known not to have it |
-| `hidden` (*Not compared*) | a value is masked, and nothing else tells the hosts apart. It is not said whether masked values are the same: that would let a caller test guesses |
+| `hidden` (*Not compared*) | a value is masked for the caller on at least one host. Nothing more is said about the row, also when other hosts differ or do not have it: that would let a caller test guesses |
 | `unknown` | fewer than two hosts have data on it, or the data may not be complete |
 | `same` | the same on every host with data |
 
@@ -647,20 +647,26 @@ not cover is *Not known*, never *Missing*: a variable of a process that
 does not run on a host, a file the agent may not read, a list that was
 cut. The page says of each host when its data was collected and what is
 incomplete in it, and warns when the times are more than a day apart.
-Values are masked as in the host's own views.
+Values are masked as in the host's own views, before anything is compared,
+counted or searched; `q` looks at names only, never at values. Processes
+of one name are one row, with all their distinct values, and the cell says
+how many processes it stands for.
 
 | Route (`/api/v1/projects/{pid}/inventory/…`) | Parameters |
 |---|---|
-| `GET compare` | `host` (repeatable), `section`, `status` (repeatable), `q` (part of the name or group), `limit` (50, at most 200), `cursor` |
+| `GET compare` | `host` (repeatable), `section`, `status` (repeatable), `q` (part of the name or group), `row` (the `key` of a row that is cut: only that row, with whole values), `limit` (50, at most 200), `cursor` |
 | `GET compare/export` | the same with `format=csv\|json`: at most 10 000 rows or about 32 MiB, with whole values; `X-Inventory-Truncated` and `X-Inventory-Next-Cursor` say when there is more |
 | `POST compare/read` | `{"section", "host_ids"}`: **Read now**, for `rpc:invoke`, rate limited; answers with the outcome of each host |
 
-Rows are in the order of kind, group and name. `counts` has the rows of
+Rows come by status, in the order of the table above, so differences are
+first; within a status by kind, group and name. `counts` has the rows of
 each status that match `q`, on every page. A page cuts values at 4 KiB
 and 20 a cell, and ends early at about 4 MiB; what is cut is marked
-(`value_truncated`, `values_omitted`) and was still compared whole. Every
-page is computed from the hosts' whole snapshots, so it costs one
-environment view per host. The lists are in the tables
+(`value_truncated`, `values_omitted`), was still compared whole, and
+**Show whole values** in the row's details fetches it. Every page is
+computed from the hosts' whole snapshots, read one after another, so it
+costs one environment view per host
+([measured](#limits-and-scaling)). The lists are in the tables
 `host_package_lists`, `host_service_lists` and `host_listener_lists`,
 one row per host, deleted with the host.
 
@@ -740,6 +746,7 @@ Measured with `scripts/task bench:inventory` on a 4-core VM (SQLite file
 | Store an unchanged snapshot (timestamps only) | 15 MiB | 0.04 ms | 0.3 ms |
 | Environment summary, or one page of variables (MCP) | 15 MiB snapshot | 128 / 100 ms | 144 / 110 ms |
 | Environment search with no match | 1000 hosts, 30 KB snapshots | 0.36 s | 1.1 s |
+| Compare 10 hosts: a page of environment / of processes | 15 MiB snapshot each (131 000 variables) | 2.5 / 1.1 s | 2.1 / 0.9 s |
 | Collect a 16 MiB snapshot / 50 000 history entries | fake agent, SQLite | 0.6 s / 1.1 s | — |
 | Open an empty database (every migration) | — | 66 ms | 116 ms |
 | Inventory migrations over existing data (000053 on) / 000065 alone | 1000 hosts, 200 000 entries | 0.65 / 0.34 s | 0.52 / 0.29 s |
@@ -765,6 +772,9 @@ analysed a table that was just filled, a page of the search takes about 150 ms.
 
 What grows with the data:
 
+- A page of a comparison grows the server's memory by up to 290 MiB for
+  the environment of 10 hosts at the snapshot limit, and by 85 MiB for
+  their processes, while it is computed. Usual snapshots are far smaller.
 - Every environment view decodes the host's whole snapshot, about five
   times its size in memory (a 15 MiB snapshot: 73 to 86 MB per call),
   and every page of `list_host_env_variables` decodes it again. Paging

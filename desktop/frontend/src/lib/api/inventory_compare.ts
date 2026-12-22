@@ -30,7 +30,7 @@ export interface ComparedCell {
     /** How many more values there are; they were compared too. */
     values_omitted?: number;
     value_truncated?: boolean;
-    /** Processes the values are from. */
+    /** The processes of one name that the values are from, if several. */
     count?: number;
     masked?: boolean;
     incomplete?: boolean;
@@ -41,10 +41,13 @@ export interface ComparedRow {
     group?: string;
     name: string;
     status: CompareStatus;
+    /** Where values are cut: what to ask for the whole row with. */
+    key?: string;
     /** In the order of the hosts. */
     cells: ComparedCell[];
 }
 
+/** Rows come by status, in the order above, so differences are first. */
 export interface Comparison extends Page<ComparedRow> {
     section: string;
     hosts: ComparedHost[];
@@ -75,6 +78,13 @@ export async function compareHosts(pid: string, opts: CompareOpts, cursor?: stri
     if (cursor) p.set("cursor", cursor);
     const { rows, ...page } = await authJSON<Omit<Comparison, "items"> & { rows: ComparedRow[] }>(`${base(pid)}?${p}`);
     return { items: rows, ...page };
+}
+
+/** One row that is cut, with whole values. */
+export async function getComparedRow(pid: string, opts: Pick<CompareOpts, "hosts" | "section">, key: string): Promise<ComparedRow | undefined> {
+    const p = compareParams(opts);
+    p.set("row", key);
+    return (await authJSON<{ rows: ComparedRow[] }>(`${base(pid)}?${p}`)).rows.at(0);
 }
 
 /** Reads packages, services or listeners from the agents and stores them.

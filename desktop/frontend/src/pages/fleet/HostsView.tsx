@@ -119,7 +119,7 @@ function HostsTable() {
     );
 }
 
-// CompareButton opens the selected hosts side by side, at what differs.
+// CompareButton opens the selected hosts side by side.
 function CompareButton({ slug, hosts }: { slug: string; hosts: readonly Host[] }) {
     const navigate = useNavigate();
     const fits = hosts.length >= MIN_COMPARE_HOSTS && hosts.length <= MAX_COMPARE_HOSTS;

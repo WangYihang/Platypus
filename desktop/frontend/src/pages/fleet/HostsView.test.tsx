@@ -156,7 +156,7 @@ describe("<HostsView>", () => {
         await user.click(screen.getByRole("checkbox", { name: "Select beta" }));
         await user.click(compare());
         expect(screen.getByTestId("url")).toHaveTextContent(
-            "/projects/shop/inventory/compare?host=h-alpha&host=h-beta&status=different&status=missing",
+            "/projects/shop/inventory/compare?host=h-alpha&host=h-beta",
         );
     });
 

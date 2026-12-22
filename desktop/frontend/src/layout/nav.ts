@@ -126,13 +126,9 @@ export function hostsHref(
     return projectHref(slug, search ? `hosts?${search}` : "hosts");
 }
 
-// compareHref is these hosts side by side, at what differs between them.
+// compareHref is these hosts side by side.
 export function compareHref(slug: string, hostIDs: readonly string[]): string {
-    const search = new URLSearchParams([
-        ...hostIDs.map((id) => ["host", id]),
-        ["status", "different"],
-        ["status", "missing"],
-    ]);
+    const search = new URLSearchParams(hostIDs.map((id) => ["host", id]));
     return projectHref(slug, `inventory/compare?${search}`);
 }
 

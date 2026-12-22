@@ -98,13 +98,18 @@ func TestCompareEnvironment(t *testing.T) {
 	seedComparison(t, f)
 	res := f.compare(t, "operator", "environment")
 	wantStatuses(t, "operator", res,
-		"/etc/default/x/Y=missing", "/etc/environment/PATH=missing",
+		"app/API_TOKEN=different", "app/MODE=different",
+		"/etc/default/x/Y=missing", "/etc/environment/PATH=missing", "app/ONLY_A=missing",
 		// The agent does not run as root: it may not have been able to read it.
 		"/home/x/.profile/X=unknown",
-		"app/API_TOKEN=different", "app/LANG=same", "app/MODE=different", "app/ONLY_A=missing",
 		// cron does not run on the other host, and here the variables of
 		// locked cannot be read.
-		"cron/LANG=unknown", "locked/LANG=unknown")
+		"cron/LANG=unknown", "locked/LANG=unknown",
+		"app/LANG=same")
+	// LANG is of both processes of that name, MODE of one.
+	if last, mode := res.Rows[len(res.Rows)-1].Cells, res.Rows[1].Cells; last[0].Count != 2 || last[1].Count != 0 || mode[0].Count != 0 {
+		t.Errorf("LANG = %+v, MODE = %+v", last, mode)
+	}
 	if h := res.Hosts; len(h) != 2 || h[0].HostID != f.hostA.ID || h[0].CollectedAtUnix != 100 || h[1].CollectedAtUnix != 900 || !h[1].Collected {
 		t.Errorf("hosts = %+v", h)
 	}
@@ -119,9 +124,20 @@ func TestCompareDoesNotLeakMaskedValues(t *testing.T) {
 	f := newFixture(t)
 	seedComparison(t, f)
 	app := func(r *CompareHostsRequest) { r.Query = "APP" }
-	hidden := []string{"app/API_TOKEN=hidden", "app/LANG=hidden", "app/MODE=hidden", "app/ONLY_A=missing"}
+	hidden := []string{"app/API_TOKEN=hidden", "app/LANG=hidden", "app/MODE=hidden", "app/ONLY_A=hidden"}
 	res := f.compare(t, "viewer", "environment", app)
 	wantStatuses(t, "viewer", res, hidden...)
+	// Nor from the filters, the counts or a row on its own.
+	if res.Counts[inventory.CompareHidden] != 4 || res.Counts[inventory.CompareDifferent]+res.Counts[inventory.CompareMissing]+res.Counts[inventory.CompareSame] != 0 {
+		t.Errorf("viewer: counts = %v", res.Counts)
+	}
+	for _, st := range []string{"different", "missing", "same", "unknown"} {
+		wantStatuses(t, "viewer, "+st, f.compare(t, "viewer", "environment", app, func(r *CompareHostsRequest) { r.Status = []string{st} }))
+	}
+	wantStatuses(t, "search for a value", f.compare(t, "operator", "environment", func(r *CompareHostsRequest) { r.Query = "s3cret" }))
+	wantStatuses(t, "one row", f.compare(t, "viewer", "environment", func(r *CompareHostsRequest) {
+		r.Row = encodeCompareKey(inventory.CompareKey{Kind: "process", Group: "app", Name: "API_TOKEN"})
+	}), "app/API_TOKEN=hidden")
 	if raw, _ := json.Marshal(res); strings.Contains(string(raw), "s3cret") || strings.Contains(string(raw), "blue") || res.Redaction != inventory.RedactAll {
 		t.Errorf("viewer: %s", raw)
 	}
@@ -139,7 +155,7 @@ func TestCompareDoesNotLeakMaskedValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	res = f.compare(t, "operator", "environment", app)
-	wantStatuses(t, "masked policy", res, "app/API_TOKEN=hidden", "app/LANG=same", "app/MODE=different", "app/ONLY_A=missing")
+	wantStatuses(t, "masked policy", res, "app/MODE=different", "app/ONLY_A=missing", "app/API_TOKEN=hidden", "app/LANG=same")
 	if raw, _ := json.Marshal(res); strings.Contains(string(raw), "s3cret-b") {
 		t.Errorf("masked policy: %s", raw)
 	}
@@ -150,7 +166,7 @@ func TestCompareProcesses(t *testing.T) {
 	seedComparison(t, f)
 	res := f.compare(t, "viewer", "processes")
 	// Kernel threads are left out.
-	wantStatuses(t, "processes", res, "app=different", "cron=missing", "locked=different")
+	wantStatuses(t, "processes", res, "app=different", "locked=different", "cron=missing")
 	if c := res.Rows[0].Cells[0]; c.Count != 2 || len(c.Values) != 1 || c.Values[0] != "app: app --port 80" {
 		t.Errorf("app = %+v", c)
 	}
@@ -194,15 +210,15 @@ func TestCompareSSH(t *testing.T) {
 	save(f.hostA, sshaudit.SourceSSHD, set("ciphers", "aes", "sshd"), set("forcecommand", "run a", "sshd"), set("port", "22", "sshd"), set("x11forwarding", "no", "sshd"))
 	save(f.dbA, sshaudit.SourceSSHD, set("forcecommand", "run b", "sshd"), set("port", "2222", "sshd"), set("x11forwarding", "no", "sshd"))
 	wantStatuses(t, "operator", f.compare(t, "operator", "ssh"),
-		"any user/ciphers=missing", "any user/forcecommand=different", "any user/port=different", "any user/x11forwarding=same")
+		"any user/forcecommand=different", "any user/port=different", "any user/ciphers=missing", "any user/x11forwarding=same")
 	wantStatuses(t, "viewer", f.compare(t, "viewer", "ssh"),
-		"any user/ciphers=missing", "any user/forcecommand=hidden", "any user/port=different", "any user/x11forwarding=same")
+		"any user/port=different", "any user/ciphers=missing", "any user/forcecommand=hidden", "any user/x11forwarding=same")
 
 	// Settings worked out from the files lack the algorithms, and have
 	// defaults that are only assumed.
 	save(f.dbA, sshaudit.SourceDerived, set("port", "2222", "config"), set("x11forwarding", "yes", "default"))
 	res := f.compare(t, "operator", "ssh")
-	wantStatuses(t, "derived", res, "any user/ciphers=unknown", "any user/forcecommand=unknown", "any user/port=different", "any user/x11forwarding=unknown")
+	wantStatuses(t, "derived", res, "any user/port=different", "any user/ciphers=unknown", "any user/forcecommand=unknown", "any user/x11forwarding=unknown")
 	if !res.Hosts[1].Incomplete || res.Hosts[0].Incomplete {
 		t.Errorf("hosts = %+v", res.Hosts)
 	}
@@ -232,7 +248,7 @@ func TestCompareFactsAndTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatuses(t, "facts", f.compare(t, "viewer", "facts"),
-		"Operating system=same", "Architecture=unknown", "CPU cores=same", "Memory=same")
+		"Architecture=unknown", "Operating system=same", "CPU cores=same", "Memory=same")
 }
 
 func TestComparePages(t *testing.T) {
@@ -286,6 +302,14 @@ func TestComparePages(t *testing.T) {
 	if names, pages = walk("rest", all); len(names) != 120 || pages < 40 {
 		t.Errorf("bytes: %d rows on %d pages", len(names), pages)
 	}
+	// A row that is cut can be had whole, but not over MCP.
+	for role, whole := range map[string]bool{"rest": true, "operator": false} {
+		cutRow := f.compare(t, "rest", "environment").Rows[1]
+		res := f.compare(t, role, "environment", func(r *CompareHostsRequest) { r.Row = cutRow.Key })
+		if len(res.Rows) != 1 || res.Rows[0].Name != "V001" || (res.Rows[0].Cells[1].Values[0] == long+"b") != whole {
+			t.Errorf("%s: row %q = %d rows", role, cutRow.Key, len(res.Rows))
+		}
+	}
 	// An export has whole values.
 	exp, err := f.svc.ExportHostComparison.Do(context.Background(), &rest, &CompareHostsRequest{Project: "A", Section: "environment", HostIDs: f.hostIDs("A")})
 	if err != nil || len(exp.Rows) != 120 || exp.Rows[0].Cells[0].Values[0] != long+"a" || exp.NextCursor != "" {
@@ -319,6 +343,7 @@ func TestCompareRequests(t *testing.T) {
 		"another project": {CompareHostsRequest{Section: "facts", HostIDs: []string{a, f.dbB.ID}}, KindNotFound},
 		"section":         {CompareHostsRequest{Section: "x", HostIDs: []string{a, b}}, KindInvalidArgument},
 		"status":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Status: []string{"x"}}, KindInvalidArgument},
+		"row":             {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Row: "x"}, KindInvalidArgument},
 		"cursor":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, ListPage: ListPage{Cursor: "x"}}, KindInvalidArgument},
 	} {
 		if got := do("operator", tc.req); got != tc.want {

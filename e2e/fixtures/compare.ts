@@ -17,6 +17,7 @@ interface Row {
     group?: string;
     name: string;
     status: Status;
+    key?: string;
     /** Of web-fra-01, cache-fra-01 and ad-ams-01. */
     cells: Cell[];
 }
@@ -46,6 +47,7 @@ const ENVIRONMENT: Row[] = [
         group: "redis-server",
         name: "LANG",
         status: "different",
+        key: "lang",
         cells: [has("C.UTF-8"), { state: "present", values: ["C.UTF-8", "de_DE.UTF-8", "en_US.UTF-8"], values_omitted: 2, count: 5 }, unknown],
     },
 ];
@@ -61,9 +63,24 @@ const PACKAGES: Row[] = [
     }),
 ];
 
+// Differences come first, as from the server.
+const ORDER: Status[] = ["different", "missing", "hidden", "unknown", "same"];
+const byStatus = (a: Row, b: Row) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status);
+
 const ROWS: Record<string, Row[]> = { facts: FACTS, tags: [], environment: ENVIRONMENT, packages: PACKAGES };
 const ON_REQUEST = ["packages", "services", "listeners"];
 const PAGE = 50;
+
+/** The row with the values that its page leaves out. */
+const whole = (r: Row, place: number[]) => ({
+    ...r,
+    key: undefined,
+    cells: place.map((i) => ({
+        ...r.cells[i],
+        values: r.cells[i].values_omitted ? [...r.cells[i].values!, "fr_FR.UTF-8", "ja_JP.UTF-8"] : r.cells[i].values,
+        values_omitted: undefined,
+    })),
+});
 
 /** fakeCompare keeps which lists were read from the hosts. */
 export function fakeCompare() {
@@ -88,10 +105,12 @@ export function fakeCompare() {
             const place = ids.map((id) => HOSTS.indexOf(id));
             const q = (p.get("q") ?? "").toLowerCase();
             const found = (nothing ? [] : (ROWS[section] ?? [])).filter((r) => `${r.group ?? ""} ${r.name}`.toLowerCase().includes(q));
+            const key = p.get("row");
+            if (key) return { section, hosts: [], rows: found.filter((r) => r.key === key).map((r) => whole(r, place)), counts: {}, redaction: "none" };
             const counts: Record<Status, number> = { different: 0, missing: 0, hidden: 0, unknown: 0, same: 0 };
             for (const r of found) counts[r.status]++;
             const on = p.getAll("status");
-            const rows = found.filter((r) => on.length === 0 || on.includes(r.status));
+            const rows = found.filter((r) => on.length === 0 || on.includes(r.status)).sort(byStatus);
             const from = Number(p.get("cursor") ?? 0);
             return {
                 section,

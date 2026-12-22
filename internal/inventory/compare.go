@@ -2,7 +2,6 @@ package inventory
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -16,14 +15,14 @@ import (
 // CompareStatus is what a row says about the hosts that have data.
 type CompareStatus string
 
-// Statuses, the strongest first.
+// Statuses, in the order the rows come in.
 const (
 	// CompareDifferent: hosts have it with different values.
 	CompareDifferent CompareStatus = "different"
 	// CompareMissing: a host has it, and another is known not to.
 	CompareMissing CompareStatus = "missing"
-	// CompareHidden: every host has it, and a value is masked for the
-	// caller, so the values are not compared.
+	// CompareHidden: a value is masked for the caller, so nothing is said
+	// about the row, whatever the other hosts have.
 	CompareHidden CompareStatus = "hidden"
 	// CompareUnknown: what a host has is not known well enough.
 	CompareUnknown CompareStatus = "unknown"
@@ -34,8 +33,10 @@ const (
 // CompareStatuses lists every status.
 var CompareStatuses = []CompareStatus{CompareDifferent, CompareMissing, CompareHidden, CompareUnknown, CompareSame}
 
-// CompareKey is what a row is about. Rows are ordered by its fields, as
-// they stand here.
+func (s CompareStatus) rank() int { return slices.Index(CompareStatuses, s) }
+
+// CompareKey is what a row is about. Rows of one status are ordered by its
+// fields, as they stand here.
 type CompareKey struct {
 	Kind  string `json:"k,omitempty"`
 	Group string `json:"g,omitempty"`
@@ -76,11 +77,15 @@ type CompareCell struct {
 	Uncertain bool
 }
 
-// CompareRow is one key over every host, in the order of the sides.
-type CompareRow struct {
+// ComparePlace is where a row stands among the others: differences first.
+type ComparePlace struct {
+	Status CompareStatus `json:"s"`
 	CompareKey
-	Status CompareStatus
-	Cells  []CompareCell
+}
+
+// Compare orders rows.
+func (p ComparePlace) Compare(o ComparePlace) int {
+	return cmp.Or(p.Status.rank()-o.Status.rank(), p.CompareKey.Compare(o.CompareKey))
 }
 
 // CompareSide is what one host has in a section.
@@ -91,97 +96,164 @@ type CompareSide struct {
 	// Covers reports whether the data would have had the item, so that
 	// its absence means something. nil: it always does.
 	Covers func(CompareKey) bool
-	items  map[CompareKey]*CompareCell
+	// items are sorted by Seal. A list and no map of cells: a host can
+	// have more than 100 000 variables, and few get into an answer.
+	items []compareItem
 }
 
-// Add records one value of an item. It must be redacted already, masked
-// saying whether something in it was.
-func (s *CompareSide) Add(k CompareKey, value string, masked bool) *CompareCell {
-	if s.items == nil {
-		s.items = map[CompareKey]*CompareCell{}
+type compareItem struct {
+	key               CompareKey
+	value             string
+	masked, uncertain bool
+}
+
+func (i *compareItem) compare(o *compareItem) int {
+	return cmp.Or(i.key.Compare(o.key), strings.Compare(i.value, o.value))
+}
+
+// Add records one value of an item. It must be redacted already; masked
+// says whether something in it was, uncertain that it may be incomplete or
+// that there may be more.
+func (s *CompareSide) Add(k CompareKey, value string, masked, uncertain bool) {
+	s.items = append(s.items, compareItem{k, value, masked, uncertain})
+}
+
+// Seal ends the adding. Hosts are much alike, so text that other, which is
+// sealed, has too is kept only once.
+func (s *CompareSide) Seal(other *CompareSide) {
+	slices.SortFunc(s.items, func(a, b compareItem) int { return a.compare(&b) })
+	if other == nil {
+		return
 	}
-	c := s.items[k]
-	if c == nil {
-		c = &CompareCell{State: ComparePresent}
-		s.items[k] = c
+	at := 0
+	for i := range s.items {
+		it := &s.items[i]
+		for at < len(other.items) && other.items[at].compare(it) < 0 {
+			at++
+		}
+		if at < len(other.items) && other.items[at].compare(it) == 0 {
+			it.key, it.value = other.items[at].key, other.items[at].value
+		}
 	}
-	c.Values = append(c.Values, value)
-	c.Count++
-	c.Masked = c.Masked || masked
+}
+
+// cell is the side's cell of k, whose items start at from if there are
+// any. The values are put into buf.
+func (s *CompareSide) cell(k CompareKey, from int32, buf []string) CompareCell {
+	c := CompareCell{Values: buf[:0]}
+	for i := int(from); i < len(s.items) && s.items[i].key == k; i++ {
+		it := &s.items[i]
+		if c.Count == 0 || c.Values[len(c.Values)-1] != it.value {
+			c.Values = append(c.Values, it.value)
+		}
+		c.Count++
+		c.Masked, c.Uncertain = c.Masked || it.masked, c.Uncertain || it.uncertain
+	}
+	switch {
+	case c.Count > 0:
+		c.State = ComparePresent
+	case !s.Collected || (s.Covers != nil && !s.Covers(k)):
+		c.State = CompareNotKnown
+	default:
+		c.State = CompareAbsent
+	}
 	return c
 }
 
-func (s *CompareSide) cell(k CompareKey) CompareCell {
-	switch c := s.items[k]; {
-	case c != nil:
-		return *c
-	case !s.Collected || (s.Covers != nil && !s.Covers(k)):
-		return CompareCell{State: CompareNotKnown}
-	}
-	return CompareCell{State: CompareAbsent}
+// CompareRow is one key over every host.
+type CompareRow struct {
+	ComparePlace
+	// at is where each side's items of the key start.
+	at []int32
 }
 
-// Compare lines up the sides' items in the order of their keys.
-func Compare(sides []*CompareSide) []CompareRow {
-	keys := map[CompareKey]struct{}{}
-	for _, s := range sides {
-		for k, c := range s.items {
-			keys[k] = struct{}{}
-			slices.Sort(c.Values)
-			c.Values = slices.Compact(c.Values)
-		}
+// Compared is the outcome of Compare.
+type Compared struct {
+	Rows  []CompareRow
+	sides []*CompareSide
+}
+
+// Cells are a row's cells, in the order of the sides.
+func (c *Compared) Cells(r *CompareRow) []CompareCell {
+	cells := make([]CompareCell, len(c.sides))
+	for i, s := range c.sides {
+		cells[i] = s.cell(r.CompareKey, r.at[i], nil)
 	}
-	rows := make([]CompareRow, 0, len(keys))
-	for _, k := range slices.SortedFunc(maps.Keys(keys), CompareKey.Compare) {
-		row := CompareRow{CompareKey: k, Cells: make([]CompareCell, len(sides))}
-		var counted []CompareCell
+	return cells
+}
+
+// Compare lines up the items of sealed sides in rows, in their order.
+func Compare(sides []*CompareSide) *Compared {
+	out := &Compared{sides: sides}
+	heads := make([]int32, len(sides))
+	cells, bufs := make([]CompareCell, 0, len(sides)), make([][]string, len(sides))
+	for k, more := leastKey(sides, heads); more; k, more = leastKey(sides, heads) {
+		row := CompareRow{ComparePlace: ComparePlace{CompareKey: k}, at: slices.Clone(heads)}
+		cells = cells[:0]
 		for i, s := range sides {
-			row.Cells[i] = s.cell(k)
+			c := s.cell(k, heads[i], bufs[i])
+			bufs[i] = c.Values
+			heads[i] += int32(c.Count)
 			if s.Collected {
-				counted = append(counted, row.Cells[i])
+				cells = append(cells, c)
 			}
 		}
-		row.Status = compareStatus(counted)
-		rows = append(rows, row)
+		row.Status = compareStatus(cells)
+		out.Rows = append(out.Rows, row)
 	}
-	return rows
+	// They are in the order of their keys already.
+	slices.SortStableFunc(out.Rows, func(a, b CompareRow) int { return a.Status.rank() - b.Status.rank() })
+	return out
+}
+
+// leastKey is the first key at or after the heads.
+func leastKey(sides []*CompareSide, heads []int32) (least CompareKey, more bool) {
+	for i, s := range sides {
+		if int(heads[i]) == len(s.items) {
+			continue
+		}
+		if k := s.items[heads[i]].key; !more || k.Compare(least) < 0 {
+			least, more = k, true
+		}
+	}
+	return least, more
 }
 
 // compareStatus is the status of a row by the cells of the hosts that
-// have data. Only cells that are neither masked nor uncertain can make it
-// different.
+// have data. A masked value leaves it at hidden: any other answer could tell
+// something about the value. An uncertain one never makes it different.
 func compareStatus(cells []CompareCell) CompareStatus {
-	states := map[CompareState]bool{}
-	var present, certain []CompareCell
-	masked := false
-	for _, c := range cells {
-		states[c.State] = true
-		if c.State != ComparePresent {
-			continue
-		}
-		present, masked = append(present, c), masked || c.Masked
-		if !c.Masked && !c.Uncertain {
-			certain = append(certain, c)
-		}
+	masked, absent, notKnown := false, false, false
+	for i := range cells {
+		masked = masked || cells[i].Masked
+		absent = absent || cells[i].State == CompareAbsent
+		notKnown = notKnown || cells[i].State == CompareNotKnown
 	}
 	switch {
-	case !equalValues(certain):
-		return CompareDifferent
-	case states[CompareAbsent]:
-		return CompareMissing
-	case len(cells) < 2 || states[CompareNotKnown]:
-		return CompareUnknown
 	case masked:
 		return CompareHidden
-	case !equalValues(present):
+	case !equalValues(cells, false):
+		return CompareDifferent
+	case absent:
+		return CompareMissing
+	case len(cells) < 2 || notKnown || !equalValues(cells, true):
 		return CompareUnknown
 	}
 	return CompareSame
 }
 
-func equalValues(cells []CompareCell) bool {
-	for _, c := range cells {
-		if !slices.Equal(c.Values, cells[0].Values) {
+// equalValues reports whether the cells that are present have the same
+// values; those of uncertain cells count only if asked for.
+func equalValues(cells []CompareCell, uncertain bool) bool {
+	var first *CompareCell
+	for i := range cells {
+		c := &cells[i]
+		if c.State != ComparePresent || (c.Uncertain && !uncertain) {
+			continue
+		}
+		if first == nil {
+			first = c
+		} else if !slices.Equal(first.Values, c.Values) {
 			return false
 		}
 	}

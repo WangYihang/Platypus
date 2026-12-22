@@ -13,10 +13,11 @@ vi.mock("@/lib/api", async (original) => ({
     getHost: vi.fn(),
     listHostPage: vi.fn(),
     compareHosts: vi.fn(),
+    getComparedRow: vi.fn(),
     readHostLists: vi.fn(),
 }));
 
-import { type Comparison, compareHosts, getHost, readHostLists } from "@/lib/api";
+import { type Comparison, compareHosts, getComparedRow, getHost, readHostLists } from "@/lib/api";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import HostComparePage from "./HostComparePage";
@@ -112,6 +113,28 @@ describe("<HostComparePage>", () => {
         const hosts = screen.getByRole("list", { name: "Compared hosts" });
         expect(hosts).toHaveTextContent("Incomplete");
         expect(hosts).toHaveTextContent("No data, not compared");
+    });
+
+    it("opens a value that is cut, and says when processes were merged", async () => {
+        const row = (value: string, key?: string) => ({
+            kind: "process", group: "app", name: "PATH", status: "different" as const, key,
+            cells: [
+                { state: "present" as const, values: [value], value_truncated: !!key, count: 3 },
+                { state: "present" as const, values: ["/bin"] },
+                { state: "unknown" as const },
+            ],
+        });
+        vi.mocked(compareHosts).mockResolvedValue(answer({ items: [row("/opt", "k1")] }));
+        vi.mocked(getComparedRow).mockResolvedValue(row("/opt/a/long/way"));
+        const user = show(`${THREE}&section=environment`);
+        const path = await rowOf("PATH");
+        expect(path).toHaveTextContent("3 processes");
+        await user.click(within(path).getByRole("button", { name: "Details" }));
+        expect(screen.getByText(/long values are cut/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Show whole values" }));
+        expect(await screen.findByText("/opt/a/long/way")).toBeInTheDocument();
+        expect(getComparedRow).toHaveBeenCalledWith("p1", { hosts: ["h1", "h2", "h3"], section: "environment" }, "k1");
+        expect(screen.queryByRole("button", { name: "Show whole values" })).toBeNull();
     });
 
     it("reads a list from the hosts, and says which could not be", async () => {

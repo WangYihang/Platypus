@@ -42,7 +42,7 @@ func (s *Service) compareFacts(_ context.Context, _ *inventory.Redactor, h *stor
 		{"Agent version", h.BuildVersion}, {"Agent commit", h.BuildCommit}, {"Agent runs as", h.CurrentUser},
 	} {
 		if f[1] != "" {
-			side.Add(inventory.CompareKey{Order: i, Name: f[0]}, f[1], false)
+			side.Add(inventory.CompareKey{Order: i, Name: f[0]}, f[1], false, false)
 		}
 	}
 	return side, nil
@@ -55,7 +55,7 @@ func (s *Service) compareTags(ctx context.Context, _ *inventory.Redactor, h *sto
 	}
 	side := &compareSide{CompareSide: inventory.CompareSide{Collected: true}}
 	for _, t := range tags {
-		side.Add(inventory.CompareKey{Name: t.Key}, t.Value, false)
+		side.Add(inventory.CompareKey{Name: t.Key}, t.Value, false, false)
 	}
 	return side, nil
 }
@@ -98,9 +98,7 @@ func (s *Service) compareEnvironment(ctx context.Context, red *inventory.Redacto
 			k := src
 			k.Name = name
 			shown, masked := maskedText(red, func() string { return red.Value(name, value) })
-			if c := side.Add(k, shown, masked); !whole {
-				c.Uncertain = true
-			}
+			side.Add(k, shown, masked, !whole)
 		}
 	}
 	for _, p := range snap.Processes {
@@ -110,6 +108,8 @@ func (s *Service) compareEnvironment(ctx context.Context, red *inventory.Redacto
 	for _, f := range snap.Files {
 		add(inventory.CompareKey{Kind: compareKindFile, Group: f.Path}, f.Variables, true)
 	}
+	// The snapshot is large: the function must not hold on to it.
+	truncated := snap.Truncated
 	side.Covers = func(k inventory.CompareKey) bool {
 		whole, seen := complete[inventory.CompareKey{Kind: k.Kind, Group: k.Group}]
 		if seen || k.Kind == compareKindProcess {
@@ -117,7 +117,7 @@ func (s *Service) compareEnvironment(ctx context.Context, red *inventory.Redacto
 			return whole
 		}
 		// The file is not there, unless it could not be read.
-		return !snap.Truncated && (h.CurrentUser == "root" || !inHome(k.Group))
+		return !truncated && (h.CurrentUser == "root" || !inHome(k.Group))
 	}
 	return side, nil
 }
@@ -170,10 +170,10 @@ func (s *Service) compareProcesses(ctx context.Context, red *inventory.Redactor,
 		if who == "" {
 			who = "uid " + strconv.Itoa(p.UID)
 		}
-		c := side.Add(inventory.CompareKey{Name: p.Name}, strings.TrimSpace(who+": "+command), masked)
-		c.Uncertain = c.Uncertain || snap.Truncated || p.CmdlineTruncated
+		side.Add(inventory.CompareKey{Name: p.Name}, strings.TrimSpace(who+": "+command), masked, snap.Truncated || p.CmdlineTruncated)
 	}
-	side.Covers = func(inventory.CompareKey) bool { return !snap.Truncated }
+	truncated := snap.Truncated
+	side.Covers = func(inventory.CompareKey) bool { return !truncated }
 	return side, nil
 }
 
@@ -194,15 +194,14 @@ func (s *Service) compareSSH(ctx context.Context, red *inventory.Redactor, h *st
 				maskSSHSetting(red, set.Keyword, &set.Value)
 				return set.Value
 			})
-			c := side.Add(inventory.CompareKey{Group: group, Name: set.Keyword}, value, masked)
-			// The collector assumed the default.
-			c.Uncertain = c.Uncertain || (eff.Source == sshaudit.SourceDerived && set.Origin == "default")
+			assumed := eff.Source == sshaudit.SourceDerived && set.Origin == "default"
+			side.Add(inventory.CompareKey{Group: group, Name: set.Keyword}, value, masked, assumed)
 			side.Collected = true
 		}
 		exact = exact && eff.Source == sshaudit.SourceSSHD
 	}
 	if v := conf.SSHD.Version; v != nil && *v != "" {
-		side.Add(inventory.CompareKey{Name: "sshd version"}, *v, false)
+		side.Add(inventory.CompareKey{Name: "sshd version"}, *v, false, false)
 		side.Collected = true
 	}
 	if note := sshCompareNote(conf, side.Collected, exact); note != "" {
@@ -244,7 +243,7 @@ func compareHostList(kind string) func(*Service, context.Context, *inventory.Red
 		}
 		side := &compareSide{CompareSide: inventory.CompareSide{Collected: true}, at: stored.CollectedAtUnix, source: list.Source}
 		for _, it := range list.Items {
-			side.Add(inventory.CompareKey{Order: it.Order, Name: it.Name}, it.Value, false)
+			side.Add(inventory.CompareKey{Order: it.Order, Name: it.Name}, it.Value, false, false)
 		}
 		if list.Total > len(list.Items) {
 			side.incomplete = true
