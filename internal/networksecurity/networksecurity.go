@@ -72,14 +72,29 @@ var scopes = []string{ScopeAll, ScopePublic, ScopePrivate, ScopeLinkLocal, Scope
 
 // Listener is a socket that waits for others.
 type Listener struct {
-	Proto   string `json:"proto" jsonschema:"tcp, tcp6, udp or udp6."`
-	Address string `json:"address"`
-	Port    uint16 `json:"port"`
-	Scope   string `json:"scope" jsonschema:"all, public, private, link_local or loopback: who can reach the address. A firewall may still be in between."`
-	// Programs are the names of the processes that have it open.
-	Programs []string `json:"programs"`
+	Proto    string    `json:"proto" jsonschema:"tcp, tcp6, udp or udp6."`
+	Address  string    `json:"address"`
+	Port     uint16    `json:"port"`
+	Scope    string    `json:"scope" jsonschema:"all, public, private, link_local or loopback: who can reach the address. A firewall may still be in between."`
+	Programs []Program `json:"programs" jsonschema:"Those that have it open. Empty when not known."`
 	// Service is what usually has the port.
 	Service string `json:"service,omitempty" jsonschema:"What usually uses this port; nobody asked it."`
+}
+
+// Program is a process that has a socket, without its arguments: they may
+// hold secrets.
+type Program struct {
+	Name string `json:"name"`
+	User string `json:"user"`
+	Unit string `json:"unit,omitempty" jsonschema:"The systemd service it runs in."`
+}
+
+func (l *Listener) programs(format func(Program) string) []string {
+	out := make([]string, len(l.Programs))
+	for i, p := range l.Programs {
+		out[i] = format(p)
+	}
+	return out
 }
 
 // Resolver is a server the host asks for names.
@@ -122,7 +137,7 @@ var Items = map[string]func(json.RawMessage) (*storage.AuditItem, error){
 		}
 		l.Address, l.Scope = address(l.Address)
 		l.Service = services[l.key()].name
-		name := strings.TrimSpace(fmt.Sprintf("%s %s %s", l.Proto, l.at(), strings.Join(l.Programs, " ")))
+		name := strings.TrimSpace(fmt.Sprintf("%s %s %s", l.Proto, l.at(), strings.Join(l.programs(Program.words), " ")))
 		return stored(name, &Item{Type: TypeListener, Listener: l}), nil
 	},
 	TypeResolver: func(raw json.RawMessage) (*storage.AuditItem, error) {
@@ -147,6 +162,9 @@ var Items = map[string]func(json.RawMessage) (*storage.AuditItem, error){
 		return stored(strings.TrimSpace(c.Path+" "+c.Subject+" "+strings.Join(c.Names, " ")), &Item{Type: TypeCertificate, Certificate: c}), err
 	},
 }
+
+// words are what a search finds it by.
+func (p Program) words() string { return strings.Join([]string{p.Name, p.User, p.Unit}, " ") }
 
 func stored(name string, it *Item) *storage.AuditItem {
 	it.Flags = []storage.AuditFlag{}
@@ -225,6 +243,13 @@ func sortItems(items []*storage.AuditItem) {
 // Texts are those of the item that the host decides on.
 func (it *Item) Texts() []*string {
 	switch {
+	case it.Listener != nil:
+		out := []*string{}
+		for i := range it.Listener.Programs {
+			p := &it.Listener.Programs[i]
+			out = append(out, &p.Name, &p.User, &p.Unit)
+		}
+		return out
 	case it.Firewall != nil:
 		return []*string{&it.Firewall.Reason}
 	case it.Setting != nil:

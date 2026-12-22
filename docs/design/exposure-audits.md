@@ -118,7 +118,7 @@ credential still works.
 
 | Part | From | By |
 |---|---|---|
-| Listeners, TCP and UDP | `/proc/net/{tcp,tcp6,udp,udp6}`; the program from the links in `/proc/<pid>/fd` and `/proc/<pid>/comm` | the plugin |
+| Listeners, TCP and UDP | `/proc/net/{tcp,tcp6,udp,udp6}`; the program, its user and its systemd service from `/proc/<pid>/{fd,status,cgroup}` | the plugin |
 | Resolver | `/etc/resolv.conf`, `/run/systemd/resolve/resolv.conf` (what is behind the stub), `/etc/systemd/resolved.conf` and `.d` | the plugin |
 | Certificates | the directories below | the plugin; the server parses them |
 | Firewall | the rules in the kernel | `sys-firewall-linux`, new method `firewall_state` |
@@ -130,8 +130,9 @@ credential still works.
   rule without a condition), drop some of it (`partial`), or nothing
   (`open`)? The new plugin therefore needs no `exec`. Without
   that plugin, or without root, the state is `unknown` with the reason.
-- **Listeners** come from the parser of `sys-net-linux`, not from its reply:
-  that has neither UDP nor programs.
+- **Listeners** come from the code `sys-net-linux` uses too (`sockets` and
+  `owners` in the shared crate). Command lines are not read: they may hold
+  secrets.
 - **Certificates.** The plugin takes the first `CERTIFICATE` block of a file
   and nothing else; Go's `crypto/x509` parses it on the server, so there is
   no new library and no ASN.1 of our own. The server keeps subject, names,
@@ -141,7 +142,8 @@ credential still works.
 ### Scopes
 
 - `/proc/net/tcp`, `tcp6`, `udp`, `udp6`, `if_inet6`; `/pro?`, `/proc/*/fd`,
-  `/proc/*/fd/*`, `/proc/*/comm`. The agent follows a link before it checks
+  `/proc/*/fd/*`, `/proc/*/status`, `/proc/*/cgroup`, `/etc/passwd` (names
+  of users). The agent follows a link before it checks
   the path, so a descriptor's file cannot be opened through these.
 - `/etc/resolv.conf`, `/run/systemd/resolve/{resolv,stub-resolv}.conf`,
   `/run/NetworkManager/{resolv,no-stub-resolv}.conf`,
@@ -210,7 +212,7 @@ forwarding is in SSH.
 | Items | 20 000, 500 an account | 5 000, of them 2 000 listeners, 50 resolvers of a file |
 | One directory | 1 000 entries | 1 000 entries |
 | One file | – | 256 KiB; `/proc/net/*` 8 MiB |
-| Descriptors looked at for the program | – | 100 000 |
+| Descriptors looked at for the program | – | 50 000 |
 | Time | no new page after 75 s | the same |
 
 ## Views

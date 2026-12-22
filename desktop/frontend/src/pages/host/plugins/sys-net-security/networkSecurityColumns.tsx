@@ -64,7 +64,12 @@ export const LISTENER_COLUMNS: ServerColumn<ListenerRow>[] = [
         className: secondary,
         cell: ({ listener: l }) =>
             l.programs.length ? (
-                <span className="font-mono wrap-anywhere">{l.programs.join(", ")}</span>
+                l.programs.map((p) => (
+                    <div key={`${p.name} ${p.user} ${p.unit}`} className="font-mono wrap-anywhere">
+                        {p.name}
+                        <div className={muted}>{[p.user, p.unit].filter(Boolean).join(" · ")}</div>
+                    </div>
+                ))
             ) : (
                 <span className="text-text-muted">Not known</span>
             ),

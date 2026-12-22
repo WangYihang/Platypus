@@ -97,7 +97,7 @@ export interface HostListener {
     address: string;
     port: number;
     scope: AddressScope;
-    programs: string[];
+    programs: { name: string; user: string; unit?: string }[];
     // What usually has the port; nobody asked it.
     service?: string;
 }

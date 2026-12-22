@@ -25,8 +25,17 @@ pub struct Listener {
     pub proto: &'static str,
     pub address: String,
     pub port: u16,
-    /// Names of the processes that have it open.
-    pub programs: Vec<String>,
+    /// Those that have it open.
+    pub programs: Vec<Program>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Program {
+    pub name: String,
+    pub user: String,
+    /// The systemd service it runs in.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub unit: String,
 }
 
 /// A server that is asked for names.

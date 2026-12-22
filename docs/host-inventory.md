@@ -637,7 +637,7 @@ and `/proc`; every path is in its
 
 | Type | What | From |
 |---|---|---|
-| `listener` | TCP sockets that listen and UDP sockets without a peer: address, port, who reaches the address (`scope`), programs, and what usually has the port | `/proc/net`, `/proc/<pid>/fd` |
+| `listener` | TCP sockets that listen and UDP sockets without a peer: address, port, who reaches the address (`scope`), programs with their user and systemd service but not their arguments, and what usually has the port | `/proc/net`, `/proc/<pid>/{fd,status,cgroup}` |
 | `firewall` | per address family, what happens to what comes in and no rule allows: `default_deny`, `partial`, `open`, `no_tool` or `unknown` | `nft` and `iptables-save`, through the method `firewall_state` of `sys-firewall-linux` |
 | `resolver`, `resolver_file`, `setting` | the servers asked, the files that say so and who can write to them, search domains, DNSSEC and DNS over TLS; what systemd-resolved asks when `resolv.conf` leads to it | `/etc/resolv.conf`, `/run/systemd/resolve/resolv.conf`, `/etc/systemd/resolved.conf` and `.d` |
 | `certificate` | subject, names, issuer, validity, key and signature | the first certificate of each `.pem`, `.crt` and `.cer` file in `/etc/ssl`, `/etc/ssl/certs`, `/etc/pki/tls/certs`, `/etc/nginx/{ssl,certs}`, `/etc/{apache2,httpd}/ssl` and `/etc/haproxy/certs`, of each `.crt` in `/etc/kubernetes/pki`, and of each name in `/etc/letsencrypt/live` |
@@ -683,7 +683,7 @@ Without root the programs are not known, and neither is the firewall.
 
 Pages hold 50 rows by default, at most 200. Limits per collection: 5 000
 items, 2 000 listeners, 50 resolvers of one file, 1 000 entries of one
-directory, 100 000 open files looked at for the programs, files of 256 KiB,
+directory, 50 000 open files looked at for the programs, files of 256 KiB,
 2 000 warnings, 32 MiB, 400 pages, and no new page after 75 seconds.
 
 ## Requirements

@@ -84,19 +84,19 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          certificateExpired,
 		Title:       "A certificate has expired",
-		Description: "Clients refuse it, if something still uses it.",
+		Description: "Clients refuse it. Whether something still uses it is not known.",
 		Remediation: "Renew it and reload the service, or delete the file if it is not used.",
 	}, Severity: medium, Confidence: sure},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          certificateExpiresSoon,
 		Title:       "A certificate expires soon",
-		Description: "Less than a quarter of its lifetime is left, and at most 30 days. A certificate that is renewed by itself is usually renewed before.",
+		Description: "Less than a quarter of its lifetime is left, and at most 30 days. A certificate that is renewed by itself is usually renewed before. Whether something uses it is not known.",
 		Remediation: "Renew it, or check why it was not renewed by itself.",
 	}, Severity: medium, Confidence: sure},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          weakCertificate,
 		Title:       "A certificate uses weak cryptography",
-		Description: "RSA keys under 2048 bits, and signatures with MD5 or SHA-1, can be forged with enough effort. Current clients refuse them.",
+		Description: "RSA keys under 2048 bits, and signatures with MD5 or SHA-1, can be forged with enough effort. Current clients refuse them. Whether something uses it is not known.",
 		Remediation: "Issue a new one with RSA 2048 or ECDSA P-256 and SHA-256.",
 	}, Severity: medium, Confidence: sure},
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
@@ -214,7 +214,7 @@ func (j judge) listener(l *Listener) (flag, severity string) {
 // filtered: only what a rule allows gets to l. What Docker publishes does not
 // pass the rules for what comes in, and [::] is there for IPv4 as well.
 func (j judge) filtered(l *Listener) bool {
-	if slices.Contains(l.Programs, "docker-proxy") {
+	if slices.ContainsFunc(l.Programs, func(p Program) bool { return p.Name == "docker-proxy" }) {
 		return false
 	}
 	v4, v6 := j.families["ipv4"] == DefaultDeny, j.families["ipv6"] == DefaultDeny
@@ -248,7 +248,7 @@ func (it *Item) evidence() string {
 		l := it.Listener
 		line := fmt.Sprintf("%s %s, the port of %s", l.Proto, l.at(), l.Service)
 		if len(l.Programs) > 0 {
-			line += ", open in " + strings.Join(l.Programs, ", ")
+			line += ", open in " + strings.Join(l.programs(func(p Program) string { return p.Name + " as " + p.User }), ", ")
 		}
 		return line
 	case TypeResolver:

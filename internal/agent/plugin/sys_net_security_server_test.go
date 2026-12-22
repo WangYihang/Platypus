@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"net"
 	"os"
@@ -130,7 +131,11 @@ func TestSysNetSecurityLinux_CollectedByServer(t *testing.T) {
 		if err := json.Unmarshal(raw, v); err != nil {
 			t.Fatal(err)
 		}
-		got[it.Name] = v
+		name := it.Name
+		if v.Listener != nil { // without the user and the unit, which depend on where this runs
+			name = fmt.Sprintf("%s %s:%d", v.Listener.Proto, v.Listener.Address, v.Listener.Port)
+		}
+		got[name] = v
 		if v.Firewall != nil {
 			t.Logf("firewall: %+v", *v.Firewall)
 		}
@@ -140,12 +145,13 @@ func TestSysNetSecurityLinux_CollectedByServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	self := strings.TrimSpace(string(comm))
-	for name, scope := range map[string]string{
-		"tcp " + tcp.Addr().String() + " " + self: "all", "udp " + udp.LocalAddr().String() + " " + self: "loopback",
-	} {
-		if it := got[name]; it == nil || it.Listener.Scope != scope {
+	for name, scope := range map[string]string{"tcp " + tcp.Addr().String(): "all", "udp " + udp.LocalAddr().String(): "loopback"} {
+		it := got[name]
+		if it == nil || it.Listener.Scope != scope || len(it.Listener.Programs) != 1 || it.Listener.Programs[0].Name != self || it.Listener.Programs[0].User == "" {
 			t.Errorf("%s: %+v", name, it)
+			continue
 		}
+		t.Logf("%s: %+v", name, it.Listener.Programs[0])
 	}
 	cert := got[path+" CN=platypus.test platypus.test"]
 	if cert == nil || cert.Certificate.Key != "Ed25519" || !cert.Certificate.SelfSigned || len(cert.Flags) != 1 || cert.Flags[0].Flag != "certificate_expired" {

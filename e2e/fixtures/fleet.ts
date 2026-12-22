@@ -475,10 +475,10 @@ function networkSecurity() {
         warnings: [{ code: "not_a_certificate", path: "/etc/ssl/old.pem", message: "the certificate in it cannot be read" }],
         policy_mode: "full",
         findings: [
-            finding("data_service_exposed", "high", "medium", "A service that often has no login can be reached from other hosts", "tcp 0.0.0.0:6379, the port of Redis, open in docker-proxy", "Check whether it asks for a login. Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall."),
+            finding("data_service_exposed", "high", "medium", "A service that often has no login can be reached from other hosts", "tcp 0.0.0.0:6379, the port of Redis, open in docker-proxy as root", "Check whether it asks for a login. Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall."),
             finding("ipv6_not_filtered", "medium", "medium", "The firewall filters IPv4 but not IPv6", "ipv6: nftables, 0 rules", "Set the same rules for IPv6, or turn IPv6 off."),
             finding("certificate_expired", "medium", "high", "A certificate has expired", "/etc/nginx/ssl/intranet.pem, CN=intranet.example.com, expires 2026-01-02, RSA 2048, SHA256-RSA", "Renew it and reload the service, or delete the file if it is not used."),
-            finding("database_exposed", "low", "medium", "A database can be reached from other hosts", "tcp 10.0.0.5:5432, the port of PostgreSQL, open in postgres", "Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall."),
+            finding("database_exposed", "low", "medium", "A database can be reached from other hosts", "tcp 10.0.0.5:5432, the port of PostgreSQL, open in postgres as postgres", "Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall."),
             finding("resolver_unknown", "low", "high", "The host asks a public DNS server that is not a well-known one", "203.0.113.53 in /etc/resolv.conf:3", "Check who runs it."),
         ],
     };
@@ -487,7 +487,7 @@ function networkSecurity() {
 function networkSecurityItems(params: URLSearchParams) {
     const flags = (flag?: string, severity = "medium") => (flag ? [{ flag, severity }] : []);
     const listener = (port: number, address: string, scope: string, program: string, service: string, flag?: string, severity?: string, proto = "tcp") => ({
-        type: "listener", listener: { proto, address, port, scope, programs: program ? [program] : [], service: service || undefined }, flags: flags(flag, severity),
+        type: "listener", listener: { proto, address, port, scope, programs: program ? [{ name: program, user: program === "nginx" || program === "postgres" ? program : "root", unit: `${program}.service` }] : [], service: service || undefined }, flags: flags(flag, severity),
     });
     const certificate = (path: string, names: string[], issuer: string, days: number, over: object = {}, flag?: string, severity?: string) => ({
         type: "certificate", flags: flags(flag, severity),

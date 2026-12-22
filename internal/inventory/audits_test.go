@@ -106,7 +106,7 @@ func TestCollectNetworkSecurity(t *testing.T) {
 	db, host := newInventoryTestDB(t)
 	host.AgentID = "agent-network"
 	page := item{"items": []item{
-		{"item": "listener", "proto": "tcp", "address": "0.0.0.0", "port": 22, "programs": []string{"sshd"}}, {"item": "count", "name": "trusted_authorities", "value": 7},
+		{"item": "listener", "proto": "tcp", "address": "0.0.0.0", "port": 22, "programs": []item{{"name": "sshd", "user": "root"}}}, {"item": "count", "name": "trusted_authorities", "value": 7},
 	}}
 	for name, c := range map[string]struct {
 		firewall *v2pb.PluginCallResponse

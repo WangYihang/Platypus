@@ -33,7 +33,11 @@ func read(t *testing.T, kind, raw string) *storage.AuditItem {
 
 func listener(t *testing.T, proto, address string, port int, programs ...string) *storage.AuditItem {
 	t.Helper()
-	names, _ := json.Marshal(append([]string{}, programs...))
+	have := []Program{}
+	for _, name := range programs {
+		have = append(have, Program{Name: name, User: "root"})
+	}
+	names, _ := json.Marshal(have)
 	return read(t, TypeListener, fmt.Sprintf(`{"proto":%q,"address":%q,"port":%d,"programs":%s}`, proto, address, port, names))
 }
 
@@ -98,7 +102,7 @@ func TestFirewallAndServices(t *testing.T) {
 	if got := flags(items); got != "database_exposed medium, cleartext_service_exposed medium" {
 		t.Errorf("got %q", got)
 	}
-	if e := Evaluate(items)[0].Evidence; e != "tcp6 [::]:3306, the port of MySQL, open in mysqld" {
+	if e := Evaluate(items)[0].Evidence; e != "tcp6 [::]:3306, the port of MySQL, open in mysqld as root" {
 		t.Errorf("evidence = %q", e)
 	}
 }
@@ -208,7 +212,7 @@ func TestOrderAndTexts(t *testing.T) {
 			*s = "cut"
 		}
 	}
-	want := []string{"tcp 0.0.0.0:22 sshd", "tcp 0.0.0.0:443 nginx", "tcp 127.0.0.1:1", "DNSSEC", "/etc/ssl/a.pem CN=a.example", "/etc/ssl/a.pem CN=a.example"}
+	want := []string{"tcp 0.0.0.0:22 sshd root", "tcp 0.0.0.0:443 nginx root", "tcp 127.0.0.1:1", "DNSSEC", "/etc/ssl/a.pem CN=a.example", "/etc/ssl/a.pem CN=a.example"}
 	if !slices.Equal(got, want) {
 		t.Errorf("order = %q", got)
 	}

@@ -15,7 +15,7 @@ func networkSecurityAgent(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 	switch pc.GetPluginId() + "/" + pc.GetMethod() {
 	case SysNetSecurityPluginID + "/collect_network_security":
 		return &v2pb.PluginCallResponse{Payload: []byte(`{"done":true,"items":[
-			{"item":"listener","proto":"tcp","address":"0.0.0.0","port":6379,"programs":["redis-server"]},
+			{"item":"listener","proto":"tcp","address":"0.0.0.0","port":6379,"programs":[{"name":"redis-server","user":"redis","unit":"redis.service"}]},
 			{"item":"listener","proto":"tcp","address":"127.0.0.1","port":5432,"programs":[]},
 			{"item":"resolver","address":"1.1.1.1","path":"/etc/resolv.conf","line":1}]}`)}
 	case "com.platypus.sys-firewall-linux/firewall_state":
