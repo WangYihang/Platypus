@@ -189,10 +189,12 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 // once: the unknown-user path compares against it so its CPU cost
 // matches a wrong password's. Empty if hashing failed (the OS RNG is
 // gone), which only costs the timing flatness.
-var loginDummyHash = sync.OnceValue(func() string {
+var loginDummyHash = sync.OnceValue(newLoginDummyHash)
+
+func newLoginDummyHash() string {
 	h, _ := user.HashPassword("platypus-login-timing-flat-dummy-do-not-use")
 	return h
-})
+}
 
 // errInvalidCredentials is every refused login's answer, whatever was
 // wrong, so the answer does not tell which.
