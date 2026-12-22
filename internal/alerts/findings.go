@@ -193,12 +193,6 @@ type sshBaseline struct {
 	Findings  severities `json:"findings"`
 }
 
-// harmlessSSHWarnings are the warnings about an account that do not mean
-// that some of its authorized keys may be missing.
-var harmlessSSHWarnings = []string{
-	"authorized_keys_file_uncertain", "directory_too_large", "missing", "private_key_in_config", "subdirectories_not_searched",
-}
-
 func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out *storage.AlertChanges) error {
 	repo := e.db.SSHAudits()
 	hash, err := repo.ContentHash(ctx, in.host.ID)
@@ -408,7 +402,7 @@ func (e *Engine) sshKeys(ctx context.Context, in *input, base *sshBaseline, out 
 			out.Raise = append(out.Raise, in.newKey(base, k)...)
 		}
 	}
-	unread := unreadAccounts(&audit)
+	unread := audit.UnreadAccounts()
 	for user, had := range base.Keys {
 		if audit.Incomplete || slices.Contains(unread, user) {
 			now[user] = append(now[user], had...)
@@ -436,18 +430,4 @@ func (in *input) newKey(base *sshBaseline, k storage.AuthorizedKey) []storage.Al
 		out = append(out, in.raise(r, k.User+" "+k.Fingerprint, r.Severity, title, detail))
 	}
 	return out
-}
-
-// unreadAccounts names the accounts some of whose keys the audit may lack.
-func unreadAccounts(a *sshaudit.Audit) []string {
-	out := slices.Clone(a.MissingUsers)
-	for _, acc := range a.Accounts {
-		if acc.Incomplete || slices.ContainsFunc(acc.Warnings, func(w sshaudit.Warning) bool {
-			return !slices.Contains(harmlessSSHWarnings, w.Code)
-		}) {
-			out = append(out, acc.User)
-		}
-	}
-	slices.Sort(out)
-	return slices.Compact(out)
 }

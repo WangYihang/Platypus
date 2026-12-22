@@ -273,12 +273,8 @@ func accountPage(all []*sshaudit.Account, after string, size int) ([]*sshaudit.A
 	return page, base64.RawURLEncoding.EncodeToString([]byte("account:" + page[len(page)-1].User))
 }
 
-// sshCommandKeywords are the sshd settings whose value is a command, or
-// sets variables: a secret may be in it.
-var sshCommandKeywords = []string{"forcecommand", "authorizedkeyscommand", "authorizedprincipalscommand", "subsystem", "setenv"}
-
 func maskSSHSetting(red *inventory.Redactor, keyword string, value *string) {
-	if slices.Contains(sshCommandKeywords, keyword) && *value != "none" {
+	if sshaudit.PrivateKeyword(keyword) && *value != "none" {
 		*value = maskCommand(red, keyword, *value)
 	}
 }
