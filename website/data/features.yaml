@@ -69,6 +69,8 @@ groups:
       - { id: history, title: Collect command history }
       - { id: file-caps, title: Find files with extra capabilities }
       - { id: containers, title: See containers and their risks }
+      - { id: devtools, title: See developer tools and their versions }
+      - { id: git-repos, title: See Git repositories and their remotes }
   - title: Housekeeping
     features:
       - { id: home-proof, title: Prove control of a host }

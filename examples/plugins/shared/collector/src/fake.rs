@@ -1,8 +1,9 @@
 //! A host made of maps, for native tests.
 
+use crate::glob;
 use crate::host::{DirEntry, Host, HostError, Stat};
-use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub struct FakeHost {
     pub files: BTreeMap<String, (Stat, Vec<u8>)>,
@@ -12,6 +13,23 @@ pub struct FakeHost {
     pub in_scope: fn(&str) -> bool,
     /// Host calls so far.
     pub calls: Cell<usize>,
+    /// The files that were opened.
+    pub opened: RefCell<BTreeSet<String>>,
+}
+
+/// allowed says whether a plugin.yaml has the path in its fs.read, as the
+/// agent decides it.
+pub fn allowed(manifest: &str, path: &str) -> bool {
+    let entries = manifest.lines().map(str::trim);
+    let mut paths = entries
+        .filter_map(|l| l.strip_prefix("- "))
+        .filter(|p| p.starts_with('/'));
+    paths.any(|p| match p.contains(['*', '?']) {
+        true => glob::matches(p, path),
+        false => path
+            .strip_prefix(p)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')),
+    })
 }
 
 impl FakeHost {
@@ -22,6 +40,7 @@ impl FakeHost {
             errors: BTreeMap::new(),
             in_scope,
             calls: Cell::new(0),
+            opened: RefCell::default(),
         }
     }
 
@@ -173,6 +192,7 @@ impl Host for FakeHost {
         len: usize,
     ) -> Result<(Vec<u8>, bool), HostError> {
         let path = self.resolve(path)?;
+        self.opened.borrow_mut().insert(path.clone());
         let (stat, data) = self.files.get(&path).ok_or(HostError::NotFound)?;
         assert!(
             stat.size > 0,
