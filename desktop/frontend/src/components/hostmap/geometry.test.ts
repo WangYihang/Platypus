@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { HostPlace } from "@/lib/api";
 
-import { cluster, labels, placed } from "./cluster";
+import { cluster, placed } from "./cluster";
 import land from "./land.json";
 import { landRows, unpack } from "./land";
 import { fit, focus, minScale, pan, project, radians, visible, zoom } from "./projection";
@@ -80,12 +80,6 @@ describe("cluster", () => {
         expect(first).toMatchObject({ hosts: 12, online: 11 });
         expect(others.map((c) => c.main.city)).toEqual(["Beijing", "San Jose"]);
         expect(cluster(PLACES, 10_000)).toHaveLength(4);
-    });
-
-    it("names only markers with room for a name", () => {
-        const clusters = cluster(PLACES, 300);
-        expect([...labels(clusters, 300)].map((c) => c.main.city)).toEqual(["San Jose"]);
-        expect(labels(clusters, 1000).size).toBe(3);
     });
 });
 

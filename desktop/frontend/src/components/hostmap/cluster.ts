@@ -44,18 +44,3 @@ export function cluster(places: readonly PlacedHosts[], scale: number): Cluster[
 
 /** Clusters change at these steps of the scale, not with every pixel. */
 export const clusterScale = (scale: number) => 2 ** (Math.floor(Math.log2(scale) * 2) / 2);
-
-/** Pixels between two names, and between a name and other markers, at least. */
-const NAMES_APART = 84;
-const NAME_CLEAR = 60;
-
-/** labels are the clusters whose name has room: the bigger ones first. */
-export function labels(clusters: readonly Cluster[], scale: number): Set<Cluster> {
-    const named: Cluster[] = [];
-    for (const c of [...clusters].sort((a, b) => b.hosts - a.hosts)) {
-        const far = (from: readonly Cluster[], pixels: number) =>
-            from.every((o) => o === c || distance(o.main.at, c.main.at) * scale > pixels);
-        if (far(clusters, NAME_CLEAR) && far(named, NAMES_APART)) named.push(c);
-    }
-    return new Set(named);
-}

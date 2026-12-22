@@ -1,6 +1,7 @@
 import { geoInterpolate } from "d3-geo";
 
 import { type Colors, colors, draw } from "./draw";
+import { type Labelled, visibleLabels } from "./labels";
 import {
     clamp,
     degrees,
@@ -20,11 +21,17 @@ import {
 /** Radians per second the globe turns by itself. */
 const TURN = radians(4);
 const MOVE_MS = 700;
+/** How often the names are chosen anew while the map moves. */
+const LABEL_MS = 250;
 
 /** A marker the engine keeps at its place. */
 export interface Marker {
     at: LonLat;
     element: HTMLElement;
+    /** Its name, which is shown where it has room. */
+    label: HTMLElement;
+    size: number;
+    hosts: number;
 }
 
 /**
@@ -41,6 +48,9 @@ export class MapEngine {
     private move: { from: View; to: View; start?: number } | null = null;
     private frame = 0;
     private last = 0;
+    private labelling = 0;
+    /** The width of the names, measured once. */
+    private readonly widths = new WeakMap<HTMLElement, number>();
     private readonly markers = new Set<Marker>();
     private readonly colors: Colors = colors();
     private readonly ctx: CanvasRenderingContext2D | null;
@@ -56,6 +66,7 @@ export class MapEngine {
 
     destroy() {
         cancelAnimationFrame(this.frame);
+        window.clearTimeout(this.labelling);
         document.removeEventListener("visibilitychange", this.wake);
     }
 
@@ -72,7 +83,11 @@ export class MapEngine {
     add(marker: Marker): () => void {
         this.markers.add(marker);
         this.place(marker);
-        return () => void this.markers.delete(marker);
+        this.labelSoon(0);
+        return () => {
+            this.markers.delete(marker);
+            this.labelSoon(0);
+        };
     }
 
     /** show jumps to a view, flyTo moves there. */
@@ -125,6 +140,27 @@ export class MapEngine {
         if (this.size.width === 0) return;
         if (this.ctx) draw(this.ctx, this.view, this.size, this.colors);
         for (const m of this.markers) this.place(m);
+        this.labelSoon(LABEL_MS);
+    }
+
+    private labelSoon(ms: number) {
+        this.labelling ||= window.setTimeout(() => {
+            this.labelling = 0;
+            this.label();
+        }, ms);
+    }
+
+    private label() {
+        const inSight: (Labelled & { label: HTMLElement })[] = [];
+        for (const { at, element, label, size, hosts } of this.markers) {
+            if (element.hidden) continue;
+            const width = this.widths.get(label) ?? label.offsetWidth;
+            this.widths.set(label, width);
+            const { x, y } = project(this.view, at);
+            inSight.push({ x, y, size, hosts, width, label, shown: label.style.opacity === "1" });
+        }
+        const visible = visibleLabels(inSight);
+        for (const m of inSight) if (m.shown !== visible.has(m)) m.label.style.opacity = m.shown ? "" : "1";
     }
 
     /** place puts a marker where its place is. One that is out of sight is

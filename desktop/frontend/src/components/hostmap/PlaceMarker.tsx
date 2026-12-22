@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 
 import type { Cluster } from "./cluster";
 import type { MapEngine } from "./engine";
+import { LABEL_GAP } from "./labels";
 import { hostCount, placeName, placePrecision } from "./placeName";
 
 /** Pixels across, by the number of hosts. */
@@ -26,21 +27,23 @@ export default function PlaceMarker({
     engine,
     cluster,
     selected,
-    labelled,
     onOpen,
 }: {
     engine: MapEngine;
     cluster: Cluster;
     selected: boolean;
-    labelled: boolean;
     onOpen: (cluster: Cluster) => void;
 }) {
     const element = useRef<HTMLDivElement>(null);
+    const label = useRef<HTMLSpanElement>(null);
     const { main, hosts, online } = cluster;
     const [lon, lat] = main.at;
-    useEffect(() => engine.add({ at: [lon, lat], element: element.current! }), [engine, lon, lat]);
-
     const size = sizeOf(hosts);
+    useEffect(
+        () => engine.add({ at: [lon, lat], element: element.current!, label: label.current!, size, hosts }),
+        [engine, lon, lat, size, hosts],
+    );
+
     const share = (online / hosts) * 100;
     const name = clusterName(cluster);
     const approximate = cluster.places.length === 1 && placePrecision(main) !== "";
@@ -84,15 +87,15 @@ export default function PlaceMarker({
                     </span>
                 </span>
             </Button>
-            {labelled && (
-                <span
-                    aria-hidden
-                    className="pointer-events-none absolute -translate-x-1/2 text-xs whitespace-nowrap text-text-secondary [text-shadow:0_0_4px_var(--color-main),0_0_4px_var(--color-main)]"
-                    style={{ top: size / 2 + 4 }}
-                >
-                    {placeName(main)}
-                </span>
-            )}
+            {/* The engine shows it where it has room. */}
+            <span
+                ref={label}
+                aria-hidden
+                className="pointer-events-none absolute -translate-x-1/2 text-xs whitespace-nowrap text-text-primary opacity-0 transition-opacity [-webkit-text-stroke:4px_var(--color-main)] [paint-order:stroke]"
+                style={{ top: size / 2 + LABEL_GAP }}
+            >
+                {placeName(main)}
+            </span>
         </div>
     );
 }

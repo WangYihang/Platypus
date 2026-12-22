@@ -8,6 +8,13 @@ let frames: FrameRequestCallback[];
 const frame = (now: number) => frames.splice(0).forEach((f) => f(now));
 
 let engine: MapEngine;
+const marker = (lon: number, element: HTMLElement) => ({
+    at: [lon, 0] as const,
+    element,
+    label: document.createElement("span"),
+    size: 20,
+    hosts: 1,
+});
 const start = (still = false) => {
     engine = new MapEngine(document.createElement("canvas"), still, () => {});
     engine.resize({ width: 400, height: 300 });
@@ -31,8 +38,8 @@ describe("MapEngine", () => {
     it("hides the markers on the far side of the globe", () => {
         start();
         const [near, far] = [document.createElement("div"), document.createElement("div")];
-        engine.add({ at: [0.2, 0], element: near });
-        engine.add({ at: [Math.PI, 0], element: far });
+        engine.add(marker(0.2, near));
+        engine.add(marker(Math.PI, far));
         expect([near.hidden, far.hidden]).toEqual([false, true]);
         engine.show({ ...FRONT, lon: Math.PI });
         expect([near.hidden, far.hidden]).toEqual([true, false]);

@@ -6,7 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { usePreference } from "@/lib/preferences";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
-import { type Cluster, cluster, clusterScale, labels, type PlacedHosts } from "./cluster";
+import { type Cluster, cluster, clusterScale, type PlacedHosts } from "./cluster";
 import { MapEngine } from "./engine";
 import PlaceMarker from "./PlaceMarker";
 import { fit, focus, zoom } from "./projection";
@@ -77,7 +77,6 @@ export default function HostMap({
     }, [engine, open, globe]);
 
     const clusters = useMemo(() => cluster(places, scale), [places, scale]);
-    const named = useMemo(() => labels(clusters, scale), [clusters, scale]);
     const zoomBy = (factor: number) => engine?.flyTo(zoom(engine.view, factor, 0, 0, engine.size));
 
     return (
@@ -108,7 +107,6 @@ export default function HostMap({
                             engine={engine}
                             cluster={c}
                             selected={c.places.some((p) => selected.includes(p.id))}
-                            labelled={named.has(c)}
                             onOpen={(opened: Cluster) => onOpen(opened.places)}
                         />
                     ))}
