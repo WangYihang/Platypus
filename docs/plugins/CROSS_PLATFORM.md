@@ -45,8 +45,8 @@ plugin reads from.
 |---|---|---|---|
 | **Process list** (`process_list`) | `sys-procs-linux` /proc | `sys-procs-darwin` `/bin/ps -axwwo` | `sys-procs-windows` Get-CimInstance Win32_Process |
 | **Filesystem usage** (`list_filesystems`) | `sys-disk-linux` `df -B1 -T -P` | `sys-disk-darwin` `df -k -P` | `sys-disk-windows` Get-PSDrive |
-| **Network listeners** (`list_listeners`) | `sys-net-linux` /proc/net/tcp | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
-| **Network connections** (`list_connections`) | `sys-net-linux` /proc/net/tcp | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
+| **Network listeners** (`list_listeners`) | `sys-net-linux` /proc/net/tcp, udp, with the process from /proc/<pid> | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
+| **Network connections** (`list_connections`) | `sys-net-linux` /proc/net/tcp, with the process | `sys-net-darwin` `netstat -anv -p tcp` | `sys-net-windows` Get-NetTCPConnection |
 | **Service list / control** (`list_units` / `unit_action`) | `sys-systemd-linux` `systemctl` | `sys-services-darwin` `/bin/launchctl` | `sys-services-windows` Get-Service / Start-Service / Stop-Service / Restart-Service / Suspend-Service / Resume-Service |
 | **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
 | **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |

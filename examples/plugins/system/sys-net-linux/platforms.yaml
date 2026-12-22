@@ -1,4 +1,4 @@
 # See docs/design/website.md for the format.
 feature: network
-reads: /proc/net/tcp and /proc/net/tcp6. TCP only.
+reads: /proc/net/tcp, tcp6, udp and udp6, and /proc/<pid> for the process behind a socket. Connections are TCP only.
 probe: { method: list_connections, expect: connections }
