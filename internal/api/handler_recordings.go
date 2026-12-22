@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"time"
 
@@ -36,23 +35,6 @@ func (h *RecordingsHandler) WithPresignedDownloads(ttl time.Duration) *Recording
 	return h
 }
 
-// writeRecordingOpError writes an operation error as the JSON
-// {"error": ...} body these routes have always used. A cast gone from
-// the store is 410, a server without recordings 503.
-func writeRecordingOpError(c *gin.Context, err error) {
-	if writeOpRefusal(c, err) {
-		return
-	}
-	status := operations.HTTPStatus(err)
-	switch {
-	case errors.Is(err, operations.ErrRecordingFileRemoved):
-		status = http.StatusGone
-	case operations.KindOf(err) == operations.KindUnsupported:
-		status = http.StatusServiceUnavailable
-	}
-	c.JSON(status, gin.H{"error": err.Error()})
-}
-
 // recordingReq names the :id recording of :pid.
 func recordingReq(c *gin.Context) operations.RecordingRequest {
 	return operations.RecordingRequest{Project: c.Param("pid"), ID: c.Param("id")}
@@ -73,7 +55,7 @@ func (h *RecordingsHandler) List(c *gin.Context) {
 		SortBy: sortBy(c),
 	})
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	resp := gin.H{
@@ -92,7 +74,7 @@ func (h *RecordingsHandler) Get(c *gin.Context) {
 	req := recordingReq(c)
 	res, err := h.ops.GetRecording.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -107,7 +89,7 @@ func (h *RecordingsHandler) Download(c *gin.Context) {
 	ctx := c.Request.Context()
 	cast, err := h.ops.OpenRecordingCast.Do(ctx, restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	filename := cast.Filename()
@@ -137,7 +119,7 @@ func (h *RecordingsHandler) DownloadURL(c *gin.Context) {
 	req := recordingReq(c)
 	res, err := h.ops.RecordingDownloadURL.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Header("Cache-Control", "no-store")
@@ -157,14 +139,13 @@ func (h *RecordingsHandler) Update(c *gin.Context) {
 	req := operations.UpdateRecordingRequest{RecordingRequest: recordingReq(c)}
 	var body updateRecordingRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		writeUnparsed(c, h.ops.UpdateRecording.Check(c.Request.Context(), restCaller(c), &req),
-			http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.UpdateRecording.Check(c.Request.Context(), restCaller(c), &req), "invalid body")
 		return
 	}
 	req.Title = body.Title
 	res, err := h.ops.UpdateRecording.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -177,7 +158,7 @@ func (h *RecordingsHandler) Update(c *gin.Context) {
 func (h *RecordingsHandler) Delete(c *gin.Context) {
 	req := recordingReq(c)
 	if _, err := h.ops.DeleteRecording.Do(c.Request.Context(), restCaller(c), &req); err != nil {
-		writeRecordingOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -49,7 +50,7 @@ type inspectResponse struct {
 // @Produce     json
 // @Param       body body     inspectRequest true "Manifest and optional public key"
 // @Success     200  {object} inspectResponse
-// @Failure     400  {object} map[string]string
+// @Failure     400  {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/plugins/inspect [post]
 func InspectPluginManifest(c *gin.Context) { inspectManifest(c, nil) }
@@ -60,13 +61,18 @@ func (h *AgentPluginsHandler) Inspect(c *gin.Context) { inspectManifest(c, h.ops
 func inspectManifest(c *gin.Context, ops *operations.Service) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxInspectBody)
 	var body inspectRequest
-	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	var tooLarge *http.MaxBytesError
+	switch err := c.ShouldBindJSON(&body); {
+	case errors.As(err, &tooLarge):
+		writeCode(c, apierror.CodeTooLarge, "the request is larger than %d bytes", tooLarge.Limit)
+		return
+	case err != nil:
+		badRequest(c, "%s", err)
 		return
 	}
 	manifest, err := base64.StdEncoding.DecodeString(body.ManifestB64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "manifest_b64: " + err.Error()})
+		badRequest(c, "manifest_b64: %s", err)
 		return
 	}
 	info, err := agentplugin.InspectBundle(manifest, []byte(body.PublisherPubkey))
@@ -75,7 +81,7 @@ func inspectManifest(c *gin.Context, ops *operations.Service) {
 		c.JSON(http.StatusOK, inspectResponse{BundleInfo: info, KeyIDError: fmt.Sprintf(
 			"plugin.yaml names publisher key %s, but this public key is %s", info.ManifestKeyID, info.PublisherKeyID)})
 	case err != nil:
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 	default:
 		out := inspectResponse{BundleInfo: info}
 		if ops != nil && info.PublisherKeyID != "" {

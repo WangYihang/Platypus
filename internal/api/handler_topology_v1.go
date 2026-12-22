@@ -176,7 +176,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	}
 	res, err := h.ops.Topology.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 
@@ -285,7 +285,7 @@ func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 		Project: c.Param("pid"), A: c.Param("a"), B: c.Param("b"), Opts: parseHistoryOpts(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]linkHistoryPoint, 0, len(res.Points))
@@ -311,7 +311,7 @@ func (h *TopologyHandler) GetMachineHistory(c *gin.Context) {
 		HostTarget: restHostTarget(c), Opts: parseHistoryOpts(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]machineHistoryPoint, 0, len(res.Points))

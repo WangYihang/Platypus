@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -198,7 +199,7 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 	c.setTarget("role", role.Slug, role.Slug)
 	if err := s.db.Roles().Create(ctx, role, req.Permissions); err != nil {
 		if storage.IsUniqueViolation(err) {
-			return nil, Errorf(KindConflict, "role with this slug already exists")
+			return nil, Errorf(apierror.CodeAlreadyExists, "role with this slug already exists")
 		}
 		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
 	}

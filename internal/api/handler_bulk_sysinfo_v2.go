@@ -61,22 +61,22 @@ type BulkSysInfoResponse struct {
 // @Param       pid  path string              true "Project ID"
 // @Param       body body BulkSysInfoRequest  true "Bulk sysinfo request"
 // @Success     200 {object} BulkSysInfoResponse
-// @Failure     400 {string} string "invalid body / agent_ids"
-// @Failure     403 {object} map[string]string "agent not in project"
+// @Failure     400 {object} errorJSON "invalid body / agent_ids"
+// @Failure     403 {object} deniedJSON "agent not in project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/sys_info [post]
 func v2BulkSysInfo(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req BulkSysInfoRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.BulkSysInfo.Do(c.Request.Context(), restCaller(c), &operations.BulkSysInfoRequest{
 			BulkRequest: bulkTargets(c, req.AgentIDs, req.MaxConcurrency, ""),
 		})
 		if err != nil {
-			writeOpTextError(c, err)
+			writeError(c, err)
 			return
 		}
 		out := BulkSysInfoResponse{Results: make([]BulkSysInfoResult, len(res.Replies))}

@@ -140,7 +140,7 @@ type transferListResponse struct {
 
 func writeTransfers(c *gin.Context, res *operations.ListTransfersResult, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]transferItem, 0, len(res.Transfers))
@@ -162,7 +162,7 @@ func cancelTransfer(ops *operations.Service) gin.HandlerFunc {
 			Transfer: c.Param("id"),
 		})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.Status(http.StatusAccepted)

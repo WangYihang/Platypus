@@ -437,7 +437,7 @@ func TestCompareRequests(t *testing.T) {
 		req.Project = "A"
 		_, err := f.svc.CompareHosts.Do(ctx, f.callers[role], &req)
 		if err == nil {
-			return 0
+			return ""
 		}
 		return KindOf(err)
 	}
@@ -468,7 +468,7 @@ func TestCompareRequests(t *testing.T) {
 		if got := do("viewer", req); got != KindForbidden {
 			t.Errorf("viewer compares %s: %v", section, got)
 		}
-		if got := do("operator", req); got != 0 {
+		if got := do("operator", req); got != "" {
 			t.Errorf("operator compares %s: %v", section, got)
 		}
 	}

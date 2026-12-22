@@ -55,15 +55,6 @@ func toSessionResponse(s *storage.Session) sessionResponse {
 	return resp
 }
 
-// writeSessionsOpError writes an operation error as the JSON
-// {"error": ...} body these routes have always used.
-func writeSessionsOpError(c *gin.Context, err error) {
-	if writeOpRefusal(c, err) {
-		return
-	}
-	writeOpJSONError(c, err)
-}
-
 // sessionsResponse renders a page of sessions.
 func sessionsResponse(c *gin.Context, res *operations.Sessions) {
 	out := make([]sessionResponse, 0, len(res.Sessions))
@@ -84,7 +75,7 @@ func (h *SessionsV2Handler) ListForHost(c *gin.Context) {
 		ListPage:   listPage(c),
 	})
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	sessionsResponse(c, res)
@@ -108,14 +99,13 @@ func (h *SessionsV2Handler) Dispatch(c *gin.Context) {
 	op := &operations.DispatchRequest{Project: c.Param("pid")}
 	var req dispatchV2Request
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.Dispatch.Check(c.Request.Context(), restCaller(c), op),
-			http.StatusBadRequest, gin.H{"error": "command is required"})
+		writeUnparsed(c, h.ops.Dispatch.Check(c.Request.Context(), restCaller(c), op), "command is required")
 		return
 	}
 	op.Command, op.Timeout = req.Command, req.Timeout
 	res, err := h.ops.Dispatch.Do(c.Request.Context(), restCaller(c), op)
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"count": len(res.Results), "results": res.Results})
@@ -146,7 +136,7 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 		HostID: c.Query("host_id"), User: c.Query("user"), SortBy: sortBy(c),
 	})
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	sessionsResponse(c, res)
@@ -158,7 +148,7 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 func (h *SessionsV2Handler) Stats(c *gin.Context) {
 	res, err := h.ops.SessionStats.Do(c.Request.Context(), restCaller(c), &operations.SessionStatsRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeSessionsOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)

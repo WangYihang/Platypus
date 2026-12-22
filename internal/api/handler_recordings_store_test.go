@@ -118,12 +118,12 @@ func testRecordingDownloads(t *testing.T, store objstore.Store) {
 		t.Errorf("download_url with presigning off = %d, want 404", resp.StatusCode)
 	}
 	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "gone", "/cast"), auth); resp.StatusCode != http.StatusGone ||
-		body != `{"error":"recording file removed"}` {
+		!isAnswer(resp.StatusCode, body, "recording file removed") {
 		t.Errorf("removed cast = %d %s", resp.StatusCode, body)
 	}
 	// A recording is reached only through its own project.
 	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "other", "r1", "/cast"), auth); resp.StatusCode != http.StatusNotFound ||
-		body != `{"error":"recording not found"}` {
+		!isAnswer(resp.StatusCode, body, "recording not found") {
 		t.Errorf("cross-project cast = %d %s", resp.StatusCode, body)
 	}
 	if resp, _ := fetch(t, http.MethodDelete, recordingURL(srv, "other", "r1", ""), auth); resp.StatusCode != http.StatusNotFound {

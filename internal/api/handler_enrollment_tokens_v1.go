@@ -86,11 +86,8 @@ func (h *EnrollmentTokensHandler) Issue(c *gin.Context) {
 	}
 	req.Project = c.Param("pid")
 	res, err := h.ops.IssueEnrollmentToken.Do(c.Request.Context(), restCaller(c), &req)
-	if writeOpRefusal(c, err) {
-		return
-	}
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, issueEnrollmentTokenResponse{
@@ -111,11 +108,8 @@ func (h *EnrollmentTokensHandler) List(c *gin.Context) {
 	res, err := h.ops.ListEnrollmentTokens.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
 		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", ListPage: listPage(c),
 	})
-	if writeOpRefusal(c, err) {
-		return
-	}
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	now := time.Now().UTC()
@@ -132,11 +126,8 @@ func (h *EnrollmentTokensHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetEnrollmentToken.Do(c.Request.Context(), restCaller(c), &operations.EnrollmentTokenRequest{
 		Project: c.Param("pid"), TokenID: c.Param("tid"),
 	})
-	if writeOpRefusal(c, err) {
-		return
-	}
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -152,21 +143,7 @@ func (h *EnrollmentTokensHandler) Revoke(c *gin.Context) {
 	_, err := h.ops.RevokeEnrollmentToken.Do(c.Request.Context(), restCaller(c), &operations.EnrollmentTokenRequest{
 		Project: c.Param("pid"), TokenID: c.Param("tid"), Reason: c.Query("reason"),
 	})
-	writeRevoked(c, err, operations.ObjectEnrollmentToken)
-}
-
-// writeRevoked answers a revocation: 204, a bare 404 for an unknown
-// object of kind, or the error.
-func writeRevoked(c *gin.Context, err error, kind string) {
-	switch {
-	case operations.ObjectMissing(err, kind):
-		c.Status(http.StatusNotFound)
-	case writeOpRefusal(c, err):
-	case err != nil:
-		writeOpJSONError(c, err)
-	default:
-		c.Status(http.StatusNoContent)
-	}
+	writeDone(c, err)
 }
 
 // RegisterV1EnrollmentTokenRoutes mounts the enrollment-token admin

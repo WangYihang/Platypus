@@ -43,9 +43,7 @@ func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, 
 func (h *AdminSettingsHandler) List(c *gin.Context) {
 	out, err := h.ops.ListSettings.Do(c.Request.Context(), restCaller(c), &operations.SettingsRequest{})
 	if err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"settings": out.Settings})
@@ -58,7 +56,7 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 func (h *AdminSettingsHandler) Update(c *gin.Context) {
 	req := &operations.SetSettingRequest{Key: c.Param("key")}
 	unparsed := func(msg string) {
-		writeUnparsed(c, h.ops.SetSetting.Check(c.Request.Context(), restCaller(c), req), http.StatusBadRequest, gin.H{"error": msg})
+		writeUnparsed(c, h.ops.SetSetting.Check(c.Request.Context(), restCaller(c), req), "%s", msg)
 	}
 	body, err := io.ReadAll(c.Request.Body)
 	if err != nil {
@@ -91,9 +89,7 @@ func (h *AdminSettingsHandler) Reset(c *gin.Context) {
 // done runs a settings write: 204, or the error as {"error": msg}.
 func (h *AdminSettingsHandler) done(c *gin.Context, op *operations.Op[operations.SetSettingRequest, operations.Done], req *operations.SetSettingRequest) {
 	if _, err := op.Do(c.Request.Context(), restCaller(c), req); err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

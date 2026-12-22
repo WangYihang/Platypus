@@ -52,7 +52,7 @@ func toUserBody(u *user.User) userBody {
 func (h *UsersHandler) List(c *gin.Context) {
 	res, err := h.ops.ListUsers.Do(c.Request.Context(), restCaller(c), &operations.ListUsersRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]userBody, 0, len(res.Users))
@@ -65,15 +65,14 @@ func (h *UsersHandler) List(c *gin.Context) {
 func (h *UsersHandler) Create(c *gin.Context) {
 	var req createUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.CreateUser.Check(c.Request.Context(), restCaller(c), nil),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.CreateUser.Check(c.Request.Context(), restCaller(c), nil), "%s", err)
 		return
 	}
 	res, err := h.ops.CreateUser.Do(c.Request.Context(), restCaller(c), &operations.CreateUserRequest{
 		Username: req.Username, Password: req.Password, Role: req.Role,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toUserBody(res.User))
@@ -82,7 +81,7 @@ func (h *UsersHandler) Create(c *gin.Context) {
 func (h *UsersHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetUser.Do(c.Request.Context(), restCaller(c), &operations.UserRequest{UserID: c.Param("id")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toUserBody(res.User))
@@ -95,15 +94,14 @@ func (h *UsersHandler) Get(c *gin.Context) {
 func (h *UsersHandler) Update(c *gin.Context) {
 	var req updateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.UpdateUser.Check(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{UserID: c.Param("id")}),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.UpdateUser.Check(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{UserID: c.Param("id")}), "%s", err)
 		return
 	}
 	res, err := h.ops.UpdateUser.Do(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{
 		UserID: c.Param("id"), Role: req.Role, Password: req.Password,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toUserBody(res.User))
@@ -111,7 +109,7 @@ func (h *UsersHandler) Update(c *gin.Context) {
 
 func (h *UsersHandler) Delete(c *gin.Context) {
 	if _, err := h.ops.DeleteUser.Do(c.Request.Context(), restCaller(c), &operations.DeleteUserRequest{UserID: c.Param("id")}); err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

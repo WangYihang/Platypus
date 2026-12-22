@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -148,7 +149,7 @@ func (s *Service) registerPlugins() {
 // openPluginMgmtTo opens a plugin management stream to agentID.
 func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, tag string) (io.ReadWriteCloser, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	sess, sessionID, ok := s.links.GetWithSessionID(agentID)
 	if !ok {
@@ -167,8 +168,7 @@ func (s *Service) openPluginMgmtTo(agentID string, req *v2pb.PluginMgmtRequest, 
 }
 
 // pluginMgmt runs a one-reply plugin management request: an error the
-// agent's manager reports is internal (500), as the routes always
-// answered.
+// agent's manager reports is an AgentError.
 func (s *Service) pluginMgmt(ctx context.Context, c *Call, req *v2pb.PluginMgmtRequest, tag string) (*v2pb.PluginMgmtResponse, error) {
 	agentID, err := needAgent(c)
 	if err != nil {
@@ -193,7 +193,7 @@ func (s *Service) pluginMgmtTo(ctx context.Context, agentID string, req *v2pb.Pl
 		return nil, &Error{Kind: KindUpstream, Msg: "read mgmt response: " + err.Error(), Err: err}
 	}
 	if resp.GetError() != "" {
-		return nil, Errorf(KindInternal, "%s", resp.GetError())
+		return nil, AgentError(resp.GetError())
 	}
 	return resp, nil
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -67,19 +68,18 @@ type bulkInstallResponse struct {
 // @Param       body body bulkInstallRequest true "Agents and build"
 // @Success     200 {object} bulkInstallResponse
 // @Success     202 {object} operations.BulkTaskView "async: the stored task"
-// @Failure     400 {object} map[string]string "invalid body, agent_ids (none, or more than 500) or artefacts"
-// @Failure     403 {object} map[string]string "no plugins:manage, or an agent not in the project"
-// @Failure     404 {object} map[string]string "no such marketplace version"
+// @Failure     400 {object} errorJSON "invalid body, agent_ids (none, or more than 500) or artefacts"
+// @Failure     403 {object} deniedJSON "no plugins:manage, or an agent not in the project"
+// @Failure     404 {object} errorJSON "no such marketplace version"
 // @Failure     409 {object} publisherRefusedJSON "the publisher key is refused (code publisher_not_trusted or publisher_key_conflict); nothing was sent to any agent"
-// @Failure     424 {object} map[string]string
-// @Failure     502 {object} map[string]string
-// @Failure     503 {object} map[string]string
+// @Failure     502 {object} errorJSON
+// @Failure     503 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/install_plugin [post]
 func (h *AgentPluginsHandler) BulkInstall(c *gin.Context) {
 	var body bulkInstallRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	res, err := h.ops.BulkInstallPlugin.Do(c.Request.Context(), restCaller(c), &operations.BulkInstallPluginRequest{
@@ -95,7 +95,7 @@ func (h *AgentPluginsHandler) BulkInstall(c *gin.Context) {
 // writeBulkPluginResult renders a bulk install or upgrade.
 func writeBulkPluginResult(c *gin.Context, res *operations.BulkInstallResult, err error) {
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	if res.Task != nil {
@@ -115,7 +115,7 @@ func (h *AgentPluginsHandler) bulkBuild(body *bulkInstallRequest) func(context.C
 			})
 		}
 		if body.PublisherPubkey == "" || body.ManifestB64 == "" || body.WasmB64 == "" || body.SignatureB64 == "" {
-			return nil, replyf(http.StatusBadRequest, "inline source needs publisher_pubkey, manifest_b64, wasm_b64 and signature_b64")
+			return nil, operations.Errorf(apierror.CodeInvalidArgument, "inline source needs publisher_pubkey, manifest_b64, wasm_b64 and signature_b64")
 		}
 		b, err := inlineBuildFrom(&installRequest{
 			PluginID: body.PluginID, Version: body.Version, PublisherPubkey: body.PublisherPubkey,

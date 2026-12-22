@@ -7,6 +7,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (api) Every error of the REST API is now JSON of one shape,
+  `{"error": "text for people", "code": "stable_code"}` (#547); some
+  codes add fields. Read `code`: the text may change. What changes for a
+  script:
+  - The file, transfer, command and bulk routes answered errors as plain
+    text, and a few 404s had no body.
+  - A feature that this server is not set up for is always 503 with the
+    code `not_configured`; some routes said 501. Do not retry it, though
+    many HTTP libraries retry every 503.
+  - An error that the plugin manager of an agent reports is 502, not
+    500. 424 is gone: a marketplace entry without a publisher key is 502,
+    a system bundle without one 503. A manifest that is too large to
+    inspect is 413, not 400.
+  - The text of a 500 no longer says what failed inside the server; its
+    log does.
+  - Changing a user that does not exist is 404 also when the request
+    changes nothing (was 500).
+  - A browser tab opened before the upgrade may show the JSON of a failed
+    upload, download or cancel until it is reloaded.
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in

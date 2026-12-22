@@ -77,7 +77,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager) gi
 			Shell:      c.Query("shell"),
 		})
 		if err != nil {
-			writeOpTextError(c, err)
+			writeError(c, err)
 			return
 		}
 		agentID := term.Host.AgentID

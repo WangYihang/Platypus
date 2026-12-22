@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -323,7 +324,7 @@ func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*Hos
 
 func (s *Service) listProcesses(ctx context.Context, c *Call, req *ListProcessesRequest) (*ListProcessesResult, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "live process list not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "live process list not configured")
 	}
 	agentID, err := needAgent(c)
 	if err != nil {

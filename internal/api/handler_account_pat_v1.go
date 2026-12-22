@@ -104,14 +104,14 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 	caller := restCaller(c)
 	var req issueAccountPATRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.IssuePAT.Check(c.Request.Context(), caller, nil), http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.IssuePAT.Check(c.Request.Context(), caller, nil), "invalid body")
 		return
 	}
 	res, err := h.ops.IssuePAT.Do(c.Request.Context(), caller, &operations.IssuePATRequest{
 		Name: req.Name, Description: req.Description, Scopes: req.Scopes, TTLSeconds: req.TTLSeconds, MCP: req.MCP,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, issueAccountPATResponse{
@@ -130,7 +130,7 @@ func (h *AccountPATHandler) List(c *gin.Context) {
 	res, err := h.ops.ListPATs.Do(c.Request.Context(), restCaller(c),
 		&operations.ListPATsRequest{IncludeRevoked: c.Query("include_revoked") == "true"})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]accountPATListItem, 0, len(res.Tokens))
@@ -145,7 +145,7 @@ func (h *AccountPATHandler) List(c *gin.Context) {
 func (h *AccountPATHandler) Get(c *gin.Context) {
 	pat, err := h.ops.GetPAT.Do(c.Request.Context(), restCaller(c), &operations.PATRequest{TokenID: c.Param("tid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toAccountPATListItem(pat))
@@ -158,7 +158,7 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 func (h *AccountPATHandler) ListMyPermissions(c *gin.Context) {
 	res, err := h.ops.ListMyPermissions.Do(c.Request.Context(), restCaller(c), nil)
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	perms := res.Permissions
@@ -174,7 +174,7 @@ func (h *AccountPATHandler) ListMyPermissions(c *gin.Context) {
 func (h *AccountPATHandler) Revoke(c *gin.Context) {
 	_, err := h.ops.RevokePAT.Do(c.Request.Context(), restCaller(c), &operations.PATRequest{TokenID: c.Param("tid")})
 	if err != nil && !operations.ObjectMissing(err, operations.PersonalPAT) {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

@@ -90,15 +90,15 @@ func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector
 // @Param       pid  path string                  true "Project ID"
 // @Param       body body BulkPluginCallRequest   true "Bulk plugin call request"
 // @Success     200 {object} BulkPluginCallResponse
-// @Failure     400 {string} string "invalid body / agent_ids / plugin_id / method"
-// @Failure     403 {object} map[string]string "agent not in project"
+// @Failure     400 {object} errorJSON "invalid body / agent_ids / plugin_id / method"
+// @Failure     403 {object} deniedJSON "agent not in project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/plugin_call [post]
 func v2BulkPluginCall(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req BulkPluginCallRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.BulkPluginCall.Do(c.Request.Context(), restCaller(c), &operations.BulkPluginCallRequest{
@@ -109,7 +109,7 @@ func v2BulkPluginCall(ops *operations.Service) gin.HandlerFunc {
 			TimeoutMs:   req.TimeoutMS,
 		})
 		if err != nil {
-			writeOpTextError(c, err)
+			writeError(c, err)
 			return
 		}
 		out := BulkPluginCallResponse{Results: make([]BulkPluginCallResult, len(res.Replies))}

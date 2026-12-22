@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -460,7 +461,7 @@ func TestInventoryHeldBackCollector(t *testing.T) {
 	// A refresh that finds the collector missing says why.
 	c := &Call{Host: f.dbA}
 	err = f.svc.collectFailure(ctx, c, storage.InventoryKindHistory, errors.New("plugin_not_installed: "+inventory.HistoryPluginID))
-	if KindOf(err) != KindConflict || !strings.Contains(err.Error(), "needs agent upgrade") || !strings.Contains(err.Error(), "upgrade the agent") {
+	if KindOf(err) != apierror.CodeNeedsAgentUpgrade || !strings.Contains(err.Error(), "needs agent upgrade") || !strings.Contains(err.Error(), "upgrade the agent") {
 		t.Fatalf("held back refresh error = %v", err)
 	}
 	err = f.svc.collectFailure(ctx, c, storage.InventoryKindEnv, errors.New("plugin_not_installed: "+inventory.EnvPluginID))

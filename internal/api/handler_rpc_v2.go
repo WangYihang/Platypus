@@ -72,12 +72,6 @@ func logRPCHandler(method string, fn gin.HandlerFunc) gin.HandlerFunc {
 	}
 }
 
-// writeRPCOpError writes an operation error the way the agent RPC
-// routes always have: refusals as the JSON body of the middleware
-// they replaced, anything else as text with the status from
-// operations.HTTPStatus.
-func writeRPCOpError(c *gin.Context, err error) { writeOpTextError(c, err) }
-
 // v2RPCSysInfo adapts GET /sys to the agent_sysinfo operation.
 func v2RPCSysInfo(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -85,7 +79,7 @@ func v2RPCSysInfo(ops *operations.Service) gin.HandlerFunc {
 			HostTarget: restAgentTarget(c),
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, res.Raw)
@@ -108,12 +102,12 @@ func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		body, err := io.ReadAll(io.LimitReader(c.Request.Body, 64*1024))
 		if err != nil {
-			c.String(http.StatusBadRequest, "read body: %s", err)
+			badRequest(c, "read body: %s", err)
 			return
 		}
 		var in v2RPCExecBody
 		if err := json.Unmarshal(body, &in); err != nil {
-			c.String(http.StatusBadRequest, "parse body: %s", err)
+			badRequest(c, "parse body: %s", err)
 			return
 		}
 		res, err := ops.Exec.Do(c.Request.Context(), restCaller(c), &operations.ExecRequest{
@@ -125,7 +119,7 @@ func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 			TimeoutMs:  in.TimeoutMs,
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{

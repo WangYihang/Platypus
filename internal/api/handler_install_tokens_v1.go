@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -200,7 +201,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 	var req issueInstallRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		check := h.ops.IssueInstallArtifact.Check(c.Request.Context(), caller, &operations.IssueInstallArtifactRequest{Project: c.Param("pid")})
-		writeUnparsed(c, check, http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, check, "%s", err)
 		return
 	}
 	res, err := h.ops.IssueInstallArtifact.Do(c.Request.Context(), caller, &operations.IssueInstallArtifactRequest{
@@ -218,7 +219,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		AutoApprove:         req.AutoApprove,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 
@@ -327,7 +328,7 @@ func (h *InstallTokensHandler) List(c *gin.Context) {
 		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", ListPage: listPage(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	now := time.Now().UTC()
@@ -345,7 +346,7 @@ func (h *InstallTokensHandler) Get(c *gin.Context) {
 		Project: c.Param("pid"), DownloadID: c.Param("did"),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -359,7 +360,7 @@ func (h *InstallTokensHandler) Revoke(c *gin.Context) {
 	_, err := h.ops.RevokeInstallArtifact.Do(c.Request.Context(), restCaller(c), &operations.InstallArtifactRequest{
 		Project: c.Param("pid"), DownloadID: c.Param("did"), Reason: c.Query("reason"),
 	})
-	writeRevoked(c, err, operations.ObjectInstallArtifact)
+	writeDone(c, err)
 }
 
 // RegisterV1InstallTokenRoutes mounts the admin surface. All routes are
@@ -407,13 +408,13 @@ type installTrustResponse struct {
 // @Tags        install
 // @Produce     json
 // @Success     200 {object} installTrustResponse
-// @Failure     503 {object} map[string]string "server link key unavailable"
+// @Failure     503 {object} errorJSON "server link key unavailable"
 // @Security    BearerAuth
 // @Router      /api/v1/install/trust [get]
 func (h *InstallTokensHandler) Trust(c *gin.Context) {
 	key, err := core.InstallServerKey(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "server link key unavailable"})
+		writeCode(c, apierror.CodeNotConfigured, "server link key unavailable")
 		return
 	}
 	c.JSON(http.StatusOK, installTrustResponse{ServerKey: key, TLSCAPEM: core.InstallTLSCA()})

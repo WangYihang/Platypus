@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -80,7 +81,7 @@ type installResponse struct {
 // @Param       body     body installRequest true "Plugin artefacts"
 // @Success     200 {object} installResponse
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
-// @Failure     400 {object} map[string]string
+// @Failure     400 {object} errorJSON
 // @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins [post]
@@ -88,7 +89,7 @@ func (h *AgentPluginsHandler) Install(c *gin.Context) {
 	h.install(c, "inline", func(ctx context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
 		var body installRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			return nil, operations.ScopeApproval{}, replyf(http.StatusBadRequest, "%s", err.Error())
+			return nil, operations.ScopeApproval{}, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 		}
 		b, err := inlineBuildFrom(&body)
 		if err == nil {
@@ -121,15 +122,15 @@ func (h *AgentPluginsHandler) listedKey(ctx context.Context, pluginID, version s
 func inlineBuildFrom(body *installRequest) (*operations.PluginBuild, error) {
 	manifest, err := base64.StdEncoding.DecodeString(body.ManifestB64)
 	if err != nil {
-		return nil, replyf(http.StatusBadRequest, "manifest_b64: %s", err.Error())
+		return nil, operations.Errorf(apierror.CodeInvalidArgument, "manifest_b64: %s", err.Error())
 	}
 	wasm, err := base64.StdEncoding.DecodeString(body.WasmB64)
 	if err != nil {
-		return nil, replyf(http.StatusBadRequest, "wasm_b64: %s", err.Error())
+		return nil, operations.Errorf(apierror.CodeInvalidArgument, "wasm_b64: %s", err.Error())
 	}
 	sig, err := base64.StdEncoding.DecodeString(body.SignatureB64)
 	if err != nil {
-		return nil, replyf(http.StatusBadRequest, "signature_b64: %s", err.Error())
+		return nil, operations.Errorf(apierror.CodeInvalidArgument, "signature_b64: %s", err.Error())
 	}
 	req, reqErr := pluginRequirements.ForBytes(body.PluginID, body.Version, wasm, manifest)
 	return &operations.PluginBuild{
@@ -157,7 +158,7 @@ func (h *AgentPluginsHandler) install(c *gin.Context, source string,
 	}
 	res, err := h.ops.InstallPlugin.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	resp := installResponse{

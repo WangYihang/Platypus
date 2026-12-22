@@ -29,16 +29,6 @@ type trustPublisherRequest struct {
 	Name   string `json:"name"`
 }
 
-// publisherRefusedJSON is the 409 body of an install refused because
-// of the key that signs the build.
-type publisherRefusedJSON struct {
-	Error    string `json:"error"`
-	Code     string `json:"code"` // publisher_not_trusted | publisher_key_conflict
-	PluginID string `json:"plugin_id"`
-	Version  string `json:"version"`
-	KeyID    string `json:"key_id"`
-}
-
 // RegisterV1PluginPublisherRoutes mounts the publisher trust list.
 // Authentication only: the operations authorize.
 func RegisterV1PluginPublisherRoutes(engine *gin.Engine, rbac *RBAC) {
@@ -66,14 +56,14 @@ func RegisterV1PluginPublisherRoutes(engine *gin.Engine, rbac *RBAC) {
 // @Param       limit  query int    false "Page size"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} pluginPublishersJSON
-// @Failure     400 {object} map[string]string "invalid limit or cursor"
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON
 // @Security    BearerAuth
 // @Router      /api/v1/plugins/publishers [get]
 func (h *PluginPublishersHandler) List(c *gin.Context) {
 	out, err := h.ops.ListPluginPublishers.Do(c.Request.Context(), restCaller(c), &operations.PluginPublishersRequest{ListPage: listPage(c)})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, pluginPublishersJSON{Publishers: out.Publishers, NextCursor: out.NextCursor})
@@ -92,23 +82,22 @@ func (h *PluginPublishersHandler) List(c *gin.Context) {
 // @Param       key_id path string                true "Publisher key id (16 hex characters)"
 // @Param       body   body trustPublisherRequest true "The public key and a display name"
 // @Success     200 {object} operations.PluginPublisherView
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
-// @Failure     409 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     409 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/plugins/publishers/{key_id} [put]
 func (h *PluginPublishersHandler) Trust(c *gin.Context) {
 	req := &operations.TrustPluginPublisherRequest{KeyID: c.Param("key_id")}
 	var body trustPublisherRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		writeUnparsed(c, h.ops.TrustPluginPublisher.Check(c.Request.Context(), restCaller(c), req),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.TrustPluginPublisher.Check(c.Request.Context(), restCaller(c), req), "%s", err)
 		return
 	}
 	req.Pubkey, req.Name = body.Pubkey, body.Name
 	out, err := h.ops.TrustPluginPublisher.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, out)
@@ -124,15 +113,15 @@ func (h *PluginPublishersHandler) Trust(c *gin.Context) {
 // @Tags        plugins
 // @Param       key_id path string true "Publisher key id"
 // @Success     204
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/plugins/publishers/{key_id} [delete]
 func (h *PluginPublishersHandler) Untrust(c *gin.Context) {
 	_, err := h.ops.UntrustPluginPublisher.Do(c.Request.Context(), restCaller(c),
 		&operations.UntrustPluginPublisherRequest{KeyID: c.Param("key_id")})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

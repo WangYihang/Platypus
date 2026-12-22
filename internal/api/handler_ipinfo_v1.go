@@ -26,7 +26,7 @@ func NewIPInfoHandler() *IPInfoHandler { return &IPInfoHandler{} }
 func (h *IPInfoHandler) Get(c *gin.Context) {
 	raw := c.Query("ip")
 	if raw == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "ip query parameter is required"})
+		badRequest(c, "ip query parameter is required")
 		return
 	}
 	c.JSON(http.StatusOK, ipinfo.Lookup(raw))

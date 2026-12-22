@@ -58,7 +58,7 @@ func hostListETag(rev int64, seen []storage.HostSeen, now time.Time) string {
 func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done bool) {
 	rev, err := h.ops.HostsRevision.Do(c.Request.Context(), restCaller(c), &operations.HostsRevisionRequest{Project: project})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return true
 	}
 	sum := sha256.Sum256([]byte(hostListETag(rev.Rev, rev.Seen, time.Now()) + "|" + c.FullPath() + "?" + c.Request.URL.Query().Encode()))

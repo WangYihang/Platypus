@@ -118,7 +118,7 @@ func (e *hostAuthzEnv) check(t *testing.T, cases []routeCase) {
 			}
 			continue
 		}
-		if status != tc.status || (tc.want != "" && body != tc.want) {
+		if status != tc.status || (tc.want != "" && !isAnswer(status, body, tc.want)) {
 			t.Errorf("%s %s %s: %d %s, want %d %s", tc.role, tc.method, tc.path, status, body, tc.status, tc.want)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -49,7 +50,7 @@ func settingsAudit(action string) *AuditSpec {
 // needSettings returns the settings registry, or unavailable.
 func (s *Service) needSettings() (*settings.Registry, error) {
 	if s.settings == nil {
-		return nil, Errorf(KindUnavailable, "settings not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "settings not configured")
 	}
 	return s.settings, nil
 }

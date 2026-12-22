@@ -85,15 +85,15 @@ type BulkExecResponse struct {
 // @Param       body body BulkExecRequest  true "Bulk exec request"
 // @Success     200 {object} BulkExecResponse
 // @Success     202 {object} operations.BulkTaskView "async: the stored task"
-// @Failure     400 {string} string "invalid body / agent_ids (none, or more than 500) / command"
-// @Failure     403 {object} map[string]string "agent not in project"
+// @Failure     400 {object} errorJSON "invalid body / agent_ids (none, or more than 500) / command"
+// @Failure     403 {object} deniedJSON "agent not in project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/exec [post]
 func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req BulkExecRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.BulkExec.Do(c.Request.Context(), restCaller(c), &operations.BulkExecRequest{
@@ -106,7 +106,7 @@ func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 			BulkTaskOptions: operations.BulkTaskOptions{Async: req.Async},
 		})
 		if err != nil {
-			writeOpTextError(c, err)
+			writeError(c, err)
 			return
 		}
 		log.L.Info("http.rpc.bulk.exec",

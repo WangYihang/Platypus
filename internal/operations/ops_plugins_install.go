@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -69,7 +70,7 @@ type PluginInstallOutcome struct {
 	Unknown bool
 }
 
-// PluginIncompatible is the cause of a KindConflict install error: the
+// PluginIncompatible is the cause of an install error: the
 // host's agent cannot run the build. Code is needs_agent_upgrade or
 // unsupported_plugin.
 type PluginIncompatible struct {
@@ -310,13 +311,13 @@ func checkPluginCompat(host *storage.Host, b *PluginBuild) error {
 	if v.OK() {
 		return nil
 	}
-	code := "needs_agent_upgrade"
+	code := string(apierror.CodeNeedsAgentUpgrade)
 	if v.Unsupported {
-		code = "unsupported_plugin"
+		code = string(apierror.CodeUnsupportedPlugin)
 	}
 	log.Info("plugin install: refused %s@%s on %s: %s", b.PluginID, b.Version, host.AgentID, v.Reason())
 	inc := &PluginIncompatible{PluginID: b.PluginID, Version: b.Version, Code: code, Reason: v.Reason(), Missing: v.Missing}
-	return &Error{Kind: KindConflict, Msg: inc.Error(), Err: inc}
+	return &Error{Kind: apierror.Code(inc.Code), Msg: inc.Error(), Err: inc}
 }
 
 // installStatus classifies a progression by its last phase.

@@ -37,7 +37,7 @@ func (h *MarketplaceHandler) Search(c *gin.Context) {
 		Query: c.Query("q"),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"plugins": res.Rows})
@@ -49,7 +49,7 @@ func (h *MarketplaceHandler) Versions(c *gin.Context) {
 		PluginID: c.Param("id"),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"versions": res.Rows})
@@ -62,7 +62,7 @@ func (h *MarketplaceHandler) Versions(c *gin.Context) {
 func (h *MarketplaceHandler) Status(c *gin.Context) {
 	res, err := h.ops.MarketplaceStatus.Do(c.Request.Context(), restCaller(c), &operations.MarketplaceStatusRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	var status any = "never_synced"
@@ -78,7 +78,7 @@ func (h *MarketplaceHandler) Status(c *gin.Context) {
 func (h *MarketplaceHandler) Refresh(c *gin.Context) {
 	res, err := h.ops.RefreshMarketplace.Do(c.Request.Context(), restCaller(c), &operations.RefreshMarketplaceRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"plugin_count": res.Count})

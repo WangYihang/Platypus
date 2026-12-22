@@ -10,6 +10,7 @@ import (
 	"golang.org/x/mod/semver"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -22,7 +23,7 @@ import (
 
 // CodeScopeChangeNeedsApproval: the build widens what the installed
 // plugin may do and the request did not approve that change.
-const CodeScopeChangeNeedsApproval = "scope_change_needs_approval"
+const CodeScopeChangeNeedsApproval = string(apierror.CodeScopeChangeNeedsApproval)
 
 // ScopeChange is how replacing an installed plugin with a build
 // changes what it may do on the host.
@@ -84,7 +85,7 @@ func (a ScopeApproval) approves(ch *ScopeChange) bool {
 	return a.Confirm && (a.Digest == "" || a.Digest == ch.Digest)
 }
 
-// PluginScopeChangeNeedsApproval is the cause of a KindConflict
+// PluginScopeChangeNeedsApproval is the cause of an
 // install or upgrade error: the build widens what the installed plugin
 // may do and the request did not approve this change.
 type PluginScopeChangeNeedsApproval struct {
@@ -98,7 +99,7 @@ func (e *PluginScopeChangeNeedsApproval) Error() string {
 
 func needsApproval(ch *ScopeChange) error {
 	e := &PluginScopeChangeNeedsApproval{Change: ch}
-	return &Error{Kind: KindConflict, Msg: e.Error(), Err: e}
+	return &Error{Kind: apierror.CodeScopeChangeNeedsApproval, Msg: e.Error(), Err: e}
 }
 
 // alwaysGranted is the family every plugin has, granted or not.

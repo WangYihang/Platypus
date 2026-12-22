@@ -23,6 +23,8 @@ interface ParsedHTTP {
     body: string;
     /** Best-effort `error` string pulled from the JSON body. */
     serverMessage?: string;
+    /** The stable `code` of the JSON body. */
+    code?: string;
 }
 
 /**
@@ -39,15 +41,22 @@ function tryParseHTTP(e: unknown): ParsedHTTP | null {
     const status = Number(m[1]);
     const body = m[2] ?? "";
     let serverMessage: string | undefined;
+    let code: string | undefined;
     try {
         const parsed = JSON.parse(body);
         if (parsed && typeof parsed === "object" && typeof parsed.error === "string") {
             serverMessage = parsed.error;
+            if (typeof parsed.code === "string") code = parsed.code;
         }
     } catch {
         // Body wasn't JSON; that's fine.
     }
-    return { status, body, serverMessage };
+    return { status, body, serverMessage, code };
+}
+
+/** The text for people in the body of a failed request, or the body. */
+export function serverText(body: string): string {
+    return tryParseHTTP(new Error(`500: ${body}`))?.serverMessage ?? body;
 }
 
 /** True if `e` looks like a fetch network failure (DNS, refused, offline). */
@@ -180,9 +189,9 @@ export function humanizeError(e: unknown): string {
     return text === "" ? "Something went wrong. Try again." : capitalise(text);
 }
 
-// The host routes answer 404 for an agent that is not connected.
+// 404 is also the answer for an agent that is not connected (offline).
 function notFoundText(http: ParsedHTTP): string {
-    return http.serverMessage === "agent not connected"
+    return http.code === "offline"
         ? "The host is offline. Try again once it is back."
         : "That resource no longer exists. Refresh and try again.";
 }

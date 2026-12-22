@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -199,7 +200,7 @@ func (s *Service) registerEnrollment() {
 // needEnrollment returns the enrollment service, or unsupported.
 func (s *Service) needEnrollment() (*enrollment.Service, error) {
 	if s.enrollment == nil {
-		return nil, Errorf(KindUnsupported, "enrollment not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "enrollment not configured")
 	}
 	return s.enrollment, nil
 }
@@ -355,7 +356,7 @@ func (s *Service) revokeInstallArtifact(ctx context.Context, c *Call, req *Insta
 // the project.
 func errDuplicatePreset(c *Call) error {
 	c.setOutcome(storage.OutcomeDenied, "duplicate name")
-	return Errorf(KindConflict, "a preset with that name already exists in this project")
+	return Errorf(apierror.CodeAlreadyExists, "a preset with that name already exists in this project")
 }
 
 // validPresetName trims the name and requires one.

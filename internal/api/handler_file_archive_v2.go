@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -147,21 +148,20 @@ func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 		if _, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), restCaller(c), &operations.HostFilesRequest{
 			HostTarget: restAgentTarget(c),
 		}); err != nil {
-			writeOpTextError(c, err)
+			writeError(c, err)
 			return
 		}
 		if deps.PreviewSigner == nil {
-			c.AbortWithStatusJSON(http.StatusServiceUnavailable,
-				gin.H{"error": "preview signer not configured"})
+			writeCode(c, apierror.CodeNotConfigured, "preview signer not configured")
 			return
 		}
 		var body previewTokenRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		if body.Path == "" {
-			c.String(http.StatusBadRequest, "path required")
+			badRequest(c, "path required")
 			return
 		}
 		pid := c.Param("pid")
@@ -258,7 +258,7 @@ func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest
 		Path:       path,
 	})
 	if err != nil {
-		writeOpTextError(c, err)
+		writeError(c, err)
 		return nil, false
 	}
 	return files, true
@@ -274,16 +274,16 @@ func v2FileScan(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		var body scanRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		if len(body.Paths) == 0 {
-			c.String(http.StatusBadRequest, "paths required")
+			badRequest(c, "paths required")
 			return
 		}
 		resp, err := runScan(c.Request.Context(), files, body)
 		if err != nil {
-			c.String(http.StatusBadGateway, "scan: %s", err)
+			upstreamError(c, "scan", err)
 			return
 		}
 		if resp.Error != "" {
@@ -339,16 +339,16 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		var body archiveRequestBody
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.String(http.StatusBadRequest, "invalid body: %s", err)
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		if len(body.Paths) == 0 {
-			c.String(http.StatusBadRequest, "paths required")
+			badRequest(c, "paths required")
 			return
 		}
 		fmtEnum, ext, ctype, ok := resolveArchiveFormat(body.Format)
 		if !ok {
-			c.String(http.StatusBadRequest, "unsupported format: %q (want tar/tar.gz/zip)", body.Format)
+			badRequest(c, "unsupported format: %q (want tar/tar.gz/zip)", body.Format)
 			return
 		}
 
@@ -409,7 +409,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, meta, "fs-arch-"+transferID)
 		if err != nil {
 			finalizeTransfer(deps, ft, storage.TransferStatusFailed, 0, 0, err.Error(), body.Paths)
-			c.String(http.StatusBadGateway, "open stream: %s", err)
+			upstreamError(c, "open stream", err)
 			return
 		}
 		// Closing the stream when the streamCtx fires cuts the
@@ -431,12 +431,12 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.ReadFrame(stream, &hdr); err != nil {
 			finalizeTransfer(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				0, 0, err.Error(), body.Paths)
-			c.String(http.StatusBadGateway, "read header: %s", err)
+			upstreamError(c, "read header", err)
 			return
 		}
 		if hdr.Error != "" {
 			finalizeTransfer(deps, ft, storage.TransferStatusFailed, 0, 0, hdr.Error, body.Paths)
-			c.String(http.StatusBadGateway, "agent: %s", hdr.Error)
+			writeError(c, operations.AgentError(hdr.Error))
 			return
 		}
 
@@ -602,7 +602,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 		if path == "" {
-			c.String(http.StatusBadRequest, "path query param required")
+			badRequest(c, "path query param required")
 			return
 		}
 
@@ -636,18 +636,18 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta,
 			"fs-read-"+agentID)
 		if err != nil {
-			c.String(http.StatusBadGateway, "open stream: %s", err)
+			upstreamError(c, "open stream", err)
 			return
 		}
 		defer func() { _ = stream.Close() }()
 
 		var hdr v2pb.FileReadResponse
 		if err := link.ReadFrame(stream, &hdr); err != nil {
-			c.String(http.StatusBadGateway, "read header: %s", err)
+			upstreamError(c, "read header", err)
 			return
 		}
 		if hdr.Error != "" {
-			c.String(http.StatusBadGateway, "agent: %s", hdr.Error)
+			writeError(c, operations.AgentError(hdr.Error))
 			return
 		}
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -156,7 +157,7 @@ func TestTransferOwnership(t *testing.T) {
 		t.Errorf("viewer cancels: %v", err)
 	}
 	// Authorized, but nothing runs it (no canceler wired).
-	if err := cancel(f.callers["operator"], "A", "ft-A"); KindOf(err) != KindUnsupported {
+	if err := cancel(f.callers["operator"], "A", "ft-A"); KindOf(err) != apierror.CodeNotConfigured {
 		t.Errorf("operator cancels own project's transfer: %v", err)
 	}
 	f.svc = New(Deps{DB: f.db, Cancels: cancelerFunc(func(id string, inFlight bool) bool { return id == "ft-A" && inFlight })})

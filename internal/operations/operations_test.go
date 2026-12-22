@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -173,10 +174,10 @@ func (f *fixture) call(name string, c *Caller, h *storage.Host) error {
 }
 
 // allowed: authorization passed. Without an agent link the agent
-// operations then fail as unsupported, which is not a denial.
+// operations then fail as not configured, which is not a denial.
 func allowed(err error) bool {
 	k := KindOf(err)
-	return err == nil || k == KindUnsupported
+	return err == nil || k == apierror.CodeNotConfigured
 }
 
 func TestAuthorizationMatrix(t *testing.T) {
@@ -381,6 +382,11 @@ func (l *countingLimiter) Allow(string) bool {
 }
 
 func TestErrorsMapToHTTP(t *testing.T) {
+	for _, c := range apierror.Codes {
+		if got := HTTPStatus(Errorf(c.Code, "x")); got != c.Status {
+			t.Errorf("%s → %d, want %d", c.Code, got, c.Status)
+		}
+	}
 	cases := map[Kind]int{KindInvalidArgument: 400, KindForbidden: 403, KindNotFound: 404, KindOffline: 404,
 		KindUnsupported: 501, KindUpstream: 502, KindTimeout: 504, KindRateLimited: 429, KindInternal: 500}
 	for k, want := range cases {

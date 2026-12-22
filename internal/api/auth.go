@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -198,11 +199,6 @@ type tokenResponse struct {
 	Token string `json:"token"`
 }
 
-// tokenError is the error body when auth fails.
-type tokenError struct {
-	Error string `json:"error"`
-}
-
 // TokenEndpoint exchanges the server secret for a Bearer token, valid
 // for an hour. It only answers while no user exists (first run); after
 // that it is refused with 410 Gone: sign in instead.
@@ -214,9 +210,9 @@ type tokenError struct {
 // @Produce     json
 // @Param       body body      tokenRequest   true "Server secret"
 // @Success     200  {object}  tokenResponse
-// @Failure     400  {object}  tokenError
-// @Failure     401  {object}  tokenError
-// @Failure     410  {object}  tokenError
+// @Failure     400  {object} errorJSON
+// @Failure     401  {object} errorJSON
+// @Failure     410  {object} errorJSON
 // @Router      /api/v1/auth/token [post]
 func (a *Auth) TokenEndpoint() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -224,15 +220,15 @@ func (a *Auth) TokenEndpoint() gin.HandlerFunc {
 			Secret string `json:"secret"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, tokenError{Error: "invalid request"})
+			badRequest(c, "invalid request")
 			return
 		}
 		if a.legacyClosed(c.Request.Context()) {
-			c.JSON(http.StatusGone, tokenError{Error: "the bootstrap secret no longer signs in: sign in with a user account or a personal access token"})
+			writeCode(c, apierror.CodeGone, "the bootstrap secret no longer signs in: sign in with a user account or a personal access token")
 			return
 		}
 		if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(a.secret)) != 1 {
-			c.JSON(http.StatusUnauthorized, tokenError{Error: "invalid secret"})
+			writeCode(c, apierror.CodeUnauthenticated, "invalid secret")
 			return
 		}
 		token := a.CreateToken()
@@ -246,13 +242,13 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing authorization header"})
+			writeCode(c, apierror.CodeUnauthenticated, "missing authorization header")
 			return
 		}
 
 		parts := strings.SplitN(authHeader, " ", 2)
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid authorization format"})
+			writeCode(c, apierror.CodeUnauthenticated, "invalid authorization format")
 			return
 		}
 
@@ -270,7 +266,7 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 				}
 			}
 		}
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+		writeCode(c, apierror.CodeUnauthenticated, "invalid token")
 	}
 }
 

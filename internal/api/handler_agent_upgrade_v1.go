@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
@@ -53,7 +54,7 @@ func trigger(ops *operations.Service) gin.HandlerFunc {
 			UpgradeTarget: body,
 		})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		// Status-code policy: 200 for every outcome where the REST
@@ -61,19 +62,15 @@ func trigger(ops *operations.Service) gin.HandlerFunc {
 		// we have a terminal phase, even if that phase is FAILED). The
 		// body's `status` field carries the operational outcome;
 		// clients branch on it. 202 when the drain timed out with the
-		// agent still mid-flow; 500 for an unknown phase.
-		c.JSON(upgradeHTTPStatus(resp.Status), resp)
-	}
-}
-
-func upgradeHTTPStatus(status string) int {
-	switch status {
-	case "in_progress":
-		return http.StatusAccepted
-	case "exited", "failed":
-		return http.StatusOK
-	default:
-		return http.StatusInternalServerError
+		// agent still mid-flow; 502 for an unknown phase.
+		switch resp.Status {
+		case "in_progress":
+			c.JSON(http.StatusAccepted, resp)
+		case "exited", "failed":
+			c.JSON(http.StatusOK, resp)
+		default:
+			writeCode(c, apierror.CodeUpstream, "the agent ended in an unknown phase %q", resp.Status)
+		}
 	}
 }
 

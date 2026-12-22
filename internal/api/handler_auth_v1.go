@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -104,7 +105,7 @@ func writeNewSession(c *gin.Context, s *operations.NewSession) {
 func (h *AuthHandler) PublicInfo(c *gin.Context) {
 	res, err := h.ops.AuthInfo.Do(c.Request.Context(), publicCaller(c), nil)
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -115,14 +116,14 @@ func (h *AuthHandler) PublicInfo(c *gin.Context) {
 func (h *AuthHandler) Bootstrap(c *gin.Context) {
 	var req bootstrapRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	res, err := h.ops.Bootstrap.Do(c.Request.Context(), publicCaller(c), &operations.BootstrapRequest{
 		Secret: req.Secret, Username: req.Username, Password: req.Password,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeNewSession(c, res)
@@ -134,14 +135,14 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req loginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	res, err := h.ops.Login.Do(c.Request.Context(), publicCaller(c), &operations.LoginRequest{
 		Username: req.Username, Password: req.Password,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeNewSession(c, res)
@@ -151,16 +152,13 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // so there is nothing to refresh. 410 Gone tells clients migrating off
 // the old JWT pair to stop calling it.
 func (h *AuthHandler) Refresh(c *gin.Context) {
-	c.JSON(http.StatusGone, gin.H{
-		"error":   "endpoint deprecated",
-		"message": "session tokens use sliding idle windows; no refresh needed",
-	})
+	writeCode(c, apierror.CodeGone, "endpoint deprecated: a session extends itself while it is used")
 }
 
 // Logout revokes the token the request came with. Idempotent.
 func (h *AuthHandler) Logout(c *gin.Context) {
 	if _, err := h.ops.Logout.Do(c.Request.Context(), restCaller(c), nil); err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -176,14 +174,14 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		RevokeTokens bool   `json:"revoke_tokens"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	_, err := h.ops.ChangePassword.Do(c.Request.Context(), restCaller(c), &operations.ChangePasswordRequest{
 		OldPassword: req.OldPassword, NewPassword: req.NewPassword, RevokeTokens: req.RevokeTokens,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -205,7 +203,7 @@ type authSessionItem struct {
 func (h *AuthHandler) ListSessions(c *gin.Context) {
 	res, err := h.ops.ListAuthSessions.Do(c.Request.Context(), restCaller(c), nil)
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]authSessionItem, 0, len(res.Sessions))
@@ -225,9 +223,9 @@ func (h *AuthHandler) RevokeSession(c *gin.Context) {
 	_, err := h.ops.RevokeAuthSession.Do(c.Request.Context(), restCaller(c), &operations.AuthSessionRequest{SessionID: c.Param("sid")})
 	switch {
 	case operations.ObjectMissing(err, operations.PersonalSession):
-		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		writeCode(c, apierror.CodeNotFound, "not found")
 	case err != nil:
-		writeOpJSONError(c, err)
+		writeError(c, err)
 	default:
 		c.Status(http.StatusNoContent)
 	}

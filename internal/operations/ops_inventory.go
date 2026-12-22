@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -236,7 +237,7 @@ var errCollectionDisabled = Errorf(KindConflict, "inventory collection is disabl
 // agent links wired, an agent registered, collection not disabled.
 func (s *Service) collectTarget(ctx context.Context, c *Call) error {
 	if s.links == nil {
-		return Errorf(KindUnsupported, "live agent links not configured")
+		return Errorf(apierror.CodeNotConfigured, "live agent links not configured")
 	}
 	if _, err := needAgent(c); err != nil {
 		return err
@@ -274,7 +275,7 @@ func (s *Service) collectFailure(ctx context.Context, c *Call, kind string, err 
 	}
 	held, herr := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
 	if b := held[inventory.PluginFor(kind, c.Host.OS)]; herr == nil && b != nil {
-		return &Error{Kind: KindConflict, Msg: inventory.HeldBackError(b).Error(), Err: err}
+		return &Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: inventory.HeldBackError(b).Error(), Err: err}
 	}
 	return collectErr(err)
 }

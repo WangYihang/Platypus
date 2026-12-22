@@ -6,7 +6,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
@@ -25,17 +24,6 @@ const (
 
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
 
-// writeInventoryError writes an inventory operation error as
-// {"error": msg}; a missing permission adds "permission" so the UI can
-// say which one.
-func writeInventoryError(c *gin.Context, err error) {
-	body := gin.H{"error": err.Error()}
-	if p := authz.PermissionOf(err); p != "" {
-		body["permission"] = string(p)
-	}
-	c.JSON(operations.HTTPStatus(err), body)
-}
-
 // GetHostEnvironment handles GET /projects/:pid/hosts/:hid/env.
 //
 // @Summary     Host environment snapshot
@@ -48,15 +36,15 @@ func writeInventoryError(c *gin.Context, err error) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostEnvironmentResult
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/env [get]
 func (h *HostsHandler) GetHostEnvironment(c *gin.Context) {
 	res, err := h.ops.GetHostEnvironment.Do(c.Request.Context(), restCaller(c),
 		&operations.HostEnvironmentRequest{HostTarget: restHostTarget(c)})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeInventoryJSON(c, res)
@@ -75,8 +63,8 @@ func (h *HostsHandler) GetHostEnvironment(c *gin.Context) {
 // @Param       hid   path  string true  "Host ID"
 // @Param       limit query int    false "Rows of each list (default: all)"
 // @Success     200 {object} operations.HostEnvironmentSummary
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/env/summary [get]
 func (h *HostsHandler) GetHostEnvironmentSummary(c *gin.Context) {
@@ -84,7 +72,7 @@ func (h *HostsHandler) GetHostEnvironmentSummary(c *gin.Context) {
 		HostTarget: restHostTarget(c), Limit: parsePositiveInt(c.Query("limit"), 0),
 	})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeInventoryJSON(c, res)
@@ -100,16 +88,16 @@ func (h *HostsHandler) GetHostEnvironmentSummary(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostEnvironmentResult
-// @Failure     403 {object} map[string]string "missing inventory:refresh"
-// @Failure     404 {object} map[string]string
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     403 {object} deniedJSON "missing inventory:refresh"
+// @Failure     404 {object} errorJSON
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/env/refresh [post]
 func (h *HostsHandler) RefreshHostEnvironment(c *gin.Context) {
 	res, err := h.ops.RefreshHostEnvironment.Do(c.Request.Context(), restCaller(c),
 		&operations.RefreshRequest{HostTarget: restHostTarget(c)})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeInventoryJSON(c, res)
@@ -130,8 +118,8 @@ func (h *HostsHandler) RefreshHostEnvironment(c *gin.Context) {
 // @Param       offset query int    false "Rows to skip (default 0)"
 // @Param       limit  query int    false "Max rows (default 200)"
 // @Success     200 {object} operations.CommandHistoryResult
-// @Failure     403 {object} map[string]string "missing inventory:history"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/command-history [get]
 func (h *HostsHandler) ListHostCommandHistory(c *gin.Context) {
@@ -144,7 +132,7 @@ func (h *HostsHandler) ListHostCommandHistory(c *gin.Context) {
 		Limit:      parsePositiveInt(c.Query("limit"), 200),
 	})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeInventoryJSON(c, res)
@@ -172,16 +160,16 @@ func parsePositiveInt(raw string, fallback int) int {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.RefreshHistoryResult
-// @Failure     403 {object} map[string]string "missing inventory:refresh"
-// @Failure     404 {object} map[string]string
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     403 {object} deniedJSON "missing inventory:refresh"
+// @Failure     404 {object} errorJSON
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/command-history/refresh [post]
 func (h *HostsHandler) RefreshHostCommandHistory(c *gin.Context) {
 	res, err := h.ops.RefreshCommandHistory.Do(c.Request.Context(), restCaller(c),
 		&operations.RefreshRequest{HostTarget: restHostTarget(c)})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -205,8 +193,8 @@ func inventoryPolicyTarget(c *gin.Context) operations.InventoryPolicyRequest {
 // @Param       pid path string true  "Project ID"
 // @Param       hid path string true "Host ID (host-scoped route only)"
 // @Success     200 {object} operations.InventoryPolicyView
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/policy [get]
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [get]
@@ -214,7 +202,7 @@ func (h *HostsHandler) GetInventoryPolicy(c *gin.Context) {
 	req := inventoryPolicyTarget(c)
 	res, err := h.ops.GetInventoryPolicy.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -235,22 +223,22 @@ func (h *HostsHandler) GetInventoryPolicy(c *gin.Context) {
 // @Param       hid  path string                              true  "Host ID (host-scoped route only)"
 // @Param       body body operations.SetInventoryPolicyRequest true "New policy"
 // @Success     200 {object} operations.InventoryPolicyView
-// @Failure     400 {object} map[string]string "invalid body"
-// @Failure     403 {object} map[string]string "missing inventory:policy"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     403 {object} deniedJSON "missing inventory:policy"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/policy [put]
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [put]
 func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 	var req operations.SetInventoryPolicyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	req.InventoryPolicyRequest = inventoryPolicyTarget(c)
 	res, err := h.ops.SetInventoryPolicy.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -267,15 +255,15 @@ func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.InventoryStatusResult
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/status [get]
 func (h *HostsHandler) GetInventoryStatus(c *gin.Context) {
 	res, err := h.ops.GetInventoryStatus.Do(c.Request.Context(), restCaller(c),
 		&operations.InventoryStatusRequest{HostTarget: restHostTarget(c)})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)

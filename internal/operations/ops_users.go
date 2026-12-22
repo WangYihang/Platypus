@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -140,7 +141,7 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	}
 	if err := s.db.Users().Create(ctx, u); err != nil {
 		if storage.IsUniqueViolation(err) {
-			return nil, Errorf(KindConflict, "username already exists")
+			return nil, Errorf(apierror.CodeAlreadyExists, "username already exists")
 		}
 		return nil, &Error{Kind: KindInternal, Msg: "create user", Err: err}
 	}
@@ -164,7 +165,7 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	}
 	u, err := s.db.Users().GetByID(ctx, req.UserID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup updated user", Err: err}
+		return nil, userLookup(err, "lookup updated user")
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)

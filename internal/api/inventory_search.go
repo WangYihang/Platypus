@@ -68,13 +68,13 @@ func historySearchRequest(c *gin.Context) *operations.HistorySearchRequest {
 // @Param       limit  query int    false "Rows per page (default 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.EnvSearchResult
-// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Failure     403 {object} deniedJSON "missing inventory:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/env/search [get]
 func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
 	res, err := h.ops.SearchEnvironment.Do(c.Request.Context(), restCaller(c), envSearchRequest(c))
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeInventoryJSON(c, res)
@@ -98,13 +98,13 @@ func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
 // @Param       offset query int    false "Rows to skip (default 0)"
 // @Param       limit  query int    false "Max rows (default 200)"
 // @Success     200 {object} operations.HistorySearchResult
-// @Failure     403 {object} map[string]string "missing inventory:history"
+// @Failure     403 {object} deniedJSON "missing inventory:history"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/command-history/search [get]
 func (h *HostsHandler) SearchCommandHistory(c *gin.Context) {
 	res, err := h.ops.SearchCommandHistory.Do(c.Request.Context(), restCaller(c), historySearchRequest(c))
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeInventoryJSON(c, res)
@@ -116,7 +116,7 @@ func exportFormat(c *gin.Context) (string, bool) {
 	case "csv", "json":
 		return f, true
 	}
-	c.JSON(http.StatusBadRequest, gin.H{"error": "format must be csv or json"})
+	badRequest(c, "format must be csv or json")
 	return "", false
 }
 
@@ -151,9 +151,9 @@ func safeFilenameRune(r rune) rune {
 // @Param       source query string false "process | file"
 // @Param       limit  query int    false "Max rows (default and cap: the search maximum)"
 // @Success     200 {object} operations.EnvSearchResult
-// @Failure     400 {object} map[string]string "format must be csv or json"
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     400 {object} errorJSON "format must be csv or json"
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/env/export [get]
 func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
@@ -163,7 +163,7 @@ func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
 	}
 	res, err := h.ops.ExportEnvironment.Do(c.Request.Context(), restCaller(c), envSearchRequest(c))
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Header("X-Inventory-Truncated", strconv.FormatBool(res.Truncated))
@@ -203,9 +203,9 @@ func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
 // @Param       offset query int    false "Rows to skip (default 0)"
 // @Param       limit  query int    false "Max rows (default and cap: the search maximum)"
 // @Success     200 {object} operations.HistorySearchResult
-// @Failure     400 {object} map[string]string "format must be csv or json"
-// @Failure     403 {object} map[string]string "missing inventory:history"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     400 {object} errorJSON "format must be csv or json"
+// @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/command-history/export [get]
 func (h *HostsHandler) ExportCommandHistory(c *gin.Context) {
@@ -215,7 +215,7 @@ func (h *HostsHandler) ExportCommandHistory(c *gin.Context) {
 	}
 	res, err := h.ops.ExportCommandHistory.Do(c.Request.Context(), restCaller(c), historySearchRequest(c))
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Header("X-Inventory-Total", strconv.Itoa(res.Total))

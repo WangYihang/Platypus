@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -183,7 +184,7 @@ func (s *Service) getResumableJob(_ context.Context, c *Call, _ *ResumableJobReq
 // needRunner returns the configured runner.
 func (s *Service) needRunner() (ResumableRunner, error) {
 	if s.resumable == nil {
-		return nil, Errorf(KindUnsupported, "resumable jobs not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "resumable jobs not configured")
 	}
 	return s.resumable, nil
 }
@@ -215,11 +216,11 @@ func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResu
 	})
 	switch {
 	case errors.Is(err, storage.ErrActiveJobExists):
-		return nil, &Error{Kind: KindConflict, Msg: err.Error(), Err: &ActiveJobError{JobID: s.activeJobID(ctx, req)}}
+		return nil, &Error{Kind: apierror.CodeAlreadyRunning, Msg: err.Error(), Err: &ActiveJobError{JobID: s.activeJobID(ctx, req)}}
 	case errors.Is(err, resumable.ErrNeedsAgentUpgrade):
 		// #406: the agent predates the continuation protocol; a job
 		// would fail on its first typed segment.
-		return nil, &Error{Kind: KindConflict, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: err.Error(), Err: err}
 	case err != nil:
 		return nil, &Error{Kind: KindInvalidArgument, Msg: err.Error(), Err: err}
 	}

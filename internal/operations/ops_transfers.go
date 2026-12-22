@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -110,7 +111,7 @@ func (s *Service) cancelTransfer(_ context.Context, c *Call, _ *CancelTransferRe
 	ft := c.Transfer
 	c.setMeta("transfer_id", ft.ID)
 	if s.cancels == nil {
-		return nil, Errorf(KindUnsupported, "transfer cancel not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "transfer cancel not configured")
 	}
 	inFlight := ft.Status == storage.TransferStatusPending || ft.Status == storage.TransferStatusRunning
 	if !s.cancels.CancelAnywhere(ft.ID, inFlight) {

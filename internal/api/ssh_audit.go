@@ -18,7 +18,7 @@ func registerSSHAuditRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // writeInventoryResult answers an inventory operation.
 func writeInventoryResult(c *gin.Context, res any, err error) {
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	writeInventoryJSON(c, res)
@@ -40,9 +40,9 @@ func writeInventoryResult(c *gin.Context, res any, err error) {
 // @Param       limit  query int    false "Accounts per page (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.HostSSHAudit
-// @Failure     400 {object} map[string]string "invalid limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/ssh-audit [get]
 func (h *HostsHandler) GetHostSSHAudit(c *gin.Context) {
@@ -62,10 +62,10 @@ func (h *HostsHandler) GetHostSSHAudit(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.SSHAuditRefreshed
-// @Failure     403 {object} map[string]string "missing inventory:refresh"
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "collector missing, or collection disabled by policy"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     403 {object} deniedJSON "missing inventory:refresh"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "collector missing, or collection disabled by policy"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/ssh-audit/refresh [post]
 func (h *HostsHandler) RefreshHostSSHAudit(c *gin.Context) {
@@ -89,9 +89,9 @@ func (h *HostsHandler) RefreshHostSSHAudit(c *gin.Context) {
 // @Param       limit  query int    false "Keys per page (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.HostSSHKeys
-// @Failure     400 {object} map[string]string "invalid kind, limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:read"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid kind, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/ssh-keys [get]
 func (h *HostsHandler) ListHostSSHKeys(c *gin.Context) {
@@ -116,8 +116,8 @@ func (h *HostsHandler) ListHostSSHKeys(c *gin.Context) {
 // @Param       limit       query int    false "Keys per page (default 50, max 200)"
 // @Param       cursor      query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.SSHKeySearchResult
-// @Failure     400 {object} map[string]string "invalid kind, limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:read"
+// @Failure     400 {object} errorJSON "invalid kind, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/ssh-keys/search [get]
 func (h *HostsHandler) SearchSSHKeys(c *gin.Context) {

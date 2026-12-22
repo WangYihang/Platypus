@@ -33,15 +33,15 @@ type setHostTagBody struct {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostAnnotationsResult
-// @Failure     403 {object} map[string]string "missing hosts:read"
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/annotations [get]
 func (h *HostsHandler) GetHostAnnotations(c *gin.Context) {
 	res, err := h.ops.GetHostAnnotations.Do(c.Request.Context(), restCaller(c),
 		&operations.HostAnnotationsRequest{HostTarget: restHostTarget(c)})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -58,21 +58,21 @@ func (h *HostsHandler) GetHostAnnotations(c *gin.Context) {
 // @Param       hid  path string          true "Host ID"
 // @Param       body body setHostNoteBody true "The note"
 // @Success     200 {object} operations.HostNoteView
-// @Failure     400 {object} map[string]string "invalid body or note too long"
-// @Failure     403 {object} map[string]string "missing hosts:annotate"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid body or note too long"
+// @Failure     403 {object} deniedJSON "missing hosts:annotate"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/note [put]
 func (h *HostsHandler) SetHostNote(c *gin.Context) {
 	var body setHostNoteBody
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.SetHostNote.Do(c.Request.Context(), restCaller(c),
 		&operations.SetHostNoteRequest{HostTarget: restHostTarget(c), Note: body.Note})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -91,21 +91,21 @@ func (h *HostsHandler) SetHostNote(c *gin.Context) {
 // @Param       hid  path string         true "Host ID"
 // @Param       body body setHostTagBody true "The tag"
 // @Success     200 {object} operations.HostTagView
-// @Failure     400 {object} map[string]string "invalid body, key or value"
-// @Failure     403 {object} map[string]string "missing hosts:annotate"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid body, key or value"
+// @Failure     403 {object} deniedJSON "missing hosts:annotate"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/tags [post]
 func (h *HostsHandler) SetHostTag(c *gin.Context) {
 	var body setHostTagBody
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.SetHostTag.Do(c.Request.Context(), restCaller(c),
 		&operations.SetHostTagRequest{HostTarget: restHostTarget(c), Key: body.Key, Value: body.Value})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -123,16 +123,16 @@ func (h *HostsHandler) SetHostTag(c *gin.Context) {
 // @Param       hid path  string true "Host ID"
 // @Param       key query string true "Tag key to remove"
 // @Success     200 {object} operations.DeleteHostTagResult
-// @Failure     400 {object} map[string]string "key required"
-// @Failure     403 {object} map[string]string "missing hosts:annotate"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "key required"
+// @Failure     403 {object} deniedJSON "missing hosts:annotate"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/tags [delete]
 func (h *HostsHandler) DeleteHostTag(c *gin.Context) {
 	res, err := h.ops.DeleteHostTag.Do(c.Request.Context(), restCaller(c),
 		&operations.DeleteHostTagRequest{HostTarget: restHostTarget(c), Key: c.Query("key")})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -160,22 +160,22 @@ type bulkTagHostsBody struct {
 // @Param       pid  path string           true "Project ID"
 // @Param       body body bulkTagHostsBody true "The hosts and the tag"
 // @Success     200 {object} operations.BulkTagHostsResult
-// @Failure     400 {object} map[string]string "invalid body, key or value, or no or too many hosts"
-// @Failure     403 {object} map[string]string "missing hosts:annotate"
-// @Failure     404 {object} map[string]string "a host is archived or not in the project"
+// @Failure     400 {object} errorJSON "invalid body, key or value, or no or too many hosts"
+// @Failure     403 {object} deniedJSON "missing hosts:annotate"
+// @Failure     404 {object} errorJSON "a host is archived or not in the project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/bulk/tags [post]
 func (h *HostsHandler) BulkTagHosts(c *gin.Context) {
 	var body bulkTagHostsBody
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.BulkTagHosts.Do(c.Request.Context(), restCaller(c), &operations.BulkTagHostsRequest{
 		Project: c.Param("pid"), HostIDs: body.HostIDs, Key: body.Key, Value: body.Value, Remove: body.Remove,
 	})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -193,15 +193,15 @@ func (h *HostsHandler) BulkTagHosts(c *gin.Context) {
 // @Param       key   query string true  "Tag key"
 // @Param       value query string false "Tag value (exact); omit to match any value"
 // @Success     200 {object} operations.HostsByTagResult
-// @Failure     400 {object} map[string]string "key required"
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     400 {object} errorJSON "key required"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/by-tag [get]
 func (h *HostsHandler) ListHostsByTag(c *gin.Context) {
 	res, err := h.ops.ListHostsByTag.Do(c.Request.Context(), restCaller(c),
 		&operations.HostsByTagRequest{Project: c.Param("pid"), Key: c.Query("key"), Value: c.Query("value")})
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)

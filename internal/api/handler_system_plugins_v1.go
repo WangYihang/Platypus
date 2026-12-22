@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
 // SystemPluginsHandler exposes the catalogue of system-eligible
@@ -79,7 +80,7 @@ type systemPluginsResponse struct {
 func (h *SystemPluginsHandler) List(c *gin.Context) {
 	entries, err := enumerateSystemPlugins(h.systemBundle)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list system plugins: " + err.Error()})
+		writeCode(c, apierror.CodeInternal, "list system plugins: %s", err)
 		return
 	}
 	c.JSON(http.StatusOK, systemPluginsResponse{Plugins: entries})

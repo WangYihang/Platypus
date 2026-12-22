@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"net/http"
 	"path"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -69,11 +69,10 @@ func (h *AgentPluginsHandler) WithSystemBundle(bundle fs.FS) *AgentPluginsHandle
 // @Param       body     body installSystemRequest true "Plugin and version"
 // @Success     200 {object} installResponse
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
-// @Failure     400 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     404 {object} errorJSON
 // @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON; a bundle signed with a custom key that is not trusted)"
-// @Failure     424 {object} map[string]string
-// @Failure     503 {object} map[string]string
+// @Failure     503 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_system [post]
 func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
@@ -87,11 +86,11 @@ func (h *AgentPluginsHandler) InstallFromSystem(c *gin.Context) {
 // systemBuild reads the requested version off the system bundle.
 func (h *AgentPluginsHandler) systemBuild(c *gin.Context) (*operations.PluginBuild, error) {
 	if h.systemBundle == nil {
-		return nil, replyf(http.StatusServiceUnavailable, "system plugin bundle not configured on this server")
+		return nil, operations.Errorf(apierror.CodeNotConfigured, "system plugin bundle not configured on this server")
 	}
 	var body installSystemRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		return nil, replyf(http.StatusBadRequest, "%s", err.Error())
+		return nil, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	pubkeyBytes, err := fs.ReadFile(h.systemBundle, "publisher.pub")
 	if err != nil {
@@ -99,11 +98,11 @@ func (h *AgentPluginsHandler) systemBuild(c *gin.Context) (*operations.PluginBui
 		// every bundle inside. Without it the agent would refuse
 		// every install with signature_mismatch — bail early with a
 		// clearer error.
-		return nil, replyf(http.StatusFailedDependency, "system bundle missing publisher.pub — re-run the publisher")
+		return nil, operations.Errorf(apierror.CodeNotConfigured, "system bundle missing publisher.pub — re-run the publisher")
 	}
 	manifestBytes, wasmBytes, sigBytes, err := readSystemBundle(h.systemBundle, body.PluginID, body.Version)
 	if err != nil {
-		return nil, replyf(http.StatusNotFound, "system plugin %s@%s not staged on this server: %s",
+		return nil, operations.Errorf(apierror.CodeNotFound, "system plugin %s@%s not staged on this server: %s",
 			body.PluginID, body.Version, err.Error())
 	}
 	req, reqErr := pluginRequirements.ForVersion(requirementsSourceSystem, body.PluginID, body.Version,

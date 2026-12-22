@@ -20,6 +20,7 @@
 // with this download (e.g. to flip a "downloading…" toast to "done").
 
 import { authFetch } from "./auth";
+import { serverText } from "./humanizeError";
 
 export type ArchiveFormat = "tar" | "tar.gz" | "zip";
 
@@ -170,7 +171,7 @@ export async function downloadArchive(
 
     if (!resp.ok) {
         const text = await resp.text().catch(() => "");
-        throw new Error(text || `archive: HTTP ${resp.status}`);
+        throw new Error(serverText(text) || `archive: HTTP ${resp.status}`);
     }
     const transferId = resp.headers.get("X-Transfer-Id") || "";
     const totalHeader = resp.headers.get("X-Total-Bytes");

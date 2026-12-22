@@ -67,7 +67,7 @@ type hostLogsResponse struct {
 // @Param       plugin query string false "Only lines from this plugin"
 // @Param       source query string false "agent | plugin"
 // @Success     200 {object} hostLogsResponse
-// @Failure     404 {object} map[string]string
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/logs [get]
 func (h *HostLogsHandler) List(c *gin.Context) {
@@ -79,9 +79,7 @@ func (h *HostLogsHandler) List(c *gin.Context) {
 		Relay:      func(agentID string) bool { return forwardToAgentReplica(c, h.fwd, agentID) },
 	})
 	if err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	if res.Relayed {

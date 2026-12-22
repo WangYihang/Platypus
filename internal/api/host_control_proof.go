@@ -64,7 +64,7 @@ func (h *HostsHandler) RotateHostControlProof(c *gin.Context) {
 func (h *HostsHandler) controlProof(c *gin.Context, op *operations.Op[operations.GetHostRequest, operations.ControlProofResult]) {
 	res, err := op.Do(c.Request.Context(), restCaller(c), &operations.GetHostRequest{HostTarget: restHostTarget(c)})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, controlProofResponse(res.Host, res.Proof))

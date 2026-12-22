@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -470,7 +471,7 @@ func (s *Service) Specs() []Spec { return append([]Spec(nil), s.specs...) }
 // classifyUnsupported and the text says so.
 func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRequest, classifyUnsupported bool) (*v2pb.RpcResponse, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	resp, err := core.CallAgentRPC(ctx, s.links, agentID, req)
 	if err != nil {
@@ -484,7 +485,7 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 		if classifyUnsupported && (strings.Contains(resp.Error, "not supported") || strings.Contains(resp.Error, "unsupported")) {
 			return nil, Errorf(KindUnsupported, "%s", resp.Error)
 		}
-		return nil, Errorf(KindUpstream, "%s", resp.Error)
+		return nil, AgentError(resp.Error)
 	}
 	return resp, nil
 }

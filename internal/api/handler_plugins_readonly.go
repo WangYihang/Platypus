@@ -16,7 +16,7 @@ func (h *AgentPluginsHandler) List(c *gin.Context) {
 		HostTarget: restAgentTarget(c),
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"plugins": res.Plugins})
@@ -42,7 +42,7 @@ func (h *AgentPluginsHandler) Logs(c *gin.Context) {
 		Tail:       uint32(parseUintQuery(c, "tail", 0)),
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]pluginLogEntryJSON, 0, len(res.Entries))

@@ -11,6 +11,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -180,7 +181,7 @@ func listDirReplyError(req *v2pb.ListDirRequest, needsSnapshot bool, ld *v2pb.Li
 	case strings.HasPrefix(ld.Error, ListDirCannotPagePrefix), strings.HasPrefix(ld.Error, ListDirCannotBrowsePrefix):
 		return Errorf(KindUnsupported, "%s", ld.Error)
 	case ld.Error != "":
-		return Errorf(KindUpstream, "%s", ld.Error)
+		return AgentError(ld.Error)
 	case req.GetCursor() != "" && !ld.Paged:
 		// An agent built before #409 drops the cursor and answers with
 		// the first page again; passing that on would duplicate what
@@ -257,7 +258,7 @@ func isText(b []byte) bool {
 // req.Length bytes.
 func (s *Service) readFile(ctx context.Context, agentID string, req *v2pb.FileReadRequest) (*v2pb.FileReadResponse, []byte, error) {
 	if s.links == nil {
-		return nil, nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
@@ -287,7 +288,7 @@ func collectFile(ctx context.Context, stream io.ReadWriter, limit int64) (*v2pb.
 		return nil, nil, readErr(ctx, "read header", err)
 	}
 	if hdr.Error != "" {
-		return nil, nil, Errorf(KindUpstream, "agent: %s", hdr.Error)
+		return nil, nil, AgentError(hdr.Error)
 	}
 	var data []byte
 	for int64(len(data)) < limit {

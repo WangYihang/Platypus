@@ -79,8 +79,7 @@ func toProjectSecretItem(s storage.ProjectSecretRedacted) projectSecretItem {
 func (h *ProjectSecretsHandler) Create(c *gin.Context) {
 	var req createProjectSecretRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.CreateSecret.Check(c.Request.Context(), restCaller(c), &operations.CreateSecretRequest{Project: c.Param("pid")}),
-			http.StatusBadRequest, gin.H{"error": "bad request: " + err.Error()})
+		writeUnparsed(c, h.ops.CreateSecret.Check(c.Request.Context(), restCaller(c), &operations.CreateSecretRequest{Project: c.Param("pid")}), "bad request: %s", err)
 		return
 	}
 	opReq := &operations.CreateSecretRequest{
@@ -91,7 +90,7 @@ func (h *ProjectSecretsHandler) Create(c *gin.Context) {
 	req.Value = ""
 	res, err := h.ops.CreateSecret.Do(c.Request.Context(), restCaller(c), opReq)
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toProjectSecretItem(res.Secret))
@@ -103,7 +102,7 @@ func (h *ProjectSecretsHandler) Create(c *gin.Context) {
 func (h *ProjectSecretsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListSecrets.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]projectSecretItem, 0, len(res.Secrets))
@@ -116,19 +115,12 @@ func (h *ProjectSecretsHandler) List(c *gin.Context) {
 // Delete handles DELETE /projects/:pid/secrets/:sid. Idempotent:
 // revoking an already-revoked secret returns 204 so operator scripts
 // that retry don't blow up. A secret that does not exist or is in
-// another project is a bare 404.
+// another project is a 404.
 func (h *ProjectSecretsHandler) Delete(c *gin.Context) {
 	_, err := h.ops.RevokeSecret.Do(c.Request.Context(), restCaller(c), &operations.RevokeSecretRequest{
 		Project: c.Param("pid"), SecretID: c.Param("sid"), Reason: c.Query("reason"),
 	})
-	switch {
-	case err == nil:
-		c.Status(http.StatusNoContent)
-	case operations.ObjectMissing(err, operations.ObjectSecret):
-		c.Status(http.StatusNotFound)
-	default:
-		writeOpJSONError(c, err)
-	}
+	writeDone(c, err)
 }
 
 // RegisterV1ProjectSecretRoutes mounts the secret CRUD. The routes

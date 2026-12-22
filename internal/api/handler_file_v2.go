@@ -45,7 +45,7 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 		}
 		path := c.Query("path")
 		if path == "" {
-			c.String(http.StatusBadRequest, "path query param required")
+			badRequest(c, "path query param required")
 			return
 		}
 
@@ -57,18 +57,18 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 		stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
 			"fs-write-"+c.Param("agent_id"))
 		if err != nil {
-			c.String(http.StatusBadGateway, "open stream: %s", err)
+			upstreamError(c, "open stream", err)
 			return
 		}
 		defer func() { _ = stream.Close() }()
 
 		var ack v2pb.FileWriteResponse
 		if err := link.ReadFrame(stream, &ack); err != nil {
-			c.String(http.StatusBadGateway, "read ack: %s", err)
+			upstreamError(c, "read ack", err)
 			return
 		}
 		if ack.Error != "" {
-			c.String(http.StatusBadGateway, "agent: %s", ack.Error)
+			writeError(c, operations.AgentError(ack.Error))
 			return
 		}
 
@@ -79,7 +79,7 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 				if werr := link.WriteFrame(stream, &v2pb.FileChunk{
 					Data: append([]byte(nil), buf[:n]...),
 				}); werr != nil {
-					c.String(http.StatusBadGateway, "write chunk: %s", werr)
+					upstreamError(c, "write chunk", werr)
 					return
 				}
 			}
@@ -89,17 +89,17 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 		}
 		// Final eof chunk.
 		if err := link.WriteFrame(stream, &v2pb.FileChunk{Eof: true}); err != nil {
-			c.String(http.StatusBadGateway, "write eof: %s", err)
+			upstreamError(c, "write eof", err)
 			return
 		}
 
 		var res v2pb.FileWriteResult
 		if err := link.ReadFrame(stream, &res); err != nil {
-			c.String(http.StatusBadGateway, "read result: %s", err)
+			upstreamError(c, "read result", err)
 			return
 		}
 		if res.Error != "" {
-			c.String(http.StatusBadGateway, "agent: %s", res.Error)
+			writeError(c, operations.AgentError(res.Error))
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"bytes_written": res.BytesWritten})

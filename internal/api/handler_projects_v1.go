@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -83,14 +84,13 @@ func toProjectResponse(p *storage.Project) projectResponse {
 func (h *ProjectsHandler) Create(c *gin.Context) {
 	var req createProjectRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.CreateProject.Check(c.Request.Context(), restCaller(c), nil),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.CreateProject.Check(c.Request.Context(), restCaller(c), nil), "%s", err)
 		return
 	}
 	res, err := h.ops.CreateProject.Do(c.Request.Context(), restCaller(c),
 		&operations.CreateProjectRequest{Name: req.Name, Slug: req.Slug})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toProjectResponse(res.Project))
@@ -102,12 +102,12 @@ func (h *ProjectsHandler) Create(c *gin.Context) {
 func (h *ProjectsHandler) List(c *gin.Context) {
 	caller := restCaller(c)
 	if caller == nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "no claims"})
+		writeCode(c, apierror.CodeUnauthenticated, "no claims")
 		return
 	}
 	res, err := h.ops.ListProjects.Do(c.Request.Context(), caller, &operations.ListProjectsRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]projectResponse, 0, len(res.Projects))
@@ -121,7 +121,7 @@ func (h *ProjectsHandler) List(c *gin.Context) {
 func (h *ProjectsHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetProject.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toProjectResponse(res.Project))
@@ -132,7 +132,7 @@ func (h *ProjectsHandler) Get(c *gin.Context) {
 func (h *ProjectsHandler) Delete(c *gin.Context) {
 	_, err := h.ops.DeleteProject.Do(c.Request.Context(), restCaller(c), &operations.DeleteProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -156,11 +156,11 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 		return h.ops.SetAISummaries.Check(c.Request.Context(), restCaller(c), &operations.SetAISummariesRequest{Project: c.Param("pid")})
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, check(), http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, check(), "invalid body")
 		return
 	}
 	if req.AISummariesEnabled == nil && req.LogForwardLevel == nil {
-		writeUnparsed(c, check(), http.StatusBadRequest, gin.H{"error": "no updatable fields in body"})
+		writeUnparsed(c, check(), "no updatable fields in body")
 		return
 	}
 	ctx, caller, pid := c.Request.Context(), restCaller(c), c.Param("pid")
@@ -173,14 +173,14 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 	if req.LogForwardLevel != nil {
 		res, err = h.ops.SetLogForwardLevel.Do(ctx, caller, &operations.SetLogForwardLevelRequest{Project: pid, Level: *req.LogForwardLevel})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 	}
 	if req.AISummariesEnabled != nil {
 		res, err = h.ops.SetAISummaries.Do(ctx, caller, &operations.SetAISummariesRequest{Project: pid, Enabled: *req.AISummariesEnabled})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 	}
@@ -192,42 +192,33 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 func (h *ProjectsHandler) AddMember(c *gin.Context) {
 	var req addMemberRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{Project: c.Param("pid")}),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.AddMember.Check(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{Project: c.Param("pid")}), "%s", err)
 		return
 	}
 	_, err := h.ops.AddMember.Do(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{
 		Project: c.Param("pid"), UserID: req.UserID, Role: req.Role,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
 }
 
 // RemoveMember handles DELETE /projects/:pid/members/:uid:
-// projects:settings. An unknown member is a bare 404.
+// projects:settings. An unknown member is a 404.
 func (h *ProjectsHandler) RemoveMember(c *gin.Context) {
 	_, err := h.ops.RemoveMember.Do(c.Request.Context(), restCaller(c), &operations.RemoveMemberRequest{
 		Project: c.Param("pid"), UserID: c.Param("uid"),
 	})
-	switch {
-	case err == nil:
-		c.Status(http.StatusNoContent)
-	case writeOpRefusal(c, err):
-	case operations.KindOf(err) == operations.KindNotFound:
-		c.Status(http.StatusNotFound)
-	default:
-		writeOpJSONError(c, err)
-	}
+	writeDone(c, err)
 }
 
 // ListMembers handles GET /projects/:pid/members: projects:read.
 func (h *ProjectsHandler) ListMembers(c *gin.Context) {
 	res, err := h.ops.ListMembers.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]memberResponse, 0, len(res.Members))

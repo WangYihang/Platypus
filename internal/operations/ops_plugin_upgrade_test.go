@@ -13,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -126,7 +127,7 @@ func (f *fixture) upgrade(req *UpgradePluginRequest, b *PluginBuild) (*PluginUpg
 
 func scopeRefusal(err error) *ScopeChange {
 	var e *PluginScopeChangeNeedsApproval
-	if errors.As(err, &e) && KindOf(err) == KindConflict {
+	if errors.As(err, &e) && KindOf(err) == apierror.CodeScopeChangeNeedsApproval {
 		return e.Change
 	}
 	return nil

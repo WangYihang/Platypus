@@ -100,7 +100,7 @@ func (r *upsertEnrollmentPresetRequest) fields() operations.PresetFields {
 // writePreset answers with one preset, or the error.
 func writePreset(c *gin.Context, status int, p *storage.EnrollmentPreset, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(status, toEnrollmentPresetItem(p))
@@ -109,7 +109,7 @@ func writePreset(c *gin.Context, status int, p *storage.EnrollmentPreset, err er
 // writePresets answers with a preset list, or the error.
 func writePresets(c *gin.Context, res *operations.Presets, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]enrollmentPresetItem, 0, len(res.Presets))
@@ -126,7 +126,7 @@ func (h *EnrollmentPresetsHandler) Create(c *gin.Context) {
 	var req upsertEnrollmentPresetRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		check := h.ops.CreatePreset.Check(c.Request.Context(), caller, &operations.CreatePresetRequest{Project: pid})
-		writeUnparsed(c, check, http.StatusBadRequest, gin.H{"error": "bad request: " + err.Error()})
+		writeUnparsed(c, check, "bad request: %s", err)
 		return
 	}
 	p, err := h.ops.CreatePreset.Do(c.Request.Context(), caller, &operations.CreatePresetRequest{Project: pid, PresetFields: req.fields()})
@@ -153,7 +153,7 @@ func (h *EnrollmentPresetsHandler) Update(c *gin.Context) {
 	req := &operations.UpdatePresetRequest{Project: c.Param("pid"), PresetID: c.Param("rid")}
 	var body upsertEnrollmentPresetRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		writeUnparsed(c, h.ops.UpdatePreset.Check(c.Request.Context(), caller, req), http.StatusBadRequest, gin.H{"error": "bad request: " + err.Error()})
+		writeUnparsed(c, h.ops.UpdatePreset.Check(c.Request.Context(), caller, req), "bad request: %s", err)
 		return
 	}
 	req.PresetFields = body.fields()
@@ -164,7 +164,7 @@ func (h *EnrollmentPresetsHandler) Update(c *gin.Context) {
 // Delete handles DELETE /projects/:pid/enrollment-presets/:rid.
 func (h *EnrollmentPresetsHandler) Delete(c *gin.Context) {
 	_, err := h.ops.DeletePreset.Do(c.Request.Context(), restCaller(c), &operations.PresetRequest{Project: c.Param("pid"), PresetID: c.Param("rid")})
-	writeRevoked(c, err, operations.ObjectPreset)
+	writeDone(c, err)
 }
 
 // Seed handles POST /projects/:pid/enrollment-presets/seed. Idempotent:

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -215,7 +216,7 @@ func (s *Service) finishedCast(ctx context.Context, rec *storage.TerminalRecordi
 		info, err = s.recordings.Store().Stat(ctx, key)
 	}
 	if errors.Is(err, objstore.ErrNotExist) {
-		return nil, &Error{Kind: KindNotFound, Msg: "recording file removed", Err: ErrRecordingFileRemoved}
+		return nil, &Error{Kind: apierror.CodeGone, Msg: "recording file removed", Err: ErrRecordingFileRemoved}
 	}
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "open recording", Err: err}
@@ -237,7 +238,7 @@ func (s *Service) openRecordingCast(ctx context.Context, c *Call, _ *RecordingRe
 		return nil, err
 	}
 	if s.recordings == nil {
-		return nil, Errorf(KindUnsupported, "recording disabled")
+		return nil, Errorf(apierror.CodeNotConfigured, "recording disabled")
 	}
 	return s.finishedCast(ctx, rec)
 }

@@ -188,8 +188,8 @@ func TestBulkTagHosts(t *testing.T) {
 	}
 
 	// The permission of a single tag write, checked on the project.
-	for role, want := range map[string]Kind{"viewer": KindForbidden, "operator": KindForbidden, "non-member": KindForbidden, "admin": 0} {
-		if err := f.svc.BulkTagHosts.Check(ctx, f.callers[role], req(both)); (want == 0) != (err == nil) {
+	for role, want := range map[string]Kind{"viewer": KindForbidden, "operator": KindForbidden, "non-member": KindForbidden, "admin": ""} {
+		if err := f.svc.BulkTagHosts.Check(ctx, f.callers[role], req(both)); (want == "") != (err == nil) {
 			t.Errorf("%s: %v", role, err)
 		}
 	}

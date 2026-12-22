@@ -84,7 +84,7 @@ func toCertItem(c *storage.IssuedCert, now time.Time) issuedCertItem {
 
 func writeCA(c *gin.Context, ca *storage.ProjectCA, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, caResponse{
@@ -119,7 +119,7 @@ func (h *CAHandler) ListCerts(c *gin.Context) {
 		Project: c.Param("pid"), ActiveOnly: c.DefaultQuery("active", "true") == "true", ListPage: listPage(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]issuedCertItem, 0, len(res.Certs))
@@ -130,25 +130,18 @@ func (h *CAHandler) ListCerts(c *gin.Context) {
 }
 
 // RevokeCert handles DELETE /api/v1/projects/:pid/certs/:serial.
-// Idempotent; an unknown serial is a bare 404.
+// Idempotent; an unknown serial is a 404.
 func (h *CAHandler) RevokeCert(c *gin.Context) {
 	caller := restCaller(c)
 	req := &operations.RevokeCertRequest{Project: c.Param("pid"), Reason: c.Query("reason")}
 	serial, err := strconv.ParseInt(c.Param("serial"), 10, 64)
 	if err != nil {
-		writeUnparsed(c, h.ops.RevokeCert.Check(c.Request.Context(), caller, req), http.StatusBadRequest, gin.H{"error": "invalid serial"})
+		writeUnparsed(c, h.ops.RevokeCert.Check(c.Request.Context(), caller, req), "invalid serial")
 		return
 	}
 	req.Serial = serial
 	_, err = h.ops.RevokeCert.Do(c.Request.Context(), caller, req)
-	switch {
-	case operations.KindOf(err) == operations.KindNotFound && !operations.Refused(err):
-		c.Status(http.StatusNotFound)
-	case err != nil:
-		writeOpJSONError(c, err)
-	default:
-		c.Status(http.StatusNoContent)
-	}
+	writeDone(c, err)
 }
 
 // CRL handles GET /api/v1/projects/:pid/crl: the project's RFC 5280
@@ -156,7 +149,7 @@ func (h *CAHandler) RevokeCert(c *gin.Context) {
 func (h *CAHandler) CRL(c *gin.Context) {
 	res, err := h.ops.BuildCRL.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	if c.Query("format") == "pem" {

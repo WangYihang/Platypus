@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -104,7 +105,7 @@ func (s *Service) registerSecurity() {
 // it live; notConfigured is the message when the server has no links.
 func (s *Service) liveAgent(c *Call, notConfigured string) (string, error) {
 	if s.links == nil {
-		return "", Errorf(KindUnsupported, "%s", notConfigured)
+		return "", Errorf(apierror.CodeNotConfigured, "%s", notConfigured)
 	}
 	return needAgent(c)
 }

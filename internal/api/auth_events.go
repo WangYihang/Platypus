@@ -1,7 +1,6 @@
 package api
 
 import (
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -30,7 +29,7 @@ func queryInt(c *gin.Context, name string) (n int64, ok bool) {
 	}
 	n, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": name + " must be an integer"})
+		badRequest(c, "%s must be an integer", name)
 	}
 	return n, err == nil
 }
@@ -68,9 +67,9 @@ func authEventFilter(c *gin.Context) (f operations.AuthEventFilter, ok bool) {
 // @Param       limit  query int    false "Events per page (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.HostAuthEvents
-// @Failure     400 {object} map[string]string "invalid filter, limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:history"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid filter, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/auth-events [get]
 func (h *HostsHandler) ListAuthEvents(c *gin.Context) {
@@ -96,9 +95,9 @@ func (h *HostsHandler) ListAuthEvents(c *gin.Context) {
 // @Param       hid  path  string true  "Host ID"
 // @Param       days query int    false "Days to count, today included (default 30, max 365)"
 // @Success     200 {object} operations.AuthEventsSummary
-// @Failure     400 {object} map[string]string "invalid days"
-// @Failure     403 {object} map[string]string "missing inventory:history"
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "invalid days"
+// @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/auth-events/summary [get]
 func (h *HostsHandler) GetAuthEventsSummary(c *gin.Context) {
@@ -122,10 +121,10 @@ func (h *HostsHandler) GetAuthEventsSummary(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.AuthEventsRefreshed
-// @Failure     403 {object} map[string]string "missing inventory:refresh"
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "collector missing, or collection disabled by policy"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     403 {object} deniedJSON "missing inventory:refresh"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "collector missing, or collection disabled by policy"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/auth-events/refresh [post]
 func (h *HostsHandler) RefreshAuthEvents(c *gin.Context) {
@@ -163,8 +162,8 @@ func authEventSearchRequest(c *gin.Context) (*operations.AuthEventSearchRequest,
 // @Param       limit       query int    false "Events per page (default 50, max 200)"
 // @Param       cursor      query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.AuthEventSearchResult
-// @Failure     400 {object} map[string]string "invalid filter, limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:history"
+// @Failure     400 {object} errorJSON "invalid filter, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:history"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/auth-events/search [get]
 func (h *HostsHandler) SearchAuthEvents(c *gin.Context) {
@@ -200,9 +199,9 @@ func (h *HostsHandler) SearchAuthEvents(c *gin.Context) {
 // @Param       limit       query int    false "Max rows (default and cap: 10000)"
 // @Param       cursor      query string false "X-Inventory-Next-Cursor of the previous export"
 // @Success     200 {object} operations.AuthEventSearchResult
-// @Failure     400 {object} map[string]string "invalid format, filter, limit or cursor"
-// @Failure     403 {object} map[string]string "missing inventory:history"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     400 {object} errorJSON "invalid format, filter, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing inventory:history"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/auth-events/export [get]
 func (h *HostsHandler) ExportAuthEvents(c *gin.Context) {
@@ -216,7 +215,7 @@ func (h *HostsHandler) ExportAuthEvents(c *gin.Context) {
 	}
 	res, err := h.ops.ExportAuthEvents.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Header("X-Inventory-Truncated", strconv.FormatBool(res.NextCursor != ""))

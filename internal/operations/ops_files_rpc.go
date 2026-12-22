@@ -110,7 +110,7 @@ func agentFailed(msg string) error {
 	if msg == "" {
 		return nil
 	}
-	return Errorf(KindUpstream, "%s", msg)
+	return AgentError(msg)
 }
 
 func (s *Service) fsStat(ctx context.Context, c *Call, req *FsStatRequest) (*FsStatResult, error) {

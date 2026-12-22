@@ -40,10 +40,7 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -184,10 +181,7 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -227,19 +221,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.tokenError"
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.tokenError"
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "410": {
                         "description": "Gone",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.tokenError"
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -319,10 +313,7 @@ const docTemplate = `{
                     "503": {
                         "description": "server link key unavailable",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -367,10 +358,7 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -415,19 +403,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -479,28 +461,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -532,19 +505,13 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -686,10 +653,7 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -741,19 +705,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "agent not in project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -833,10 +791,7 @@ const docTemplate = `{
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -894,16 +849,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body / agent_ids (none, or more than 500) / command",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "agent not in project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -961,28 +913,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body, agent_ids (none, or more than 500) or artefacts",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "no plugins:manage, or an agent not in the project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "no such marketplace version",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
@@ -991,31 +934,16 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.publisherRefusedJSON"
                         }
                     },
-                    "424": {
-                        "description": "Failed Dependency",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
                     "502": {
                         "description": "Bad Gateway",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
                         "description": "Service Unavailable",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -1067,16 +995,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body / agent_ids / plugin_id / method",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "agent not in project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -1128,16 +1053,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body / agent_ids",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "agent not in project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -1195,28 +1117,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body, agent_ids, granted_capabilities, or confirm_scope_change without scope_digest",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "no plugins:manage, or an agent not in the project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "no such marketplace version",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
@@ -1225,31 +1138,16 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.publisherRefusedJSON"
                         }
                     },
-                    "424": {
-                        "description": "Failed Dependency",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
                     "502": {
                         "description": "Bad Gateway",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
                         "description": "Service Unavailable",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -1296,19 +1194,13 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -1373,10 +1265,7 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
@@ -1446,19 +1335,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
@@ -1467,31 +1350,16 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
                     },
-                    "424": {
-                        "description": "Failed Dependency",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
                     "502": {
                         "description": "Bad Gateway",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
                         "description": "Service Unavailable",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -1555,19 +1423,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
@@ -1576,22 +1438,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
                     },
-                    "424": {
-                        "description": "Failed Dependency",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
                     "503": {
                         "description": "Service Unavailable",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -1663,28 +1513,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "no plugins:manage",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "no such marketplace version, or the plugin is not installed on the agent",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
@@ -1693,31 +1534,16 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.scopeChangeJSON"
                         }
                     },
-                    "424": {
-                        "description": "Failed Dependency",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
                     "502": {
                         "description": "Bad Gateway",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
                         "description": "Service Unavailable",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -1783,46 +1609,31 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body, or granted_capabilities the version does not request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "no plugins:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "no such marketplace version, or the plugin is not installed on the agent",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "502": {
                         "description": "Bad Gateway",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
-                        "description": "agent offline or no marketplace",
+                        "description": "no marketplace",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -1874,19 +1685,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -1936,28 +1741,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "409": {
                         "description": "the project has as many rules as it may have",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2009,19 +1805,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -2068,28 +1858,19 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "a built-in rule",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2146,28 +1927,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2261,19 +2033,13 @@ const docTemplate = `{
                     "400": {
                         "description": "bad filter, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -2325,28 +2091,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2386,10 +2143,7 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -2435,19 +2189,13 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "no such alert, or one of a kind the caller may not read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2511,19 +2259,13 @@ const docTemplate = `{
                     "400": {
                         "description": "bad kind, active, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -2570,19 +2312,13 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2629,19 +2365,13 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2712,28 +2442,19 @@ const docTemplate = `{
                     "400": {
                         "description": "bad state, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2787,28 +2508,19 @@ const docTemplate = `{
                     "400": {
                         "description": "bad seq",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2866,46 +2578,31 @@ const docTemplate = `{
                     "400": {
                         "description": "bad body or states",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "still running, already being retried, no such host, the command had environment values, or the plugin build is refused or gone",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "Too Many Requests",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3035,19 +2732,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid filter, sort, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing hosts:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -3099,28 +2790,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body, key or value, or no or too many hosts",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing hosts:annotate",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "a host is archived or not in the project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3173,19 +2855,13 @@ const docTemplate = `{
                     "400": {
                         "description": "key required",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing hosts:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -3228,10 +2904,7 @@ const docTemplate = `{
                     "403": {
                         "description": "missing hosts:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -3271,10 +2944,7 @@ const docTemplate = `{
                     "403": {
                         "description": "missing hosts:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -3321,19 +2991,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing hosts:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3434,28 +3098,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid filter, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:history",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3502,37 +3157,25 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "collector missing, or collection disabled by policy",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3585,28 +3228,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid days",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:history",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3653,19 +3287,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3764,28 +3392,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid filter, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3832,37 +3451,25 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "collector missing, or collection disabled by policy",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3939,19 +3546,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:history",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -3998,28 +3599,19 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4066,19 +3658,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4155,28 +3741,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid filter, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4265,28 +3842,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid filter, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4333,37 +3901,25 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "collector missing, or collection disabled by policy",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4410,19 +3966,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4469,28 +4019,19 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4543,19 +4084,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4602,19 +4137,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4671,28 +4200,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:policy",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4739,19 +4259,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4816,10 +4330,7 @@ const docTemplate = `{
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4878,28 +4389,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body or note too long",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing hosts:annotate",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -4958,28 +4460,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5026,37 +4519,25 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "collector missing, or collection disabled by policy",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5127,28 +4608,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid kind, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5207,28 +4679,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body, key or value",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing hosts:annotate",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5280,28 +4743,19 @@ const docTemplate = `{
                     "400": {
                         "description": "key required",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing hosts:annotate",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5418,28 +4872,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid format, filter, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:history",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5549,19 +4994,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid filter, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:history",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -5660,28 +5099,19 @@ const docTemplate = `{
                     "400": {
                         "description": "format must be csv or json",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:history",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5773,10 +5203,7 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:history",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -5868,37 +5295,25 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid section, status, row, limit or cursor, or not 2 to 10 hosts",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read, or what the section needs",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "a host is not in the project, or is archived",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
                         "description": "busy with other comparisons for 10 seconds; try again",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -5991,46 +5406,31 @@ const docTemplate = `{
                     "400": {
                         "description": "as for the comparison, or a format that is not csv or json",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read, or what the section needs",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "a host is not in the project, or is archived",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
                         "description": "busy with other comparisons for 10 seconds; try again",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6082,37 +5482,25 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body or section, or more than 10 hosts",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing rpc:invoke",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "a host is not in the project, or is archived",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6199,28 +5587,19 @@ const docTemplate = `{
                     "400": {
                         "description": "format must be csv or json",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "429": {
                         "description": "rate limited",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6306,10 +5685,7 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -6349,19 +5725,13 @@ const docTemplate = `{
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6411,28 +5781,19 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid body",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:policy",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6502,19 +5863,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid kind, limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "missing inventory:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -6566,19 +5921,13 @@ const docTemplate = `{
                     "400": {
                         "description": "invalid limit or cursor",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "no plugins:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -6674,19 +6023,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "agent not in project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -6727,10 +6070,7 @@ const docTemplate = `{
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6856,28 +6196,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
                         "description": "agent not in project",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "409": {
                         "description": "an active job already exists, or the agent needs an upgrade (code needs_agent_upgrade)",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.activeJobJSON"
                         }
                     }
                 }
@@ -6923,10 +6254,7 @@ const docTemplate = `{
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -6973,19 +6301,13 @@ const docTemplate = `{
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "409": {
                         "description": "job already finished",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -7025,10 +6347,7 @@ const docTemplate = `{
                     "403": {
                         "description": "missing hosts:read",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -7251,6 +6570,117 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "github_com_WangYihang_Platypus_internal_apierror.Code": {
+            "type": "string",
+            "enum": [
+                "internal",
+                "invalid_argument",
+                "unauthenticated",
+                "forbidden",
+                "not_found",
+                "offline",
+                "canceled",
+                "conflict",
+                "gone",
+                "too_large",
+                "range_not_satisfiable",
+                "rate_limited",
+                "unsupported",
+                "upstream",
+                "unavailable",
+                "not_configured",
+                "timeout",
+                "already_exists",
+                "already_running",
+                "needs_agent_upgrade",
+                "unsupported_plugin",
+                "publisher_not_trusted",
+                "publisher_key_conflict",
+                "scope_change_needs_approval",
+                "plugin_not_installed"
+            ],
+            "x-enum-comments": {
+                "CodeAlreadyExists": "The name is taken.",
+                "CodeAlreadyRunning": "Such a job is running already (active_job_id).",
+                "CodeCanceled": "Somebody canceled the transfer.",
+                "CodeConflict": "The current state does not allow this.",
+                "CodeForbidden": "The role or the token does not allow this.",
+                "CodeGone": "It existed and was removed for good.",
+                "CodeInternal": "The server failed. Its log says why.",
+                "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
+                "CodeNeedsAgentUpgrade": "The agent is too old for this plugin or job (missing).",
+                "CodeNotConfigured": "The server is not set up for this.",
+                "CodeNotFound": "It does not exist, or the caller may not know that it does.",
+                "CodeOffline": "The host's agent is not connected.",
+                "CodePluginNotInstalled": "The host lacks the plugin that does this (plugin_id).",
+                "CodePublisherKeyConflict": "The server knows this key id with another key (key_id).",
+                "CodePublisherNotTrusted": "The server does not trust the plugin's publisher (key_id).",
+                "CodeRangeNotSatisfiable": "The requested byte range is outside the file.",
+                "CodeRateLimited": "Too many requests.",
+                "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
+                "CodeTimeout": "No answer in time.",
+                "CodeTooLarge": "The request is larger than the server accepts.",
+                "CodeUnauthenticated": "No valid session or access token.",
+                "CodeUnavailable": "The server is too busy or is stopping.",
+                "CodeUnsupported": "The agent is too old for this, or its system cannot do it.",
+                "CodeUnsupportedPlugin": "No agent can run this plugin (missing).",
+                "CodeUpstream": "The agent or another service failed or reported an error."
+            },
+            "x-enum-descriptions": [
+                "The server failed. Its log says why.",
+                "The request is malformed or a value is not allowed.",
+                "No valid session or access token.",
+                "The role or the token does not allow this.",
+                "It does not exist, or the caller may not know that it does.",
+                "The host's agent is not connected.",
+                "Somebody canceled the transfer.",
+                "The current state does not allow this.",
+                "It existed and was removed for good.",
+                "The request is larger than the server accepts.",
+                "The requested byte range is outside the file.",
+                "Too many requests.",
+                "The agent is too old for this, or its system cannot do it.",
+                "The agent or another service failed or reported an error.",
+                "The server is too busy or is stopping.",
+                "The server is not set up for this.",
+                "No answer in time.",
+                "The name is taken.",
+                "Such a job is running already (active_job_id).",
+                "The agent is too old for this plugin or job (missing).",
+                "No agent can run this plugin (missing).",
+                "The server does not trust the plugin's publisher (key_id).",
+                "The server knows this key id with another key (key_id).",
+                "The plugin asks for more than before (scope_change).",
+                "The host lacks the plugin that does this (plugin_id)."
+            ],
+            "x-enum-varnames": [
+                "CodeInternal",
+                "CodeInvalidArgument",
+                "CodeUnauthenticated",
+                "CodeForbidden",
+                "CodeNotFound",
+                "CodeOffline",
+                "CodeCanceled",
+                "CodeConflict",
+                "CodeGone",
+                "CodeTooLarge",
+                "CodeRangeNotSatisfiable",
+                "CodeRateLimited",
+                "CodeUnsupported",
+                "CodeUpstream",
+                "CodeUnavailable",
+                "CodeNotConfigured",
+                "CodeTimeout",
+                "CodeAlreadyExists",
+                "CodeAlreadyRunning",
+                "CodeNeedsAgentUpgrade",
+                "CodeUnsupportedPlugin",
+                "CodePublisherNotTrusted",
+                "CodePublisherKeyConflict",
+                "CodeScopeChangeNeedsApproval",
+                "CodePluginNotInstalled"
+            ]
         },
         "github_com_WangYihang_Platypus_internal_containers.Runtime": {
             "type": "object",
@@ -11905,6 +11335,26 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.activeJobJSON": {
+            "type": "object",
+            "properties": {
+                "active_job_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.activityItem": {
             "type": "object",
             "properties": {
@@ -12143,6 +11593,43 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.deniedJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "permission": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.errorJSON": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
                     "type": "string"
                 }
             }
@@ -12390,10 +11877,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "code": {
-                    "description": "needs_agent_upgrade | unsupported_plugin",
-                    "type": "string"
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
                 },
                 "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
                     "type": "string"
                 },
                 "missing": {
@@ -12894,10 +12386,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "code": {
-                    "description": "publisher_not_trusted | publisher_key_conflict",
-                    "type": "string"
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
                 },
                 "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
                     "type": "string"
                 },
                 "key_id": {
@@ -12930,10 +12427,15 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "code": {
-                    "description": "scope_change_needs_approval",
-                    "type": "string"
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
                 },
                 "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
                     "type": "string"
                 },
                 "plugin_id": {
@@ -13017,14 +12519,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "value": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_api.tokenError": {
-            "type": "object",
-            "properties": {
-                "error": {
                     "type": "string"
                 }
             }

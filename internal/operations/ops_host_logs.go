@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
@@ -59,7 +60,7 @@ func (s *Service) registerHostLogs() {
 
 func (s *Service) hostLogs(ctx context.Context, c *Call, req *HostLogsRequest) (*HostLogs, error) {
 	if s.logs == nil {
-		return nil, Errorf(KindUnsupported, "host logs not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "host logs not configured")
 	}
 	host := c.Host
 	if req.Relay != nil && host.AgentID != "" && req.Relay(host.AgentID) {

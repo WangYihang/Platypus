@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -48,22 +49,21 @@ type installMarketplaceRequest struct {
 // @Param       body     body installMarketplaceRequest true "Plugin and version"
 // @Success     200 {object} installResponse
 // @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
-// @Failure     400 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     404 {object} errorJSON
 // @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)"
-// @Failure     424 {object} map[string]string
-// @Failure     502 {object} map[string]string
-// @Failure     503 {object} map[string]string
+// @Failure     502 {object} errorJSON
+// @Failure     503 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace [post]
 func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
 	h.install(c, "marketplace", func(ctx context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
 		if h.catalog == nil || h.fetcher == nil {
-			return nil, operations.ScopeApproval{}, replyf(http.StatusServiceUnavailable, "marketplace catalog not configured on this server")
+			return nil, operations.ScopeApproval{}, operations.Errorf(apierror.CodeNotConfigured, "marketplace catalog not configured on this server")
 		}
 		var body installMarketplaceRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			return nil, operations.ScopeApproval{}, replyf(http.StatusBadRequest, "%s", err.Error())
+			return nil, operations.ScopeApproval{}, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 		}
 		b, err := h.marketplaceBuildFrom(ctx, &body)
 		return b, body.approval(), err
@@ -73,7 +73,7 @@ func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
 // marketplaceBuildFrom fetches and checks the build body names.
 func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *installMarketplaceRequest) (*operations.PluginBuild, error) {
 	if h.catalog == nil || h.fetcher == nil {
-		return nil, replyf(http.StatusServiceUnavailable, "marketplace catalog not configured on this server")
+		return nil, operations.Errorf(apierror.CodeNotConfigured, "marketplace catalog not configured on this server")
 	}
 	row, err := h.catalogRow(ctx, body.PluginID, body.Version)
 	if err != nil {
@@ -85,7 +85,7 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	defer fetchCancel()
 	manifestBytes, wasmBytes, sigBytes, err := h.loadArtefacts(fetchCtx, row)
 	if err != nil {
-		return nil, replyf(http.StatusBadGateway, "%s", err.Error())
+		return nil, operations.Errorf(apierror.CodeUpstream, "%s", err.Error())
 	}
 	// Defence-in-depth: the agent re-verifies sha256 + minisign, but
 	// failing here gives the operator a clearer error than
@@ -93,14 +93,14 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	if row.WasmSHA256Hex != "" {
 		got := sha256.Sum256(wasmBytes)
 		if hex.EncodeToString(got[:]) != row.WasmSHA256Hex {
-			return nil, replyf(http.StatusBadRequest, "wasm sha256 mismatch — catalog out of sync, refresh the marketplace")
+			return nil, operations.Errorf(apierror.CodeUpstream, "wasm sha256 mismatch — catalog out of sync, refresh the marketplace")
 		}
 	}
 	if len(row.PublisherPubkey) == 0 {
 		// Without a signing key the agent cannot verify the wasm and
 		// would refuse the install anyway: the upstream index needs a
 		// publisher_pubkey_b64 alongside this version.
-		return nil, replyf(http.StatusFailedDependency,
+		return nil, operations.Errorf(apierror.CodeUpstream,
 			"catalog has no publisher key for %s@%s — re-sync against an index that publishes publisher_pubkey_b64",
 			body.PluginID, body.Version)
 	}
@@ -122,13 +122,13 @@ func (h *AgentPluginsHandler) catalogRow(ctx context.Context, pluginID, version 
 	defer cancel()
 	row, ok, err := h.catalog.Get(lookupCtx, pluginID, version)
 	if err != nil {
-		return row, replyf(http.StatusBadGateway, "catalog lookup: %s", err.Error())
+		return row, operations.Errorf(apierror.CodeUpstream, "catalog lookup: %s", err.Error())
 	}
 	if !ok {
-		return row, replyf(http.StatusNotFound, "no marketplace entry for %s@%s", pluginID, version)
+		return row, operations.Errorf(apierror.CodeNotFound, "no marketplace entry for %s@%s", pluginID, version)
 	}
 	if row.WasmURL == "" || row.SignatureURL == "" || row.ManifestURL == "" {
-		return row, replyf(http.StatusInternalServerError, "catalog row for %s@%s is missing artefact URLs", pluginID, version)
+		return row, operations.Errorf(apierror.CodeUpstream, "catalog row for %s@%s is missing artefact URLs", pluginID, version)
 	}
 	return row, nil
 }

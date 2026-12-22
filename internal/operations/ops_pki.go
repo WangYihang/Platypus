@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -72,7 +73,7 @@ func errCANotInitialised() error { return Errorf(KindNotFound, "project CA not i
 // unavailable, anything else msg.
 func pkiError(err error, msg string) error {
 	if errors.Is(err, pki.ErrKEKMissing) || errors.Is(err, pki.ErrKEKMalformed) {
-		return &Error{Kind: KindUnavailable, Msg: "PKI not configured: " + err.Error(), Err: err}
+		return &Error{Kind: apierror.CodeNotConfigured, Msg: "PKI not configured: " + err.Error(), Err: err}
 	}
 	return &Error{Kind: KindInternal, Msg: msg, Err: err}
 }
@@ -80,7 +81,7 @@ func pkiError(err error, msg string) error {
 // needPKI returns the PKI service, or unavailable.
 func (s *Service) needPKI() (*pki.Service, error) {
 	if s.pki == nil {
-		return nil, Errorf(KindUnavailable, "PKI not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "PKI not configured")
 	}
 	return s.pki, nil
 }

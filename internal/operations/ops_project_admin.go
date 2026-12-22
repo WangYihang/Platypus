@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -144,7 +145,7 @@ func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProject
 	}
 	if err := s.db.Projects().CreateWithCA(ctx, p, ca); err != nil {
 		if storage.IsUniqueViolation(err) {
-			return nil, Errorf(KindConflict, "slug already in use")
+			return nil, Errorf(apierror.CodeAlreadyExists, "slug already in use")
 		}
 		return nil, &Error{Kind: KindInternal, Msg: "create project", Err: err}
 	}

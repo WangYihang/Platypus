@@ -164,7 +164,7 @@ func (h *HostsHandler) ReauditHost(c *gin.Context) {
 		AuditorIDs: body.AuditorIDs, Categories: body.Categories, PerAuditorTimeoutMs: body.PerAuditorTimeoutMs,
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	leakCount, persisted = len(res.Leaks), true
@@ -180,7 +180,7 @@ func (h *HostsHandler) GetConfigAudit(c *gin.Context) {
 		HostTarget: restHostTarget(c), AuditID: c.Query("audit_id"),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toAuditResponse(res.Audit, res.Leaks))
@@ -193,7 +193,7 @@ func (h *HostsHandler) ListConfigAudits(c *gin.Context) {
 		HostTarget: restHostTarget(c), Limit: historyLimit(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]auditSummaryResponse, 0, len(res.Audits))
@@ -217,7 +217,7 @@ func (h *HostsHandler) ListAvailableAuditors(c *gin.Context) {
 		HostTarget: restHostTarget(c),
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]availableAuditorResponse, 0, len(res.Auditors))

@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
@@ -176,7 +177,7 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	c.setMeta("agents", len(req.Agents))
 	c.setMeta("timeout_ms", timeout)
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	t, err := s.createBulkExec(ctx, c, req, timeout)
 	if err != nil {
@@ -257,7 +258,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 	err := s.bulk.create(ctx, t, secrets, hosts)
 	switch {
 	case errors.Is(err, cryptobox.ErrKEKMissing):
-		return nil, &Error{Kind: KindUnavailable, Msg: "bulk tasks are stored encrypted; set " + cryptobox.EnvVar, Err: err}
+		return nil, &Error{Kind: apierror.CodeNotConfigured, Msg: "bulk tasks are stored encrypted; set " + cryptobox.EnvVar, Err: err}
 	case errors.Is(err, storage.ErrBulkTaskRetrying):
 		return nil, Errorf(KindConflict, "a retry of this task is still running")
 	case err != nil:

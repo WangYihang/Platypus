@@ -17,6 +17,7 @@
 // the transfers drawer both subscribe via the same store.
 
 import { authFetch, authJSON } from "./auth";
+import { serverText } from "./humanizeError";
 import { NotifyEvent, onNotify } from "./notify";
 import { MAX_PAGE_LIMIT, type Page, pagePath } from "./api/paging";
 
@@ -200,7 +201,7 @@ export async function cancelTransfer(opts: CancelTransferOptions): Promise<void>
     );
     if (resp.status === 202) return;
     const body = await resp.text().catch(() => "");
-    throw new Error(body || `cancel: HTTP ${resp.status}`);
+    throw new Error(serverText(body) || `cancel: HTTP ${resp.status}`);
 }
 
 // --- Throughput-pill helpers ----------------------------------------

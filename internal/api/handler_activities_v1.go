@@ -129,13 +129,13 @@ type listActivitiesResponse struct {
 // @Param       include_total  query bool   false "Include a total count (capped at 10,000)"
 // @Param       include_global query bool   false "Merge global (project-less) rows: all of them for a global admin, the caller's own otherwise"
 // @Success     200 {object} listActivitiesResponse
-// @Failure     400 {object} map[string]string
+// @Failure     400 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/activities [get]
 func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	page, err := h.ops.ListActivities.Do(c.Request.Context(), restCaller(c), &operations.ListActivitiesRequest{
@@ -170,13 +170,13 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 // @Param       scope          query string false "global (project-less rows only) | project (with project_id)"
 // @Param       project_id     query string false "Project ID, with scope=project"
 // @Success     200 {object} listActivitiesResponse
-// @Failure     400 {object} map[string]string
+// @Failure     400 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/activities [get]
 func (h *ActivitiesHandler) ListGlobal(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	// No ProjectID filter → every row. A caller who wants only global
@@ -198,9 +198,7 @@ func (h *ActivitiesHandler) ListGlobal(c *gin.Context) {
 
 func serveActivityPage(c *gin.Context, page *operations.ActivityPage, err error) {
 	if err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, listActivitiesResponse{
@@ -218,7 +216,7 @@ func serveActivityPage(c *gin.Context, page *operations.ActivityPage, err error)
 func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	projectID := c.Param("pid")
@@ -232,7 +230,7 @@ func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
 func (h *ActivitiesHandler) ExportGlobal(c *gin.Context) {
 	filter, err := parseActivityListQuery(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	exp, err := h.ops.ExportAllActivities.Do(c.Request.Context(), restCaller(c), &operations.ExportAllActivitiesRequest{
@@ -250,9 +248,7 @@ func activityExportFormat(c *gin.Context) string {
 // the export itself.
 func streamActivityExport(c *gin.Context, exp *operations.ActivityExport, err error, projectID string) {
 	if err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	switch exp.Format {

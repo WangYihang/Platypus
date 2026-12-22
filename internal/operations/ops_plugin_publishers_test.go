@@ -141,7 +141,7 @@ func installBuild(f *fixture, b *PluginBuild, source string) (*PluginInstallOutc
 
 func refusedCode(err error) string {
 	var r *PluginPublisherRefused
-	if errors.As(err, &r) && KindOf(err) == KindConflict {
+	if errors.As(err, &r) && string(KindOf(err)) == r.Code {
 		return r.Code
 	}
 	return ""
@@ -215,7 +215,7 @@ func TestInstallPluginPublisherGate(t *testing.T) {
 				if refusedCode(err) != tc.code {
 					t.Fatalf("err = %v, want refusal %s", err, tc.code)
 				}
-			case tc.kind != 0:
+			case tc.kind != "":
 				if KindOf(err) != tc.kind {
 					t.Fatalf("err = %v, want kind %v", err, tc.kind)
 				}

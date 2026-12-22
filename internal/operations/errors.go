@@ -4,56 +4,35 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
+	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 )
 
-// Kind classifies an operation error. Adapters map kinds to their own
-// status codes; HTTPStatus is the canonical HTTP mapping.
-type Kind int
+// Kind is an error's code. The Kind... names stand for the general codes
+// until every branch in flight is merged (#547); the more precise codes
+// have no such name.
+type Kind = apierror.Code
 
-// Error kinds.
+// The general codes.
 const (
-	KindInternal Kind = iota
-	KindInvalidArgument
-	KindUnauthenticated
-	KindForbidden
-	KindNotFound
-	KindConflict
-	KindRateLimited
-	// KindOffline: the target host's agent is not connected.
-	KindOffline
-	// KindUnsupported: the agent or server build cannot do this.
-	KindUnsupported
-	// KindUpstream: the agent call failed or the agent reported an
-	// error.
-	KindUpstream
-	KindTimeout
-	// KindUnavailable: a server subsystem the operation needs is not
-	// configured (e.g. the PKI without its key), or too busy.
-	KindUnavailable
+	KindInternal        = apierror.CodeInternal
+	KindInvalidArgument = apierror.CodeInvalidArgument
+	KindUnauthenticated = apierror.CodeUnauthenticated
+	KindForbidden       = apierror.CodeForbidden
+	KindNotFound        = apierror.CodeNotFound
+	KindConflict        = apierror.CodeConflict
+	KindRateLimited     = apierror.CodeRateLimited
+	KindOffline         = apierror.CodeOffline
+	KindUnsupported     = apierror.CodeUnsupported
+	KindUpstream        = apierror.CodeUpstream
+	KindTimeout         = apierror.CodeTimeout
+	KindUnavailable     = apierror.CodeUnavailable
 )
 
-var kindNames = map[Kind]string{
-	KindInternal:        "internal",
-	KindInvalidArgument: "invalid_argument",
-	KindUnauthenticated: "unauthenticated",
-	KindForbidden:       "forbidden",
-	KindNotFound:        "not_found",
-	KindConflict:        "conflict",
-	KindRateLimited:     "rate_limited",
-	KindOffline:         "offline",
-	KindUnsupported:     "unsupported",
-	KindUpstream:        "upstream",
-	KindTimeout:         "timeout",
-	KindUnavailable:     "unavailable",
-}
-
-func (k Kind) String() string { return kindNames[k] }
-
-// Error is the typed error every operation returns. Msg is safe to
-// show the caller; Err, when set, is the underlying cause.
+// Error is the typed error every operation returns. Msg is for the
+// caller, except that of an internal error (PublicText); Err, when set, is the underlying cause.
 type Error struct {
 	Kind Kind
 	Msg  string
@@ -71,11 +50,28 @@ func Errorf(k Kind, format string, args ...any) *Error {
 	return &Error{Kind: k, Msg: fmt.Sprintf(format, args...)}
 }
 
+// PluginNotInstalled is the cause of an AgentError: the host lacks the
+// plugin that would do the work.
+type PluginNotInstalled struct{ PluginID string }
+
+func (e *PluginNotInstalled) Error() string { return CodePluginNotInstalled + ": " + e.PluginID }
+
+// AgentError is the error for text an agent answered with: that it lacks
+// the plugin, else a failure upstream. Agents say so only in the text.
+func AgentError(text string) *Error {
+	if _, rest, ok := strings.Cut(text, CodePluginNotInstalled+": "); ok {
+		if id := strings.FieldsFunc(rest, func(r rune) bool { return r == ' ' || r == ',' || r == ';' || r == '"' || r == ')' || r == '\n' }); len(id) > 0 {
+			return &Error{Kind: apierror.CodePluginNotInstalled, Msg: text, Err: &PluginNotInstalled{PluginID: id[0]}}
+		}
+	}
+	return Errorf(KindUpstream, "%s", text)
+}
+
 // KindOf returns err's Kind: the kind of the *Error it wraps,
 // KindTimeout for a deadline, KindInternal otherwise.
 func KindOf(err error) Kind {
 	var e *Error
-	if errors.As(err, &e) {
+	if errors.As(err, &e) && e.Kind != "" {
 		return e.Kind
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -84,40 +80,16 @@ func KindOf(err error) Kind {
 	return KindInternal
 }
 
-// HTTPStatus is the canonical HTTP status for err.
-func HTTPStatus(err error) int {
-	switch KindOf(err) {
-	case KindInvalidArgument:
-		return http.StatusBadRequest
-	case KindUnauthenticated:
-		return http.StatusUnauthorized
-	case KindForbidden:
-		return http.StatusForbidden
-	case KindNotFound, KindOffline:
-		return http.StatusNotFound
-	case KindConflict:
-		return http.StatusConflict
-	case KindRateLimited:
-		return http.StatusTooManyRequests
-	case KindUnsupported:
-		return http.StatusNotImplemented
-	case KindUpstream:
-		return http.StatusBadGateway
-	case KindTimeout:
-		return http.StatusGatewayTimeout
-	case KindUnavailable:
-		return http.StatusServiceUnavailable
-	default:
-		return http.StatusInternalServerError
-	}
-}
+// HTTPStatus is the HTTP status for err.
+func HTTPStatus(err error) int { return KindOf(err).Status() }
+
+// PublicText is what a caller may read about err: its message, but
+// nothing about an internal error, whose cause is for the log.
+func PublicText(err error) string { return apierror.New(KindOf(err), err.Error()).Error }
 
 // Refused reports whether err refused the call before the operation
 // ran: no caller, a denial, a resource that could not be resolved, or
 // an exhausted rate limit.
-// HTTP adapters answer these the way the route middleware they
-// replace did (a JSON {"error": ...} body), whatever body the route
-// uses for its other errors.
 func Refused(err error) bool {
 	var e *Error
 	return errors.As(err, &e) && e.refused

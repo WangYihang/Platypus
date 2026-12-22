@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -76,7 +77,7 @@ func (s *Service) registerMarketplace() {
 
 func (s *Service) marketplace() (MarketplaceIndex, error) {
 	if s.market == nil {
-		return nil, Errorf(KindUnsupported, "marketplace catalog not configured on this server")
+		return nil, Errorf(apierror.CodeNotConfigured, "marketplace catalog not configured on this server")
 	}
 	return s.market, nil
 }

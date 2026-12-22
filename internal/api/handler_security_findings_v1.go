@@ -55,7 +55,7 @@ func (h *SecurityFindingsHandler) List(c *gin.Context) {
 		Project: c.Param("pid"), Filter: findingsFilterFromQuery(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := findingsPageResponse{
@@ -86,13 +86,13 @@ func (h *SecurityFindingsHandler) List(c *gin.Context) {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} storage.FindingsSummary
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/security-findings/summary [get]
 func (h *SecurityFindingsHandler) Summary(c *gin.Context) {
 	res, err := h.ops.FindingsSummary.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -269,7 +269,7 @@ func (h *HostsHandler) RescanHost(c *gin.Context) {
 		CheckIDs:   body.CheckIDs, Categories: body.Categories, PerCheckTimeoutMs: body.PerCheckTimeoutMs,
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	findingCount, persisted = len(res.Findings), true
@@ -287,7 +287,7 @@ func (h *HostsHandler) GetSecurityScan(c *gin.Context) {
 		HostTarget: restHostTarget(c), ScanID: c.Query("scan_id"),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toScanResponse(res.Scan, res.Findings))
@@ -316,7 +316,7 @@ func (h *HostsHandler) ListAvailableSecurityChecks(c *gin.Context) {
 		HostTarget: restHostTarget(c),
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]availableCheckResponse, 0, len(res.Checks))
@@ -341,7 +341,7 @@ func (h *HostsHandler) ListSecurityScans(c *gin.Context) {
 		HostTarget: restHostTarget(c), Limit: historyLimit(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]scanSummaryResponse, 0, len(res.Scans))

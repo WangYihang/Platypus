@@ -29,7 +29,7 @@ func (h *AgentPluginsHandler) Uninstall(c *gin.Context) {
 		HostTarget: restAgentTarget(c), PluginID: pluginID, PurgeState: body.PurgeState,
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "plugin_id": pluginID})
@@ -53,7 +53,7 @@ func (h *AgentPluginsHandler) Enable(c *gin.Context) {
 	req.Enabled = body.Enabled
 
 	if _, err := h.ops.EnablePlugin.Do(c.Request.Context(), restCaller(c), req); err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "plugin_id": pluginID, "enabled": body.Enabled})

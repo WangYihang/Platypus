@@ -91,20 +91,20 @@ func queryMs(c *gin.Context, name string) (int64, error) {
 // @Param       limit          query int    false "page size (default 50, max 200)"
 // @Param       cursor         query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.AlertsPage
-// @Failure     400 {object} map[string]string "bad filter, limit or cursor"
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON "bad filter, limit or cursor"
+// @Failure     403 {object} deniedJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts [get]
 func listAlerts(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		from, err := queryMs(c, "seen_from_ms")
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		before, err := queryMs(c, "seen_before_ms")
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		res, err := ops.ListAlerts.Do(c.Request.Context(), restCaller(c), &operations.ListAlertsRequest{
@@ -123,8 +123,8 @@ func listAlerts(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Alert ID"
 // @Success     200 {object} operations.AlertView
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string "no such alert, or one of a kind the caller may not read"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such alert, or one of a kind the caller may not read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts/{id} [get]
 func getAlert(ops *operations.Service) gin.HandlerFunc {
@@ -142,7 +142,7 @@ func getAlert(ops *operations.Service) gin.HandlerFunc {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.AlertsSummary
-// @Failure     403 {object} map[string]string
+// @Failure     403 {object} deniedJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts/summary [get]
 func alertsSummary(ops *operations.Service) gin.HandlerFunc {
@@ -166,16 +166,16 @@ func alertsSummary(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid  path string                  true "Project ID"
 // @Param       body body AlertAcknowledgeRequest true "1 to 200 alert ids"
 // @Success     200 {object} operations.AcknowledgedAlerts
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alerts/acknowledge [post]
 func acknowledgeAlerts(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body AlertAcknowledgeRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.AcknowledgeAlerts.Do(c.Request.Context(), restCaller(c), &operations.AcknowledgeAlertsRequest{
@@ -197,8 +197,8 @@ func acknowledgeAlerts(ops *operations.Service) gin.HandlerFunc {
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.AlertRulesPage
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules [get]
 func listAlertRules(ops *operations.Service) gin.HandlerFunc {
@@ -223,16 +223,16 @@ func listAlertRules(ops *operations.Service) gin.HandlerFunc {
 // @Param       id   path string                 true "Alert rule ID"
 // @Param       body body operations.AlertRuleFields true "What to change"
 // @Success     200 {object} operations.AlertRuleView
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules/{id} [patch]
 func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body operations.AlertRuleFields
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.UpdateAlertRule.Do(c.Request.Context(), restCaller(c), &operations.UpdateAlertRuleRequest{
@@ -254,16 +254,16 @@ func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid  path string                 true "Project ID"
 // @Param       body body AlertRuleCreateRequest true "The rule"
 // @Success     201 {object} operations.AlertRuleView
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
-// @Failure     409 {object} map[string]string "the project has as many rules as it may have"
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
+// @Failure     409 {object} errorJSON "the project has as many rules as it may have"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules [post]
 func createAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body AlertRuleCreateRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.CreateAlertRule.Do(c.Request.Context(), restCaller(c), &operations.CreateAlertRuleRequest{
@@ -286,15 +286,15 @@ func createAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid  path string                  true "Project ID"
 // @Param       body body AlertRulePreviewRequest true "The rule"
 // @Success     200 {object} alerts.Preview
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules/preview [post]
 func previewAlertRule(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body AlertRulePreviewRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			badRequest(c, "invalid body: %s", err)
 			return
 		}
 		res, err := ops.PreviewAlertRule.Do(c.Request.Context(), restCaller(c), &operations.PreviewAlertRuleRequest{
@@ -314,9 +314,9 @@ func previewAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Alert rule ID"
 // @Success     200 {object} operations.DeletedAlertRule
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "a built-in rule"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "a built-in rule"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_rules/{id} [delete]
 func deleteAlertRule(ops *operations.Service) gin.HandlerFunc {

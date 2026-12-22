@@ -11,6 +11,7 @@ import (
 	"github.com/jedisct1/go-minisign"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/settings"
@@ -38,13 +39,13 @@ const (
 const (
 	// CodePublisherNotTrusted: the build is signed by a key that is not
 	// trusted and unknown publishers are not allowed.
-	CodePublisherNotTrusted = "publisher_not_trusted"
+	CodePublisherNotTrusted = string(apierror.CodePublisherNotTrusted)
 	// CodePublisherKeyConflict: the key claims a key id the server
 	// already knows with another key.
-	CodePublisherKeyConflict = "publisher_key_conflict"
+	CodePublisherKeyConflict = string(apierror.CodePublisherKeyConflict)
 )
 
-// PluginPublisherRefused is the cause of a KindConflict install error:
+// PluginPublisherRefused is the cause of an install error:
 // the server will not install a build signed by its key. Code is one
 // of the CodePublisher* codes.
 type PluginPublisherRefused struct {
@@ -61,7 +62,7 @@ func (e *PluginPublisherRefused) Error() string {
 
 func publisherRefused(b *PluginBuild, code, keyID, reason string) error {
 	e := &PluginPublisherRefused{PluginID: b.PluginID, Version: b.Version, Code: code, KeyID: keyID, Reason: reason}
-	return &Error{Kind: KindConflict, Msg: e.Error(), Err: e}
+	return &Error{Kind: apierror.Code(code), Msg: e.Error(), Err: e}
 }
 
 // parsePublisherKey reads a minisign public key: a whole .pub file or

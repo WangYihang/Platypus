@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -54,7 +55,7 @@ var bulkOutcomes = []string{
 
 // CodePluginNotInstalled is the code of a failed upgrade on an agent
 // that does not have the plugin.
-const CodePluginNotInstalled = "plugin_not_installed"
+const CodePluginNotInstalled = string(apierror.CodePluginNotInstalled)
 
 // BulkInstallPluginRequest installs one plugin build on every agent.
 // Resolve fetches the build once the call is authorized, as for
@@ -186,7 +187,7 @@ func (s *Service) checkBulkPush(c *Call, req *bulkPush) error {
 	case req.approval.Confirm && req.approval.Digest == "":
 		return Errorf(KindInvalidArgument, "confirm_scope_change in a bulk call needs scope_digest: the digest of the one scope change it approves")
 	case s.links == nil:
-		return Errorf(KindUnsupported, "agent links not configured")
+		return Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	return nil
 }

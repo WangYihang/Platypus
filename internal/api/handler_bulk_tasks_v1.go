@@ -78,7 +78,7 @@ func bulkTaskTarget(c *gin.Context) operations.BulkTaskRequest {
 // writeOpResult answers with body, or with err as JSON.
 func writeOpResult(c *gin.Context, status int, body any, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(status, body)
@@ -98,8 +98,8 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} BulkTasksResponse
-// @Failure     400 {object} map[string]string "bad kind, active, limit or cursor"
-// @Failure     403 {object} map[string]string
+// @Failure     400 {object} errorJSON "bad kind, active, limit or cursor"
+// @Failure     403 {object} deniedJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks [get]
 func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
@@ -108,7 +108,7 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 			Project: c.Param("pid"), Kind: c.Query("kind"), Active: c.Query("active"), ListPage: listPage(c),
 		})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, BulkTasksResponse{Tasks: res.Tasks, NextCursor: res.NextCursor})
@@ -127,8 +127,8 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Bulk task ID"
 // @Success     200 {object} operations.BulkTaskView
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks/{id} [get]
 func getBulkTask(ops *operations.Service) gin.HandlerFunc {
@@ -157,9 +157,9 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} BulkTaskHostsResponse
-// @Failure     400 {object} map[string]string "bad state, limit or cursor"
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "bad state, limit or cursor"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/hosts [get]
 func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
@@ -168,7 +168,7 @@ func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
 			BulkTaskRequest: bulkTaskTarget(c), State: c.Query("state"), Code: c.Query("code"), ListPage: listPage(c),
 		})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, BulkTaskHostsResponse{Hosts: res.Hosts, NextCursor: res.NextCursor})
@@ -188,9 +188,9 @@ func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
 // @Param       id  path string true "Bulk task ID"
 // @Param       seq path int    true "The host's seq in the task"
 // @Success     200 {object} BulkTaskHostResponse
-// @Failure     400 {object} map[string]string "bad seq"
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     400 {object} errorJSON "bad seq"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/hosts/{seq} [get]
 func getBulkTaskHost(ops *operations.Service) gin.HandlerFunc {
@@ -199,7 +199,7 @@ func getBulkTaskHost(ops *operations.Service) gin.HandlerFunc {
 			BulkTaskRequest: bulkTaskTarget(c), Seq: c.Param("seq"),
 		})
 		if err != nil {
-			writeOpJSONError(c, err)
+			writeError(c, err)
 			return
 		}
 		out := BulkTaskHostResponse{BulkTaskHostView: *res}
@@ -222,8 +222,8 @@ func getBulkTaskHost(ops *operations.Service) gin.HandlerFunc {
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Bulk task ID"
 // @Success     200 {object} operations.BulkTaskView
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/cancel [post]
 func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
@@ -251,11 +251,11 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Param       id   path string               true  "Bulk task ID"
 // @Param       body body BulkTaskRetryRequest false "Host states to repeat"
 // @Success     202 {object} operations.BulkTaskView "the new task"
-// @Failure     400 {object} map[string]string "bad body or states"
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
-// @Failure     409 {object} map[string]string "still running, already being retried, no such host, the command had environment values, or the plugin build is refused or gone"
-// @Failure     429 {object} map[string]string
+// @Failure     400 {object} errorJSON "bad body or states"
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "still running, already being retried, no such host, the command had environment values, or the plugin build is refused or gone"
+// @Failure     429 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/retry [post]
 func retryBulkTask(ops *operations.Service) gin.HandlerFunc {
@@ -265,7 +265,7 @@ func retryBulkTask(ops *operations.Service) gin.HandlerFunc {
 			var body BulkTaskRetryRequest
 			if err := c.ShouldBindJSON(&body); err != nil {
 				check := ops.RetryBulkTask.Check(c.Request.Context(), restCaller(c), &req)
-				writeUnparsed(c, check, http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+				writeUnparsed(c, check, "invalid body: %s", err)
 				return
 			}
 			req.States, req.Codes, req.ScopeApproval = body.States, body.Codes, body.approval()

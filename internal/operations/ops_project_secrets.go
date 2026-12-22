@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -84,7 +85,7 @@ func (s *Service) createSecret(ctx context.Context, c *Call, req *CreateSecretRe
 	row, err := s.db.ProjectSecrets().Create(ctx, c.Resource.ProjectID, req.Name, req.Description, c.Caller.UserID, plaintext)
 	if err != nil {
 		if storage.IsUniqueViolation(err) {
-			return nil, Errorf(KindConflict, "a secret with that name is already active in this project (revoke the old one first)")
+			return nil, Errorf(apierror.CodeAlreadyExists, "a secret with that name is already active in this project (revoke the old one first)")
 		}
 		return nil, &Error{Kind: KindInternal, Msg: "create secret", Err: err}
 	}

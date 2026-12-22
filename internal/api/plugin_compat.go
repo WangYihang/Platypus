@@ -146,16 +146,6 @@ func (g *pluginGate) flush(ctx context.Context, agentID string) {
 	g.toClear = nil
 }
 
-// incompatibleJSON is the body every operator-initiated install path
-// returns (409) when the agent cannot run the plugin build.
-type incompatibleJSON struct {
-	Error    string   `json:"error"`
-	Code     string   `json:"code"` // needs_agent_upgrade | unsupported_plugin
-	PluginID string   `json:"plugin_id"`
-	Version  string   `json:"version"`
-	Missing  []string `json:"missing"`
-}
-
 // pluginCompatJSON is the GET .../plugin_compat body: what the agent
 // advertised it can run, and the plugin versions the server is holding
 // back from it.
@@ -193,8 +183,8 @@ type pluginInstallBlockJSON struct {
 // @Param       pid      path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Success     200 {object} pluginCompatJSON
-// @Failure     403 {object} map[string]string
-// @Failure     404 {object} map[string]string
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugin_compat [get]
 func (h *AgentPluginsHandler) Compat(c *gin.Context) {
@@ -202,7 +192,7 @@ func (h *AgentPluginsHandler) Compat(c *gin.Context) {
 		HostTarget: restAgentTarget(c),
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	adv := res.Support

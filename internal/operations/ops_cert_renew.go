@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -192,7 +193,7 @@ func renewRejectCode(err error) string {
 	switch {
 	case errors.Is(err, errRenewTooEarly):
 		return RenewTooEarly
-	case KindOf(err) == KindUnavailable, KindOf(err) == KindInternal:
+	case KindOf(err) == KindUnavailable, KindOf(err) == apierror.CodeNotConfigured, KindOf(err) == KindInternal:
 		return RenewUnavailable
 	}
 	return RenewRefused

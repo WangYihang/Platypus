@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -259,15 +260,15 @@ func TestSecurityScanPersistsAndAudits(t *testing.T) {
 }
 
 // Without a link service the scan and audit operations answer
-// unsupported once authorized, as the routes did (501).
+// not_configured once authorized.
 func TestScanOperationsWithoutLinks(t *testing.T) {
 	f := newFixture(t)
 	for op, msg := range map[string]string{
 		"security_scan": "live security scan not configured", "config_audit": "live config audit not configured",
 	} {
 		err := f.callPluginScanOp(op, f.callers["operator"], f.dbA)
-		if KindOf(err) != KindUnsupported || err.Error() != msg {
-			t.Errorf("%s: %v, want unsupported %q", op, err, msg)
+		if KindOf(err) != apierror.CodeNotConfigured || err.Error() != msg {
+			t.Errorf("%s: %v, want not_configured %q", op, err, msg)
 		}
 	}
 }

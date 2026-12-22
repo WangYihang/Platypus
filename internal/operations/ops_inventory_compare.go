@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -466,7 +467,7 @@ func (s *Service) readHostLists(ctx context.Context, c *Call, req *ReadHostLists
 		return nil, Errorf(KindInvalidArgument, "section must be packages, services or listeners")
 	}
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "live agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "live agent links not configured")
 	}
 	hosts, err := s.namedHosts(ctx, req.Project, req.HostIDs, 1)
 	if err != nil {

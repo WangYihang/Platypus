@@ -1,6 +1,6 @@
 # Stable error codes of the API (#547)
 
-**Status: proposed** (2026-12-22). Nothing is built yet.
+**Status: accepted** (2026-12-22). Steps 1 and 2 are built.
 
 ## Facts that shape the design
 
@@ -28,10 +28,13 @@
 
 ## Where codes come from
 
-One list of constants, `type Code string` in `internal/operations/codes.go`,
-with one table beside it: status, whether to retry, what it means. `Kind` goes
-away: its values become codes, so there is one classification and not two.
-`Errorf(CodeConflict, …)` reads as before.
+One list of constants, `type Code string` in `internal/apierror`, with one
+table beside it: status and whether to retry; the comment of a constant says
+what it means. It is a package of its own because `internal/core` and
+`internal/webui` answer errors too and cannot import `internal/operations`.
+`Kind` goes away: its values become codes, so there is one classification and
+not two. Until the branches in flight are merged, `Kind` and `KindConflict` are
+aliases of `Code` and `CodeConflict`; then a mechanical rename removes them.
 
 | Code | Status | Retry |
 |---|---|---|
@@ -40,6 +43,7 @@ away: its values become codes, so there is one classification and not two.
 | `forbidden` (+`permission`) | 403 | no |
 | `not_found` | 404 | no |
 | `offline` | 404 | when the host is back |
+| `canceled`, new | 408 | no |
 | `conflict` | 409 | no |
 | `gone`, new | 410 | no |
 | `too_large`, new | 413 | no |
@@ -49,7 +53,7 @@ away: its values become codes, so there is one classification and not two.
 | `unsupported` | 501 | no: upgrade the agent |
 | `upstream` | 502 | reads only: a change may have happened |
 | `unavailable` | 503 | yes |
-| `not_configured`, new | 503 | no: ask whoever runs the server |
+| `not_configured`, new | 503 | **no**, though many HTTP libraries retry every 503: ask whoever runs the server |
 | `timeout` | 504 | reads only, as `upstream` |
 
 More precise codes, only where a client acts on them:
@@ -67,11 +71,17 @@ bulk task have codes of their own and are not part of this list.
 
 ## The places that write errors
 
-* One function, `writeError(c, err)`, writes every error: code, status, extra
-  fields (from the cause) and `Retry-After`. The ten writers of today go.
+* The text of `internal` is fixed, for REST and MCP: the cause may hold a path
+  or a query, so it goes to the log only.
+* One function, `writeError(c, err)`, writes every error: code, status and
+  extra fields (from the cause). Outside `internal/api` it is `apierror.Write`. The ten writers of today go.
 * A handler that refuses input itself calls `writeError(c, Errorf(CodeInvalidArgument, …))`.
 * The plain-text answers become JSON. So do a panic (empty body today) and an
   unknown path under `/api/`. `HEAD` has no body, as HTTP demands.
+* `Retry-After` is sent only where the server knows a time: on both rate
+  limits, not with `offline`, `unavailable` or `not_configured`.
+* An unknown path under `/api/` answers as before with and without a token, so
+  that it does not tell which routes exist.
 * **Not covered**, because no API client reads them: the agent link and
   enrollment, the mesh link, install scripts, probes, and `/api/v1/mcp`, whose
   errors have the format of MCP.
@@ -84,7 +94,7 @@ bulk task have codes of their own and are not part of this list.
 | A web UI tab opened before the upgrade | Works. A failed upload, archive or cancel shows the JSON instead of its text until reloaded |
 | `platypus-cli` | Reads `error` and the existing codes; no change needed |
 | Agents, any version | Not affected: their routes are not covered |
-| Scripts | `error` and nearly all statuses stay. Two changes, both in the changelog: plain text becomes JSON, and "not configured" is always 503, in some places 501 before |
+| Scripts | `error` and nearly all statuses stay. The changes are in the changelog: plain text becomes JSON, "not configured" is always 503 (in some places 501 before), an error a plugin manager reports is 502 (500 before), and 424 is gone |
 
 `offline` stays 404: the web UI relies on it in several places, and the code
 now says what the status cannot.
@@ -117,9 +127,9 @@ now says what the status cannot.
 3. Web UI.
 4. `Retry-After` on both rate limits, guide, stability policy, changelog.
 
-## To decide
+## Decided
 
-| Question | Recommendation |
+| Question | Answer |
 |---|---|
 | Plain-text errors become JSON, without a transition | Yes: v2.0.0 is the time, and the issue asks for one shape |
 | "Not configured" is always `not_configured`, 503 | Yes |

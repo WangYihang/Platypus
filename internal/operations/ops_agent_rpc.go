@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -111,7 +112,7 @@ func (s *Service) registerAgentRPCs() {
 func (s *Service) sysInfo(classifyUnsupported bool) RunFunc[SysInfoRequest, SysInfoResult] {
 	return func(ctx context.Context, c *Call, _ *SysInfoRequest) (*SysInfoResult, error) {
 		if s.links == nil {
-			return nil, Errorf(KindUnsupported, "live sys info not configured")
+			return nil, Errorf(apierror.CodeNotConfigured, "live sys info not configured")
 		}
 		agentID, err := needAgent(c)
 		if err != nil {
@@ -186,7 +187,7 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 // the call.
 func (s *Service) fanOut(ctx context.Context, req *BulkRequest, rpc *v2pb.RpcRequest) (*BulkResult, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	dispatch := func(dctx context.Context, agentID string, r *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
 		return core.CallAgentRPC(dctx, s.links, agentID, r)

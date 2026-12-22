@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -282,15 +281,15 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Param       cursor        query string   false "next_cursor of the previous page"
 // @Success     200 {object} hostListResponse
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     400 {object} map[string]string "invalid filter, sort, limit or cursor"
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     400 {object} errorJSON "invalid filter, sort, limit or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts [get]
 func (h *HostsHandler) List(c *gin.Context) {
 	page := listPage(c)
 	limit, err := page.Size()
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	pid := c.Param("pid")
@@ -307,7 +306,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 		WithSecurity: true, Limit: limit, Cursor: page.Cursor,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]hostResponse, 0, len(res.Hosts))
@@ -353,7 +352,7 @@ type hostListResponse struct {
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} storage.HostFacets
 // @Success     304 "unchanged since the ETag in If-None-Match"
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/filters [get]
 func (h *HostsHandler) Filters(c *gin.Context) {
@@ -363,7 +362,7 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 	}
 	res, err := h.ops.HostFilters.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: pid})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -377,7 +376,7 @@ func (h *HostsHandler) Get(c *gin.Context) {
 		HostTarget: restHostTarget(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, hostViewResponse(*v))
@@ -409,7 +408,7 @@ func (h *HostsHandler) GetSysInfo(c *gin.Context) {
 		HostTarget: restHostTarget(c),
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res.Raw)
@@ -460,7 +459,7 @@ func (h *HostsHandler) GetProcesses(c *gin.Context) {
 		Limit:      topN,
 	})
 	if err != nil {
-		writeHostRPCError(c, err)
+		writeError(c, err)
 		return
 	}
 	pl := res.Raw
@@ -469,24 +468,6 @@ func (h *HostsHandler) GetProcesses(c *gin.Context) {
 		totalCount = pl.TotalCount
 	}
 	c.JSON(http.StatusOK, pl)
-}
-
-// writeHostRPCError writes an operation error the way the live host
-// routes (sysinfo, processes) always have: {"error": msg}, "agent not
-// connected" for an offline agent and the bare transport error for a
-// failed call.
-func writeHostRPCError(c *gin.Context, err error) {
-	msg := err.Error()
-	var e *operations.Error
-	if errors.As(err, &e) {
-		switch {
-		case e.Kind == operations.KindOffline:
-			msg = "agent not connected"
-		case e.Kind == operations.KindUpstream && e.Err != nil:
-			msg = e.Err.Error()
-		}
-	}
-	c.JSON(operations.HTTPStatus(err), gin.H{"error": msg})
 }
 
 // approvalDecisionRequest is the JSON body for Approve / Reject. The
@@ -504,7 +485,7 @@ func restHostTarget(c *gin.Context) operations.HostTarget {
 // hostRows writes a list of host rows as {"hosts": [...]}.
 func hostRows(c *gin.Context, res *operations.HostRows, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]hostResponse, 0, len(res.Hosts))
@@ -531,7 +512,7 @@ func (h *HostsHandler) ListPendingApprovals(c *gin.Context) {
 func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 	res, err := h.ops.CountPendingHosts.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"pending": res.N})
@@ -551,13 +532,13 @@ func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Success     200 {object} operations.HostSummary
-// @Failure     403 {object} map[string]string "missing hosts:read"
+// @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/summary [get]
 func (h *HostsHandler) Summary(c *gin.Context) {
 	res, err := h.ops.HostSummary.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -584,7 +565,7 @@ func hostDecision(c *gin.Context, op *operations.Op[operations.HostDecisionReque
 		Reason:     body.Reason,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": status})
@@ -615,14 +596,14 @@ type replaceHostRequest struct {
 func (h *HostsHandler) Replace(c *gin.Context) {
 	var body replaceHostRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.ReplaceHost.Do(c.Request.Context(), restCaller(c), &operations.ReplaceHostRequest{
 		HostTarget: restHostTarget(c), ReplaceHostID: body.ReplaceHostID, Reason: body.Reason,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "replaced", "host": toHostResponse(res.Host), "removed_host_id": res.RemovedHostID})

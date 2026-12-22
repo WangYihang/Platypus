@@ -1,7 +1,6 @@
 package api
 
 import (
-	"net/http"
 	"strconv"
 	"strings"
 
@@ -49,10 +48,10 @@ func compareRequest(c *gin.Context) *operations.CompareHostsRequest {
 // @Param       limit   query int      false "Rows per page (default 50, max 200)"
 // @Param       cursor  query string   false "next_cursor of the previous page"
 // @Success     200 {object} operations.Comparison
-// @Failure     400 {object} map[string]string "invalid section, status, row, limit or cursor, or not 2 to 10 hosts"
-// @Failure     403 {object} map[string]string "missing inventory:read, or what the section needs"
-// @Failure     404 {object} map[string]string "a host is not in the project, or is archived"
-// @Failure     503 {object} map[string]string "busy with other comparisons for 10 seconds; try again"
+// @Failure     400 {object} errorJSON "invalid section, status, row, limit or cursor, or not 2 to 10 hosts"
+// @Failure     403 {object} deniedJSON "missing inventory:read, or what the section needs"
+// @Failure     404 {object} errorJSON "a host is not in the project, or is archived"
+// @Failure     503 {object} errorJSON "busy with other comparisons for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/compare [get]
 func (h *HostsHandler) CompareHosts(c *gin.Context) {
@@ -79,11 +78,11 @@ func (h *HostsHandler) CompareHosts(c *gin.Context) {
 // @Param       limit   query int      false "Max rows (default and cap 10000)"
 // @Param       cursor  query string   false "X-Inventory-Next-Cursor of the previous export"
 // @Success     200 {object} operations.Comparison
-// @Failure     400 {object} map[string]string "as for the comparison, or a format that is not csv or json"
-// @Failure     403 {object} map[string]string "missing inventory:read, or what the section needs"
-// @Failure     404 {object} map[string]string "a host is not in the project, or is archived"
-// @Failure     429 {object} map[string]string "rate limited"
-// @Failure     503 {object} map[string]string "busy with other comparisons for 10 seconds; try again"
+// @Failure     400 {object} errorJSON "as for the comparison, or a format that is not csv or json"
+// @Failure     403 {object} deniedJSON "missing inventory:read, or what the section needs"
+// @Failure     404 {object} errorJSON "a host is not in the project, or is archived"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     503 {object} errorJSON "busy with other comparisons for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/compare/export [get]
 func (h *HostsHandler) ExportHostComparison(c *gin.Context) {
@@ -93,7 +92,7 @@ func (h *HostsHandler) ExportHostComparison(c *gin.Context) {
 	}
 	res, err := h.ops.ExportHostComparison.Do(c.Request.Context(), restCaller(c), compareRequest(c))
 	if err != nil {
-		writeInventoryError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Header("X-Inventory-Truncated", strconv.FormatBool(res.NextCursor != ""))
@@ -164,16 +163,16 @@ type readHostListsBody struct {
 // @Param       pid  path string            true "Project ID"
 // @Param       body body readHostListsBody true "Hosts and section"
 // @Success     200 {object} operations.HostListsRead
-// @Failure     400 {object} map[string]string "invalid body or section, or more than 10 hosts"
-// @Failure     403 {object} map[string]string "missing rpc:invoke"
-// @Failure     404 {object} map[string]string "a host is not in the project, or is archived"
-// @Failure     429 {object} map[string]string "rate limited"
+// @Failure     400 {object} errorJSON "invalid body or section, or more than 10 hosts"
+// @Failure     403 {object} deniedJSON "missing rpc:invoke"
+// @Failure     404 {object} errorJSON "a host is not in the project, or is archived"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/compare/read [post]
 func (h *HostsHandler) ReadHostLists(c *gin.Context) {
 	var body readHostListsBody
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+		badRequest(c, "invalid body: %s", err)
 		return
 	}
 	res, err := h.ops.ReadHostLists.Do(c.Request.Context(), restCaller(c), &operations.ReadHostListsRequest{

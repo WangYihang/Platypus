@@ -96,7 +96,7 @@ type updateRoleRequest struct {
 func (h *AdminRolesHandler) ListPermissions(c *gin.Context) {
 	res, err := h.ops.ListPermissions.Do(c.Request.Context(), restCaller(c), &operations.ListPermissionsRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]permissionDTO, 0, len(res.Permissions))
@@ -128,7 +128,7 @@ func (h *AdminRolesHandler) ListRoles(c *gin.Context) {
 	f := storage.RoleFilter{IsGlobal: boolQuery(c, "is_global"), IsProject: boolQuery(c, "is_project")}
 	res, err := h.ops.ListRoles.Do(c.Request.Context(), restCaller(c), &operations.ListRolesRequest{Filter: f})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]roleDTO, 0, len(res.Roles))
@@ -141,7 +141,7 @@ func (h *AdminRolesHandler) ListRoles(c *gin.Context) {
 func (h *AdminRolesHandler) GetRole(c *gin.Context) {
 	res, err := h.ops.GetRole.Do(c.Request.Context(), restCaller(c), &operations.RoleRequest{Slug: c.Param("slug")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toRoleDTO(res.Role))
@@ -150,8 +150,7 @@ func (h *AdminRolesHandler) GetRole(c *gin.Context) {
 func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 	var req createRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil),
-			http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), "invalid body")
 		return
 	}
 	res, err := h.ops.CreateRole.Do(c.Request.Context(), restCaller(c), &operations.CreateRoleRequest{
@@ -159,7 +158,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toRoleDTO(res.Role))
@@ -168,8 +167,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	var req updateRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}),
-			http.StatusBadRequest, gin.H{"error": "invalid body"})
+		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "invalid body")
 		return
 	}
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{
@@ -177,7 +175,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toRoleDTO(res.Role))
@@ -185,7 +183,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 
 func (h *AdminRolesHandler) DeleteRole(c *gin.Context) {
 	if _, err := h.ops.DeleteRole.Do(c.Request.Context(), restCaller(c), &operations.DeleteRoleRequest{Slug: c.Param("slug")}); err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

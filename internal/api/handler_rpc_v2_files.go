@@ -154,7 +154,7 @@ func v2RPCListDir(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		q, err := parseListDirQuery(c)
 		if err != nil {
-			c.String(http.StatusBadRequest, "%s", err)
+			badRequest(c, "%s", err)
 			return
 		}
 		res, err := ops.FsList.Do(c.Request.Context(), restCaller(c), &operations.FsListRequest{
@@ -163,7 +163,7 @@ func v2RPCListDir(ops *operations.Service) gin.HandlerFunc {
 			NeedsSnapshot: q.needsSnapshot,
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, listDirReplyBody(res.Reply))
@@ -208,7 +208,7 @@ func v2RPCStat(ops *operations.Service) gin.HandlerFunc {
 			Path:       c.Query("path"),
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"entry": EnrichFileEntry(res.Raw)})
@@ -269,7 +269,7 @@ func v2RPCChmod(ops *operations.Service) gin.HandlerFunc {
 // writeRPCDone answers a mutation: 200 with no body, or its error.
 func writeRPCDone(c *gin.Context, err error) {
 	if err != nil {
-		writeRPCOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusOK)

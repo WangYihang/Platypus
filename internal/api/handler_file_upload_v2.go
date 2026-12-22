@@ -12,8 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -40,7 +42,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		dstPath := c.Query("path")
 		if dstPath == "" {
-			c.String(http.StatusBadRequest, "path query param required")
+			badRequest(c, "path query param required")
 			return
 		}
 		appendMode := c.Query("append") == "true"
@@ -97,7 +99,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			"fs-upload-"+transferID)
 		if err != nil {
 			finalizeUpload(deps, ft, storage.TransferStatusFailed, 0, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "open stream: %s", err)
+			upstreamError(c, "open stream", err)
 			return
 		}
 		// Mirror the archive-download cancel pattern. Three things on
@@ -124,12 +126,12 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.ReadFrame(stream, &ack); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				0, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "read ack: %s", err)
+			upstreamError(c, "read ack", err)
 			return
 		}
 		if ack.Error != "" {
 			finalizeUpload(deps, ft, storage.TransferStatusFailed, 0, ack.Error, dstPath)
-			c.String(http.StatusBadGateway, "agent: %s", ack.Error)
+			writeError(c, operations.AgentError(ack.Error))
 			return
 		}
 
@@ -181,7 +183,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 				// blocks on Do() because the server can't free the
 				// connection until the body is fully consumed.
 				c.Header("Connection", "close")
-				c.String(http.StatusRequestTimeout, "canceled")
+				writeCode(c, apierror.CodeCanceled, "canceled")
 				if hj, ok := c.Writer.(http.Hijacker); ok {
 					if conn, _, hjerr := hj.Hijack(); hjerr == nil {
 						_ = conn.Close()
@@ -193,7 +195,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 					if werr := link.WriteFrame(stream, &v2pb.FileChunk{Data: res.data}); werr != nil {
 						finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 							bytesIn, werr.Error(), dstPath)
-						c.String(http.StatusBadGateway, "write chunk: %s", werr)
+						upstreamError(c, "write chunk", werr)
 						return
 					}
 					bytesIn += int64(len(res.data))
@@ -212,7 +214,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 					if !errors.Is(res.err, io.EOF) {
 						finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusCanceled),
 							bytesIn, res.err.Error(), dstPath)
-						c.String(http.StatusBadRequest, "body read: %s", res.err)
+						badRequest(c, "body read: %s", res.err)
 						return
 					}
 					break UPLOAD
@@ -223,7 +225,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.WriteFrame(stream, &v2pb.FileChunk{Eof: true}); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				bytesIn, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "write eof: %s", err)
+			upstreamError(c, "write eof", err)
 			return
 		}
 
@@ -231,12 +233,12 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		if err := link.ReadFrame(stream, &res); err != nil {
 			finalizeUpload(deps, ft, statusFromCtx(streamCtx, storage.TransferStatusFailed),
 				bytesIn, err.Error(), dstPath)
-			c.String(http.StatusBadGateway, "read result: %s", err)
+			upstreamError(c, "read result", err)
 			return
 		}
 		if res.Error != "" {
 			finalizeUpload(deps, ft, storage.TransferStatusFailed, bytesIn, res.Error, dstPath)
-			c.String(http.StatusBadGateway, "agent: %s", res.Error)
+			writeError(c, operations.AgentError(res.Error))
 			return
 		}
 		finalizeUpload(deps, ft, storage.TransferStatusDone, res.BytesWritten, "", dstPath)
