@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"cmp"
 	"context"
 	"strings"
 	"unicode"
@@ -51,28 +52,24 @@ func infoOf(req mcp.Request) *mcp.Implementation {
 	return nil
 }
 
-// noteConnections tells opts.Connected about each client that connects
-// or lists the tools, which every client does on start. Tool calls are
-// left out: they are in the activity log, and there are many.
-func noteConnections(connected func(ctx context.Context, tokenID, client string, sure bool)) mcp.Middleware {
+// noteConnections records each client that connects or lists the tools,
+// which every client does on start. Tool calls are left out: they are in
+// the activity log, and there are many.
+func noteConnections(ops *operations.Service) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 			res, err := next(ctx, method, req)
-			switch method {
-			case "initialize", "server/discover", "tools/list":
-			default:
+			if err != nil {
 				return res, err
 			}
-			if c := baseCaller(req.GetExtra()); err == nil && c != nil && c.TokenID != "" {
-				if name := clientName(infoOf(req)); name != "" {
-					connected(ctx, c.TokenID, name, true)
-				} else if name := cleanName(c.UserAgent); name != "" {
-					connected(ctx, c.TokenID, name, false)
-				} else {
-					connected(ctx, c.TokenID, "unknown client", false)
+			switch method {
+			case "initialize", "server/discover", "tools/list":
+				if caller := baseCaller(req.GetExtra()); caller != nil {
+					name := clientName(infoOf(req))
+					ops.RecordMCPClient(ctx, caller, cmp.Or(name, cleanName(caller.UserAgent), "unknown client"), name != "")
 				}
 			}
-			return res, err
+			return res, nil
 		}
 	}
 }

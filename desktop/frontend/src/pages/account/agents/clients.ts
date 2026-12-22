@@ -178,7 +178,7 @@ export const CLIENTS: readonly AIClient[] = [
     },
 ];
 
-const isLoopback = (host: string) => host === "localhost" || host === "[::1]" || /^127\./.test(host);
+const isLoopback = (host: string) => host === "localhost" || host === "[::1]" || host.startsWith("127.");
 
 // addressProblem is what is wrong with the server's address, if anything.
 export function addressProblem(address: string): string | undefined {

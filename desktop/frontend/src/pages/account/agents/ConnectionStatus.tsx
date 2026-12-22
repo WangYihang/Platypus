@@ -4,12 +4,14 @@ import { Clock } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-
 import { getAccountPAT } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
 const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60_000;
+
+// A failed request counts too, so that it ends when the server is away.
+const lastAsked = (q: { dataUpdatedAt: number; errorUpdatedAt: number }) => Math.max(q.dataUpdatedAt, q.errorUpdatedAt);
 
 // ConnectionStatus waits for the first connection with a token. It asks
 // every few seconds, and stops when there is one or after ten minutes.
@@ -18,7 +20,7 @@ export default function ConnectionStatus({ tokenID }: { tokenID: string }) {
     const token = useQuery({
         queryKey: qk.accountPAT(tokenID),
         queryFn: () => getAccountPAT(tokenID),
-        refetchInterval: (q) => (q.state.data?.mcp_client || q.state.dataUpdatedAt > until ? false : POLL_MS),
+        refetchInterval: ({ state }) => (state.data?.mcp_client || lastAsked(state) > until ? false : POLL_MS),
         refetchOnWindowFocus: true,
     });
     if (token.data?.mcp_client) {
@@ -29,7 +31,7 @@ export default function ConnectionStatus({ tokenID }: { tokenID: string }) {
             </Alert>
         );
     }
-    if (token.dataUpdatedAt > until) {
+    if (lastAsked(token) > until) {
         return (
             <Alert
                 tone="warning"

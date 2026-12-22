@@ -476,7 +476,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/lib/api/activities.ts",
       "func": "buildActivityParams",
-      "score": 21
+      "score": 16
     },
     {
       "lang": "ts",

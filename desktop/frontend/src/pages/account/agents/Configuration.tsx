@@ -34,7 +34,7 @@ export default function Configuration({ client, server, issued, info }: Props) {
     // The button that led here is far down the page.
     useEffect(() => {
         // Braces: browsers may return a promise here, which is no clean-up.
-        void top.current?.scrollIntoView?.();
+        top.current?.scrollIntoView?.();
     }, []);
     const ownCertificate = !!info.ca_pem;
     const stepsFor = (shell: Shell) =>

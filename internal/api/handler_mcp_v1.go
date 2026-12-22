@@ -1,14 +1,12 @@
 package api
 
 import (
-	"context"
 	"net/http"
 	"slices"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mcpserver"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -25,11 +23,6 @@ const MCPPath = "/api/v1/mcp"
 // HTTP routes.
 func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, opts mcpserver.Options) {
 	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Marketplace: marketplaceCache(rbac.storage)})
-	opts.Connected = func(ctx context.Context, tokenID, client string, sure bool) {
-		if err := rbac.storage.AuthTokens().SetMCPClient(ctx, tokenID, client, !sure); err != nil {
-			log.L.Warn("mcp_client_not_recorded", "token_id", tokenID, "error", err.Error())
-		}
-	}
 	h := mcpserver.NewHandler(ops, opts)
 	serve := func(c *gin.Context) {
 		caller := restCaller(c)
@@ -94,7 +87,6 @@ type mcpInfoResponse struct {
 }
 
 type mcpInfoHandler struct {
-	rbac  *RBAC
 	ops   *operations.Service
 	offer MCPOffer
 }
@@ -102,7 +94,7 @@ type mcpInfoHandler struct {
 // RegisterMCPInfoRoute mounts what the page that connects AI agents asks
 // for (#550). It is there with MCP off too, to say so.
 func RegisterMCPInfoRoute(engine *gin.Engine, rbac *RBAC, offer MCPOffer) {
-	h := &mcpInfoHandler{rbac: rbac, ops: operations.New(operations.Deps{DB: rbac.storage}), offer: offer}
+	h := &mcpInfoHandler{ops: operations.New(operations.Deps{DB: rbac.storage}), offer: offer}
 	engine.GET("/api/v1/account/mcp", rbac.RequireAuth(), h.get)
 }
 
@@ -123,11 +115,6 @@ func (h *mcpInfoHandler) get(c *gin.Context) {
 		writeOpJSONError(c, err)
 		return
 	}
-	known, err := h.rbac.storage.Permissions().List(c.Request.Context())
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list permissions"})
-		return
-	}
 	o := h.offer.Options
 	res := mcpInfoResponse{
 		Enabled: h.offer.Enabled, URL: h.offer.URL, CAPEM: h.offer.CAPEM,
@@ -135,8 +122,8 @@ func (h *mcpInfoHandler) get(c *gin.Context) {
 	}
 	for _, p := range mcpserver.Permissions(h.ops, o) {
 		out := mcpPermission{Slug: p.Slug, Held: slices.Contains(held.Permissions, p.Slug), Setting: p.Setting, On: p.On}
-		if i := slices.IndexFunc(known, func(k *storage.Permission) bool { return k.Slug == p.Slug }); i >= 0 {
-			out.Resource, out.Description = known[i].Resource, known[i].Description
+		if i := slices.IndexFunc(held.Catalog, func(k *storage.Permission) bool { return k.Slug == p.Slug }); i >= 0 {
+			out.Resource, out.Description = held.Catalog[i].Resource, held.Catalog[i].Description
 		}
 		res.Permissions = append(res.Permissions, out)
 	}

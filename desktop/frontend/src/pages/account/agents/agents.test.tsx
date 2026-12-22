@@ -154,7 +154,7 @@ describe("<ConnectAgentPage>", () => {
         await new Promise((r) => setTimeout(r, 3500));
         expect(getAccountPAT.mock.calls.length).toBe(asked);
         // The secret is on the page and nowhere else.
-        expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(TOKEN);
+        expect(JSON.stringify([localStorage, sessionStorage])).not.toContain(TOKEN);
     }, 15_000);
 
     it("moves between the choices with the arrow keys", async () => {
