@@ -151,9 +151,16 @@ Hosts waiting for approval count in `status` only.
 
 In the web UI the search, the filters and the order are in the URL under
 the same names, so a view can be bookmarked or shared. **Columns** adds
-CPU, memory, egress IP, machine ID, machine type and security to the
-table; the choice is kept in the browser. Hosts waiting for approval are
-above the table, whatever the filter.
+primary IP, CPU, memory, egress IP, machine ID, machine type and security
+to the table; the choice is kept in the browser. Hosts waiting for
+approval are above the table, whatever the filter.
+
+**Public IP** is the address the agent found out for itself (IPv4, else
+IPv6) or, without one, the address its link comes from (the egress IP),
+which behind a reverse proxy or CDN is the proxy's. A private address is
+not shown there. The location and ISP beneath it come from the server's
+own ip2region files, which name most places in Chinese; without those
+files there is only the address. Nothing is asked of an outside service.
 
 ### Filtering by tag
 

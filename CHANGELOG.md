@@ -446,6 +446,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) The host list shows each host's public IP with its place and ISP:
+  what the agent found out for itself, else the address its link comes
+  from, never a private one. *Primary IP* is now off until chosen under
+  **Columns**; what you chose before stays. Host page, sessions,
+  approvals and notifications write place and ISP the same way, and the
+  `.PublicAddress` of a notification template is empty where a host has
+  only a private address. See [hosts](docs/hosts.md#searching-filtering-and-sorting).
+
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.
   Facts, tags, environment, processes, sshd settings, packages, services

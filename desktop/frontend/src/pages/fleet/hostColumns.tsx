@@ -1,9 +1,11 @@
 import type { FilterOption, ServerColumn } from "@/components/DataTable";
 import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
+import RemoteAddr from "@/components/RemoteAddr";
 import { Badge } from "@/components/ui/badge";
 import type { AgentUpgradeSummary, Host, HostFacet, HostFilterValues } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import { publicAddress } from "@/lib/ipinfo";
 import { hostOnline, hostState } from "@/lib/time";
 import { formatBytes, osName } from "@/pages/host/format";
 import { MACHINE_TYPES } from "@/pages/host/pills";
@@ -20,6 +22,14 @@ export type HostFilter = (typeof HOST_FILTERS)[number];
 const secondary = "text-text-secondary";
 
 const mono = (value?: string) => (value ? <Mono size="sm">{value}</Mono> : "—");
+
+// A dash holds a cell's place in the table; a stacked row leaves it out.
+const nothing = <span className="max-md:hidden">—</span>;
+
+function PublicIP({ host }: { host: Host }) {
+    const address = publicAddress(host);
+    return address ? <RemoteAddr addr={address.ip} info={address.info} stacked /> : nothing;
+}
 
 const machineType = (type?: string) => (type ? (MACHINE_TYPES[type]?.label ?? type) : "—");
 
@@ -88,7 +98,14 @@ export function hostColumns({
             cell: (h) => [osName(h), h.arch].filter(Boolean).join(" "),
             filter: { options: options(values?.os, osOption) },
         },
-        { id: "primary_ip", header: "Primary IP", className: secondary, cell: (h) => mono(h.primary_ip) },
+        {
+            id: "public_ip",
+            header: "Public IP",
+            phone: "below",
+            className: secondary,
+            cell: (h) => <PublicIP host={h} />,
+        },
+        { id: "primary_ip", header: "Primary IP", hidden: true, className: secondary, cell: (h) => mono(h.primary_ip) },
         {
             id: "agent",
             header: "Agent version",

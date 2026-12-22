@@ -103,8 +103,19 @@ describe("host online notification formatting", () => {
             "OS: ubuntu 24.04 (amd64)",
             "User: root",
             "IP: 192.168.1.10 (private) · Public: 203.0.113.8",
-            "Location: 中国 · 浙江 · 杭州 (China Unicom)",
+            "Location: 中国 · 浙江 · 杭州 · China Unicom",
         ]);
+    });
+
+    it("does not call a private address public", () => {
+        const content = formatHostOnlineNotification({
+            project_id: "p1",
+            host_id: "h3",
+            primary_ip: "10.0.0.4",
+            egress_ip: "10.0.0.1",
+            egress_ip_info: { ip: "10.0.0.1", is_private: true },
+        });
+        expect(content.body).toBe("IP: 10.0.0.4");
     });
 
     it("falls back gracefully when optional details are missing", () => {
