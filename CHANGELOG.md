@@ -437,6 +437,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (link) File transfers no longer slow down terminals on the same host, and a
+  single transfer over a long distance is up to five times as fast. Both need
+  the new version on the server and the agent.
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
 - (server) The web UI is sent compressed, so the first visit takes about half
