@@ -58,7 +58,7 @@ var credentialFiles = &auditKind{
 }
 
 // auditKinds has each such kind.
-var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories}
+var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories}
 
 // spec is the kind's entry in the registry.
 func (k *auditKind) spec() KindSpec {
@@ -159,6 +159,17 @@ func firstNames[V any](names map[string]V, limit int) []string {
 	return append([]string{}, out[:min(len(out), limit)]...)
 }
 
+// completeTimeout is for a call of complete: a package manager may think for
+// long, but what was collected must still be stored afterwards.
+func completeTimeout(ctx context.Context) (context.Context, context.CancelFunc, uint32) {
+	timeout := 90 * time.Second
+	if end, ok := ctx.Deadline(); ok {
+		timeout = max(time.Second, min(timeout, time.Until(end)-10*time.Second))
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	return ctx, cancel, uint32(timeout.Milliseconds())
+}
+
 // collect runs one collection and stores it with its findings, under the
 // rules of CollectAutostart.
 func (k *auditKind) collect(
@@ -183,7 +194,9 @@ func (k *auditKind) collect(
 	}
 	if k.complete != nil {
 		s.list = k.complete(ctx, func(ctx context.Context, plugin, method string, out any) error {
-			return CallPluginJSON(ctx, svc, host.AgentID, plugin, method, struct{}{}, out)
+			ctx, cancel, timeout := completeTimeout(ctx)
+			defer cancel()
+			return callPluginJSON(ctx, svc, host.AgentID, plugin, method, timeout, struct{}{}, out)
 		}, &s.audit.Coverage, s.list)
 	}
 	for _, it := range s.list {

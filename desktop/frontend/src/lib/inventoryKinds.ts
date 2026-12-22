@@ -11,6 +11,7 @@ export const INVENTORY_KINDS = [
     { kind: "containers", label: "Containers" },
     { kind: "credential_files", label: "Credential files" },
     { kind: "network_security", label: "Network security" },
+    { kind: "package_audit", label: "Updates & trust" },
     { kind: "hardware", label: "Hardware" },
     { kind: "developer_tools", label: "Developer tools" },
     { kind: "git_repositories", label: "Git repositories" },

@@ -22,6 +22,7 @@ const (
 	SysContainersPluginID      = inventory.ContainersPluginID
 	SysCredentialFilesPluginID = inventory.CredentialFilesPluginID
 	SysNetSecurityPluginID     = inventory.NetworkSecurityPluginID
+	SysPkgAuditPluginID        = inventory.PackageAuditPluginID
 	SysHardwarePluginID        = inventory.HardwarePluginID
 	SysDevtoolsPluginID        = inventory.DeveloperToolsPluginID
 	SysGitReposPluginID        = inventory.GitRepositoriesPluginID
@@ -338,6 +339,7 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerContainersRoutes(g, h)
 	registerCredentialFilesRoutes(g, h)
 	registerNetworkSecurityRoutes(g, h)
+	registerPackageAuditRoutes(g, h)
 	g.GET("/hosts/:hid/listeners", h.ListHostListeners)
 	registerHardwareRoutes(g, h)
 	registerDeveloperToolsRoutes(g, h)
