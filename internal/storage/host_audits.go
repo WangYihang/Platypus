@@ -97,8 +97,9 @@ func (r *HostAuditsRepo) stored(ctx context.Context, tx *sql.Tx, hostID string, 
 		return nil, nil, err
 	}
 	in, args := inList(types)
-	rows, err := tx.QueryContext(ctx, `SELECT seq, type, username, name, details FROM host_audit_items
-		WHERE host_id = ? AND kind = ? AND type IN (`+in+`) ORDER BY seq`, append([]any{hostID, r.kind}, args...)...) //nolint:gosec // G202: placeholders, values bound
+	query := "SELECT seq, type, username, name, details FROM host_audit_items" + //nolint:gosec // G202: placeholders, values bound
+		" WHERE host_id = ? AND kind = ? AND type IN (" + in + ") ORDER BY seq"
+	rows, err := tx.QueryContext(ctx, query, append([]any{hostID, r.kind}, args...)...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("host_audit_items: stored: %w", err)
 	}
