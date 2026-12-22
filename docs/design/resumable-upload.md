@@ -62,6 +62,10 @@ Something on the host must change, because `append` does not work.
 | Flush to disk, free space, checksum on the host | Needs new host functions, so an agent upgrade too | **Yes** |
 | Speed, measured | 7 to 9 MB/s | **630 to 740 MB/s, with a flush every 8 MiB** |
 
+This design therefore needs neither `append` nor long streams from the
+plugin. Both are being repaired separately, as bugs; that repair helps
+the single request, which stays for older agents, but is no condition here.
+
 **Recommendation: the agent.** This is an exception: since the plugins
 came, no file stream is served by Go code. To keep the boundary, the
 code sits beside the host functions in `internal/agent/plugin` and works
@@ -229,8 +233,9 @@ type by itself (`unsupported_type`).
 
 * **Older agent:** the start answers `needs_agent_upgrade`, and the page
   uses today's single request. Over 10 MiB it says instead: "Upgrade the
-  agent to upload larger files", because that request would fail. If
-  the plugin is repaired separately, this limit goes.
+  agent to upload larger files", because that request would fail. An
+  agent or plugin that has the separate repair has no such limit; the page
+  then needs a way to tell, for example a feature the agent reports.
 * **Older plugin:** no difference; only its permission is used.
 * **Older server or replica during an upgrade:** the start is answered
   404 and the page uses the single request. A part answered 404 is
@@ -258,7 +263,7 @@ position is per transfer row, so per host. Nothing here blocks it.
 
 ## Database and routes
 
-One new table, nothing changed (migration number: to be assigned):
+One new table, nothing changed (migration 000089):
 
 `file_uploads`: `transfer_id` (key, deleted with the transfer), `file_name`
 (as on the user's computer), `part_size`, `received`, `chain`, `state`
@@ -343,7 +348,9 @@ Measured with throwaway code, on 4 CPUs, Linux, a fast disk:
   server or network: `AAAA` plus append `BB` gives `BBAA`. Four pieces of
   256 KiB, sent like the Upload button does, leave a file of 256 KiB.
   8, 10 and 11 MiB in one stream work; 12 MiB and more fail and leave a
-  cut file of 10 to 12 MB.
+  cut file of 10 to 12 MB. The memory goes to the answers of
+  `host_stream_read`, which nobody frees. With the agent freeing the
+  previous one, 256 MiB arrived whole, still at 9 MB/s.
 * Go code reading the same frames: 630 to 740 MB/s. It had no path check,
   journal or checksum. SHA-256 in Go: 1,500 MB/s.
 * WebCrypto in Chromium, 8 MiB at a time from a file in memory: 300 MB/s.
