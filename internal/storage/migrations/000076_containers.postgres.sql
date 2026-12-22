@@ -1,4 +1,4 @@
--- PostgreSQL body of 000075_containers.sql (BIGINT columns, trigger
+-- PostgreSQL body of 000076_containers.sql (BIGINT columns, trigger
 -- function of the baseline); the tables are described there.
 
 ALTER TABLE inventory_policies ADD COLUMN collect_containers BIGINT NOT NULL DEFAULT 1;

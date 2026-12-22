@@ -25,6 +25,7 @@ export * from "./agent_upgrades";
 export * from "./bulk";
 export * from "./inventory_search";
 export * from "./inventory_views";
+export * from "./inventory_compare";
 export * from "./ssh_audit";
 export * from "./autostart";
 export * from "./containers";

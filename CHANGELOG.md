@@ -295,6 +295,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) The host's **Packages** view says when its list is cut: it shows
+  the first 5 000 packages, and looked complete on a host with more. The
+  search then asks the host.
+- (ui) On a phone, the chosen tab of a page with many views is scrolled
+  into view.
 - (plugins) Plugins whose wasm is larger than about 1 MiB can now
   be installed and upgraded, on one host, in bulk and by the automatic
   system plugin sync; agents need no upgrade. The server sent the wasm in
@@ -436,6 +441,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
+  the host list and press **Compare**, or open *Inventory → Compare*.
+  Facts, tags, environment, processes, sshd settings, packages, services
+  and listening ports, one section at a time, differences first, with
+  search, a filter by status and an export; the link keeps all of it. A row
+  with a masked value is not compared, and data that is old, incomplete or not there is said and
+  never shown as a difference. Packages, services and ports are not
+  collected automatically: **Read now** (`rpc:invoke`) reads them and
+  stores each host's last list. New: `GET
+  /api/v1/projects/:pid/inventory/compare` and `.../compare/export`
+  (`inventory:read`), `POST .../compare/read`, the MCP tools
+  `compare_hosts` and, with `--mcp-allow-actions`, `read_host_lists`, and
+  migration 000075 (three tables). Viewers can now tick hosts in the
+  list, to compare them. Every inventory export says when it is not
+  complete. A server runs 2 comparisons at a time; others wait up to 10
+  seconds. See
+  [comparing hosts](docs/host-inventory.md#comparing-hosts).
+
 - (ui) *Inventory* searches SSH keys (by fingerprint, or by a part of the
   comment; `inventory:read`) and logins (`inventory:history`) on every
   host of the project, beside environment and command history (#530).
@@ -557,7 +580,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `list_host_container_images`, and `refresh_host_containers` with
   `--mcp-allow-actions`; over MCP commands need
   `--mcp-allow-secret-values` too. Activity: `inventory.containers.view`,
-  `.list`, `.images`, `.refresh`. Migration 000075.
+  `.list`, `.images`, `.refresh`. Migration 000076.
   **The collector `com.platypus.sys-containers-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation,
   once its signed bundle is in the server. **It is not yet**, so nothing

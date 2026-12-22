@@ -41,6 +41,7 @@ roles apply, and every call is recorded in the activity log.
 | `get_host_containers` | What of a host's [container inventory](host-inventory.md#containers) is not a container or image: whether each runtime could be asked, or why not, findings, numbers by state, what could not be read. | `inventory:read` |
 | `list_host_containers` | The containers on a host, filter by `runtime`, `state`, `flag`, `flagged` and `query`; paginated, 50 a page, at most 200. Commands masked; while they are, `query` does not look into them (`commands_searched`). | `inventory:read` (commands: `inventory:secrets` and `--mcp-allow-secret-values`) |
 | `list_host_container_images` | The images on a host with tags, size and how many containers use them, filter by `runtime`, `use` and `query`; paginated the same way. | `inventory:read` |
+| `compare_hosts` | [2 to 10 hosts side by side](host-inventory.md#comparing-hosts), one `section` at a time, filter by `status` and `query`; paginated, 50 rows a page, at most 200 or about 128 KiB. Values are cut at 256 bytes (`value_truncated`) and 5 a cell (`values_omitted`); a row with a masked value is not compared. | `inventory:read` (facts, tags: `hosts:read` too; packages, services, listeners: `rpc:invoke` too; values: as above) |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, `hosts_behind` and how many of those are online; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
 | `list_alerts` | A project's [alerts](alerts.md), the last seen first, filter by `state`, `severity`, `kind`, `host_id`, `rule_id`, `seen_from_ms` and `seen_before_ms`; paginated, 50 a page, at most 200. | `hosts:read`; alerts on SSH keys also `inventory:read`, on logins `inventory:history` |
@@ -52,6 +53,7 @@ roles apply, and every call is recorded in the activity log.
 | `refresh_auth_events` | Reads what is new in the host's login logs now; answers with the number of new events, `coverage` and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_containers` | Collects containers and images now; answers with their numbers, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_autostart` | Collects autostart now; answers with the number of entries and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
 
 The alert tools only read: acknowledging and changing rules is for
 people, in the web UI or over the REST API.
@@ -214,7 +216,8 @@ polling does not record. The inventory tools record
 `inventory.env.search`, `inventory.history.view`,
 `inventory.history.search`, `inventory.ssh.view`,
 `inventory.ssh.keys`, `inventory.ssh.search`, `inventory.env.refresh`,
-`inventory.history.refresh` and `inventory.ssh.refresh`, naming the host, with `redaction`,
+`inventory.history.refresh`, `inventory.ssh.refresh`,
+`inventory.compare` and `inventory.compare.read`, naming the host or hosts, with `redaction`,
 `masked_values`, `values_hidden_by_mcp`, `returned` and `truncated`
 (how many values or commands were cut) in the details. Values never
 appear in the log; a value searched for is recorded only as

@@ -24,26 +24,35 @@ export function useHostPages(projectID: string, query: HostQuery, refetchInterva
     });
 }
 
+const oneHost = (projectID: string, hostID: string) => ({
+    queryKey: qk.host(projectID, hostID),
+    queryFn: () => getHost(projectID, hostID),
+    enabled: projectID !== "" && hostID !== "",
+});
+
 /** One host; nothing is asked for while hostID is "". */
 export function useHost(projectID: string, hostID: string) {
-    return useQuery({
-        queryKey: qk.host(projectID, hostID),
-        queryFn: () => getHost(projectID, hostID),
-        enabled: projectID !== "" && hostID !== "",
-    });
+    return useQuery(oneHost(projectID, hostID));
 }
 
 /**
- * useHostFilter filters a list by one of the project's hosts, which the
- * server finds as the user types. on is what the filter is set to.
+ * useHostFilter filters a list by one of the project's hosts, or with
+ * several by any number of them. The server finds them as the user types.
+ * on is what the filter is set to.
  */
-export function useHostFilter(projectID: string, on: readonly string[]): FilterLook & FilterValues {
-    const chosen = on.at(0) ?? "";
-    const { data } = useHost(projectID, chosen);
+export function useHostFilter(
+    projectID: string,
+    on: readonly string[],
+    { several = false } = {},
+): FilterLook & FilterValues {
+    const chosen = useQueries({
+        queries: (several ? on : on.slice(0, 1)).map((id) => oneHost(projectID, id)),
+        combine: (results) => results.flatMap(({ data }) => (data ? [{ value: data.id, label: hostName(data) }] : [])),
+    });
     return useMemo(
         () => ({
-            single: true,
-            options: data ? [{ value: chosen, label: hostName(data) }] : [],
+            single: !several,
+            options: chosen,
             find: (q: string) => ({
                 queryKey: qk.hostsNamed(projectID, q),
                 queryFn: async () => {
@@ -52,7 +61,7 @@ export function useHostFilter(projectID: string, on: readonly string[]): FilterL
                 },
             }),
         }),
-        [projectID, chosen, data],
+        [projectID, chosen, several],
     );
 }
 

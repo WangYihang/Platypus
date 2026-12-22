@@ -104,6 +104,30 @@ definitions:
       path:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_inventory.CompareState:
+    enum:
+    - present
+    - absent
+    - unknown
+    type: string
+    x-enum-varnames:
+    - ComparePresent
+    - CompareAbsent
+    - CompareNotKnown
+  github_com_WangYihang_Platypus_internal_inventory.CompareStatus:
+    enum:
+    - different
+    - missing
+    - hidden
+    - unknown
+    - same
+    type: string
+    x-enum-varnames:
+    - CompareDifferent
+    - CompareMissing
+    - CompareHidden
+    - CompareUnknown
+    - CompareSame
   github_com_WangYihang_Platypus_internal_inventory.Redaction:
     enum:
     - none
@@ -797,6 +821,110 @@ definitions:
       total:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ComparedCell:
+    properties:
+      count:
+        description: Count is how many processes of one name the values are from.
+        type: integer
+      incomplete:
+        description: 'Incomplete: the collection may have missed some of it.'
+        type: boolean
+      masked:
+        description: 'Masked: a value, or a part of one, is hidden.'
+        type: boolean
+      state:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.CompareState'
+      value_truncated:
+        type: boolean
+      values:
+        items:
+          type: string
+        type: array
+      values_omitted:
+        description: |-
+          ValuesOmitted is how many more values there are, ValueTruncated
+          says that a value is cut. Both only cut the answer: the whole
+          values were compared.
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ComparedHost:
+    properties:
+      collected:
+        description: |-
+          Collected: there is data of the section. A host without it does
+          not count in the rows' statuses.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      host_id:
+        type: string
+      hostname:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the data does not cover everything on the host; Notes
+          say what is missing.
+        type: boolean
+      notes:
+        items:
+          type: string
+        type: array
+      os:
+        type: string
+      source:
+        description: Source is where the data is from, such as the package manager.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ComparedRow:
+    properties:
+      cells:
+        description: Cells are in the order of Comparison.Hosts.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ComparedCell'
+        type: array
+      group:
+        type: string
+      key:
+        description: Key asks for the row with whole values; only where some are cut.
+        type: string
+      kind:
+        description: |-
+          Kind and Group say where the item is: an environment variable is of
+          a "process" (Group is its name) or a "file" (its path).
+        type: string
+      name:
+        type: string
+      status:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.CompareStatus'
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.Comparison:
+    properties:
+      counts:
+        additionalProperties:
+          type: integer
+        description: |-
+          Counts are the rows of each status that match the query, on every
+          page and whatever Status asks for.
+        type: object
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ComparedHost'
+        type: array
+      next_cursor:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: Redaction is the strongest applied to any host.
+      rows:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ComparedRow'
+        type: array
+      section:
+        type: string
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed:
     properties:
       collected:
@@ -1355,6 +1483,21 @@ definitions:
         type: boolean
       variable_count:
         type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostListRead:
+    properties:
+      error:
+        description: Error is empty when the list was read and stored.
+        type: string
+      host_id:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostListsRead:
+    properties:
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListRead'
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostNoteView:
     properties:
@@ -3904,6 +4047,16 @@ definitions:
       plugin_id:
         type: string
       version:
+        type: string
+    type: object
+  internal_api.readHostListsBody:
+    properties:
+      host_ids:
+        items:
+          type: string
+        type: array
+      section:
+        description: Section is packages, services or listeners.
         type: string
     type: object
   internal_api.scopeChangeJSON:
@@ -7914,6 +8067,248 @@ paths:
       security:
       - BearerAuth: []
       summary: Search command history across a project
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/compare:
+    get:
+      description: |-
+        One section of 2 to 10 hosts of the project, from what is stored about
+        them, one row per item and one cell per host. A row is different, missing
+        (a host is known not to have it), hidden (a value is masked, so nothing is
+        said about it), unknown (the data does not say) or same;
+        rows come in that order, then by kind, group and name. Hosts without data
+        are listed with collected=false and do not count. Values are cut at 4 KiB
+        and 20 a cell, and a page at about 4 MiB. Facts and tags need hosts:read as
+        well; packages, services and listeners need rpc:invoke.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: Host IDs, 2 to 10 (repeatable)
+        in: query
+        items:
+          type: string
+        name: host
+        required: true
+        type: array
+      - description: facts | tags | environment | processes | ssh | packages | services
+          | listeners
+        in: query
+        name: section
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: 'Only rows of these statuses: different | missing | hidden |
+          unknown | same (repeatable)'
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
+      - description: Substring of the row's group or name
+        in: query
+        name: q
+        type: string
+      - description: 'The key of a row whose values are cut: only that row, with whole
+          values'
+        in: query
+        name: row
+        type: string
+      - description: Rows per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Comparison'
+        "400":
+          description: invalid section, status, row, limit or cursor, or not 2 to
+            10 hosts
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read, or what the section needs
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: a host is not in the project, or is archived
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: busy with other comparisons for 10 seconds; try again
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Compare hosts side by side
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/compare/export:
+    get:
+      description: |-
+        The comparison as an attachment, with whole values. format=csv (default)
+        has a column per host; format=json has the shape of the comparison. At most
+        10000 rows or about 32 MiB: X-Inventory-Truncated says whether there is more,
+        and X-Inventory-Next-Cursor is then the cursor to go on with. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: csv (default) | json
+        in: query
+        name: format
+        type: string
+      - collectionFormat: multi
+        description: Host IDs, 2 to 10 (repeatable)
+        in: query
+        items:
+          type: string
+        name: host
+        required: true
+        type: array
+      - description: As for the comparison
+        in: query
+        name: section
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: Only rows of these statuses (repeatable)
+        in: query
+        items:
+          type: string
+        name: status
+        type: array
+      - description: Substring of the row's group or name
+        in: query
+        name: q
+        type: string
+      - description: Max rows (default and cap 10000)
+        in: query
+        name: limit
+        type: integer
+      - description: X-Inventory-Next-Cursor of the previous export
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Comparison'
+        "400":
+          description: as for the comparison, or a format that is not csv or json
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read, or what the section needs
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: a host is not in the project, or is archived
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: busy with other comparisons for 10 seconds; try again
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Export a host comparison
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/compare/read:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Reads one of the lists that are not collected automatically from the agents
+        of up to 10 hosts, and stores it in place of the host's last one. Answers
+        with the outcome of each host: one that is offline, lacks the plugin or has
+        collection disabled by its policy keeps what was stored. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Hosts and section
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.readHostListsBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListsRead'
+        "400":
+          description: invalid body or section, or more than 10 hosts
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing rpc:invoke
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: a host is not in the project, or is archived
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Read packages, services or listening ports for a comparison
       tags:
       - inventory
   /api/v1/projects/{pid}/inventory/env/export:

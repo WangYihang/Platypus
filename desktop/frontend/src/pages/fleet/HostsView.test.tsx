@@ -148,6 +148,18 @@ describe("<HostsView>", () => {
         expect(await screen.findByRole("heading", { name: "Tag 3 hosts" })).toBeInTheDocument();
     });
 
+    it("compares two selected hosts", async () => {
+        const user = show();
+        await user.click(await screen.findByRole("checkbox", { name: "Select alpha" }));
+        const compare = () => screen.getByRole("button", { name: "Compare" });
+        expect(compare()).toBeDisabled();
+        await user.click(screen.getByRole("checkbox", { name: "Select beta" }));
+        await user.click(compare());
+        expect(screen.getByTestId("url")).toHaveTextContent(
+            "/projects/shop/inventory/compare?host=h-alpha&host=h-beta",
+        );
+    });
+
     it("shows hosts waiting for approval above the list, whatever the filter", async () => {
         const waiting = host("newcomer", { approval_status: "pending" });
         vi.mocked(listPendingApprovals).mockResolvedValue([waiting]);
