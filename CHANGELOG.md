@@ -693,8 +693,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   connection, while a host is away and after a restart of the server (#565).
   They are sent in parts that the host checks, and the file appears under its
   name only when it is whole. The button and drag and drop ask before they
-  replace a file. After a reload of the page an upload cannot be continued
-  yet. Needs an updated agent; with an older one a file is sent as before.
+  replace a file. Needs an updated agent; with an older one a file is sent as
+  before.
   Migration 000089.
 - (security) The security scan notices processes and kernel modules that are
   missing from one of the kernel's lists, and mounts that cover a process.
