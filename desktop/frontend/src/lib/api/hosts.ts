@@ -244,6 +244,7 @@ export interface RemoteIpInfo {
     is_private?: boolean;
     is_loopback?: boolean;
     country?: string;
+    country_code?: string;
     province?: string;
     city?: string;
     isp?: string;

@@ -295,6 +295,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server) The location of an IP address reads the current ip2region
+  database again. Its fields had moved, so the province showed the city,
+  the city showed the ISP, and the ISP showed the country code, in the web
+  UI, the API and the notifications. Databases in the older layouts still
+  work. The API has the ISO code as `country_code`.
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.

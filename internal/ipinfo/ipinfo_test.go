@@ -76,6 +76,11 @@ func TestLookupPublicV4Geo(t *testing.T) {
 	if got.Country == "" {
 		t.Errorf("expected non-empty Country for 8.8.8.8, got %+v", got)
 	}
+	// China Telecom, Fuzhou: every field is where it belongs, whichever
+	// layout the dataset has.
+	if got := Lookup("1.0.1.1"); got.Country != "中国" || got.Province != "福建省" || got.City != "福州市" {
+		t.Errorf("1.0.1.1 = %+v, want 福建省 福州市", got)
+	}
 	if got.IsPrivate {
 		t.Errorf("8.8.8.8 should not classify as private")
 	}
@@ -106,13 +111,21 @@ func TestLRUEviction(t *testing.T) {
 }
 
 func TestParseRegion(t *testing.T) {
-	country, province, city, isp := parseRegion("中国|0|江苏省|苏州市|电信")
-	if country != "中国" || province != "江苏省" || city != "苏州市" || isp != "电信" {
-		t.Errorf("parseRegion mismatch: %q %q %q %q", country, province, city, isp)
-	}
-	// Zero placeholders should normalise to empty.
-	country, province, city, isp = parseRegion("0|0|0|0|0")
-	if country != "" || province != "" || city != "" || isp != "" {
-		t.Errorf("expected all-empty for zero-only region, got %q %q %q %q", country, province, city, isp)
+	suzhou := Info{Country: "中国", Province: "江苏省", City: "苏州市", ISP: "电信"}
+	coded := suzhou
+	coded.CountryCode = "CN"
+	for region, want := range map[string]Info{
+		"中国|江苏省|苏州市|电信|CN":               coded,
+		"中国|江苏省|苏州市|电信":                  suzhou,
+		"中国|0|江苏省|苏州市|电信":                suzhou,
+		"中国|0|江苏省|苏州市|BT":                {Country: "中国", Province: "江苏省", City: "苏州市", ISP: "BT"},
+		"Japan|0|0|0|JP":                 {Country: "Japan", CountryCode: "JP"},
+		"0|0|0|0|0":                      {},
+		"Reserved|Reserved|Reserved|0|0": {},
+		"":                               {},
+	} {
+		if got := parseRegion(region); got != want {
+			t.Errorf("parseRegion(%q) = %+v, want %+v", region, got, want)
+		}
 	}
 }

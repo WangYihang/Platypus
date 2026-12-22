@@ -7048,6 +7048,10 @@ const docTemplate = `{
                 "country": {
                     "type": "string"
                 },
+                "country_code": {
+                    "description": "CountryCode is the ISO 3166 code; older datasets have none.",
+                    "type": "string"
+                },
                 "ip": {
                     "type": "string"
                 },
