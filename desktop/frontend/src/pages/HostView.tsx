@@ -12,7 +12,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     Host,
     HostSysInfo,
@@ -278,11 +278,11 @@ export default function HostView({ projectID, hostID }: Props) {
             <div style={{ padding: space[5] }}>
                 <div
                     style={{
-                        padding: `${space[3]}px ${space[4]}px`,
+                        padding: `${space[3]} ${space[4]}`,
                         border: `1px solid ${palette.danger}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                         color: palette.danger,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     {error}

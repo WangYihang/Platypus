@@ -13,7 +13,7 @@ import {
 import { ProjectSwitcherMenu } from "./ProjectSwitcher";
 import ServerSwitcher from "./ServerSwitcher";
 import UserMenu from "./UserMenu";
-import { palette, radius, space } from "./theme";
+import { font, palette, radius, space } from "./theme";
 
 interface Props {
     user: SessionUser;
@@ -56,7 +56,7 @@ export default function TopBar({
                 display: "flex",
                 alignItems: "center",
                 gap: space[2],
-                padding: `0 ${space[3]}px`,
+                padding: `0 ${space[3]}`,
                 background: palette.rail,
                 borderBottom: `1px solid ${palette.border}`,
             }}
@@ -104,12 +104,11 @@ function Brand() {
                 border: "none",
                 color: palette.textPrimary,
                 cursor: "pointer",
-                fontSize: 13,
+                fontSize: font.size.sm,
                 fontWeight: 600,
-                fontFamily: "var(--font-geist-mono)",
             }}
         >
-            <span aria-hidden style={{ fontSize: 14 }}>◇</span>
+            <span aria-hidden style={{ fontSize: font.size.base }}>◇</span>
             <span>Platypus</span>
         </button>
     );
@@ -210,13 +209,12 @@ function CmdKTrigger() {
                 width: 320,
                 maxWidth: "30vw",
                 height: 28,
-                padding: `0 ${space[2]}px 0 10px`,
+                padding: `0 ${space[2]} 0 10px`,
                 background: palette.surface,
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.md,
                 color: palette.textMuted,
-                fontFamily: "var(--font-geist-mono)",
-                fontSize: 12,
+                fontSize: font.size.xs,
                 cursor: "pointer",
                 textAlign: "left",
                 flexShrink: 0,
@@ -235,7 +233,7 @@ function CmdKTrigger() {
                     border: `1px solid ${palette.border}`,
                     borderRadius: radius.sm,
                     color: palette.textMuted,
-                    fontSize: 10,
+                    fontSize: font.size.xs,
                     lineHeight: 1.4,
                     flexShrink: 0,
                 }}

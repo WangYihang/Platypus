@@ -11,7 +11,7 @@ import {
 import Card from "../Card";
 import EmptyState from "../EmptyState";
 import ChartContainer from "./ChartContainer";
-import { font, palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 
 export interface BarPoint {
     label: string;
@@ -48,7 +48,7 @@ export default function BarChartCard({
                         gap: 6,
                         marginBottom: space[2],
                         color: palette.textSecondary,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                     }}
                 >
                     <span
@@ -57,7 +57,7 @@ export default function BarChartCard({
                             display: "inline-block",
                             width: 8,
                             height: 8,
-                            borderRadius: 999,
+                            borderRadius: radius.pill,
                             background: color,
                         }}
                     />
@@ -84,7 +84,7 @@ export default function BarChartCard({
                             <XAxis
                                 type="number"
                                 stroke={palette.textMuted}
-                                tick={{ fill: palette.textMuted, fontSize: 11, fontFamily: font.mono }}
+                                tick={{ fill: palette.textMuted, fontSize: font.size.xs }}
                                 tickLine={false}
                                 axisLine={{ stroke: palette.border }}
                                 allowDecimals={false}
@@ -93,7 +93,7 @@ export default function BarChartCard({
                                 type="category"
                                 dataKey="label"
                                 stroke={palette.textMuted}
-                                tick={{ fill: palette.textMuted, fontSize: 11, fontFamily: font.mono }}
+                                tick={{ fill: palette.textMuted, fontSize: font.size.xs }}
                                 tickLine={false}
                                 axisLine={false}
                                 width={120}
@@ -102,9 +102,9 @@ export default function BarChartCard({
                                 contentStyle={{
                                     background: palette.surface,
                                     border: `1px solid ${palette.borderStrong}`,
-                                    borderRadius: 6,
+                                    borderRadius: radius.md,
                                     color: palette.textPrimary,
-                                    fontSize: 12,
+                                    fontSize: font.size.xs,
                                 }}
                                 cursor={{ fill: palette.surfaceHover }}
                             />

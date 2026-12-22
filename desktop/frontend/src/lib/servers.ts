@@ -339,5 +339,5 @@ export interface Avatar {
 
 export function avatarFor(profile: ServerProfile): Avatar {
     const letter = profile.name.trim().charAt(0).toUpperCase() || "?";
-    return { letter, bg: avatarBg(profile.url), fg: "#ffffff" };
+    return { letter, bg: avatarBg(profile.url), fg: palette.accentFg };
 }

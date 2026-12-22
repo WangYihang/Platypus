@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import EmptyState from "../components/EmptyState";
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     MarketplacePlugin,
     MarketplaceRefreshStatus,
@@ -19,6 +19,7 @@ import {
 import { humanizeError } from "../lib/humanizeError";
 import { icons } from "../lib/icons";
 import { MARKETPLACE_SEARCH_PLACEHOLDER, TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
+import Mono from "@/components/Mono";
 
 // /marketplace — global page (not project-scoped) listing plugins
 // from the server's cached marketplace catalog. The cache is a SQLite
@@ -74,7 +75,7 @@ export default function MarketplacePage() {
                             alignItems: "center",
                             gap: space[2],
                             margin: 0,
-                            fontSize: 18,
+                            fontSize: font.size.lg,
                             fontWeight: 600,
                             color: palette.textPrimary,
                         }}
@@ -82,7 +83,7 @@ export default function MarketplacePage() {
                         <I.marketplace className="size-5" />
                         Marketplace
                     </h1>
-                    <p style={{ margin: 0, color: palette.textMuted, fontSize: 12 }}>
+                    <p style={{ margin: 0, color: palette.textMuted, fontSize: font.size.xs }}>
                         Community plugins cached from the platypus-plugins index. Pick one to
                         install on a host.
                     </p>
@@ -143,7 +144,7 @@ function RefreshStatusLine({
 }) {
     if (!status || status === "never_synced") {
         return (
-            <div style={{ fontSize: 12, color: palette.textMuted }}>
+            <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                 Catalog has never been synced.
             </div>
         );
@@ -153,7 +154,7 @@ function RefreshStatusLine({
     return (
         <div
             style={{
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: ok ? palette.textMuted : palette.danger,
                 display: "flex",
                 gap: space[1],
@@ -200,7 +201,7 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
         <li
             style={{
                 border: `1px solid ${palette.border}`,
-                borderRadius: 8,
+                borderRadius: radius.lg,
                 background: palette.surface,
             }}
         >
@@ -225,26 +226,26 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                 <h3
                     style={{
                         margin: 0,
-                        fontSize: 14,
+                        fontSize: font.size.base,
                         fontWeight: 600,
                         color: palette.textPrimary,
                     }}
                 >
                     {plugin.name}
                 </h3>
-                <span style={{ fontSize: 11, color: palette.textMuted }}>v{plugin.version}</span>
+                <Mono color={palette.textMuted}>v{plugin.version}</Mono>
             </div>
             <div
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
-                    fontFamily: "monospace",
+                    fontFamily: font.mono,
                 }}
             >
                 {plugin.plugin_id}
             </div>
             {plugin.description && (
-                <p style={{ margin: 0, fontSize: 12, color: palette.textSecondary }}>
+                <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
                     {plugin.description}
                 </p>
             )}
@@ -260,12 +261,12 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                     <span
                         key={c}
                         style={{
-                            fontSize: 10,
+                            fontSize: font.size.xs,
                             background: palette.surfaceHover,
                             color: palette.textPrimary,
                             padding: "2px 6px",
-                            borderRadius: 4,
-                            fontFamily: "monospace",
+                            borderRadius: radius.sm,
+                            fontFamily: font.mono,
                         }}
                     >
                         {c}
@@ -274,7 +275,7 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
             </div>
             <div
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     display: "flex",
                     justifyContent: "space-between",

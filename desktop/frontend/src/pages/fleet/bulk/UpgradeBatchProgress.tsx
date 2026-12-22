@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 
 import StatusPill from "@/components/StatusPill";
-import { palette, space } from "@/layout/theme";
+import { font, palette, space } from "@/layout/theme";
 import { type AgentUpgradeBatch, type AgentUpgradeBatchItem, getAgentUpgradeBatch } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 
@@ -103,7 +103,7 @@ export function BatchProgress({ batch, onDismiss }: { batch: AgentUpgradeBatch; 
                     key={it.agent_id}
                     data-testid={`agent-upgrade-item-${it.agent_id}`}
                     data-state={it.state}
-                    style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: 12 }}
+                    style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: font.size.xs }}
                 >
                     <span style={{ minWidth: 160 }}>{it.hostname || it.agent_id}</span>
                     <StatusPill tone={stateTone[it.state]}>{stateLabel[it.state]}</StatusPill>

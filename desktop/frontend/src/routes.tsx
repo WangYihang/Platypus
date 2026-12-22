@@ -110,10 +110,9 @@ function RootErrorBoundary() {
                 color: palette.textPrimary,
                 padding: "2rem",
                 textAlign: "center",
-                fontFamily: font.mono,
             }}
         >
-            <h1 style={{ marginBottom: "1rem", fontSize: "1.5rem", fontWeight: "bold" }}>
+            <h1 style={{ marginBottom: "1rem", fontSize: font.size.lg, fontWeight: "bold" }}>
                 Unexpected Application Error
             </h1>
             <p style={{ marginBottom: "2rem", color: palette.textMuted, maxWidth: "600px" }}>

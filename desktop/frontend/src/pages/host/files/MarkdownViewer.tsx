@@ -50,7 +50,7 @@ export default function MarkdownViewer({ projectID, sessionHash, path, size }: P
 
     if (error) {
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-red-500">
+            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
                 {error}
             </div>
         );

@@ -1,5 +1,5 @@
 import Mono from "../../../../components/Mono";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, space } from "../../../../layout/theme";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { archLabel, osLabel } from "../../../enrollment/platforms";
@@ -21,9 +21,9 @@ export default function ArchStep({ os, archList, value, onChange }: Props) {
         return (
             <div
                 style={{
-                    fontSize: 13,
+                    fontSize: font.size.sm,
                     color: palette.textSecondary,
-                    padding: `${space[3]}px 0`,
+                    padding: `${space[3]} 0`,
                 }}
             >
                 No OS selected — the install script will auto-detect both OS and
@@ -34,7 +34,7 @@ export default function ArchStep({ os, archList, value, onChange }: Props) {
     }
     return (
         <div className="space-y-3">
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Pick an architecture for <Mono>{osLabel(os)}</Mono>. Skipping
                 leaves the arch unbound; the install script auto-detects.
             </div>

@@ -11,7 +11,7 @@
 
 import RPCTable, { type Column } from "../shared/RPCTable";
 import { Badge, type BadgeTone } from "../shared/Badge";
-import { palette } from "../../../../layout/theme";
+import { font, palette } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
 
 interface Entry {
@@ -72,8 +72,8 @@ function Timestamp({ us }: { us: number | undefined }) {
     return (
         <span
             style={{
-                fontFamily: "monospace",
-                fontSize: 11,
+                fontFamily: font.mono,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
             }}
         >
@@ -96,18 +96,16 @@ const COLUMNS: ReadonlyArray<Column<Entry>> = [
     {
         field: "unit",
         label: "Unit",
+        mono: true,
         render: (row) => row.unit ?? row.identifier ?? row.comm ?? "—",
     },
     {
         field: "message",
         label: "Message",
+        mono: true,
         truncate: true,
         primary: true,
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 12 }}>
-                {row.message ?? ""}
-            </span>
-        ),
+        render: (row) => row.message ?? "",
     },
 ];
 

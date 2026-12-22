@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import Mono from "../../../components/Mono";
-import { palette } from "../../../layout/theme";
+import { font, palette, radius } from "../../../layout/theme";
 import { Host, getHost, replaceHost } from "../../../lib/api";
 import { humanizeError } from "../../../lib/humanizeError";
 import { qk } from "../../../lib/queryKeys";
@@ -64,14 +64,14 @@ export function ConflictBadge({ host }: { host: Host }) {
                 alignItems: "center",
                 gap: 4,
                 padding: "1px 6px",
-                borderRadius: 3,
-                fontSize: 11,
+                borderRadius: radius.sm,
+                fontSize: font.size.xs,
                 border: `1px solid ${palette.warning}`,
                 color: palette.warning,
             }}
         >
             <AlertTriangle className="size-3" />
-            {field} matches host <Mono size={11}>{name}</Mono>
+            {field} matches host <Mono>{name}</Mono>
         </span>
     );
 }

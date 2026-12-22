@@ -25,7 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 
-import { palette, radius } from "../theme";
+import { font, palette, radius } from "../theme";
 import {
     ServerProfile,
     avatarFor,
@@ -129,7 +129,7 @@ export default function SortableServerRow({
                             display: "inline-flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            fontSize: 11,
+                            fontSize: font.size.xs,
                             fontWeight: 600,
                             flexShrink: 0,
                         }}
@@ -143,7 +143,7 @@ export default function SortableServerRow({
                                 bottom: -2,
                                 width: 8,
                                 height: 8,
-                                borderRadius: 999,
+                                borderRadius: radius.pill,
                                 background: dotColor,
                                 border: `1.5px solid ${palette.surface}`,
                             }}
@@ -162,14 +162,13 @@ export default function SortableServerRow({
                             {unread > 0 && !active && (
                                 <span
                                     aria-label={`${unread} unread`}
-                                    className="rounded-full bg-danger px-1 text-[9px] font-semibold text-white"
-                                    style={{ background: palette.danger }}
+                                    className="rounded-full bg-danger-solid px-1 text-xs font-semibold text-on-solid"
                                 >
                                     {unread > 99 ? "99+" : unread}
                                 </span>
                             )}
                         </span>
-                        <span className="truncate font-mono text-[10px] text-text-muted">
+                        <span className="truncate font-mono text-xs text-text-muted">
                             {profile.url}
                         </span>
                     </span>
@@ -219,7 +218,7 @@ export default function SortableServerRow({
                     </Button>
                 </span>
                 {shortcut && (
-                    <span className="font-mono text-[10px] text-text-muted">
+                    <span className="font-mono text-xs text-text-muted">
                         {shortcut}
                     </span>
                 )}
@@ -285,7 +284,7 @@ function dotColorForState(state: ConnectionState, loggedIn: boolean): string {
     if (!loggedIn) return palette.textMuted;
     switch (state) {
         case "connected":
-            return palette.info;
+            return palette.success;
         case "connecting":
             return palette.warning;
         case "errored":

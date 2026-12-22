@@ -11,7 +11,7 @@ import type { DeclaredCapability } from "@/components/CapabilityConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { palette, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import { humanizeError } from "@/lib/humanizeError";
 import { MarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
 
@@ -49,9 +49,9 @@ export function TagChips({ filter }: { filter: ReturnType<typeof useTagFilter> }
                     aria-pressed={filter.active === t}
                     onClick={() => filter.toggle(t)}
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         padding: "1px 8px",
-                        borderRadius: 999,
+                        borderRadius: radius.pill,
                         cursor: "pointer",
                         border: `1px solid ${filter.active === t ? palette.info : palette.border}`,
                         color: filter.active === t ? palette.info : palette.textSecondary,
@@ -160,7 +160,7 @@ function PickerBody({
                                         width: "100%",
                                         textAlign: "left",
                                         border: `1px solid ${palette.border}`,
-                                        borderRadius: 8,
+                                        borderRadius: radius.lg,
                                         padding: space[3],
                                         background: palette.surface,
                                         cursor: "pointer",
@@ -178,7 +178,7 @@ function PickerBody({
                                     >
                                         <span
                                             style={{
-                                                fontSize: 13,
+                                                fontSize: font.size.sm,
                                                 fontWeight: 600,
                                                 color: palette.textPrimary,
                                             }}
@@ -187,7 +187,7 @@ function PickerBody({
                                         </span>
                                         <span
                                             style={{
-                                                fontSize: 11,
+                                                fontSize: font.size.xs,
                                                 color: palette.textMuted,
                                                 display: "flex",
                                                 gap: space[2],
@@ -200,9 +200,9 @@ function PickerBody({
                                     </div>
                                     <div
                                         style={{
-                                            fontSize: 11,
+                                            fontSize: font.size.xs,
                                             color: palette.textMuted,
-                                            fontFamily: "monospace",
+                                            fontFamily: font.mono,
                                         }}
                                     >
                                         {p.plugin_id}
@@ -210,7 +210,7 @@ function PickerBody({
                                     {p.description && (
                                         <div
                                             style={{
-                                                fontSize: 12,
+                                                fontSize: font.size.xs,
                                                 color: palette.textSecondary,
                                             }}
                                         >

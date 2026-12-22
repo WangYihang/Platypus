@@ -10,7 +10,7 @@
 import { useState } from "react";
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
 
 interface Package {
@@ -39,23 +39,25 @@ interface ListUpgradableResponse {
 }
 
 const INSTALLED_COLUMNS: ReadonlyArray<Column<Package>> = [
-    { field: "name", label: "Package", primary: true },
-    { field: "version", label: "Version" },
+    { field: "name", label: "Package", primary: true, mono: true },
+    { field: "version", label: "Version", mono: true },
     {
         field: "arch",
         label: "Arch",
+        mono: true,
         render: (row) => row.arch ?? "—",
     },
 ];
 
 const UPDATE_COLUMNS: ReadonlyArray<Column<Update>> = [
-    { field: "name", label: "Package", primary: true },
+    { field: "name", label: "Package", primary: true, mono: true },
     {
         field: "currentVersion",
         label: "Installed",
+        mono: true,
         render: (row) => row.currentVersion ?? "—",
     },
-    { field: "availableVersion", label: "Available" },
+    { field: "availableVersion", label: "Available", mono: true },
 ];
 
 type View = "installed" | "upgradable";
@@ -141,7 +143,7 @@ function ViewToggle({
                 gap: 2,
                 background: palette.surfaceHover,
                 padding: 2,
-                borderRadius: 6,
+                borderRadius: radius.md,
                 width: "fit-content",
             }}
         >
@@ -153,9 +155,9 @@ function ViewToggle({
                     onClick={() => onChange(v)}
                     style={{
                         padding: "4px 12px",
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         fontWeight: 500,
-                        borderRadius: 4,
+                        borderRadius: radius.sm,
                         border: "none",
                         cursor: "pointer",
                         background:

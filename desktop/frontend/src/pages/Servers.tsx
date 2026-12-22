@@ -22,7 +22,7 @@ import {
     reorderServers,
 } from "../lib/servers";
 import { useDragSensors } from "../lib/dnd";
-import { palette } from "../layout/theme";
+import { palette, radius } from "../layout/theme";
 
 import { Button } from "@/components/ui/button";
 
@@ -67,7 +67,7 @@ export default function Servers() {
             pills={
                 <StatusPills
                     pills={[
-                        { tone: "info", count: profiles.length, label: "saved" },
+                        { tone: "muted", count: profiles.length, label: "saved" },
                     ]}
                 />
             }
@@ -98,7 +98,7 @@ export default function Servers() {
                         gap: 4,
                         background: palette.surface,
                         border: `1px solid ${palette.border}`,
-                        borderRadius: 8,
+                        borderRadius: radius.lg,
                         padding: 6,
                     }}
                 >

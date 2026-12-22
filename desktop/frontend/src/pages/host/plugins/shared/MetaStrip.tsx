@@ -19,7 +19,7 @@ import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 
 // 15s is included so Network (refreshMs=15000) lands on a fixed
 // option rather than rendering as a blank <select>; 30s/60s cover
@@ -160,7 +160,7 @@ export function MetaStrip({
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: space[3],
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
             }}
         >
@@ -189,7 +189,7 @@ export function MetaStrip({
                 </Button>
                 <Label
                     htmlFor="rpc-refresh-interval"
-                    style={{ fontSize: 11, color: palette.textMuted }}
+                    style={{ fontSize: font.size.xs, color: palette.textMuted }}
                 >
                     Auto refresh
                 </Label>
@@ -206,7 +206,7 @@ export function MetaStrip({
                         background: palette.surface,
                         color: palette.textPrimary,
                         border: `1px solid ${palette.border}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                     }}
                 >
                     {(() => {

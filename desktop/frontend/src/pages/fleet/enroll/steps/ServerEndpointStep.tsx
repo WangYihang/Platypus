@@ -1,4 +1,4 @@
-import { palette } from "../../../../layout/theme";
+import { font, palette } from "../../../../layout/theme";
 import { Input } from "@/components/ui/input";
 
 interface Props {
@@ -9,7 +9,7 @@ interface Props {
 export default function ServerEndpointStep({ serverEndpoint, onChange }: Props) {
     return (
         <div className="space-y-3" data-testid="enroll-wizard-server">
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Set the host:port the agent should dial after install.
             </div>
             <Input
@@ -18,7 +18,7 @@ export default function ServerEndpointStep({ serverEndpoint, onChange }: Props) 
                 value={serverEndpoint}
                 onChange={(e) => onChange(e.target.value)}
             />
-            <div style={{ fontSize: 11, color: palette.textMuted }}>
+            <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                 Defaults to this server's unified ingress address.
             </div>
         </div>

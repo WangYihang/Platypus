@@ -42,6 +42,7 @@ const COLUMNS: ReadonlyArray<Column<Unit>> = [
     {
         field: "name",
         label: "Service",
+        mono: true,
         primary: true,
         render: (row) => row.name ?? row.label ?? "—",
     },

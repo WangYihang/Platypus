@@ -46,11 +46,11 @@ export default function MachineDetailPanel({
                                     className="size-2.5 rounded-full"
                                     style={{
                                         background: isUp
-                                            ? palette.info
+                                            ? palette.success
                                             : palette.textMuted,
                                     }}
                                 />
-                                <SheetTitle className="font-mono text-lg">
+                                <SheetTitle className="text-lg">
                                     {machine.hostname || machine.host_id.slice(0, 12)}
                                 </SheetTitle>
                             </div>
@@ -68,7 +68,7 @@ export default function MachineDetailPanel({
                                 <h3 className="text-sm font-medium mb-4">System Stats</h3>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1">
-                                        <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
+                                        <div className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">
                                             <span>CPU</span>
                                             <span>{sys?.cpu_percent?.toFixed(1) ?? 0}%</span>
                                         </div>
@@ -77,7 +77,7 @@ export default function MachineDetailPanel({
                                         </div>
                                     </div>
                                     <div className="space-y-1">
-                                        <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
+                                        <div className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">
                                             <span>Memory</span>
                                             <span>{sys?.mem_percent?.toFixed(1) ?? 0}%</span>
                                         </div>
@@ -143,7 +143,7 @@ function Sparkline({ data }: { data: Array<{ t: number; v: number }> }) {
                 <Line
                     type="monotone"
                     dataKey="v"
-                    stroke="#0070f3"
+                    stroke={palette.info}
                     strokeWidth={1.5}
                     dot={false}
                     isAnimationActive={false}

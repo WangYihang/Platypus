@@ -10,7 +10,7 @@ import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../../components/Mono";
 import RefreshButton from "../../../components/RefreshButton";
 import Toolbar from "../../../components/Toolbar";
-import { palette, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import {
     EnrollmentTokenListItem,
     IssueEnrollmentTokenResponse,
@@ -132,11 +132,11 @@ export default function PATPanel({ projectID }: Props) {
                 <div
                     style={{
                         marginBottom: space[3],
-                        padding: `${space[3]}px ${space[4]}px`,
+                        padding: `${space[3]} ${space[4]}`,
                         border: `1px solid ${palette.danger}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                         color: palette.danger,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     {humanizeError(error)}
@@ -194,7 +194,7 @@ export default function PATPanel({ projectID }: Props) {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={confirmRevoke}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            variant="destructive"
                         >
                             Revoke
                         </AlertDialogAction>

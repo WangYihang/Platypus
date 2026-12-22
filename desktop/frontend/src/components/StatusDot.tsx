@@ -9,15 +9,15 @@ interface Props {
 }
 
 const colors: Record<Status, string> = {
-    online: palette.info,
+    online: palette.success,
     offline: palette.textMuted,
     warning: palette.warning,
     error: palette.danger,
 };
 
 // StatusDot is a tiny round indicator for online/offline-style states.
-// Online gets a subtle outer halo so it visually pops vs. neutral
-// offline/error variants.
+// Online has a halo and offline is a ring, so they differ by more than
+// colour.
 export default function StatusDot({ status, size = 8, title }: Props) {
     const color = colors[status];
     const isOnline = status === "online";
@@ -30,10 +30,10 @@ export default function StatusDot({ status, size = 8, title }: Props) {
                 width: size,
                 height: size,
                 borderRadius: "50%",
-                background: color,
+                background: status === "offline" ? undefined : color,
+                border: status === "offline" ? `2px solid ${color}` : undefined,
                 flexShrink: 0,
-                boxShadow: isOnline ? `0 0 0 3px rgba(62,207,142,0.15)` : undefined,
-                opacity: status === "offline" ? 0.6 : 1,
+                boxShadow: isOnline ? `0 0 0 3px ${palette.successSoft}` : undefined,
             }}
         />
     );

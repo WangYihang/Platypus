@@ -42,7 +42,7 @@ export default function MediaViewer({
 
     if (error) {
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-red-500">
+            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
                 {error}
             </div>
         );
@@ -65,7 +65,7 @@ export default function MediaViewer({
                     {mime || kind} · {humanize(size)}
                 </div>
             </div>
-            <div className="flex flex-1 items-center justify-center overflow-auto bg-[color:var(--muted)] p-4">
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-muted p-4">
                 {kind === "video" ? (
                     // preload="metadata" pulls just the head/MOOV so
                     // duration + dimensions render without

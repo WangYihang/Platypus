@@ -94,7 +94,7 @@ const Tile = memo(function Tile({
                 // renders ~12 columns on a 1440 viewport instead of ~7.
                 // Padding and gap tightened to match. The file size
                 // line is already 10 px so it stays unchanged.
-                "group relative flex w-20 flex-col items-center gap-0.5 rounded-md border border-transparent p-1.5 text-center text-[11px]",
+                "group relative flex w-20 flex-col items-center gap-0.5 rounded-md border border-transparent p-1.5 text-center text-xs",
                 "hover:bg-accent",
                 isSelected && "border-primary bg-accent",
                 isDropTarget && "outline outline-2 outline-primary",
@@ -120,7 +120,7 @@ const Tile = memo(function Tile({
             </div>
             <div className="w-full truncate font-mono">{entry.name}</div>
             {!entry.isDir && (
-                <div className="text-[10px] text-muted-foreground">{humanize(entry.size)}</div>
+                <div className="text-xs text-muted-foreground">{humanize(entry.size)}</div>
             )}
         </button>
     );

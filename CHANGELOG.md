@@ -382,6 +382,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   system plugin**, installed on every Linux host with the scopes listed
   below, once its signed bundle is in the server; until then nothing is
   collected and the status says `collector_missing`. (#444)
+- (ui) One source for the look of the web and desktop UI. (#527)
+  - `src/style.css` holds every colour, radius, spacing step and font;
+    `layout/theme.ts` refers to its CSS variables. A test keeps raw
+    colours and font sizes out of the components.
+  - Text is set in Geist Sans, bundled with the app; Geist Mono is kept
+    for machine values (IPs, IDs, hashes, paths, commands, versions,
+    logs, code, the terminal). Five type sizes, none below 12px.
+  - Borders are a quiet grey; tables, buttons and inputs used to get
+    near-white lines.
+  - Muted text has at least 4.5:1 contrast on every surface.
+  - Each status colour has one meaning: green healthy or online, grey
+    offline, amber warning, red failure or destructive, blue link, focus
+    or information. The online dot is green everywhere (it was blue) and
+    roles are neutral.
+
 - (inventory) The inventory policy takes and returns the automatic
   collection switches as one map keyed by kind, `collect`
   (`{"environment": true, "command_history": false}`), on

@@ -23,9 +23,9 @@ export default function IncompleteListingNotice({ loaded, hasMore }: Props) {
         <div
             role="status"
             data-testid="files-incomplete-notice"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-warning/40 bg-warning-soft px-3 py-1.5 text-xs"
         >
-            <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
+            <AlertTriangle className="size-3.5 shrink-0 text-warning" />
             <div className="min-w-0 flex-1">
                 <span className="font-medium">
                     {hasMore

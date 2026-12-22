@@ -12,7 +12,7 @@ import {
     SUPPORTED_LANGUAGES,
     type SupportedLanguage,
 } from "../i18n";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import {
     PreferenceDefs,
     preferenceDefaults,
@@ -380,9 +380,8 @@ function ResetRow({ keys }: { keys: Array<keyof PreferenceDefs> }) {
         >
             <span
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
-                    fontFamily: "var(--font-geist-mono)",
                 }}
                 title={defaultsSummary}
             >

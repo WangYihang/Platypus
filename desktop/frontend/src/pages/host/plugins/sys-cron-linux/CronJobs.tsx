@@ -35,11 +35,8 @@ const COLUMNS: ReadonlyArray<Column<CronJob>> = [
     {
         field: "schedule",
         label: "Schedule",
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 12 }}>
-                {row.schedule || "—"}
-            </span>
-        ),
+        mono: true,
+        render: (row) => row.schedule || "—",
     },
     {
         field: "user",
@@ -49,13 +46,10 @@ const COLUMNS: ReadonlyArray<Column<CronJob>> = [
     {
         field: "command",
         label: "Command",
+        mono: true,
         primary: true,
         truncate: true,
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 12 }}>
-                {row.command || "—"}
-            </span>
-        ),
+        render: (row) => row.command || "—",
     },
     {
         field: "kind",
@@ -65,6 +59,7 @@ const COLUMNS: ReadonlyArray<Column<CronJob>> = [
     {
         field: "source",
         label: "Source",
+        mono: true,
         truncate: true,
         render: (row) => row.source || "—",
     },

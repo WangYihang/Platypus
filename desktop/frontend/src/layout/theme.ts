@@ -1,108 +1,100 @@
-// Single source of truth for the Vercel-inspired visual system.
+// Names for inline styles of the design tokens in style.css, which is
+// the only place that holds their values. Prefer Tailwind utilities
+// (bg-surface, text-danger, p-4, text-sm, font-mono) in new code.
 //
-// Two kinds of consumers read these tokens:
-//   · inline-style React (palette.textMuted, space[4], radius.md, …).
-//     The transitional files that haven't been rewritten to Tailwind
-//     classes still use this TS-side mirror.
-//   · shadcn/ui + Tailwind utilities. style.css hoists the same values
-//     into CSS variables (:root) and Tailwind theme keys (@theme inline),
-//     so `bg-surface`, `text-text-muted`, `rounded-md`, `bg-primary`,
-//     etc. resolve to the same numbers / hex codes you see below.
-//
-// Keep this file and the :root / @theme blocks in style.css in sync —
-// change values here, update style.css verbatim, and rebuild.
+// These are CSS variable references, not colours or numbers: code that
+// computes with a value or draws on a canvas goes through
+// lib/cssValue.ts. A tint is a -soft token or color-mix(), never a
+// suffix on the string.
 
-// --- Palette ---------------------------------------------------------
-// Vercel-style neutral grays. Three visible surface tiers — main (the
-// content background, slightly lighter than rail/sidebar so the focus
-// area pops forward) and surface (cards on top of main). Rail + sidebar
-// share a darker background so the chrome reads as separate from the
-// content. Borders carry the structure; no shadows.
 export const palette = {
-    // Region backgrounds.
-    rail: "#0a0a0a",
-    sidebar: "#0a0a0a",
-    main: "#0d0d0d",
-    detailRail: "#0a0a0a",
+    // Surfaces, darkest first. Borders carry the structure, not shadows.
+    rail: "var(--color-rail)",
+    main: "var(--color-main)",
+    surface: "var(--color-surface)",
+    surfaceHover: "var(--color-surface-hover)",
+    border: "var(--color-border)",
+    borderStrong: "var(--color-border-strong)",
+    overlay: "var(--color-overlay)",
 
-    // Surfaces & borders. main / surface used to be #111 vs #1a1a1a,
-    // only 9 RGB units apart and effectively indistinguishable in
-    // dark mode. Keep these in sync with --color-main / --color-surface
-    // in style.css; the spec at e2e/specs/50-surface-vs-main-contrast
-    // pins the channel delta at >= 12 so the regression can't sneak
-    // back in.
-    surface: "#1f1f1f",
-    surfaceHover: "#262626",
-    border: "#2e2e2e",
-    borderStrong: "#525252",
+    textPrimary: "var(--color-text-primary)",
+    textSecondary: "var(--color-text-secondary)",
+    textMuted: "var(--color-text-muted)",
 
-    // Text.
-    textPrimary: "#fafafa",
-    textSecondary: "#a1a1a1",
-    textMuted: "#737373",
+    // Primary fill: near-white with dark text.
+    accent: "var(--color-brand)",
+    accentFg: "var(--color-brand-fg)",
 
-    // Accent (Vercel uses near-white for primary fills).
-    accent: "#fafafa",
-    accentFg: "#0a0a0a",
+    // Status: green healthy / online, amber warning, red failure or
+    // destructive, blue link / focus / information. Offline is textMuted.
+    // Plain for text, icons and lines; Solid for a fill under onSolid
+    // text; Soft for a tint under text of the plain colour.
+    success: "var(--color-success)",
+    successSoft: "var(--color-success-soft)",
+    warning: "var(--color-warning)",
+    warningSoft: "var(--color-warning-soft)",
+    danger: "var(--color-danger)",
+    dangerSolid: "var(--color-danger-solid)",
+    dangerSoft: "var(--color-danger-soft)",
+    info: "var(--color-info)",
+    infoSoft: "var(--color-info-soft)",
+    onSolid: "var(--color-on-solid)",
 
-    // Status / intent.
-    //
-    // Names follow what the user reads: success = green (operation
-    // succeeded), info = blue (informational accent / focus rings /
-    // "this finished" pills), warning = amber, danger = red. The
-    // previous tokens success (blue) / successDot (green) had it
-    // backwards — surfaces showed a blue "Pending" pill that read
-    // as success while the actual success colour hid behind a
-    // -dot suffix.
-    success: "#3ECF8E",
-    info: "#0070f3",
-    // infoSoft is the translucent companion of info, used by the
-    // status-bar pills to "light up" without changing layout when a
-    // count > 0 (operator: "太不显眼"). Same hue, ~12% alpha, sits
-    // happily over the rail without bleeding into adjacent text.
-    infoSoft: "rgba(0, 112, 243, 0.18)",
-    danger: "#ee0000",
-    warning: "#f5a623",
-
-    // Server-rail tile backgrounds. One stable bucket per URL via
-    // avatarBg() in lib/servers.ts; the letter sits on top. Ten
-    // colours keeps collision density low even at the 16-profile cap
-    // without turning the rail into a rainbow.
+    // Tell servers and hosts apart (lib/colors.ts); accentFg goes on top.
     avatarBgs: [
-        "#3b82f6", "#8b5cf6", "#ec4899", "#ef4444", "#f97316",
-        "#eab308", "#22c55e", "#14b8a6", "#06b6d4", "#6366f1",
-    ] as const,
+        "var(--color-hue-blue)",
+        "var(--color-hue-violet)",
+        "var(--color-hue-pink)",
+        "var(--color-hue-red)",
+        "var(--color-hue-orange)",
+        "var(--color-hue-yellow)",
+        "var(--color-hue-green)",
+        "var(--color-hue-teal)",
+        "var(--color-hue-cyan)",
+        "var(--color-hue-indigo)",
+    ],
 } as const;
 
-// Spacing / radius / font tokens. Components consume these instead of
-// magic numbers so density tweaks land in one place.
-export const radius = { sm: 4, md: 6, lg: 8, pill: 9999 } as const;
-export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
-// Every UI surface renders in Geist Mono per the Round-3 redesign;
-// the previous `font.sans` alias was dropped after all inline-style
-// consumers were migrated. Components that need to opt out of the
-// global mono can reach for `font-sans` Tailwind utility — but that
-// utility is also remapped to mono in style.css's @theme block, so
-// the entire app is mono-by-default with no escape hatch shipping
-// today.
+export type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+
+// tones is text (or an icon) on its own tint: badges, chips, severity.
+export const tones: Record<Tone, { fg: string; bg: string }> = {
+    neutral: { fg: palette.textSecondary, bg: palette.surfaceHover },
+    success: { fg: palette.success, bg: palette.successSoft },
+    warning: { fg: palette.warning, bg: palette.warningSoft },
+    danger: { fg: palette.danger, bg: palette.dangerSoft },
+    info: { fg: palette.info, bg: palette.infoSoft },
+};
+
+export const radius = {
+    sm: "var(--radius-sm)",
+    md: "var(--radius-md)",
+    lg: "var(--radius-lg)",
+    pill: "var(--radius-pill)",
+} as const;
+
+// Steps of --spacing, the unit Tailwind's p-2, gap-4, … count in.
+const step = <N extends number>(n: N) => `calc(var(--spacing) * ${n})` as const;
+export const space = {
+    1: step(1),
+    2: step(2),
+    3: step(3),
+    4: step(4),
+    5: step(5),
+    6: step(6),
+    8: step(8),
+} as const;
+
+// mono is for machine values only: IPs, IDs, hashes, paths, commands,
+// versions, logs, code and the terminal. Text is sans without asking.
 export const font = {
-    mono: "var(--font-geist-mono)",
-} as const;
-
-// Region widths. Kept here so CSS transitions can read them and the
-// collapsed states animate predictably.
-//
-// 2026-04 density pass: the original widths were sized for a 1080p
-// laptop with a sparse nav. On 1440p+ the 280-wide sidebar plus the
-// 56-tall page header pushed the file list to ~30% of the viewport
-// before the operator could see a single row. Tighter defaults bring
-// that back without forcing every consumer to opt in via a density
-// toggle. The ResizablePanel still lets the user widen the sidebar
-// if their monitor permits. `profileRailWidth` was retired when the
-// standalone ServerRail column was folded into ProjectSidebar's
-// header (now ServerSwitcher.tsx).
-export const layout = {
-    sidebarWidth: 220,
-    detailRailWidth: 220,
-    mainHeaderHeight: 40,
+    sans: "var(--font-sans)",
+    mono: "var(--font-mono)",
+    size: {
+        xs: "var(--text-xs)",
+        sm: "var(--text-sm)",
+        base: "var(--text-base)",
+        lg: "var(--text-lg)",
+        xl: "var(--text-xl)",
+    },
 } as const;

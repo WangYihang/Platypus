@@ -18,7 +18,7 @@ export default function Toolbar({ left, right }: Props) {
                 display: "flex",
                 alignItems: "center",
                 gap: space[3],
-                padding: `${space[3]}px ${space[8]}px`,
+                padding: `${space[3]} ${space[8]}`,
                 borderBottom: `1px solid ${palette.border}`,
             }}
         >

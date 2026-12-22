@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 
 // StatusPills renders the inline status row that mockups place beside
 // page titles: `Fleet · 10 online · 1 offline · 1 warn`. Each pill is
@@ -67,11 +67,11 @@ export default function StatusPills({ pills }: Props) {
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 6,
-                        padding: `2px ${space[2]}px`,
+                        padding: `2px ${space[2]}`,
                         border: `1px solid ${palette.border}`,
-                        borderRadius: 4,
+                        borderRadius: radius.sm,
                         color: palette.textSecondary,
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         whiteSpace: "nowrap",
                     }}
                 >

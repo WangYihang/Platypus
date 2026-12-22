@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { TerminalSquare } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import { colorForId } from "../lib/colors";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -69,7 +69,7 @@ export default function TerminalsPill() {
                         border: `1px solid ${palette.info}`,
                         borderRadius: radius.pill,
                         color: palette.info,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         fontWeight: 600,
                         cursor: "pointer",
                     }}
@@ -79,7 +79,7 @@ export default function TerminalsPill() {
                         style={{
                             width: 6,
                             height: 6,
-                            borderRadius: 999,
+                            borderRadius: radius.pill,
                             background: palette.info,
                         }}
                     />
@@ -90,8 +90,8 @@ export default function TerminalsPill() {
             <PopoverContent side="top" align="end" className="w-[260px] p-1">
                 <div
                     style={{
-                        padding: `${space[1]}px ${space[2]}px ${space[2]}px`,
-                        fontSize: 11,
+                        padding: `${space[1]} ${space[2]} ${space[2]}`,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
                         borderBottom: `1px solid ${palette.border}`,
                     }}
@@ -162,8 +162,8 @@ function HostGroup({
                     display: "flex",
                     alignItems: "center",
                     gap: space[2],
-                    padding: `${space[1]}px ${space[2]}px`,
-                    fontSize: 11,
+                    padding: `${space[1]} ${space[2]}`,
+                    fontSize: font.size.xs,
                     fontWeight: 500,
                     color: palette.textSecondary,
                 }}
@@ -173,7 +173,7 @@ function HostGroup({
                     style={{
                         width: 8,
                         height: 8,
-                        borderRadius: 999,
+                        borderRadius: radius.pill,
                         background: accent,
                         flexShrink: 0,
                     }}
@@ -199,11 +199,11 @@ function HostGroup({
                             display: "flex",
                             alignItems: "center",
                             gap: space[2],
-                            padding: `${space[1]}px ${space[2]}px ${space[1]}px ${space[5]}px`,
+                            padding: `${space[1]} ${space[2]} ${space[1]} ${space[5]}`,
                             background: "transparent",
                             border: "none",
                             color: palette.textPrimary,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             cursor: "pointer",
                             textAlign: "left",
                             borderRadius: radius.sm,

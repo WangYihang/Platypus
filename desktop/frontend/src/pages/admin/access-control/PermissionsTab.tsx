@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import Card from "../../../components/Card";
 import Mono from "../../../components/Mono";
-import { palette } from "../../../layout/theme";
+import { font, palette } from "../../../layout/theme";
 import { type RBACPermission, listRBACPermissions } from "../../../lib/api";
 import { humanizeError } from "../../../lib/humanizeError";
 import { qk } from "../../../lib/queryKeys";
@@ -49,10 +49,10 @@ export default function PermissionsTab() {
                             {perms.map((p) => (
                                 <TableRow key={p.slug}>
                                     <TableCell className="w-[220px]">
-                                        <Mono size={12}>{p.slug}</Mono>
+                                        <Mono>{p.slug}</Mono>
                                     </TableCell>
                                     <TableCell>
-                                        <span style={{ color: palette.textSecondary, fontSize: 13 }}>
+                                        <span style={{ color: palette.textSecondary, fontSize: font.size.sm }}>
                                             {p.description}
                                         </span>
                                     </TableCell>

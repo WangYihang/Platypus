@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
 
 export default function WelcomeStep({ onNext }: { onNext: () => void }) {
@@ -12,7 +12,7 @@ export default function WelcomeStep({ onNext }: { onNext: () => void }) {
                 <h1
                     style={{
                         margin: 0,
-                        fontSize: 28,
+                        fontSize: font.size.xl,
                         fontWeight: 600,
                         letterSpacing: -0.3,
                     }}
@@ -21,9 +21,9 @@ export default function WelcomeStep({ onNext }: { onNext: () => void }) {
                 </h1>
                 <p
                     style={{
-                        margin: `${space[2]}px 0 0`,
+                        margin: `${space[2]} 0 0`,
                         color: palette.textSecondary,
-                        fontSize: 14,
+                        fontSize: font.size.base,
                         lineHeight: 1.6,
                     }}
                 >

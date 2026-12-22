@@ -105,7 +105,7 @@ describe("servers — pure helpers", () => {
             createdAt: 0,
         });
         expect(a.letter).toBe("A");
-        expect(a.fg).toBe("#ffffff");
+        expect(a.fg).toBe("var(--color-brand-fg)");
     });
 });
 

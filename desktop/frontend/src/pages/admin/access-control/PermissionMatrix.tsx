@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import Mono from "../../../components/Mono";
-import { palette, space } from "../../../layout/theme";
+import { font, palette, space } from "../../../layout/theme";
 import { type RBACPermission } from "../../../lib/api";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -32,7 +32,7 @@ export default function PermissionMatrix({ permissions, selected, onToggle }: Pr
                 <div key={resource}>
                     <div
                         style={{
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             color: palette.textMuted,
                             marginBottom: space[1],
                             textTransform: "uppercase",
@@ -56,7 +56,7 @@ export default function PermissionMatrix({ permissions, selected, onToggle }: Pr
                                     display: "flex",
                                     alignItems: "flex-start",
                                     gap: space[2],
-                                    fontSize: 13,
+                                    fontSize: font.size.sm,
                                     cursor: "pointer",
                                 }}
                             >
@@ -66,11 +66,11 @@ export default function PermissionMatrix({ permissions, selected, onToggle }: Pr
                                     onCheckedChange={() => onToggle(p.slug)}
                                 />
                                 <div>
-                                    <Mono size={12}>{p.slug}</Mono>
+                                    <Mono>{p.slug}</Mono>
                                     <div
                                         style={{
                                             color: palette.textMuted,
-                                            fontSize: 11,
+                                            fontSize: font.size.xs,
                                             marginTop: 2,
                                         }}
                                     >

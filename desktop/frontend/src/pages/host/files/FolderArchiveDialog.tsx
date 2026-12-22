@@ -12,7 +12,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { palette, radius, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
+import Mono from "@/components/Mono";
 
 import {
     ARCHIVE_FORMATS,
@@ -88,7 +89,7 @@ export default function FolderArchiveDialog({
                         paddingTop: space[1],
                     }}
                 >
-                    <div style={{ fontSize: 12, color: palette.textMuted }}>
+                    <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                         Packaging:
                     </div>
                     <div
@@ -98,11 +99,11 @@ export default function FolderArchiveDialog({
                             gap: space[1],
                             border: `1px solid ${palette.border}`,
                             borderRadius: radius.sm,
-                            padding: `${space[2]}px ${space[3]}px`,
+                            padding: `${space[2]} ${space[3]}`,
                             maxHeight: 100,
                             overflowY: "auto",
-                            fontSize: 12,
-                            fontFamily: "var(--font-geist-mono)",
+                            fontSize: font.size.xs,
+                            fontFamily: font.mono,
                             color: palette.textPrimary,
                         }}
                     >
@@ -113,7 +114,7 @@ export default function FolderArchiveDialog({
                                     background: palette.surface,
                                     border: `1px solid ${palette.border}`,
                                     borderRadius: radius.sm,
-                                    padding: `1px ${space[2]}px`,
+                                    padding: `1px ${space[2]}`,
                                 }}
                             >
                                 {n}
@@ -132,7 +133,7 @@ export default function FolderArchiveDialog({
                     >
                         <legend
                             style={{
-                                fontSize: 12,
+                                fontSize: font.size.xs,
                                 color: palette.textMuted,
                                 marginBottom: space[1],
                             }}
@@ -146,13 +147,13 @@ export default function FolderArchiveDialog({
                                     display: "flex",
                                     alignItems: "center",
                                     gap: space[2],
-                                    padding: `${space[2]}px ${space[3]}px`,
+                                    padding: `${space[2]} ${space[3]}`,
                                     border: `1px solid ${
                                         format === f ? palette.borderStrong : palette.border
                                     }`,
                                     borderRadius: radius.sm,
                                     cursor: "pointer",
-                                    fontSize: 13,
+                                    fontSize: font.size.sm,
                                     color: palette.textPrimary,
                                     background:
                                         format === f
@@ -179,12 +180,11 @@ export default function FolderArchiveDialog({
                     </fieldset>
                     <div
                         style={{
-                            fontSize: 11,
+                            fontSize: font.size.xs,
                             color: palette.textMuted,
-                            fontFamily: "var(--font-geist-mono)",
                         }}
                     >
-                        Saved as <span style={{ color: palette.textSecondary }}>{filename}</span>
+                        Saved as <Mono color={palette.textSecondary}>{filename}</Mono>
                     </div>
                 </div>
                 <DialogFooter>

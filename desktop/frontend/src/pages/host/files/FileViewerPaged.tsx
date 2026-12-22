@@ -128,7 +128,7 @@ export default function FileViewerPaged({ projectID, sessionHash, path, size, on
                         Reading bytes {offset}–{Math.min(offset + PAGE_SIZE, size)}…
                     </div>
                 ) : error ? (
-                    <div className="flex h-full items-center justify-center text-sm text-red-500">
+                    <div className="flex h-full items-center justify-center text-sm text-danger">
                         {error}
                     </div>
                 ) : (

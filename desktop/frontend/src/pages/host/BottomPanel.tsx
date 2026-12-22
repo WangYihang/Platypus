@@ -2,7 +2,7 @@ import { ReactNode, useEffect } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 
 export type BottomTab = "processes" | "logs";
 
@@ -62,11 +62,11 @@ export default function BottomPanel({
                 alignItems: "center",
                 gap: space[2],
                 height: HEADER_PX,
-                padding: `0 ${space[3]}px`,
+                padding: `0 ${space[3]}`,
                 borderTop: `1px solid ${palette.border}`,
                 borderBottom: open ? `1px solid ${palette.border}` : "none",
                 background: palette.rail,
-                fontSize: 11,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
             }}
         >
@@ -162,7 +162,7 @@ function PanelTab({
                 border: "none",
                 padding: "4px 8px",
                 cursor: "pointer",
-                fontSize: 11,
+                fontSize: font.size.xs,
                 fontWeight: active ? 600 : 500,
                 color: active ? palette.textPrimary : palette.textMuted,
                 borderBottom: active ? `1px solid ${palette.accent}` : "1px solid transparent",
@@ -185,5 +185,5 @@ const iconBtnStyle: React.CSSProperties = {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 4,
+    borderRadius: radius.sm,
 };

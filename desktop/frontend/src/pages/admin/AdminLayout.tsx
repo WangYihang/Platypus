@@ -34,7 +34,7 @@ export default function AdminLayout() {
             <div
                 style={{
                     flexShrink: 0,
-                    padding: `${space[2]}px ${space[4]}px`,
+                    padding: `${space[2]} ${space[4]}`,
                     background: palette.rail,
                     borderBottom: `1px solid ${palette.border}`,
                 }}

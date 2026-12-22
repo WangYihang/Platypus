@@ -1,6 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { normaliseURL } from "../../lib/servers";
 import { Label } from "@/components/ui/label";
 
@@ -22,7 +22,7 @@ export function Field({
         <div>
             <Label
                 style={{
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textSecondary,
                     marginBottom: 4,
                     display: "inline-block",
@@ -35,7 +35,7 @@ export function Field({
                 <div
                     style={{
                         marginTop: 6,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
                         lineHeight: 1.5,
                     }}
@@ -59,14 +59,14 @@ export function ConfirmedBanner({ url, hint }: { url: string; hint: string }) {
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.md,
                 color: palette.textSecondary,
-                fontSize: 12,
+                fontSize: font.size.xs,
             }}
         >
-            <CheckCircle2 className="size-4" style={{ color: palette.info }} />
+            <CheckCircle2 className="size-4" style={{ color: palette.success }} />
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div
                     style={{
-                        fontFamily: "var(--font-geist-mono)",
+                        fontFamily: font.mono,
                         color: palette.textPrimary,
                         whiteSpace: "nowrap",
                         overflow: "hidden",
@@ -91,8 +91,8 @@ export function ProgressPill({ step, total }: { step: number; total: number }) {
                 justifyContent: "center",
                 marginBottom: space[4],
                 color: palette.textMuted,
-                fontSize: 12,
-                fontFamily: "var(--font-geist-mono)",
+                fontSize: font.size.xs,
+                fontFamily: font.mono,
             }}
         >
             <span>
@@ -105,7 +105,7 @@ export function ProgressPill({ step, total }: { step: number; total: number }) {
                         style={{
                             width: 24,
                             height: 3,
-                            borderRadius: 2,
+                            borderRadius: radius.pill,
                             background: i < step ? palette.textPrimary : palette.border,
                         }}
                     />

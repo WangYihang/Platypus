@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Card from "../../components/Card";
 import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
-import { space } from "../../layout/theme";
+import { font, space } from "../../layout/theme";
 import {
     HistoryMatch,
     HistorySearchOpts,
@@ -109,8 +109,8 @@ function HistoryResults({ entries, projectSlug }: { entries: HistoryMatch[]; pro
                             <TableBody>
                                 {g.rows.map((e) => (
                                     <TableRow key={e.id}>
-                                        <TableCell style={{ fontSize: 11 }}>{entryTime(e)}</TableCell>
-                                        <TableCell style={{ fontSize: 11 }}>{e.username}</TableCell>
+                                        <TableCell style={{ fontSize: font.size.xs }}>{entryTime(e)}</TableCell>
+                                        <TableCell style={{ fontSize: font.size.xs }}>{e.username}</TableCell>
                                         <TableCell style={{ wordBreak: "break-all" }}>
                                             <Mono>
                                                 {e.command.length > MAX_DISPLAYED_COMMAND
@@ -118,7 +118,7 @@ function HistoryResults({ entries, projectSlug }: { entries: HistoryMatch[]; pro
                                                     : e.command}
                                             </Mono>
                                         </TableCell>
-                                        <TableCell style={{ fontSize: 11 }}>{e.source_path}</TableCell>
+                                        <TableCell style={{ fontSize: font.size.xs }}>{e.source_path}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -143,7 +143,7 @@ function Pager({
 }) {
     if (total <= HISTORY_SEARCH_LIMIT && offset === 0) return null;
     return (
-        <div style={{ display: "flex", gap: space[2], alignItems: "center", fontSize: 12 }}>
+        <div style={{ display: "flex", gap: space[2], alignItems: "center", fontSize: font.size.xs }}>
             <Button size="sm" variant="outline" disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - HISTORY_SEARCH_LIMIT))}>
                 Previous
             </Button>

@@ -1,7 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import FieldError from "@/components/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,14 +38,14 @@ export default function LoginStep({
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <ConfirmedBanner url={url} hint={t("login.title")} />
             <div>
-                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
+                <h2 style={{ margin: 0, fontSize: font.size.lg, fontWeight: 600 }}>
                     {t("login.title")}
                 </h2>
                 <p
                     style={{
-                        margin: `${space[1]}px 0 0`,
+                        margin: `${space[1]} 0 0`,
                         color: palette.textSecondary,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     {t("login.subtitle")}

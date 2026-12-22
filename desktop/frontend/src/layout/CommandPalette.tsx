@@ -25,7 +25,7 @@ import {
     CommandSeparator,
 } from "cmdk";
 
-import { palette, radius, space } from "./theme";
+import { font, palette, radius, space } from "./theme";
 import { useShell } from "./ProjectShell";
 import { ServerProfile, useServersStore } from "../lib/servers";
 import { switchServer } from "../lib/auth";
@@ -102,7 +102,7 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
                     display: "flex",
                     alignItems: "center",
                     gap: space[2],
-                    padding: `0 ${space[3]}px`,
+                    padding: `0 ${space[3]}`,
                     borderBottom: `1px solid ${palette.border}`,
                 }}
             >
@@ -120,8 +120,7 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
                         outline: "none",
                         background: "transparent",
                         color: palette.textPrimary,
-                        fontSize: 14,
-                        fontFamily: "var(--font-geist-mono)",
+                        fontSize: font.size.base,
                     }}
                 />
                 <Kbd>Esc</Kbd>
@@ -139,7 +138,7 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
                         padding: space[5],
                         color: palette.textMuted,
                         textAlign: "center",
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     No matches.
@@ -196,7 +195,7 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
                             style={{
                                 height: 1,
                                 background: palette.border,
-                                margin: `${space[2]}px 0`,
+                                margin: `${space[2]} 0`,
                             }}
                         />
                         <CommandGroup heading="Hosts">
@@ -273,7 +272,7 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
 
                 {loadingHosts && project && hosts.length === 0 && (
                     <CommandGroup heading="Hosts">
-                        <div style={{ padding: space[3], color: palette.textMuted, fontSize: 12 }}>
+                        <div style={{ padding: space[3], color: palette.textMuted, fontSize: font.size.xs }}>
                             Loading hosts…
                         </div>
                     </CommandGroup>
@@ -285,7 +284,7 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
                             style={{
                                 height: 1,
                                 background: palette.border,
-                                margin: `${space[2]}px 0`,
+                                margin: `${space[2]} 0`,
                             }}
                         />
                         <CommandGroup heading="Switch project">
@@ -310,7 +309,7 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
                     style={{
                         height: 1,
                         background: palette.border,
-                        margin: `${space[2]}px 0`,
+                        margin: `${space[2]} 0`,
                     }}
                 />
                 <CommandGroup heading="Servers">
@@ -352,10 +351,10 @@ export default function CommandPalette({ onAddServer, onManageServers }: Props) 
                     justifyContent: "flex-end",
                     alignItems: "center",
                     gap: space[2],
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     borderTop: `1px solid ${palette.border}`,
                     color: palette.textMuted,
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                 }}
             >
                 <Kbd>
@@ -396,17 +395,17 @@ function PaletteItem({
                 display: "flex",
                 alignItems: "center",
                 gap: space[3],
-                padding: `${space[2]}px ${space[3]}px`,
+                padding: `${space[2]} ${space[3]}`,
                 borderRadius: radius.sm,
                 cursor: "pointer",
                 color: palette.textPrimary,
-                fontSize: 13,
+                fontSize: font.size.sm,
             }}
         >
             <span style={{ color: palette.textSecondary }}>{icon}</span>
             <span style={{ flex: 1 }}>{label}</span>
             {hint && (
-                <span style={{ color: palette.textMuted, fontSize: 12 }}>{hint}</span>
+                <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>{hint}</span>
             )}
         </CommandItem>
     );
@@ -438,8 +437,7 @@ function Kbd({ children }: { children: React.ReactNode }) {
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.sm,
                 color: palette.textSecondary,
-                fontSize: 11,
-                fontFamily: "var(--font-geist-mono)",
+                fontSize: font.size.xs,
                 lineHeight: 1.4,
             }}
         >

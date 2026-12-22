@@ -138,7 +138,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                 background: "none",
                                 border: "none",
                                 color: palette.textMuted,
-                                fontSize: 12,
+                                fontSize: font.size.xs,
                                 cursor: "pointer",
                                 padding: 0,
                                 marginBottom: space[2],
@@ -152,9 +152,8 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                         style={{
                             margin: 0,
                             color: palette.textPrimary,
-                            fontFamily: font.mono,
                             fontWeight: 600,
-                            fontSize: 28,
+                            fontSize: font.size.xl,
                             lineHeight: 1.2,
                             letterSpacing: -0.2,
                         }}
@@ -163,9 +162,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                     </h1>
                     <p
                         style={{
-                            margin: `${space[2]}px 0 0`,
+                            margin: `${space[2]} 0 0`,
                             color: palette.textSecondary,
-                            fontSize: 14,
+                            fontSize: font.size.base,
                             lineHeight: 1.5,
                         }}
                     >
@@ -210,7 +209,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                         <div
                                             style={{
                                                 fontFamily: font.mono,
-                                                fontSize: 12,
+                                                fontSize: font.size.xs,
                                                 color: palette.textMuted,
                                                 marginBottom: space[2],
                                             }}
@@ -255,9 +254,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                         <TabsContent value="bootstrap">
                             <p
                                 style={{
-                                    margin: `0 0 ${space[4]}px`,
+                                    margin: `0 0 ${space[4]}`,
                                     color: palette.textSecondary,
-                                    fontSize: 13,
+                                    fontSize: font.size.sm,
                                     lineHeight: 1.5,
                                 }}
                             >
@@ -291,7 +290,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                         <div
                                             style={{
                                                 fontFamily: font.mono,
-                                                fontSize: 12,
+                                                fontSize: font.size.xs,
                                                 color: palette.textMuted,
                                                 marginBottom: space[2],
                                             }}

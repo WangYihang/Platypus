@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { authFetch } from "../../lib/auth";
 import { humanizeError } from "../../lib/humanizeError";
 import { loadAsciinemaPlayer } from "./asciinemaLoader";
@@ -122,10 +122,10 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                         justifyContent: "center",
                         gap: space[2],
                         color: palette.textMuted,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         zIndex: 1,
-                        background: "#1c1c1c",
-                        borderRadius: 6,
+                        background: palette.surface,
+                        borderRadius: radius.md,
                     }}
                 >
                     <Loader2 className="size-4 animate-spin" />
@@ -135,11 +135,11 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
             {error && (
                 <div
                     style={{
-                        padding: `${space[3]}px ${space[4]}px`,
+                        padding: `${space[3]} ${space[4]}`,
                         color: palette.danger,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         background: palette.surface,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                     }}
                 >
                     {error}

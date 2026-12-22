@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 
-import { palette } from "../../../../layout/theme";
+import { font, palette } from "../../../../layout/theme";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { osLabel } from "../../../enrollment/platforms";
@@ -31,7 +31,7 @@ export default function OSStep({
 }: Props) {
     return (
         <div className="space-y-3">
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Pick the target operating system, or skip to let the install
                 script auto-detect at runtime.
             </div>
@@ -75,5 +75,5 @@ function PlatformsHint({ platforms }: { platforms: PlatformsState }) {
         body =
             "Leave unselected for the install one-liner to auto-detect the target's OS, or pick one to start narrowing.";
     }
-    return <div style={{ fontSize: 11, color: palette.textMuted }}>{body}</div>;
+    return <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>{body}</div>;
 }

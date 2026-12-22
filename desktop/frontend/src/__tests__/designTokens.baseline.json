@@ -1,0 +1,9 @@
+{
+    "colour": {},
+    "paletteClass": {},
+    "fontSize": {
+        "components/ui/input.tsx": 1,
+        "components/ui/textarea.tsx": 1
+    },
+    "tokenMaths": {}
+}

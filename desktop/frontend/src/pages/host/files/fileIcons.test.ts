@@ -36,16 +36,16 @@ describe("extKeyOf", () => {
 describe("pickFileIcon", () => {
     it("routes documents to their tinted icon", () => {
         const pdf = pickFileIcon(file("manual.pdf"));
-        expect(pdf.color).toBe("text-red-500");
+        expect(pdf.color).toBe("text-hue-red");
         const docx = pickFileIcon(file("contract.docx"));
-        expect(docx.color).toBe("text-blue-500");
+        expect(docx.color).toBe("text-hue-blue");
     });
 
     it("uses the dir / symlink fallbacks regardless of extension", () => {
         const dir = pickFileIcon(file("photos.png", { isDir: true }));
-        expect(dir.color).toBe("text-amber-500");
+        expect(dir.color).toBe("text-hue-yellow");
         const link = pickFileIcon(file("link.png", { isSymlink: true }));
-        expect(link.color).toBe("text-sky-500");
+        expect(link.color).toBe("text-hue-cyan");
     });
 
     it("falls back to the muted file icon when the extension is unknown", () => {

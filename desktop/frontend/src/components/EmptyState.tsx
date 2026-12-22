@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 
 interface Props {
     icon?: ReactNode;
@@ -31,26 +31,26 @@ export default function EmptyState({
                 textAlign: "center",
                 maxWidth: 360,
                 margin: "0 auto",
-                padding: `${space[8]}px ${space[5]}px`,
+                padding: `${space[8]} ${space[5]}`,
                 minHeight: fill ? "100%" : undefined,
             }}
         >
             {icon && (
-                <div style={{ color: palette.textMuted, fontSize: 28 }}>{icon}</div>
+                <div style={{ color: palette.textMuted, fontSize: font.size.xl }}>{icon}</div>
             )}
             {title && (
                 <div
                     style={{
                         color: palette.textPrimary,
                         fontWeight: 600,
-                        fontSize: 14,
+                        fontSize: font.size.base,
                     }}
                 >
                     {title}
                 </div>
             )}
             {description && (
-                <div style={{ color: palette.textSecondary, fontSize: 13, lineHeight: 1.5 }}>
+                <div style={{ color: palette.textSecondary, fontSize: font.size.sm, lineHeight: 1.5 }}>
                     {description}
                 </div>
             )}

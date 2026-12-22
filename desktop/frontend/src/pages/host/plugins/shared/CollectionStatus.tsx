@@ -5,7 +5,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, space } from "../../../../layout/theme";
 import {
     getInventoryStatus,
     type InventoryKind,
@@ -106,7 +106,7 @@ export default function CollectionStatus({
                 flexDirection: "column",
                 gap: space[1],
                 color: palette.textSecondary,
-                fontSize: 12,
+                fontSize: font.size.xs,
             }}
         >
             {parts.length > 0 && <span>{parts.join(" · ")}</span>}

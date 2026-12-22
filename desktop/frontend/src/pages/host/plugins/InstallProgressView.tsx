@@ -5,8 +5,9 @@
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { palette, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import type { InstallProgress, InstallResult } from "@/lib/api/agents/plugins";
+import Mono from "@/components/Mono";
 
 export function InstallingView() {
     return (
@@ -20,7 +21,7 @@ export function InstallingView() {
             }}
         >
             <Loader2 className="size-6 animate-spin" />
-            <span style={{ fontSize: 13, color: palette.textMuted }}>
+            <span style={{ fontSize: font.size.sm, color: palette.textMuted }}>
                 Installing — verifying signature, extracting, loading…
             </span>
         </div>
@@ -50,26 +51,26 @@ export function InstallResultView({
                     gap: space[2],
                     padding: space[3],
                     border: `1px solid ${palette.border}`,
-                    borderRadius: 8,
+                    borderRadius: radius.lg,
                     background: palette.surface,
                 }}
             >
                 {ok ? (
-                    <CheckCircle2 className="size-5 text-green-600" />
+                    <CheckCircle2 className="size-5 text-success" />
                 ) : (
-                    <XCircle className="size-5 text-red-600" />
+                    <XCircle className="size-5 text-danger" />
                 )}
                 <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>
+                    <span style={{ fontSize: font.size.sm, fontWeight: 600 }}>
                         {ok ? "Installed" : "Install failed"}
                     </span>
-                    <span style={{ fontSize: 11, color: palette.textMuted }}>
+                    <Mono color={palette.textMuted}>
                         {result.plugin_id} v{result.version}
-                    </span>
+                    </Mono>
                 </div>
             </div>
             {hint && (
-                <div role="alert" style={{ fontSize: 12, color: palette.danger }}>
+                <div role="alert" style={{ fontSize: font.size.xs, color: palette.danger }}>
                     {hint}
                 </div>
             )}
@@ -87,8 +88,8 @@ export function InstallResultView({
                     <li
                         key={i}
                         style={{
-                            fontSize: 11,
-                            fontFamily: "monospace",
+                            fontSize: font.size.xs,
+                            fontFamily: font.mono,
                             color: phaseColor(p),
                         }}
                     >

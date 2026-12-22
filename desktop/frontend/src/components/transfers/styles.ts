@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 
 // Padding values must carry their `px` unit because the template literal
 // turns `space[2]` (the number 8) into "8 12" — invalid CSS, silently
@@ -9,13 +9,13 @@ import { palette, radius, space } from "../../layout/theme";
 export const tableStyle: React.CSSProperties = {
     width: "100%",
     borderCollapse: "collapse",
-    fontSize: 13,
+    fontSize: font.size.sm,
 };
 
 export const thStyle: React.CSSProperties = {
     textAlign: "left",
-    padding: `${space[2]}px ${space[3]}px`,
-    fontSize: 11,
+    padding: `${space[2]} ${space[3]}`,
+    fontSize: font.size.xs,
     fontWeight: 600,
     color: palette.textMuted,
     textTransform: "uppercase",
@@ -33,7 +33,7 @@ export const thNumStyle: React.CSSProperties = {
 export const thChevronStyle: React.CSSProperties = {
     ...thStyle,
     width: 24,
-    padding: `${space[2]}px ${space[1]}px`,
+    padding: `${space[2]} ${space[1]}`,
 };
 
 export const trStyle: React.CSSProperties = {
@@ -47,14 +47,14 @@ export const trExpandedStyle: React.CSSProperties = {
 };
 
 export const tdStyle: React.CSSProperties = {
-    padding: `${space[2]}px ${space[3]}px`,
+    padding: `${space[2]} ${space[3]}`,
     color: palette.textPrimary,
     verticalAlign: "middle",
 };
 
 export const tdChevronStyle: React.CSSProperties = {
     ...tdStyle,
-    padding: `${space[2]}px ${space[1]}px`,
+    padding: `${space[2]} ${space[1]}`,
     width: 24,
     color: palette.textMuted,
 };
@@ -69,7 +69,7 @@ export const tdNumStyle: React.CSSProperties = {
 
 export const tdPathStyle: React.CSSProperties = {
     ...tdStyle,
-    fontFamily: "var(--font-mono, ui-monospace, monospace)",
+    fontFamily: font.mono,
     color: palette.textSecondary,
     maxWidth: 360,
     overflow: "hidden",
@@ -94,7 +94,7 @@ export const sizeMainStyle: React.CSSProperties = {
 };
 
 export const sizeSubStyle: React.CSSProperties = {
-    fontSize: 11,
+    fontSize: font.size.xs,
     color: palette.textMuted,
     fontVariantNumeric: "tabular-nums",
     marginTop: 1,
@@ -107,9 +107,9 @@ export const inlineErrorRowStyle: React.CSSProperties = {
 };
 
 export const inlineErrorCellStyle: React.CSSProperties = {
-    padding: `${space[1]}px ${space[3]}px ${space[2]}px ${space[3]}px`,
+    padding: `${space[1]} ${space[3]} ${space[2]} ${space[3]}`,
     color: palette.danger,
-    fontSize: 12,
+    fontSize: font.size.xs,
     background: palette.surface,
 };
 
@@ -120,15 +120,15 @@ export const detailRowStyle: React.CSSProperties = {
 };
 
 export const detailCellStyle: React.CSSProperties = {
-    padding: `${space[3]}px ${space[5]}px`,
+    padding: `${space[3]} ${space[5]}`,
 };
 
 export const detailGridStyle: React.CSSProperties = {
     display: "grid",
     gridTemplateColumns: "1fr 1fr",
-    gap: `${space[2]}px ${space[5]}px`,
+    gap: `${space[2]} ${space[5]}`,
     margin: 0,
-    fontSize: 12,
+    fontSize: font.size.xs,
 };
 
 export const detailKeyStyle: React.CSSProperties = {
@@ -140,7 +140,7 @@ export const detailKeyStyle: React.CSSProperties = {
 
 export const detailValueStyle: React.CSSProperties = {
     color: palette.textPrimary,
-    fontFamily: "var(--font-mono, ui-monospace, monospace)",
+    fontFamily: font.mono,
     fontVariantNumeric: "tabular-nums",
 };
 
@@ -164,7 +164,7 @@ export const progressTrackStyle: React.CSSProperties = {
 };
 
 export const progressLabelStyle: React.CSSProperties = {
-    fontSize: 11,
+    fontSize: font.size.xs,
     color: palette.textMuted,
     fontVariantNumeric: "tabular-nums",
     minWidth: 32,

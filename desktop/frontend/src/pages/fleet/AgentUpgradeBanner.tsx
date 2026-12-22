@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import StatusDot from "../../components/StatusDot";
 import StatusPill from "../../components/StatusPill";
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     type AgentUpgradeBatch,
     type AgentUpgradeSummary,
@@ -77,12 +77,12 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
         <div
             data-testid="agent-upgrade-banner"
             style={{
-                margin: `${space[3]}px ${space[8]}px 0`,
-                padding: `${space[3]}px ${space[4]}px`,
+                margin: `${space[3]} ${space[8]} 0`,
+                padding: `${space[3]} ${space[4]}`,
                 border: `1px solid ${palette.warning}`,
                 borderRadius: radius.md,
                 color: palette.textPrimary,
-                fontSize: 13,
+                fontSize: font.size.sm,
                 display: "flex",
                 flexDirection: "column",
                 gap: space[3],
@@ -97,7 +97,7 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                         <div style={{ fontWeight: 500 }} data-testid="agent-upgrade-headline">
                             {headline(summary)}
                         </div>
-                        <div style={{ color: palette.textSecondary, marginTop: 2, fontSize: 12 }}>
+                        <div style={{ color: palette.textSecondary, marginTop: 2, fontSize: font.size.xs }}>
                             {detailLine(summary)}
                         </div>
                     </div>
@@ -228,7 +228,7 @@ function HostList({
                         display: "flex",
                         alignItems: "flex-start",
                         gap: space[2],
-                        padding: `${space[2]}px 0`,
+                        padding: `${space[2]} 0`,
                         borderTop: `1px solid ${palette.border}`,
                         cursor: h.online ? "pointer" : "default",
                     }}
@@ -243,12 +243,12 @@ function HostList({
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: "flex", gap: space[2], alignItems: "center" }}>
                             <span style={{ fontWeight: 500 }}>{h.hostname || h.agent_id}</span>
-                            <span style={{ color: palette.textMuted, fontSize: 12 }}>
+                            <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                                 {h.build_version || "unknown build"}
                             </span>
                             {!h.online && <StatusPill tone="neutral">offline</StatusPill>}
                         </div>
-                        <ul style={{ margin: "2px 0 0", paddingLeft: 16, color: palette.textSecondary, fontSize: 12 }}>
+                        <ul style={{ margin: "2px 0 0", paddingLeft: 16, color: palette.textSecondary, fontSize: font.size.xs }}>
                             {upgradeReasons(h, latest).map((r) => (
                                 <li key={r}>{r}</li>
                             ))}

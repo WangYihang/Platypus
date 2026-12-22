@@ -29,21 +29,3 @@ export function colorForId(id: string | null | undefined): string {
     if (!id) return PALETTE[0];
     return PALETTE[hash32(id) % PALETTE.length];
 }
-
-// contrastingTextColor returns "#ffffff" or "#000000" depending on
-// which reads better against `bg`. Implements the WCAG-recommended
-// per-channel relative luminance approximation; operators see the
-// dot+text combo on the dark Platypus chrome AND on a coloured
-// background (e.g. status-bar pills), so matching this is what keeps
-// the labels legible.
-export function contrastingTextColor(bg: string): string {
-    const m = /^#?([0-9a-f]{6})$/i.exec(bg.trim());
-    if (!m) return "#ffffff";
-    const v = parseInt(m[1], 16);
-    const r = (v >> 16) & 0xff;
-    const g = (v >> 8) & 0xff;
-    const b = v & 0xff;
-    // Quick perceptual luminance — Rec. 601 weights are good enough.
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return luminance > 0.55 ? "#000000" : "#ffffff";
-}

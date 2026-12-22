@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { palette, radius, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 
 // EnrollAgentTile is the "+" entry card that lives as the first
 // tile in the Fleet card grid. Visually distinct from a host card —
@@ -23,7 +23,7 @@ export default function EnrollAgentTile() {
                 background: "transparent",
                 border: `1px dashed ${palette.border}`,
                 borderRadius: radius.md,
-                padding: `${space[4]}px ${space[4]}px ${space[3]}px`,
+                padding: `${space[4]} ${space[4]} ${space[3]}`,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -31,7 +31,6 @@ export default function EnrollAgentTile() {
                 gap: space[2],
                 color: palette.textSecondary,
                 cursor: "pointer",
-                fontFamily: "var(--font-geist-mono)",
                 minHeight: 180,
                 transition: "border-color 120ms ease, color 120ms ease",
             }}
@@ -51,16 +50,16 @@ export default function EnrollAgentTile() {
                     justifyContent: "center",
                     width: 32,
                     height: 32,
-                    borderRadius: 999,
+                    borderRadius: radius.pill,
                     border: `1px solid currentColor`,
                 }}
             >
                 <Plus className="size-4" />
             </span>
-            <span style={{ fontWeight: 600, fontSize: 14 }}>Enroll agent</span>
+            <span style={{ fontWeight: 600, fontSize: font.size.base }}>Enroll agent</span>
             <span
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     textAlign: "center",
                     lineHeight: 1.4,

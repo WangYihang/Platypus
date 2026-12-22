@@ -1,5 +1,5 @@
 import Mono from "../../../../components/Mono";
-import { palette, radius, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import { formatSeconds } from "../../../../lib/time";
 import { Input } from "@/components/ui/input";
 
@@ -100,7 +100,7 @@ export default function ConnectStep({
                     onChange={(e) => onAutoApproveChange(e.target.checked)}
                     style={{ marginTop: 4 }}
                 />
-                <span style={{ fontSize: 12, lineHeight: 1.5 }}>
+                <span style={{ fontSize: font.size.xs, lineHeight: 1.5 }}>
                     <span style={{ fontWeight: 500 }}>
                         Skip admin approval (automation)
                     </span>
@@ -141,7 +141,7 @@ function Field({
             <label
                 style={{
                     display: "block",
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     fontWeight: 500,
                     marginBottom: 4,
                 }}
@@ -149,7 +149,7 @@ function Field({
                 {label}
             </label>
             {children}
-            <div style={{ fontSize: 11, color: palette.textMuted, marginTop: 4 }}>
+            <div style={{ fontSize: font.size.xs, color: palette.textMuted, marginTop: 4 }}>
                 {hint}
             </div>
         </div>

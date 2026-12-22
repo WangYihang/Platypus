@@ -44,23 +44,17 @@ const COLUMNS: ReadonlyArray<Column<FileCap>> = [
     {
         field: "path",
         label: "Binary",
+        mono: true,
         primary: true,
         truncate: true,
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 12 }}>
-                {row.path || "—"}
-            </span>
-        ),
+        render: (row) => row.path || "—",
     },
     {
         field: "caps",
         label: "Capabilities",
+        mono: true,
         truncate: true,
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 12 }}>
-                {row.caps || "—"}
-            </span>
-        ),
+        render: (row) => row.caps || "—",
     },
     {
         field: "risk",

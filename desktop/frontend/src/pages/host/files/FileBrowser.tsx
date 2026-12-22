@@ -570,7 +570,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null }: Pro
                 {dir.error ? (
                     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm">
                         <div className="text-center">
-                            <div className="font-medium text-red-500">
+                            <div className="font-medium text-danger">
                                 Could not load directory
                             </div>
                             <div className="mt-1 max-w-md break-all text-xs text-muted-foreground">

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import Mono from "../../components/Mono";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     HostProcess,
     ListHostProcessesOpts,
@@ -151,12 +151,12 @@ export default function ProcessesTab({
                     style={{
                         flex: "1 1 260px",
                         minWidth: 240,
-                        padding: `${space[2]}px ${space[3]}px`,
-                        borderRadius: 6,
+                        padding: `${space[2]} ${space[3]}`,
+                        borderRadius: radius.md,
                         border: `1px solid ${palette.border}`,
                         background: palette.surface,
                         color: palette.textPrimary,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 />
                 <label
@@ -164,7 +164,7 @@ export default function ProcessesTab({
                         display: "inline-flex",
                         gap: space[2],
                         alignItems: "center",
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         color: palette.textSecondary,
                     }}
                 >
@@ -175,12 +175,12 @@ export default function ProcessesTab({
                         title={needle ? "A search covers every process the agent returns" : undefined}
                         onChange={(e) => setTop(Number(e.target.value))}
                         style={{
-                            padding: `${space[1]}px ${space[2]}px`,
-                            borderRadius: 4,
+                            padding: `${space[1]} ${space[2]}`,
+                            borderRadius: radius.sm,
                             border: `1px solid ${palette.border}`,
                             background: palette.surface,
                             color: palette.textPrimary,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                         }}
                     >
                         {[30, 100, 200, 500].map((n) => (
@@ -190,7 +190,7 @@ export default function ProcessesTab({
                         ))}
                     </select>
                 </label>
-                <span style={{ fontSize: 12, color: palette.textSecondary }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                     {data?.total_count !== undefined
                         ? `${filtered.length} of ${data.total_count}`
                         : loading
@@ -202,11 +202,11 @@ export default function ProcessesTab({
             {error && (
                 <div
                     style={{
-                        padding: `${space[3]}px ${space[4]}px`,
+                        padding: `${space[3]} ${space[4]}`,
                         border: `1px solid ${palette.danger}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                         color: palette.danger,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                     }}
                 >
                     {humanizeError(error)}
@@ -245,7 +245,7 @@ export default function ProcessesTab({
 function SearchCoverage({ searched, total, sort }: { searched: number; total: number; sort: SortKey }) {
     if (searched >= total) return null;
     return (
-        <div role="status" style={{ fontSize: 12, color: palette.warning }}>
+        <div role="status" style={{ fontSize: font.size.xs, color: palette.warning }}>
             {`Searched the first ${searched} of ${total} processes, sorted by ${sort}. ` +
                 `The agent returns at most ${MAX_PROCESSES}, so a process in the other ${total - searched} is not found here.`}
         </div>
@@ -260,7 +260,7 @@ function ProcessRow({ p }: { p: HostProcess }) {
                 <Mono>{p.pid}</Mono>
             </TableCell>
             <TableCell>
-                <Mono size={11}>{p.user || "—"}</Mono>
+                <Mono>{p.user || "—"}</Mono>
             </TableCell>
             <TableCell>
                 <span style={{ display: "inline-flex", flexDirection: "column" }}>
@@ -268,7 +268,8 @@ function ProcessRow({ p }: { p: HostProcess }) {
                     {p.cmdline && p.cmdline !== p.name && (
                         <span
                             style={{
-                                fontSize: 11,
+                                fontFamily: font.mono,
+                                fontSize: font.size.xs,
                                 color: palette.textSecondary,
                                 maxWidth: 480,
                                 whiteSpace: "nowrap",
@@ -288,7 +289,7 @@ function ProcessRow({ p }: { p: HostProcess }) {
             <TableCell
                 style={{
                     color: palette.textSecondary,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                 }}
             >
                 {p.created_at_unix

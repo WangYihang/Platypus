@@ -2,7 +2,7 @@
 import Card from "../../components/Card";
 import Mono from "../../components/Mono";
 import StatusPill from "../../components/StatusPill";
-import { palette } from "../../layout/theme";
+import { font, palette } from "../../layout/theme";
 import { ActivityItem } from "../../lib/api";
 import { fromNow } from "../../lib/time";
 import LoadMoreButton from "@/components/LoadMoreButton";
@@ -79,7 +79,7 @@ export default function ActivityTable({
                                         )}
                                     </span>
                                     {it.actor_ip && (
-                                        <Mono style={{ fontSize: 11, color: palette.textMuted }}>
+                                        <Mono style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                                             {it.actor_ip}
                                         </Mono>
                                     )}
@@ -88,7 +88,7 @@ export default function ActivityTable({
                             <TableCell>
                                 <div className="flex flex-col">
                                     <Mono>{it.action}</Mono>
-                                    <span className="text-[11px] text-text-muted">
+                                    <span className="text-xs text-text-muted">
                                         {it.category}
                                     </span>
                                 </div>

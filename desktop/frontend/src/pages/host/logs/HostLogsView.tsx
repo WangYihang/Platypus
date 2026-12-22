@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { palette, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import { humanizeError } from "../../../lib/humanizeError";
 import {
     HostLogEntry,
@@ -86,12 +86,12 @@ export default function HostLogsView({ projectID, hostID, plugin, active }: Prop
 }
 
 const selectStyle = {
-    padding: `${space[1]}px ${space[2]}px`,
-    borderRadius: 4,
+    padding: `${space[1]} ${space[2]}`,
+    borderRadius: radius.sm,
     border: `1px solid ${palette.border}`,
     background: palette.surface,
     color: palette.textPrimary,
-    fontSize: 12,
+    fontSize: font.size.xs,
 };
 
 // forwardingMessage picks the one status line worth showing; null
@@ -109,7 +109,7 @@ function ForwardingNote({ forwarding }: { forwarding: HostLogForwarding }) {
     return (
         <span
             data-testid="host-logs-status"
-            style={{ fontSize: 12, color: key ? palette.warning : palette.textMuted }}
+            style={{ fontSize: font.size.xs, color: key ? palette.warning : palette.textMuted }}
         >
             {key
                 ? t(key)
@@ -122,7 +122,7 @@ function LogLines({ entries }: { entries: HostLogEntry[] }) {
     const { t } = useTranslation("logs");
     if (entries.length === 0) {
         return (
-            <div style={{ fontSize: 12, color: palette.textMuted, padding: space[4] }}>
+            <div style={{ fontSize: font.size.xs, color: palette.textMuted, padding: space[4] }}>
                 {t("view.empty")}
             </div>
         );
@@ -154,8 +154,8 @@ function LogLine({ entry }: { entry: HostLogEntry }) {
     return (
         <li
             style={{
-                fontFamily: "monospace",
-                fontSize: 11,
+                fontFamily: font.mono,
+                fontSize: font.size.xs,
                 color: levelColor(entry.level),
                 whiteSpace: "pre-wrap",
                 wordBreak: "break-word",

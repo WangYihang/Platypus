@@ -7,7 +7,7 @@ import EmptyState from "../components/EmptyState";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import { useShell } from "../layout/ProjectShell";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import { Project } from "../lib/api";
 import { getSessionUser } from "../lib/auth";
 import { fromNow } from "../lib/time";
@@ -122,23 +122,23 @@ function ProjectTile({ project, onOpen }: { project: Project; onOpen: () => void
                         alignItems: "center",
                         gap: space[2],
                         color: palette.textMuted,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                     }}
                 >
                     <LayoutGrid className="size-3.5" />
-                    <Mono size={11}>{project.slug}</Mono>
+                    <Mono>{project.slug}</Mono>
                 </div>
                 <div
                     style={{
                         color: palette.textPrimary,
-                        fontSize: 18,
+                        fontSize: font.size.lg,
                         fontWeight: 600,
                         lineHeight: 1.2,
                     }}
                 >
                     {project.name}
                 </div>
-                <div style={{ color: palette.textSecondary, fontSize: 12 }}>
+                <div style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
                     created {fromNow(project.created_at)}
                 </div>
             </div>

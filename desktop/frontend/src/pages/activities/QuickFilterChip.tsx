@@ -1,4 +1,4 @@
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 
 interface Props {
     label: string;
@@ -28,8 +28,8 @@ export default function QuickFilterChip({
             style={{
                 display: "inline-flex",
                 alignItems: "center",
-                padding: `2px ${space[3]}px`,
-                fontSize: 12,
+                padding: `2px ${space[3]}`,
+                fontSize: font.size.xs,
                 fontWeight: 500,
                 lineHeight: 1.6,
                 color: ghost ? palette.textMuted : palette.textSecondary,

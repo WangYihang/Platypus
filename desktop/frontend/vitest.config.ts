@@ -38,6 +38,8 @@ export default defineConfig({
         globals: false,
         setupFiles: ["./src/test/setup.ts"],
         include: ["src/**/*.{test,spec}.{ts,tsx}"],
+        // Vitest blanks CSS by default; designTokens.test.ts reads it.
+        css: { include: /\/src\/.*\.css/ },
     },
     // Build-time globals that production code reads via vite's
     // `define`. Without these tests crash with

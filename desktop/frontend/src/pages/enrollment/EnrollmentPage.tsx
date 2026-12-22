@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ApprovalsPage from "../ApprovalsPage";
 import InstallPanel from "./install/InstallPanel";
 import PATPanel from "./tokens/PATPanel";
+import { font, palette, radius } from "@/layout/theme";
 
 const TABS = ["install", "tokens", "approvals"] as const;
 type EnrollmentTab = (typeof TABS)[number];
@@ -79,10 +80,10 @@ export default function EnrollmentPage() {
                                     minWidth: 16,
                                     height: 16,
                                     padding: "0 4px",
-                                    borderRadius: 999,
-                                    background: "var(--color-warning, #b45309)",
-                                    color: "#fff",
-                                    fontSize: 10,
+                                    borderRadius: radius.pill,
+                                    background: palette.warningSoft,
+                                    color: palette.warning,
+                                    fontSize: font.size.xs,
                                     fontWeight: 600,
                                     display: "inline-flex",
                                     alignItems: "center",

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import Card from "../../components/Card";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     LOG_FORWARD_LEVELS,
     LogForwardLevel,
@@ -51,7 +51,7 @@ export default function LogForwardingCard({ projectID, level, onChanged }: Props
                         alignItems: "center",
                         justifyContent: "space-between",
                         gap: space[4],
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         color: palette.textPrimary,
                     }}
                 >
@@ -61,12 +61,12 @@ export default function LogForwardingCard({ projectID, level, onChanged }: Props
                         disabled={saving}
                         onChange={(e) => void change(e.target.value as LogForwardLevel)}
                         style={{
-                            padding: `${space[1]}px ${space[2]}px`,
-                            borderRadius: 4,
+                            padding: `${space[1]} ${space[2]}`,
+                            borderRadius: radius.sm,
                             border: `1px solid ${palette.border}`,
                             background: palette.surface,
                             color: palette.textPrimary,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                         }}
                     >
                         {LOG_FORWARD_LEVELS.map((l) => (
@@ -76,7 +76,7 @@ export default function LogForwardingCard({ projectID, level, onChanged }: Props
                         ))}
                     </select>
                 </label>
-                <div style={{ color: palette.textSecondary, fontSize: 12, lineHeight: 1.5 }}>
+                <div style={{ color: palette.textSecondary, fontSize: font.size.xs, lineHeight: 1.5 }}>
                     {t("settings.note")}
                 </div>
             </div>

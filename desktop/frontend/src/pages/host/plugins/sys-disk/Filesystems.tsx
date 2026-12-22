@@ -21,9 +21,9 @@ interface ListFilesystemsResponse {
 }
 
 const COLUMNS: ReadonlyArray<Column<Filesystem>> = [
-    { field: "mountpoint", label: "Mounted on", primary: true },
-    { field: "source", label: "Filesystem" },
-    { field: "fstype", label: "Type" },
+    { field: "mountpoint", label: "Mounted on", primary: true, mono: true },
+    { field: "source", label: "Filesystem", mono: true },
+    { field: "fstype", label: "Type", mono: true },
     {
         field: "sizeBytes",
         label: "Size",

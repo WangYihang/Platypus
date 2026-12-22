@@ -8,7 +8,7 @@ import EmptyState from "../components/EmptyState";
 import FilterToolbar from "../components/FilterToolbar";
 import { icons } from "../lib/icons";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     RecordingStatus,
     TerminalRecording,
@@ -242,11 +242,11 @@ export default function RecordingsPage() {
                     <div
                         style={{
                             marginBottom: space[4],
-                            padding: `${space[3]}px ${space[4]}px`,
+                            padding: `${space[3]} ${space[4]}`,
                             border: `1px solid ${palette.danger}`,
-                            borderRadius: 6,
+                            borderRadius: radius.md,
                             color: palette.danger,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                         }}
                     >
                         {humanizeError(error)}
@@ -314,7 +314,7 @@ export default function RecordingsPage() {
                         >
                             <ChevronLeft className="size-3.5" /> Previous
                         </Button>
-                        <span style={{ fontSize: 12, color: palette.textSecondary }}>
+                        <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                             Page {pageNumber}
                         </span>
                         <Button
@@ -375,10 +375,7 @@ export default function RecordingsPage() {
                             Cancel
                         </Button>
                         <Button
-                            style={{
-                                background: palette.danger,
-                                color: "#fff",
-                            }}
+                            variant="destructive"
                             onClick={() => deleting && handleDelete(deleting)}
                         >
                             Delete

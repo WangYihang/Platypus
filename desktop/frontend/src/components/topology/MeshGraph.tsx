@@ -24,6 +24,8 @@ import {
     edgeWidthForRate,
     edgeColorForRTT,
 } from "./style";
+import { palette } from "@/layout/theme";
+import { cssValue } from "@/lib/cssValue";
 import type { LinkRate } from "../../pages/hooks/useTopology";
 
 // One-shot registration. Cytoscape throws if you register the same
@@ -77,8 +79,8 @@ function elementsFor(props: MeshGraphProps): ElementDefinition[] {
                     parent: `machine:${m.host_id}`,
                     type: "session",
                     label: s.user ?? "",
-                    bg: s.active ? "#0070f3" : "#525252",
-                    border: s.active ? "#60a5fa" : "#262626",
+                    bg: cssValue(s.active ? palette.success : palette.borderStrong),
+                    border: cssValue(palette.border),
                     sessionId: s.id,
                     active: s.active,
                 },
@@ -129,7 +131,7 @@ function elementsFor(props: MeshGraphProps): ElementDefinition[] {
                 target: `mesh:${l.b}`,
                 up: l.up ? "up" : "down",
                 width: edgeWidthForRate(bytesRate),
-                color: l.up ? edgeColorForRTT(rttMs) : "#4b5563",
+                color: l.up ? edgeColorForRTT(rttMs) : cssValue(palette.borderStrong),
                 label: rate && bytesRate > 128 ? formatRate(bytesRate) : "",
                 bytesRate,
                 rttMs: rttMs ?? 0,

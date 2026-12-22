@@ -14,7 +14,7 @@ import RefreshButton from "../../components/RefreshButton";
 import RoleHelpIcon from "../../components/RoleHelpIcon";
 import StatusPills from "../../components/StatusPills";
 import StatusPill from "../../components/StatusPill";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     type RBACRoleSummary,
     UserRow,
@@ -77,12 +77,6 @@ import {
 // Select. A custom role added via /admin/access-control surfaces in
 // the dropdown on the next page mount.
 const DEFAULT_ROLES = ["admin", "operator", "viewer"] as const;
-
-const BUILTIN_ROLE_TONE: Record<string, "danger" | "info" | "neutral"> = {
-    admin: "danger",
-    operator: "info",
-    viewer: "neutral",
-};
 
 const createUserSchema = z.object({
     username: z.string().min(1, "username is required"),
@@ -207,9 +201,9 @@ export default function AdminUsers() {
             pills={
                 <StatusPills
                     pills={[
-                        { tone: "success", count: users?.length ?? 0, label: "total" },
-                        { tone: "danger", count: roleCounts.admin ?? 0, label: "admin" },
-                        { tone: "info", count: roleCounts.operator ?? 0, label: "operators" },
+                        { tone: "muted", count: users?.length ?? 0, label: "total" },
+                        { tone: "muted", count: roleCounts.admin ?? 0, label: "admin" },
+                        { tone: "muted", count: roleCounts.operator ?? 0, label: "operators" },
                     ]}
                 />
             }
@@ -228,11 +222,11 @@ export default function AdminUsers() {
                     <div
                         style={{
                             marginBottom: space[4],
-                            padding: `${space[3]}px ${space[4]}px`,
+                            padding: `${space[3]} ${space[4]}`,
                             border: `1px solid ${palette.danger}`,
-                            borderRadius: 6,
+                            borderRadius: radius.md,
                             color: palette.danger,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                         }}
                     >
                         {humanizeError(error)}
@@ -283,12 +277,7 @@ export default function AdminUsers() {
                                                 <SelectContent>
                                                     {roleSlugs.map((r) => (
                                                         <SelectItem key={r} value={r}>
-                                                            <StatusPill
-                                                                tone={
-                                                                    BUILTIN_ROLE_TONE[r] ??
-                                                                    "neutral"
-                                                                }
-                                                            >
+                                                            <StatusPill>
                                                                 {r}
                                                             </StatusPill>
                                                         </SelectItem>
@@ -383,12 +372,7 @@ export default function AdminUsers() {
                                             <SelectContent>
                                                 {roleSlugs.map((r) => (
                                                     <SelectItem key={r} value={r}>
-                                                        <StatusPill
-                                                            tone={
-                                                                BUILTIN_ROLE_TONE[r] ??
-                                                                "neutral"
-                                                            }
-                                                        >
+                                                        <StatusPill>
                                                             {r}
                                                         </StatusPill>
                                                     </SelectItem>
@@ -483,7 +467,7 @@ export default function AdminUsers() {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={confirmDelete}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            variant="destructive"
                         >
                             Delete
                         </AlertDialogAction>

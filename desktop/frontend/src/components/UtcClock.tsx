@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-import Mono from "./Mono";
 import { palette } from "../layout/theme";
 
 // UtcClock renders an HH:MM:SS clock in UTC, ticking at 1 Hz. The
@@ -32,7 +31,7 @@ export default function UtcClock() {
             style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
         >
             <span style={{ color: palette.textMuted }}>UTC</span>
-            <Mono size={11} color={palette.textPrimary}>{`${hh}:${mm}:${ss}`}</Mono>
+            <span className="tabular-nums" style={{ color: palette.textPrimary }}>{`${hh}:${mm}:${ss}`}</span>
         </span>
     );
 }

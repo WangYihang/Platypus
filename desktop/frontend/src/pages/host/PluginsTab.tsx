@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import EmptyState from "../../components/EmptyState";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { humanizeError } from "../../lib/humanizeError";
 import {
     InstalledPlugin,
@@ -58,6 +58,7 @@ import UpgradePluginDialog, { usePluginLatest } from "./plugins/UpgradePluginDia
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
 import { viewsNeedingPlugin } from "./plugins/registry";
+import Mono from "@/components/Mono";
 
 interface Props {
     projectID: string;
@@ -355,16 +356,16 @@ export default function PluginsTab({
                                 key={b.plugin_id}
                                 style={{
                                     border: `1px solid ${palette.border}`,
-                                    borderRadius: 8,
+                                    borderRadius: radius.lg,
                                     padding: space[3],
                                     background: palette.surface,
                                 }}
                             >
                                 <div
                                     style={{
-                                        fontSize: 11,
+                                        fontSize: font.size.xs,
                                         color: palette.textMuted,
-                                        fontFamily: "monospace",
+                                        fontFamily: font.mono,
                                     }}
                                 >
                                     {b.plugin_id}
@@ -522,7 +523,7 @@ function HeldBackNotice({ block }: { block: PluginInstallBlock }) {
                 alignItems: "flex-start",
                 gap: space[1],
                 marginTop: space[1],
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.warning,
                 lineHeight: 1.4,
             }}
@@ -559,7 +560,7 @@ function PluginRow({
         <li
             style={{
                 border: `1px solid ${palette.border}`,
-                borderRadius: 8,
+                borderRadius: radius.lg,
                 padding: space[3],
                 background: palette.surface,
                 display: "flex",
@@ -577,16 +578,16 @@ function PluginRow({
                 >
                     <span
                         style={{
-                            fontSize: 14,
+                            fontSize: font.size.base,
                             fontWeight: 600,
                             color: palette.textPrimary,
                         }}
                     >
                         {plugin.name}
                     </span>
-                    <span style={{ fontSize: 11, color: palette.textMuted }}>
+                    <Mono color={palette.textMuted}>
                         v{plugin.version}
-                    </span>
+                    </Mono>
                     <PublisherBadge status={plugin.publisher_status} keyID={plugin.publisher_key_id} />
                     {latest && (
                         <Button
@@ -603,9 +604,9 @@ function PluginRow({
                 </div>
                 <div
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
-                        fontFamily: "monospace",
+                        fontFamily: font.mono,
                     }}
                 >
                     {plugin.id}
@@ -624,12 +625,12 @@ function PluginRow({
                             <span
                                 key={c}
                                 style={{
-                                    fontSize: 10,
+                                    fontSize: font.size.xs,
                                     background: palette.surfaceHover,
                                     color: palette.textPrimary,
                                     padding: "2px 6px",
-                                    borderRadius: 4,
-                                    fontFamily: "monospace",
+                                    borderRadius: radius.sm,
+                                    fontFamily: font.mono,
                                 }}
                             >
                                 {c}
@@ -689,7 +690,7 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
     return (
         <h3
             style={{
-                fontSize: 11,
+                fontSize: font.size.xs,
                 fontWeight: 600,
                 textTransform: "uppercase",
                 letterSpacing: 0.6,
@@ -716,7 +717,7 @@ function AvailablePluginRow({
         <li
             style={{
                 border: `1px solid ${palette.border}`,
-                borderRadius: 8,
+                borderRadius: radius.lg,
                 padding: space[3],
                 background: palette.surface,
                 display: "flex",
@@ -734,22 +735,22 @@ function AvailablePluginRow({
                 >
                     <span
                         style={{
-                            fontSize: 14,
+                            fontSize: font.size.base,
                             fontWeight: 600,
                             color: palette.textPrimary,
                         }}
                     >
                         {plugin.name}
                     </span>
-                    <span style={{ fontSize: 11, color: palette.textMuted }}>
+                    <Mono color={palette.textMuted}>
                         v{plugin.version}
-                    </span>
+                    </Mono>
                 </div>
                 <div
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
-                        fontFamily: "monospace",
+                        fontFamily: font.mono,
                     }}
                 >
                     {plugin.id}
@@ -757,7 +758,7 @@ function AvailablePluginRow({
                 {plugin.description && (
                     <div
                         style={{
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             color: palette.textMuted,
                             marginTop: space[1],
                             lineHeight: 1.4,
@@ -779,12 +780,12 @@ function AvailablePluginRow({
                             <span
                                 key={c}
                                 style={{
-                                    fontSize: 10,
+                                    fontSize: font.size.xs,
                                     background: palette.surfaceHover,
                                     color: palette.textPrimary,
                                     padding: "2px 6px",
-                                    borderRadius: 4,
-                                    fontFamily: "monospace",
+                                    borderRadius: radius.sm,
+                                    fontFamily: font.mono,
                                 }}
                             >
                                 {c}

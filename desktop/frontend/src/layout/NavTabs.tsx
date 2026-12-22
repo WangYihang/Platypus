@@ -135,7 +135,7 @@ export default function NavTabs({ user, currentSlug }: Props) {
                 display: "flex",
                 alignItems: "center",
                 gap: space[1],
-                padding: `0 ${space[3]}px`,
+                padding: `0 ${space[3]}`,
                 background: palette.rail,
                 borderBottom: `1px solid ${palette.border}`,
                 overflow: "auto",

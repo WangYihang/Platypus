@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { palette } from "../../layout/theme";
+import { font, palette } from "../../layout/theme";
 import { useOnValueChange, useResetOnOpen } from "@/lib/useOnValueChange";
 import { humanizeError } from "../../lib/humanizeError";
 import {
@@ -149,7 +149,7 @@ export default function IssueAccountPATDialog({ open, onOpenChange, onIssued }: 
                             <p
                                 style={{
                                     color: palette.textMuted,
-                                    fontSize: 12,
+                                    fontSize: font.size.xs,
                                     margin: 0,
                                 }}
                             >

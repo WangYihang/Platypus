@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { palette, radius, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import type { ConfigLeak, Risk } from "../../../lib/api";
 
 import LeakRow from "./LeakRow";
@@ -71,7 +71,7 @@ export function LeaksList({ leaks }: Props) {
                     style={{
                         padding: space[4],
                         textAlign: "center",
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         color: palette.textMuted,
                         border: `1px dashed ${palette.border}`,
                         borderRadius: radius.md,
@@ -109,7 +109,7 @@ function CategoryGroup({
             >
                 <span
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
                         fontWeight: 600,
                         textTransform: "uppercase",
@@ -118,7 +118,7 @@ function CategoryGroup({
                 >
                     {category}
                 </span>
-                <span style={{ fontSize: 11, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     {items.length}
                 </span>
             </div>
@@ -168,14 +168,14 @@ function FilterBar({
                                 all: "unset",
                                 cursor: "pointer",
                                 padding: "2px 8px",
-                                fontSize: 11,
+                                fontSize: font.size.xs,
                                 fontWeight: 600,
                                 textTransform: "uppercase",
                                 letterSpacing: 0.4,
                                 color: active ? tone.fg : palette.textMuted,
                                 background: active ? tone.bg : "transparent",
                                 border: `1px solid ${active ? tone.fg : palette.border}`,
-                                borderRadius: 999,
+                                borderRadius: radius.pill,
                                 lineHeight: 1.4,
                             }}
                             aria-pressed={active}
@@ -197,11 +197,11 @@ function FilterBar({
                     color: palette.textPrimary,
                     border: `1px solid ${palette.border}`,
                     borderRadius: radius.sm,
-                    padding: `${space[1]}px ${space[2]}px`,
-                    fontSize: 12,
+                    padding: `${space[1]} ${space[2]}`,
+                    fontSize: font.size.xs,
                 }}
             />
-            <span style={{ fontSize: 11, color: palette.textMuted }}>
+            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                 {shown === total ? `${total} leak${total === 1 ? "" : "s"}` : `${shown} / ${total}`}
             </span>
         </div>

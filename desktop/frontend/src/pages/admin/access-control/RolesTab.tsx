@@ -8,7 +8,7 @@ import EmptyState from "../../../components/EmptyState";
 import FilterToolbar from "../../../components/FilterToolbar";
 import Mono from "../../../components/Mono";
 import StatusPill from "../../../components/StatusPill";
-import { palette } from "../../../layout/theme";
+import { font, palette } from "../../../layout/theme";
 import { humanizeError } from "../../../lib/humanizeError";
 import {
     type RBACPermission,
@@ -139,7 +139,7 @@ export default function RolesTab() {
                                             <div
                                                 style={{
                                                     color: palette.textMuted,
-                                                    fontSize: 12,
+                                                    fontSize: font.size.xs,
                                                 }}
                                             >
                                                 {r.description}
@@ -147,7 +147,7 @@ export default function RolesTab() {
                                         )}
                                     </TableCell>
                                     <TableCell>
-                                        <Mono size={12}>{r.slug}</Mono>
+                                        <Mono>{r.slug}</Mono>
                                     </TableCell>
                                     <TableCell>
                                         <span className="text-text-muted text-xs">
@@ -223,7 +223,7 @@ export default function RolesTab() {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={confirmDelete}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            variant="destructive"
                         >
                             Delete
                         </AlertDialogAction>

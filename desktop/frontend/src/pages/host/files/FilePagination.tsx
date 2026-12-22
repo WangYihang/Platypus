@@ -43,7 +43,7 @@ export default function FilePagination({ paging, onRefresh, refreshing }: Props)
                 <span
                     role="status"
                     data-testid="files-too-large"
-                    className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400"
+                    className="flex items-center gap-1.5 text-warning"
                 >
                     <AlertTriangle className="size-3.5 shrink-0" />
                     {t("pagination.tooLarge")}

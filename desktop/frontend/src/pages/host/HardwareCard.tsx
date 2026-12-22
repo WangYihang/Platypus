@@ -1,7 +1,7 @@
 import Card from "../../components/Card";
 import DataList from "../../components/DataList";
 import Mono from "../../components/Mono";
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import { Host, HostSysInfo } from "../../lib/api";
 import {
     Table,
@@ -101,7 +101,7 @@ export default function HardwareCard({ host, sysInfo }: Props) {
                                     <TableCell>{g.model || "—"}</TableCell>
                                     <TableCell>
                                         {g.driver ? (
-                                            <Mono size={11}>
+                                            <Mono>
                                                 {g.driver}
                                                 {g.driver_version
                                                     ? ` ${g.driver_version}`
@@ -134,7 +134,7 @@ export default function HardwareCard({ host, sysInfo }: Props) {
                 <div
                     style={{
                         marginTop: space[3],
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         color: palette.textSecondary,
                     }}
                 >

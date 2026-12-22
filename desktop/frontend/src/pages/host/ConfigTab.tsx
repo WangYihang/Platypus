@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 
 import EmptyState from "../../components/EmptyState";
 import ResumableJobsPanel from "../../components/ResumableJobsPanel";
-import { palette, radius, space } from "../../layout/theme";
+import { font, radius, space, tones } from "../../layout/theme";
 import {
     AuditorResult,
     AvailableAuditor,
@@ -237,21 +237,17 @@ function Alert({
     kind: "danger" | "warning";
     children: React.ReactNode;
 }) {
-    const fg = kind === "danger" ? palette.danger : palette.warning;
-    const bg =
-        kind === "danger"
-            ? "rgba(238, 0, 0, 0.08)"
-            : "rgba(245, 166, 35, 0.08)";
+    const { fg, bg } = tones[kind];
     return (
         <div
             role="alert"
             style={{
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: fg,
                 background: bg,
                 border: `1px solid ${fg}`,
                 borderRadius: radius.sm,
-                padding: `${space[2]}px ${space[3]}px`,
+                padding: `${space[2]} ${space[3]}`,
             }}
         >
             {children}

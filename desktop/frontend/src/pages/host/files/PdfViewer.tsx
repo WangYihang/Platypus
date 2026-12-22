@@ -44,7 +44,7 @@ export default function PdfViewer({ projectID, sessionHash, path, size }: Props)
 
     if (loadError) {
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-red-500">
+            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
                 {loadError instanceof Error ? loadError.message : String(loadError)}
             </div>
         );
@@ -74,7 +74,7 @@ function PdfDocument({ url, path }: { url: string; path: string }) {
 
     if (renderError) {
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-red-500">
+            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
                 {renderError}
             </div>
         );
@@ -118,7 +118,7 @@ function PdfDocument({ url, path }: { url: string; path: string }) {
                     )}
                 </div>
             </div>
-            <div className="flex flex-1 items-center justify-center overflow-auto bg-[color:var(--muted)] p-4">
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-muted p-4">
                 <Document
                     file={url}
                     onLoadSuccess={(info) => setNumPages(info.numPages)}

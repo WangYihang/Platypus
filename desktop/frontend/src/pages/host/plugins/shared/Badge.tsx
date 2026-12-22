@@ -9,21 +9,16 @@
 
 import type { ReactNode } from "react";
 
-import { palette } from "../../../../layout/theme";
+import { font, radius, tones } from "../../../../layout/theme";
 
-export type BadgeTone =
-    | "success"
-    | "info"
-    | "warning"
-    | "danger"
-    | "muted";
+export type BadgeTone = "success" | "info" | "warning" | "danger" | "muted";
 
 export interface BadgeProps {
     tone: BadgeTone;
     /**
      * Outline shape:
-     *   - "pill" (radius=999) — the Services-style state pill.
-     *   - "tag"  (radius=4)   — the Firewall/Tasks/Priority style.
+     *   - "pill" (fully round) — the Services-style state pill.
+     *   - "tag"  (radius.sm)  — the Firewall/Tasks/Priority style.
      * Defaults to "pill" since five of the six existing call sites
      * use it.
      */
@@ -31,15 +26,8 @@ export interface BadgeProps {
     children: ReactNode;
 }
 
-const TONE_BG: Record<BadgeTone, string> = {
-    success: palette.success,
-    info: palette.info,
-    warning: palette.warning,
-    danger: palette.danger,
-    muted: palette.textMuted,
-};
-
 export function Badge({ tone, shape = "pill", children }: BadgeProps) {
+    const { fg, bg } = tones[tone === "muted" ? "neutral" : tone];
     return (
         <span
             data-tone={tone}
@@ -47,11 +35,11 @@ export function Badge({ tone, shape = "pill", children }: BadgeProps) {
             style={{
                 display: "inline-block",
                 padding: "2px 8px",
-                borderRadius: shape === "pill" ? 999 : 4,
-                fontSize: 11,
+                borderRadius: shape === "pill" ? radius.pill : radius.sm,
+                fontSize: font.size.xs,
                 fontWeight: 600,
-                color: "#fff",
-                background: TONE_BG[tone],
+                color: fg,
+                background: bg,
             }}
         >
             {children}

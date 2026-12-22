@@ -14,7 +14,7 @@ export default function CoalescedBadge({ item }: { item: ActivityItem }) {
     return (
         <span
             data-testid="activity-coalesced"
-            className="text-[11px] text-text-muted whitespace-nowrap"
+            className="text-xs text-text-muted whitespace-nowrap"
             title={t("coalesced.title", vars)}
         >
             {t("coalesced.badge", vars)}

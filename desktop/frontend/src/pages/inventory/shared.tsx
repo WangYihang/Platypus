@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { ExportFormat, Host, exportInventoryBlob } from "../../lib/api";
 import { deniedPermission } from "../../lib/deniedPermission";
 import { humanizeError } from "../../lib/humanizeError";
@@ -54,7 +54,7 @@ export function FilterRow({ children, onSubmit }: { children: ReactNode; onSubmi
                 e.preventDefault();
                 onSubmit();
             }}
-            style={{ display: "flex", gap: space[2], flexWrap: "wrap", alignItems: "center", fontSize: 12 }}
+            style={{ display: "flex", gap: space[2], flexWrap: "wrap", alignItems: "center", fontSize: font.size.xs }}
         >
             {children}
             <Button type="submit" size="sm">
@@ -128,11 +128,11 @@ export function SearchError({ error, what }: { error: unknown; what: string }) {
         <div
             role="alert"
             style={{
-                padding: `${space[2]}px ${space[3]}px`,
+                padding: `${space[2]} ${space[3]}`,
                 border: `1px solid ${palette.danger}`,
                 borderRadius: radius.md,
                 color: palette.danger,
-                fontSize: 12,
+                fontSize: font.size.xs,
             }}
         >
             {humanizeError(error)}
@@ -170,11 +170,11 @@ export function HostGroupHeader({
     tab: string;
 }) {
     return (
-        <div style={{ display: "flex", gap: space[2], alignItems: "baseline", padding: `${space[2]}px 0` }}>
+        <div style={{ display: "flex", gap: space[2], alignItems: "baseline", padding: `${space[2]} 0` }}>
             <Link to={`/projects/${projectSlug}/hosts/${group.hostID}/${tab}`} style={{ fontWeight: 600 }}>
                 {group.hostname || group.hostID}
             </Link>
-            <span style={{ color: palette.textMuted, fontSize: 12 }}>
+            <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                 {group.rows.length} match{group.rows.length === 1 ? "" : "es"}
             </span>
         </div>
@@ -183,7 +183,7 @@ export function HostGroupHeader({
 
 export function Note({ children }: { children: ReactNode }) {
     return (
-        <div role="note" style={{ color: palette.textSecondary, fontSize: 12 }}>
+        <div role="note" style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
             {children}
         </div>
     );

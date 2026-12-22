@@ -4,7 +4,7 @@ import { useNavigate, NavLink } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
 import { MCP_DOCS_URL } from "../lib/docsLinks";
-import { palette, space } from "./theme";
+import { font, palette, space } from "./theme";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -99,7 +99,7 @@ export default function UserMenu({ user, serverURL, variant = "stack" }: Props) 
                     >
                         <span
                             aria-hidden
-                            className="grid place-items-center size-5 rounded-full border border-border-strong bg-surface-hover text-[10px] font-semibold text-text-primary"
+                            className="grid place-items-center size-5 rounded-full border border-border-strong bg-surface-hover text-xs font-semibold text-text-primary"
                         >
                             {initials}
                         </span>
@@ -117,7 +117,7 @@ export default function UserMenu({ user, serverURL, variant = "stack" }: Props) 
                 display: "flex",
                 alignItems: "center",
                 gap: space[2],
-                padding: `${space[2]}px ${space[3]}px`,
+                padding: `${space[2]} ${space[3]}`,
                 borderTop: `1px solid ${palette.border}`,
             }}
         >
@@ -128,7 +128,7 @@ export default function UserMenu({ user, serverURL, variant = "stack" }: Props) 
                 <div
                     style={{
                         color: palette.textPrimary,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         fontWeight: 500,
                         overflow: "hidden",
                         textOverflow: "ellipsis",
@@ -137,7 +137,7 @@ export default function UserMenu({ user, serverURL, variant = "stack" }: Props) 
                 >
                     {user.username}
                 </div>
-                <div style={{ color: palette.textMuted, fontSize: 11 }}>
+                <div style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                     {roleLabel(user.role)}
                 </div>
             </div>

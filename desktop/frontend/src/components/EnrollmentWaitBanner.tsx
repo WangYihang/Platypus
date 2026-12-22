@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, Loader2, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import { Host, listHosts } from "../lib/api";
 import { Button } from "@/components/ui/button";
 
@@ -172,8 +172,8 @@ function Frame({ tone, icon, title, description, action, onDismiss }: FrameProps
             data-testid="enrollment-wait-banner"
             data-tone={tone}
             style={{
-                margin: `${space[3]}px ${space[8]}px 0`,
-                padding: `${space[3]}px ${space[4]}px`,
+                margin: `${space[3]} ${space[8]} 0`,
+                padding: `${space[3]} ${space[4]}`,
                 border: `1px solid ${colour}`,
                 borderRadius: radius.md,
                 background: "transparent",
@@ -181,14 +181,14 @@ function Frame({ tone, icon, title, description, action, onDismiss }: FrameProps
                 alignItems: "center",
                 gap: space[3],
                 color: palette.textPrimary,
-                fontSize: 13,
+                fontSize: font.size.sm,
             }}
         >
             <span style={{ color: colour, display: "inline-flex" }}>{icon}</span>
             <div style={{ flex: 1, lineHeight: 1.4 }}>
                 <div style={{ fontWeight: 500 }}>{title}</div>
                 {description && (
-                    <div style={{ color: palette.textSecondary, marginTop: 2, fontSize: 12 }}>
+                    <div style={{ color: palette.textSecondary, marginTop: 2, fontSize: font.size.xs }}>
                         {description}
                     </div>
                 )}

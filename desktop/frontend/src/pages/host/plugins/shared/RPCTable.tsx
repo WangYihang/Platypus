@@ -51,7 +51,7 @@ import {
 } from "@/components/ui/table";
 
 import EmptyState from "../../../../components/EmptyState";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { invokePluginRPC } from "../../../../lib/api/agents/plugins";
 import { MetaStrip, useRefreshInterval } from "./MetaStrip";
@@ -127,6 +127,8 @@ export interface Column<TRow> {
     primary?: boolean;
     /** Truncate long cell text with ellipsis instead of wrapping. */
     truncate?: boolean;
+    /** A machine value: ID, address, path, command, version. */
+    mono?: boolean;
     /** Custom cell renderer. Receives the full row. */
     render?: (row: TRow) => ReactNode;
 }
@@ -552,6 +554,7 @@ export default function RPCTable<TResponse, TRow>(
                                             key={c.field}
                                             data-primary={c.primary ? "true" : "false"}
                                             style={{
+                                                fontFamily: c.mono ? font.mono : undefined,
                                                 fontWeight: c.primary ? 600 : 400,
                                                 whiteSpace: c.truncate
                                                     ? "nowrap"
@@ -686,14 +689,7 @@ export default function RPCTable<TResponse, TRow>(
                                     actionMutation.mutate(pendingAction);
                                 }
                             }}
-                            data-variant={
-                                pendingAction?.action.danger ? "destructive" : "default"
-                            }
-                            style={{
-                                backgroundColor: pendingAction?.action.danger
-                                    ? palette.danger
-                                    : undefined,
-                            }}
+                            variant={pendingAction?.action.danger ? "destructive" : "default"}
                         >
                             {pendingAction?.action.label ?? ""}
                         </AlertDialogAction>
@@ -787,7 +783,7 @@ function OffsetPaginationFooter({
                 justifyContent: "space-between",
                 gap: space[3],
                 paddingTop: space[2],
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
             }}
         >
@@ -795,7 +791,7 @@ function OffsetPaginationFooter({
             <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
                 <Label
                     htmlFor="rpc-page-size"
-                    style={{ fontSize: 11, color: palette.textMuted }}
+                    style={{ fontSize: font.size.xs, color: palette.textMuted }}
                 >
                     Page size
                 </Label>
@@ -810,7 +806,7 @@ function OffsetPaginationFooter({
                         background: palette.surface,
                         color: palette.textPrimary,
                         border: `1px solid ${palette.border}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                     }}
                 >
                     {pageSizeOptions.map((n) => (
@@ -874,7 +870,7 @@ function CursorPaginationFooter({
                 justifyContent: "flex-end",
                 gap: space[2],
                 paddingTop: space[2],
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
             }}
         >
@@ -945,7 +941,7 @@ function RequestForm({
                 >
                     <Label
                         htmlFor={`rpc-form-${f.field}`}
-                        style={{ fontSize: 11, color: palette.textMuted }}
+                        style={{ fontSize: font.size.xs, color: palette.textMuted }}
                     >
                         {f.label}
                     </Label>
@@ -1004,7 +1000,7 @@ function renderInput(
                         background: palette.surface,
                         color: palette.textPrimary,
                         border: `1px solid ${palette.border}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                     }}
                 >
                     {f.options.map((o) => (

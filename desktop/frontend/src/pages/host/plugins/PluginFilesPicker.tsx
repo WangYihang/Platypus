@@ -10,7 +10,7 @@ import { CheckCircle2, CircleDashed, FileUp } from "lucide-react";
 import FileDropZone from "@/components/FileDropZone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { palette, radius, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import { type InstallFromFilesArgs, type PluginBundleInfo, inspectPluginManifest } from "@/lib/api/agents/plugins";
 
 import PublisherBadge, { publisherMeaning } from "./PublisherBadge";
@@ -120,7 +120,7 @@ function FilePicker({ onAdd }: { onAdd: (files: File[]) => void }) {
                 }}
             >
                 <FileUp className="size-5" style={{ color: palette.textMuted }} />
-                <span style={{ flex: 1, fontSize: 12, color: palette.textSecondary }}>
+                <span style={{ flex: 1, fontSize: font.size.xs, color: palette.textSecondary }}>
                     Drop plugin.yaml, the .wasm, its .minisig and your .pub here, or
                     choose them (all at once or one by one).
                 </span>
@@ -150,14 +150,14 @@ function SlotList({ files }: { files: PluginFiles }) {
             {PLUGIN_FILE_SLOTS.map(({ slot, label, hint }) => {
                 const f = files[slot];
                 return (
-                    <li key={slot} style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: 12 }}>
+                    <li key={slot} style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: font.size.xs }}>
                         {f ? (
                             <CheckCircle2 className="size-4" style={{ color: palette.success }} />
                         ) : (
                             <CircleDashed className="size-4" style={{ color: palette.textMuted }} />
                         )}
                         <span style={{ width: 150, color: palette.textSecondary }}>{label}</span>
-                        <span style={{ fontFamily: "monospace", color: f ? palette.textPrimary : palette.textMuted }}>
+                        <span style={{ fontFamily: font.mono, color: f ? palette.textPrimary : palette.textMuted }}>
                             {f ? f.name : `missing (${hint})`}
                         </span>
                     </li>
@@ -187,13 +187,13 @@ function ManifestSummary({ info }: { info: PluginBundleInfo }) {
             }}
         >
             {rows.map(([k, v]) => (
-                <div key={k} style={{ display: "flex", gap: space[2], fontSize: 12 }}>
+                <div key={k} style={{ display: "flex", gap: space[2], fontSize: font.size.xs }}>
                     <span style={{ width: 130, color: palette.textMuted }}>{k}</span>
-                    <span style={{ fontFamily: "monospace", color: palette.textPrimary }}>{v}</span>
+                    <span style={{ fontFamily: font.mono, color: palette.textPrimary }}>{v}</span>
                 </div>
             ))}
             {info.publisher_status && (
-                <div style={{ display: "flex", gap: space[2], fontSize: 12, alignItems: "baseline" }}>
+                <div style={{ display: "flex", gap: space[2], fontSize: font.size.xs, alignItems: "baseline" }}>
                     <span style={{ width: 130, color: palette.textMuted }}>Publisher</span>
                     <PublisherBadge status={info.publisher_status} keyID={info.publisher_key_id} />
                     {info.publisher_status === "unknown" && (
@@ -201,7 +201,7 @@ function ManifestSummary({ info }: { info: PluginBundleInfo }) {
                     )}
                 </div>
             )}
-            <div style={{ display: "flex", gap: space[2], fontSize: 12, alignItems: "baseline" }}>
+            <div style={{ display: "flex", gap: space[2], fontSize: font.size.xs, alignItems: "baseline" }}>
                 <span style={{ width: 130, color: palette.textMuted }}>Requests</span>
                 <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                     {info.capabilities.map((c) => (
@@ -220,7 +220,7 @@ export function Note({ tone, children }: { tone: "muted" | "danger"; children: R
     return (
         <div
             role={tone === "danger" ? "alert" : undefined}
-            style={{ fontSize: 12, color: tone === "danger" ? palette.danger : palette.textMuted }}
+            style={{ fontSize: font.size.xs, color: tone === "danger" ? palette.danger : palette.textMuted }}
         >
             {children}
         </div>

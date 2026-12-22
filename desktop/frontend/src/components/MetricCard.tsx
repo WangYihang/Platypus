@@ -16,7 +16,7 @@ interface Props {
 export default function MetricCard({ label, value, hint, accent = "default" }: Props) {
     const valueColor =
         accent === "success"
-            ? palette.info
+            ? palette.success
             : accent === "warning"
             ? palette.warning
             : accent === "danger"
@@ -29,7 +29,7 @@ export default function MetricCard({ label, value, hint, accent = "default" }: P
                 <div
                     style={{
                         color: palette.textMuted,
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         fontWeight: 500,
                         letterSpacing: 0.5,
                         textTransform: "uppercase",
@@ -40,16 +40,16 @@ export default function MetricCard({ label, value, hint, accent = "default" }: P
                 <div
                     style={{
                         color: valueColor,
-                        fontFamily: font.mono,
+                        fontVariantNumeric: "tabular-nums",
                         fontWeight: 600,
-                        fontSize: 32,
+                        fontSize: font.size.xl,
                         lineHeight: 1.1,
                     }}
                 >
                     {value}
                 </div>
                 {hint && (
-                    <div style={{ color: palette.textSecondary, fontSize: 12 }}>{hint}</div>
+                    <div style={{ color: palette.textSecondary, fontSize: font.size.xs }}>{hint}</div>
                 )}
             </div>
         </Card>

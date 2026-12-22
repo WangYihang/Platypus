@@ -1,4 +1,4 @@
-import { palette, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import { STEPS, STEP_LABEL, Step } from "./steps";
 
 // StepIndicator renders the linear progress strip at the top of the
@@ -21,7 +21,7 @@ export default function StepIndicator({ current }: { current: Step }) {
                     display: "flex",
                     alignItems: "baseline",
                     gap: 6,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     marginBottom: 6,
                 }}
@@ -52,7 +52,7 @@ export default function StepIndicator({ current }: { current: Step }) {
                             title={STEP_LABEL[s]}
                             style={{
                                 flex: 1,
-                                borderRadius: 2,
+                                borderRadius: radius.pill,
                                 background:
                                     active || done
                                         ? palette.accent

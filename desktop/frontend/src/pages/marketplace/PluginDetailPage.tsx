@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import EmptyState from "../../components/EmptyState";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     capabilityMeta,
     sortCapabilities,
@@ -17,6 +17,7 @@ import {
     pluginVersions,
 } from "../../lib/api/marketplace";
 import { humanizeError } from "../../lib/humanizeError";
+import Mono from "@/components/Mono";
 
 // PluginDetailPage is the destination at /marketplace/plugins/:id —
 // where an operator clicking a card on the marketplace listing lands
@@ -92,7 +93,7 @@ export default function PluginDetailPage() {
             <BackLink />
             <Header plugin={latest} />
             {latest.description && (
-                <p style={{ margin: 0, fontSize: 13, color: palette.textSecondary }}>
+                <p style={{ margin: 0, fontSize: font.size.sm, color: palette.textSecondary }}>
                     {latest.description}
                 </p>
             )}
@@ -113,7 +114,7 @@ function BackLink() {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: space[1],
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
                 textDecoration: "none",
             }}
@@ -131,22 +132,22 @@ function Header({ plugin }: { plugin: MarketplacePlugin }) {
                 <h1
                     style={{
                         margin: 0,
-                        fontSize: 22,
+                        fontSize: font.size.lg,
                         fontWeight: 600,
                         color: palette.textPrimary,
                     }}
                 >
                     {plugin.name}
                 </h1>
-                <span style={{ fontSize: 13, color: palette.textMuted }}>
+                <Mono color={palette.textMuted}>
                     v{plugin.version}
-                </span>
+                </Mono>
             </div>
             <div
                 style={{
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
-                    fontFamily: "monospace",
+                    fontFamily: font.mono,
                 }}
             >
                 {plugin.plugin_id}
@@ -156,7 +157,7 @@ function Header({ plugin }: { plugin: MarketplacePlugin }) {
                     display: "flex",
                     flexWrap: "wrap",
                     gap: space[3],
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     marginTop: space[1],
                 }}
@@ -190,7 +191,7 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
         return (
             <section>
                 <h2 style={sectionHeader}>Capabilities</h2>
-                <p style={{ margin: 0, fontSize: 12, color: palette.textMuted }}>
+                <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textMuted }}>
                     Declares no host capabilities. Sandboxed but can't read
                     files, execute commands, or talk to the network.
                 </p>
@@ -222,7 +223,7 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
                                 gap: space[2],
                                 padding: space[2],
                                 border: `1px solid ${palette.border}`,
-                                borderRadius: 6,
+                                borderRadius: radius.md,
                                 background: palette.surface,
                             }}
                         >
@@ -235,21 +236,21 @@ function CapabilitiesSection({ plugin }: { plugin: MarketplacePlugin }) {
                                         alignItems: "center",
                                     }}
                                 >
-                                    <span style={{ fontSize: 13, fontWeight: 600 }}>
+                                    <span style={{ fontSize: font.size.sm, fontWeight: 600 }}>
                                         {meta.label}
                                     </span>
                                     <RiskBadge risk={meta.risk} />
                                     <span
                                         style={{
-                                            fontSize: 11,
-                                            fontFamily: "monospace",
+                                            fontSize: font.size.xs,
+                                            fontFamily: font.mono,
                                             color: palette.textMuted,
                                         }}
                                     >
                                         {family}
                                     </span>
                                 </div>
-                                <span style={{ fontSize: 12, color: palette.textSecondary }}>
+                                <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                                     {meta.summary}
                                 </span>
                             </div>
@@ -271,7 +272,7 @@ function VersionsTable({
     return (
         <section>
             <h2 style={sectionHeader}>Versions</h2>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: font.size.xs }}>
                 <thead>
                     <tr style={{ textAlign: "left", color: palette.textMuted }}>
                         <th style={{ padding: space[2] }}>Version</th>
@@ -285,7 +286,7 @@ function VersionsTable({
                             key={v.version}
                             style={{ borderTop: `1px solid ${palette.border}` }}
                         >
-                            <td style={{ padding: space[2], fontFamily: "monospace" }}>
+                            <td style={{ padding: space[2], fontFamily: font.mono }}>
                                 {v.version}
                                 {v.version === latestVersion && (
                                     <Badge variant="secondary" className="ml-2">
@@ -306,7 +307,7 @@ function VersionsTable({
                 </tbody>
             </table>
             {versions.length === 0 && (
-                <div style={{ fontSize: 12, color: palette.textMuted, padding: space[2] }}>
+                <div style={{ fontSize: font.size.xs, color: palette.textMuted, padding: space[2] }}>
                     No versions cached.
                 </div>
             )}
@@ -315,9 +316,9 @@ function VersionsTable({
 }
 
 function RiskIcon({ risk }: { risk: "low" | "medium" | "high" }) {
-    if (risk === "high") return <ShieldAlert className="size-4 text-red-600 mt-0.5" />;
-    if (risk === "medium") return <ShieldAlert className="size-4 text-amber-600 mt-0.5" />;
-    return <ShieldCheck className="size-4 text-emerald-600 mt-0.5" />;
+    if (risk === "high") return <ShieldAlert className="size-4 text-danger mt-0.5" />;
+    if (risk === "medium") return <ShieldAlert className="size-4 text-warning mt-0.5" />;
+    return <ShieldCheck className="size-4 text-success mt-0.5" />;
 }
 
 function RiskBadge({ risk }: { risk: "low" | "medium" | "high" }) {
@@ -328,7 +329,7 @@ function RiskBadge({ risk }: { risk: "low" | "medium" | "high" }) {
 
 const sectionHeader: React.CSSProperties = {
     margin: 0,
-    fontSize: 14,
+    fontSize: font.size.base,
     fontWeight: 600,
     color: palette.textPrimary,
     marginBottom: space[2],

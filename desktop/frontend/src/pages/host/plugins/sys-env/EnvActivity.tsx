@@ -29,7 +29,7 @@ import EmptyState from "../../../../components/EmptyState";
 import Mono from "../../../../components/Mono";
 import RefreshButton from "../../../../components/RefreshButton";
 import StatusPill from "../../../../components/StatusPill";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import {
     HostEnvFile,
     HostEnvProcess,
@@ -102,7 +102,7 @@ function VariablesTable({
     const rows = filteredVariables(vars, query);
     if (rows.length === 0) {
         return (
-            <div style={{ color: palette.textMuted, fontSize: 12 }}>
+            <div style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                 {query ? "No variables match the search." : "No variables recorded."}
             </div>
         );
@@ -128,7 +128,7 @@ function VariablesTable({
                                     wordBreak: "break-all",
                                 }}
                             >
-                                <Mono size={11}>{v}</Mono>
+                                <Mono>{v}</Mono>
                             </TableCell>
                         </TableRow>
                     ))}
@@ -138,7 +138,7 @@ function VariablesTable({
     );
 }
 
-const noteStyle = { marginTop: space[3], color: palette.warning, fontSize: 12 };
+const noteStyle = { marginTop: space[3], color: palette.warning, fontSize: font.size.xs };
 
 // ProcessNotes says what the collector could not read or collect in
 // full for one process (#511, #521); the snapshot's notes say why.
@@ -171,7 +171,7 @@ function ProcessDetail({
     if (!proc) {
         return (
             <Card header="Process" padding={5} data-testid="env-process-detail">
-                <span style={{ color: palette.textMuted, fontSize: 12 }}>
+                <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                     No process selected.
                 </span>
             </Card>
@@ -201,18 +201,18 @@ function ProcessDetail({
                     {
                         label: "cmdline",
                         value: proc.cmdline?.length ? (
-                            <Mono size={11}>{proc.cmdline.join(" ")}</Mono>
+                            <Mono>{proc.cmdline.join(" ")}</Mono>
                         ) : (
                             "—"
                         ),
                     },
                     {
                         label: "executable",
-                        value: proc.executable ? <Mono size={11}>{proc.executable}</Mono> : "—",
+                        value: proc.executable ? <Mono>{proc.executable}</Mono> : "—",
                     },
                     {
                         label: "cwd",
-                        value: proc.cwd ? <Mono size={11}>{proc.cwd}</Mono> : "—",
+                        value: proc.cwd ? <Mono>{proc.cwd}</Mono> : "—",
                     },
                     {
                         label: "started",
@@ -254,7 +254,7 @@ function ProcessesPane({
                 style={{ maxHeight: 620, overflow: "auto" }}
             >
                 {processes.length === 0 ? (
-                    <div style={{ padding: space[4], color: palette.textMuted, fontSize: 12 }}>
+                    <div style={{ padding: space[4], color: palette.textMuted, fontSize: font.size.xs }}>
                         No processes match the search.
                     </div>
                 ) : (
@@ -270,7 +270,7 @@ function ProcessesPane({
                                     display: "block",
                                     width: "100%",
                                     textAlign: "left",
-                                    padding: `${space[3]}px ${space[4]}px`,
+                                    padding: `${space[3]} ${space[4]}`,
                                     background: active
                                         ? palette.surfaceHover
                                         : "transparent",
@@ -282,10 +282,10 @@ function ProcessesPane({
                             >
                                 <div style={{ display: "flex", gap: space[2], alignItems: "baseline" }}>
                                     <Mono>{p.pid}</Mono>
-                                    <span style={{ fontWeight: 600, fontSize: 13 }}>
+                                    <span style={{ fontWeight: 600, fontSize: font.size.sm }}>
                                         {p.name || "(unnamed)"}
                                     </span>
-                                    <span style={{ color: palette.textMuted, fontSize: 11 }}>
+                                    <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                                         {p.user || "—"} · {envCount} vars
                                     </span>
                                 </div>
@@ -293,7 +293,8 @@ function ProcessesPane({
                                     style={{
                                         marginTop: 2,
                                         color: palette.textSecondary,
-                                        fontSize: 11,
+                                        fontFamily: font.mono,
+                                        fontSize: font.size.xs,
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
                                         whiteSpace: "nowrap",
@@ -321,7 +322,7 @@ function FileDetail({
     if (!file) {
         return (
             <Card header="File" padding={5} data-testid="env-file-detail">
-                <span style={{ color: palette.textMuted, fontSize: 12 }}>
+                <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                     No file selected.
                 </span>
             </Card>
@@ -347,7 +348,7 @@ function FileDetail({
                 ]}
             />
             {file.truncated && (
-                <div style={{ marginTop: space[3], color: palette.warning, fontSize: 12 }}>
+                <div style={{ marginTop: space[3], color: palette.warning, fontSize: font.size.xs }}>
                     Parsed variables truncated to fit the collection page
                     {file.omitted_variables
                         ? ` (${file.omitted_variables} variables omitted)`
@@ -388,7 +389,7 @@ function FilesPane({
                 style={{ maxHeight: 620, overflow: "auto" }}
             >
                 {files.length === 0 ? (
-                    <div style={{ padding: space[4], color: palette.textMuted, fontSize: 12 }}>
+                    <div style={{ padding: space[4], color: palette.textMuted, fontSize: font.size.xs }}>
                         No environment files match the search.
                     </div>
                 ) : (
@@ -404,7 +405,7 @@ function FilesPane({
                                     display: "block",
                                     width: "100%",
                                     textAlign: "left",
-                                    padding: `${space[3]}px ${space[4]}px`,
+                                    padding: `${space[3]} ${space[4]}`,
                                     background: active
                                         ? palette.surfaceHover
                                         : "transparent",
@@ -416,7 +417,8 @@ function FilesPane({
                             >
                                 <div
                                     style={{
-                                        fontSize: 12,
+                                        fontFamily: font.mono,
+                                        fontSize: font.size.xs,
                                         overflow: "hidden",
                                         textOverflow: "ellipsis",
                                         whiteSpace: "nowrap",
@@ -424,7 +426,7 @@ function FilesPane({
                                 >
                                     {f.path}
                                 </div>
-                                <div style={{ color: palette.textMuted, fontSize: 11 }}>
+                                <div style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                                     {f.kind || "file"}
                                     {f.user ? ` · ${f.user}` : ""} · {count} vars
                                 </div>
@@ -501,7 +503,7 @@ function SnapshotSummary({
                 ]}
             />
             {snapshot.errors && snapshot.errors.length > 0 && (
-                <div style={{ marginTop: space[3], color: palette.warning, fontSize: 12 }}>
+                <div style={{ marginTop: space[3], color: palette.warning, fontSize: font.size.xs }}>
                     {snapshot.errors.slice(0, 5).join("; ")}
                 </div>
             )}
@@ -585,7 +587,7 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
 
     if (data.isLoading) {
         return (
-            <div style={{ color: palette.textSecondary, fontSize: 13 }}>
+            <div style={{ color: palette.textSecondary, fontSize: font.size.sm }}>
                 Loading environment snapshot…
             </div>
         );
@@ -596,7 +598,7 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
     }
     if (data.error) {
         return (
-            <div style={{ color: palette.danger, fontSize: 13 }}>
+            <div style={{ color: palette.danger, fontSize: font.size.sm }}>
                 {humanizeError(data.error)}
             </div>
         );
@@ -661,8 +663,8 @@ export default function EnvActivity({ projectID, active }: PluginUIProps) {
                         background: palette.surface,
                         color: palette.textPrimary,
                         border: `1px solid ${palette.border}`,
-                        borderRadius: 6,
-                        fontSize: 13,
+                        borderRadius: radius.md,
+                        fontSize: font.size.sm,
                     }}
                 />
                 <div style={{ display: "flex", gap: space[1] }}>

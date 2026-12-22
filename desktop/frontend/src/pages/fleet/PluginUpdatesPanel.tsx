@@ -3,7 +3,7 @@ import { ArrowUpCircle } from "lucide-react";
 
 import LoadMoreButton from "@/components/LoadMoreButton";
 import { Button } from "@/components/ui/button";
-import { palette, radius, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import type { Host } from "@/lib/api";
 import { type PluginUpdate, listPluginUpdates } from "@/lib/api/agents/plugins";
 import { usePagedList } from "@/lib/queries/paged";
@@ -37,11 +37,11 @@ export default function PluginUpdatesPanel({ projectID }: { projectID: string })
         <div
             data-testid="plugin-updates-panel"
             style={{
-                margin: `${space[3]}px ${space[8]}px 0`,
-                padding: `${space[3]}px ${space[4]}px`,
+                margin: `${space[3]} ${space[8]} 0`,
+                padding: `${space[3]} ${space[4]}`,
                 border: `1px solid ${palette.info}`,
                 borderRadius: radius.md,
-                fontSize: 13,
+                fontSize: font.size.sm,
                 display: "flex",
                 flexDirection: "column",
                 gap: space[2],
@@ -84,10 +84,10 @@ function UpdateRow({ update, onUpgrade }: { update: PluginUpdate; onUpgrade: () 
         >
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-                    <span style={{ fontFamily: "monospace" }}>{update.plugin_id}</span>
+                    <span style={{ fontFamily: font.mono }}>{update.plugin_id}</span>
                     <PublisherBadge status={update.publisher_status} keyID={update.publisher_key_id} />
                 </div>
-                <div style={{ color: palette.textSecondary, fontSize: 12, marginTop: 2 }}>
+                <div style={{ color: palette.textSecondary, fontSize: font.size.xs, marginTop: 2 }}>
                     {update.latest_version} available · {update.hosts_behind} host
                     {update.hosts_behind === 1 ? "" : "s"} behind · runs {runs}
                 </div>

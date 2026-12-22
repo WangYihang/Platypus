@@ -2,7 +2,7 @@ import { Loader2, Pencil, Plus, Trash2, AlertTriangle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import { Button } from "@/components/ui/button";
 
 import {
@@ -53,7 +53,7 @@ export default function PickPresetStep({
                     display: "flex",
                     alignItems: "center",
                     gap: 8,
-                    fontSize: 13,
+                    fontSize: font.size.sm,
                     color: palette.textMuted,
                     padding: space[4],
                 }}
@@ -68,7 +68,7 @@ export default function PickPresetStep({
                 data-testid="enroll-wizard-pick-preset"
                 className="space-y-3"
             >
-                <div style={{ fontSize: 13, color: palette.danger }}>
+                <div style={{ fontSize: font.size.sm, color: palette.danger }}>
                     Couldn't load presets: {state.message}
                 </div>
                 <Button
@@ -87,17 +87,17 @@ export default function PickPresetStep({
             data-testid="enroll-wizard-pick-preset"
             className="space-y-3"
         >
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Pick a saved preset to skip ahead to Review, or start blank to
                 walk through every option.
             </div>
             {state.presets.length === 0 ? (
                 <div
                     style={{
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
                         border: `1px dashed ${palette.border}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                         padding: space[3],
                     }}
                 >
@@ -190,7 +190,7 @@ function PresetCard({
                             display: "flex",
                             alignItems: "baseline",
                             gap: 6,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                             color: palette.textPrimary,
                             fontWeight: 600,
                         }}
@@ -199,11 +199,11 @@ function PresetCard({
                         {preset.is_seed && (
                             <span
                                 style={{
-                                    fontSize: 10,
+                                    fontSize: font.size.xs,
                                     color: palette.textMuted,
                                     fontWeight: 500,
                                     border: `1px solid ${palette.border}`,
-                                    borderRadius: 3,
+                                    borderRadius: radius.sm,
                                     padding: "0 4px",
                                 }}
                             >
@@ -213,7 +213,7 @@ function PresetCard({
                     </div>
                     <div
                         style={{
-                            fontSize: 11,
+                            fontSize: font.size.xs,
                             color: palette.textMuted,
                             marginTop: 2,
                         }}
@@ -223,7 +223,7 @@ function PresetCard({
                     {preset.description && (
                         <div
                             style={{
-                                fontSize: 11,
+                                fontSize: font.size.xs,
                                 color: palette.textSecondary,
                                 marginTop: 2,
                             }}
@@ -234,7 +234,7 @@ function PresetCard({
                     {stale && (
                         <div
                             style={{
-                                fontSize: 11,
+                                fontSize: font.size.xs,
                                 color: palette.warning,
                                 marginTop: 4,
                                 display: "inline-flex",

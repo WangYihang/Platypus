@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 
 // JSON-Schema-driven form for plugin config. The renderer is small
 // on purpose: we cover the schema features the canonical
@@ -139,7 +139,7 @@ function FieldLabel({
         <Label
             htmlFor={htmlFor}
             style={{
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textPrimary,
                 display: "inline-flex",
                 alignItems: "center",

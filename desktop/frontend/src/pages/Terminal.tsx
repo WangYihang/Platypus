@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Terminal as Xterm } from "@xterm/xterm";
+import { Terminal as Xterm, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 
@@ -10,7 +10,8 @@ import {
     SendTerminalInput,
 } from "@wails/go/app/App";
 import { EventsOff, EventsOn } from "@wails/runtime/runtime";
-import { palette } from "../layout/theme";
+import { font, palette } from "../layout/theme";
+import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";
 import { terminalClosedMessage } from "../lib/terminalClose";
 import { useGlobalTerminalSafe } from "../terminal/GlobalTerminalContext";
@@ -33,32 +34,36 @@ interface Props {
     onClose?: (reason?: string) => void;
 }
 
-// xterm theme aligned with Vercel neutral palette: pure-black background
-// matches the page surface so the terminal blends into HostView's
-// terminal tab instead of looking like an embedded gray box.
-const xtermTheme = {
-    background: palette.main,           // #000
-    foreground: palette.textPrimary,    // #fafafa
-    cursor: palette.textPrimary,
-    cursorAccent: palette.main,
-    selectionBackground: "#404040",
-    black: "#000000",
-    red: "#ff5c57",
-    green: palette.info,
-    yellow: "#f3f99d",
-    blue: "#57c7ff",
-    magenta: "#ff6ac1",
-    cyan: "#9aedfe",
-    white: "#f1f1f0",
-    brightBlack: "#686868",
-    brightRed: "#ff5c57",
-    brightGreen: palette.info,
-    brightYellow: "#f3f99d",
-    brightBlue: "#57c7ff",
-    brightMagenta: "#ff6ac1",
-    brightCyan: "#9aedfe",
-    brightWhite: "#ffffff",
-};
+// xtermTheme reads the design tokens; xterm paints on a canvas and needs
+// their values. The background is the page's, so the terminal blends in.
+function xtermTheme(): ITheme {
+    const c = {
+        black: cssValue(palette.rail),
+        red: cssValue("var(--color-ansi-red)"),
+        green: cssValue(palette.success),
+        yellow: cssValue("var(--color-ansi-yellow)"),
+        blue: cssValue("var(--color-ansi-blue)"),
+        magenta: cssValue("var(--color-ansi-magenta)"),
+        cyan: cssValue("var(--color-ansi-cyan)"),
+        white: cssValue(palette.textPrimary),
+    };
+    return {
+        background: cssValue(palette.main),
+        foreground: c.white,
+        cursor: c.white,
+        cursorAccent: cssValue(palette.main),
+        selectionBackground: cssValue(palette.borderStrong),
+        ...c,
+        brightBlack: cssValue(palette.textMuted),
+        brightRed: c.red,
+        brightGreen: c.green,
+        brightYellow: c.yellow,
+        brightBlue: c.blue,
+        brightMagenta: c.magenta,
+        brightCyan: c.cyan,
+        brightWhite: c.white,
+    };
+}
 
 // Minimum cols/rows we ever forward to the agent. xterm-fit reads
 // `clientWidth` / `clientHeight` of the host element and divides by
@@ -126,18 +131,10 @@ export default function Terminal({ projectID, sessionHash, shellId, shell = "", 
         const scrollback = readPreference("terminal.scrollback");
 
         const xterm = new Xterm({
-            // Geist Mono lacks CJK / emoji glyphs, so the fallback
-            // chain explicitly names the platform-default CJK
-            // monospaces (PingFang on macOS, MS YaHei on Windows,
-            // WenQuanYi / Noto on Linux). Without these the WebView
-            // would draw tofu boxes for non-Latin terminal output.
-            fontFamily:
-                'var(--font-geist-mono), Menlo, Consolas, "Liberation Mono", ' +
-                '"PingFang SC", "Microsoft YaHei", "Noto Sans Mono CJK SC", ' +
-                '"WenQuanYi Micro Hei Mono", monospace',
+            fontFamily: cssValue(font.mono),
             fontSize,
             lineHeight: 1.2,
-            theme: xtermTheme,
+            theme: xtermTheme(),
             cursorBlink,
             scrollback,
             allowProposedApi: true,

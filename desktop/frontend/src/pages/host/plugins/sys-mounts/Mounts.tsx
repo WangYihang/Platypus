@@ -11,7 +11,7 @@
 import { useState } from "react";
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
 
 interface Mount {
@@ -49,13 +49,13 @@ function FlagPill({ on, label }: { on: boolean | undefined; label: string }) {
             style={{
                 display: "inline-block",
                 padding: "1px 6px",
-                borderRadius: 3,
-                fontSize: 10,
-                fontFamily: "monospace",
+                borderRadius: radius.sm,
+                fontSize: font.size.xs,
+                fontFamily: font.mono,
                 fontWeight: 600,
                 marginRight: 4,
-                color: on ? "#fff" : palette.textMuted,
-                background: on ? palette.warning : "transparent",
+                color: on ? palette.warning : palette.textMuted,
+                background: on ? palette.warningSoft : "transparent",
                 border: on ? "none" : `1px solid ${palette.border}`,
             }}
         >
@@ -65,14 +65,15 @@ function FlagPill({ on, label }: { on: boolean | undefined; label: string }) {
 }
 
 const MOUNT_COLUMNS: ReadonlyArray<Column<Mount>> = [
-    { field: "mountpoint", label: "Mounted on", primary: true },
+    { field: "mountpoint", label: "Mounted on", primary: true, mono: true },
     {
         field: "source",
         label: "Source",
+        mono: true,
         truncate: true,
         render: (row) => row.source || "—",
     },
-    { field: "fstype", label: "Type" },
+    { field: "fstype", label: "Type", mono: true },
     {
         field: "readOnly",
         label: "Flags",
@@ -91,6 +92,7 @@ const MOUNT_COLUMNS: ReadonlyArray<Column<Mount>> = [
     {
         field: "options",
         label: "Options",
+        mono: true,
         truncate: true,
         render: (row) => row.options || "—",
     },
@@ -102,17 +104,19 @@ const MOUNT_COLUMNS: ReadonlyArray<Column<Mount>> = [
 ];
 
 const FSTAB_COLUMNS: ReadonlyArray<Column<FstabEntry>> = [
-    { field: "mountpoint", label: "Mountpoint", primary: true },
+    { field: "mountpoint", label: "Mountpoint", primary: true, mono: true },
     {
         field: "source",
         label: "Source",
+        mono: true,
         truncate: true,
         render: (row) => row.source || "—",
     },
-    { field: "fstype", label: "Type" },
+    { field: "fstype", label: "Type", mono: true },
     {
         field: "options",
         label: "Options",
+        mono: true,
         truncate: true,
         render: (row) => row.options || "—",
     },
@@ -215,7 +219,7 @@ function ViewToggle({
                 gap: 2,
                 background: palette.surfaceHover,
                 padding: 2,
-                borderRadius: 6,
+                borderRadius: radius.md,
                 width: "fit-content",
             }}
         >
@@ -227,9 +231,9 @@ function ViewToggle({
                     onClick={() => onChange(v)}
                     style={{
                         padding: "4px 12px",
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         fontWeight: 500,
-                        borderRadius: 4,
+                        borderRadius: radius.sm,
                         border: "none",
                         cursor: "pointer",
                         background:

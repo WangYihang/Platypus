@@ -12,7 +12,7 @@
 import { useState } from "react";
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
 
 interface User {
@@ -51,6 +51,7 @@ const USER_COLUMNS: ReadonlyArray<Column<User>> = [
     {
         field: "uid",
         label: "UID",
+        mono: true,
         render: (row) => (row.uid !== undefined ? String(row.uid) : "—"),
     },
     {
@@ -62,12 +63,14 @@ const USER_COLUMNS: ReadonlyArray<Column<User>> = [
     {
         field: "shell",
         label: "Shell",
+        mono: true,
         truncate: true,
         render: (row) => row.shell || "—",
     },
     {
         field: "home",
         label: "Home",
+        mono: true,
         truncate: true,
         render: (row) => row.home || "—",
     },
@@ -97,6 +100,7 @@ const GROUP_COLUMNS: ReadonlyArray<Column<Group>> = [
     {
         field: "gid",
         label: "GID",
+        mono: true,
         render: (row) => (row.gid !== undefined ? String(row.gid) : "—"),
     },
     {
@@ -121,6 +125,7 @@ const SUDO_COLUMNS: ReadonlyArray<Column<SudoEntry>> = [
     {
         field: "source",
         label: "Source",
+        mono: true,
         truncate: true,
         render: (row) => row.source || "—",
     },
@@ -219,7 +224,7 @@ function ViewToggle({
                 gap: 2,
                 background: palette.surfaceHover,
                 padding: 2,
-                borderRadius: 6,
+                borderRadius: radius.md,
                 width: "fit-content",
             }}
         >
@@ -231,9 +236,9 @@ function ViewToggle({
                     onClick={() => onChange(v)}
                     style={{
                         padding: "4px 12px",
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         fontWeight: 500,
-                        borderRadius: 4,
+                        borderRadius: radius.sm,
                         border: "none",
                         cursor: "pointer",
                         background:

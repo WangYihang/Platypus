@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 
 import Card from "../../components/Card";
 import { useCurrentProject } from "../../layout/ProjectShell";
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 
 import MeshGraph from "../../components/topology/MeshGraph";
 import MachineDetailPanel from "../../components/topology/MachineDetailPanel";
@@ -61,7 +61,7 @@ export default function TopologyPanel() {
 
             {state.error && (
                 <Card>
-                    <div style={{ padding: space[4], color: "#ef4444" }}>{state.error}</div>
+                    <div style={{ padding: space[4], color: palette.danger }}>{state.error}</div>
                 </Card>
             )}
 
@@ -85,7 +85,7 @@ export default function TopologyPanel() {
                                         alignItems: "center",
                                         justifyContent: "center",
                                         color: palette.textMuted,
-                                        fontSize: 13,
+                                        fontSize: font.size.sm,
                                         gap: 4,
                                         textAlign: "center",
                                         padding: space[6],

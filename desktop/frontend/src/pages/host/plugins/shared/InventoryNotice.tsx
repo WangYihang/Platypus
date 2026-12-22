@@ -6,7 +6,7 @@ import { ShieldAlert } from "lucide-react";
 
 import EmptyState from "../../../../components/EmptyState";
 import Mono from "../../../../components/Mono";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import type { InventoryPolicyMode, InventoryRedaction } from "../../../../lib/api";
 
 export function RedactionNotice({
@@ -34,11 +34,11 @@ export function RedactionNotice({
                 display: "flex",
                 flexDirection: "column",
                 gap: space[1],
-                padding: `${space[2]}px ${space[3]}px`,
+                padding: `${space[2]} ${space[3]}`,
                 border: `1px solid ${palette.border}`,
-                borderRadius: 6,
+                borderRadius: radius.md,
                 color: palette.textSecondary,
-                fontSize: 12,
+                fontSize: font.size.xs,
             }}
         >
             {text && <span>{text}</span>}

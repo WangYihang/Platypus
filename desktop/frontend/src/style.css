@@ -1,211 +1,174 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* The app is dark only, whatever the OS prefers: dark: always applies. */
+@custom-variant dark (&);
+
 /* ──────────────────────────────────────────────────────────────────────
-   Two-layer token system:
+   Design tokens: the only place in the app that holds a colour, radius,
+   spacing or font value.
 
-     :root          defines the RAW values (hex + px numbers). These are
-                    the single source of truth; `layout/theme.ts` also
-                    exports a TS-side mirror so inline-style code and
-                    class-based code stay in sync during the migration.
-
-     @theme inline  hoists those CSS vars into Tailwind's theme so class
-                    utilities (bg-*, text-*, border-*, rounded-*) pick
-                    them up. "inline" means Tailwind records the value
-                    as `var(--…)`, not as a compile-time literal, which
-                    lets :root overrides cascade at runtime.
-
-   shadcn's component surface reads from --background / --foreground /
-   --primary / …; those slots alias to our palette tokens so a default
-   shadcn component looks right without further work.
+   Tailwind reads @theme and gives every token a utility (bg-surface,
+   text-danger, rounded-md, text-sm, font-mono); `static` also puts all
+   of them on :root, where layout/theme.ts refers to them as var(--…)
+   for inline styles. Canvas code (xterm, cytoscape) needs the computed
+   value: lib/cssValue.ts. src/__tests__/designTokens.test.ts keeps raw
+   values out of the components.
    ────────────────────────────────────────────────────────────────────── */
+@theme static {
+    /* No Tailwind default palette or type scale: a colour or size that
+       is not listed here does not exist. */
+    --color-*: initial;
+    --text-*: initial;
 
-:root {
-    color-scheme: dark;
-
-    /* Palette (mirrors palette in layout/theme.ts). */
+    /* Surfaces, darkest first: chrome, page, card, hover. Borders carry
+       the structure, not shadows. */
     --color-rail: #0a0a0a;
-    --color-sidebar: #0a0a0a;
     --color-main: #0d0d0d;
-    --color-detail-rail: #0a0a0a;
-    /* main / surface used to be #111 vs #1a1a1a — only 9 RGB units
-       apart, indistinguishable on most monitors in dark mode. The
-       wider gap below makes cards read as elevated above the content
-       background without breaking the dark-monochrome aesthetic. */
     --color-surface: #1f1f1f;
     --color-surface-hover: #262626;
-    --color-border-subtle: #2e2e2e;
+    --color-border: #2e2e2e;
     --color-border-strong: #525252;
+    --color-overlay: rgb(0 0 0 / 0.6);
+
+    /* Text. Muted is at least 4.5:1 on every surface above. */
     --color-text-primary: #fafafa;
     --color-text-secondary: #a1a1a1;
-    --color-text-muted: #737373;
-    --color-accent: #fafafa;
-    --color-accent-fg: #0a0a0a;
-    /* Status / intent colours. Names follow what the user sees:
-       success = green (the operation succeeded), info = blue
-       (informational accent / focus rings / "this finished" pills),
-       warning = amber, danger = red. The previous tokens
-       --color-success (blue) / --color-success-dot (green) had the
-       names backwards — surfaces showed a blue "Pending" pill that
-       read as success while the actual success colour hid behind
-       a "-dot" suffix. */
-    --color-success: #3ECF8E;
-    --color-info: #0070f3;
-    --color-danger: #ee0000;
-    --color-warning: #f5a623;
+    --color-text-muted: #8f8f8f;
 
-    /* Radius scale. */
-    --radius: 6px;
+    /* Primary fill: near-white with dark text. */
+    --color-brand: #fafafa;
+    --color-brand-fg: #0a0a0a;
+
+    /* Status, one meaning each: green healthy / online, amber warning,
+       red failure or destructive, blue link / focus / information.
+       Offline is text-muted. The plain token is for text, icons and
+       lines; -solid is a fill under on-solid text; -soft is a tint
+       under text of the plain token. */
+    --color-success: #3ecf8e;
+    --color-success-soft: color-mix(in srgb, var(--color-success) 15%, transparent);
+    --color-warning: #f5a623;
+    --color-warning-soft: color-mix(in srgb, var(--color-warning) 18%, transparent);
+    --color-danger: #ff8b8b;
+    --color-danger-solid: #ee0000;
+    --color-danger-soft: color-mix(in srgb, var(--color-danger-solid) 18%, transparent);
+    --color-info: #7ab7ff;
+    --color-info-solid: #0070f3;
+    --color-info-soft: color-mix(in srgb, var(--color-info-solid) 18%, transparent);
+    --color-on-solid: #ffffff;
+
+    /* Hues that tell things apart and mean nothing: server and host
+       tiles (brand-fg text on top), file-type icons. */
+    --color-hue-blue: #3b82f6;
+    --color-hue-violet: #8b5cf6;
+    --color-hue-pink: #ec4899;
+    --color-hue-red: #ef4444;
+    --color-hue-orange: #f97316;
+    --color-hue-yellow: #eab308;
+    --color-hue-green: #22c55e;
+    --color-hue-teal: #14b8a6;
+    --color-hue-cyan: #06b6d4;
+    --color-hue-indigo: #818cf8;
+
+    /* Terminal colours with no token of their own. */
+    --color-ansi-red: #ff5c57;
+    --color-ansi-yellow: #f3f99d;
+    --color-ansi-blue: #57c7ff;
+    --color-ansi-magenta: #ff6ac1;
+    --color-ansi-cyan: #9aedfe;
+
+    /* The names shadcn/ui components use. */
+    --color-background: var(--color-main);
+    --color-foreground: var(--color-text-primary);
+    --color-card: var(--color-surface);
+    --color-card-foreground: var(--color-text-primary);
+    --color-popover: var(--color-surface);
+    --color-popover-foreground: var(--color-text-primary);
+    --color-primary: var(--color-brand);
+    --color-primary-foreground: var(--color-brand-fg);
+    --color-secondary: var(--color-surface);
+    --color-secondary-foreground: var(--color-text-primary);
+    --color-muted: var(--color-surface);
+    --color-muted-foreground: var(--color-text-muted);
+    --color-accent: var(--color-surface-hover);
+    --color-accent-foreground: var(--color-text-primary);
+    --color-destructive: var(--color-danger);
+    --color-input: var(--color-border);
+    --color-ring: var(--color-info-solid);
+
+    /* Text is Geist Sans. Geist Mono is for machine values only (IPs,
+       IDs, hashes, paths, commands, versions, logs, code, the terminal):
+       <Mono> or the font-mono utility. The CJK families are for terminal
+       output, which has no other fallback. */
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+        Consolas, "Liberation Mono", "PingFang SC", "Microsoft YaHei",
+        "Noto Sans Mono CJK SC", "WenQuanYi Micro Hei Mono", monospace;
+
+    /* Type scale. */
+    --text-xs: 12px;
+    --text-xs--line-height: 16px;
+    --text-sm: 13px;
+    --text-sm--line-height: 20px;
+    --text-base: 14px;
+    --text-base--line-height: 20px;
+    --text-lg: 20px;
+    --text-lg--line-height: 28px;
+    --text-xl: 28px;
+    --text-xl--line-height: 36px;
+
+    /* Spacing step: p-2 and space[2] are both two of these. */
+    --spacing: 4px;
+
     --radius-sm: 4px;
     --radius-md: 6px;
     --radius-lg: 8px;
     --radius-pill: 9999px;
-
-    /* Geist Mono is the only family loaded — every utility / inline
-     * style points at this token after the R3 redesign. The Sans
-     * @font-face was removed in Phase 6. */
-    --font-geist-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
-        Consolas, "Liberation Mono", monospace;
-
-    /* shadcn semantic slots aliased onto our palette. */
-    --background: var(--color-main);
-    --foreground: var(--color-text-primary);
-    --card: var(--color-surface);
-    --card-foreground: var(--color-text-primary);
-    --popover: var(--color-surface);
-    --popover-foreground: var(--color-text-primary);
-    --primary: var(--color-accent);
-    --primary-foreground: var(--color-accent-fg);
-    --secondary: var(--color-surface);
-    --secondary-foreground: var(--color-text-primary);
-    --muted: var(--color-surface);
-    --muted-foreground: var(--color-text-muted);
-    --accent: var(--color-surface-hover);
-    --accent-foreground: var(--color-text-primary);
-    --destructive: var(--color-danger);
-    --destructive-foreground: var(--color-text-primary);
-    --border: var(--color-border-subtle);
-    --input: var(--color-border-subtle);
-    /* --ring drives the keyboard focus ring on every shadcn button /
-       toggle / tab. It used to point at --color-border-strong (#525252,
-       a dim gray) which sits at <1.5:1 against dark gray surfaces and
-       is essentially invisible on the near-white primary buttons —
-       WCAG 2.4.7 fails. Use the saturated blue --color-info accent so
-       focus is unambiguously visible on every variant. */
-    --ring: var(--color-info);
 }
 
-@theme inline {
-    /* Palette utilities → bg-main, bg-surface, text-text-muted, etc. */
-    --color-rail: var(--color-rail);
-    --color-sidebar: var(--color-sidebar);
-    --color-main: var(--color-main);
-    --color-surface: var(--color-surface);
-    --color-surface-hover: var(--color-surface-hover);
-    --color-border-subtle: var(--color-border-subtle);
-    --color-border-strong: var(--color-border-strong);
-    --color-text-primary: var(--color-text-primary);
-    --color-text-secondary: var(--color-text-secondary);
-    --color-text-muted: var(--color-text-muted);
-    /* `--color-accent` is the Tailwind utility shadcn components reach
-       for via `bg-accent` / `text-accent-foreground` (Toggle, Dropdown,
-       FileTable selection, ActivitiesPage hover). Wire it to the
-       shadcn semantic `--accent` (surface-hover dark gray) so the
-       active toggle pill stays visible — pointing it at the raw
-       `--color-accent` (#fafafa) collided with `--accent-foreground`
-       (also white) and rendered the active state as a blank white
-       block. The brand-white token is still available via the JS
-       `palette.accent` export for inline-style consumers, and via
-       `bg-brand` for class-based consumers that genuinely want it.   */
-    --color-accent: var(--accent);
-    --color-accent-fg: var(--accent-foreground);
-    --color-brand: #fafafa;
-    --color-brand-fg: #0a0a0a;
-    --color-success: var(--color-success);
-    --color-info: var(--color-info);
-    --color-danger: var(--color-danger);
-    --color-warning: var(--color-warning);
-
-    /* shadcn semantic utilities → bg-background, text-foreground, etc. */
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-secondary: var(--secondary);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-accent-shadcn: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-destructive: var(--destructive);
-    --color-destructive-foreground: var(--destructive-foreground);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-
-    /* Fonts exposed as Tailwind font families. The whole UI now uses
-     * Geist Mono — `font-sans` Tailwind utility resolves to the same
-     * family as `font-mono` so existing callers don't have to migrate
-     * one-by-one. The Geist Sans @font-face still loads for any
-     * legacy opt-in caller, but nothing in production should reach
-     * for it. Phase 6 will drop the Sans face entirely. */
-    --font-sans: var(--font-geist-mono);
-    --font-mono: var(--font-geist-mono);
-
-    /* Radius scale exposed as Tailwind sizes. */
-    --radius-sm: var(--radius-sm);
-    --radius-md: var(--radius-md);
-    --radius-lg: var(--radius-lg);
+@font-face {
+    font-family: "Geist";
+    src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2-variations");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
 }
-
-/* ──────────────────────────────────────────────────────────────────────
-   Fonts + page reset + existing utility classes (preserved verbatim so
-   inline-style code still referencing .pl-card / .pl-nav-link keeps
-   working through the migration).
-   ────────────────────────────────────────────────────────────────────── */
-
-/* Geist Mono is the only font face the redesign loads — Geist Sans
- * was removed in Phase 6 of R3 once every consumer (body / theme.ts
- * font.sans / Tailwind --font-sans) was pointing at the mono
- * family. The Sans woff2 file stays in node_modules from the
- * `geist` package; we just don't @font-face it. */
 @font-face {
     font-family: "Geist Mono";
-    src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2")
-        format("woff2-variations");
+    src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2-variations");
     font-weight: 100 900;
     font-style: normal;
     font-display: swap;
 }
 
-html,
-body {
-    margin: 0;
-    background-color: #0a0a0a;
-    color: #fafafa;
-    /* Geist Mono is the default body font: the redesign treats the
-     * whole UI as a CLI surface (host inventory, file paths, audit
-     * rows, identifiers). Geist Sans is still loaded for any
-     * opt-in callers but no production component should reach for
-     * it — `font-sans` Tailwind utility is also remapped to mono
-     * via the @theme block above, so `font-sans` and `font-mono`
-     * resolve to the same family today.
-     */
-    font-family: var(--font-geist-mono);
-}
-
-::selection {
-    background: #fafafa;
-    color: #0a0a0a;
-}
-
-#app {
-    height: 100vh;
-    text-align: center;
+@layer base {
+    :root {
+        color-scheme: dark;
+    }
+    /* Tailwind v4 borders default to currentColor, i.e. near-white. */
+    *,
+    ::before,
+    ::after,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-border);
+    }
+    body {
+        background-color: var(--color-main);
+        color: var(--color-text-primary);
+        font-size: var(--text-sm);
+    }
+    ::selection {
+        background: var(--color-brand);
+        color: var(--color-brand-fg);
+    }
+    /* Digits of equal width, so columns of numbers line up. */
+    table {
+        font-variant-numeric: tabular-nums;
+    }
+    * {
+        scrollbar-color: var(--color-border-strong) transparent;
+    }
 }
 
 .pl-card {
@@ -215,7 +178,7 @@ body {
     cursor: pointer;
 }
 .pl-card--interactive:hover {
-    border-color: #525252;
+    border-color: var(--color-border-strong);
 }
 
 .pl-popover-btn {
@@ -226,67 +189,18 @@ body {
     padding: 6px 8px;
     border: none;
     background: transparent;
-    color: #fafafa;
+    color: var(--color-text-primary);
     cursor: pointer;
-    border-radius: 4px;
-    font-size: 13px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
     text-align: left;
     transition: background 120ms ease;
 }
 .pl-popover-btn:hover {
-    background: #262626;
+    background: var(--color-surface-hover);
 }
 .pl-popover-btn + .pl-popover-btn {
     margin-top: 2px;
-}
-
-/* pl-nav-link: compacted in the 2026-04 density pass — the previous
- * 8/12 padding + 13px font produced ~32px tall rows, which only fit
- * 7 nav items above the user menu on a 1080p viewport. The current
- * 4/10 + 12px lands at ~24px so the four IA groups (work / admin /
- * audit / project) plus their headings comfortably fit without
- * scrolling. The hairline gap between consecutive links also drops
- * to 1px so adjacent links read as one cohesive block. */
-.pl-nav-link {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
-    color: #a1a1a1;
-    font-size: 12px;
-    font-weight: 500;
-    border-radius: 6px;
-    text-decoration: none;
-    transition: background 100ms ease, color 100ms ease;
-    user-select: none;
-}
-.pl-nav-link:hover {
-    background: #1a1a1a;
-    color: #fafafa;
-}
-.pl-nav-link--active {
-    background: #262626;
-    color: #fafafa;
-}
-.pl-nav-link + .pl-nav-link {
-    margin-top: 1px;
-}
-
-/* Icon-only variant of pl-nav-link, used when ui.sidebarExpanded is
- * off. The base .pl-nav-link is a flex row with a label-shaped
- * second child; the icon-only variant pins the row to a 40x40 px
- * square so every icon centers in a uniform tap target regardless
- * of font baseline. Tooltips supply the missing label.
- */
-.pl-nav-link--icon {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 6px;
-}
-.pl-nav-link--icon + .pl-nav-link--icon {
-    margin-top: 0;
 }
 
 /* pl-top-tab: horizontal tab in the second row of the top bar
@@ -301,8 +215,8 @@ body {
     gap: 6px;
     padding: 0 12px;
     height: 36px;
-    color: #a1a1a1;
-    font-size: 13px;
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
     font-weight: 500;
     text-decoration: none;
     border-bottom: 2px solid transparent;
@@ -312,11 +226,11 @@ body {
     white-space: nowrap;
 }
 .pl-top-tab:hover {
-    color: #fafafa;
+    color: var(--color-text-primary);
 }
 .pl-top-tab--active {
-    color: #fafafa;
-    border-bottom-color: #fafafa;
+    color: var(--color-text-primary);
+    border-bottom-color: var(--color-text-primary);
 }
 
 /* pl-breadcrumb-pill: the inline breadcrumb buttons in the top bar
@@ -328,19 +242,19 @@ body {
     align-items: center;
     gap: 6px;
     padding: 4px 8px;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     border: 1px solid transparent;
     background: transparent;
-    color: #fafafa;
-    font-size: 13px;
+    color: var(--color-text-primary);
+    font-size: var(--text-sm);
     font-weight: 500;
     cursor: pointer;
     text-decoration: none;
     transition: background 120ms ease, border-color 120ms ease;
 }
 .pl-breadcrumb-pill:hover {
-    background: #1a1a1a;
-    border-color: #2e2e2e;
+    background: var(--color-surface);
+    border-color: var(--color-border);
 }
 
 /* Subtle fade-in for route transitions. */
@@ -358,19 +272,7 @@ main {
     animation: pl-fade-in 140ms ease-out;
 }
 
-/* Scrollbars on the dark theme. Two earlier attempts kept the thumb
- * effectively invisible:
- *   1. A #2e2e2e thumb sat at <1.4:1 against the #1f1f1f surface.
- *   2. Bumping the thumb to --color-border-strong helped, but the
- *      `border: 3px solid transparent; background-clip: padding-box`
- *      pattern collapsed the visible thumb to a 6 px sliver that
- *      operators still couldn't spot.
- * Drop the transparent border entirely and let the thumb fill the
- * track. The default colour is the bright `--color-border-strong`
- * (#525252, ~3.1:1 against #1f1f1f) and the hover colour is the even
- * brighter `--color-text-secondary` (#a1a1a1) for clear grab feedback.
- * Firefox gets the matching `scrollbar-color` + an `auto` width so it
- * uses the platform-default thickness instead of a thin sliver. */
+/* Scrollbars: the thumb fills the whole track, so it can be seen and grabbed. */
 ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -380,21 +282,17 @@ main {
 }
 ::-webkit-scrollbar-thumb {
     background: var(--color-border-strong);
-    border-radius: 5px;
+    border-radius: var(--radius-pill);
 }
 ::-webkit-scrollbar-thumb:hover {
     background: var(--color-text-secondary);
-}
-* {
-    scrollbar-color: var(--color-border-strong) transparent;
-    scrollbar-width: auto;
 }
 
 /* Command palette (cmdk) -------------------------------------------------- */
 .pl-cmdk-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--color-overlay);
     backdrop-filter: blur(2px);
     z-index: 80;
     animation: pl-fade-in 120ms ease-out;
@@ -407,9 +305,9 @@ main {
     width: min(560px, calc(100vw - 32px));
     background: var(--color-main);
     color: var(--color-text-primary);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: 10px;
-    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2xl);
     overflow: hidden;
     z-index: 90;
     animation: pl-fade-in 140ms ease-out;
@@ -423,7 +321,7 @@ main {
 }
 [cmdk-group-heading] {
     padding: 4px 12px 2px;
-    font-size: 10px;
+    font-size: var(--text-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--color-text-muted);
@@ -452,31 +350,3 @@ main {
         animation: none;
     }
 }
-
-/* ──────────────────────────────────────────────────────────────────────
-   Reusable utility classes for repeated inline-style patterns.
-
-   The audit that drove R4 found two patterns that landed in 10+
-   files each:
-     · `font-size: 12px; color: muted-foreground` — secondary
-       descriptive text (file metadata, status hints, table caption
-       lines). Tailwind's `text-xs` + `text-muted-foreground`
-       expressed it; `pl-text-secondary` packages both into one
-       token.
-     · `display: flex; align-items: center; gap: 8px` — every
-       icon+label cluster in toolbars / table cells / status pills.
-       `pl-row` packages the trio.
-
-   These are the smallest possible utility additions that pull
-   their weight; not every repeated style pattern earns one — only
-   ones that actually clarify intent at the call site.
-   ────────────────────────────────────────────────────────────────────── */
-@layer components {
-    .pl-text-secondary {
-        @apply text-xs text-muted-foreground;
-    }
-    .pl-row {
-        @apply flex items-center gap-2;
-    }
-}
-

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import DataList from "../../components/DataList";
 import Mono from "../../components/Mono";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { type IssueAccountPATResponse } from "../../lib/api";
 import { fromNow } from "../../lib/time";
 import { Button } from "@/components/ui/button";
@@ -46,12 +46,12 @@ export default function IssuedAccountPATDialog({ result, onClose }: Props) {
                     <div className="space-y-3">
                         <div
                             style={{
-                                fontFamily: "var(--font-mono)",
-                                fontSize: 12,
+                                fontFamily: font.mono,
+                                fontSize: font.size.xs,
                                 background: palette.surface,
                                 border: `1px solid ${palette.border}`,
-                                padding: `${space[3]}px ${space[4]}px`,
-                                borderRadius: 6,
+                                padding: `${space[3]} ${space[4]}`,
+                                borderRadius: radius.md,
                                 wordBreak: "break-all",
                             }}
                         >
@@ -62,7 +62,7 @@ export default function IssuedAccountPATDialog({ result, onClose }: Props) {
                                 { label: "name", value: result.name },
                                 {
                                     label: "scopes",
-                                    value: <Mono size={12}>{result.scopes.join(" ")}</Mono>,
+                                    value: <Mono>{result.scopes.join(" ")}</Mono>,
                                 },
                                 { label: "expires", value: fromNow(result.expires_at) },
                             ]}

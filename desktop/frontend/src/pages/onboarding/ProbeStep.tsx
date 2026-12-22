@@ -1,7 +1,7 @@
 import { Loader2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import { hostnameFromURL } from "../../lib/servers";
 import { PublicServerInfo } from "../../lib/auth";
 import { Button } from "@/components/ui/button";
@@ -39,14 +39,14 @@ export default function ProbeStep({
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <div>
-                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
+                <h2 style={{ margin: 0, fontSize: font.size.lg, fontWeight: 600 }}>
                     {t("probe.title")}
                 </h2>
                 <p
                     style={{
-                        margin: `${space[1]}px 0 0`,
+                        margin: `${space[1]} 0 0`,
                         color: palette.textSecondary,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     {t("probe.subtitle")}
@@ -77,7 +77,7 @@ export default function ProbeStep({
                         alignItems: "center",
                         gap: space[2],
                         color: palette.danger,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                     }}
                 >
                     <XCircle className="size-3.5" />

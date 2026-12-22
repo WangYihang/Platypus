@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 
 export interface DataListItem {
     label: ReactNode;
@@ -26,12 +26,12 @@ export default function DataList({ items, columnLabelWidth = 140 }: Props) {
                         display: "grid",
                         gridTemplateColumns: `${columnLabelWidth}px 1fr`,
                         gap: space[4],
-                        padding: `${space[3]}px 0`,
+                        padding: `${space[3]} 0`,
                         borderBottom:
                             i < items.length - 1
                                 ? `1px solid ${palette.border}`
                                 : "none",
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         alignItems: "baseline",
                     }}
                 >

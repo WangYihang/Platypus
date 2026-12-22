@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 
 import EmptyState from "../../../../components/EmptyState";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, space } from "../../../../layout/theme";
 import { humanizeError } from "../../../../lib/humanizeError";
 import { invokePluginRPC } from "../../../../lib/api/agents/plugins";
 import {
@@ -119,8 +119,8 @@ export default function DetailView<TResponse>(props: DetailViewProps<TResponse>)
                             style={{
                                 fontWeight: k === primaryKey ? 600 : 500,
                                 color: palette.textPrimary,
-                                fontFamily: "monospace",
-                                fontSize: 12,
+                                fontFamily: font.mono,
+                                fontSize: font.size.xs,
                             }}
                         >
                             {k}
@@ -128,8 +128,8 @@ export default function DetailView<TResponse>(props: DetailViewProps<TResponse>)
                         <TableCell
                             style={{
                                 color: palette.textPrimary,
-                                fontFamily: "monospace",
-                                fontSize: 12,
+                                fontFamily: font.mono,
+                                fontSize: font.size.xs,
                                 whiteSpace: "pre-wrap",
                                 wordBreak: "break-all",
                             }}

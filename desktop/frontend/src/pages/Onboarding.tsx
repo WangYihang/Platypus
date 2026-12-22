@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import Card from "../components/Card";
 import WizardCard from "../components/WizardCard";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import { humanizeError } from "../lib/humanizeError";
 import {
     ServerProfile,
@@ -204,7 +204,7 @@ export default function Onboarding() {
                     marginTop: space[4],
                     textAlign: "center",
                     color: palette.textMuted,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                 }}
             >
                 <button
@@ -213,7 +213,7 @@ export default function Onboarding() {
                         background: "none",
                         border: "none",
                         color: palette.textMuted,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         cursor: "pointer",
                         padding: 0,
                         textDecoration: "underline",

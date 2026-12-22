@@ -8,7 +8,7 @@ import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import { Host, SecurityFinding, Severity } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
 import { useProjectHosts } from "../lib/queries/hosts";
@@ -134,11 +134,11 @@ export default function SecurityPage() {
                 {pager.error != null && (
                     <div
                         style={{
-                            padding: `${space[2]}px ${space[3]}px`,
+                            padding: `${space[2]} ${space[3]}`,
                             border: `1px solid ${palette.danger}`,
                             borderRadius: radius.md,
                             color: palette.danger,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                         }}
                     >
                         {humanizeError(pager.error)}
@@ -203,7 +203,7 @@ function FilterBar({
                 gap: space[3],
                 flexWrap: "wrap",
                 alignItems: "center",
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textSecondary,
             }}
         >
@@ -268,7 +268,7 @@ function FilterBar({
 
 function FilterLabel({ children }: { children: React.ReactNode }) {
     return (
-        <span style={{ color: palette.textMuted, fontSize: 12 }}>{children}</span>
+        <span style={{ color: palette.textMuted, fontSize: font.size.xs }}>{children}</span>
     );
 }
 
@@ -341,12 +341,11 @@ function FindingRow({
                         style={{
                             display: "inline-flex",
                             alignItems: "center",
-                            padding: `2px ${space[2]}px`,
+                            padding: `2px ${space[2]}`,
                             borderRadius: radius.pill,
-                            background: tone.background,
-                            color: tone.foreground,
-                            border: `1px solid ${tone.border}`,
-                            fontSize: 11,
+                            background: tone.bg,
+                            color: tone.fg,
+                            fontSize: font.size.xs,
                             fontWeight: 600,
                             textTransform: "capitalize",
                         }}
@@ -378,12 +377,12 @@ function FindingRow({
                     )}
                 </TableCell>
                 <TableCell>
-                    <span style={{ fontSize: 12, color: palette.textSecondary }}>
+                    <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                         {t(`category.${f.category}`, { defaultValue: f.category })}
                     </span>
                 </TableCell>
                 <TableCell>
-                    <Mono size={11}>{f.check_id || f.finding_id}</Mono>
+                    <Mono>{f.check_id || f.finding_id}</Mono>
                 </TableCell>
             </TableRow>
             {open && (
@@ -394,15 +393,15 @@ function FindingRow({
                                 display: "flex",
                                 flexDirection: "column",
                                 gap: space[2],
-                                padding: `${space[2]}px 0`,
-                                fontSize: 13,
+                                padding: `${space[2]} 0`,
+                                fontSize: font.size.sm,
                             }}
                         >
                             <Block label={t("details.description")} body={f.description} />
                             <Block label={t("details.evidence")} body={f.evidence} mono />
                             <Block label={t("details.remediation")} body={f.remediation} />
                             {f.scanned_at_unix ? (
-                                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                                     {t("lastScanned", {
                                         when: fromNow(new Date(f.scanned_at_unix * 1000)),
                                     })}
@@ -428,9 +427,9 @@ function Block({
     if (!body) return null;
     return (
         <div>
-            <strong style={{ color: palette.textSecondary, fontSize: 12 }}>{label}:</strong>{" "}
+            <strong style={{ color: palette.textSecondary, fontSize: font.size.xs }}>{label}:</strong>{" "}
             {mono ? (
-                <Mono size={12}>{body}</Mono>
+                <Mono>{body}</Mono>
             ) : (
                 <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
             )}

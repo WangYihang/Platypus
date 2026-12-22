@@ -15,7 +15,7 @@ import MetricCard from "../components/MetricCard";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import RefreshButton from "../components/RefreshButton";
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     Host,
     Project,
@@ -70,7 +70,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                 status: s.disconnected_at
                     ? ("offline" as const)
                     : ("online" as const),
-                actor: <Mono size={12}>{s.id.slice(0, 8)}</Mono>,
+                actor: <Mono>{s.id.slice(0, 8)}</Mono>,
                 verb: s.disconnected_at ? "closed on" : "opened on",
                 target: <span style={{ color: palette.textPrimary }}>{hostLabel(s.host_id)}</span>,
                 onClick: () =>
@@ -83,7 +83,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
             title={project.name}
             subtitle={
                 <>
-                    <Mono size={12} color={palette.textMuted}>
+                    <Mono color={palette.textMuted}>
                         {project.slug}
                     </Mono>{" "}
                     · overview
@@ -106,11 +106,11 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                     <div
                         style={{
                             marginBottom: space[4],
-                            padding: `${space[3]}px ${space[4]}px`,
+                            padding: `${space[3]} ${space[4]}`,
                             border: `1px solid ${palette.danger}`,
-                            borderRadius: 6,
+                            borderRadius: radius.md,
                             color: palette.danger,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                         }}
                     >
                         {humanizeError(error)}
@@ -157,7 +157,7 @@ export default function ProjectOverview({ project, onOpenMembers }: Props) {
                             style={{
                                 padding: space[5],
                                 color: palette.textSecondary,
-                                fontSize: 13,
+                                fontSize: font.size.sm,
                                 lineHeight: 1.6,
                             }}
                         >
@@ -387,7 +387,7 @@ function QuickAction({
                 padding: space[5],
                 background: palette.main,
                 border: `1px solid ${palette.border}`,
-                borderRadius: 6,
+                borderRadius: radius.md,
                 cursor: "pointer",
                 textAlign: "left",
                 transition: "border-color 120ms ease",
@@ -395,11 +395,11 @@ function QuickAction({
             onMouseEnter={(e) => (e.currentTarget.style.borderColor = palette.borderStrong)}
             onMouseLeave={(e) => (e.currentTarget.style.borderColor = palette.border)}
         >
-            <div style={{ color: palette.textPrimary, fontSize: 16 }}>{icon}</div>
-            <div style={{ color: palette.textPrimary, fontWeight: 600, fontSize: 14 }}>
+            <div style={{ color: palette.textPrimary, fontSize: font.size.lg }}>{icon}</div>
+            <div style={{ color: palette.textPrimary, fontWeight: 600, fontSize: font.size.base }}>
                 {title}
             </div>
-            <div style={{ color: palette.textSecondary, fontSize: 12, lineHeight: 1.5 }}>
+            <div style={{ color: palette.textSecondary, fontSize: font.size.xs, lineHeight: 1.5 }}>
                 {description}
             </div>
         </button>

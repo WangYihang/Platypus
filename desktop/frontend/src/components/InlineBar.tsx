@@ -1,41 +1,26 @@
 import { CSSProperties } from "react";
 
-import { palette } from "../layout/theme";
-import Mono from "./Mono";
+import { font, palette, radius } from "../layout/theme";
 
 // InlineBar renders the thin "[▰▰▰░░] 42%" style inline progress bar
 // the redesign uses for CPU / MEM / DISK on every host listing. The
-// bar fill colour is threshold-driven so a glance at the row is
-// enough to tell green / busy / hot / saturated without reading the
-// number:
-//
-//   value <  50 → success (green)
-//   value <  70 → warning (amber)   — borrowed accent
-//   value <  80 → text-primary (white) — keeping the row monochrome
-//   value >= 80 → danger (the saturated pink the mockup uses)
+// bar is neutral until the value needs attention: amber from 80%.
 //
 // Callers can override `color` for non-percentage uses (e.g. a
 // disk-usage bar that should always read green until 95%).
 //
 // The component renders `<div role="progressbar" aria-valuenow={…}>`
-// + an `<Mono>` count label so screenreaders + the e2e specs both
+// + a count label so screenreaders + the e2e specs both
 // pick up the value without ambiguity.
 
 interface Props {
     value: number;       // 0–100
     width?: number;      // default 64 px
-    color?: string;      // override threshold-driven hue
-    showText?: boolean;  // default true; renders `<Mono>{N}%</Mono>` to the right
+    color?: string;      // instead of the threshold colour
+    showText?: boolean;  // default true; renders "{N}%" to the right
     label?: string;      // optional aria-label override (default "Usage")
     style?: CSSProperties;
     "data-testid"?: string;
-}
-
-function thresholdColor(value: number): string {
-    if (value < 50) return palette.success;
-    if (value < 70) return palette.warning;
-    if (value < 80) return palette.textPrimary;
-    return palette.danger;
 }
 
 export default function InlineBar({
@@ -48,7 +33,7 @@ export default function InlineBar({
     "data-testid": dataTestId,
 }: Props) {
     const clamped = Math.max(0, Math.min(100, value));
-    const fill = color ?? thresholdColor(clamped);
+    const fill = color ?? (clamped >= 80 ? palette.warning : palette.textSecondary);
     return (
         <span
             data-testid={dataTestId}
@@ -56,6 +41,7 @@ export default function InlineBar({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
+                maxWidth: "100%",
                 ...style,
             }}
         >
@@ -70,9 +56,9 @@ export default function InlineBar({
                     width,
                     height: 4,
                     background: palette.border,
-                    borderRadius: 2,
+                    borderRadius: radius.pill,
                     overflow: "hidden",
-                    flexShrink: 0,
+                    minWidth: 0,
                 }}
             >
                 <span
@@ -87,9 +73,9 @@ export default function InlineBar({
                 />
             </span>
             {showText && (
-                <Mono size={11} color={palette.textPrimary}>
+                <span style={{ color: palette.textPrimary, fontSize: font.size.xs, fontVariantNumeric: "tabular-nums" }}>
                     {`${Math.round(clamped)}%`}
-                </Mono>
+                </span>
             )}
         </span>
     );

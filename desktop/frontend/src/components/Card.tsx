@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 
 type SpaceKey = keyof typeof space;
 
@@ -67,11 +67,11 @@ export default function Card({
             {header && (
                 <div
                     style={{
-                        padding: `${space[3]}px ${space[5]}px`,
+                        padding: `${space[3]} ${space[5]}`,
                         borderBottom: `1px solid ${palette.border}`,
                         color: palette.textPrimary,
                         fontWeight: 600,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     {header}
@@ -83,10 +83,10 @@ export default function Card({
             {footer && (
                 <div
                     style={{
-                        padding: `${space[3]}px ${space[5]}px`,
+                        padding: `${space[3]} ${space[5]}`,
                         borderTop: `1px solid ${palette.border}`,
                         color: palette.textSecondary,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                     }}
                 >
                     {footer}

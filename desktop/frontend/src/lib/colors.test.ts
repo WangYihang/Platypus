@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { palette } from "../layout/theme";
-import { colorForId, contrastingTextColor } from "./colors";
+import { colorForId } from "./colors";
 
 // colorForId is the deterministic "this id always picks the same
 // colour" helper. Used by ServerRail (already, manually) and now by
@@ -40,19 +40,5 @@ describe("colorForId", () => {
             seen.add(colorForId(`id-${i}`));
         }
         expect(seen.size).toBeGreaterThanOrEqual(3);
-    });
-});
-
-describe("contrastingTextColor", () => {
-    it("picks white for dark backgrounds", () => {
-        // #3b82f6 (blue) and #6366f1 (indigo) are dark enough that
-        // white text is readable on them.
-        expect(contrastingTextColor("#3b82f6")).toBe("#ffffff");
-        expect(contrastingTextColor("#000000")).toBe("#ffffff");
-    });
-
-    it("picks black for light backgrounds", () => {
-        expect(contrastingTextColor("#ffffff")).toBe("#000000");
-        expect(contrastingTextColor("#fafafa")).toBe("#000000");
     });
 });

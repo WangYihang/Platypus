@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 
 import CopyButton from "../../components/CopyButton";
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import FieldError from "@/components/FieldError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,14 +49,14 @@ export default function BootstrapStep({
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <ConfirmedBanner url={url} hint={t("bootstrap.title")} />
             <div>
-                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
+                <h2 style={{ margin: 0, fontSize: font.size.lg, fontWeight: 600 }}>
                     {t("bootstrap.title")}
                 </h2>
                 <p
                     style={{
-                        margin: `${space[1]}px 0 0`,
+                        margin: `${space[1]} 0 0`,
                         color: palette.textSecondary,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     {t("bootstrap.subtitle")}
@@ -88,8 +88,8 @@ export default function BootstrapStep({
                                     background: palette.surface,
                                     border: `1px solid ${palette.border}`,
                                     borderRadius: radius.sm,
-                                    padding: `4px ${space[2]}px`,
-                                    fontSize: 12,
+                                    padding: `4px ${space[2]}`,
+                                    fontSize: font.size.xs,
                                 }}
                             >
                                 {BOOTSTRAP_SECRET_COMMAND}

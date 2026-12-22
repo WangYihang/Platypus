@@ -63,7 +63,7 @@ export default function SessionsTab({ sessions }: Props) {
                             <TableCell>
                                 {r.user ? (
                                     r.user === "root" ? (
-                                        <StatusPill tone="danger">root</StatusPill>
+                                        <StatusPill tone="warning">root</StatusPill>
                                     ) : (
                                         <Mono>{r.user}</Mono>
                                     )
@@ -79,7 +79,7 @@ export default function SessionsTab({ sessions }: Props) {
                                 )}
                             </TableCell>
                             <TableCell data-testid="session-version-cell">
-                                {r.version ? <Mono size={11}>{r.version}</Mono> : "—"}
+                                {r.version ? <Mono>{r.version}</Mono> : "—"}
                             </TableCell>
                             <TableCell className="text-text-secondary">
                                 {fromNow(r.connected_at)}

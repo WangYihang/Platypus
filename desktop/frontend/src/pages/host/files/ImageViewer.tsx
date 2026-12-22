@@ -58,7 +58,7 @@ export default function ImageViewer({ projectID, sessionHash, path, size, mime }
 
     if (error) {
         return (
-            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-red-500">
+            <div className="flex h-full items-center justify-center px-4 text-center text-sm text-danger">
                 {error}
             </div>
         );
@@ -81,7 +81,7 @@ export default function ImageViewer({ projectID, sessionHash, path, size, mime }
                     {mime || "image"} · {humanize(size)}
                 </div>
             </div>
-            <div className="flex flex-1 items-center justify-center overflow-auto bg-[color:var(--muted)] p-4">
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-muted p-4">
                 <img
                     src={url}
                     alt={path}

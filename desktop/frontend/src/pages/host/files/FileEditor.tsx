@@ -136,7 +136,7 @@ export default function FileEditor({ projectID, sessionHash, path, size, onSaved
     }
     if (loadError) {
         return (
-            <div className="flex h-full items-center justify-center text-sm text-red-500">
+            <div className="flex h-full items-center justify-center text-sm text-danger">
                 Load error: {loadError}
             </div>
         );
@@ -148,7 +148,7 @@ export default function FileEditor({ projectID, sessionHash, path, size, onSaved
             <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
                 <div className="truncate font-mono">{path}</div>
                 <div className="flex items-center gap-2">
-                    {dirty && <span className="text-xs text-amber-500">unsaved</span>}
+                    {dirty && <span className="text-xs text-warning">unsaved</span>}
                     <Button type="button" size="sm" disabled={!dirty || saving} onClick={save}>
                         {saving ? (
                             <Loader2 className="size-3.5 animate-spin" />

@@ -1,5 +1,5 @@
 import Mono from "../../../components/Mono";
-import { palette } from "../../../layout/theme";
+import { font, palette, radius } from "../../../layout/theme";
 
 // MatchCell is the **last line of defence** against accidentally
 // rendering a plaintext credential. The agent applies RedactSecret
@@ -52,11 +52,11 @@ export function MatchCell({ value }: Props) {
         >
             <Mono
                 style={{
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: safe ? palette.textSecondary : palette.danger,
                     background: palette.surfaceHover,
                     padding: "2px 6px",
-                    borderRadius: 4,
+                    borderRadius: radius.sm,
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",

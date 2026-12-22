@@ -16,7 +16,7 @@ import { useTranslation } from "react-i18next";
 
 import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     AvailableCheck,
     HostSecurityScan,
@@ -279,7 +279,7 @@ function CoveragePanel({ checks }: { checks: AvailableCheck[] }) {
                     display: "flex",
                     alignItems: "center",
                     gap: space[2],
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     width: "100%",
                     boxSizing: "border-box",
                 }}
@@ -291,37 +291,37 @@ function CoveragePanel({ checks }: { checks: AvailableCheck[] }) {
                     <ChevronRight className="size-3.5" />
                 )}
                 <BookOpen className="size-3.5" style={{ color: palette.info }} />
-                <strong style={{ fontSize: 13, color: palette.textPrimary }}>
+                <strong style={{ fontSize: font.size.sm, color: palette.textPrimary }}>
                     {t("coverage.heading")}
                 </strong>
-                <span style={{ fontSize: 12, color: palette.textSecondary }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                     {t("coverage.totalChecks", { count: checks.length })}
                 </span>
                 <span style={{ flex: 1 }} />
-                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     {open ? t("coverage.hide") : t("coverage.show")}
                 </span>
             </button>
             {open && (
                 <div
                     style={{
-                        padding: `${space[3]}px ${space[3]}px`,
+                        padding: `${space[3]} ${space[3]}`,
                         borderTop: `1px solid ${palette.border}`,
                         display: "flex",
                         flexDirection: "column",
                         gap: space[3],
                     }}
                 >
-                    <p style={{ margin: 0, fontSize: 12, color: palette.textSecondary }}>
+                    <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
                         {t("coverage.intro")}
                     </p>
                     <div
                         style={{
                             border: `1px solid ${palette.warning}`,
                             borderRadius: radius.sm,
-                            padding: `${space[2]}px ${space[3]}px`,
-                            background: "rgba(245, 166, 35, 0.08)",
-                            fontSize: 12,
+                            padding: `${space[2]} ${space[3]}`,
+                            background: palette.warningSoft,
+                            fontSize: font.size.xs,
                             color: palette.textSecondary,
                             display: "flex",
                             flexDirection: "column",
@@ -358,7 +358,7 @@ function CoverageGroup({
         <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
             <span
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     fontWeight: 600,
                     textTransform: "uppercase",
                     color: palette.textMuted,
@@ -399,7 +399,7 @@ function CoverageRow({ c }: { c: AvailableCheck }) {
                     display: "flex",
                     alignItems: "center",
                     gap: space[2],
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     width: "100%",
                     boxSizing: "border-box",
                 }}
@@ -414,13 +414,13 @@ function CoverageRow({ c }: { c: AvailableCheck }) {
                         )
                     ) : null}
                 </span>
-                <Mono size={12}>{c.id}</Mono>
-                <span style={{ flex: 1, fontSize: 12, color: palette.textSecondary }}>
+                <Mono>{c.id}</Mono>
+                <span style={{ flex: 1, fontSize: font.size.xs, color: palette.textSecondary }}>
                     {c.title || ""}
                 </span>
                 <span
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         color: c.applicable ? palette.success : palette.textMuted,
                     }}
                 >
@@ -430,9 +430,9 @@ function CoverageRow({ c }: { c: AvailableCheck }) {
             {open && expandable && (
                 <div
                     style={{
-                        padding: `${space[2]}px ${space[3]}px ${space[3]}px ${space[6]}px`,
+                        padding: `${space[2]} ${space[3]} ${space[3]} ${space[6]}`,
                         borderTop: `1px solid ${palette.border}`,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         color: palette.textSecondary,
                         display: "flex",
                         flexDirection: "column",
@@ -444,7 +444,7 @@ function CoverageRow({ c }: { c: AvailableCheck }) {
                     )}
                     {c.references && c.references.length > 0 && (
                         <div>
-                            <strong style={{ fontSize: 11, color: palette.textMuted }}>
+                            <strong style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                                 {t("coverage.referencesLabel")}:
                             </strong>{" "}
                             {c.references.map((r, i) => (
@@ -489,7 +489,7 @@ function Header({
         >
             <SeverityChips counts={counts} />
             <span style={{ flex: 1 }} />
-            <span style={{ fontSize: 12, color: palette.textSecondary }}>
+            <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                 {scannedAt ? t("lastScanned", { when: fromNow(scannedAt) }) : "—"}
             </span>
             <Button
@@ -532,14 +532,14 @@ function SeverityChips({ counts }: { counts: SeverityCounts }) {
                             display: "inline-flex",
                             alignItems: "center",
                             gap: space[1],
-                            padding: `2px ${space[2]}px`,
+                            padding: `2px ${space[2]}`,
                             borderRadius: radius.pill,
-                            background: muted ? "transparent" : tone.background,
-                            color: muted ? palette.textMuted : tone.foreground,
+                            background: muted ? "transparent" : tone.bg,
+                            color: muted ? palette.textMuted : tone.fg,
                             border: `1px solid ${
-                                muted ? palette.border : tone.border
+                                muted ? palette.border : "transparent"
                             }`,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             fontWeight: muted ? 500 : 600,
                         }}
                     >
@@ -572,13 +572,13 @@ function Checklist({
         >
             <div
                 style={{
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     borderBottom: `1px solid ${palette.border}`,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textSecondary,
                 }}
             >
-                <strong style={{ color: palette.textPrimary, fontSize: 13 }}>
+                <strong style={{ color: palette.textPrimary, fontSize: font.size.sm }}>
                     {t("checklist.heading")}
                 </strong>
                 <span style={{ marginLeft: space[2] }}>{t("checklist.subheading")}</span>
@@ -618,7 +618,7 @@ function ChecklistRow({
                     display: "flex",
                     alignItems: "center",
                     gap: space[3],
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     borderBottom: `1px solid ${palette.border}`,
                     cursor: expandable ? "pointer" : "default",
                     opacity: row.applicable ? 1 : 0.55,
@@ -637,12 +637,12 @@ function ChecklistRow({
                 <StatusIcon status={row.status} />
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>
-                        <Mono size={13}>{row.id}</Mono>
+                        <Mono size="sm">{row.id}</Mono>
                         <span
                             style={{
-                                fontSize: 11,
+                                fontSize: font.size.xs,
                                 color: palette.textMuted,
-                                padding: `0 ${space[2]}px`,
+                                padding: `0 ${space[2]}`,
                                 borderRadius: radius.pill,
                                 border: `1px solid ${palette.border}`,
                             }}
@@ -650,12 +650,12 @@ function ChecklistRow({
                             {row.category}
                         </span>
                         {!row.applicable && (
-                            <span style={{ fontSize: 11, color: palette.textMuted }}>
+                            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                                 {t("checklist.notApplicable")}
                             </span>
                         )}
                     </span>
-                    <span style={{ fontSize: 12, color: palette.textSecondary }}>
+                    <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                         <StatusLabel row={row} />
                         {row.elapsedMs != null && row.status !== "running" && (
                             <span style={{ marginLeft: space[2], color: palette.textMuted }}>
@@ -688,7 +688,7 @@ function ChecklistRow({
                     style={{
                         background: palette.surfaceHover,
                         borderBottom: `1px solid ${palette.border}`,
-                        padding: `${space[3]}px ${space[5]}px`,
+                        padding: `${space[3]} ${space[5]}`,
                         display: "flex",
                         flexDirection: "column",
                         gap: space[3],
@@ -761,12 +761,12 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
             style={{
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.md,
-                padding: `${space[2]}px ${space[3]}px`,
+                padding: `${space[2]} ${space[3]}`,
                 background: palette.surface,
                 display: "flex",
                 flexDirection: "column",
                 gap: space[2],
-                fontSize: 13,
+                fontSize: font.size.sm,
             }}
         >
             <div style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
@@ -774,12 +774,11 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
                     style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        padding: `2px ${space[2]}px`,
+                        padding: `2px ${space[2]}`,
                         borderRadius: radius.pill,
-                        background: tone.background,
-                        color: tone.foreground,
-                        border: `1px solid ${tone.border}`,
-                        fontSize: 11,
+                        background: tone.bg,
+                        color: tone.fg,
+                        fontSize: font.size.xs,
                         fontWeight: 600,
                         textTransform: "capitalize",
                     }}
@@ -792,7 +791,7 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
             <DetailBlock label={t("details.evidence")} body={f.evidence} mono />
             <DetailBlock label={t("details.remediation")} body={f.remediation} />
             {f.references && f.references.length > 0 && (
-                <div style={{ fontSize: 12 }}>
+                <div style={{ fontSize: font.size.xs }}>
                     <strong style={{ color: palette.textSecondary }}>
                         {t("details.references")}:
                     </strong>{" "}
@@ -819,12 +818,12 @@ function DetailBlock({
 }) {
     if (!body) return null;
     return (
-        <div style={{ fontSize: 13 }}>
-            <strong style={{ color: palette.textSecondary, fontSize: 12 }}>
+        <div style={{ fontSize: font.size.sm }}>
+            <strong style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
                 {label}:
             </strong>{" "}
             {mono ? (
-                <Mono size={12}>{body}</Mono>
+                <Mono>{body}</Mono>
             ) : (
                 <span style={{ whiteSpace: "pre-wrap" }}>{body}</span>
             )}
@@ -843,11 +842,11 @@ function Alert({
     return (
         <div
             style={{
-                padding: `${space[2]}px ${space[3]}px`,
+                padding: `${space[2]} ${space[3]}`,
                 border: `1px solid ${color}`,
                 borderRadius: radius.md,
                 color,
-                fontSize: 12,
+                fontSize: font.size.xs,
             }}
         >
             {children}

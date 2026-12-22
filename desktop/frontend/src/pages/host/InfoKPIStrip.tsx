@@ -6,6 +6,7 @@ import MetricCard from "../../components/MetricCard";
 import { Host, HostSysInfo } from "../../lib/api";
 
 import { formatBytes, renderUptime } from "./format";
+import Mono from "@/components/Mono";
 
 interface Props {
     host: Host;
@@ -135,7 +136,7 @@ function collectTiles(host: Host, sysInfo: HostSysInfo | null): Tile[] {
                         data-testid="host-disk-bar"
                     />
                 ),
-                hint: worst.mount,
+                hint: <Mono>{worst.mount}</Mono>,
                 accent:
                     worst.pct >= 90 ? "danger" : worst.pct >= 80 ? "warning" : "default",
             });

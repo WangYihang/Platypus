@@ -37,84 +37,84 @@ export interface FileIconSpec {
     color: string;
 }
 
-const DIR_SPEC: FileIconSpec = { Icon: Folder, color: "text-amber-500" };
-const SYMLINK_SPEC: FileIconSpec = { Icon: FileSymlink, color: "text-sky-500" };
+const DIR_SPEC: FileIconSpec = { Icon: Folder, color: "text-hue-yellow" };
+const SYMLINK_SPEC: FileIconSpec = { Icon: FileSymlink, color: "text-hue-cyan" };
 const DEFAULT_FILE: FileIconSpec = { Icon: File, color: "text-muted-foreground" };
 
-const ARCHIVE: FileIconSpec = { Icon: FileArchive, color: "text-yellow-600" };
-const IMAGE: FileIconSpec = { Icon: FileImage, color: "text-violet-500" };
-const VIDEO: FileIconSpec = { Icon: FileVideo, color: "text-pink-500" };
-const AUDIO: FileIconSpec = { Icon: FileAudio, color: "text-fuchsia-500" };
-const SHELL: FileIconSpec = { Icon: Terminal, color: "text-emerald-500" };
+const ARCHIVE: FileIconSpec = { Icon: FileArchive, color: "text-hue-yellow" };
+const IMAGE: FileIconSpec = { Icon: FileImage, color: "text-hue-violet" };
+const VIDEO: FileIconSpec = { Icon: FileVideo, color: "text-hue-pink" };
+const AUDIO: FileIconSpec = { Icon: FileAudio, color: "text-hue-pink" };
+const SHELL: FileIconSpec = { Icon: Terminal, color: "text-hue-green" };
 
 const ICON_BY_EXT: Record<string, FileIconSpec> = {
     // Documents
-    pdf: { Icon: FileText, color: "text-red-500" },
-    doc: { Icon: FileText, color: "text-blue-500" },
-    docx: { Icon: FileText, color: "text-blue-500" },
-    rtf: { Icon: FileText, color: "text-blue-500" },
-    odt: { Icon: FileText, color: "text-blue-500" },
-    pages: { Icon: FileText, color: "text-blue-500" },
-    epub: { Icon: FileText, color: "text-emerald-500" },
-    mobi: { Icon: FileText, color: "text-emerald-500" },
+    pdf: { Icon: FileText, color: "text-hue-red" },
+    doc: { Icon: FileText, color: "text-hue-blue" },
+    docx: { Icon: FileText, color: "text-hue-blue" },
+    rtf: { Icon: FileText, color: "text-hue-blue" },
+    odt: { Icon: FileText, color: "text-hue-blue" },
+    pages: { Icon: FileText, color: "text-hue-blue" },
+    epub: { Icon: FileText, color: "text-hue-green" },
+    mobi: { Icon: FileText, color: "text-hue-green" },
 
     // Spreadsheets
-    xls: { Icon: FileSpreadsheet, color: "text-emerald-600" },
-    xlsx: { Icon: FileSpreadsheet, color: "text-emerald-600" },
-    ods: { Icon: FileSpreadsheet, color: "text-emerald-600" },
-    csv: { Icon: FileSpreadsheet, color: "text-emerald-600" },
-    tsv: { Icon: FileSpreadsheet, color: "text-emerald-600" },
-    numbers: { Icon: FileSpreadsheet, color: "text-emerald-600" },
+    xls: { Icon: FileSpreadsheet, color: "text-hue-green" },
+    xlsx: { Icon: FileSpreadsheet, color: "text-hue-green" },
+    ods: { Icon: FileSpreadsheet, color: "text-hue-green" },
+    csv: { Icon: FileSpreadsheet, color: "text-hue-green" },
+    tsv: { Icon: FileSpreadsheet, color: "text-hue-green" },
+    numbers: { Icon: FileSpreadsheet, color: "text-hue-green" },
 
     // Slides
-    ppt: { Icon: FileType, color: "text-orange-500" },
-    pptx: { Icon: FileType, color: "text-orange-500" },
-    odp: { Icon: FileType, color: "text-orange-500" },
-    key: { Icon: FileType, color: "text-orange-500" },
+    ppt: { Icon: FileType, color: "text-hue-orange" },
+    pptx: { Icon: FileType, color: "text-hue-orange" },
+    odp: { Icon: FileType, color: "text-hue-orange" },
+    key: { Icon: FileType, color: "text-hue-orange" },
 
     // Plain text / docs
-    md: { Icon: FileText, color: "text-sky-500" },
-    markdown: { Icon: FileText, color: "text-sky-500" },
+    md: { Icon: FileText, color: "text-hue-cyan" },
+    markdown: { Icon: FileText, color: "text-hue-cyan" },
     txt: { Icon: FileText, color: "text-muted-foreground" },
     log: { Icon: FileText, color: "text-muted-foreground" },
     rst: { Icon: FileText, color: "text-muted-foreground" },
 
     // Code — JS / TS family
-    js: { Icon: FileCode, color: "text-yellow-500" },
-    mjs: { Icon: FileCode, color: "text-yellow-500" },
-    cjs: { Icon: FileCode, color: "text-yellow-500" },
-    jsx: { Icon: FileCode, color: "text-cyan-500" },
-    ts: { Icon: FileCode, color: "text-blue-500" },
-    tsx: { Icon: FileCode, color: "text-cyan-500" },
+    js: { Icon: FileCode, color: "text-hue-yellow" },
+    mjs: { Icon: FileCode, color: "text-hue-yellow" },
+    cjs: { Icon: FileCode, color: "text-hue-yellow" },
+    jsx: { Icon: FileCode, color: "text-hue-cyan" },
+    ts: { Icon: FileCode, color: "text-hue-blue" },
+    tsx: { Icon: FileCode, color: "text-hue-cyan" },
 
     // Code — other languages
-    py: { Icon: FileCode, color: "text-blue-400" },
-    rb: { Icon: FileCode, color: "text-red-500" },
-    go: { Icon: FileCode, color: "text-cyan-500" },
-    rs: { Icon: FileCode, color: "text-orange-600" },
-    c: { Icon: FileCode, color: "text-blue-500" },
-    h: { Icon: FileCode, color: "text-blue-500" },
-    cc: { Icon: FileCode, color: "text-blue-500" },
-    cpp: { Icon: FileCode, color: "text-blue-500" },
-    hpp: { Icon: FileCode, color: "text-blue-500" },
-    hh: { Icon: FileCode, color: "text-blue-500" },
-    java: { Icon: FileCode, color: "text-orange-500" },
-    kt: { Icon: FileCode, color: "text-purple-500" },
-    swift: { Icon: FileCode, color: "text-orange-500" },
-    php: { Icon: FileCode, color: "text-indigo-500" },
-    cs: { Icon: FileCode, color: "text-violet-500" },
-    lua: { Icon: FileCode, color: "text-blue-400" },
-    pl: { Icon: FileCode, color: "text-violet-500" },
-    r: { Icon: FileCode, color: "text-blue-500" },
-    scala: { Icon: FileCode, color: "text-red-500" },
-    dart: { Icon: FileCode, color: "text-cyan-500" },
-    ex: { Icon: FileCode, color: "text-violet-500" },
-    exs: { Icon: FileCode, color: "text-violet-500" },
-    erl: { Icon: FileCode, color: "text-red-600" },
-    hs: { Icon: FileCode, color: "text-violet-500" },
-    clj: { Icon: FileCode, color: "text-emerald-500" },
-    nim: { Icon: FileCode, color: "text-yellow-500" },
-    zig: { Icon: FileCode, color: "text-amber-500" },
+    py: { Icon: FileCode, color: "text-hue-blue" },
+    rb: { Icon: FileCode, color: "text-hue-red" },
+    go: { Icon: FileCode, color: "text-hue-cyan" },
+    rs: { Icon: FileCode, color: "text-hue-orange" },
+    c: { Icon: FileCode, color: "text-hue-blue" },
+    h: { Icon: FileCode, color: "text-hue-blue" },
+    cc: { Icon: FileCode, color: "text-hue-blue" },
+    cpp: { Icon: FileCode, color: "text-hue-blue" },
+    hpp: { Icon: FileCode, color: "text-hue-blue" },
+    hh: { Icon: FileCode, color: "text-hue-blue" },
+    java: { Icon: FileCode, color: "text-hue-orange" },
+    kt: { Icon: FileCode, color: "text-hue-violet" },
+    swift: { Icon: FileCode, color: "text-hue-orange" },
+    php: { Icon: FileCode, color: "text-hue-indigo" },
+    cs: { Icon: FileCode, color: "text-hue-violet" },
+    lua: { Icon: FileCode, color: "text-hue-blue" },
+    pl: { Icon: FileCode, color: "text-hue-violet" },
+    r: { Icon: FileCode, color: "text-hue-blue" },
+    scala: { Icon: FileCode, color: "text-hue-red" },
+    dart: { Icon: FileCode, color: "text-hue-cyan" },
+    ex: { Icon: FileCode, color: "text-hue-violet" },
+    exs: { Icon: FileCode, color: "text-hue-violet" },
+    erl: { Icon: FileCode, color: "text-hue-red" },
+    hs: { Icon: FileCode, color: "text-hue-violet" },
+    clj: { Icon: FileCode, color: "text-hue-green" },
+    nim: { Icon: FileCode, color: "text-hue-yellow" },
+    zig: { Icon: FileCode, color: "text-hue-yellow" },
 
     // Shell / scripts
     sh: SHELL,
@@ -122,36 +122,36 @@ const ICON_BY_EXT: Record<string, FileIconSpec> = {
     zsh: SHELL,
     fish: SHELL,
     ksh: SHELL,
-    ps1: { Icon: Terminal, color: "text-blue-500" },
+    ps1: { Icon: Terminal, color: "text-hue-blue" },
     bat: SHELL,
     cmd: SHELL,
 
     // Web
-    html: { Icon: FileCode, color: "text-orange-500" },
-    htm: { Icon: FileCode, color: "text-orange-500" },
-    css: { Icon: FileCode, color: "text-blue-500" },
-    scss: { Icon: FileCode, color: "text-pink-500" },
-    sass: { Icon: FileCode, color: "text-pink-500" },
-    less: { Icon: FileCode, color: "text-blue-400" },
-    vue: { Icon: FileCode, color: "text-emerald-500" },
-    svelte: { Icon: FileCode, color: "text-orange-500" },
+    html: { Icon: FileCode, color: "text-hue-orange" },
+    htm: { Icon: FileCode, color: "text-hue-orange" },
+    css: { Icon: FileCode, color: "text-hue-blue" },
+    scss: { Icon: FileCode, color: "text-hue-pink" },
+    sass: { Icon: FileCode, color: "text-hue-pink" },
+    less: { Icon: FileCode, color: "text-hue-blue" },
+    vue: { Icon: FileCode, color: "text-hue-green" },
+    svelte: { Icon: FileCode, color: "text-hue-orange" },
 
     // Data / config
-    json: { Icon: FileJson, color: "text-amber-500" },
-    json5: { Icon: FileJson, color: "text-amber-500" },
-    jsonc: { Icon: FileJson, color: "text-amber-500" },
-    yaml: { Icon: FileCode, color: "text-rose-500" },
-    yml: { Icon: FileCode, color: "text-rose-500" },
-    toml: { Icon: FileCode, color: "text-amber-600" },
+    json: { Icon: FileJson, color: "text-hue-yellow" },
+    json5: { Icon: FileJson, color: "text-hue-yellow" },
+    jsonc: { Icon: FileJson, color: "text-hue-yellow" },
+    yaml: { Icon: FileCode, color: "text-hue-red" },
+    yml: { Icon: FileCode, color: "text-hue-red" },
+    toml: { Icon: FileCode, color: "text-hue-yellow" },
     ini: { Icon: FileCode, color: "text-muted-foreground" },
     conf: { Icon: FileCode, color: "text-muted-foreground" },
     cfg: { Icon: FileCode, color: "text-muted-foreground" },
-    env: { Icon: FileCode, color: "text-emerald-600" },
-    xml: { Icon: FileCode, color: "text-orange-500" },
-    sql: { Icon: FileCode, color: "text-violet-500" },
-    proto: { Icon: FileCode, color: "text-blue-500" },
-    graphql: { Icon: FileCode, color: "text-pink-500" },
-    gql: { Icon: FileCode, color: "text-pink-500" },
+    env: { Icon: FileCode, color: "text-hue-green" },
+    xml: { Icon: FileCode, color: "text-hue-orange" },
+    sql: { Icon: FileCode, color: "text-hue-violet" },
+    proto: { Icon: FileCode, color: "text-hue-blue" },
+    graphql: { Icon: FileCode, color: "text-hue-pink" },
+    gql: { Icon: FileCode, color: "text-hue-pink" },
 
     // Archives
     zip: ARCHIVE,
@@ -209,10 +209,10 @@ const ICON_BY_EXT: Record<string, FileIconSpec> = {
     wma: AUDIO,
 
     // Binary / executable
-    exe: { Icon: FileCode, color: "text-zinc-500" },
-    dll: { Icon: FileCode, color: "text-zinc-500" },
-    so: { Icon: FileCode, color: "text-zinc-500" },
-    dylib: { Icon: FileCode, color: "text-zinc-500" },
+    exe: { Icon: FileCode, color: "text-text-muted" },
+    dll: { Icon: FileCode, color: "text-text-muted" },
+    so: { Icon: FileCode, color: "text-text-muted" },
+    dylib: { Icon: FileCode, color: "text-text-muted" },
     deb: ARCHIVE,
     rpm: ARCHIVE,
     apk: ARCHIVE,

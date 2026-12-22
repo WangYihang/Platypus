@@ -353,7 +353,7 @@ export default function FilesChrome({
 
             <span
                 data-testid="files-status"
-                className="hidden whitespace-nowrap text-[11px] text-muted-foreground sm:inline"
+                className="hidden whitespace-nowrap text-xs text-muted-foreground sm:inline"
             >
                 {statusText}
             </span>
@@ -383,7 +383,7 @@ export default function FilesChrome({
                                 className="font-mono text-xs"
                             >
                                 {p.label}
-                                <span className="ml-auto text-[10px] text-muted-foreground">
+                                <span className="ml-auto text-xs text-muted-foreground">
                                     {p.path}
                                 </span>
                             </DropdownMenuItem>
@@ -428,7 +428,7 @@ export default function FilesChrome({
                                     {opt.label}
                                 </span>
                                 {active && (
-                                    <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+                                    <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
                                         {activeDesc ? opt.descLabel : opt.ascLabel}
                                         {activeDesc ? (
                                             <ArrowDown className="size-3" />
@@ -524,7 +524,7 @@ export default function FilesChrome({
                 >
                     <div className="flex flex-col gap-3 text-xs">
                         <div className="flex flex-col gap-1.5">
-                            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                                 Density
                             </span>
                             <div className="flex items-center rounded-md border">
@@ -554,7 +554,7 @@ export default function FilesChrome({
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                                 Behaviour
                             </span>
                             <label className="flex items-start gap-2 leading-tight">
@@ -569,7 +569,7 @@ export default function FilesChrome({
                                         <Trash2 className="size-3" />
                                         Move to Trash on delete
                                     </span>
-                                    <span className="block text-[10px] text-muted-foreground">
+                                    <span className="block text-xs text-muted-foreground">
                                         Renames into /tmp/.platypus-trash instead of unlinking. Cleared on host reboot.
                                     </span>
                                 </span>

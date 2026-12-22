@@ -4,7 +4,7 @@ import Mono from "@/components/Mono";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
 import StatusDot from "@/components/StatusDot";
-import { palette, radius, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import type { AgentUpgradeHost, Host } from "@/lib/api";
 import AgentUpgradeBadge from "@/pages/fleet/AgentUpgradeBadge";
 import { ApprovalStatusPill } from "@/pages/host/pills";
@@ -82,14 +82,13 @@ export default function HostCard({
                 background: palette.surface,
                 border: `1px solid ${pending ? palette.warning : palette.border}`,
                 borderRadius: radius.md,
-                padding: `${space[4]}px ${space[4]}px ${space[3]}px`,
+                padding: `${space[4]} ${space[4]} ${space[3]}`,
                 cursor: "pointer",
                 display: "flex",
                 flexDirection: "column",
                 gap: space[3],
                 transition: "border-color 120ms ease, background 120ms ease",
                 color: palette.textPrimary,
-                fontFamily: "var(--font-geist-mono)",
             }}
         >
             <div
@@ -110,7 +109,7 @@ export default function HostCard({
                     className="cursor-pointer text-left outline-none after:pointer-events-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
                     style={{
                         fontWeight: 600,
-                        fontSize: 14,
+                        fontSize: font.size.base,
                         whiteSpace: "nowrap",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
@@ -160,7 +159,7 @@ function HostCardDetails({ host }: { host: Host }) {
                 gridTemplateColumns: "auto 1fr",
                 rowGap: 4,
                 columnGap: space[2],
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textSecondary,
             }}
         >
@@ -227,7 +226,7 @@ function HostCardFooter({ host, online }: { host: Host; online: boolean }) {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                fontSize: 11,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
                 borderTop: `1px solid ${palette.border}`,
                 paddingTop: space[2],
@@ -235,7 +234,7 @@ function HostCardFooter({ host, online }: { host: Host; online: boolean }) {
         >
             <span>
                 {host.machine_id ? (
-                    <Mono size={11}>{host.machine_id.slice(0, 12)}…</Mono>
+                    <Mono>{host.machine_id.slice(0, 12)}…</Mono>
                 ) : (
                     "fp pending"
                 )}

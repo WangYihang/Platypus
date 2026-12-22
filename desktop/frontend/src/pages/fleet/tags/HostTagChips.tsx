@@ -28,7 +28,7 @@ export default function HostTagChips({
                             type="button"
                             aria-pressed={on}
                             title={on ? `Stop filtering by ${tag}` : `Show only hosts tagged ${tag}`}
-                            className="cursor-pointer font-mono text-[11px]"
+                            className="cursor-pointer font-mono text-xs"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onToggle(tag);

@@ -7,7 +7,7 @@ import Mono from "../../components/Mono";
 import RemoteAddr from "../../components/RemoteAddr";
 import RefreshButton from "../../components/RefreshButton";
 import StatusPill from "../../components/StatusPill";
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import {
     Host,
     HostSysInfo,
@@ -288,7 +288,7 @@ export default function InfoTab({
                             {
                                 label: "build commit",
                                 value: buildCommit ? (
-                                    <Mono size={11}>{buildCommit}</Mono>
+                                    <Mono>{buildCommit}</Mono>
                                 ) : (
                                     "—"
                                 ),
@@ -307,7 +307,7 @@ export default function InfoTab({
                         <div
                             style={{
                                 marginTop: space[3],
-                                fontSize: 12,
+                                fontSize: font.size.xs,
                                 color: palette.textSecondary,
                             }}
                         >
@@ -377,7 +377,7 @@ function IdentityCard({
                     {
                         label: "agent id",
                         value: host.agent_id ? (
-                            <Mono size={11}>{host.agent_id}</Mono>
+                            <Mono>{host.agent_id}</Mono>
                         ) : (
                             "—"
                         ),
@@ -392,7 +392,7 @@ function IdentityCard({
                     },
                     {
                         label: "fingerprint",
-                        value: <Mono size={11}>{host.fingerprint}</Mono>,
+                        value: <Mono>{host.fingerprint}</Mono>,
                     },
                     { label: "first seen", value: fromNow(host.first_seen_at) },
                     { label: "last seen", value: hostLastSeen(host) },
@@ -553,14 +553,14 @@ function NetworkCard({
                                     </TableCell>
                                     <TableCell>
                                         {ifi.mac ? (
-                                            <Mono size={11}>{ifi.mac}</Mono>
+                                            <Mono>{ifi.mac}</Mono>
                                         ) : (
                                             "—"
                                         )}
                                     </TableCell>
                                     <TableCell>
                                         {ifi.addrs && ifi.addrs.length > 0 ? (
-                                            <Mono size={11}>{ifi.addrs.join(", ")}</Mono>
+                                            <Mono>{ifi.addrs.join(", ")}</Mono>
                                         ) : (
                                             "—"
                                         )}
@@ -603,7 +603,7 @@ function StorageCard({ sysInfo }: { sysInfo: HostSysInfo }) {
                                 <Mono>{d.mountpoint}</Mono>
                             </TableCell>
                             <TableCell>
-                                <Mono size={11}>{d.device || "—"}</Mono>
+                                <Mono>{d.device || "—"}</Mono>
                             </TableCell>
                             <TableCell>{d.fstype || "—"}</TableCell>
                             <TableCell>{formatBytes(d.used_bytes)}</TableCell>
@@ -638,10 +638,10 @@ function UsersCard({ sysInfo }: { sysInfo: HostSysInfo }) {
                                 <Mono>{u.user || "—"}</Mono>
                             </TableCell>
                             <TableCell>
-                                <Mono size={11}>{u.terminal || "—"}</Mono>
+                                <Mono>{u.terminal || "—"}</Mono>
                             </TableCell>
                             <TableCell>
-                                {u.host ? <Mono size={11}>{u.host}</Mono> : "—"}
+                                {u.host ? <Mono>{u.host}</Mono> : "—"}
                             </TableCell>
                             <TableCell className="text-text-secondary">
                                 {u.started_at

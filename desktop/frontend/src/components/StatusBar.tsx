@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import { ServerInfo } from "../lib/api";
 import { formatBytes, formatUptimeSeconds } from "../lib/format";
 import TerminalsPill from "../terminal/TerminalsPill";
@@ -79,12 +79,14 @@ export default function StatusBar() {
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: space[4],
-                padding: `0 ${space[3]}px`,
+                padding: `0 ${space[3]}`,
                 background: palette.rail,
                 borderTop: `1px solid ${palette.border}`,
                 color: palette.textMuted,
-                fontSize: 11,
+                fontSize: font.size.xs,
                 lineHeight: 1.6,
+                fontVariantNumeric: "tabular-nums",
+                whiteSpace: "nowrap",
             }}
         >
             <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
@@ -212,7 +214,7 @@ export default function StatusBar() {
                     }}
                     title={serverHost}
                 >
-                    <Mono size={11} color={palette.textMuted}>
+                    <Mono color={palette.textMuted}>
                         {serverHost}
                     </Mono>
                 </span>
@@ -223,9 +225,9 @@ export default function StatusBar() {
                         style={{ color: palette.border }}
                     >
                         <span style={{ color: palette.border }}>·</span>{" "}
-                        <Mono size={11} color={palette.textPrimary}>
+                        <span style={{ color: palette.textPrimary }}>
                             {`${lastPollMs}ms`}
-                        </Mono>
+                        </span>
                     </span>
                 )}
                 {project && (
@@ -318,9 +320,9 @@ function RuntimePills({
                 title="Resident memory (runtime.MemStats.Alloc) — last 60 s"
             >
                 <span style={{ color: palette.textMuted }}>mem</span>
-                <Mono size={11} color={palette.textPrimary}>
+                <span style={{ color: palette.textPrimary }}>
                     {formatBytes(info?.mem_alloc_bytes)}
-                </Mono>
+                </span>
                 <Sparkline
                     values={memHistory}
                     title="resident memory, last 60 s"
@@ -333,9 +335,9 @@ function RuntimePills({
                 title="Active goroutines (runtime.NumGoroutine) — last 60 s"
             >
                 <span style={{ color: palette.textMuted }}>grtn</span>
-                <Mono size={11} color={palette.textPrimary}>
+                <span style={{ color: palette.textPrimary }}>
                     {info?.goroutines ?? "—"}
-                </Mono>
+                </span>
                 <Sparkline
                     values={grtnHistory}
                     title="goroutines, last 60 s"
@@ -352,11 +354,11 @@ function RuntimePills({
                 title="Process CPU% — per-core normalised (>100% means multi-core busy across cores). Last 60 s."
             >
                 <span style={{ color: palette.textMuted }}>cpu</span>
-                <Mono size={11} color={palette.textPrimary}>
+                <span style={{ color: palette.textPrimary }}>
                     {info?.cpu_percent !== undefined
                         ? `${Math.round(info.cpu_percent)}%`
                         : "—"}
-                </Mono>
+                </span>
                 <Sparkline
                     values={cpuHistory}
                     title="cpu%, last 60 s"
@@ -373,9 +375,9 @@ function RuntimePills({
                 }
             >
                 <span style={{ color: palette.textMuted }}>up</span>
-                <Mono size={11} color={palette.textPrimary}>
+                <span style={{ color: palette.textPrimary }}>
                     {formatUptimeSeconds(uptimeSecs)}
-                </Mono>
+                </span>
             </Pill>
         </>
     );
@@ -390,13 +392,13 @@ function CountPills({ info }: { info: ServerInfo | null }) {
                 title="live hosts (last_seen within 60 s) / total enrolled hosts"
             >
                 <span style={{ color: palette.textMuted }}>Hosts</span>
-                <Mono size={11} color={palette.textPrimary}>
+                <span style={{ color: palette.textPrimary }}>
                     {info?.live_host_count ?? "—"}
-                </Mono>
+                </span>
                 <span style={{ color: palette.border }}>/</span>
-                <Mono size={11} color={palette.textSecondary}>
+                <span style={{ color: palette.textSecondary }}>
                     {info?.host_count ?? "—"}
-                </Mono>
+                </span>
             </Pill>
             <Sep />
             <Pill
@@ -404,13 +406,13 @@ function CountPills({ info }: { info: ServerInfo | null }) {
                 title="live sessions (no disconnected_at) / total sessions ever"
             >
                 <span style={{ color: palette.textMuted }}>Sessions</span>
-                <Mono size={11} color={palette.textPrimary}>
+                <span style={{ color: palette.textPrimary }}>
                     {info?.live_session_count ?? info?.session_count ?? "—"}
-                </Mono>
+                </span>
                 <span style={{ color: palette.border }}>/</span>
-                <Mono size={11} color={palette.textSecondary}>
+                <span style={{ color: palette.textSecondary }}>
                     {info?.total_session_count ?? "—"}
-                </Mono>
+                </span>
             </Pill>
         </>
     );
@@ -445,9 +447,9 @@ function VersionLinks({ info }: { info: ServerInfo | null }) {
                 title={`web bundle commit ${webCommit}`}
             >
                 <span style={{ color: palette.textMuted }}>web</span>
-                <Mono size={11} color={palette.textSecondary}>
+                <span style={{ color: palette.textSecondary }}>
                     {webCommit.slice(0, 7)}
-                </Mono>
+                </span>
             </Pill>
         </>
     );
@@ -497,9 +499,9 @@ function ReleaseLink({
         return (
             <Pill testid={testid} title={`${label} version unknown`}>
                 <span style={{ color: palette.textMuted }}>{label}</span>
-                <Mono size={11} color={palette.textSecondary}>
+                <span style={{ color: palette.textSecondary }}>
                     —
-                </Mono>
+                </span>
             </Pill>
         );
     }
@@ -523,7 +525,7 @@ function ReleaseLink({
             onMouseLeave={(e) => (e.currentTarget.style.color = palette.textMuted)}
         >
             <span>{label}</span>
-            <Mono size={11} color="inherit">
+            <Mono color="inherit">
                 v{version}
             </Mono>
         </a>

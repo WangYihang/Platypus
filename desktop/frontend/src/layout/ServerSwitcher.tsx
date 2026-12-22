@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { useDragSensors } from "../lib/dnd";
-import { radius } from "./theme";
+import { font, radius } from "./theme";
 import {
     ServerProfile,
     avatarFor,
@@ -95,7 +95,7 @@ export default function ServerSwitcher({
     const triggerClassName =
         variant === "breadcrumb"
             ? "pl-breadcrumb-pill"
-            : "flex w-full items-center gap-2 rounded-md border border-border-subtle bg-surface px-2 py-1 text-left text-xs hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+            : "flex w-full items-center gap-2 rounded-md border border-border bg-surface px-2 py-1 text-left text-xs hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
     return (
         <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -118,7 +118,7 @@ export default function ServerSwitcher({
                                 display: "inline-flex",
                                 alignItems: "center",
                                 justifyContent: "center",
-                                fontSize: variant === "breadcrumb" ? 10 : 11,
+                                fontSize: font.size.xs,
                                 fontWeight: 600,
                                 flexShrink: 0,
                             }}
@@ -130,8 +130,8 @@ export default function ServerSwitcher({
                             aria-hidden
                             className={
                                 variant === "breadcrumb"
-                                    ? "size-4 shrink-0 rounded-sm border border-dashed border-border-subtle"
-                                    : "size-5 shrink-0 rounded-sm border border-dashed border-border-subtle"
+                                    ? "size-4 shrink-0 rounded-sm border border-dashed border-border"
+                                    : "size-5 shrink-0 rounded-sm border border-dashed border-border"
                             }
                         />
                     )}
@@ -153,7 +153,7 @@ export default function ServerSwitcher({
                 className="w-[280px] p-1"
                 data-testid="server-switcher-menu"
             >
-                <DropdownMenuLabel className="px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                <DropdownMenuLabel className="px-2 py-1 text-xs font-medium uppercase tracking-wider text-text-muted">
                     Servers
                 </DropdownMenuLabel>
                 <DndContext sensors={sensors} onDragEnd={handleDragEnd}>

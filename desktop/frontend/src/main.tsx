@@ -30,6 +30,10 @@ const queryClient = new QueryClient({
     },
 });
 
+// The terminal measures its cells once, when it opens, so the mono face
+// has to be loaded by then.
+void document.fonts?.load('1em "Geist Mono"');
+
 const container = document.getElementById("root");
 const root = createRoot(container!);
 

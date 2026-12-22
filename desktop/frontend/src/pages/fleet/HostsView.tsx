@@ -6,7 +6,7 @@ import LoadMoreButton from "@/components/LoadMoreButton";
 import StatusDot from "@/components/StatusDot";
 import RelativeTime from "@/components/RelativeTime";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { palette, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import { Host } from "@/lib/api";
 import { useProjectHostList } from "@/lib/queries/hosts";
 import { useShowMore } from "@/lib/queries/showMore";
@@ -71,7 +71,7 @@ function HostsListOnly() {
                     flexShrink: 0,
                     display: "flex",
                     justifyContent: "flex-end",
-                    padding: `${space[2]}px ${space[4]}px`,
+                    padding: `${space[2]} ${space[4]}`,
                     borderBottom: `1px solid ${palette.border}`,
                     background: palette.rail,
                 }}
@@ -179,7 +179,7 @@ function HostsMasterDetail({ hostId }: { hostId: string }) {
                         className="size-3.5"
                         style={{
                             position: "absolute",
-                            left: space[2] + 8,
+                            left: space[4],
                             top: "50%",
                             transform: "translateY(-50%)",
                             color: palette.textMuted,
@@ -253,10 +253,10 @@ function RailRow({
                 alignItems: "center",
                 gap: space[2],
                 width: "100%",
-                padding: `6px ${space[2]}px`,
+                padding: `6px ${space[2]}`,
                 background: active ? palette.surfaceHover : "transparent",
                 border: "none",
-                borderRadius: 6,
+                borderRadius: radius.md,
                 cursor: "pointer",
                 color: palette.textPrimary,
                 textAlign: "left",
@@ -274,7 +274,7 @@ function RailRow({
             >
                 <span
                     style={{
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         fontWeight: active ? 600 : 500,
                         whiteSpace: "nowrap",
                         overflow: "hidden",
@@ -285,7 +285,7 @@ function RailRow({
                 </span>
                 <span
                     style={{
-                        fontSize: 10,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
                         whiteSpace: "nowrap",
                         overflow: "hidden",

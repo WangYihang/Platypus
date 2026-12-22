@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import StatusDot from "../../components/StatusDot";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { Host } from "../../lib/api";
 import { hostDot } from "../../lib/time";
 import { ApprovalStatusPill } from "./pills";
@@ -36,10 +36,10 @@ export default function HostHeaderBar({ project, host, actions }: Props) {
                 display: "flex",
                 alignItems: "center",
                 gap: space[3],
-                padding: `0 ${space[3]}px`,
+                padding: `0 ${space[3]}`,
                 borderBottom: `1px solid ${palette.border}`,
                 background: palette.rail,
-                fontSize: 12,
+                fontSize: font.size.xs,
             }}
         >
             <Link
@@ -53,8 +53,8 @@ export default function HostHeaderBar({ project, host, actions }: Props) {
                     color: palette.textMuted,
                     textDecoration: "none",
                     padding: "2px 4px",
-                    borderRadius: 4,
-                    fontSize: 12,
+                    borderRadius: radius.sm,
+                    fontSize: font.size.xs,
                 }}
             >
                 <ArrowLeft className="size-3.5" />
@@ -106,11 +106,11 @@ export default function HostHeaderBar({ project, host, actions }: Props) {
 
 const pillStyle: React.CSSProperties = {
     padding: "1px 6px",
-    fontSize: 11,
+    fontSize: font.size.xs,
     color: palette.textMuted,
     background: palette.surface,
     border: `1px solid ${palette.border}`,
-    borderRadius: 4,
-    fontFamily: "var(--font-geist-mono)",
+    borderRadius: radius.sm,
+    fontFamily: font.mono,
     whiteSpace: "nowrap",
 };

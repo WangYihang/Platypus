@@ -228,7 +228,7 @@ function TagList({
                 const tag = formatTag(t);
                 return (
                     <li key={t.key}>
-                        <Badge variant="outline" className="font-mono text-[11px]">
+                        <Badge variant="outline" className="font-mono text-xs">
                             {tag}
                             {canEdit && (
                                 <button

@@ -1,8 +1,7 @@
 import { ReactNode } from "react";
 
-import Mono from "./Mono";
 import StatusDot from "./StatusDot";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 
 export interface ActivityItem {
     id: string;
@@ -25,7 +24,7 @@ interface Props {
 export default function ActivityFeed({ items, emptyHint }: Props) {
     if (items.length === 0) {
         return (
-            <div style={{ color: palette.textMuted, fontSize: 13, textAlign: "center", padding: space[4] }}>
+            <div style={{ color: palette.textMuted, fontSize: font.size.sm, textAlign: "center", padding: space[4] }}>
                 {emptyHint ?? "No activity yet."}
             </div>
         );
@@ -42,7 +41,7 @@ export default function ActivityFeed({ items, emptyHint }: Props) {
                         gridTemplateColumns: "16px auto 1fr",
                         alignItems: "center",
                         gap: space[3],
-                        padding: `${space[2]}px 0`,
+                        padding: `${space[2]} 0`,
                         borderBottom:
                             i < items.length - 1 ? `1px solid ${palette.border}` : "none",
                         cursor: it.onClick ? "pointer" : "default",
@@ -51,10 +50,10 @@ export default function ActivityFeed({ items, emptyHint }: Props) {
                     <span style={{ display: "inline-flex", justifyContent: "center" }}>
                         <StatusDot status={it.status} size={6} />
                     </span>
-                    <Mono size={11} color={palette.textMuted}>
+                    <span style={{ color: palette.textMuted }}>
                         {it.when}
-                    </Mono>
-                    <span style={{ fontSize: 13, color: palette.textPrimary, minWidth: 0 }}>
+                    </span>
+                    <span style={{ fontSize: font.size.sm, color: palette.textPrimary, minWidth: 0 }}>
                         {it.actor} <span style={{ color: palette.textMuted }}>{it.verb}</span>{" "}
                         {it.target}
                     </span>

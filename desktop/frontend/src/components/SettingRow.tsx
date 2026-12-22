@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 
 import { Label } from "@/components/ui/label";
 
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 
 // SettingRow is the canonical "label + description on the left,
 // control on the right" row used by every settings surface
@@ -35,7 +35,7 @@ export default function SettingRow({
                 alignItems: "flex-start",
                 justifyContent: "space-between",
                 gap: space[4],
-                padding: `${space[3]}px 0`,
+                padding: `${space[3]} 0`,
                 borderBottom: borderless
                     ? undefined
                     : `1px solid ${palette.border}`,
@@ -48,7 +48,7 @@ export default function SettingRow({
                         display: "block",
                         marginBottom: 4,
                         color: palette.textPrimary,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         fontWeight: 500,
                     }}
                 >
@@ -57,7 +57,7 @@ export default function SettingRow({
                 {description && (
                     <p
                         style={{
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             color: palette.textMuted,
                             lineHeight: 1.5,
                             margin: 0,

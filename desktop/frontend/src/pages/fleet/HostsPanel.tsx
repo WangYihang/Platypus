@@ -20,7 +20,7 @@ import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
 import StatusDot from "@/components/StatusDot";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { palette, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import { Host } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { useProjectHosts } from "@/lib/queries/hosts";
@@ -92,11 +92,11 @@ export default function HostsPanel() {
                     <div
                         style={{
                             marginBottom: space[4],
-                            padding: `${space[3]}px ${space[4]}px`,
+                            padding: `${space[3]} ${space[4]}`,
                             border: `1px solid ${palette.danger}`,
-                            borderRadius: 6,
+                            borderRadius: radius.md,
                             color: palette.danger,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                         }}
                     >
                         {humanizeError(error)}

@@ -8,7 +8,7 @@ import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
 import RefreshButton from "../../components/RefreshButton";
 import Toolbar from "../../components/Toolbar";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { MCP_DOCS_URL } from "../../lib/docsLinks";
 import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
@@ -90,7 +90,7 @@ export default function AccountTokensTab() {
             <p
                 style={{
                     color: palette.textSecondary,
-                    fontSize: 13,
+                    fontSize: font.size.sm,
                     lineHeight: 1.5,
                     marginTop: 0,
                     marginBottom: space[3],
@@ -113,7 +113,7 @@ export default function AccountTokensTab() {
                             display: "inline-flex",
                             alignItems: "center",
                             gap: space[2],
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                             color: palette.textSecondary,
                             cursor: "pointer",
                         }}
@@ -139,11 +139,11 @@ export default function AccountTokensTab() {
                 <div
                     style={{
                         marginBottom: space[3],
-                        padding: `${space[3]}px ${space[4]}px`,
+                        padding: `${space[3]} ${space[4]}`,
                         border: `1px solid ${palette.danger}`,
-                        borderRadius: 6,
+                        borderRadius: radius.md,
                         color: palette.danger,
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                     }}
                 >
                     {error}
@@ -198,7 +198,7 @@ export default function AccountTokensTab() {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={confirmRevoke}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            variant="destructive"
                         >
                             Revoke
                         </AlertDialogAction>
@@ -236,7 +236,7 @@ function PATTable({
                                 <div
                                     style={{
                                         color: palette.textMuted,
-                                        fontSize: 12,
+                                        fontSize: font.size.xs,
                                     }}
                                 >
                                     {r.description}
@@ -246,8 +246,8 @@ function PATTable({
                         <TableCell>
                             <span
                                 style={{
-                                    fontFamily: "var(--font-mono)",
-                                    fontSize: 11,
+                                    fontFamily: font.mono,
+                                    fontSize: font.size.xs,
                                     color: palette.textSecondary,
                                 }}
                             >

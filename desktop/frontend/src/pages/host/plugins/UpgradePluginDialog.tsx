@@ -12,7 +12,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { palette, space } from "@/layout/theme";
+import { font, palette, radius, space } from "@/layout/theme";
 import {
     type InstalledPlugin,
     type PluginUpgradePreview,
@@ -207,12 +207,12 @@ function VersionPicker({
                 value={value ?? ""}
                 onChange={(e) => onChange(e.target.value)}
                 style={{
-                    padding: `${space[1]}px ${space[2]}px`,
-                    borderRadius: 4,
+                    padding: `${space[1]} ${space[2]}`,
+                    borderRadius: radius.sm,
                     border: `1px solid ${palette.border}`,
                     background: palette.surface,
                     color: palette.textPrimary,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                 }}
             >
                 {choices.map((v) => (

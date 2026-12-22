@@ -8,7 +8,7 @@ import Mono from "../components/Mono";
 import RemoteAddr from "../components/RemoteAddr";
 import RefreshButton from "../components/RefreshButton";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     Host,
     approveHost,
@@ -102,10 +102,10 @@ export default function ApprovalsPage() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    padding: `${space[2]}px ${space[4]}px`,
+                    padding: `${space[2]} ${space[4]}`,
                     borderBottom: `1px solid ${palette.border}`,
                     background: palette.rail,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                 }}
             >
@@ -208,7 +208,7 @@ function ApprovalRow({
                 </span>
             </TableCell>
             <TableCell>
-                <Mono style={{ fontSize: 11 }}>
+                <Mono style={{ fontSize: font.size.xs }}>
                     {host.fingerprint.slice(0, 16)}…
                 </Mono>
                 {host.fingerprint_fallback && (
@@ -217,8 +217,8 @@ function ApprovalRow({
                         style={{
                             marginLeft: 6,
                             padding: "1px 5px",
-                            borderRadius: 3,
-                            fontSize: 10,
+                            borderRadius: radius.sm,
+                            fontSize: font.size.xs,
                             background: palette.surface,
                             border: `1px solid ${palette.border}`,
                             color: palette.textMuted,

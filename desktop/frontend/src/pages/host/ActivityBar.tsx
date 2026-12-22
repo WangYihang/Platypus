@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 import { Puzzle, type LucideProps } from "lucide-react";
 
-import { palette } from "../../layout/theme";
+import { font, palette, radius } from "../../layout/theme";
 import {
     entryActivityKey,
     entryReady,
@@ -155,10 +155,10 @@ export default function ActivityBar({
                                     minWidth: 14,
                                     height: 14,
                                     padding: "0 3px",
-                                    borderRadius: 999,
-                                    background: palette.danger,
-                                    color: "#fff",
-                                    fontSize: 9,
+                                    borderRadius: radius.pill,
+                                    background: palette.dangerSolid,
+                                    color: palette.onSolid,
+                                    fontSize: font.size.xs,
                                     fontWeight: 600,
                                     lineHeight: 1,
                                     display: "inline-flex",
@@ -277,7 +277,7 @@ function PluginActivityButton({
                         right: 8,
                         width: 6,
                         height: 6,
-                        borderRadius: 999,
+                        borderRadius: radius.pill,
                         background: palette.warning,
                     }}
                 />
@@ -292,7 +292,7 @@ function PluginActivityButton({
                         right: 8,
                         width: 8,
                         height: 8,
-                        borderRadius: 999,
+                        borderRadius: radius.pill,
                         background: palette.accent,
                         boxShadow: `0 0 0 2px ${palette.rail}`,
                     }}
@@ -308,10 +308,10 @@ function PluginActivityButton({
                         minWidth: 14,
                         height: 14,
                         padding: "0 3px",
-                        borderRadius: 999,
-                        background: palette.danger,
-                        color: "#fff",
-                        fontSize: 9,
+                        borderRadius: radius.pill,
+                        background: palette.dangerSolid,
+                        color: palette.onSolid,
+                        fontSize: font.size.xs,
                         fontWeight: 600,
                         lineHeight: 1,
                         display: "inline-flex",

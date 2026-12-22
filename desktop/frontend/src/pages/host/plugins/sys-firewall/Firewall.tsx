@@ -78,6 +78,7 @@ const COLUMNS: ReadonlyArray<Column<FirewallRule>> = [
     {
         field: "src",
         label: "Source",
+        mono: true,
         truncate: true,
         render: (row) =>
             joinAddrPort(row.src, row.srcPort),
@@ -85,6 +86,7 @@ const COLUMNS: ReadonlyArray<Column<FirewallRule>> = [
     {
         field: "dst",
         label: "Destination",
+        mono: true,
         truncate: true,
         render: (row) =>
             joinAddrPort(row.dst, row.dstPort),

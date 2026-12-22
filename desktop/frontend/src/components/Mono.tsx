@@ -7,20 +7,19 @@ interface Props {
     // components={{ mono: <Mono /> }} />, which injects children at
     // render time. Direct callers always pass them explicitly.
     children?: ReactNode;
-    size?: number;
+    size?: keyof typeof font.size;
     color?: string;
     style?: CSSProperties;
 }
 
-// Mono is a monospace span that uses Geist Mono. Use for IDs, ports,
-// host:port endpoints, file paths, fingerprints, and other "code-like"
-// values so they line up visually across rows.
-export default function Mono({ children, size = 12, color, style }: Props) {
+// Mono marks a machine value: IP, port, ID, hash, path, command,
+// version. Everything else, numbers included, is Geist Sans.
+export default function Mono({ children, size = "xs", color, style }: Props) {
     return (
         <span
             style={{
                 fontFamily: font.mono,
-                fontSize: size,
+                fontSize: font.size[size],
                 color,
                 ...style,
             }}

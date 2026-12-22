@@ -11,7 +11,7 @@ import {
 import Card from "../Card";
 import EmptyState from "../EmptyState";
 import ChartContainer from "./ChartContainer";
-import { font, palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 
 export interface LinePoint {
     label: string;
@@ -52,10 +52,10 @@ export default function LineChartCard({
             {hint && (
                 <div
                     style={{
-                        marginTop: -space[2],
+                        marginTop: `calc(-1 * ${space[2]})`,
                         marginBottom: space[3],
                         color: palette.textSecondary,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                     }}
                 >
                     {hint}
@@ -70,7 +70,7 @@ export default function LineChartCard({
                         gap: 6,
                         marginBottom: space[2],
                         color: palette.textSecondary,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                     }}
                 >
                     <span
@@ -79,7 +79,7 @@ export default function LineChartCard({
                             display: "inline-block",
                             width: 8,
                             height: 8,
-                            borderRadius: 999,
+                            borderRadius: radius.pill,
                             background: color,
                         }}
                     />
@@ -105,13 +105,13 @@ export default function LineChartCard({
                             <XAxis
                                 dataKey="label"
                                 stroke={palette.textMuted}
-                                tick={{ fill: palette.textMuted, fontSize: 11, fontFamily: font.mono }}
+                                tick={{ fill: palette.textMuted, fontSize: font.size.xs }}
                                 tickLine={false}
                                 axisLine={{ stroke: palette.border }}
                             />
                             <YAxis
                                 stroke={palette.textMuted}
-                                tick={{ fill: palette.textMuted, fontSize: 11, fontFamily: font.mono }}
+                                tick={{ fill: palette.textMuted, fontSize: font.size.xs }}
                                 tickLine={false}
                                 axisLine={false}
                                 allowDecimals={false}
@@ -122,9 +122,9 @@ export default function LineChartCard({
                                 contentStyle={{
                                     background: palette.surface,
                                     border: `1px solid ${palette.borderStrong}`,
-                                    borderRadius: 6,
+                                    borderRadius: radius.md,
                                     color: palette.textPrimary,
-                                    fontSize: 12,
+                                    fontSize: font.size.xs,
                                 }}
                                 cursor={{ stroke: palette.borderStrong, strokeDasharray: "3 3" }}
                                 labelStyle={{ color: palette.textMuted, marginBottom: 4 }}

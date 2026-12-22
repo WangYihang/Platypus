@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 import EmptyState from "../../../../components/EmptyState";
-import { palette, radius, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import { capabilityMeta, sortCapabilities } from "../../../../lib/capabilities";
 import { useCurrentProject } from "../../../../layout/ProjectShell";
 import {
@@ -36,6 +36,7 @@ import PluginSpecEditor, {
     PluginSpecDraft,
 } from "../../../../components/PluginSpecEditor";
 import { MarketplacePlugin } from "../../../../lib/api";
+import Mono from "@/components/Mono";
 
 interface Props {
     /** PluginSpec drafts the operator has selected so far. The
@@ -152,7 +153,7 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
             <p
                 style={{
                     margin: 0,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                 }}
             >
@@ -224,7 +225,7 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
                     })}
                 </ul>
             </ScrollArea>
-            <p style={{ fontSize: 11, color: palette.textMuted, margin: 0 }}>
+            <p style={{ fontSize: font.size.xs, color: palette.textMuted, margin: 0 }}>
                 {selected.length === 0
                     ? "No extra baseline plugins selected — mandatory system plugins are still installed."
                     : `${selected.length} plugin${selected.length === 1 ? "" : "s"} selected.`}
@@ -261,7 +262,7 @@ function PresetGrid({
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
                 gap: space[2],
-                margin: `${space[2]}px 0 ${space[3]}px`,
+                margin: `${space[2]} 0 ${space[3]}`,
             }}
         >
             {BASELINE_PRESETS.map((p) => {
@@ -288,11 +289,11 @@ function PresetGrid({
                             gap: 4,
                         }}
                     >
-                        <span style={{ fontSize: 13, fontWeight: 600 }}>{p.label}</span>
+                        <span style={{ fontSize: font.size.sm, fontWeight: 600 }}>{p.label}</span>
                         <p
                             style={{
                                 margin: 0,
-                                fontSize: 11,
+                                fontSize: font.size.xs,
                                 color: palette.textSecondary,
                                 lineHeight: 1.4,
                             }}
@@ -302,7 +303,7 @@ function PresetGrid({
                         <span
                             style={{
                                 marginTop: 4,
-                                fontSize: 10,
+                                fontSize: font.size.xs,
                                 color: palette.textMuted,
                             }}
                         >
@@ -433,26 +434,21 @@ function PluginRow({
                             }}
                         >
                             {plugin.name}
-                            <span
-                                style={{
-                                    fontSize: 11,
-                                    color: palette.textMuted,
-                                }}
-                            >
+                            <Mono color={palette.textMuted}>
                                 v{plugin.version}
-                            </span>
+                            </Mono>
                             {hasHigh ? (
-                                <ShieldAlert className="size-3 text-red-600" />
+                                <ShieldAlert className="size-3 text-danger" />
                             ) : (
-                                <ShieldCheck className="size-3 text-emerald-600" />
+                                <ShieldCheck className="size-3 text-success" />
                             )}
                         </span>
                     </Label>
                     <span
                         style={{
-                            fontSize: 11,
+                            fontSize: font.size.xs,
                             color: palette.textMuted,
-                            fontFamily: "monospace",
+                            fontFamily: font.mono,
                         }}
                     >
                         {plugin.id}
@@ -460,7 +456,7 @@ function PluginRow({
                     {plugin.description && (
                         <span
                             style={{
-                                fontSize: 12,
+                                fontSize: font.size.xs,
                                 color: palette.textSecondary,
                             }}
                         >
@@ -480,12 +476,12 @@ function PluginRow({
                                 <span
                                     key={family}
                                     style={{
-                                        fontSize: 10,
+                                        fontSize: font.size.xs,
                                         background: palette.surfaceHover,
                                         color: palette.textPrimary,
                                         padding: "2px 6px",
-                                        borderRadius: 4,
-                                        fontFamily: "monospace",
+                                        borderRadius: radius.sm,
+                                        fontFamily: font.mono,
                                     }}
                                 >
                                     {family}

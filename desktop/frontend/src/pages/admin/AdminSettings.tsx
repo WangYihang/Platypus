@@ -11,7 +11,7 @@ import Card from "../../components/Card";
 import EmptyState from "../../components/EmptyState";
 import PageShell from "../../components/PageShell";
 import StatusPill from "../../components/StatusPill";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     SettingDescriptor,
     listSettings,
@@ -238,7 +238,7 @@ export default function AdminSettings() {
                     >
                         <h2
                             style={{
-                                fontSize: 16,
+                                fontSize: font.size.base,
                                 fontWeight: 600,
                                 color: palette.textPrimary,
                                 margin: 0,
@@ -305,7 +305,7 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled }: AdminSetting
             data-testid={`setting-${d.key}`}
             style={{
                 gap: space[3],
-                padding: `${space[2]}px 0`,
+                padding: `${space[2]} 0`,
                 borderBottom: `1px solid ${palette.border}`,
             }}
         >
@@ -315,7 +315,7 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled }: AdminSetting
                         display: "flex",
                         alignItems: "center",
                         gap: space[2],
-                        fontSize: 14,
+                        fontSize: font.size.base,
                         fontWeight: 500,
                         color: palette.textPrimary,
                     }}
@@ -324,16 +324,16 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled }: AdminSetting
                     <StatusPill tone={SOURCE_TONE[d.source]}>{d.source}</StatusPill>
                 </div>
                 <div
-                    style={{ fontSize: 12, color: palette.textMuted, marginTop: space[1] }}
+                    style={{ fontSize: font.size.xs, color: palette.textMuted, marginTop: space[1] }}
                 >
                     {d.description}
                 </div>
                 <div
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
                         marginTop: space[1],
-                        fontFamily: "var(--font-mono, monospace)",
+                        fontFamily: font.mono,
                         overflowWrap: "anywhere",
                     }}
                 >
@@ -395,10 +395,10 @@ function renderInput(
                     width: "100%",
                     minHeight: 60,
                     padding: "6px 8px",
-                    fontFamily: "var(--font-mono, monospace)",
-                    fontSize: 12,
+                    fontFamily: font.mono,
+                    fontSize: font.size.xs,
                     border: `1px solid ${palette.border}`,
-                    borderRadius: 4,
+                    borderRadius: radius.sm,
                     background: palette.surface,
                     color: palette.textPrimary,
                     resize: "vertical",

@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 
 import Mono from "../../../../components/Mono";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import { listInstallPlatforms, type PluginHold } from "../../../../lib/api";
 import { qk } from "../../../../lib/queryKeys";
 import { UpgradeAgentButton } from "../../UpgradeAgentButton";
@@ -47,8 +47,8 @@ export default function AgentUpgradeNotice({
                 alignItems: "flex-start",
                 padding: space[3],
                 border: `1px solid ${palette.warning}`,
-                borderRadius: 6,
-                fontSize: 12,
+                borderRadius: radius.md,
+                fontSize: font.size.xs,
                 lineHeight: 1.5,
             }}
         >

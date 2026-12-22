@@ -2,7 +2,7 @@ import * as React from "react";
 
 import Mono from "../../components/Mono";
 import StatusPill from "../../components/StatusPill";
-import { palette } from "../../layout/theme";
+import { font, palette } from "../../layout/theme";
 import { ActivityItem } from "../../lib/api";
 import {
     Sheet,
@@ -38,12 +38,12 @@ export default function ActivityDetailSheet({ item, onOpenChange }: Props) {
                 <div>
                     <div>{item.actor_user || "(system)"}</div>
                     {item.actor_ip && (
-                        <Mono style={{ fontSize: 11, color: palette.textMuted }}>
+                        <Mono style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                             {item.actor_ip}
                         </Mono>
                     )}
                     {item.actor_ua && (
-                        <div className="text-[11px] text-text-muted">{item.actor_ua}</div>
+                        <div className="text-xs text-text-muted">{item.actor_ua}</div>
                     )}
                 </div>
             ),
@@ -100,7 +100,7 @@ export default function ActivityDetailSheet({ item, onOpenChange }: Props) {
                     </div>
                     {item?.meta && (
                         <div>
-                            <div className="mb-2 text-[11px] uppercase text-text-muted">
+                            <div className="mb-2 text-xs uppercase text-text-muted">
                                 Meta
                             </div>
                             <pre className="max-h-[360px] overflow-auto rounded border border-border bg-surface p-4 text-xs text-text-primary">
@@ -119,7 +119,7 @@ export default function ActivityDetailSheet({ item, onOpenChange }: Props) {
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <>
-            <div className="pt-0.5 text-[11px] uppercase text-text-muted">{label}</div>
+            <div className="pt-0.5 text-xs uppercase text-text-muted">{label}</div>
             <div className="text-text-primary break-words">{value}</div>
         </>
     );

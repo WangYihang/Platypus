@@ -1,5 +1,5 @@
 import { Input } from "@/components/ui/input";
-import { palette } from "../../../../layout/theme";
+import { font, palette } from "../../../../layout/theme";
 import { formatSeconds } from "../../../../lib/time";
 
 interface Props {
@@ -17,12 +17,12 @@ export default function TTLStep({
 }: Props) {
     return (
         <div className="space-y-3" data-testid="enroll-wizard-ttl">
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Set how long this install URL remains valid and how many times
                 it can be fetched.
             </div>
             <label className="block space-y-1">
-                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     Expires in (seconds)
                 </span>
                 <Input
@@ -34,14 +34,14 @@ export default function TTLStep({
                         onChange(e.target.value === "" ? undefined : Number(e.target.value))
                     }
                 />
-                <div style={{ fontSize: 11, color: palette.textMuted }}>
+                <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     {typeof ttlSeconds === "number" && ttlSeconds > 0
                         ? `Current: ${formatSeconds(ttlSeconds)}`
                         : "Default 300 seconds (5 minutes). Use 2592000 for 30d or 31536000 for 1y."}
                 </div>
             </label>
             <label className="block space-y-1">
-                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     Max URL uses
                 </span>
                 <Input
@@ -56,7 +56,7 @@ export default function TTLStep({
                         )
                     }
                 />
-                <div style={{ fontSize: 11, color: palette.textMuted }}>
+                <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     Each fetch mints a fresh single-use enrollment token. Default 1
                     (one-shot); set higher for a reusable install link.
                 </div>

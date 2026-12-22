@@ -39,7 +39,7 @@ export default function PageHeader({ title, subtitle, actions, tabs, pills }: Pr
             style={{
                 background: palette.main,
                 borderBottom: `1px solid ${palette.border}`,
-                padding: `0 ${space[4]}px`,
+                padding: `0 ${space[4]}`,
                 minHeight: 36,
                 display: "flex",
                 alignItems: "center",
@@ -58,9 +58,8 @@ export default function PageHeader({ title, subtitle, actions, tabs, pills }: Pr
                 <div
                     style={{
                         color: palette.textPrimary,
-                        fontFamily: font.mono,
                         fontWeight: 600,
-                        fontSize: 14,
+                        fontSize: font.size.base,
                         lineHeight: 1.3,
                         letterSpacing: -0.1,
                         overflow: "hidden",
@@ -75,7 +74,7 @@ export default function PageHeader({ title, subtitle, actions, tabs, pills }: Pr
                         className="hidden md:block"
                         style={{
                             color: palette.textSecondary,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             lineHeight: 1.35,
                             overflow: "hidden",
                             textOverflow: "ellipsis",

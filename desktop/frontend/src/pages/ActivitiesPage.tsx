@@ -8,7 +8,7 @@ import EmptyState from "../components/EmptyState";
 import RefreshButton from "../components/RefreshButton";
 import Toolbar from "../components/Toolbar";
 import { useCurrentProject } from "../layout/ProjectShell";
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import { getSessionUser } from "../lib/auth";
 import { humanizeError } from "../lib/humanizeError";
 import {
@@ -199,7 +199,7 @@ export default function ActivitiesPage() {
                         display: "flex",
                         flexWrap: "wrap",
                         gap: space[2],
-                        padding: `${space[2]}px ${space[4]}px 0`,
+                        padding: `${space[2]} ${space[4]} 0`,
                     }}
                 >
                     <QuickFilterChip
@@ -313,10 +313,10 @@ export default function ActivitiesPage() {
                     }
                     right={
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <span style={{ color: palette.textSecondary, fontSize: 12 }}>
+                            <span style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
                                 {subtitle}
                             </span>
-                            <span style={{ color: palette.textSecondary, fontSize: 12, marginLeft: 8 }}>
+                            <span style={{ color: palette.textSecondary, fontSize: font.size.xs, marginLeft: 8 }}>
                                 Include global
                             </span>
                             <Switch checked={includeGlobal} onCheckedChange={setIncludeGlobal} />
@@ -343,11 +343,11 @@ export default function ActivitiesPage() {
                         <div
                             style={{
                                 marginBottom: space[4],
-                                padding: `${space[3]}px ${space[4]}px`,
+                                padding: `${space[3]} ${space[4]}`,
                                 border: `1px solid ${palette.danger}`,
-                                borderRadius: 6,
+                                borderRadius: radius.md,
                                 color: palette.danger,
-                                fontSize: 13,
+                                fontSize: font.size.sm,
                             }}
                         >
                             {humanizeError(error)}

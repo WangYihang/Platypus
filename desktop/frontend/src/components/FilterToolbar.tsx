@@ -87,7 +87,7 @@ export default function FilterToolbar({
             right={
                 <>
                     {count !== undefined && count !== null ? (
-                        <span className="pl-text-secondary">{count}</span>
+                        <span className="text-text-secondary tabular-nums">{count}</span>
                     ) : null}
                     {onRefresh && (
                         <RefreshButton loading={refreshLoading} onClick={onRefresh} />

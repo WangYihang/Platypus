@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 
 import {
     CreateProjectSecretRequest,
@@ -154,7 +154,7 @@ function CapabilitiesSection({
             <SectionHeader title="Capabilities" />
             <div
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                 }}
             >
@@ -189,9 +189,8 @@ function CapabilitiesSection({
                             <Label
                                 htmlFor={id}
                                 style={{
-                                    fontSize: 12,
-                                    fontFamily:
-                                        "ui-monospace, SFMono-Regular, monospace",
+                                    fontSize: font.size.xs,
+                                    fontFamily: font.mono,
                                     color: palette.textPrimary,
                                 }}
                             >
@@ -233,7 +232,7 @@ function ConfigSection({
             {schemaVersion !== undefined && (
                 <div
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         color: palette.textMuted,
                     }}
                 >
@@ -250,7 +249,7 @@ function SectionHeader({ title }: { title: string }) {
     return (
         <div
             style={{
-                fontSize: 11,
+                fontSize: font.size.xs,
                 color: palette.textMuted,
                 textTransform: "uppercase",
                 letterSpacing: 0.4,

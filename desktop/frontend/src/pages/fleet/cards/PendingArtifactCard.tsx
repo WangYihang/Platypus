@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import Mono from "../../../components/Mono";
 import StatusPill from "../../../components/StatusPill";
-import { palette, radius, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import { InstallArtifactListItem, revokeInstallArtifact } from "../../../lib/api";
 import { humanizeError } from "../../../lib/humanizeError";
 import { fromNow } from "../../../lib/time";
@@ -68,12 +68,11 @@ export default function PendingArtifactCard({
                 background: palette.surface,
                 border: `1px dashed ${palette.warning}`,
                 borderRadius: radius.md,
-                padding: `${space[4]}px ${space[4]}px ${space[3]}px`,
+                padding: `${space[4]} ${space[4]} ${space[3]}`,
                 display: "flex",
                 flexDirection: "column",
                 gap: space[3],
                 color: palette.textPrimary,
-                fontFamily: "var(--font-geist-mono)",
             }}
         >
             <div
@@ -91,7 +90,7 @@ export default function PendingArtifactCard({
                 <span
                     style={{
                         fontWeight: 600,
-                        fontSize: 14,
+                        fontSize: font.size.base,
                         flex: 1,
                         minWidth: 0,
                         overflow: "hidden",
@@ -105,7 +104,7 @@ export default function PendingArtifactCard({
                 <StatusPill tone="warning">pending</StatusPill>
             </div>
 
-            <div style={{ fontSize: 12, color: palette.textSecondary, lineHeight: 1.5 }}>
+            <div style={{ fontSize: font.size.xs, color: palette.textSecondary, lineHeight: 1.5 }}>
                 <span style={{ color: palette.textMuted }}>
                     Install command issued — waiting for the agent to dial back.
                 </span>
@@ -117,7 +116,7 @@ export default function PendingArtifactCard({
                     gridTemplateColumns: "auto 1fr",
                     rowGap: 4,
                     columnGap: space[2],
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textSecondary,
                 }}
             >
@@ -145,13 +144,13 @@ export default function PendingArtifactCard({
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     borderTop: `1px solid ${palette.border}`,
                     paddingTop: space[2],
                 }}
             >
-                <Mono size={11}>{artifact.download_id}</Mono>
+                <Mono>{artifact.download_id}</Mono>
                 <Button
                     variant="ghost"
                     size="sm"
@@ -186,7 +185,7 @@ export default function PendingArtifactCard({
                                 setConfirmRevoke(false);
                                 revokeMu.mutate();
                             }}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            variant="destructive"
                         >
                             Revoke
                         </AlertDialogAction>

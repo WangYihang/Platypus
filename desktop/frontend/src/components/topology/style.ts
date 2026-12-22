@@ -2,10 +2,12 @@
 // file to make it easy to iterate on edge/node visual treatment
 // without touching the imperative cytoscape wiring.
 
-import { palette } from "../../layout/theme";
+import { font, palette } from "@/layout/theme";
+import { cssValue } from "@/lib/cssValue";
 
-// topologyStylesheet returns a cytoscape stylesheet pinned to the
-// app's dark-mode palette. Selectors target the element types we
+// topologyStylesheet returns a cytoscape stylesheet in the design
+// tokens; cytoscape draws on a canvas, so it needs their values
+// (cssValue). Selectors target the element types we
 // emit: compound "machine" parents, session + mesh nodes, and edges.
 //
 // Cytoscape's published typings are stricter than the runtime — it
@@ -15,20 +17,24 @@ import { palette } from "../../layout/theme";
 // string coercions.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function topologyStylesheet(): any[] {
+    const text = {
+        "font-family": cssValue(font.sans),
+        "font-size": cssValue(font.size.xs),
+    };
     return [
         // Compound machine node (parent wrapping session + mesh children).
         {
             selector: 'node[type="machine"]',
             style: {
-                "background-color": palette.surface,
+                "background-color": cssValue(palette.surface),
                 "background-opacity": 0.85,
                 "border-color": "data(borderColor)",
                 "border-width": 1.5,
                 "shape": "round-rectangle",
                 "padding": 12,
                 "label": "data(label)",
-                "color": palette.textPrimary,
-                "font-size": 12,
+                "color": cssValue(palette.textPrimary),
+                ...text,
                 "font-weight": 600,
                 "text-valign": "top",
                 "text-halign": "center",
@@ -47,8 +53,8 @@ export function topologyStylesheet(): any[] {
                 "width": 18,
                 "height": 18,
                 "label": "data(label)",
-                "color": palette.textMuted,
-                "font-size": 9,
+                "color": cssValue(palette.textMuted),
+                ...text,
                 "text-valign": "bottom",
                 "text-margin-y": 2,
             },
@@ -59,15 +65,16 @@ export function topologyStylesheet(): any[] {
         {
             selector: 'node[type="mesh"]',
             style: {
-                "background-color": "#1f2937",
-                "border-color": "#60a5fa",
+                "background-color": cssValue(palette.surfaceHover),
+                "border-color": cssValue(palette.info),
                 "border-width": 2,
                 "shape": "diamond",
                 "width": 26,
                 "height": 26,
                 "label": "data(label)",
-                "color": palette.textPrimary,
-                "font-size": 10,
+                "color": cssValue(palette.textPrimary),
+                ...text,
+                "font-family": cssValue(font.mono),
                 "text-valign": "bottom",
                 "text-margin-y": 3,
             },
@@ -82,10 +89,10 @@ export function topologyStylesheet(): any[] {
                 "curve-style": "bezier",
                 "target-arrow-shape": "none",
                 "label": "data(label)",
-                "font-size": 9,
-                "color": palette.textMuted,
+                ...text,
+                "color": cssValue(palette.textMuted),
                 "text-rotation": "autorotate",
-                "text-background-color": palette.surface,
+                "text-background-color": cssValue(palette.surface),
                 "text-background-opacity": 0.7,
                 "text-background-padding": 2,
             },
@@ -101,9 +108,9 @@ export function topologyStylesheet(): any[] {
         {
             selector: ":selected",
             style: {
-                "border-color": "#60a5fa",
+                "border-color": cssValue(palette.info),
                 "border-width": 3,
-                "overlay-color": "#60a5fa",
+                "overlay-color": cssValue(palette.info),
                 "overlay-opacity": 0.1,
             },
         },
@@ -112,13 +119,13 @@ export function topologyStylesheet(): any[] {
 
 // Map CPU% to a tint used as the machine node border colour.
 //   < 30%  → green
-//   30-70 → yellow
+//   30-70 → amber
 //   > 70%  → red
 export function cpuBorderColor(cpu: number | undefined): string {
-    if (cpu === undefined) return palette.border ?? "#333";
-    if (cpu < 30) return "#22c55e";
-    if (cpu < 70) return "#eab308";
-    return "#ef4444";
+    if (cpu === undefined) return cssValue(palette.borderStrong);
+    if (cpu < 30) return cssValue(palette.success);
+    if (cpu < 70) return cssValue(palette.warning);
+    return cssValue(palette.danger);
 }
 
 // Edge width grows with log(rate). Clamped so a heavy link doesn't
@@ -131,8 +138,8 @@ export function edgeWidthForRate(bytesPerSec: number): number {
 
 // Edge color bucketed by RTT (higher = warmer).
 export function edgeColorForRTT(rttMs: number | undefined): string {
-    if (rttMs === undefined || rttMs <= 0) return "#9ca3af"; // unknown
-    if (rttMs < 20) return "#22c55e";
-    if (rttMs < 80) return "#eab308";
-    return "#ef4444";
+    if (rttMs === undefined || rttMs <= 0) return cssValue(palette.textMuted); // unknown
+    if (rttMs < 20) return cssValue(palette.success);
+    if (rttMs < 80) return cssValue(palette.warning);
+    return cssValue(palette.danger);
 }

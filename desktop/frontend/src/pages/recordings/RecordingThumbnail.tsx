@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { authFetch } from "../../lib/auth";
-import { palette, radius } from "../../layout/theme";
+import { font, palette, radius } from "../../layout/theme";
 import { loadAsciinemaPlayer } from "./asciinemaLoader";
 
 interface Props {
@@ -177,7 +177,7 @@ export default function RecordingThumbnail({
                         alignItems: "center",
                         justifyContent: "center",
                         color: palette.textMuted,
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                     }}
                 >
                     preview unavailable

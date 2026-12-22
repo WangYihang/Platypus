@@ -4,7 +4,7 @@ import { BookOpen, ChevronDown, ChevronRight, Loader2, Play } from "lucide-react
 import { Button } from "@/components/ui/button";
 
 import Mono from "../../../components/Mono";
-import { palette, radius, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import type { AuditCoverage, AuditorResult, AvailableAuditor } from "../../../lib/api";
 
 interface Props {
@@ -73,7 +73,7 @@ export function CoveragePanel({
                     display: "flex",
                     alignItems: "center",
                     gap: space[2],
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     width: "100%",
                     boxSizing: "border-box",
                 }}
@@ -85,14 +85,14 @@ export function CoveragePanel({
                     <ChevronRight className="size-3.5" />
                 )}
                 <BookOpen className="size-3.5" style={{ color: palette.info }} />
-                <strong style={{ fontSize: 13, color: palette.textPrimary }}>
+                <strong style={{ fontSize: font.size.sm, color: palette.textPrimary }}>
                     What does this audit cover?
                 </strong>
-                <span style={{ fontSize: 12, color: palette.textSecondary }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                     {auditors.length} auditor{auditors.length === 1 ? "" : "s"}
                 </span>
                 <span style={{ flex: 1 }} />
-                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     {open ? "hide" : "show"}
                 </span>
             </button>
@@ -106,7 +106,7 @@ export function CoveragePanel({
                         gap: space[3],
                     }}
                 >
-                    <p style={{ margin: 0, fontSize: 12, color: palette.textSecondary }}>
+                    <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
                         Each auditor enumerates a specific source on the host —
                         process environment, shell history, well-known
                         credential dotfiles, database / web app config files.
@@ -150,7 +150,7 @@ function CategorySection({
         <div>
             <div
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     fontWeight: 600,
                     textTransform: "uppercase",
@@ -196,14 +196,14 @@ function AuditorRow({
                 display: "flex",
                 alignItems: "center",
                 gap: space[2],
-                padding: `${space[1]}px ${space[2]}px`,
+                padding: `${space[1]} ${space[2]}`,
                 borderRadius: radius.sm,
                 opacity: dim ? 0.55 : 1,
             }}
         >
             <Mono
                 style={{
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textPrimary,
                     minWidth: 160,
                 }}
@@ -212,7 +212,7 @@ function AuditorRow({
             </Mono>
             <span
                 style={{
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textSecondary,
                     flex: 1,
                     overflow: "hidden",
@@ -257,25 +257,25 @@ function StatusBadge({
 }) {
     if (running) {
         return (
-            <span style={{ fontSize: 11, color: palette.info }}>auditing…</span>
+            <span style={{ fontSize: font.size.xs, color: palette.info }}>auditing…</span>
         );
     }
     if (!applicable) {
         return (
-            <span style={{ fontSize: 11, color: palette.textMuted }}>
+            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                 not applicable
             </span>
         );
     }
     if (!last) {
         return (
-            <span style={{ fontSize: 11, color: palette.textMuted }}>not run</span>
+            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>not run</span>
         );
     }
     if (last.status === "error") {
         return (
             <span
-                style={{ fontSize: 11, color: palette.danger }}
+                style={{ fontSize: font.size.xs, color: palette.danger }}
                 title={last.error}
             >
                 error
@@ -284,7 +284,7 @@ function StatusBadge({
     }
     if (last.status === "skipped") {
         return (
-            <span style={{ fontSize: 11, color: palette.textMuted }}>skipped</span>
+            <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>skipped</span>
         );
     }
     const coverage = coverageSummary(last.coverage);
@@ -295,7 +295,7 @@ function StatusBadge({
                 : "";
         return (
             <span
-                style={{ fontSize: 11, color: palette.warning }}
+                style={{ fontSize: font.size.xs, color: palette.warning }}
                 title={
                     "Scan did not cover the whole scope; not a clean pass." +
                     (coverage ? `\n${coverage}` : "")
@@ -307,13 +307,13 @@ function StatusBadge({
     }
     if (last.leak_count > 0) {
         return (
-            <span style={{ fontSize: 11, color: palette.warning }} title={coverage}>
+            <span style={{ fontSize: font.size.xs, color: palette.warning }} title={coverage}>
                 {last.leak_count} leak{last.leak_count === 1 ? "" : "s"}
             </span>
         );
     }
     return (
-        <span style={{ fontSize: 11, color: palette.success }} title={coverage}>
+        <span style={{ fontSize: font.size.xs, color: palette.success }} title={coverage}>
             clean
         </span>
     );

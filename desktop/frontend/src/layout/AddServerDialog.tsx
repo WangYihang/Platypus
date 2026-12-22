@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { palette, space } from "./theme";
+import { font, palette, space } from "./theme";
 import {
     ServerProfile,
     addServer,
@@ -185,7 +185,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                                     alignItems: "center",
                                     gap: space[2],
                                     color: palette.danger,
-                                    fontSize: 12,
+                                    fontSize: font.size.xs,
                                 }}
                             >
                                 <XCircle className="size-3.5" />
@@ -201,8 +201,8 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                             display: "flex",
                             alignItems: "center",
                             gap: space[2],
-                            color: palette.info,
-                            fontSize: 12,
+                            color: palette.success,
+                            fontSize: font.size.xs,
                             marginBottom: space[2],
                         }}
                     >
@@ -324,7 +324,7 @@ function Field({
         <div>
             <Label
                 style={{
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textSecondary,
                     marginBottom: 4,
                     display: "inline-block",

@@ -8,7 +8,7 @@ import CopyButton from "../../components/CopyButton";
 import DataList from "../../components/DataList";
 import Mono from "../../components/Mono";
 import StatusPill from "../../components/StatusPill";
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import {
     HostControlProof,
     getHostControlProof,
@@ -223,7 +223,7 @@ export default function ControlProofCard({ projectID, hostID }: Props) {
                 style={{
                     marginTop: space[3],
                     color: palette.textMuted,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                 }}
             >
                 Verify by reading <Mono>~/.platypus/proof.json</Mono> on the

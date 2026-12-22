@@ -1,9 +1,11 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { palette, radius, space } from "../../../layout/theme";
+import { font, palette, radius, space, tones } from "../../../layout/theme";
 import type { SeverityCounts } from "../../../lib/api";
 import { fromNow } from "../../../lib/time";
+
+type Severity = "critical" | "high" | "medium" | "low" | "info";
 
 interface Props {
     counts?: SeverityCounts | null;
@@ -83,12 +85,11 @@ export default function SecurityBadge({ counts, scannedAtUnix, compact = false }
                 display: "inline-flex",
                 alignItems: "center",
                 gap: space[1],
-                padding: `2px ${compact ? 4 : space[2]}px`,
+                padding: `2px ${space[compact ? 1 : 2]}`,
                 borderRadius: radius.pill,
-                background: tone.background,
-                color: tone.foreground,
-                border: `1px solid ${tone.border}`,
-                fontSize: 11,
+                background: tone.bg,
+                color: tone.fg,
+                fontSize: font.size.xs,
                 fontWeight: 600,
                 lineHeight: 1.2,
                 flexShrink: 0,
@@ -100,44 +101,19 @@ export default function SecurityBadge({ counts, scannedAtUnix, compact = false }
     );
 }
 
-// severityTone returns the swatch for a worst-severity pill. Reuses
-// the global palette tokens rather than introducing a parallel
-// per-severity palette so every consumer (this badge, the per-host
-// table rows, the project-page rows) renders the same hues.
-export function severityTone(severity: "critical" | "high" | "medium" | "low" | "info") {
-    switch (severity) {
-        case "critical":
-            return {
-                background: "rgba(238, 0, 0, 0.18)",
-                foreground: "#ff8b8b",
-                border: "rgba(238, 0, 0, 0.42)",
-            };
-        case "high":
-            return {
-                background: "rgba(245, 166, 35, 0.18)",
-                foreground: "#f5a623",
-                border: "rgba(245, 166, 35, 0.42)",
-            };
-        case "medium":
-            return {
-                background: "rgba(245, 200, 35, 0.16)",
-                foreground: "#e3c54a",
-                border: "rgba(245, 200, 35, 0.36)",
-            };
-        case "low":
-            return {
-                background: "rgba(161, 161, 161, 0.18)",
-                foreground: "#cfcfcf",
-                border: "rgba(161, 161, 161, 0.36)",
-            };
-        case "info":
-            return {
-                background: "rgba(0, 112, 243, 0.18)",
-                foreground: "#7ab7ff",
-                border: "rgba(0, 112, 243, 0.36)",
-            };
-    }
+// severityTone is the text and fill of a severity, the same on this
+// badge, the host's findings and the project's.
+export function severityTone(severity: Severity): { fg: string; bg: string } {
+    return SEVERITY_TONES[severity];
 }
+
+const SEVERITY_TONES: Record<Severity, { fg: string; bg: string }> = {
+    critical: { fg: palette.onSolid, bg: palette.dangerSolid },
+    high: tones.danger,
+    medium: tones.warning,
+    low: tones.neutral,
+    info: tones.info,
+};
 
 function pickWorst(counts: SeverityCounts) {
     if (counts.critical > 0) {

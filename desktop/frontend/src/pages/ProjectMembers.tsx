@@ -14,7 +14,7 @@ import RefreshButton from "../components/RefreshButton";
 import StatusPills from "../components/StatusPills";
 import RoleHelpIcon from "../components/RoleHelpIcon";
 import StatusPill from "../components/StatusPill";
-import { palette, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     Project,
     ProjectMember,
@@ -73,12 +73,6 @@ import {
 
 const ROLES = ["admin", "operator", "viewer"] as const;
 type Role = (typeof ROLES)[number];
-
-const ROLE_TONE: Record<Role, "danger" | "info" | "neutral"> = {
-    admin: "danger",
-    operator: "info",
-    viewer: "neutral",
-};
 
 const addMemberSchema = z.object({
     user_id: z.string().min(1, "pick a user"),
@@ -190,8 +184,8 @@ export default function ProjectMembers({ project }: Props) {
             pills={
                 <StatusPills
                     pills={[
-                        { tone: "danger", count: roleCounts.admin ?? 0, label: "admin" },
-                        { tone: "info", count: roleCounts.operator ?? 0, label: "operators" },
+                        { tone: "muted", count: roleCounts.admin ?? 0, label: "admin" },
+                        { tone: "muted", count: roleCounts.operator ?? 0, label: "operators" },
                         { tone: "muted", count: roleCounts.viewer ?? 0, label: "viewers" },
                     ]}
                 />
@@ -213,11 +207,11 @@ export default function ProjectMembers({ project }: Props) {
                     <div
                         style={{
                             marginBottom: space[4],
-                            padding: `${space[3]}px ${space[4]}px`,
+                            padding: `${space[3]} ${space[4]}`,
                             border: `1px solid ${palette.danger}`,
-                            borderRadius: 6,
+                            borderRadius: radius.md,
                             color: palette.danger,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                         }}
                     >
                         {humanizeError(error)}
@@ -226,9 +220,9 @@ export default function ProjectMembers({ project }: Props) {
                 {!canAdd && (
                     <p
                         style={{
-                            margin: `0 0 ${space[4]}px`,
+                            margin: `0 0 ${space[4]}`,
                             color: palette.textSecondary,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                             lineHeight: 1.5,
                         }}
                     >
@@ -279,7 +273,7 @@ export default function ProjectMembers({ project }: Props) {
                                                 <SelectContent>
                                                     {ROLES.map((r) => (
                                                         <SelectItem key={r} value={r}>
-                                                            <StatusPill tone={ROLE_TONE[r]}>
+                                                            <StatusPill>
                                                                 {r}
                                                             </StatusPill>
                                                         </SelectItem>
@@ -351,7 +345,7 @@ export default function ProjectMembers({ project }: Props) {
                                                         <span className="text-text-primary">
                                                             {u.username}
                                                         </span>
-                                                        <span className="ml-1 text-[11px] text-text-secondary">
+                                                        <span className="ml-1 text-xs text-text-secondary">
                                                             ({u.role})
                                                         </span>
                                                     </SelectItem>
@@ -380,7 +374,7 @@ export default function ProjectMembers({ project }: Props) {
                                             <SelectContent>
                                                 {ROLES.map((r) => (
                                                     <SelectItem key={r} value={r}>
-                                                        <StatusPill tone={ROLE_TONE[r]}>
+                                                        <StatusPill>
                                                             {r}
                                                         </StatusPill>
                                                     </SelectItem>
@@ -451,11 +445,11 @@ export default function ProjectMembers({ project }: Props) {
                                     data-testid="member-remove-warning"
                                     style={{
                                         marginTop: space[2],
-                                        padding: `${space[2]}px ${space[3]}px`,
+                                        padding: `${space[2]} ${space[3]}`,
                                         border: `1px solid ${palette.warning}`,
-                                        borderRadius: 6,
+                                        borderRadius: radius.md,
                                         color: palette.warning,
-                                        fontSize: 12,
+                                        fontSize: font.size.xs,
                                         lineHeight: 1.5,
                                     }}
                                 >
@@ -468,7 +462,7 @@ export default function ProjectMembers({ project }: Props) {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
                             onClick={confirmRemove}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            variant="destructive"
                         >
                             Remove
                         </AlertDialogAction>

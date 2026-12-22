@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Card from "../../components/Card";
 import EmptyState from "../../components/EmptyState";
 import Mono from "../../components/Mono";
-import { space } from "../../layout/theme";
+import { font, space } from "../../layout/theme";
 import { EnvMatch, EnvSearchOpts, Host, envSearchParams, searchProjectEnvironment } from "../../lib/api";
 import { RedactionNotice } from "../host/plugins/shared/InventoryNotice";
 
@@ -100,8 +100,8 @@ function EnvResults({ matches, projectSlug }: { matches: EnvMatch[]; projectSlug
                                     <TableRow key={`${m.source}-${m.pid ?? m.path}-${m.name}-${i}`}>
                                         <TableCell><Mono>{m.name}</Mono></TableCell>
                                         <TableCell style={{ wordBreak: "break-all" }}><Mono>{m.value}</Mono></TableCell>
-                                        <TableCell style={{ fontSize: 11 }}>{sourceLabel(m)}</TableCell>
-                                        <TableCell style={{ fontSize: 11 }}>{m.user}</TableCell>
+                                        <TableCell style={{ fontSize: font.size.xs }}>{sourceLabel(m)}</TableCell>
+                                        <TableCell style={{ fontSize: font.size.xs }}>{m.user}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>

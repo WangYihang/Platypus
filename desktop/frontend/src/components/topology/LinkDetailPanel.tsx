@@ -121,7 +121,7 @@ export default function LinkDetailPanel({
                                                 <Line
                                                     type="monotone"
                                                     dataKey="rate"
-                                                    stroke="#0070f3"
+                                                    stroke={palette.info}
                                                     strokeWidth={1.5}
                                                     dot={false}
                                                     isAnimationActive={false}

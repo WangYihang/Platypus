@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 import EmptyState from "../../components/EmptyState";
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { capabilityMeta } from "../../lib/capabilities";
 import { humanizeError } from "../../lib/humanizeError";
 import {
@@ -18,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity } from "./ActivityBar";
 import { missingFor, useInstalledPluginIDs } from "../../lib/activityPlugins";
 import { useHostContext } from "./HostContext";
+import Mono from "@/components/Mono";
 
 interface Props {
     projectID: string;
@@ -182,13 +183,13 @@ function InstallGuide({
             <div style={{ display: "flex", gap: space[3], alignItems: "flex-start" }}>
                 <ShieldAlert className="size-6 shrink-0" style={{ color: palette.warning }} />
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
+                    <h2 style={{ margin: 0, fontSize: font.size.base, fontWeight: 600 }}>
                         This view needs {missingIDs.length === 1 ? "1 plugin" : `${missingIDs.length} plugins`}
                     </h2>
                     <p
                         style={{
                             margin: 0,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                             color: palette.textSecondary,
                         }}
                     >
@@ -239,25 +240,20 @@ function InstallGuide({
                                     gap: space[2],
                                 }}
                             >
-                                <span style={{ fontSize: 14, fontWeight: 600 }}>
+                                <span style={{ fontSize: font.size.base, fontWeight: 600 }}>
                                     {entry?.name ?? id}
                                 </span>
                                 {entry && (
-                                    <span
-                                        style={{
-                                            fontSize: 11,
-                                            color: palette.textMuted,
-                                        }}
-                                    >
+                                    <Mono color={palette.textMuted}>
                                         v{entry.version}
-                                    </span>
+                                    </Mono>
                                 )}
                             </div>
                             <span
                                 style={{
-                                    fontSize: 11,
+                                    fontSize: font.size.xs,
                                     color: palette.textMuted,
-                                    fontFamily: "monospace",
+                                    fontFamily: font.mono,
                                 }}
                             >
                                 {id}
@@ -266,7 +262,7 @@ function InstallGuide({
                                 <p
                                     style={{
                                         margin: "4px 0 0",
-                                        fontSize: 12,
+                                        fontSize: font.size.xs,
                                         color: palette.textSecondary,
                                     }}
                                 >
@@ -287,12 +283,12 @@ function InstallGuide({
                                             key={c}
                                             title={capabilityMeta(c).summary}
                                             style={{
-                                                fontSize: 10,
+                                                fontSize: font.size.xs,
                                                 padding: "2px 6px",
-                                                borderRadius: 4,
+                                                borderRadius: radius.sm,
                                                 background: palette.surfaceHover,
                                                 color: palette.textPrimary,
-                                                fontFamily: "monospace",
+                                                fontFamily: font.mono,
                                             }}
                                         >
                                             {c}
@@ -304,7 +300,7 @@ function InstallGuide({
                                 <p
                                     style={{
                                         margin: "4px 0 0",
-                                        fontSize: 12,
+                                        fontSize: font.size.xs,
                                         color: palette.warning,
                                     }}
                                 >

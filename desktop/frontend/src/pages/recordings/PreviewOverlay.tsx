@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Download, X } from "lucide-react";
 
 import Mono from "../../components/Mono";
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { TerminalRecording } from "../../lib/api";
 import { formatBytes } from "../../lib/format";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
             style={{
                 position: "fixed",
                 inset: 0,
-                background: "rgba(0,0,0,0.7)",
+                background: palette.overlay,
                 zIndex: 50,
                 display: "flex",
                 alignItems: "center",
@@ -81,7 +81,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                         display: "flex",
                         alignItems: "flex-start",
                         gap: space[3],
-                        padding: `${space[4]}px ${space[5]}px`,
+                        padding: `${space[4]} ${space[5]}`,
                         borderBottom: `1px solid ${palette.border}`,
                     }}
                 >
@@ -89,7 +89,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                         <div
                             style={{
                                 fontWeight: 600,
-                                fontSize: 14,
+                                fontSize: font.size.base,
                                 color: palette.textPrimary,
                                 marginBottom: 4,
                                 overflow: "hidden",
@@ -100,7 +100,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                         >
                             {rec.title || <Mono>{rec.id.slice(0, 12)}</Mono>}
                         </div>
-                        <div style={{ fontSize: 12, color: palette.textSecondary }}>
+                        <div style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                             {rec.username ? `${rec.username} on ` : ""}
                             <Mono>{hostLabel}</Mono>
                             {` · ${formatDuration(rec.duration_ms)} · ${formatBytes(rec.size_bytes)}`}
@@ -116,7 +116,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                             justifyContent: "center",
                             width: 28,
                             height: 28,
-                            borderRadius: 6,
+                            borderRadius: radius.md,
                             border: "none",
                             background: "transparent",
                             color: palette.textSecondary,
@@ -138,7 +138,7 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                         display: "flex",
                         justifyContent: "flex-end",
                         gap: space[2],
-                        padding: `${space[3]}px ${space[5]}px`,
+                        padding: `${space[3]} ${space[5]}`,
                         borderTop: `1px solid ${palette.border}`,
                     }}
                 >

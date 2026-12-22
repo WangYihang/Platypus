@@ -4,7 +4,7 @@ import Card from "../../components/Card";
 import Mono from "../../components/Mono";
 import StatusPill from "../../components/StatusPill";
 import { icons } from "../../lib/icons";
-import { palette, radius, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import { TerminalRecording } from "../../lib/api";
 import { formatBytes } from "../../lib/format";
 import { fromNow } from "../../lib/time";
@@ -45,7 +45,7 @@ export default function RecordingCard({
             {thumbAvailable && (
                 <div
                     style={{
-                        padding: `${space[3]}px ${space[3]}px 0`,
+                        padding: `${space[3]} ${space[3]} 0`,
                     }}
                 >
                     <RecordingThumbnail
@@ -57,7 +57,7 @@ export default function RecordingCard({
             )}
             <div
                 style={{
-                    padding: `${space[3]}px ${space[5]}px ${space[3]}px`,
+                    padding: `${space[3]} ${space[5]} ${space[3]}`,
                     display: "flex",
                     flexDirection: "column",
                     gap: space[2],
@@ -68,7 +68,7 @@ export default function RecordingCard({
                     <div
                         style={{
                             fontWeight: 600,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                             color: palette.textPrimary,
                             flex: 1,
                             overflow: "hidden",
@@ -87,7 +87,7 @@ export default function RecordingCard({
                         gridTemplateColumns: "auto 1fr",
                         rowGap: 4,
                         columnGap: space[3],
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         color: palette.textSecondary,
                     }}
                 >
@@ -111,7 +111,7 @@ export default function RecordingCard({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     borderTop: `1px solid ${palette.border}`,
                     background: palette.surface,
                     borderBottomLeftRadius: radius.md,

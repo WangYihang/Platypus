@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, space } from "../../../../layout/theme";
 
 import {
     UpsertEnrollmentPresetRequest,
@@ -37,7 +37,7 @@ export default function ReviewStep({
 }: Props) {
     return (
         <div className="space-y-3" data-testid="enroll-wizard-review">
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Review configuration before generating the install command.
             </div>
             <div className="space-y-2">
@@ -46,7 +46,7 @@ export default function ReviewStep({
                         key={item.label}
                         className="flex items-center justify-between rounded border border-border bg-surface p-2"
                     >
-                        <div style={{ fontSize: 12 }}>
+                        <div style={{ fontSize: font.size.xs }}>
                             <div style={{ color: palette.textMuted }}>{item.label}</div>
                             <div style={{ color: palette.textPrimary }}>{item.value}</div>
                         </div>
@@ -117,7 +117,7 @@ function SaveAsPreset({
         >
             <div
                 style={{
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     marginBottom: 4,
                 }}

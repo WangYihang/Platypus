@@ -164,7 +164,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 onChange={(e) => setMode(e.target.value)}
                 placeholder="644"
             />
-            {error && <p className="text-sm text-red-500">{error}</p>}
+            {error && <p className="text-sm text-danger">{error}</p>}
         </FormDialog>
     );
 }

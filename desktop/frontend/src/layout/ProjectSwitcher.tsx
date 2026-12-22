@@ -34,7 +34,7 @@ export function ProjectSwitcherMenu({
     return (
         <>
             <div
-                className="px-3 py-2 text-[11px] uppercase text-text-muted"
+                className="px-3 py-2 text-xs uppercase text-text-muted"
                 style={{ letterSpacing: 0.5, fontWeight: 600 }}
             >
                 Projects
@@ -60,7 +60,7 @@ export function ProjectSwitcherMenu({
                             >
                                 {p.name}
                             </span>
-                            <Mono size={11} color={palette.textMuted}>
+                            <Mono color={palette.textMuted}>
                                 {p.slug}
                             </Mono>
                         </span>

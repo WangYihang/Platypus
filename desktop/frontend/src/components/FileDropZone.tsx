@@ -6,7 +6,7 @@ import {
     useState,
 } from "react";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 
 interface Props {
     children: ReactNode;
@@ -126,7 +126,7 @@ export default function FileDropZone({ children, onDrop, disabled }: Props) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        background: "rgba(0, 112, 243, 0.08)",
+                        background: palette.infoSoft,
                         border: `2px dashed ${palette.info}`,
                         borderRadius: radius.md,
                         pointerEvents: "none",
@@ -138,9 +138,9 @@ export default function FileDropZone({ children, onDrop, disabled }: Props) {
                             background: palette.surface,
                             border: `1px solid ${palette.border}`,
                             borderRadius: radius.md,
-                            padding: `${space[3]}px ${space[5]}px`,
+                            padding: `${space[3]} ${space[5]}`,
                             color: palette.textPrimary,
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                             fontWeight: 500,
                         }}
                     >

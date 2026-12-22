@@ -36,7 +36,7 @@ function StateBadge({ state }: { state: string }) {
 }
 
 const COLUMNS: ReadonlyArray<Column<Unit>> = [
-    { field: "name", label: "Service", primary: true },
+    { field: "name", label: "Service", primary: true, mono: true },
     {
         field: "active",
         label: "State",

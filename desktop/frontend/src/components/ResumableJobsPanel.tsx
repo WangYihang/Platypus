@@ -4,7 +4,7 @@ import { CalendarClock, ChevronDown, ChevronRight, Play, Trash2, X } from "lucid
 
 import { Button } from "@/components/ui/button";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     ResumableJob,
     ResumableJobState,
@@ -152,7 +152,7 @@ export default function ResumableJobsPanel({
             }}
         >
             <div style={{ display: "flex", alignItems: "center", gap: space[2], flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 13, color: palette.textPrimary }}>{title}</strong>
+                <strong style={{ fontSize: font.size.sm, color: palette.textPrimary }}>{title}</strong>
                 <span style={{ flex: 1 }} />
                 <Button
                     type="button"
@@ -168,7 +168,7 @@ export default function ResumableJobsPanel({
                     value={every}
                     onChange={(e) => setEvery(e.target.value as ScheduleEvery)}
                     style={{
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         background: palette.surface,
                         color: palette.textPrimary,
                         border: `1px solid ${palette.border}`,
@@ -194,12 +194,12 @@ export default function ResumableJobsPanel({
             </div>
 
             {mutationError && (
-                <div role="alert" style={{ fontSize: 12, color: palette.danger }}>
+                <div role="alert" style={{ fontSize: font.size.xs, color: palette.danger }}>
                     {humanizeError(mutationError)}
                 </div>
             )}
             {jobsQuery.error && (
-                <div role="alert" style={{ fontSize: 12, color: palette.danger }}>
+                <div role="alert" style={{ fontSize: font.size.xs, color: palette.danger }}>
                     {humanizeError(jobsQuery.error)}
                 </div>
             )}
@@ -207,7 +207,7 @@ export default function ResumableJobsPanel({
             {schedules.map((s) => (
                 <div
                     key={s.id}
-                    style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: 12, color: palette.textSecondary }}
+                    style={{ display: "flex", alignItems: "center", gap: space[2], fontSize: font.size.xs, color: palette.textSecondary }}
                 >
                     <CalendarClock className="size-3" />
                     {s.enabled ? (
@@ -233,7 +233,7 @@ export default function ResumableJobsPanel({
             ))}
 
             {jobs.length === 0 && !jobsQuery.isLoading && (
-                <div style={{ fontSize: 12, color: palette.textMuted }}>No background jobs yet.</div>
+                <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>No background jobs yet.</div>
             )}
 
             {jobs.map((j) => (
@@ -271,7 +271,7 @@ function JobRow({
     return (
         <div
             data-testid="resumable-job"
-            style={{ borderTop: `1px solid ${palette.border}`, paddingTop: space[2], fontSize: 12 }}
+            style={{ borderTop: `1px solid ${palette.border}`, paddingTop: space[2], fontSize: font.size.xs }}
         >
             <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
                 <Button
@@ -362,7 +362,7 @@ function JobResult({ projectID, job }: { projectID: string; job: ResumableJob })
                 background: palette.surface,
                 padding: space[2],
                 borderRadius: radius.sm,
-                fontSize: 11,
+                fontSize: font.size.xs,
                 color: palette.textSecondary,
                 whiteSpace: "pre-wrap",
                 wordBreak: "break-all",

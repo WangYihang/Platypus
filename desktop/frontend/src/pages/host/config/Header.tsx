@@ -2,11 +2,11 @@ import { Loader2, RefreshCw, KeyRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import { palette, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import type { HostConfigAudit } from "../../../lib/api";
 import { fromNow } from "../../../lib/time";
 
-import { RISKS, riskTone } from "./riskTone";
+import { RISKS } from "./riskTone";
 import RiskChip from "./RiskChip";
 
 interface Props {
@@ -38,16 +38,16 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
             }}
         >
             <KeyRound className="size-4" style={{ color: palette.warning }} />
-            <strong style={{ fontSize: 14, color: palette.textPrimary }}>
+            <strong style={{ fontSize: font.size.base, color: palette.textPrimary }}>
                 Configuration audit
             </strong>
 
             {audit ? (
-                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     last run {fromNow(new Date(audit.started_at_unix * 1000))}
                 </span>
             ) : (
-                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     not audited yet
                 </span>
             )}
@@ -71,11 +71,11 @@ export function Header({ audit, isAnyRunning, onReauditAll }: Props) {
             {audit && total === 0 && (
                 <span
                     style={{
-                        fontSize: 11,
-                        color: riskTone("info").fg,
-                        background: "rgba(62, 207, 142, 0.1)",
+                        fontSize: font.size.xs,
+                        color: palette.success,
+                        background: palette.successSoft,
                         padding: "2px 8px",
-                        borderRadius: 999,
+                        borderRadius: radius.pill,
                         fontWeight: 600,
                         textTransform: "uppercase",
                         letterSpacing: 0.4,

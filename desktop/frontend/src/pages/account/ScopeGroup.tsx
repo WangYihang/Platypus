@@ -1,5 +1,5 @@
 import Mono from "../../components/Mono";
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import { Checkbox } from "@/components/ui/checkbox";
 
 interface Props {
@@ -14,7 +14,7 @@ export default function ScopeGroup({ label, options, selected, onToggle }: Props
         <div>
             <div
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     marginBottom: space[1],
                     textTransform: "uppercase",
@@ -38,7 +38,7 @@ export default function ScopeGroup({ label, options, selected, onToggle }: Props
                             display: "inline-flex",
                             alignItems: "center",
                             gap: space[2],
-                            fontSize: 13,
+                            fontSize: font.size.sm,
                             color: palette.textPrimary,
                             cursor: "pointer",
                         }}
@@ -48,7 +48,7 @@ export default function ScopeGroup({ label, options, selected, onToggle }: Props
                             checked={selected.has(s)}
                             onCheckedChange={() => onToggle(s)}
                         />
-                        <Mono size={12}>{s}</Mono>
+                        <Mono>{s}</Mono>
                     </label>
                 ))}
             </div>

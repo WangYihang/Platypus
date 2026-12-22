@@ -77,6 +77,7 @@ const COLUMNS: ReadonlyArray<Column<ScheduledTask>> = [
     {
         field: "taskPath",
         label: "Path",
+        mono: true,
         truncate: true,
         render: (row) => row.taskPath || "—",
     },
@@ -97,30 +98,19 @@ const COLUMNS: ReadonlyArray<Column<ScheduledTask>> = [
     {
         field: "actions",
         label: "Action",
+        mono: true,
         truncate: true,
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 12 }}>
-                {summariseAction(row.actions)}
-            </span>
-        ),
+        render: (row) => summariseAction(row.actions),
     },
     {
         field: "nextRunUnix",
         label: "Next run",
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 11 }}>
-                {formatUnix(row.nextRunUnix)}
-            </span>
-        ),
+        render: (row) => formatUnix(row.nextRunUnix),
     },
     {
         field: "lastRunUnix",
         label: "Last run",
-        render: (row) => (
-            <span style={{ fontFamily: "monospace", fontSize: 11 }}>
-                {formatUnix(row.lastRunUnix)}
-            </span>
-        ),
+        render: (row) => formatUnix(row.lastRunUnix),
     },
     {
         field: "runAsUser",

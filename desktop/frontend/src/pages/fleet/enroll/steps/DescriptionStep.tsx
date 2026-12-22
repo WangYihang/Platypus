@@ -1,5 +1,5 @@
 import { Input } from "@/components/ui/input";
-import { palette } from "../../../../layout/theme";
+import { font, palette } from "../../../../layout/theme";
 
 interface Props {
     description: string;
@@ -9,7 +9,7 @@ interface Props {
 export default function DescriptionStep({ description, onChange }: Props) {
     return (
         <div className="space-y-3" data-testid="enroll-wizard-description">
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Optional note shown in Audit and install artifact records.
             </div>
             <Input

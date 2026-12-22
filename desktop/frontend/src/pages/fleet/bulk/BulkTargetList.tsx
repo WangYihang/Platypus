@@ -78,7 +78,7 @@ export default function BulkTargetList({
                             )}
                             <span className="ml-auto flex flex-wrap justify-end gap-1">
                                 {(h.tags ?? []).map((t) => (
-                                    <Badge key={t.key} variant="outline" className="font-mono text-[11px]">
+                                    <Badge key={t.key} variant="outline" className="font-mono text-xs">
                                         {formatTag(t)}
                                     </Badge>
                                 ))}

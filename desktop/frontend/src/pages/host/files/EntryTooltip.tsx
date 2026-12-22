@@ -45,10 +45,10 @@ export default function EntryTooltip({ entry, fullPath, children, side = "right"
             <TooltipContent
                 side={side}
                 align="start"
-                className="max-w-xs space-y-0.5 p-2 text-[11px] font-normal leading-snug"
+                className="max-w-xs space-y-0.5 p-2 text-xs font-normal leading-snug"
             >
                 <div className="break-all font-mono">{fullPath}</div>
-                <div className="text-[10px] opacity-80">{kind}</div>
+                <div className="text-xs opacity-80">{kind}</div>
                 {!entry.isDir && (
                     <div>
                         <span className="opacity-60">Size:</span>{" "}

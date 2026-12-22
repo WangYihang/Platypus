@@ -1,5 +1,5 @@
 import Mono from "../../../../components/Mono";
-import { palette, radius, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 
 interface Props {
     autoApprove: boolean;
@@ -26,7 +26,7 @@ export default function AutoApproveStep({ autoApprove, onChange }: Props) {
                 onChange={(e) => onChange(e.target.checked)}
                 style={{ marginTop: 4 }}
             />
-            <span style={{ fontSize: 12, lineHeight: 1.5 }}>
+            <span style={{ fontSize: font.size.xs, lineHeight: 1.5 }}>
                 <span style={{ fontWeight: 500 }}>Skip admin approval (automation)</span>
                 <br />
                 <span style={{ color: palette.textMuted }}>

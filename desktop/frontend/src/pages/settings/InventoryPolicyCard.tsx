@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 import Card from "../../components/Card";
-import { palette, space } from "../../layout/theme";
+import { font, palette, radius, space } from "../../layout/theme";
 import {
     InventoryKind,
     InventoryPolicy,
@@ -77,7 +77,7 @@ export default function InventoryPolicyCard({ projectID }: { projectID: string }
         const perm = deniedPermission(policyQuery.error);
         return (
             <Card header="Host inventory" padding={5}>
-                <div style={{ color: palette.textSecondary, fontSize: 12 }}>
+                <div style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
                     {perm
                         ? `Your project role lacks ${perm}.`
                         : humanizeError(policyQuery.error)}
@@ -147,7 +147,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                         alignItems: "center",
                         justifyContent: "space-between",
                         gap: space[4],
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         color: palette.textPrimary,
                     }}
                 >
@@ -158,12 +158,12 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                         disabled={locked}
                         onChange={(e) => setMode(e.target.value as InventoryPolicyMode)}
                         style={{
-                            padding: `${space[1]}px ${space[2]}px`,
-                            borderRadius: 4,
+                            padding: `${space[1]} ${space[2]}`,
+                            borderRadius: radius.sm,
                             border: `1px solid ${palette.border}`,
                             background: palette.surface,
                             color: palette.textPrimary,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                         }}
                     >
                         {MODES.map((m) => (
@@ -173,11 +173,11 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                         ))}
                     </select>
                 </label>
-                <div style={{ color: palette.textSecondary, fontSize: 12, lineHeight: 1.5 }}>
+                <div style={{ color: palette.textSecondary, fontSize: font.size.xs, lineHeight: 1.5 }}>
                     {current?.note}
                 </div>
                 {mode === "masked" && (
-                    <label style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: 12 }}>
+                    <label style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: font.size.xs }}>
                         <span style={{ color: palette.textSecondary }}>
                             Variable name patterns to mask, one per line (* and ? wildcards,
                             case-insensitive). Leave empty for the defaults.
@@ -190,10 +190,10 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                             rows={5}
                             placeholder={(policy?.default_redact_patterns ?? []).join("\n")}
                             style={{
-                                fontFamily: "monospace",
-                                fontSize: 12,
+                                fontFamily: font.mono,
+                                fontSize: font.size.xs,
                                 padding: space[2],
-                                borderRadius: 4,
+                                borderRadius: radius.sm,
                                 border: `1px solid ${palette.border}`,
                                 background: palette.surface,
                                 color: palette.textPrimary,
@@ -213,7 +213,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                         {saving ? "Saving…" : "Save"}
                     </Button>
                 </div>
-                <div style={{ color: palette.textMuted, fontSize: 11, lineHeight: 1.5 }}>
+                <div style={{ color: palette.textMuted, fontSize: font.size.xs, lineHeight: 1.5 }}>
                     Viewing values needs inventory:secrets, the command history
                     inventory:history and collecting on demand inventory:refresh. Every
                     view, collection and policy change is recorded in the activity log.
@@ -258,7 +258,7 @@ function CollectToggles({
     onChange: (kind: InventoryKind, on: boolean) => void;
 }) {
     return (
-        <div style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: space[1], fontSize: font.size.xs }}>
             <span style={{ color: palette.textSecondary }}>
                 Collect automatically, when an agent connects and on the server&apos;s schedule.
                 &ldquo;Collect now&rdquo; on a host works either way.

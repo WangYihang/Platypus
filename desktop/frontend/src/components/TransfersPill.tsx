@@ -1,7 +1,7 @@
 import { ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import { getSession, onSessionChange } from "../lib/auth";
 import {
     cancelTransfer,
@@ -168,7 +168,7 @@ export default function TransfersPill() {
                 border: `1px solid ${active ? palette.info : palette.border}`,
                 borderRadius: radius.pill,
                 color: active ? palette.info : palette.textSecondary,
-                fontSize: 12,
+                fontSize: font.size.xs,
                 fontWeight: active ? 600 : 400,
                 cursor: "pointer",
             }}
@@ -179,7 +179,7 @@ export default function TransfersPill() {
                     style={{
                         width: 6,
                         height: 6,
-                        borderRadius: 999,
+                        borderRadius: radius.pill,
                         background: palette.info,
                     }}
                 />
@@ -216,7 +216,7 @@ export function TransfersDrawer() {
                 display: "flex",
                 flexDirection: "column",
                 zIndex: 30,
-                boxShadow: "-12px 0 32px rgba(0,0,0,0.35)",
+                boxShadow: "var(--shadow-2xl)",
             }}
         >
             <div
@@ -224,13 +224,13 @@ export function TransfersDrawer() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
-                    padding: `${space[3]}px ${space[4]}px`,
+                    padding: `${space[3]} ${space[4]}`,
                     borderBottom: `1px solid ${palette.border}`,
                 }}
             >
                 <span
                     style={{
-                        fontSize: 13,
+                        fontSize: font.size.sm,
                         fontWeight: 600,
                         color: palette.textPrimary,
                     }}
@@ -252,7 +252,7 @@ export function TransfersDrawer() {
                         style={{
                             padding: space[6],
                             color: palette.textMuted,
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             textAlign: "center",
                         }}
                     >
@@ -291,7 +291,7 @@ function TransferRow({ item }: { item: TransferItem }) {
             data-testid="transfers-drawer-row"
             data-progress={indeterminate ? "indeterminate" : String(pct)}
             style={{
-                padding: `${space[3]}px ${space[3]}px`,
+                padding: `${space[3]} ${space[3]}`,
                 borderBottom: `1px solid ${palette.border}`,
                 display: "flex",
                 flexDirection: "column",
@@ -303,7 +303,7 @@ function TransferRow({ item }: { item: TransferItem }) {
                     display: "flex",
                     alignItems: "center",
                     gap: space[2],
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textPrimary,
                 }}
             >
@@ -369,7 +369,7 @@ function TransferRow({ item }: { item: TransferItem }) {
                 style={{
                     display: "flex",
                     justifyContent: "space-between",
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                 }}
             >
@@ -392,7 +392,7 @@ function TransferRow({ item }: { item: TransferItem }) {
                             background: "transparent",
                             border: "none",
                             color: palette.textMuted,
-                            fontSize: 11,
+                            fontSize: font.size.xs,
                             cursor: "pointer",
                             padding: 0,
                         }}
@@ -406,7 +406,7 @@ function TransferRow({ item }: { item: TransferItem }) {
             {item.error_message ? (
                 <span
                     style={{
-                        fontSize: 11,
+                        fontSize: font.size.xs,
                         color: palette.danger,
                         wordBreak: "break-word",
                     }}

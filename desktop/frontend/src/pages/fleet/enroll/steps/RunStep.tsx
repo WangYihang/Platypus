@@ -3,7 +3,7 @@ import { Copy } from "lucide-react";
 import { toast } from "sonner";
 
 import Mono from "../../../../components/Mono";
-import { palette } from "../../../../layout/theme";
+import { font, palette } from "../../../../layout/theme";
 import { IssueInstallResponse } from "../../../../lib/api";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -100,7 +100,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
 
     return (
         <div className="space-y-3" data-testid="enroll-wizard-run">
-            <div style={{ fontSize: 13, color: palette.textSecondary }}>
+            <div style={{ fontSize: font.size.sm, color: palette.textSecondary }}>
                 Run this on the target machine. The agent appears in Fleet
                 automatically once it dials back — usually within 10 seconds.
                 {(result.max_uses ?? 1) > 1
@@ -125,7 +125,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                     <CopyRow text={scriptOneLiner} onCopy={copy} />
                 </TabsContent>
                 <TabsContent value="bundle" className="mt-3 space-y-2">
-                    <div style={{ fontSize: 12, color: palette.textMuted }}>
+                    <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                         {bundleHint}
                     </div>
                     <OptionsRow
@@ -162,7 +162,7 @@ function OptionsRow({
     return (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex items-center gap-2">
-                <span style={{ fontSize: 12, color: palette.textMuted }}>
+                <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
                     Downloader
                 </span>
                 <DownloaderPicker
@@ -174,7 +174,7 @@ function OptionsRow({
             </div>
             <label
                 className="flex items-center gap-2"
-                style={{ fontSize: 12, color: palette.textMuted, cursor: "pointer" }}
+                style={{ fontSize: font.size.xs, color: palette.textMuted, cursor: "pointer" }}
                 title="Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert."
             >
                 <Switch

@@ -1,27 +1,17 @@
 import type { ReactNode } from "react";
 
-import { palette, radius } from "../layout/theme";
-
-type Tone = "neutral" | "success" | "warning" | "danger" | "info";
+import { font, radius, tones, type Tone } from "../layout/theme";
 
 interface Props {
     tone?: Tone;
     children: ReactNode;
 }
 
-const toneColor: Record<Tone, string> = {
-    neutral: palette.textSecondary,
-    success: palette.success,
-    warning: palette.warning,
-    danger: palette.danger,
-    info: palette.info,
-};
-
 // StatusPill is a rounded-full status badge: 1px coloured border, same
 // coloured text, transparent fill. Replaces ad-hoc <Tag> usage for
 // status presentation. Sized to sit comfortably on dense table rows.
 export default function StatusPill({ tone = "neutral", children }: Props) {
-    const c = toneColor[tone];
+    const c = tones[tone].fg;
     return (
         <span
             style={{
@@ -29,7 +19,7 @@ export default function StatusPill({ tone = "neutral", children }: Props) {
                 alignItems: "center",
                 gap: 4,
                 padding: "1px 8px",
-                fontSize: 11,
+                fontSize: font.size.xs,
                 fontWeight: 500,
                 lineHeight: 1.6,
                 color: c,

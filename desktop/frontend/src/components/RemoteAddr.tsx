@@ -6,6 +6,7 @@ import { formatIpLocation } from "../lib/ipinfo";
 import { qk } from "../lib/queryKeys";
 import Mono from "./Mono";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { font, palette, radius } from "@/layout/theme";
 
 // IpInfo mirrors the Go-side ipinfo.Info struct serialised by the
 // API. All geo fields are optional — they only get populated for
@@ -53,7 +54,6 @@ const FLAG_BY_COUNTRY: Record<string, string> = {
 interface Props {
     addr: string;
     info?: IpInfo | null;
-    monoSize?: number;
     // When true and `info` is not provided, fall back to a server
     // lookup via /api/v1/ipinfo. List endpoints already inline
     // *_info on each row (cheap), so this is reserved for one-off
@@ -71,7 +71,7 @@ interface Props {
 // card with sectioned IP / family / class / location / ISP rows
 // instead of the browser's native single-line title attribute. The
 // global TooltipProvider in main.tsx sets the open delay (200ms).
-export default function RemoteAddr({ addr, info, monoSize = 12, fetchInfo }: Props) {
+export default function RemoteAddr({ addr, info, fetchInfo }: Props) {
     // Hooks must run unconditionally — gate on `enabled` instead of
     // an early return so the rules-of-hooks linter is happy when the
     // empty-addr branch below short-circuits.
@@ -108,19 +108,19 @@ export default function RemoteAddr({ addr, info, monoSize = 12, fetchInfo }: Pro
             }}
         >
             {flag && (
-                <span aria-hidden style={{ fontSize: monoSize + 2 }}>
+                <span aria-hidden style={{ fontSize: font.size.base }}>
                     {flag}
                 </span>
             )}
-            <Mono size={monoSize}>{addr}</Mono>
+            <Mono>{addr}</Mono>
             {badge && (
                 <span
                     style={{
-                        fontSize: monoSize - 1,
+                        fontSize: font.size.xs,
                         padding: "1px 6px",
-                        borderRadius: 999,
-                        background: "var(--color-bg-subtle, #f1f1f1)",
-                        color: "var(--color-text-secondary, #666)",
+                        borderRadius: radius.pill,
+                        background: palette.surfaceHover,
+                        color: palette.textSecondary,
                     }}
                 >
                     {badge}
@@ -129,8 +129,8 @@ export default function RemoteAddr({ addr, info, monoSize = 12, fetchInfo }: Pro
             {!badge && location && (
                 <span
                     style={{
-                        fontSize: monoSize - 1,
-                        color: "var(--color-text-secondary, #666)",
+                        fontSize: font.size.xs,
+                        color: palette.textSecondary,
                     }}
                 >
                     {location}
@@ -172,7 +172,7 @@ function RemoteAddrTooltipBody({
           : "";
     return (
         <div className="flex flex-col gap-1.5 text-xs">
-            <div className="flex items-center gap-1.5 font-mono text-[12px] break-all">
+            <div className="flex items-center gap-1.5 font-mono text-xs break-all">
                 {flag && <span aria-hidden>{flag}</span>}
                 <span>{addr}</span>
             </div>
@@ -202,7 +202,7 @@ function RemoteAddrTooltipBody({
 
 function Pill({ children }: { children: ReactNode }) {
     return (
-        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+        <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
             {children}
         </span>
     );

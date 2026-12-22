@@ -10,7 +10,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 
 import {
     CreateProjectSecretRequest,
@@ -97,7 +97,7 @@ export default function SecretPicker({
                         <div
                             style={{
                                 padding: space[2],
-                                fontSize: 12,
+                                fontSize: font.size.xs,
                                 color: palette.textMuted,
                             }}
                         >
@@ -114,7 +114,7 @@ export default function SecretPicker({
                                     style={{
                                         display: "flex",
                                         flexDirection: "column",
-                                        fontSize: 12,
+                                        fontSize: font.size.xs,
                                     }}
                                 >
                                     <span style={{ color: palette.textPrimary }}>
@@ -124,7 +124,7 @@ export default function SecretPicker({
                                         <span
                                             style={{
                                                 color: palette.textMuted,
-                                                fontSize: 11,
+                                                fontSize: font.size.xs,
                                             }}
                                         >
                                             {s.description}
@@ -251,7 +251,7 @@ function InlineCreate({
                 Cancel
             </Button>
             {error && (
-                <span style={{ fontSize: 11, color: palette.danger }}>
+                <span style={{ fontSize: font.size.xs, color: palette.danger }}>
                     {error}
                 </span>
             )}

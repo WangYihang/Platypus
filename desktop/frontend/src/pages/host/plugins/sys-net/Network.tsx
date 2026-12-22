@@ -5,7 +5,7 @@
 import { useState } from "react";
 
 import RPCTable, { type Column } from "../shared/RPCTable";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import type { PluginUIProps } from "../registry";
 
 interface Listener {
@@ -44,14 +44,16 @@ const LISTENER_COLUMNS: ReadonlyArray<Column<Listener>> = [
     {
         field: "localPort",
         label: "Port",
+        mono: true,
         primary: true,
-        render: (row) => <span style={{ fontFamily: "monospace" }}>{row.localPort}</span>,
+        render: (row) => row.localPort,
     },
-    { field: "localAddr", label: "Local Addr" },
+    { field: "localAddr", label: "Local Addr", mono: true },
     { field: "proto", label: "Proto" },
     {
         field: "comm",
         label: "Process",
+        mono: true,
         render: (row) => row.comm ?? "—",
     },
 ];
@@ -60,16 +62,14 @@ const CONNECTION_COLUMNS: ReadonlyArray<Column<Connection>> = [
     {
         field: "localPort",
         label: "Local",
+        mono: true,
         primary: true,
-        render: (row) => (
-            <span style={{ fontFamily: "monospace" }}>
-                {row.localAddr}:{row.localPort}
-            </span>
-        ),
+        render: (row) => <>{row.localAddr}:{row.localPort}</>,
     },
     {
         field: "peerPort",
         label: "Peer",
+        mono: true,
         render: (row) =>
             row.peerAddr && row.peerPort
                 ? `${row.peerAddr}:${row.peerPort}`
@@ -165,7 +165,7 @@ function ViewToggle({
                 gap: 2,
                 background: palette.surfaceHover,
                 padding: 2,
-                borderRadius: 6,
+                borderRadius: radius.md,
                 width: "fit-content",
             }}
         >
@@ -177,9 +177,9 @@ function ViewToggle({
                     onClick={() => onChange(v)}
                     style={{
                         padding: "4px 12px",
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         fontWeight: 500,
-                        borderRadius: 4,
+                        borderRadius: radius.sm,
                         border: "none",
                         cursor: "pointer",
                         background:

@@ -25,7 +25,7 @@ import Card from "../../../../components/Card";
 import EmptyState from "../../../../components/EmptyState";
 import Mono from "../../../../components/Mono";
 import RefreshButton from "../../../../components/RefreshButton";
-import { palette, space } from "../../../../layout/theme";
+import { font, palette, radius, space } from "../../../../layout/theme";
 import {
     HostCommandHistoryEntry,
     listHostCommandHistory,
@@ -74,7 +74,7 @@ function HistoryTable({
                 <TableBody>
                     {entries.map((e) => (
                         <TableRow key={e.id}>
-                            <TableCell style={{ fontSize: 11 }}>
+                            <TableCell style={{ fontSize: font.size.xs }}>
                                 {formatEntryTime(e)}
                                 {!e.occurred_at_unix && (
                                     <div style={{ color: palette.textMuted }}>
@@ -90,13 +90,13 @@ function HistoryTable({
                                 style={{
                                     whiteSpace: "pre-wrap",
                                     wordBreak: "break-all",
-                                    fontSize: 12,
+                                    fontSize: font.size.xs,
                                 }}
                             >
-                                <Mono size={11}>{displayCommand(e.command)}</Mono>
+                                <Mono>{displayCommand(e.command)}</Mono>
                             </TableCell>
-                            <TableCell style={{ fontSize: 11 }}>
-                                <Mono size={11}>{e.source_path}</Mono>
+                            <TableCell style={{ fontSize: font.size.xs }}>
+                                <Mono>{e.source_path}</Mono>
                                 {e.entry_index >= 0 && (
                                     <div style={{ color: palette.textMuted }}>
                                         entry #{e.entry_index}
@@ -146,7 +146,7 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
 
     if (historyQuery.isLoading) {
         return (
-            <div style={{ color: palette.textSecondary, fontSize: 13 }}>
+            <div style={{ color: palette.textSecondary, fontSize: font.size.sm }}>
                 Loading command history…
             </div>
         );
@@ -157,7 +157,7 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
     }
     if (historyQuery.error) {
         return (
-            <div style={{ color: palette.danger, fontSize: 13 }}>
+            <div style={{ color: palette.danger, fontSize: font.size.sm }}>
                 {humanizeError(historyQuery.error)}
             </div>
         );
@@ -197,11 +197,11 @@ export default function HistoryActivity({ projectID, active }: PluginUIProps) {
                         background: palette.surface,
                         color: palette.textPrimary,
                         border: `1px solid ${palette.border}`,
-                        borderRadius: 6,
-                        fontSize: 13,
+                        borderRadius: radius.md,
+                        fontSize: font.size.sm,
                     }}
                 />
-                <span data-testid="history-total" style={{ color: palette.textSecondary, fontSize: 12 }}>
+                <span data-testid="history-total" style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
                     {total} recorded
                     {entries.length < total
                         ? ` · showing ${entries.length}`

@@ -9,7 +9,7 @@ import { usePagedList } from "@/lib/queries/paged";
 import Mono from "../../components/Mono";
 import RefreshButton from "../../components/RefreshButton";
 import { useCurrentProject } from "../../layout/ProjectShell";
-import { palette, space } from "../../layout/theme";
+import { font, palette, space } from "../../layout/theme";
 import { Host, listArchivedHosts, restoreHost } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
 import { qk } from "../../lib/queryKeys";
@@ -74,10 +74,10 @@ export default function ArchivedHostsPage() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    padding: `${space[2]}px ${space[4]}px`,
+                    padding: `${space[2]} ${space[4]}`,
                     borderBottom: `1px solid ${palette.border}`,
                     background: palette.rail,
-                    fontSize: 12,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                 }}
             >

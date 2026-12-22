@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronUp, Plus, TerminalSquare, X } from "lucide-react";
 
 import Terminal from "../pages/Terminal";
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 
 import { useShell } from "../layout/ProjectShell";
 import { colorForId } from "../lib/colors";
@@ -210,7 +210,7 @@ function TabBar({
                 paddingLeft: space[2],
                 paddingRight: space[2],
                 gap: space[1],
-                background: palette.sidebar,
+                background: palette.rail,
             }}
         >
             <TerminalSquare
@@ -244,7 +244,7 @@ function TabBar({
                                 display: "inline-flex",
                                 alignItems: "center",
                                 gap: space[2],
-                                padding: `4px ${space[2]}px 4px ${space[3]}px`,
+                                padding: `4px ${space[2]} 4px ${space[3]}`,
                                 background: active ? palette.surface : "transparent",
                                 border: `1px solid ${
                                     active ? palette.border : "transparent"
@@ -252,10 +252,9 @@ function TabBar({
                                 borderBottom: active
                                     ? `1px solid ${palette.surface}`
                                     : `1px solid transparent`,
-                                borderRadius: `${radius.sm}px ${radius.sm}px 0 0`,
+                                borderRadius: `${radius.sm} ${radius.sm} 0 0`,
                                 color: active ? palette.textPrimary : palette.textSecondary,
-                                fontSize: 12,
-                                fontFamily: "var(--font-geist-mono)",
+                                fontSize: font.size.xs,
                                 cursor: "pointer",
                                 userSelect: "none",
                                 transition: "color 120ms ease, background 120ms ease",

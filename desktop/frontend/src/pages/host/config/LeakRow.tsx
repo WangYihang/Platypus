@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import Mono from "../../../components/Mono";
-import { palette, radius, space } from "../../../layout/theme";
+import { font, palette, radius, space } from "../../../layout/theme";
 import type { ConfigLeak } from "../../../lib/api";
 
 import MatchCell from "./MatchCell";
@@ -37,7 +37,7 @@ export function LeakRow({ leak }: Props) {
                     display: "flex",
                     alignItems: "center",
                     gap: space[2],
-                    padding: `${space[2]}px ${space[3]}px`,
+                    padding: `${space[2]} ${space[3]}`,
                     width: "100%",
                     boxSizing: "border-box",
                 }}
@@ -52,7 +52,7 @@ export function LeakRow({ leak }: Props) {
                 <span title={leak.pattern}>
                     <Mono
                         style={{
-                            fontSize: 12,
+                            fontSize: font.size.xs,
                             color: palette.textPrimary,
                             whiteSpace: "nowrap",
                         }}
@@ -62,7 +62,7 @@ export function LeakRow({ leak }: Props) {
                 </span>
                 <span
                     style={{
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         color: palette.textSecondary,
                         flex: 1,
                         overflow: "hidden",
@@ -76,7 +76,7 @@ export function LeakRow({ leak }: Props) {
                 <span title={leak.location}>
                     <Mono
                         style={{
-                            fontSize: 11,
+                            fontSize: font.size.xs,
                             color: palette.textMuted,
                             whiteSpace: "nowrap",
                             overflow: "hidden",
@@ -104,7 +104,7 @@ function Details({ leak }: { leak: ConfigLeak }) {
                 display: "flex",
                 flexDirection: "column",
                 gap: space[2],
-                fontSize: 12,
+                fontSize: font.size.xs,
                 color: palette.textSecondary,
                 lineHeight: 1.55,
             }}
@@ -119,8 +119,8 @@ function Details({ leak }: { leak: ConfigLeak }) {
                 style={{
                     display: "grid",
                     gridTemplateColumns: "auto 1fr",
-                    gap: `4px ${space[3]}px`,
-                    fontSize: 11,
+                    gap: `4px ${space[3]}`,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                 }}
             >
@@ -155,7 +155,7 @@ function Section({
         <div>
             <div
                 style={{
-                    fontSize: 11,
+                    fontSize: font.size.xs,
                     color: palette.textMuted,
                     fontWeight: 600,
                     textTransform: "uppercase",

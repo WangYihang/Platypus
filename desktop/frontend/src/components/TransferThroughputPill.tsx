@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 
-import { palette, radius, space } from "../layout/theme";
+import { font, palette, radius, space } from "../layout/theme";
 import {
     computeInstantaneousRate,
     formatBytesPerSec,
@@ -147,7 +147,7 @@ export default function TransferThroughputPill() {
                         border: `1px solid ${active ? palette.info : palette.border}`,
                         borderRadius: radius.pill,
                         color: active ? palette.info : palette.textSecondary,
-                        fontSize: 12,
+                        fontSize: font.size.xs,
                         fontWeight: active ? 600 : 400,
                         cursor: "pointer",
                         fontVariantNumeric: "tabular-nums",
@@ -223,8 +223,8 @@ function ThroughputRow({ it }: { it: TransferItem }) {
                 display: "flex",
                 alignItems: "center",
                 gap: space[2],
-                padding: `${space[1]}px 0`,
-                fontSize: 11,
+                padding: `${space[1]} 0`,
+                fontSize: font.size.xs,
             }}
         >
             <Icon
@@ -239,7 +239,7 @@ function ThroughputRow({ it }: { it: TransferItem }) {
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    fontFamily: "var(--font-mono, ui-monospace, monospace)",
+                    fontFamily: font.mono,
                     color: palette.textPrimary,
                 }}
                 title={path}

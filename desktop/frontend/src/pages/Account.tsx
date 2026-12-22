@@ -10,7 +10,7 @@ import Card from "../components/Card";
 import DataList from "../components/DataList";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import { changePassword, getSessionUser, InvalidCredentialsError } from "../lib/auth";
 import { humanizeError } from "../lib/humanizeError";
 
@@ -101,7 +101,7 @@ export default function Account() {
                                     items={[
                                         { label: "username", value: <Mono>{user.username}</Mono> },
                                         { label: "role", value: user.role },
-                                        { label: "id", value: <Mono size={11}>{user.id}</Mono> },
+                                        { label: "id", value: <Mono>{user.id}</Mono> },
                                     ]}
                                 />
                             </Card>
@@ -113,7 +113,7 @@ export default function Account() {
                             <p
                                 style={{
                                     color: palette.textSecondary,
-                                    fontSize: 13,
+                                    fontSize: font.size.sm,
                                     lineHeight: 1.5,
                                     marginTop: 0,
                                     marginBottom: space[4],

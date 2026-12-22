@@ -8,7 +8,7 @@ import DataList from "../components/DataList";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import { useCurrentProject, useShell } from "../layout/ProjectShell";
-import { palette, space } from "../layout/theme";
+import { font, palette, space } from "../layout/theme";
 import { deleteProject } from "../lib/api";
 import { humanizeError } from "../lib/humanizeError";
 import InventoryPolicyCard from "./settings/InventoryPolicyCard";
@@ -73,7 +73,7 @@ export default function ProjectSettings() {
                             items={[
                                 { label: "name", value: project.name },
                                 { label: "slug", value: <Mono>{project.slug}</Mono> },
-                                { label: "id", value: <Mono size={11}>{project.id}</Mono> },
+                                { label: "id", value: <Mono>{project.id}</Mono> },
                             ]}
                         />
                     </Card>
@@ -103,7 +103,7 @@ export default function ProjectSettings() {
                             <div
                                 style={{
                                     color: palette.textSecondary,
-                                    fontSize: 13,
+                                    fontSize: font.size.sm,
                                     lineHeight: 1.5,
                                 }}
                             >
