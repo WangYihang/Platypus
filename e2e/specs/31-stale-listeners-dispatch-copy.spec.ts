@@ -13,7 +13,7 @@ test.describe("no stale 'listeners' or 'dispatch' copy", () => {
     }) => {
         await loginAsAdmin(page);
         await expect(page).toHaveURL(/\/projects$/);
-        await expect(page.getByText("Projects", { exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
 
         const text =
             (await page.locator('main, [role="main"]').first().textContent()) ?? "";
