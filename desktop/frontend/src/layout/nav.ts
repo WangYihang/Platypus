@@ -76,7 +76,15 @@ export const PROJECT_NAV: readonly NavPage[] = [
             { path: "activity/transfers", label: "Transfers", keywords: "uploads downloads" },
         ],
     },
-    { path: "security", label: "Security", keywords: "findings scan" },
+    {
+        path: "security",
+        label: "Security",
+        keywords: "findings scan",
+        children: [
+            { path: "security", label: "Findings" },
+            { path: "security/inspections", label: "Inspections", keywords: "checks baseline compliance audit schedule" },
+        ],
+    },
     {
         path: "inventory",
         label: "Inventory",
@@ -141,6 +149,19 @@ export function alertsHref(slug: string, kind?: string): string {
 
 export function taskHref(slug: string, taskID: string): string {
     return projectHref(slug, `activity/tasks/${taskID}`);
+}
+
+const INSPECTIONS = "security/inspections";
+
+export function inspectionHref(slug: string, id?: string): string {
+    return projectHref(slug, id ? `${INSPECTIONS}/${id}` : INSPECTIONS);
+}
+
+// inspectionRunHref is a run with these filters on its results. The
+// server links to it from the messages of channels.
+export function inspectionRunHref(slug: string, runID: string, query: readonly [string, string][] = []): string {
+    const search = new URLSearchParams(query.map((q) => [...q])).toString();
+    return projectHref(slug, `${INSPECTIONS}/runs/${runID}${search && `?${search}`}`);
 }
 
 // hostsHref is the host list with these filters in its URL, or with the

@@ -23,6 +23,10 @@ const ProjectsLanding = lazy(() => import("./pages/ProjectsLanding"));
 const ProjectOverviewRoute = lazy(() => import("./routes/ProjectOverviewRoute"));
 const HostsShell = lazy(() => import("./pages/HostsShell"));
 const SecurityPage = lazy(() => import("./pages/SecurityPage"));
+const SecurityShell = lazy(() => import("./pages/SecurityShell"));
+const InspectionsPage = lazy(() => import("./pages/inspections/InspectionsPage"));
+const InspectionPage = lazy(() => import("./pages/inspections/InspectionPage"));
+const InspectionRunPage = lazy(() => import("./pages/inspections/InspectionRunPage"));
 const InventoryShell = lazy(() => import("./pages/InventoryShell"));
 const InventorySearchPage = lazy(() => import("./pages/InventorySearchPage"));
 const HostComparePage = lazy(() => import("./pages/inventory/HostComparePage"));
@@ -233,7 +237,16 @@ export const routeTree: RouteObject[] = [
                                     { path: "transfers", element: withSuspense(<TransfersPage />) },
                                 ],
                             },
-                            { path: "security", element: withSuspense(<SecurityPage />) },
+                            {
+                                path: "security",
+                                element: withSuspense(<SecurityShell />),
+                                children: [
+                                    { index: true, element: withSuspense(<SecurityPage />) },
+                                    { path: "inspections", element: withSuspense(<InspectionsPage />) },
+                                    { path: "inspections/:inspectionId", element: withSuspense(<InspectionPage />) },
+                                    { path: "inspections/runs/:runId", element: withSuspense(<InspectionRunPage />) },
+                                ],
+                            },
                             {
                                 path: "inventory",
                                 element: withSuspense(<InventoryShell />),

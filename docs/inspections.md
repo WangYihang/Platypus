@@ -5,8 +5,11 @@ Each run stores the result of every check on every host, so you can show how
 the hosts were in March, and see what got worse since the run before.
 [Alerts](alerts.md) tell of single things as they happen.
 
-For now inspections are managed over the [API](#api). Pages in the web UI
-follow.
+They are under **Security → Inspections**, and in the [API](#api). A new
+inspection starts with every check but `allowed_ports`, which needs your list
+of ports. **Run now** starts it and opens the run. The page of a run has the
+number of hosts per result and check, each a link that filters the results
+below; **Export CSV** writes all results that match the filters.
 
 A run judges what the server has stored already. It collects nothing and asks
 no host, so it also covers hosts that are offline, and takes seconds. It takes

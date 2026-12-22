@@ -1,8 +1,6 @@
 # Scheduled inspections (#470)
 
-**Status: approved; storage, checks, API, schedule and channel event
-are built, the pages follow.** For users:
-[inspections](../inspections.md). An inspection is a named set of checks for some hosts,
+**Status: built.** For users: [inspections](../inspections.md). An inspection is a named set of checks for some hosts,
 on a schedule. Each run stores a result per host and check, to compare with
 the run before.
 
