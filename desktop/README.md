@@ -19,10 +19,8 @@ the same code in each:
 - **A self-signed certificate** (desktop app). A browser lets you accept it;
   the window does not, so signing in fails. Give the server a certificate the
   system trusts.
-- **Downloads** (desktop app). The window has no "Save as". On Linux a file
-  goes to the download folder, or to the home folder when there is none, and
-  replaces a file of the same name. On macOS downloads are not expected to
-  work; nobody has tried yet.
+- **Downloads on macOS** (desktop app) are not expected to work; nobody has
+  tried yet. On Linux the app asks where to save.
 - **Updates** (desktop app). There is no updater: install the new release.
 
 An `https://` page cannot call an `http://` server, so a standalone UI and its
