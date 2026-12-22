@@ -1,0 +1,13 @@
+# The columns of the platform matrix. `on:` in a plugin's platforms.yaml names
+# an `id` or an `os` from here. `image` is what scripts/test-platforms.mjs runs,
+# after `setup` has added what a real host has and an image leaves out.
+targets:
+  - { id: debian, os: linux, name: Debian, image: "debian:13", setup: "apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables libcap2-bin openssh-server podman" }
+  - { id: ubuntu, os: linux, name: Ubuntu, image: "ubuntu:24.04", setup: "apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables libcap2-bin openssh-server podman" }
+  - { id: rhel, os: linux, name: RHEL family, image: "rockylinux:9", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman" }
+  - { id: fedora, os: linux, name: Fedora, image: "fedora:43", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman" }
+  - { id: suse, os: linux, name: openSUSE, image: "opensuse/leap:15.6", setup: "zypper -n -q install nftables libcap-progs openssh podman tar" }
+  - { id: arch, os: linux, name: Arch, image: "archlinux:latest", setup: "pacman -Sy --noconfirm --needed nftables openssh podman" }
+  - { id: alpine, os: linux, name: Alpine, image: "alpine:3.22", setup: "apk add -q nftables libcap openssh podman", lacks: [systemd] }
+  - { id: darwin, os: darwin, name: macOS }
+  - { id: windows, os: windows, name: Windows }

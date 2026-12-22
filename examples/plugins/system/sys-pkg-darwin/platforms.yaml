@@ -1,0 +1,7 @@
+# See docs/design/website.md for the format.
+feature: packages
+reads: Homebrew.
+needs: [Homebrew]
+limits:
+  - on: [darwin]
+    text: Homebrew packages only, nothing from the App Store or an installer.

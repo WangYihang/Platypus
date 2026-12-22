@@ -15,7 +15,7 @@ plain `task`. The commands below write `task` for either.
 
 The verbs — `build`, `dev`, `test`, `lint`, `fmt`, `check`, `gen`,
 `plugins`, `image`, `release`, `clean` — each cover Go, the frontend,
-the docs site and the plugins. Arguments after `--` narrow any of them
+the website and the plugins. Arguments after `--` narrow any of them
 to some scopes, e.g. `task test -- go`, `task lint -- ts docs`;
 `task --summary <verb>` lists a verb's scopes.
 
@@ -43,7 +43,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Desktop Go | `task test -- desktop` |
 | Frontend | `task test -- ts` and `task lint -- ts` |
 | Plugins (Rust) | `task test -- rust` and `task lint -- rust` |
-| Docs site | `task lint -- docs` |
+| Website, `docs/` | `task lint -- docs` |
 | Anything user-visible | `task e2e:run` |
 | A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images and commit them |
 | Release packaging | `task desktop:package-test` |
@@ -101,7 +101,8 @@ proto/          .proto sources; generated Go lands in pkg/proto
 desktop/        Wails app; its own go.mod, frontend/ is the React app
 e2e/            Playwright suite, runs against a real server + agent
 examples/       sample plugins
-docs/           Docusaurus site + generated swagger
+docs/           guides (also shown on the website) + generated swagger
+website/        the official website, see docs/design/website.md
 scripts/        build-time staging tools, not shipped — including
                 package-desktop.sh, which turns a wails build into the
                 release artifact for one platform and has its own

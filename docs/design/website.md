@@ -1,0 +1,140 @@
+# The website
+
+The design of the official website ([#493](https://github.com/WangYihang/Platypus/issues/493)), with the platform matrix ([#551](https://github.com/WangYihang/Platypus/issues/551)) and the plugin directory ([#552](https://github.com/WangYihang/Platypus/issues/552)). The site is in `website/`. Nothing is published yet.
+
+```sh
+cd website
+pnpm install
+sh scripts/example-packages.sh   # optional: two example plugins, signed with a throwaway key; needs Rust
+pnpm build && pnpm check && pnpm preview   # http://localhost:4321/Platypus/
+```
+
+The address is in one place, `website/site.config.mjs`. It has the path of GitHub Pages, `/Platypus/`, until there is a domain. Pages link from the root (`/docs/…`); `src/middleware.mjs` puts the path in front.
+
+## Pages
+
+| Page | What it is for | Where the content comes from |
+| --- | --- | --- |
+| `/` | What Platypus is, how to install it, what it cannot do yet | Written by hand; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
+| `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `.goreleaser.yaml` |
+| `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the index |
+| `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
+| `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
+| `/v1/`, 404 | Where people with old links end up | Written by hand |
+
+The navigation is four tabs, Overview, Platforms, Plugins and Docs, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. What the site has of its own is the grid on the first page: one square per recorded check, with the failed and the skipped ones visible.
+
+## Generator: Astro, not Docusaurus
+
+Recommended: a new site in plain Astro, and `docs/platypus` (Docusaurus) goes away. The Docusaurus site holds the documentation of version 1, so there is little to keep.
+
+| Need | Docusaurus | Astro |
+| --- | --- | --- |
+| Landing page, two pages made from data | React pages and a plugin to load the data | Pages that import the data while building |
+| Versioned docs | Copies of the docs are committed | A 70-line loader reads `docs/` from the git tag |
+| Search without an outside service | A community plugin | Pagefind, an index inside the site |
+| What the reader downloads | A React application | HTML, and small scripts for search and filters |
+
+This compares what each needs. I did not build the site in both.
+
+## The platform matrix
+
+A cell joins three sources, and only the third can say "tested":
+
+1. **Meant for**: `runtime.os_targets` in the plugin's manifest.
+2. **Limits**: `platforms.yaml` next to the plugin's source, written by whoever changes the plugin.
+3. **Tested**: `website/data/results.json`, written by tests, never by hand.
+
+| Cell | When |
+| --- | --- |
+| Tested | A recorded test passed and no limit is known |
+| Works with limits | A limit is written down, or the test failed |
+| Expected, not tested | Meant for it, no recorded test |
+| Not supported | Not meant for it, or it needs something the system lacks |
+
+```yaml
+# examples/plugins/system/sys-example-linux/platforms.yaml
+feature: packages            # a row of website/data/features.yaml, or a list of rows
+reads: dpkg, rpm or pacman   # what it asks on the host
+needs: [systemd]             # what the host must have
+limits:
+  - { on: [alpine], status: unsupported, text: Does not know apk. }
+  - { on: [suse], text: The list stays empty. }   # `on` is a target or an os
+probe:                       # how to test it; may be a list
+  seed: echo something >> /etc/known   # run on the host first
+  method: list_installed
+  request: { max_results: 5 }
+  expect: packages           # must not be empty in the answer
+  contains: something        # must be in the answer
+```
+
+Rows are in `website/data/features.yaml`, columns in `website/data/platforms.yaml`. A plugin whose feature is not a row still appears, under "Other plugins". `pnpm check` fails when a plugin has no `platforms.yaml`, a limit names an unknown platform, a result is older than the plugin's version, the plugins marked `optional: true` are not those the server leaves out by default, or a failed test has no written reason.
+
+**Tests.** `pnpm test:platforms [target …]` starts a real server and a real agent in one container per distribution and calls every plugin that has a probe. The run in the draft (2026-12-22, amd64, seven distributions) recorded 153 passed checks, 7 failed and 15 skipped. The skipped ones are systemd and the journal, which a container does not run, and containers on Arch, whose Podman does not start on the test machine. The failed ones are the packages of openSUSE and Alpine, and the firewall on hosts that have iptables as well. openSUSE and the firewall are fixed in the source of the plugins; the tests pass only once the new versions are signed and staged. The tests on real machines ([#489](https://github.com/WangYihang/Platypus/issues/489)) can write the same file with `"environment": "vm"`; they are what can fill macOS, Windows, services, reboots and upgrades.
+
+## The plugin directory
+
+One entry is one function, such as "See disk usage", with its packages for each system: plugins with the same `feature` are one entry. Its page shows each package with its own permissions.
+
+The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilities.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries.
+
+The index keeps the server's format (`internal/core/plugin/catalog.go`) with two more fields, `manifest_sha256_hex` and `os_targets`, which today's servers ignore. Built-in plugins are shown on the site but are **not in the index**: a server would offer to install what it already has. Permissions come from each manifest, in the words of the web UI, whose `capabilities.ts` is imported.
+
+A real server was pointed at the draft's index and installed the Echo example through its web UI.
+
+**The signature covers the wasm, not the manifest** ([SECURITY.md](../plugins/SECURITY.md)). So an author could change the permission list after a review, and "permissions from the signed manifest" (#552) is not true today. Before outside plugins are listed:
+
+1. The site keeps its own copy of every reviewed package, instead of linking to the author's files.
+2. The server checks `manifest_sha256_hex`.
+3. The index is signed with a key of its own, and the server verifies it. The index carries publishers' keys, so whoever can change it can make a server trust a new publisher.
+
+**Submitting a plugin.** A pull request adds `website/registry/<id>.yaml` with the package's URLs, their sha256 and the publisher's public key. A check downloads the files, compares them, verifies the signature and prints the permissions for the reviewer. After the merge the build copies the package. This part is not in the draft.
+
+## Hosting
+
+The build is a folder of static files, so every option works and moving later is cheap.
+
+| Option | For | Against |
+| --- | --- | --- |
+| GitHub Pages | No new account, no new service with access to the repository | No preview per pull request, no response headers of our own; deploys through Actions, which has no runners at the moment |
+| Cloudflare | Previews, headers, redirects | Another account to look after |
+| Vercel | Previews; version 1's site was there | Another account; the free plan is for non-commercial use |
+
+**Publishing** is a workflow that somebody starts by hand, `.github/workflows/pages.yaml`. It takes main, builds and checks it with `website.yaml` and deploys it. Before the first run, set *Settings > Pages > Source* to *GitHub Actions*.
+
+## Decisions
+
+Made by the owner on 2026-12-22.
+
+| Question | Decision |
+| --- | --- |
+| Hosting | GitHub Pages |
+| Domain | One the owner controls, not named yet. No server is told to use the index before that: the address ends up in servers' settings |
+| Languages | English only at first |
+| Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
+| Who may submit plugins | Anyone, by pull request; the owner reviews every version |
+| Light mode | No. The web UI and its pictures are dark only |
+| Old site | `docs/platypus` and its workflow are removed |
+
+## The old site on Vercel
+
+`platypus-reverse-shell.vercel.app` still shows the documentation of version 1. To redirect it once the new site is live, with the account that owns the Vercel project (not tried):
+
+1. In the project, *Settings > Git*: disconnect the repository, so that no push replaces the redirect.
+2. In an empty folder, write `vercel.json`:
+
+   ```json
+   { "redirects": [{ "source": "/(.*)", "destination": "https://wangyihang.github.io/Platypus/v1/", "permanent": false }] }
+   ```
+
+3. In that folder run `npx vercel link`, choose the existing project, then `npx vercel deploy --prod`.
+4. Open an old address, such as `/getting-started/`: it must end at the new `/v1/` page. When the domain is chosen, change the address and deploy again; `"permanent": true` can wait until then.
+
+## Build order
+
+1. Done: decisions, the CI job, Dependabot, the workflow for GitHub Pages.
+2. Publish, when the owner has seen the pages. Then the domain.
+3. Matrix results from real machines, with #489.
+4. Manifest checksum and index signature in the server.
+5. Registry, its check and the first outside plugins. Then reconsider the default.
+6. When 2.0.0 is out, `/docs/` shows the newest release and main moves to `/docs/next/`.

@@ -1,0 +1,61 @@
+name: Website
+
+# Builds the website and checks its data and its links. Publishes nothing:
+# pages.yaml does, and calls this workflow for the build.
+on:
+  push:
+    branches: [main, master]
+    paths: &paths
+      - "website/**"
+      - "docs/**"
+      # What the pages are made from.
+      - "examples/plugins/system/*/platforms.yaml"
+      - "internal/server/sysplugins/embedded/**"
+      - "internal/api/plugin_sync.go"
+      - "desktop/frontend/src/lib/capabilities.ts"
+      - "desktop/frontend/src/style.css"
+      - ".goreleaser.yaml"
+      - ".github/workflows/website.yaml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: desktop/frontend/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: pnpm
+          cache-dependency-path: website/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm check
+
+      # The built site, to look at or for pages.yaml to publish.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/dist
