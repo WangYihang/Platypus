@@ -1,0 +1,203 @@
+package inspections
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// maxFindings is how many findings a result keeps; it counts all.
+const maxFindings = 5
+
+// judge judges the hosts of one run.
+type judge struct {
+	run      *storage.InspectionRun
+	policies storage.InventoryPolicies
+	now      time.Time
+}
+
+// needs is the data that the checks of the run read.
+func (j *judge) needs() storage.InspectionNeeds {
+	var n storage.InspectionNeeds
+	for _, p := range j.run.Checks {
+		c := CheckOf(p.Check)
+		switch {
+		case c == nil:
+		case c.Kind == storage.PolicyKindMetrics:
+			n.UsageSince = j.now.Add(-maxAge(p))
+		case !slices.Contains(n.Kinds, c.Kind):
+			n.Kinds = append(n.Kinds, c.Kind)
+		}
+		n.Listeners = n.Listeners || p.Check == AllowedPorts
+	}
+	return n
+}
+
+func maxAge(p storage.InspectionCheck) time.Duration {
+	return time.Duration(p.MaxAgeHours) * time.Hour
+}
+
+func (j *judge) host(h *storage.InspectedHost) storage.InspectionHost {
+	out := storage.InspectionHost{HostID: h.ID, Hostname: h.Hostname, Collected: map[string]int64{}}
+	policy := j.policies.Effective(j.run.ProjectID, h.ID)
+	for _, p := range j.run.Checks {
+		c := CheckOf(p.Check)
+		if c == nil {
+			// Another server, newer than this one, stored it.
+			out.Results = append(out.Results, unknown(p.Check, "This server does not know the check."))
+			continue
+		}
+		at := collectedAt(c.Kind, h)
+		if at > 0 {
+			out.Collected[c.Kind] = at
+		}
+		r := j.check(c, p, h, policy, at)
+		r.Check = p.Check
+		out.Results = append(out.Results, r)
+	}
+	return out
+}
+
+func unknown(check, reason string) storage.InspectionResult {
+	return storage.InspectionResult{Check: check, Result: storage.InspectionUnknown, Reason: reason}
+}
+
+func collectedAt(kind string, h *storage.InspectedHost) int64 {
+	if kind == storage.PolicyKindMetrics {
+		if h.Usage == nil {
+			return 0
+		}
+		return h.Usage.At.Unix()
+	}
+	if k := h.Kinds[kind]; k != nil {
+		return k.CollectedAtUnix
+	}
+	return 0
+}
+
+// check judges h. What was found fails also when the data is old or
+// incomplete; what was not found then says nothing.
+func (j *judge) check(c *Check, p storage.InspectionCheck, h *storage.InspectedHost, policy *storage.InventoryPolicy, at int64) storage.InspectionResult {
+	metrics := c.Kind == storage.PolicyKindMetrics
+	if !metrics && !inventory.Collects(c.Kind, h.OS) {
+		return storage.InspectionResult{Result: storage.InspectionNotApplicable, Reason: "Not collected on this operating system."}
+	}
+	off := ""
+	if !policy.AutoCollects(c.Kind) {
+		off = " Automatic collection is switched off for this host."
+	}
+	if at == 0 {
+		return unknown(p.Check, neverCollected(h.Kinds[c.Kind], metrics, p)+off)
+	}
+	doubt := j.doubt(h.Kinds[c.Kind], p, at, off)
+	found, fails, err := c.find(p, h)
+	if err != nil {
+		return unknown(p.Check, err.Error())
+	}
+	r := storage.InspectionResult{Result: storage.InspectionPassed, Reason: doubt, Findings: found[:min(len(found), maxFindings)], Total: len(found)}
+	switch {
+	case fails:
+		r.Result = storage.InspectionFailed
+	case doubt != "":
+		r.Result = storage.InspectionUnknown
+	case len(found) > 0:
+		r.Result = storage.InspectionWarning
+	}
+	return r
+}
+
+func neverCollected(k *storage.InspectedKind, metrics bool, p storage.InspectionCheck) string {
+	switch {
+	case metrics:
+		return fmt.Sprintf("No usage was recorded in the last %d hours.", p.MaxAgeHours)
+	case k != nil && k.LastError != "":
+		return "Never collected: " + k.LastError
+	}
+	return "Never collected."
+}
+
+// doubt says why data that was collected at may not tell everything, "" when
+// it does.
+func (j *judge) doubt(k *storage.InspectedKind, p storage.InspectionCheck, at int64, off string) string {
+	if age := j.now.Sub(time.Unix(at, 0)); age > maxAge(p) {
+		why := fmt.Sprintf("Collected %d hours ago, the check allows %d.", int(age.Hours()), p.MaxAgeHours)
+		if k != nil && k.LastError != "" {
+			why += " Last attempt: " + k.LastError
+		}
+		return why + off
+	}
+	if k != nil && k.Incomplete {
+		return strings.TrimSuffix("The last collection was incomplete: "+k.Reason, ": ")
+	}
+	return ""
+}
+
+// find returns what the check is about on h, the worst first, and whether
+// that is enough to fail.
+func (c *Check) find(p storage.InspectionCheck, h *storage.InspectedHost) (found []storage.InspectionFinding, fails bool, err error) {
+	switch c.ID {
+	case AllowedPorts:
+		found, err = otherPorts(p, h.Listeners)
+		return found, len(found) > 0, err
+	case Disk:
+		found = fullDisks(p, h.Usage.Disks)
+		return found, len(found) > 0, nil
+	}
+	for _, f := range h.Findings[c.Kind] {
+		if c.covers(f.ID) {
+			found = append(found, f)
+			fails = fails || storage.CompareSeverity(f.Severity, p.Severity) >= 0
+		}
+	}
+	return found, fails, nil
+}
+
+// otherPorts are the listeners another host can reach whose port is not
+// allowed, each port and protocol once.
+func otherPorts(p storage.InspectionCheck, listeners []json.RawMessage) ([]storage.InspectionFinding, error) {
+	allowed, err := parsePorts(p.Ports)
+	if err != nil {
+		return nil, err
+	}
+	var found []storage.InspectionFinding
+	seen := map[string]bool{}
+	for _, raw := range listeners {
+		var it networksecurity.Item
+		if err := json.Unmarshal(raw, &it); err != nil || it.Listener == nil {
+			return nil, fmt.Errorf("the stored listeners cannot be read")
+		}
+		l := it.Listener
+		proto := strings.TrimSuffix(l.Proto, "6")
+		id := fmt.Sprintf("%d/%s", l.Port, proto)
+		if !l.Waits() || seen[id] || slices.ContainsFunc(allowed, func(a ports) bool { return a.has(proto, l.Port) }) {
+			continue
+		}
+		seen[id] = true
+		title := fmt.Sprintf("%s %s", proto, l.At())
+		if len(l.Programs) > 0 {
+			title += ", " + l.Programs[0].Name
+		}
+		found = append(found, storage.InspectionFinding{ID: id, Title: title})
+	}
+	return found, nil
+}
+
+func fullDisks(p storage.InspectionCheck, disks map[string]float64) []storage.InspectionFinding {
+	var found []storage.InspectionFinding
+	for mount, percent := range disks {
+		if percent >= float64(p.Percent) {
+			found = append(found, storage.InspectionFinding{ID: mount, Title: fmt.Sprintf("%s is %.0f%% full", mount, percent)})
+		}
+	}
+	slices.SortFunc(found, func(a, b storage.InspectionFinding) int {
+		return cmp.Or(cmp.Compare(disks[b.ID], disks[a.ID]), cmp.Compare(a.ID, b.ID))
+	})
+	return found
+}

@@ -118,6 +118,9 @@ alerts:manage
 	DELETE /api/v1/projects/:pid/alert_rules/:id
 	PATCH /api/v1/projects/:pid/alert_rules/:id
 	POST /api/v1/projects/:pid/alert_rules/preview
+	POST /api/v1/projects/:pid/inspections
+	DELETE /api/v1/projects/:pid/inspections/:id
+	PATCH /api/v1/projects/:pid/inspections/:id
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
@@ -211,6 +214,11 @@ hosts:read
 	GET /api/v1/projects/:pid/hosts/pending/count
 	GET /api/v1/projects/:pid/hosts/places
 	GET /api/v1/projects/:pid/hosts/summary
+	GET /api/v1/projects/:pid/inspection_runs/:id
+	GET /api/v1/projects/:pid/inspection_runs/:id/results
+	GET /api/v1/projects/:pid/inspection_runs/:id/results/export
+	GET /api/v1/projects/:pid/inspections
+	GET /api/v1/projects/:pid/inspections/:id/runs
 	GET /api/v1/projects/:pid/resumable-job-schedules
 	GET /api/v1/projects/:pid/resumable-jobs
 	GET /api/v1/projects/:pid/resumable-jobs/:jid
@@ -224,6 +232,7 @@ hosts:read
 hosts:scan
 	POST /api/v1/projects/:pid/hosts/:hid/config-audit
 	POST /api/v1/projects/:pid/hosts/:hid/security-scan
+	POST /api/v1/projects/:pid/inspections/:id/run
 hosts:upgrade
 	POST /api/v1/projects/:pid/agent_upgrades
 	GET /api/v1/projects/:pid/agent_upgrades/:batch_id
@@ -347,6 +356,9 @@ hosts:read
 	list_alert_rules
 	list_alerts
 	list_hosts
+	list_inspection_results
+	list_inspection_runs
+	list_inspections
 	list_processes
 hosts:exec
 	exec

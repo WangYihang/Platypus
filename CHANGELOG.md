@@ -357,6 +357,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
   change its permissions, id or version after signing: the CLI, the server
   and the agent refuse such a plugin (`manifest_changed`) (#568).
+- (server) Inspections: a named set of checks for the hosts of a project,
+  over the REST API and, read-only, MCP (#470). Each run stores the result
+  per host and check and compares it with the run before. It judges data the
+  server has already, so it also covers offline hosts; what the data does not
+  say is `unknown`, not passed. Runs are kept forever unless
+  `inspections.retention_days` is set. A schedule and pages in the web UI
+  follow. Migration 000095. See [inspections](docs/inspections.md).
 - (alerts) Alert channels can also be told of other events (#549): a host
   waits for approval or is approved, a bulk task ends, a terminal is opened,
   a plugin is installed or upgraded, an enrollment token is created. Each is

@@ -137,7 +137,7 @@ var Items = map[string]func(json.RawMessage) (*storage.AuditItem, error){
 		}
 		l.Address, l.Scope = address(l.Address)
 		l.Service = services[l.key()].name
-		name := strings.TrimSpace(fmt.Sprintf("%s %s %s", l.Proto, l.at(), strings.Join(l.programs(Program.words), " ")))
+		name := strings.TrimSpace(fmt.Sprintf("%s %s %s", l.Proto, l.At(), strings.Join(l.programs(Program.words), " ")))
 		return stored(name, &Item{Type: TypeListener, Listener: l}), nil
 	},
 	TypeResolver: func(raw json.RawMessage) (*storage.AuditItem, error) {
@@ -196,7 +196,8 @@ func address(s string) (string, string) {
 var carrierNAT = netip.MustParsePrefix("100.64.0.0/10")
 
 // at is the address and port, as in 127.0.0.1:22 or [::]:22.
-func (l *Listener) at() string {
+// At is the address with the port.
+func (l *Listener) At() string {
 	if strings.Contains(l.Address, ":") {
 		return fmt.Sprintf("[%s]:%d", l.Address, l.Port)
 	}
@@ -216,8 +217,8 @@ func (l *Listener) exposed() bool {
 	return l.Scope == ScopeAll || l.Scope == ScopePublic || l.Scope == ScopePrivate
 }
 
-// waits: someone is meant to come here.
-func (l *Listener) waits() bool {
+// Waits: someone is meant to come here.
+func (l *Listener) Waits() bool {
 	return l.exposed() && (strings.HasPrefix(l.Proto, "tcp") || l.Port < ephemeralPorts)
 }
 

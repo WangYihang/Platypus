@@ -76,3 +76,6 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 		Remediation: "Close the file too, with `chmod 600`.",
 	}, Severity: low, Confidence: certain},
 )
+
+// Flags lists the rules that a flag of the collector names.
+func Flags() []string { return rules.Flags() }

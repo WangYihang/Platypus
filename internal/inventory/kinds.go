@@ -115,6 +115,13 @@ func kindSpec(kind string) *KindSpec {
 	return nil
 }
 
+// Collects says whether kind can be collected on a host running os: there
+// is a collector for it, or, with an unknown OS, for Linux.
+func Collects(kind, os string) bool {
+	k := kindSpec(kind)
+	return k != nil && (os == "" || os == "linux" || k.Plugins[os] != "")
+}
+
 // PluginFor is the system plugin that collects kind on a host running
 // os (#462); "" for an unknown kind.
 func PluginFor(kind, os string) string {
