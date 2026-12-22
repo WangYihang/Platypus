@@ -49,8 +49,8 @@ plugin reads from.
 | **Package list** (`list_installed`) | `sys-pkg-linux` (apt/dnf/yum/zypper/pacman auto-detect) | `sys-pkg-darwin` `brew list --versions` | `sys-pkg-windows` Get-Package |
 | **Package upgrade list** (`list_upgradable`) | `sys-pkg-linux` (per-backend) | `sys-pkg-darwin` `brew outdated --json=v2` | `sys-pkg-windows` `winget upgrade` (winget-only; missing → error="winget_not_installed") |
 | **Logs** (`query`) | `sys-journald-linux` `journalctl -o json` | (deferred — `log show --predicate` is verbose; v2) | (deferred — Get-WinEvent; v2) |
-| **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | `sys-env-darwin` (source only, not shipped) | `sys-env-windows` (source only, not shipped) |
-| **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | `sys-command-history-darwin` (source only, not shipped) | `sys-command-history-windows` (source only, not shipped) |
+| **Environment** (`collect_env` / `collect_env_files`) | `sys-env-linux` /proc, /etc/passwd, env/shell rc files | `sys-env-darwin` (in the server, not installed by default) | `sys-env-windows` (in the server, not installed by default) |
+| **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | `sys-command-history-darwin` (in the server, not installed by default) | `sys-command-history-windows` (in the server, not installed by default) |
 | **SSH audit** (`collect_ssh_config` / `collect_ssh_keys`) | `sys-ssh-audit-linux` /etc/ssh, `~/.ssh`, `sshd -T` | — | — |
 | **Logins** (`collect_auth_events`) | `sys-logins-linux` wtmp, btmp, utmp, `journalctl`, auth.log/secure | — | — |
 | **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |

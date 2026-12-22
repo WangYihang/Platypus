@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -425,11 +424,13 @@ func TestReconcileSystemPlugins_PrebuiltEmbed(t *testing.T) {
 	if err := reconcileSystemPlugins(context.Background(), sess, "agent-1", nil, "linux", "amd64", bundle, gate(currentAdvertisement())); err != nil {
 		t.Fatalf("reconcile against PrebuiltFS: %v", err)
 	}
-	// 1 list + 21 installs (universal + linux-targeted mandatory entries).
+	// 1 list + 23 installs (universal + linux-targeted mandatory entries).
 	wantIDs := []string{
 		"com.platypus.sys-info",
 		"com.platypus.sys-env-linux",
 		"com.platypus.sys-command-history-linux",
+		"com.platypus.sys-ssh-audit-linux",
+		"com.platypus.sys-logins-linux",
 		"com.platypus.sys-home-proof",
 		"com.platypus.sys-cron-reboot-linux",
 		"com.platypus.sys-files-read",
@@ -481,17 +482,8 @@ func TestMandatorySystemPlugins_Bundled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadSystemPluginCatalog: %v", err)
 	}
-	// Not staged yet: signing them needs the release key (#444, #445).
-	// Remove an exception, and add the id to wantIDs of
-	// TestReconcileSystemPlugins_PrebuiltEmbed, once it is.
-	unstaged := []string{SysSSHAuditPluginID, SysLoginsPluginID}
-	for _, id := range unstaged {
-		if _, ok := cat.latestByID[id]; ok {
-			t.Errorf("%s is staged now: drop its exception here", id)
-		}
-	}
 	for _, id := range mandatorySystemPlugins {
-		if _, ok := cat.latestByID[id]; !ok && !slices.Contains(unstaged, id) {
+		if _, ok := cat.latestByID[id]; !ok {
 			t.Errorf("mandatory plugin %s missing from embedded system bundle", id)
 		}
 	}

@@ -313,7 +313,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `/**/.psql_history`, …): in a home elsewhere it can read those files
   and nothing else. The grant (`fs.read`) is unchanged, so the server
   installs the new version on every agent after the upgrade without a
-  new confirmation. Agents keep 1.0.0 until then.
+  new confirmation.
 
 - (inventory) Under a `masked` policy, process command lines in an
   environment snapshot are now masked for callers without
@@ -384,9 +384,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `inventory.auth.view`, `.summary`, `.search`, `.export`, `.refresh`.
   Adds the tables `host_auth_events` and `host_auth_sources`.
   **The collector `com.platypus.sys-logins-linux` becomes a mandatory
-  system plugin**, installed on every Linux host once its signed bundle
-  is in the server; until then nothing is collected and the status says
-  `collector_missing`. Its scopes: `fs.read` on `/etc/passwd`,
+  system plugin**, installed on every Linux host without a confirmation.
+  Its scopes: `fs.read` on `/etc/passwd`,
   `/etc/localtime`, `/run/utmp`, `/var/log/wtmp`, `/var/log/wtmp.*`,
   `/var/log/wtmp-*`, `/var/log/btmp`, `/var/log/btmp.*`,
   `/var/log/btmp-*`, `/var/log/auth.log`, `/var/log/auth.log.*`,
@@ -414,9 +413,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `.search`, `.refresh`. The inventory status says `collector_missing`
   for a collector that is not on the host. Migration 000070.
   **The collector `com.platypus.sys-ssh-audit-linux` becomes a mandatory
-  system plugin**, installed on every Linux host with the scopes listed
-  below, once its signed bundle is in the server; until then nothing is
-  collected and the status says `collector_missing`. (#444)
+  system plugin**, installed on every Linux host without a confirmation,
+  with the scopes listed below. (#444)
 - (ui) One source for the look of the web and desktop UI. (#527)
   - `src/style.css` holds every colour, radius, spacing step and font;
     `layout/theme.ts` refers to its CSS variables. A test keeps raw
@@ -450,9 +448,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the new `fs_stat_owner` feature. Windows agents and older agents omit
   the fields; plugins treat a missing owner as unknown. (#444)
 - (plugins) New login collector for Linux,
-  `com.platypus.sys-logins-linux`, as source in
-  `examples/plugins/system/sys-logins-linux`. **Its signed bundle is not
-  in the server yet.**
+  `com.platypus.sys-logins-linux`.
   `collect_auth_events` pages over logins, logouts, failed logins, boots,
   and sudo and su commands, newest first, from `wtmp`, `btmp`, `utmp`,
   the systemd journal and, for times the journal does not cover,
@@ -466,9 +462,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   files (not `/var/log` itself or anything below another directory);
   `exec` of `/usr/bin/journalctl` and `/bin/journalctl` only. (#445)
 - (plugins) New SSH audit collector for Linux,
-  `com.platypus.sys-ssh-audit-linux`, as source in
-  `examples/plugins/system/sys-ssh-audit-linux`. **Its signed bundle is
-  not in the server yet.** `collect_ssh_config` returns the sshd version, the
+  `com.platypus.sys-ssh-audit-linux`. `collect_ssh_config` returns the sshd version, the
   `sshd_config` files and settings (Include and Match followed), the
   effective settings from `sshd -T`, and the host keys;
   `collect_ssh_keys` pages over each user's authorized keys (options,
