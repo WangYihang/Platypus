@@ -1,14 +1,53 @@
-import type { RemoteIpInfo } from "./api";
+import type { Host, RemoteIpInfo } from "./api";
 
-// formatIpLocation pretty-prints an IP's geo attribution, skipping
-// empty parts and dropping a repeated city when province == city
-// (common for CN municipalities like "北京市 / 北京市"; ip2region
-// collapses those by convention but the data isn't always consistent).
-export function formatIpLocation(info?: RemoteIpInfo | null): string {
-    if (!info) return "";
-    const parts: string[] = [];
-    if (info.country) parts.push(info.country);
-    if (info.province && info.province !== info.country) parts.push(info.province);
-    if (info.city && info.city !== info.province) parts.push(info.city);
-    return parts.join(" · ");
+export type HostAddresses = Pick<
+    Host,
+    | "public_ipv4"
+    | "public_ipv4_info"
+    | "public_ipv6"
+    | "public_ipv6_info"
+    | "public_ip"
+    | "public_ip_info"
+    | "egress_ip"
+    | "egress_ip_info"
+>;
+
+/**
+ * publicAddress is the address a host has on the internet: the one its
+ * agent found out, IPv4 first, else the one its link comes from. A private
+ * address is not one. The server's notifications go by the same rule
+ * (hostPresencePublicIP in internal/notify/templates.go).
+ */
+export function publicAddress(h: HostAddresses): { ip: string; info?: RemoteIpInfo } | undefined {
+    for (const [ip, info] of [
+        [h.public_ipv4, h.public_ipv4_info],
+        [h.public_ipv6, h.public_ipv6_info],
+        [h.public_ip, h.public_ip_info],
+        [h.egress_ip, h.egress_ip_info],
+    ] as const) {
+        if (ip && !info?.is_private && !info?.is_loopback) return { ip, info };
+    }
+    return undefined;
+}
+
+export interface IpAttribution {
+    /** "中国 · 福建省 · 福州市" */
+    place: string;
+    isp: string;
+    /** Both in one line, "中国 · 福建省 · 福州市 · 中国电信". */
+    text: string;
+}
+
+/**
+ * ipAttribution is where an address is and whose it is, as every page and
+ * notification writes it. What is not known is left out, and so is what
+ * would only be said again: a city named like its province ("北京市"), an
+ * ISP named like the place. Each part is "" when there is nothing to say.
+ */
+export function ipAttribution(info?: RemoteIpInfo | null): IpAttribution {
+    const { country, province, city, isp = "" } = info ?? {};
+    const places = [...new Set([country, province, city].filter(Boolean))];
+    const place = places.join(" · ");
+    const known = place === isp || places.includes(isp) ? "" : isp;
+    return { place, isp: known, text: [place, known].filter(Boolean).join(" · ") };
 }

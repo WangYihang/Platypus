@@ -1,11 +1,15 @@
 import type { FilterOption, ServerColumn } from "@/components/DataTable";
 import Mono from "@/components/Mono";
+import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
+import RemoteAddr from "@/components/RemoteAddr";
 import { Badge } from "@/components/ui/badge";
 import type { AgentUpgradeSummary, Host, HostFacet, HostFilterValues } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import { publicAddress } from "@/lib/ipinfo";
+import { osName } from "@/lib/os";
 import { hostOnline, hostState } from "@/lib/time";
-import { formatBytes, osName } from "@/pages/host/format";
+import { formatBytes, latencyText } from "@/pages/host/format";
 import { MACHINE_TYPES } from "@/pages/host/pills";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
@@ -20,6 +24,14 @@ export type HostFilter = (typeof HOST_FILTERS)[number];
 const secondary = "text-text-secondary";
 
 const mono = (value?: string) => (value ? <Mono size="sm">{value}</Mono> : "—");
+
+// A dash holds a cell's place in the table; a stacked row leaves it out.
+const nothing = <span className="max-md:hidden">—</span>;
+
+function PublicIP({ host }: { host: Host }) {
+    const address = publicAddress(host);
+    return address ? <RemoteAddr addr={address.ip} info={address.info} stacked /> : nothing;
+}
 
 const machineType = (type?: string) => (type ? (MACHINE_TYPES[type]?.label ?? type) : "—");
 
@@ -74,6 +86,16 @@ export function hostColumns({
             filter: { options: statusOptions(values?.status) },
         },
         {
+            id: "latency",
+            header: "Latency",
+            phone: "right",
+            className: secondary,
+            cell: (h) => {
+                const latency = latencyText(h);
+                return latency ? <span className="whitespace-nowrap max-md:mr-3">{latency}</span> : nothing;
+            },
+        },
+        {
             id: "tag",
             header: "Tags",
             phone: "below",
@@ -85,10 +107,17 @@ export function hostColumns({
             header: "OS",
             sort: true,
             phone: "left",
-            cell: (h) => [osName(h), h.arch].filter(Boolean).join(" "),
+            cell: (h) => <OsName host={h} more={h.arch} className="md:inline-block md:max-w-56 md:truncate md:align-bottom" />,
             filter: { options: options(values?.os, osOption) },
         },
-        { id: "primary_ip", header: "Primary IP", className: secondary, cell: (h) => mono(h.primary_ip) },
+        {
+            id: "public_ip",
+            header: "Public IP",
+            phone: "below",
+            className: secondary,
+            cell: (h) => <PublicIP host={h} />,
+        },
+        { id: "primary_ip", header: "Primary IP", hidden: true, className: secondary, cell: (h) => mono(h.primary_ip) },
         {
             id: "agent",
             header: "Agent version",

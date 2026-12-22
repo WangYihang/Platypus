@@ -30,22 +30,24 @@ func SeenRecently(lastSeen, now time.Time) bool {
 
 // HostView is a host as operations return it.
 type HostView struct {
-	ID              string    `json:"id"`
-	ProjectID       string    `json:"project_id"`
-	Hostname        string    `json:"hostname,omitempty"`
-	Alias           string    `json:"alias,omitempty"`
-	OS              string    `json:"os,omitempty"`
-	Platform        string    `json:"platform,omitempty"`
-	PlatformVersion string    `json:"platform_version,omitempty"`
-	Arch            string    `json:"arch,omitempty"`
-	KernelVersion   string    `json:"kernel_version,omitempty"`
-	PrimaryIP       string    `json:"primary_ip,omitempty"`
-	AgentID         string    `json:"agent_id,omitempty"`
-	AgentVersion    string    `json:"agent_version,omitempty"`
-	ApprovalStatus  string    `json:"approval_status,omitempty"`
-	Online          bool      `json:"online"`
-	LastSeenAt      time.Time `json:"last_seen_at"`
-	FirstSeenAt     time.Time `json:"first_seen_at"`
+	ID              string `json:"id"`
+	ProjectID       string `json:"project_id"`
+	Hostname        string `json:"hostname,omitempty"`
+	Alias           string `json:"alias,omitempty"`
+	OS              string `json:"os,omitempty"`
+	Platform        string `json:"platform,omitempty"`
+	PlatformVersion string `json:"platform_version,omitempty"`
+	Arch            string `json:"arch,omitempty"`
+	KernelVersion   string `json:"kernel_version,omitempty"`
+	PrimaryIP       string `json:"primary_ip,omitempty"`
+	AgentID         string `json:"agent_id,omitempty"`
+	AgentVersion    string `json:"agent_version,omitempty"`
+	ApprovalStatus  string `json:"approval_status,omitempty"`
+	Online          bool   `json:"online"`
+	// LatencyMS is nil for a host that is offline or not measured yet.
+	LatencyMS   *int64    `json:"latency_ms,omitempty" jsonschema:"Round trip between the server and the agent, in milliseconds; absent while offline or not measured yet."`
+	LastSeenAt  time.Time `json:"last_seen_at"`
+	FirstSeenAt time.Time `json:"first_seen_at"`
 	// Tags are the host's tags, ordered by key (list_hosts only).
 	Tags []HostTagView `json:"tags,omitempty" jsonschema:"Operator-set labels (key or key=value), ordered by key."`
 
@@ -56,7 +58,7 @@ type HostView struct {
 }
 
 func hostView(h *storage.Host, now time.Time) HostView {
-	return HostView{
+	v := HostView{
 		ID: h.ID, ProjectID: h.ProjectID, Hostname: h.Hostname, Alias: h.PrimaryAlias,
 		OS: h.OS, Platform: h.Platform, PlatformVersion: h.PlatformVersion, Arch: h.Arch,
 		KernelVersion: h.KernelVersion, PrimaryIP: h.PrimaryIP, AgentID: h.AgentID,
@@ -64,6 +66,10 @@ func hostView(h *storage.Host, now time.Time) HostView {
 		Online: HostOnline(h, now), LastSeenAt: h.LastSeenAt, FirstSeenAt: h.FirstSeenAt,
 		Row: h,
 	}
+	if v.Online {
+		v.LatencyMS = h.LatencyMS
+	}
+	return v
 }
 
 // ListHostsRequest lists live (not archived) hosts.

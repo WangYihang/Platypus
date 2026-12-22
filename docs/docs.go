@@ -7346,6 +7346,10 @@ const docTemplate = `{
                 "country": {
                     "type": "string"
                 },
+                "country_code": {
+                    "description": "CountryCode is the ISO 3166 code; older datasets have none.",
+                    "type": "string"
+                },
                 "ip": {
                     "type": "string"
                 },
@@ -12291,6 +12295,10 @@ const docTemplate = `{
                 },
                 "last_seen_at": {
                     "type": "string"
+                },
+                "latency_ms": {
+                    "description": "LatencyMS is the round trip between the server and the agent, in\nmilliseconds, measured on the link with every heartbeat. Absent\nwhile the host is offline or not measured yet. In the list it is at\nmost about two minutes old.",
+                    "type": "integer"
                 },
                 "machine_id": {
                     "type": "string"

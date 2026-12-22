@@ -281,6 +281,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server) The location of an IP address reads the current ip2region
+  database again. Its fields had moved, so the province showed the city,
+  the city showed the ISP, and the ISP showed the country code, in the web
+  UI, the API and the notifications. Databases in the older layouts still
+  work. The API has the ISO code as `country_code`.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser
@@ -457,6 +462,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [docs/terminal.md](docs/terminal.md). A website for version 2 is in `website/`, not
   published yet. The icon of the Helm chart is now the one of the website;
   charts already released point to the removed file and show no icon. (#493)
+
+- (ui) The host list shows each host's public IP with its place and ISP:
+  what the agent found out for itself, else the address its link comes
+  from, never a private one. *Primary IP* is now off until chosen under
+  **Columns**; what you chose before stays. Host page, sessions,
+  approvals and notifications write place and ISP the same way, and the
+  `.PublicAddress` of a notification template is empty where a host has
+  only a private address. See [hosts](docs/hosts.md#searching-filtering-and-sorting).
+
+- (ui) An icon of the operating system stands before its name, in the host
+  list, on the host page, for hosts waiting for approval and in the
+  topology. A Mac reads **macOS**, not Darwin. The marks and their
+  licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+- (ui, api, mcp) The host list and the host page show each online host's
+  latency, the round trip between the server and the agent (`latency_ms`).
+  The server pings the agents on the links they have, with the heartbeat
+  every 20 seconds; agents need no upgrade. The list is at most about two
+  minutes behind. Migration 000078 adds the column `hosts.latency_ms`.
+  See [latency](docs/hosts.md#latency).
 
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
   the host list: **List | Topology** at the start of its toolbar. Its

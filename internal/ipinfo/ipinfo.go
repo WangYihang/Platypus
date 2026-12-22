@@ -49,9 +49,11 @@ type Info struct {
 	IsPrivate  bool   `json:"is_private,omitempty"`
 	IsLoopback bool   `json:"is_loopback,omitempty"`
 	Country    string `json:"country,omitempty"`
-	Province   string `json:"province,omitempty"`
-	City       string `json:"city,omitempty"`
-	ISP        string `json:"isp,omitempty"`
+	// CountryCode is the ISO 3166 code; older datasets have none.
+	CountryCode string `json:"country_code,omitempty"`
+	Province    string `json:"province,omitempty"`
+	City        string `json:"city,omitempty"`
+	ISP         string `json:"isp,omitempty"`
 }
 
 // dataset is one lazily opened xdb file. mu guards the load and every
@@ -237,7 +239,9 @@ func Lookup(raw string) Info {
 			region, ok = lookupV6(key)
 		}
 		if ok {
-			info.Country, info.Province, info.City, info.ISP = parseRegion(region)
+			geo := parseRegion(region)
+			geo.IP, geo.Version = info.IP, info.Version
+			info = geo
 		}
 	}
 
@@ -249,24 +253,37 @@ func lookupV4(ip string) (string, bool) { return v4.search(ip) }
 
 func lookupV6(ip string) (string, bool) { return v6.search(ip) }
 
-// parseRegion splits ip2region's "国家|区域|省份|城市|ISP" pipe-delimited
-// region string into named fields. Missing values appear as "0" in
-// the dataset and are normalised to empty.
-func parseRegion(region string) (country, province, city, isp string) {
+// parseRegion splits ip2region's pipe-delimited region string. Its layout
+// changed over time, and a server may still hold an older file:
+//
+//	country|province|city|ISP|ISO code   now
+//	country|province|city|ISP            before
+//	country|area|province|city|ISP       until 2025; area is almost always 0
+//
+// Missing values are "0" in the dataset and come back empty, as does the
+// whole of a reserved range.
+func parseRegion(region string) (info Info) {
 	parts := strings.Split(region, "|")
-	get := func(i int) string {
-		if i >= len(parts) {
-			return ""
+	for i, v := range parts {
+		if v = strings.TrimSpace(v); v == "0" || v == "Reserved" {
+			v = ""
 		}
-		v := strings.TrimSpace(parts[i])
-		if v == "0" || v == "" {
-			return ""
-		}
-		return v
+		parts[i] = v
 	}
-	// Layout: 国家 | 区域 | 省份 | 城市 | ISP. The "区域" slot is almost
-	// always "0" for inland CN data, so we drop it from the surface.
-	return get(0), get(2), get(3), get(4)
+	switch {
+	case len(parts) == 5 && isCountryCode(parts[4]) && (parts[1] != "" || parts[2] == ""):
+		info.CountryCode = parts[4]
+	case len(parts) == 5:
+		parts = append(parts[:1], parts[2:]...)
+	case len(parts) != 4:
+		return info
+	}
+	info.Country, info.Province, info.City, info.ISP = parts[0], parts[1], parts[2], parts[3]
+	return info
+}
+
+func isCountryCode(s string) bool {
+	return len(s) == 2 && s[0] >= 'A' && s[0] <= 'Z' && s[1] >= 'A' && s[1] <= 'Z'
 }
 
 // isPrivateOrReserved covers the ranges net.IP.IsPrivate misses that

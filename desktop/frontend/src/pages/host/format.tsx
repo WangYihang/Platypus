@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Host } from "@/lib/api";
+import { hostOnline } from "@/lib/time";
 
 // Shared formatters for the Host detail surface (Info tab + cards).
 // Local to pages/host/* because the table view (Fleet) renders the
@@ -22,6 +23,13 @@ export function formatBytes(n?: number): string {
     return `${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)} ${units[i]}`;
 }
 
+// latencyText is the round trip to an online host's agent, "42 ms", or
+// undefined where there is none to show.
+export function latencyText(host: Host): string | undefined {
+    if (host.latency_ms === undefined || !hostOnline(host)) return undefined;
+    return host.latency_ms === 0 ? "<1 ms" : `${host.latency_ms} ms`;
+}
+
 export function renderUptime(secs?: number, bootUnix?: number): ReactNode {
     if (!secs && !bootUnix) return "—";
     const s =
@@ -35,12 +43,4 @@ export function renderUptime(secs?: number, bootUnix?: number): ReactNode {
     if (h || d) parts.push(`${h}h`);
     if (!d) parts.push(`${m}m`);
     return parts.join(" ");
-}
-
-const OS_NAMES: Record<string, string> = { linux: "Linux", darwin: "macOS", windows: "Windows" };
-
-// osName is "Ubuntu 24.04", or as much of it as the agent reported.
-export function osName(host: Pick<Host, "os" | "platform" | "platform_version">): string {
-    const platform = host.platform || OS_NAMES[host.os ?? ""] || host.os || "Unknown OS";
-    return [platform[0].toUpperCase() + platform.slice(1), host.platform_version].filter(Boolean).join(" ");
 }

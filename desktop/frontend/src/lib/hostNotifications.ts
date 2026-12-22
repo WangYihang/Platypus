@@ -6,14 +6,13 @@
 // service worker).
 
 import i18n from "../i18n";
-import { formatIpLocation } from "./ipinfo";
+import { ipAttribution, publicAddress } from "./ipinfo";
 import {
     NotifyEvent,
     onNotifyAny,
     type HostOnlinePayload,
 } from "./notify";
 import { readPreference } from "./preferences";
-import type { RemoteIpInfo } from "./api";
 
 export type NotificationAvailability = NotificationPermission | "unsupported";
 
@@ -71,39 +70,15 @@ function hostOSLabel(h: HostOnlinePayload): string {
     return base || h.arch || "";
 }
 
-function hostPublicIP(h: HostOnlinePayload): string {
-    return h.public_ipv4 || h.public_ipv6 || h.public_ip || h.egress_ip || "";
-}
-
-// hostGeoInfo picks the most internet-facing enriched address: the
-// primary IP is often RFC1918 (no geo data), while public/egress carry
-// the country / province / city / ISP attribution.
-function hostGeoInfo(h: HostOnlinePayload): RemoteIpInfo | undefined {
-    const candidates = [
-        h.public_ipv4_info,
-        h.public_ipv6_info,
-        h.public_ip_info,
-        h.egress_ip_info,
-        h.primary_ip_info,
-    ];
-    return candidates.find(
-        (info) =>
-            info &&
-            Boolean(info.country || info.province || info.city || info.isp),
-    );
-}
-
+// hostGeoLine is where the host is, by its public address or else its
+// primary one.
 function hostGeoLine(h: HostOnlinePayload): string {
-    const info = hostGeoInfo(h);
-    if (!info) return "";
-    const location = formatIpLocation(info);
-    if (location && info.isp) return `${location} (${info.isp})`;
-    return location || info.isp || "";
+    return ipAttribution(publicAddress(h)?.info).text || ipAttribution(h.primary_ip_info).text;
 }
 
 function hostIPLine(h: HostOnlinePayload): string {
     const primary = h.primary_ip || "";
-    const pub = hostPublicIP(h);
+    const pub = publicAddress(h)?.ip;
     const parts: string[] = [];
     if (primary) {
         const info = h.primary_ip_info;
