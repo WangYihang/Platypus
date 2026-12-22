@@ -144,6 +144,11 @@ agent does not sanitize them: a plugin allowed to run
 `/usr/bin/awk` can run any awk script, which is full code execution.
 The reason exec is an opt-in capability is precisely that fact.
 
+The same goes for `/usr/bin/docker`, `podman` and `crictl`, which the
+containers collector may run: the plugin only reads, but the capability
+would let it start a privileged container, which is root on the host when
+the agent runs as root or is in the `docker` group.
+
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole
 journal of a root agent, not only the entries of sshd, sudo and su that

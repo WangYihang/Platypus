@@ -4,7 +4,7 @@ import Disclosure from "@/components/Disclosure";
 import Section from "@/components/Section";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import type { InventoryFinding } from "@/lib/api";
+import type { InventoryFinding, InventoryWarning } from "@/lib/api";
 import { severityTone } from "@/lib/severity";
 import { fromNow } from "@/lib/time";
 
@@ -71,5 +71,33 @@ export function NotCovered({ notes }: { notes: readonly string[] }) {
                 ))}
             </ul>
         </Alert>
+    );
+}
+
+// Unread lists what a collection found but could not read.
+export function Unread({
+    warnings,
+    one,
+    many,
+    none,
+}: {
+    warnings: readonly InventoryWarning[];
+    one: string;
+    many: string;
+    none: string;
+}) {
+    const n = warnings.length;
+    if (n === 0) return <Alert>{none}</Alert>;
+    return (
+        <Disclosure summary={`${n} ${n === 1 ? one : many} could not be read or understood`}>
+            <ul className="grid list-disc gap-1 pl-4">
+                {warnings.map((w, i) => (
+                    <li key={i} className="wrap-anywhere">
+                        {w.path && <span className="font-mono">{w.line ? `${w.path}:${w.line}` : w.path}: </span>}
+                        {w.message}
+                    </li>
+                ))}
+            </ul>
+        </Disclosure>
     );
 }

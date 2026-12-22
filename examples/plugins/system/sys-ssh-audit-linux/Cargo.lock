@@ -419,7 +419,7 @@ dependencies = [
 
 [[package]]
 name = "sys-ssh-audit-linux"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.23.1",
  "collector",

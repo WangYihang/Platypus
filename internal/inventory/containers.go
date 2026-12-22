@@ -39,44 +39,35 @@ type containersState struct {
 func (s *containersState) addItem(item string, raw json.RawMessage) error {
 	switch item {
 	case "runtime":
-		if err := appendItem(raw, &s.audit.Runtimes); err != nil {
-			return err
-		}
-		if r := s.audit.Runtimes[len(s.audit.Runtimes)-1]; r.Message != "" && r.Status != containers.StatusMissing {
-			s.cover.Missing(fmt.Sprintf("the containers and images of %s: %s", r.Runtime, r.Message))
-		}
-		return nil
+		return s.addRuntime(raw)
 	case "container":
-		if len(s.containers) >= s.limits.containers {
-			s.drop(fmt.Sprintf("containers left out, over %d on the host", s.limits.containers))
-			return nil
-		}
-		if !s.fits(raw) {
-			return nil
-		}
-		if err := appendItem(raw, &s.containers); err != nil {
+		if ok, err := keep(&s.gathered, raw, &s.containers, s.limits.containers, "containers"); !ok || err != nil {
 			return err
 		}
 		c := s.containers[len(s.containers)-1]
 		s.audit.States[c.State]++
 		s.last = c.Runtime + " container " + c.Name
-		return nil
 	case "image":
-		if len(s.images) >= s.limits.images {
-			s.drop(fmt.Sprintf("images left out, over %d on the host", s.limits.images))
-			return nil
-		}
-		if !s.fits(raw) {
-			return nil
-		}
-		if err := appendItem(raw, &s.images); err != nil {
+		if ok, err := keep(&s.gathered, raw, &s.images, s.limits.images, "images"); !ok || err != nil {
 			return err
 		}
 		img := s.images[len(s.images)-1]
 		s.last = img.Runtime + " image " + img.ID
-		return nil
+	default:
+		s.unknown(item)
 	}
-	s.unknown(item)
+	return nil
+}
+
+func (s *containersState) addRuntime(raw json.RawMessage) error {
+	var r containers.Runtime
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return err
+	}
+	s.audit.Runtimes = append(s.audit.Runtimes, r)
+	if r.Message != "" && r.Status != containers.StatusMissing {
+		s.cover.Missing(fmt.Sprintf("the containers and images of %s: %s", r.Runtime, r.Message))
+	}
 	return nil
 }
 

@@ -2,7 +2,8 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin, loginAsMember, openBaselineHost } from "../fixtures/auth";
 import { fakeFleet } from "../fixtures/fleet";
 
-// The SSH view (#444), the Logins view (#445) and the Autostart view (#443).
+// The SSH view (#444), the Logins view (#445), the Autostart view (#443)
+// and the Containers view (#446).
 const H = "/projects/default/hosts";
 
 test("SSH shows findings, settings, host keys and who can log in", async ({ page }) => {
@@ -100,6 +101,44 @@ test("Autostart shows findings, what starts, and what was not read", async ({ pa
     await expect(page).toHaveURL(/\/files\?file=/);
 });
 
+test("Containers shows runtimes, containers and images, each list with its own search", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/containers`);
+    const view = page.getByTestId("host-view-body-containers");
+    const rows = view.getByTestId("containers-table").locator("tbody tr");
+    const images = view.getByTestId("container-images-table").locator("tbody tr");
+
+    // A runtime that tells only a part is not taken for the whole.
+    await expect(view.getByRole("alert")).toContainText("the containers and images of podman");
+    await expect(view.getByText("Not installed")).toBeVisible();
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(1)).toContainText("Runtime socket");
+    await expect(images).toHaveCount(3);
+    await expect(images.nth(2)).toContainText("No tag");
+
+    await view.getByRole("button", { name: /can control the container runtime/ }).click();
+    await view.getByRole("button", { name: "Show the containers" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(page).toHaveURL(/flags=runtime_socket/);
+    await rows.first().click();
+    await expect(view.getByText("/var/run/docker.sock → /var/run/docker.sock (read-only)")).toBeVisible();
+    await view.getByRole("button", { name: "Clear" }).click();
+    await expect(images).toHaveCount(3);
+
+    await view.getByPlaceholder("Search tag or ID").fill("traefik");
+    await expect(images).toHaveCount(1);
+    await expect(page).toHaveURL(/image=traefik/);
+    await view.getByPlaceholder("Search name, image, ID or command").fill("api");
+    await expect(page).toHaveURL(/q=api/);
+    await expect(page).toHaveURL(/image=traefik/);
+    await expect(images).toHaveCount(1);
+
+    await view.getByRole("button", { name: "Collect now" }).click();
+    await expect(page.getByText("Collected 4 containers, 3 images, 3 findings")).toBeVisible();
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/containers/refresh"]);
+});
+
 test("Autostart and the live lists lead to each other", async ({ page }) => {
     await fakeFleet(page);
     await loginAsAdmin(page);
@@ -132,6 +171,11 @@ test("what a viewer may not see is called hidden, or refused", async ({ page }) 
     await expect(autostart.getByTestId("autostart-table").locator("tbody tr").first()).toContainText("Hidden");
     await expect(autostart).not.toContainText("[redacted]");
 
+    await page.getByTestId("host-view-containers").click();
+    const containers = page.getByTestId("host-view-body-containers");
+    await containers.getByTestId("containers-table").locator("tbody tr").first().click();
+    await expect(containers.getByText("Hidden", { exact: true })).toBeVisible();
+
     await page.getByTestId("host-view-logins").click();
     await expect(page.getByText("You cannot see the logins")).toBeVisible();
     await expect(page.getByText(/inventory:history/)).toBeVisible();
@@ -140,7 +184,7 @@ test("what a viewer may not see is called hidden, or refused", async ({ page }) 
 test("a host without the collectors says what to install", async ({ page }) => {
     await fakeFleet(page, { noCollectors: true });
     await loginAsAdmin(page);
-    for (const [view, plugin] of [["ssh", "com.platypus.sys-ssh-audit-linux"], ["logins", "com.platypus.sys-logins-linux"], ["autostart", "com.platypus.sys-autostart-linux"]]) {
+    for (const [view, plugin] of [["ssh", "com.platypus.sys-ssh-audit-linux"], ["logins", "com.platypus.sys-logins-linux"], ["autostart", "com.platypus.sys-autostart-linux"], ["containers", "com.platypus.sys-containers-linux"]]) {
         await page.goto(`${H}/host-web/${view}`);
         await expect(page.getByTestId(`host-view-${view}`)).toContainText("Needs plugin");
         await expect(page.getByTestId(`host-view-body-${view}`)).toContainText(plugin);
@@ -158,6 +202,8 @@ test("a host never collected from says so", async ({ page }) => {
     await expect(page.getByText("No logins were collected yet")).toBeVisible();
     await page.goto(`${H}/host-web/autostart`);
     await expect(page.getByText("What starts by itself was not collected yet")).toBeVisible();
+    await page.goto(`${H}/host-web/containers`);
+    await expect(page.getByText("The containers were not collected yet")).toBeVisible();
 });
 
 test("the real agent answers both, whatever this machine has", async ({ page }) => {

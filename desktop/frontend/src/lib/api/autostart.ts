@@ -1,6 +1,6 @@
 import { authJSON } from "../auth";
 import type { InventoryPolicyMode, Severity, SeverityCounts } from "./hosts";
-import type { InventoryFinding, InventoryHead, ValueRedaction } from "./inventory_views";
+import type { InventoryFinding, InventoryHead, InventoryWarning, ValueRedaction } from "./inventory_views";
 import { type Page, pagePath } from "./paging";
 
 // What starts by itself on a host, and its sudoers rules (#443). Collected
@@ -16,7 +16,7 @@ export interface HostAutostart extends InventoryHead {
     // Left out on purpose, by reason.
     counts: Record<string, number>;
     // Files and lines that could not be read or understood.
-    warnings: { code: string; path: string; line?: number; message: string }[];
+    warnings: InventoryWarning[];
     // The agent is too old to report who owns a file.
     owners_missing?: boolean;
     policy_mode: InventoryPolicyMode;

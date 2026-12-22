@@ -29,7 +29,8 @@ Before the first collection each view says so and offers *Collect now*
 A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
 configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
 its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
-what starts by itself. All three have a view on the host page
+what starts by itself; a sixth, [containers](#containers), the containers
+and images. **Containers** is under *System*, the other three are
 under *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
@@ -439,6 +440,95 @@ Whatever a limit or an unreadable file leaves out is in
 Without the collector on the host, everything behaves as for the
 [SSH audit](#ssh-audit).
 
+## Containers
+
+`com.platypus.sys-containers-linux` (#446) collects the containers and
+images on a Linux host as the kind `containers`. **Its signed bundle is
+not in the server yet**, so nothing collects it until then and the view
+says the plugin is missing.
+
+| Runtime | Asked with | Tested with |
+|---|---|---|
+| Docker | `docker`, over `/var/run/docker.sock` | 29.10 |
+| Podman | `podman` | 4.9 |
+| containerd and CRI-O in Kubernetes | `crictl` | containerd 2.4; CRI-O not |
+
+Each runtime has a `status`: `ok`, `missing` (its command is not
+installed), `stopped` (nothing answers), `denied` (the agent's user may
+not ask) or `error`, with a `message`. All but `ok` and `missing` make the
+collection `incomplete`, so an empty list is never taken for a host
+without containers. The rows are those of the last collection: when a
+runtime does not answer, its containers are gone from the list and the
+reason is there instead.
+
+**Dropped on the host**: environment variables, their names too, health
+checks, log options, and the values of labels except the Compose project
+and service and the Kubernetes pod. Registry settings and credentials are
+not asked for.
+
+**Not covered**: containers that other users run without root (Docker or
+Podman), containerd outside Kubernetes (`nerdctl`), LXC, and a `crictl`
+outside `/usr/bin` and `/usr/local/bin` such as that of RKE2. `crictl`
+finds a socket in an unusual place only through `/etc/crictl.yaml`; a host
+that has `crictl` but no container service is reported as `stopped`.
+`podman` creates its storage directories where it was never used, and
+asking Docker starts it where systemd's `docker.socket` waits for a
+connection.
+
+### What the collector may run
+
+Its capability is `exec` on `docker`, `podman` and `crictl`. It runs them
+only to read (`info`, `version`, `ps`, `inspect`, `image ls`,
+`image inspect`, `images`); the arguments are constants in the plugin,
+followed at most by IDs, which must be 64 hex digits. Neither a caller nor
+anything collected can become another argument.
+
+The agent checks which command a plugin runs, not its arguments. Whoever
+may run these commands controls the runtime, and can start a container
+that owns the host. What that is worth depends on the agent's user:
+
+| The agent runs as | It sees | The capability is worth |
+|---|---|---|
+| root | all containers of Docker, root's of Podman, Kubernetes' | root, which the agent is anyway |
+| a user in the `docker` group | Docker's; its own of Podman | root on the host |
+| another user | its own of Podman, reported as incomplete; Docker is `denied` | that user |
+
+The collection can be switched off with the policy (`collect.containers`,
+or mode `disabled`). That does not take the plugin or its capability away.
+
+### Findings
+
+| Check (`containers.…`) | Severity |
+|---|---|
+| `docker_api_without_tls` | critical |
+| `privileged`, `runtime_socket` | high |
+| `sensitive_mount` | high when writable, medium below such a directory or when only readable |
+| `dangerous_capability` | high for `ALL`, `SYS_ADMIN`, `SYS_MODULE`, `SYS_RAWIO`, else medium |
+| `host_pid`, `host_network`, `confinement_off` | medium |
+| `host_device` | medium for disks and memory, else low |
+| `host_ipc`, `net_admin` | low |
+
+One level lower when the container does not run. Root inside the
+container, a writable root file system, named volumes and the missing
+seccomp profile of Kubernetes are shown, not judged. The findings are part
+of the *Security* findings by the same rules as those of the
+[SSH audit](#ssh-audit).
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/containers` (runtimes, findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/containers/list` (`runtime`, `state`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `GET hosts/{hid}/containers/images` (`runtime`, `use`: `used`, `unused` or `dangling`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/containers/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Commands are masked as in
+[autostart](#autostart), and masked ones are not searched.
+
+Limits per collection: 5 000 containers, 5 000 images, 2 000 warnings,
+32 MiB, 400 pages, and no new page after 75 seconds; 10 seconds and 8 MiB
+for one command. What a limit leaves out is in `incomplete_reasons`, and
+one container that cannot be inspected is a warning beside the others.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are shipped with the server. On
@@ -465,10 +555,10 @@ Without the collector on the host, everything behaves as for the
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, and the Autostart view, commands masked | viewer, operator, admin |
-| `inventory:secrets` | See environment values, commands in the SSH audit and in autostart entries, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, and the Autostart and Containers views, commands masked | viewer, operator, admin |
+| `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events and autostart on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart and containers on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -537,6 +627,8 @@ effective `policy_mode`.
 - Autostart entries hold commands as they are, secrets in them included,
   and say who may use sudo for what. Names, paths and commands in a
   user's own files are written by that user: untrusted text.
+- The command of a container is stored as it is, a password in it
+  included. Its environment is not collected.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
   the home directories can read the same data; grant such scopes with
   the same care ([plugin capabilities](plugins/SECURITY.md#capability-model)).
@@ -553,7 +645,9 @@ collections (`inventory.ssh.refresh`) are recorded the same way.
 So are those of login events (`inventory.auth.view`,
 `inventory.auth.summary`, `inventory.auth.refresh`).
 And those of autostart (`inventory.autostart.view`,
-`inventory.autostart.list`, `inventory.autostart.refresh`).
+`inventory.autostart.list`, `inventory.autostart.refresh`) and of
+containers (`inventory.containers.view`, `inventory.containers.list`,
+`inventory.containers.images`, `inventory.containers.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -572,6 +666,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`,
 `list_auth_events`, `get_auth_events_summary`, `search_auth_events`,
 `get_host_autostart`, `list_host_autostart`,
+`get_host_containers`, `list_host_containers`, `list_host_container_images`,
 `get_inventory_status`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools exist only with
@@ -579,7 +674,7 @@ with `--mcp-allow-secret-values`, and the refresh tools exist only with
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events and autostart are
+The environment, command history, SSH audit, login events, autostart and containers are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule: the leader replica re-collects every connected host every
 `inventory.schedule_interval_hours` hours (Admin → Settings →
@@ -593,9 +688,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events` or `autostart` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`auth_events`, `autostart` or `containers` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -604,7 +699,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 (`inventory:read`) returns, per kind, the last attempt and success,
 the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures, the next scheduled run and `warnings`, what the
-last successful collection could not read (history, SSH audit, login events and autostart, at most 20;
+last successful collection could not read (history, SSH audit, login events, autostart and containers, at most 20;
 a failed attempt keeps those of the last success); each kind's view on the
 host page shows it.
 
@@ -657,12 +752,13 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 | `GET`, `PUT hosts/{hid}/inventory/policy`; `GET`, `PUT inventory/policy` | `inventory:read` to read, `inventory:policy` to change |
 
 Those of the [SSH audit](#ssh-audit), the
-[login timeline](#login-timeline) and [autostart](#autostart) are in their sections. All
+[login timeline](#login-timeline), [autostart](#autostart) and
+[containers](#containers) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
-`host_env_snapshots`, `host_ssh_audits` and `host_autostart` (one row per host),
+`host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host),
 `host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
-`host_autostart_entries`, `host_inventory_findings` and
+`host_autostart_entries`, `host_container_items`, `host_container_images`, `host_inventory_findings` and
 `host_auth_events` (one row per entry), `host_auth_sources` (how far
 each log was read), `inventory_policies` and `host_inventory_status`.
 
@@ -742,8 +838,8 @@ changes.
 ## Limits and scaling
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
-[SSH audit](#ssh-audit), the [login timeline](#login-timeline) and
-[autostart](#autostart) are above, and stored login events have none by default:
+[SSH audit](#ssh-audit), the [login timeline](#login-timeline),
+[autostart](#autostart) and [containers](#containers) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

@@ -105,6 +105,19 @@ func (g *gathered) fits(raw json.RawMessage) bool {
 	return true
 }
 
+// keep adds an item to a list that has at most limit, and says whether it
+// did. what the list has is for the reason.
+func keep[T any](g *gathered, raw json.RawMessage, to *[]*T, limit int, what string) (bool, error) {
+	if len(*to) >= limit {
+		g.drop(fmt.Sprintf("%s left out, over %d on the host", what, limit))
+		return false, nil
+	}
+	if !g.fits(raw) {
+		return false, nil
+	}
+	return true, appendItem(raw, to)
+}
+
 // gather asks the plugin's method for all pages. each, if not nil, gets
 // every answer as it is.
 func (g *gathered) gather(
@@ -133,6 +146,13 @@ func (g *gathered) gather(
 	if err != nil {
 		return err
 	}
+	g.sumUp(stopped)
+	return nil
+}
+
+// sumUp says what is missing: what comes after the last page, if the
+// collection stopped, and what the limits left out.
+func (g *gathered) sumUp(stopped string) {
 	if stopped != "" {
 		after := "before the first of them"
 		if g.last != "" {
@@ -146,7 +166,6 @@ func (g *gathered) gather(
 		}
 		g.cover.Missing(reason)
 	}
-	return nil
 }
 
 // auditSnapshot is the row of a collection's head. undated is the same
