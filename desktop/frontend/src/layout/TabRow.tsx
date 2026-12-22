@@ -3,16 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { hasRole } from "@/lib/roles";
 
-import { activePage } from "./nav";
+import { activePage, mayOpen } from "./nav";
 import { NavCount, useNavScope } from "./SubNav";
 
 // TabRow is the second row of the header: the project's pages, or the
 // server's outside a project. On a phone it scrolls, and a chevron says so.
 export default function TabRow() {
-    const { pages, path, role, href } = useNavScope();
-    const tabs = pages.filter((p) => hasRole(role, p.minRole));
+    const { pages, path, access, href } = useNavScope();
+    const tabs = pages.filter((p) => mayOpen(access, p));
     const active = activePage(tabs, path);
     const row = useRef<HTMLElement>(null);
     const [more, setMore] = useState(false);

@@ -29,7 +29,14 @@ export default function CollectNow<T>({
         onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
     });
     return (
-        <HostActionButton type="button" size="sm" variant="outline" loading={run.isPending} onClick={() => run.mutate()}>
+        <HostActionButton
+            needs="inventory:refresh"
+            type="button"
+            size="sm"
+            variant="outline"
+            loading={run.isPending}
+            onClick={() => run.mutate()}
+        >
             <RotateCw />
             Collect now
         </HostActionButton>

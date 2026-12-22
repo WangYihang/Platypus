@@ -5,6 +5,10 @@ import { type Query, type QueryClient, useIsFetching, useQueryClient } from "@ta
  *  does not count for how old the page is. */
 export const NOT_OF_PAGE = { page: false } as const;
 
+/** A query with it loads again with the page, but does not count for how old
+ *  the page is: nothing the user looks at comes from it. */
+export const NO_AGE = { age: false } as const;
+
 const ofPage = (query: Query) => query.isActive() && query.meta?.page !== false;
 
 const before = new Set<() => void>();
@@ -38,6 +42,7 @@ export function usePageLoad(): { loading: boolean; since: number | undefined } {
     const times = client
         .getQueryCache()
         .findAll({ type: "active", predicate: ofPage })
+        .filter((q) => q.meta?.age !== false)
         .map((q) => q.state.dataUpdatedAt)
         .filter((at) => at > 0);
     return { loading, since: times.length > 0 ? Math.min(...times) : undefined };

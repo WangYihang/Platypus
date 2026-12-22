@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -33,24 +32,8 @@ const (
 )
 
 // maxComparisons run at a time, exports included: each has the whole
-// snapshots of its hosts in memory. Others wait for compareWait.
+// snapshots of its hosts in memory.
 const maxComparisons = 2
-
-var compareWait = 10 * time.Second
-
-// startComparison waits for a place; done gives it back.
-func (s *Service) startComparison(ctx context.Context) (done func(), err error) {
-	busy := time.NewTimer(compareWait)
-	defer busy.Stop()
-	select {
-	case s.comparing <- struct{}{}:
-		return func() { <-s.comparing }, nil
-	case <-busy.C:
-		return nil, Errorf(KindUnavailable, "the server is busy with other comparisons, try again in a moment")
-	case <-ctx.Done():
-		return nil, &Error{Kind: KindTimeout, Msg: "gave up waiting for other comparisons", Err: ctx.Err()}
-	}
-}
 
 // compareBounds cut what a comparison returns; what is compared is not
 // cut. 0 is no bound.
@@ -248,7 +231,7 @@ func (s *Service) compareHosts(export bool) RunFunc[CompareHostsRequest, Compari
 		if err != nil {
 			return nil, err
 		}
-		done, err := s.startComparison(ctx)
+		done, err := s.comparing.take(ctx)
 		if err != nil {
 			return nil, err
 		}

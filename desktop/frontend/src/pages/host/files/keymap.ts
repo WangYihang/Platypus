@@ -40,3 +40,17 @@ export function shouldSkipBrowserShortcut(
     }
     return false;
 }
+
+// What the caller may do to files besides reading them.
+export interface FileRights {
+    canWrite: boolean;
+    canDelete: boolean;
+}
+
+// skipShortcut also leaves out the shortcuts for what the caller may not do.
+export function skipShortcut(ev: KeyboardEvent, hasOpenEditor: boolean, { canWrite, canDelete }: FileRights): boolean {
+    if (shouldSkipBrowserShortcut(ev.target, hasOpenEditor)) return true;
+    if (ev.key === "Delete") return !canDelete;
+    if (ev.key === "F2") return !canWrite;
+    return !canWrite && (ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "n";
+}

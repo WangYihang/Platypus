@@ -1,0 +1,325 @@
+package operations
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Stored host reports (#471). Reading one gives nobody more than the views
+// do: each section needs what its view needs when it is read, whoever made
+// the report.
+
+// hostReportFormat is the version of HostReport's JSON. Stored reports
+// stay as they are: a change that old ones do not fit needs a new version,
+// and openHostReport must still read all of them.
+const hostReportFormat = 1
+
+// maxHostReportBytes bounds a report's JSON. Rows and texts are cut long
+// before; this is for a host whose every text is at its limit.
+const maxHostReportBytes = 16 << 20
+
+// ListHostReportsRequest asks for one page of a host's reports.
+type ListHostReportsRequest struct {
+	HostTarget
+	ListPage
+}
+
+func (r *ListHostReportsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+// HostReportRow is a stored report without its data.
+type HostReportRow struct {
+	ID            string `json:"id"`
+	HostID        string `json:"host_id"`
+	CreatedAtMs   int64  `json:"created_at_ms"`
+	CreatedBy     string `json:"created_by"`
+	CreatedByName string `json:"created_by_name"`
+	// Commands and Values: they were asked for.
+	Commands bool `json:"commands"`
+	Values   bool `json:"values"`
+	// Sections are the titles of those with data.
+	Sections []string `json:"sections"`
+	// SizeBytes is what it takes in the database.
+	SizeBytes int64 `json:"size_bytes"`
+	// CanDelete: the caller made it or may manage hosts.
+	CanDelete bool `json:"can_delete"`
+}
+
+// HostReportsPage is one page of a host's reports, the newest first.
+type HostReportsPage struct {
+	Reports    []HostReportRow `json:"reports"`
+	NextCursor string          `json:"next_cursor,omitempty"`
+	Total      int             `json:"total"`
+	// RetentionDays is how long reports are kept; 0 is forever.
+	RetentionDays int `json:"retention_days"`
+}
+
+// StoredHostReportRequest names a stored report.
+type StoredHostReportRequest struct {
+	HostTarget
+	ID string
+	// Download and Format are for the activity log.
+	Download bool
+	Format   string
+}
+
+func (r *StoredHostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
+func (s *Service) registerHostReport() {
+	audit := func(action string) *AuditSpec {
+		return &AuditSpec{Category: storage.CategoryAgent, Action: action, Target: TargetHost}
+	}
+	s.HostReportContents = define(s, Spec{Name: "get_host_report_contents", Action: authz.HostsRead}, s.hostReportContents)
+	s.CreateHostReport = define(s, Spec{
+		Name: "create_host_report", Action: authz.HostsRead, SideEffect: Additive, RateLimited: true, Audit: audit("host.report.create"),
+	}, s.createHostReport)
+	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead}, s.listHostReports)
+	s.GetHostReport = define(s, Spec{Name: "get_host_report", Action: authz.HostsRead, Audit: audit("host.report.view")}, s.getHostReport)
+	s.DeleteHostReport = define(s, Spec{
+		Name: "delete_host_report", Action: authz.HostsRead, SideEffect: Destructive, Audit: audit("host.report.delete"),
+	}, s.deleteHostReport)
+}
+
+func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHostReportRequest) (*HostReportRow, error) {
+	c.setMeta("commands", req.Commands)
+	c.setMeta("values", req.Values)
+	for _, name := range req.Sections {
+		if !slices.Contains(reportSectionNames(), name) {
+			return nil, Errorf(KindInvalidArgument, "section must be one of %s", strings.Join(reportSectionNames(), ", "))
+		}
+	}
+	done, err := s.reporting.take(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	report, included, err := s.makeHostReport(ctx, c, req)
+	if err != nil {
+		return nil, err
+	}
+	payload, err := encodeHostReport(report, maxHostReportBytes)
+	if err != nil {
+		return nil, err
+	}
+	stored := &storage.HostReport{
+		ID: uuid.NewString(), ProjectID: c.Host.ProjectID, HostID: c.Host.ID, CreatedAtMs: s.now().UnixMilli(),
+		CreatedBy: c.Caller.UserID, CreatedByName: report.GeneratedBy, Commands: req.Commands, Values: req.Values,
+		Sections: included, Format: hostReportFormat, Payload: payload,
+	}
+	if err := s.db.HostReports().Create(ctx, stored); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "store report", Err: err}
+	}
+	c.setMeta("report_id", stored.ID)
+	c.setMeta("sections", included)
+	c.setMeta("redaction", string(report.Redaction))
+	c.setMeta("masked_values", report.MaskedValues)
+	row := hostReportRow(c, stored, true)
+	return &row, nil
+}
+
+func encodeHostReport(r *HostReport, limit int) ([]byte, error) {
+	payload, err := json.Marshal(r)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "encode report", Err: err}
+	}
+	if len(payload) > limit {
+		return nil, Errorf(KindInvalidArgument, "the report would be larger than %d MiB; leave out some sections", limit>>20)
+	}
+	return payload, nil
+}
+
+func hostReportRow(c *Call, r *storage.HostReport, manages bool) HostReportRow {
+	titles := []string{}
+	for _, kind := range reportSections {
+		if slices.Contains(r.Sections, kind.name) {
+			titles = append(titles, kind.title)
+		}
+	}
+	return HostReportRow{
+		ID: r.ID, HostID: r.HostID, CreatedAtMs: r.CreatedAtMs, CreatedBy: r.CreatedBy, CreatedByName: r.CreatedByName,
+		Commands: r.Commands, Values: r.Values, Sections: titles, SizeBytes: r.SizeBytes, CanDelete: manages || madeBy(r, c.Caller),
+	}
+}
+
+func madeBy(r *storage.HostReport, caller *Caller) bool {
+	return r.CreatedBy != "" && r.CreatedBy == caller.UserID
+}
+
+func (s *Service) listHostReports(ctx context.Context, c *Call, req *ListHostReportsRequest) (*HostReportsPage, error) {
+	page, err := req.page()
+	if err != nil {
+		return nil, err
+	}
+	reports, next, total, err := s.db.HostReports().List(ctx, c.Host.ID, page)
+	if err != nil {
+		return nil, listError("list reports", err)
+	}
+	manages, err := s.allowed(ctx, c, authz.HostsManage)
+	if err != nil {
+		return nil, err
+	}
+	out := &HostReportsPage{Reports: make([]HostReportRow, len(reports)), NextCursor: next, Total: total}
+	if s.settings != nil {
+		out.RetentionDays = s.settings.ReportRetentionDays()
+	}
+	for i, r := range reports {
+		out.Reports[i] = hostReportRow(c, r, manages)
+	}
+	return out, nil
+}
+
+// allowed reports whether the caller may do action in the call's project.
+func (s *Service) allowed(ctx context.Context, c *Call, action authz.Action) (bool, error) {
+	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
+	var denied *authz.Denied
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &denied):
+		return false, nil
+	}
+	return false, fromAuthz(err)
+}
+
+func (s *Service) storedHostReport(ctx context.Context, c *Call, id string) (*storage.HostReport, error) {
+	c.setMeta("report_id", TruncateForAudit(id, 64))
+	r, err := s.db.HostReports().Get(ctx, c.Host.ID, id)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "report not found")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load report", Err: err}
+	}
+	return r, nil
+}
+
+func (s *Service) deleteHostReport(ctx context.Context, c *Call, req *StoredHostReportRequest) (*Done, error) {
+	r, err := s.storedHostReport(ctx, c, req.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !madeBy(r, c.Caller) {
+		if err := s.mayInProject(ctx, c.Caller, authz.HostsManage, c.Resource.ProjectID); err != nil {
+			return nil, fromAuthz(err)
+		}
+	}
+	if err := s.db.HostReports().Delete(ctx, c.Host.ID, r.ID); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "delete report", Err: err}
+	}
+	return &Done{}, nil
+}
+
+func (s *Service) getHostReport(ctx context.Context, c *Call, req *StoredHostReportRequest) (*HostReport, error) {
+	if req.Download {
+		c.action = "host.report.download"
+		c.setMeta("format", req.Format)
+	}
+	stored, err := s.storedHostReport(ctx, c, req.ID)
+	if err != nil {
+		return nil, err
+	}
+	return s.openHostReport(ctx, c, stored)
+}
+
+// openHostReport reads a stored report as the caller may see it now.
+func (s *Service) openHostReport(ctx context.Context, c *Call, stored *storage.HostReport) (*HostReport, error) {
+	if stored.Format > hostReportFormat {
+		return nil, Errorf(KindUnsupported, "the report was made by a newer version of the server")
+	}
+	var parts map[string]json.RawMessage
+	var sections []ReportSection
+	if err := errors.Join(json.Unmarshal(stored.Payload, &parts), json.Unmarshal(parts["sections"], &sections)); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "read report", Err: err}
+	}
+	// What the caller may not see goes before anything is read from it.
+	for i := range sections {
+		needs, err := s.reportSectionNeeds(ctx, c, &sections[i])
+		if err != nil {
+			return nil, err
+		}
+		if needs != "" {
+			sections[i] = ReportSection{Section: sections[i].Section, Title: sections[i].Title, State: ReportNotPermitted, Needs: needs}
+		}
+		if sections[i].State != ReportIncluded {
+			delete(parts, sections[i].Section)
+		}
+	}
+	out := &HostReport{}
+	raw, err := json.Marshal(parts)
+	if err == nil {
+		err = json.Unmarshal(raw, out)
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "read report", Err: err}
+	}
+	out.Sections = sections
+	return out, s.hideReportRows(ctx, c, out)
+}
+
+// reportSectionNeeds is the permission that the caller lacks for a stored
+// section, or empty. What its author lacked stays missing for everyone.
+func (s *Service) reportSectionNeeds(ctx context.Context, c *Call, sec *ReportSection) (authz.Action, error) {
+	i := slices.IndexFunc(reportSections, func(kind reportSection) bool { return kind.name == sec.Section })
+	if i < 0 {
+		return "", &Error{Kind: KindInternal, Msg: "read report", Err: fmt.Errorf("unknown section %q", sec.Section)}
+	}
+	if sec.State == ReportNotPermitted {
+		return sec.Needs, nil
+	}
+	needs := []authz.Action{reportSections[i].needs}
+	if sec.Secrets {
+		needs = append(needs, authz.InventorySecrets)
+	}
+	for _, action := range needs {
+		if ok, err := s.allowed(ctx, c, action); err != nil || !ok {
+			return action, err
+		}
+	}
+	return "", nil
+}
+
+// hideReportRows takes out what the views hide inside a section that the
+// caller may see: when a key logged in, and alerts of some kinds.
+func (s *Service) hideReportRows(ctx context.Context, c *Call, r *HostReport) error {
+	history, err := s.allowed(ctx, c, authz.InventoryHistory)
+	if err != nil {
+		return err
+	}
+	if r.SSH != nil && !history {
+		for i := range r.SSH.Keys.Items {
+			r.SSH.Keys.Items[i].LastLogin = nil
+		}
+	}
+	kinds, err := s.visibleAlertKinds(ctx, c)
+	if err != nil {
+		return err
+	}
+	if r.Alerts != nil && len(kinds) < len(alertKindNames()) {
+		r.hideAlerts(kinds)
+	}
+	return nil
+}
+
+// hideAlerts leaves only alerts of kinds. How many others there were, also
+// among those that the report left out, is not said.
+func (r *HostReport) hideAlerts(kinds []string) {
+	wasCut := r.Alerts.Cut()
+	r.Alerts.Items = slices.DeleteFunc(r.Alerts.Items, func(a AlertView) bool { return !slices.Contains(kinds, a.Kind) })
+	r.Alerts.Total = len(r.Alerts.Items)
+	for i := range r.Sections {
+		if sec := &r.Sections[i]; sec.Section == "alerts" {
+			sec.hiddenAlertKinds(kinds)
+			if wasCut {
+				sec.incomplete("There were more alerts than the report has.")
+			}
+		}
+	}
+}

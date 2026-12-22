@@ -1828,6 +1828,423 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/alert_channels": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. The oldest first, without the values of the settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List alert channels",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the\nsettings of the kind are required; it starts on. The settings are stored encrypted and never\nreturned. A URL must be https:// and lead to a public address, or to one that the\nserver's operator allowed with --alert-channel-allow. A project may have 20.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Create an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The channel",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.AlertChannelCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the project has as many channels as it may have",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "no key to encrypt with",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/alert_channels/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Its messages are deleted too, also those not sent yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Delete an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Absent fields and settings stay; an empty setting is removed. Turning a\nchannel off gives up the messages that were not sent yet.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Change an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "the stored settings cannot be read: send all of them",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/alert_channels/{id}/test": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. Sends one message without alerts and waits for the answer, at most\n10 seconds. A message that did not arrive is a 200 with ok false and the reason.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Test an alert channel",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelTest"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/alert_deliveries/{id}/retry": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. The ids are in the deliveries of an alert. The message goes out\nwithin seconds, with all its attempts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Send a failed alert message again",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Delivery ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "it has not failed, or its channel is off",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/alert_rules": {
             "get": {
                 "security": [
@@ -4957,6 +5374,386 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/report/contents": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The sections of a report, in its order: whether the caller may have it,\nwhether there is data, when it was collected and what is missing.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "What a report on the host would have",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportContents"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/reports": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The stored reports, the newest first, without their data.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "List a host's reports",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stores one document with what the server has stored about the host, and answers\nwith its entry in the list. Nothing is read from the agent, so it works for an\noffline or archived host. Each section needs the permission of its view; one the\ncaller may not see, left out or has no data is still named. Long lists are cut,\nwith their total and order. Commands and values of environment variables are only\nin it when asked for; secrets in them are masked by pattern, whatever the host's\npolicy. A report never changes. Recorded in the activity log. Rate limited.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Make a report on a host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Sections (all if empty: findings, alerts, config, ssh, logins, autostart, containers, environment, history, processes, listeners, services, packages) and options",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CreateHostReportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportRow"
+                        }
+                    },
+                    "400": {
+                        "description": "unknown section, or the report would be larger than 16 MiB",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read, or inventory:secrets for values",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "busy with other reports for 10 seconds; try again",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/reports/{rid}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The report as an HTML file that needs nothing else, or its data as JSON. A section\nneeds the permission of its view now, whoever made the report, and\ninventory:secrets if it has commands or values that only those may see; one that\nis missing is named as not permitted. Recorded in the activity log.",
+                "produces": [
+                    "application/json",
+                    "text/html"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Read a report on a host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Report ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "html (default) | json",
+                        "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "It is saved, not looked at: for the activity log",
+                        "name": "download",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReport"
+                        }
+                    },
+                    "400": {
+                        "description": "unknown format",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For who made it, and for hosts:manage. Recorded in the activity log.",
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Delete a report on a host",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Report ID",
+                        "name": "rid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "deleted"
+                    },
+                    "403": {
+                        "description": "someone else made it, and hosts:manage is missing",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/ssh-audit": {
             "get": {
                 "security": [
@@ -7470,9 +8267,172 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelFields": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "settings": {
+                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelTest": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "description": "Error is why it did not arrive.",
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelView": {
+            "type": "object",
+            "properties": {
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "json",
+                        "slack",
+                        "feishu"
+                    ]
+                },
+                "last_error": {
+                    "description": "LastError is why the last message did not arrive, absent once one\narrived again.",
+                    "type": "string"
+                },
+                "last_error_at_ms": {
+                    "type": "integer"
+                },
+                "last_ok_at_ms": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "settings": {
+                    "description": "Settings are the names of the settings that are stored. Their values\nare never returned.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "target": {
+                    "description": "Target says where it sends to: the host of a URL.",
+                    "type": "string"
+                },
+                "updated_at_ms": {
+                    "type": "integer"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "updated_by_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage": {
+            "type": "object",
+            "properties": {
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView": {
+            "type": "object",
+            "properties": {
+                "attempts": {
+                    "type": "integer"
+                },
+                "channel_id": {
+                    "type": "string"
+                },
+                "channel_name": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "event": {
+                    "type": "string",
+                    "enum": [
+                        "opened",
+                        "resolved"
+                    ]
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "description": "ID is absent while it waits to join a message.",
+                    "type": "string"
+                },
+                "next_attempt_at_ms": {
+                    "description": "NextAttemptAtMs is when a pending one is sent, at the earliest.",
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "sent",
+                        "failed"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertRuleFields": {
             "type": "object",
             "properties": {
+                "channel_ids": {
+                    "description": "ChannelIDs are where the rule sends its alerts, replaced as a\nwhole.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "enabled": {
                     "description": "Enabled turns the rule on, for what happens from now on, or off,\nwhich resolves its active alerts.",
                     "type": "boolean"
@@ -7514,6 +8474,13 @@ const docTemplate = `{
                 "builtin": {
                     "description": "Builtin rules cannot be deleted.",
                     "type": "boolean"
+                },
+                "channels": {
+                    "description": "Channels are where it sends its alerts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel"
+                    }
                 },
                 "cooldown_sec": {
                     "description": "CooldownSec: what comes back this soon after its alert finished\nopens the same alert again.",
@@ -7607,6 +8574,16 @@ const docTemplate = `{
                     "description": "Count is how often it happened.",
                     "type": "integer"
                 },
+                "deliveries": {
+                    "description": "Deliveries are what channels were told about it, or will be: the last\n50, the latest first. DeliveriesTotal counts all. A list of alerts\nleaves them out.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView"
+                    }
+                },
+                "deliveries_total": {
+                    "type": "integer"
+                },
                 "detail": {
                     "type": "string"
                 },
@@ -7698,6 +8675,10 @@ const docTemplate = `{
                     "additionalProperties": {
                         "type": "integer"
                     }
+                },
+                "failing_channels": {
+                    "description": "FailingChannels counts the channels that are on and whose last\nmessage did not arrive.",
+                    "type": "integer"
                 },
                 "open": {
                     "type": "integer"
@@ -8530,10 +9511,38 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.CreateHostReportRequest": {
+            "type": "object",
+            "properties": {
+                "commands": {
+                    "description": "Commands: include commands, as the caller may see them.",
+                    "type": "boolean"
+                },
+                "sections": {
+                    "description": "Sections to put in; all when empty.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "values": {
+                    "description": "Values: include the values of environment variables. Needs\ninventory:secrets.",
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult": {
             "type": "object",
             "properties": {
                 "removed": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel": {
+            "type": "object",
+            "properties": {
+                "deleted": {
                     "type": "boolean"
                 }
             }
@@ -9289,6 +10298,17 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostFact": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostListRead": {
             "type": "object",
             "properties": {
@@ -9386,6 +10406,168 @@ const docTemplate = `{
                 },
                 "unknown": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostReport": {
+            "type": "object",
+            "properties": {
+                "alerts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView"
+                },
+                "autostart": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry"
+                },
+                "commands": {
+                    "description": "Commands: commands are in it, as far as GeneratedBy may see them.",
+                    "type": "boolean"
+                },
+                "config": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportLeak"
+                },
+                "containers": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportContainers"
+                },
+                "environment": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEnvVar"
+                },
+                "findings": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportFindings"
+                },
+                "generated_at_unix": {
+                    "type": "integer"
+                },
+                "generated_by": {
+                    "type": "string"
+                },
+                "history": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHistory"
+                },
+                "host": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHost"
+                },
+                "listeners": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
+                },
+                "logins": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventsSummary"
+                },
+                "masked_values": {
+                    "type": "integer"
+                },
+                "packages": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
+                },
+                "processes": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportProcess"
+                },
+                "redaction": {
+                    "description": "Redaction of the commands, and how many secrets were masked in all.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                },
+                "schema_version": {
+                    "type": "integer"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection"
+                    }
+                },
+                "services": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
+                },
+                "ssh": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSH"
+                },
+                "values": {
+                    "description": "Values: values of environment variables are in it.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostReportContents": {
+            "type": "object",
+            "properties": {
+                "can_see_values": {
+                    "description": "CanSeeValues: the caller may put values of environment variables in.",
+                    "type": "boolean"
+                },
+                "online": {
+                    "type": "boolean"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostReportRow": {
+            "type": "object",
+            "properties": {
+                "can_delete": {
+                    "description": "CanDelete: the caller made it or may manage hosts.",
+                    "type": "boolean"
+                },
+                "commands": {
+                    "description": "Commands and Values: they were asked for.",
+                    "type": "boolean"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "created_by_name": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "sections": {
+                    "description": "Sections are the titles of those with data.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "size_bytes": {
+                    "description": "SizeBytes is what it takes in the database.",
+                    "type": "integer"
+                },
+                "values": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostReportsPage": {
+            "type": "object",
+            "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
+                "reports": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportRow"
+                    }
+                },
+                "retention_days": {
+                    "description": "RetentionDays is how long reports are kept; 0 is forever.",
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },
@@ -10030,6 +11212,679 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportCommand": {
+            "type": "object",
+            "properties": {
+                "at_unix": {
+                    "type": "integer"
+                },
+                "command": {
+                    "type": "string"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportContainer": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "image": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "pod": {
+                    "type": "string"
+                },
+                "ports": {
+                    "description": "Ports, a published one such as 0.0.0.0:80-\u003e8080/tcp.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "privileged": {
+                    "type": "boolean"
+                },
+                "runtime": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportContainers": {
+            "type": "object",
+            "properties": {
+                "images": {
+                    "type": "integer"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportContainer"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportEntry": {
+            "type": "object",
+            "properties": {
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AutostartCommand"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "schedule": {
+                    "type": "string"
+                },
+                "trigger": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportEnvVar": {
+            "type": "object",
+            "properties": {
+                "files": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "processes": {
+                    "type": "integer"
+                },
+                "value": {
+                    "description": "Value has its secrets masked; absent in a report without values.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportFinding": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "check_id": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "evidence": {
+                    "type": "string"
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportFindings": {
+            "type": "object",
+            "properties": {
+                "counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportFinding"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportHistory": {
+            "type": "object",
+            "properties": {
+                "recent": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand"
+                },
+                "users": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_storage_CommandHistoryUse"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportHost": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "archived_at_unix": {
+                    "type": "integer"
+                },
+                "archived_by": {
+                    "type": "string"
+                },
+                "boot_time_unix": {
+                    "type": "integer"
+                },
+                "facts": {
+                    "description": "Facts are its addresses, system, hardware and agent.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFact"
+                    }
+                },
+                "first_seen_at_unix": {
+                    "type": "integer"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_seen_at_unix": {
+                    "type": "integer"
+                },
+                "machine_id": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean"
+                },
+                "project": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportItems": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFact"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source is where it is from, such as the package manager.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportLeak": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "location": {
+                    "type": "string"
+                },
+                "remediation": {
+                    "type": "string"
+                },
+                "risk": {
+                    "type": "string",
+                    "enum": [
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertView"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportCommand": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportCommand"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportEntry"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEnvVar": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportEnvVar"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportLeak": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportLeak"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportProcess": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportProcess"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSHAccount"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHSetting": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSSHSetting"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_SSHKeyView": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyView"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_storage_CommandHistoryUse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse"
+                    }
+                },
+                "order": {
+                    "description": "Order is how the rows are ordered, and so which ones a cut list has.",
+                    "type": "string"
+                },
+                "total": {
+                    "description": "Total is how many there are; more than Items when the list is cut.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportProcess": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "count": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSSH": {
+            "type": "object",
+            "properties": {
+                "accounts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHAccount"
+                },
+                "derived": {
+                    "description": "Derived: sshd did not print its settings; they are worked out from\nthe configuration files.",
+                    "type": "boolean"
+                },
+                "installed": {
+                    "type": "boolean"
+                },
+                "keys": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_SSHKeyView"
+                },
+                "settings": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportSSHSetting"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSSHAccount": {
+            "type": "object",
+            "properties": {
+                "authorized_keys": {
+                    "type": "integer"
+                },
+                "login_shell": {
+                    "type": "boolean"
+                },
+                "private_keys": {
+                    "type": "integer"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "uid": {
+                    "type": "integer"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSSHSetting": {
+            "type": "object",
+            "properties": {
+                "keyword": {
+                    "type": "string"
+                },
+                "root": {
+                    "description": "Root is the value for root where it differs.",
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportSection": {
+            "type": "object",
+            "properties": {
+                "collected_at_unix": {
+                    "description": "CollectedAtUnix is when the data was collected.",
+                    "type": "integer"
+                },
+                "incomplete": {
+                    "description": "Incomplete: the collection did not cover everything on the host.",
+                    "type": "boolean"
+                },
+                "needs": {
+                    "description": "Needs is the permission the caller lacks, when not_permitted.",
+                    "type": "string"
+                },
+                "notes": {
+                    "description": "Notes say what is missing and why.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "old": {
+                    "description": "Old: that was more than 48 hours ago.",
+                    "type": "boolean"
+                },
+                "secrets": {
+                    "description": "Secrets: it has commands or values that only inventory:secrets may\nsee.",
+                    "type": "boolean"
+                },
+                "section": {
+                    "type": "string",
+                    "enum": [
+                        "findings",
+                        "alerts",
+                        "config",
+                        "ssh",
+                        "logins",
+                        "autostart",
+                        "containers",
+                        "environment",
+                        "history",
+                        "processes",
+                        "listeners",
+                        "services",
+                        "packages"
+                    ]
+                },
+                "state": {
+                    "enum": [
+                        "included",
+                        "not_collected",
+                        "not_permitted",
+                        "left_out",
+                        "failed"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportState"
+                        }
+                    ]
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportState": {
+            "type": "string",
+            "enum": [
+                "included",
+                "not_collected",
+                "not_permitted",
+                "left_out",
+                "failed"
+            ],
+            "x-enum-varnames": [
+                "ReportIncluded",
+                "ReportNotCollected",
+                "ReportNotPermitted",
+                "ReportLeftOut",
+                "ReportFailed"
+            ]
+        },
+        "github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery": {
+            "type": "object",
+            "properties": {
+                "pending": {
+                    "type": "boolean"
                 }
             }
         },
@@ -11101,6 +12956,24 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse": {
+            "type": "object",
+            "properties": {
+                "commands": {
+                    "type": "integer"
+                },
+                "last_unix": {
+                    "description": "LastUnix is the time of the newest command that has one, 0 when\nnone does.",
+                    "type": "integer"
+                },
+                "shell": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_storage.Container": {
             "type": "object",
             "properties": {
@@ -11457,9 +13330,42 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.AlertChannelCreateRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "json",
+                        "slack",
+                        "feishu"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "settings": {
+                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "internal_api.AlertRuleCreateRequest": {
             "type": "object",
             "properties": {
+                "channel_ids": {
+                    "description": "ChannelIDs are where the rule sends its alerts, replaced as a\nwhole.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "enabled": {
                     "description": "Enabled turns the rule on, for what happens from now on, or off,\nwhich resolves its active alerts.",
                     "type": "boolean"
@@ -12404,6 +14310,10 @@ const docTemplate = `{
                 },
                 "current_user": {
                     "type": "string"
+                },
+                "duplicate_agent": {
+                    "description": "DuplicateAgent: two running agents share this host's identity (started\ntwice, or a copied data directory) and have kept cutting each other's\nlink in the last minutes. Single host only, not in the list.",
+                    "type": "boolean"
                 },
                 "egress_ip": {
                     "type": "string"

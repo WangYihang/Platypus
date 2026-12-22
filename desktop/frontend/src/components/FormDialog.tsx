@@ -18,6 +18,8 @@ interface Props {
     title: ReactNode;
     description?: ReactNode;
     submitLabel?: string;
+    // "Close" where what was done stays done.
+    cancelLabel?: string;
     submitDisabled?: boolean;
     // For what cannot be undone, such as running a command.
     destructive?: boolean;
@@ -41,6 +43,7 @@ export default function FormDialog({
     title,
     description,
     submitLabel = "Save",
+    cancelLabel = "Cancel",
     submitDisabled = false,
     destructive = false,
     wide = false,
@@ -90,7 +93,7 @@ export default function FormDialog({
                     <InlineError error={error} />
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => change(false)}>
-                            Cancel
+                            {cancelLabel}
                         </Button>
                         {extraActions}
                         <Button type="submit" variant={destructive ? "destructive" : "default"} loading={submitting} disabled={submitDisabled}>

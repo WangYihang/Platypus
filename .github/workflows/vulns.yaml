@@ -1,0 +1,34 @@
+name: Vulnerabilities
+
+# Known vulnerabilities in the Go, npm and Rust dependencies. Every week
+# too: advisories appear without a commit here.
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vulns-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vulns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - run: scripts/task vulns

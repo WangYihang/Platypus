@@ -11,7 +11,7 @@ import type { PluginUIProps } from "./plugins/registry";
 // FilesTab is the file browser of the host. It fills the height it is given
 // and scrolls inside. ?file= opens it at a file.
 export default function FilesTab({ projectID, agentID, active }: PluginUIProps) {
-    const { host, role } = useHostContext();
+    const { host, access } = useHostContext();
     const { openShell } = useTerminals();
     const [params] = useSearchParams();
     const asked = active ? (params.get("file") ?? "") : "";
@@ -26,8 +26,10 @@ export default function FilesTab({ projectID, agentID, active }: PluginUIProps) 
             sessionHash={agentID}
             host={host}
             active={active}
+            canWrite={access.can("files:write")}
+            canDelete={access.can("files:delete")}
             onOpenTerminal={
-                whyNoTerminal(host, role)
+                whyNoTerminal(host, access)
                     ? undefined
                     : (initialCommand) => openShell({ projectID, host, initialCommand })
             }

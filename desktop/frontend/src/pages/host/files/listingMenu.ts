@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 
 import type { FileEntryDTO } from "../../../platform/App.web";
 import type FileContextMenu from "./FileContextMenu";
+import type { FileRights } from "./keymap";
 
 type MenuProps = Omit<ComponentProps<typeof FileContextMenu>, "children">;
 
@@ -16,12 +17,26 @@ export interface ListingMenuActions {
     open: (entry: FileEntryDTO) => void;
     edit: (entry: FileEntryDTO) => void;
     isEditable: (entry: FileEntryDTO) => boolean;
-    rename: () => void;
-    chmod: () => void;
+    // Undefined when the caller may not change files.
+    rename?: () => void;
+    chmod?: () => void;
     copyPath: (entry: FileEntryDTO) => void;
     copyName: (entry: FileEntryDTO) => void;
     // Undefined when no terminal is available.
     openInTerminal?: (entry?: FileEntryDTO) => void;
+}
+
+interface FileChanges {
+    rename: () => void;
+    chmod: () => void;
+    move: (from: FileEntryDTO, toDir: string) => void;
+    create: { onNewFile: () => void; onNewFolder: () => void; onUploadHere: () => void };
+    remove: () => void;
+}
+
+// allowedChanges are those the caller may make; the others are missing.
+export function allowedChanges({ canWrite, canDelete }: FileRights, { remove, ...write }: FileChanges): Partial<FileChanges> {
+    return { ...(canWrite && write), ...(canDelete && { remove }) };
 }
 
 // menuTargetsOf is what a row menu acts on: the whole selection when

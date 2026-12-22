@@ -14,8 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { UPGRADE_STEPS, plural, upgradeReasons, useAgentUpgradeSummary } from "./agentUpgrades";
 import { Badge } from "@/components/ui/badge";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { useOpenTask } from "@/pages/tasks/useOpenTask";
 import { Alert } from "@/components/ui/alert";
 
@@ -23,7 +22,7 @@ import { Alert } from "@/components/ui/alert";
 // too old for the current plugins?" (#408). It sits above the host
 // list, says how many hosts need an agent upgrade and how many plugin
 // updates are waiting on it, expands to the per-host reasons, and
-// for an admin starts a bulk upgrade of the selected hosts or all
+// for who may upgrade agents starts a bulk upgrade of the selected hosts or all
 // affected ones, whose task page takes over. Hidden when nothing is
 // affected.
 //
@@ -31,7 +30,7 @@ import { Alert } from "@/components/ui/alert";
 // held-back plugins by itself, so the banner empties on its own as the
 // summary refetches.
 export default function AgentUpgradeBanner({ projectID }: { projectID: string }) {
-    const admin = hasRole(useProjectRole(projectID), "admin");
+    const mayUpgrade = useAccess(projectID).can("hosts:upgrade");
     const openTask = useOpenTask();
     const { data: summary } = useAgentUpgradeSummary(projectID);
     const [expanded, setExpanded] = useState(false);
@@ -63,7 +62,7 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                             {expanded ? <ChevronDown /> : <ChevronRight />}
                             {expanded ? "Hide hosts" : "Show hosts"}
                         </Button>
-                        {admin && (
+                        {mayUpgrade && (
                             <Button
                                 size="sm"
                                 onClick={() => setConfirm("all")}
@@ -93,7 +92,7 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                         })
                     }
                     onUpgradeSelected={() => setConfirm("selected")}
-                    admin={admin}
+                    mayUpgrade={mayUpgrade}
                 />
             )}
 
@@ -138,14 +137,14 @@ function HostList({
     selected,
     onToggle,
     onUpgradeSelected,
-    admin,
+    mayUpgrade,
 }: {
     summary: AgentUpgradeSummary;
     selected: Set<string>;
     onToggle: (agentID: string) => void;
     onUpgradeSelected: () => void;
     /** Whether the caller may upgrade them. */
-    admin: boolean;
+    mayUpgrade: boolean;
 }) {
     const latest = summary.latest_agent_version || undefined;
     return (
@@ -160,10 +159,10 @@ function HostList({
                         gap: space[2],
                         padding: `${space[2]} 0`,
                         borderTop: `1px solid ${palette.border}`,
-                        cursor: admin && h.online ? "pointer" : "default",
+                        cursor: mayUpgrade && h.online ? "pointer" : "default",
                     }}
                 >
-                    {admin && (
+                    {mayUpgrade && (
                         <Checkbox
                             checked={selected.has(h.agent_id)}
                             disabled={!h.online}
@@ -188,7 +187,7 @@ function HostList({
                     </div>
                 </label>
             ))}
-            {admin && (
+            {mayUpgrade && (
                 <Button
                     size="sm"
                     variant="outline"

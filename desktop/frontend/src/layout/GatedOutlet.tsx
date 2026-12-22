@@ -1,19 +1,18 @@
 import { Outlet } from "react-router-dom";
 
 import StateView from "@/components/StateView";
-import { hasRole } from "@/lib/roles";
 
-import { activePage, allPages } from "./nav";
+import { activePage, allPages, mayOpen } from "./nav";
 import { useNavScope } from "./SubNav";
 
-// GatedOutlet is the routed sub-page, or which role it needs when someone
-// follows a link to one their role does not reach.
+// GatedOutlet is the routed sub-page, or what it needs when someone follows
+// a link to one that is not for them.
 export default function GatedOutlet() {
-    const { pages, path, role } = useNavScope();
+    const { pages, path, access } = useNavScope();
     const page = activePage(allPages(pages), path);
-    if (page?.minRole && !hasRole(role, page.minRole)) {
-        if (!role) return <StateView state="loading" />;
-        return <StateView state="denied" what={`the page "${page.label}"`} role={page.minRole} />;
+    if (page?.needs && !mayOpen(access, page)) {
+        if (!access.known) return <StateView state="loading" error={access.error} onRetry={access.refetch} />;
+        return <StateView state="denied" what={`the page "${page.label}"`} need={access.need(page.needs[0])} />;
     }
     return <Outlet />;
 }

@@ -76,6 +76,26 @@ type HeldPermissions struct {
 	Catalog []*storage.Permission
 }
 
+// AccessRequest asks what the caller may do on the server and, when
+// Project names one, in that project.
+type AccessRequest struct {
+	Project string
+}
+
+func (*AccessRequest) scope() Scope { return Scope{} }
+
+// Access is every permission there is and whether the caller may use it.
+type Access struct {
+	Permissions []PermissionAccess
+}
+
+// PermissionAccess is one permission, and whether the caller may use it.
+type PermissionAccess struct {
+	Slug        string
+	Description string
+	Held        bool
+}
+
 func patAudit(action string) *AuditSpec {
 	return &AuditSpec{Category: storage.CategoryAdmin, Action: action}
 }
@@ -90,6 +110,7 @@ func (s *Service) registerAccountTokens() {
 		Name: "revoke_pat", Action: authz.Authenticated, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
 	}, s.revokePAT)
 	s.ListMyPermissions = define(s, Spec{Name: "list_my_permissions", Action: authz.Authenticated}, s.listMyPermissions)
+	s.GetAccess = define(s, Spec{Name: "get_access", Action: authz.Authenticated}, s.getAccess)
 }
 
 // patScopes checks the requested scopes against what the caller
@@ -197,6 +218,28 @@ func (s *Service) listMyPermissions(ctx context.Context, c *Call, _ *AuthRequest
 		return nil, &Error{Kind: KindInternal, Msg: "list permissions", Err: err}
 	}
 	return &HeldPermissions{Permissions: held, Catalog: catalog}, nil
+}
+
+// getAccess answers for a project the caller is not in as for one that
+// does not exist: nothing there is held.
+func (s *Service) getAccess(ctx context.Context, c *Call, req *AccessRequest) (*Access, error) {
+	catalog, err := s.db.Permissions().List(ctx)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "list permissions", Err: err}
+	}
+	slugs := make([]string, len(catalog))
+	for i, p := range catalog {
+		slugs[i] = p.Slug
+	}
+	held, err := s.authz.HeldIn(ctx, &c.Caller.Principal, req.Project, slugs)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "lookup role", Err: err}
+	}
+	out := &Access{Permissions: make([]PermissionAccess, len(catalog))}
+	for i, p := range catalog {
+		out.Permissions[i] = PermissionAccess{Slug: p.Slug, Description: p.Description, Held: slices.Contains(held, p.Slug)}
+	}
+	return out, nil
 }
 
 // RecordMCPClient keeps which AI client connected with the caller's

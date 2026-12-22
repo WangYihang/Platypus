@@ -6,6 +6,7 @@ import InfoTab from "../InfoTab";
 import LogsTab from "../logs/LogsTab";
 import PluginsTab from "../PluginsTab";
 import ProcessesTab from "../ProcessesTab";
+import ReportsTab from "../ReportsTab";
 import SecurityTab from "../SecurityTab";
 import SessionsTab from "../SessionsTab";
 import type { HostViewKey } from "../views";
@@ -44,6 +45,7 @@ export interface PluginUIProps {
 // HOST_VIEW_COMPONENTS renders the views listed in ../views.
 export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIProps>> = {
     info: InfoTab,
+    reports: ReportsTab,
     files: FilesTab,
     processes: ProcessesTab,
     sessions: SessionsTab,

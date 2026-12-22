@@ -130,7 +130,7 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                     Save
                 </Button>
             }
-            footer="Viewing values needs inventory:secrets, the command history and logins inventory:history, and collecting on demand inventory:refresh. Every view, collection and policy change is recorded in the activity log."
+            footer="Viewing values needs inventory:secrets, the command history and logins inventory:history, and collecting on demand inventory:refresh. Every view, collection and policy change is recorded in the activity log. A change does not reach host reports that are stored."
         >
             <SettingRow
                 label="Collection and redaction"

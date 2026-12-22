@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -65,4 +66,24 @@ func TestHeartbeatStoresLatency(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the heartbeat outlived its link")
 	}
+}
+
+// The host says so while two agents compete for its link.
+func TestGetHostShowsDuplicateAgent(t *testing.T) {
+	f := newFixture(t)
+	links := core.NewAgentLinkService()
+	svc := New(Deps{DB: f.db, Links: links})
+	want := func(dup bool) {
+		t.Helper()
+		v, err := svc.GetHost.Do(context.Background(), f.callers["viewer"],
+			&GetHostRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}})
+		if err != nil || v.DuplicateAgent != dup {
+			t.Fatalf("duplicate_agent = %+v, %v; want %v", v, err, dup)
+		}
+	}
+	want(false)
+	for _, id := range []string{"1", "2", "3", "4"} {
+		links.NoteDisplaced(core.LinkDisplaced{AgentID: f.hostA.AgentID, LinkSessionID: id, Young: true})
+	}
+	want(true)
 }

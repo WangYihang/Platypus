@@ -50,6 +50,7 @@ vars:
   GOLANGCI_LINT_VERSION: '{{.GOLANGCI_LINT_VERSION | default "v2.16.0"}}'
   GOLANGCI_LINT: '{{.GO}} run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}'
   OSV_SCANNER_VERSION: '{{.OSV_SCANNER_VERSION | default "v2.7.1"}}'
+  GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.11.0
   # Same version as the swaggo/swag library in go.mod.
   SWAG: '{{.SWAG | default (printf "%s github.com/swaggo/swag/cmd/swag@v1.16.6" .GO_RUN_TOOL)}}'
 
@@ -219,7 +220,7 @@ tasks:
                       oxlint, docs typecheck, complexity ratchet
         task test     cargo test, go test -race, desktop Go, vitest
         web UI        production bundle (vite build)
-        vulns         osv-scanner (pinned) over every lockfile
+        vulns         known vulnerabilities in the dependencies (see vulns)
       Arguments narrow every step to the same scopes. The slower build-only
       steps (docs site build, desktop package, Docker images) stay separate.
     vars:
@@ -234,10 +235,23 @@ tasks:
         vars: { SCOPES: '{{.SCOPES}}', FROM_CHECK: '1' }
       - task: _web:bundle
         if: '{{has "ts" (splitList " " .SCOPES)}}'
-      - task: _vulns
+      - task: vulns
         if: '{{has "vulns" (splitList " " .SCOPES)}}'
       - cmd: printf '\033[32m✓ task check passed (%s)\033[0m\n' "{{.SCOPES}}"
         silent: true
+
+  vulns:
+    desc: 'Known vulnerabilities in the Go, npm and Rust dependencies'
+    summary: |
+      osv-scanner over every lockfile (Go, pnpm, Cargo) and govulncheck over
+      both Go modules, which also covers the standard library; both pinned.
+      osv-scanner fails on any advisory, reached or not. Needs the network.
+      .github/workflows/vulns.yaml runs it every week.
+    cmds:
+      - '{{.GO_RUN_TOOL}} github.com/google/osv-scanner/v2/cmd/osv-scanner@{{.OSV_SCANNER_VERSION}} scan source -r .'
+      - '{{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./...'
+      - cmd: '{{.GO_RUN_TOOL}} {{.GOVULNCHECK}} ./...'
+        dir: desktop
 
   gen:
     desc: 'Protobuf, swagger, config reference, Wails bindings, Helm copies  [-- proto swagger config wails helm]'
@@ -1048,12 +1062,6 @@ tasks:
           export PLATYPUS_TEST_POSTGRES_URL="postgres://postgres:bench@$addr/postgres?sslmode=disable"
         fi
         {{.GO}} test -p 1 -run "^$" -bench "{{.BENCH | default "Inventory"}}" -benchmem -benchtime={{.BENCHTIME | default "500ms"}} -timeout=3600s ./internal/storage ./internal/operations
-
-  # Scans every lockfile (Go, pnpm, Cargo) against osv.dev.
-  _vulns:
-    internal: true
-    cmds:
-      - '{{.GO_RUN_TOOL}} github.com/google/osv-scanner/v2/cmd/osv-scanner@{{.OSV_SCANNER_VERSION}} scan source -r .'
 
   # fmt
 

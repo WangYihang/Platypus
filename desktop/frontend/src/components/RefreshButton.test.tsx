@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { usePagedList } from "@/lib/queries/paged";
-import { NOT_OF_PAGE } from "@/lib/refreshPage";
+import { NO_AGE, NOT_OF_PAGE } from "@/lib/refreshPage";
 
 import RefreshButton from "./RefreshButton";
 
@@ -16,6 +16,8 @@ function Page() {
     usePagedList(["search"], api.search, { once: true });
     useQuery({ queryKey: ["hidden"], queryFn: api.hidden, enabled: false });
     useQuery({ queryKey: ["frame"], queryFn: api.frame, meta: NOT_OF_PAGE });
+    // Loaded long ago, and nothing the user looks at.
+    useQuery({ queryKey: ["may"], queryFn: () => true, initialData: true, initialDataUpdatedAt: 1, staleTime: Infinity, meta: NO_AGE });
     return <p>{String(list.data)}</p>;
 }
 
@@ -65,5 +67,7 @@ it("says how old the page is", async () => {
     show();
     await screen.findByText("old");
     await userEvent.hover(button());
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Refresh this page\. Loaded at .*\d.* or later$/);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent(/^Refresh this page\. Loaded at .*\d.* or later$/);
+    expect(tooltip).not.toHaveTextContent(new Date(1).toLocaleTimeString());
 });

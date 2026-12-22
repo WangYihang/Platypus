@@ -163,13 +163,24 @@ func toolText(res *mcp.CallToolResult) string {
 // mintPATForTest issues a personal access token for u with scopes.
 func mintPATForTest(t *testing.T, db *storage.DB, u *user.User, scopes []string) string {
 	t.Helper()
+	return mintPATRow(t, db, u, scopes, false)
+}
+
+// mintEnforcedPAT is a token as issued today: its scopes bind on REST too.
+func mintEnforcedPAT(t *testing.T, db *storage.DB, u *user.User, scopes []string) string {
+	t.Helper()
+	return mintPATRow(t, db, u, scopes, true)
+}
+
+func mintPATRow(t *testing.T, db *storage.DB, u *user.User, scopes []string, enforced bool) string {
+	t.Helper()
 	id, _, hash, plaintext, err := optoken.Generate(optoken.PATPrefix)
 	if err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
 	if err := db.AuthTokens().CreatePAT(context.Background(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: u.ID, Name: "mcp-test", Scopes: scopes,
+		TokenID: id, SecretHash: hash, UserID: u.ID, Name: "mcp-test", Scopes: scopes, ScopesEnforced: enforced,
 		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}); err != nil {
 		t.Fatal(err)

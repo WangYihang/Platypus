@@ -99,7 +99,7 @@ function renderBrowser(file?: string) {
         <QueryClientProvider client={qc}>
             <TooltipProvider>
                 <RefreshButton />
-                <FileBrowser active projectID="default" sessionHash="h1" host={null} file={file} />
+                <FileBrowser active projectID="default" sessionHash="h1" host={null} canWrite canDelete file={file} />
             </TooltipProvider>
         </QueryClientProvider>,
     );

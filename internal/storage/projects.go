@@ -153,6 +153,55 @@ func (r *ProjectRepo) AddMember(ctx context.Context, projectID, userID string, r
 	return err
 }
 
+// Membership is a user's role in one project.
+type Membership struct {
+	ProjectID string
+	Role      user.Role
+}
+
+// InsertMember adds a member; a user who is one already is a unique
+// violation.
+func (r *ProjectRepo) InsertMember(ctx context.Context, projectID, userID string, role user.Role) error {
+	return insertMember(ctx, r.db, userID, Membership{ProjectID: projectID, Role: role})
+}
+
+func insertMember(ctx context.Context, db execer, userID string, m Membership) error {
+	_, err := db.ExecContext(ctx,
+		`INSERT INTO project_members (project_id, user_id, role) VALUES (?, ?, ?)`,
+		m.ProjectID, userID, string(m.Role))
+	return err
+}
+
+// UserProject is a project a user is a member of.
+type UserProject struct {
+	UserID      string
+	ProjectID   string
+	ProjectName string
+	Role        user.Role
+}
+
+// Memberships are the members of every project, by project name.
+func (r *ProjectRepo) Memberships(ctx context.Context) ([]*UserProject, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT m.user_id, p.id, p.name, m.role
+		  FROM project_members m
+		  JOIN projects p ON p.id = m.project_id
+		 ORDER BY p.name, p.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*UserProject
+	for rows.Next() {
+		var m UserProject
+		if err := rows.Scan(&m.UserID, &m.ProjectID, &m.ProjectName, &m.Role); err != nil {
+			return nil, err
+		}
+		out = append(out, &m)
+	}
+	return out, rows.Err()
+}
+
 func (r *ProjectRepo) RemoveMember(ctx context.Context, projectID, userID string) error {
 	res, err := r.db.ExecContext(ctx,
 		`DELETE FROM project_members WHERE project_id = ? AND user_id = ?`,
@@ -175,6 +224,45 @@ func (r *ProjectRepo) MemberRole(ctx context.Context, projectID, userID string) 
 		return "", err
 	}
 	return user.Role(role), nil
+}
+
+// RolesOfUser is userID's role in each project they are a member of, by
+// project id.
+func (r *ProjectRepo) RolesOfUser(ctx context.Context, userID string) (map[string]user.Role, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT project_id, role FROM project_members WHERE user_id = ?`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]user.Role{}
+	for rows.Next() {
+		var pid, role string
+		if err := rows.Scan(&pid, &role); err != nil {
+			return nil, err
+		}
+		out[pid] = user.Role(role)
+	}
+	return out, rows.Err()
+}
+
+// IDsUsingRole are the projects with a member whose role is slug.
+func (r *ProjectRepo) IDsUsingRole(ctx context.Context, slug string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT DISTINCT project_id FROM project_members WHERE role = ?`, slug)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var pid string
+		if err := rows.Scan(&pid); err != nil {
+			return nil, err
+		}
+		out = append(out, pid)
+	}
+	return out, rows.Err()
 }
 
 // ProjectMember is the shape returned by ListMembers.

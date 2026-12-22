@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import Disclosure from "@/components/Disclosure";
+import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import StatusDot from "@/components/StatusDot";
 import { Alert } from "@/components/ui/alert";
@@ -14,9 +15,8 @@ import { type Host, getHost, getHostSysInfo, listHostSessions } from "@/lib/api"
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs } from "@/lib/installedPlugins";
 import { qk } from "@/lib/queryKeys";
-import { hasRole } from "@/lib/roles";
 import { clockTime, hostLastSeen, hostOnline, hostPending } from "@/lib/time";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 
 import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
 import { useApprovalMutations } from "./fleet/useApprovalMutations";
@@ -41,7 +41,7 @@ interface Props {
 // on a phone), its heading, and the view.
 export default function HostView({ projectID, hostID, view: segment }: Props) {
     const project = useCurrentProject();
-    const role = useProjectRole(project.id);
+    const access = useAccess(project.id);
     const hostQuery = useQuery({
         queryKey: qk.host(projectID, hostID),
         queryFn: () => getHost(projectID, hostID),
@@ -52,9 +52,9 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
     const live = !!host?.agent_id && hostOnline(host);
-    // Only an admin may list the plugins. For others nothing is marked, and a
+    // Without the permission to list the plugins nothing is marked, and a
     // view that lacks one says so when it asks the host.
-    const canList = live && hasRole(role, "admin");
+    const canList = live && access.can("plugins:read");
     const { ids: installed } = useInstalledPluginIDs(projectID, canList ? (host?.agent_id ?? "") : "");
     const { view, moved } = findView(segment);
     const scroll = useScrollPerView(segment);
@@ -84,7 +84,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
             value={{
                 host,
                 hostID,
-                role,
+                access,
                 live,
                 installed,
                 sessions,
@@ -117,8 +117,8 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                                 {sidebar}
                             </Disclosure>
                         </div>
-                        <Banner host={host} live={live} canDecide={hasRole(role, "admin")} />
-                        <HostHeader host={host} role={role} live={live} />
+                        <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
+                        <HostHeader host={host} access={access} live={live} />
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
@@ -164,9 +164,10 @@ function useHostData(projectID: string, hostID: string, online: boolean) {
     return { sessions: sessions.data ?? [], sysInfo };
 }
 
-// Banner says what is unusual about the host: it waits for approval, or it
-// is away and the page shows what it last reported.
-function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecide: boolean }) {
+// Banner says what is unusual about the host: it waits for approval, two
+// agents compete for it, or it is away and the page shows what it last
+// reported.
+export function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecide: boolean }) {
     const { approveMu, rejectMu } = useApprovalMutations(host.project_id);
     if (hostPending(host)) {
         return (
@@ -202,8 +203,34 @@ function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecid
             </Alert>
         );
     }
-    if (live) return null;
-    return <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />;
+    const duplicate = host.duplicate_agent && <DuplicateAgent />;
+    if (live) return duplicate || null;
+    if (host.archived_at) {
+        return (
+            <Alert className="border-border-strong">
+                <strong className="font-medium text-text-primary">
+                    Archived <RelativeTime value={host.archived_at} />.
+                </strong>{" "}
+                This page shows what the host last reported. You can restore it from Hosts, Archived.
+            </Alert>
+        );
+    }
+    return (
+        <>
+            {duplicate}
+            <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />
+        </>
+    );
+}
+
+function DuplicateAgent() {
+    return (
+        <Alert tone="warning" title="Two agents are running with this host’s identity">
+            They keep cutting each other’s connection, which closes terminals and stops transfers. On the host, find
+            them with <code className="font-mono text-xs">pgrep -af platypus-agent</code> and stop one. If this machine
+            was copied from another, delete the agent’s data directory on the copy and enroll it again.
+        </Alert>
+    );
 }
 
 function NoSuchView({ segment, view, href }: { segment: string; view?: View; href: string }) {

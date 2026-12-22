@@ -177,6 +177,7 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                     description="Run a configuration audit to scan for credentials in environment variables, shell history, and known config files."
                     action={
                         <HostActionButton
+                needs="hosts:scan"
                             type="button"
                             size="sm"
                             onClick={() => reaudit.mutate({})}

@@ -7,6 +7,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (agent) One agent per data directory. Two agents with one identity cut
+  each other's link for ever, so terminals closed a few seconds after
+  opening. **A second agent started with the same data directory now exits
+  with code 1** and names the running one, also when that is an older agent
+  (Linux). Running the install command on a host with a running agent
+  therefore changes nothing: stop the agent first to replace it by hand or
+  to move it to another server. An agent whose certificate expired can
+  still be recovered with an install command alone. See
+  [one agent per data directory](docs/agent-link.md#one-agent-per-data-directory).
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -304,6 +314,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   another page that forwards to its first tab is no longer lost: when the
   forwarding came late, on a slow computer, it took you back to the page
   you had just left.
+- (terminal) A terminal that loses its host says why in a message, instead
+  of its tab just vanishing: the connection was lost (close code 4003,
+  `link_lost`), or the agent connected again and replaced it (4002,
+  `agent_reconnected`). When two agents with one identity keep doing that (a
+  copied machine, say), the host's page warns, `GET .../hosts/:hid` has
+  `duplicate_agent`, and the server logs `link.duplicate_agent` with both
+  addresses, at most every ten minutes. `link.displaced` and its metric now
+  also count links replaced from another replica. See
+  [when a terminal closes by itself](docs/terminal.md#when-a-terminal-closes-by-itself).
+
 - (server) IP locations are right again. With newer ip2region databases
   every field was shown one place off: the city as the province, the ISP
   as the city and the country code as the ISP, in the web UI, the API and
@@ -311,6 +331,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the API has the ISO code as `country_code`. Builds now take the
   database from one pinned upstream commit and check its SHA-256, where
   they took whatever upstream had that day.
+
+- (inventory) A masked policy now also masks a secret that is an argument of
+  its own in a process command line, as in `--password x`; only
+  `--password=x` was masked (#471). In recorded commands a secret after two
+  flags, as in `--password --token x`, was shown.
+
+- (users) Resetting a user's password or deleting a user now also checks
+  the user's role in each of their projects, and editing a role checks
+  each project where a member has it. Only a global admin makes or
+  changes a global admin.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser
@@ -488,6 +518,38 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (build) `task vulns` looks for known vulnerabilities in the Go, npm and
+  Rust dependencies (osv-scanner and govulncheck); a workflow runs it
+  every week. It found css-what in the website's build
+  (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), now
+  8.1.0: only the build used it, on this repository's own files (#558).
+
+- (ui) Give a user access to chosen projects from one place (#563), see
+  [permissions](docs/permissions.md#give-someone-one-project). *New user*
+  takes projects and the role in each, *Users* shows and changes them
+  later, and *Members* lets whoever may change the project's settings add
+  an existing user by exact name. Custom roles can be given, in a project
+  and globally, within what the caller holds. For the API:
+  `POST /api/v1/users` takes `projects: [{project_id, role}]`, all or
+  nothing; `GET /api/v1/users` has each user's `projects` and
+  `other_projects`, how many more the caller cannot see;
+  `POST /api/v1/projects/:pid/members` takes `username` in place of
+  `user_id`, 20 at once and then one a minute per user; new are
+  `GET /api/v1/projects/:pid/roles` and `GET /api/v1/users/roles`, the
+  roles with `assignable`. Adding a user id that does not exist answers
+  404, no longer 500.
+
+- (ui) **The *New user* dialog starts with the global role Viewer**, no
+  longer Operator (#563). By itself neither shows a project.
+
+- (ui) The web UI asks the server what the caller may do
+  (`GET /api/v1/account/access?project=<id>`) instead of comparing role
+  names (#563). A custom role now gets exactly the buttons and pages of
+  its permissions, and a page that is not for the caller names the
+  missing permission. The file browser no longer offers changes, or takes
+  dropped files, from who may only read files; the server refused them
+  before.
+
 - (docs) The old documentation site (`docs/platypus`), which described
   version 1, is removed. How to choose a terminal's shell is now in
   [docs/terminal.md](docs/terminal.md). A website for version 2 is in `website/`, not
@@ -524,6 +586,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `GET /api/v1/projects/:pid/hosts/places`, and `place=` in the host list.
   See [the host map](docs/hosts.md#the-host-map).
 
+- (ui) The project Overview shows the hosts, on the map or as the
+  topology: a card below **Needs attention** with a **Map | Topology**
+  switch, which the browser remembers, and a link to the full view. Only
+  the one shown is loaded. The page scrolls over it; zoom with the
+  buttons, with Ctrl or Cmd and the wheel, or with two fingers. The
+  topology, in the card and under *Hosts*, has zoom buttons and an **Open
+  a host** menu, so it can be used without a mouse. See [the project
+  overview](docs/hosts.md#the-project-overview).
+
 - (ui) *Topology* is no longer a sub-tab of *Hosts* but the other view of
   the host list: **List | Topology | Map** at the start of its toolbar. Its
   address, `/hosts/topology`, and the command palette entry stay, and the
@@ -554,6 +625,23 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   inventory status has `interval_seconds` per kind. Saving an SSH audit no
   longer holds SQLite's write lock while it counts the hosts that share a
   key.
+
+- (alerts) New findings about autostart and containers open alerts (#467),
+  under the existing rule *New security finding*. What is stored at the
+  upgrade is the baseline and opens none. They are collected once a day by
+  default, so such an alert can be a day late. After an incomplete
+  collection no finding counts as gone, except that a container runtime
+  which never answers does not hold back the findings of the others.
+
+- (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
+  webhook that gets JSON with an optional signature. Admins add them under
+  *Alerts → Channels* and choose them in rules; nothing is sent before
+  that. Messages name hosts, accounts, IP addresses and key fingerprints. A
+  message that does not arrive is tried 8 times over about 12 hours, and
+  the alert shows what became of it. That an alert is over is sent once it
+  has stayed so for 10 minutes. Internal addresses are refused unless the
+  server runs with the new `--alert-channel-allow`, and `HTTPS_PROXY` is not
+  used. See [alerts](docs/alerts.md#channels).
 
 - (ui, mcp) Connect an AI agent from the web UI (#550): *Account → AI
   agents → Connect an AI agent* asks for the client (Claude Code, Codex,
@@ -685,6 +773,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     what the role allows.
   - Landmarks, a skip link, one page heading, a visible keyboard focus and
     no motion for those who ask for none. No page scrolls sideways at 390px.
+- (hosts) **Report** on the page of a host makes one document with what the
+  server has stored about it (#471): findings, alerts, SSH, logins,
+  autostart, containers, processes, packages and more, each with its age
+  and with what is missing. It is stored and never changes; the new view
+  **Reports** lists a host's reports to open, download (HTML that prints
+  well and needs nothing else, or JSON) and delete. Works for offline and
+  archived hosts, whose page *Hosts → Archived* now links to. Commands and
+  environment values are only in it when asked for, with secrets masked
+  whatever the host's policy. A reader never sees more than the views show
+  them. `reports.retention_days` limits how long reports are kept (default:
+  forever). In the activity log as `host.report.*`. Migration 000079. See
+  [host report](docs/host-report.md).
 - (inventory) Autostart: what starts by itself on a Linux host, and what
   sudo allows (#443). The new inventory kind `autostart` stores cron and
   at jobs, systemd units, init scripts, shell, SSH and desktop startup

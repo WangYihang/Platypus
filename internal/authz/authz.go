@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -167,6 +168,16 @@ const (
 	AgentEnroll Action = "agent:enroll"
 	AgentLink   Action = "agent:link"
 )
+
+// serverAction reports whether action is a server permission: the
+// global role must hold it, whatever the project.
+func serverAction(action Action) bool {
+	switch action {
+	case ProjectsCreate, ProjectsDelete, AdminUsers, AdminRoles, AdminSettings:
+		return true
+	}
+	return false
+}
 
 // agentAction reports whether action is one only agents perform.
 func agentAction(action Action) bool { return action == AgentEnroll || action == AgentLink }
@@ -320,6 +331,14 @@ type Resource struct {
 	// in its project role otherwise, so nobody grants or takes over
 	// more than they have. A global admin holds everything.
 	Grants []string
+	// ProjectGrants are permissions a Server action acts over in single
+	// projects, by project id (the project roles of a user it changes).
+	// The principal must hold them in its role there.
+	ProjectGrants map[string][]string
+	// OverGlobalAdmin marks a Server action that makes or changes a
+	// global admin. As one passes every project check, only a global
+	// admin may do it.
+	OverGlobalAdmin bool
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
@@ -418,7 +437,7 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 		if err := a.serverAllows(ctx, p, action); err != nil {
 			return err
 		}
-		return a.holdsGrants(ctx, p, "", res.Grants)
+		return a.holdsServerGrants(ctx, p, res)
 	}
 	if res.ProjectID == "" {
 		return deny(ErrForbidden, "%s needs a project", action)
@@ -458,6 +477,23 @@ func (a *Authorizer) roleHolds(ctx context.Context, role string, action Action) 
 		return false, fmt.Errorf("role lookup: %w", err)
 	}
 	return ok, nil
+}
+
+// holdsServerGrants checks what a Server action hands out or acts over:
+// Grants in p's global role, ProjectGrants in its role in each project.
+func (a *Authorizer) holdsServerGrants(ctx context.Context, p *Principal, res Resource) error {
+	if res.OverGlobalAdmin && !p.IsGlobalAdmin() {
+		return deny(ErrForbidden, "cannot make or change a global admin: a role you do not hold")
+	}
+	if err := a.holdsGrants(ctx, p, "", res.Grants); err != nil {
+		return err
+	}
+	for _, pid := range slices.Sorted(maps.Keys(res.ProjectGrants)) {
+		if err := a.holdsGrants(ctx, p, pid, res.ProjectGrants[pid]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // holdsGrants checks that p holds every permission in grants: in its
@@ -649,6 +685,24 @@ func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res R
 		return false, nil
 	}
 	return false, err
+}
+
+// HeldIn returns which of perms p may use: a server permission anywhere,
+// any other in the project, so none of those without one. It is what
+// Authorize says of each, for a UI that offers only what will work.
+func (a *Authorizer) HeldIn(ctx context.Context, p *Principal, projectID string, perms []string) ([]string, error) {
+	var held []string
+	for _, perm := range perms {
+		action := Action(perm)
+		ok, err := a.Can(ctx, p, action, Resource{ProjectID: projectID, Server: serverAction(action)})
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			held = append(held, perm)
+		}
+	}
+	return held, nil
 }
 
 // SeesAllGlobalActivity answers which project-less activity rows

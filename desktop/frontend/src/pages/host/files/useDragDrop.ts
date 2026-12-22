@@ -24,6 +24,8 @@ interface UseDragDropOpts {
     projectID: string;
     sessionHash: string;
     currentPath: string;
+    /** Whether the caller may write files; if not, a drop does nothing. */
+    enabled: boolean;
     /** Fires once at the start of every non-empty drop sequence,
      *  before the first UploadFile / UploadBrowserFile call. The
      *  Files toolbar wires this to setTransfersDrawerOpen(true) so
@@ -40,6 +42,7 @@ export function useDragDrop({
     projectID,
     sessionHash,
     currentPath,
+    enabled,
     onStart,
     onFinished,
     onError,
@@ -60,6 +63,7 @@ export function useDragDrop({
 
     // --- Desktop: Wails OS drop --------------------------------------
     useEffect(() => {
+        if (!enabled) return;
         const handler = async (payload: { paths?: string[] }) => {
             const paths = payload?.paths || [];
             if (paths.length === 0) return;
@@ -84,15 +88,17 @@ export function useDragDrop({
         return () => {
             EventsOff("files:os-drop");
         };
-    }, [projectID, sessionHash, onStart, onFinished, onError, onProgress]);
+    }, [enabled, projectID, sessionHash, onStart, onFinished, onError, onProgress]);
 
     // --- Web: HTML5 drop handlers — returned so a container element
     // can spread them on.
     const dropHandlers = {
         onDragOver: (e: React.DragEvent) => {
             if (e.dataTransfer?.types?.includes("Files")) {
+                // Also when refused, or the browser would open the file.
                 e.preventDefault();
-                setDragOver(true);
+                if (enabled) setDragOver(true);
+                else e.dataTransfer.dropEffect = "none";
             }
         },
         onDragLeave: (e: React.DragEvent) => {
@@ -102,7 +108,7 @@ export function useDragDrop({
             e.preventDefault();
             setDragOver(false);
             const files = Array.from(e.dataTransfer?.files || []);
-            if (files.length === 0) return;
+            if (!enabled || files.length === 0) return;
             onStart?.();
             for (let i = 0; i < files.length; i++) {
                 const f = files[i];

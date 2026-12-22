@@ -3,11 +3,10 @@ import { Link } from "react-router-dom";
 import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
 import { useShell } from "@/layout/ProjectShell";
-import { projectHref, taskHref } from "@/layout/nav";
+import { TASKS, projectHref, taskHref } from "@/layout/nav";
 import type { Project } from "@/lib/api";
 import { useBulkTaskPages } from "@/lib/queries/bulkTasks";
-import { hasRole } from "@/lib/roles";
-import { useProjectRole } from "@/lib/useProjectRole";
+import { useAccess } from "@/lib/useAccess";
 import { hostsDone } from "@/pages/tasks/tasks";
 
 // RunningTasks is the bulk tasks of the project that have not finished, in
@@ -19,11 +18,11 @@ export default function RunningTasks() {
 }
 
 function Running({ project }: { project: Project }) {
-    const operator = hasRole(useProjectRole(project.id), "operator");
-    const { items, hasMore } = useBulkTaskPages(project.id, { active: true }, operator);
+    const shown = useAccess(project.id).can(...TASKS);
+    const { items, hasMore } = useBulkTaskPages(project.id, { active: true }, shown);
     const tasks = items ?? [];
     const [task] = tasks;
-    if (!operator || !task) return null;
+    if (!shown || !task) return null;
     const one = tasks.length === 1;
     return (
         <Button asChild variant="ghost" size="xs" className="font-normal text-text-secondary" data-testid="running-tasks">

@@ -3,6 +3,7 @@ import { stopClock } from "./clock";
 import type { Locator, Page } from "@playwright/test";
 import * as path from "node:path";
 
+import { fakeAlerts } from "../fixtures/alerts";
 import { loginAsAdmin } from "../fixtures/auth";
 import { SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
@@ -102,4 +103,12 @@ test("host history, empty", async ({ page, inventory }) => {
     await inventory.fake({ history: "empty" });
     await page.goto(`${HOST}/history`);
     await shoot(page, "host-history-empty", page.getByText("No command history recorded yet"));
+});
+
+test("alert channels", async ({ page }) => {
+    await fakeAlerts(page);
+    await page.goto(`${PROJECT}/alerts/channels`);
+    await shoot(page, "alert-channels", page.getByText("tickets.example.com:8443"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shoot(page, "alert-channels-phone", page.getByText("tickets.example.com:8443"));
 });

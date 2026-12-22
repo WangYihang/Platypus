@@ -348,7 +348,7 @@ func (s *Service) authEventPage(
 	if err != nil {
 		return nil, "", red, listError("list login events", err)
 	}
-	reds := s.newHostRedactors(historyRedactor)
+	reds := s.newHostRedactors(c, historyRedactor)
 	out := make([]AuthEventView, len(events))
 	hidden, cut := 0, 0
 	for i, e := range events {

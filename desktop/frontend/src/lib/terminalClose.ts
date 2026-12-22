@@ -10,6 +10,11 @@ export const CONNECTION_MOVED = "connection_moved";
 // follows the prefix. A named shell has no fallback.
 export const SHELL_FAILED = "shell_failed: ";
 
+// The host's agent connected again while the terminal ran on its earlier
+// link, or that link just ended. Both take the shell with them.
+export const AGENT_RECONNECTED = "agent_reconnected";
+export const LINK_LOST = "link_lost";
+
 // shellFailure returns the agent's error when the terminal closed
 // because its shell could not start, else null.
 export function shellFailure(reason?: string): string | null {
@@ -27,6 +32,12 @@ export function terminalClosedMessage(reason?: string): string {
     const failed = shellFailure(reason);
     if (failed !== null) {
         return `\r\n[the shell could not start: ${failed}]\r\n`;
+    }
+    if (reason?.includes(AGENT_RECONNECTED)) {
+        return "\r\n[the host's agent connected again, which ended this terminal]\r\n";
+    }
+    if (reason?.includes(LINK_LOST)) {
+        return "\r\n[the connection to the host was lost]\r\n";
     }
     return "\r\n[connection closed]\r\n";
 }
