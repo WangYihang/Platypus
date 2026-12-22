@@ -1,0 +1,59 @@
+api_version: 1
+id: com.platypus.sys-containers-linux
+name: Containers (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux container collector. One read-only RPC, collect_containers, paged
+  by cursor: the containers and images of Docker, Podman and, over crictl,
+  containerd and CRI-O, with ports, mounts, networks, restart policy and
+  what weakens their isolation. A runtime that is missing, stopped or
+  refuses the agent's user is reported with the reason.
+
+  It runs docker, podman and crictl, and only to read: info, version, ps,
+  inspect, image ls, image inspect and images. The arguments are constants
+  in the plugin, followed at most by IDs of containers or images, which
+  must be 64 hex digits. The capability itself allows more: whoever may
+  run docker, podman or crictl controls the runtime, and with an agent
+  that runs as root or is in the docker group that is root on the host.
+
+  Environment variables are dropped, their names too, and so are the values
+  of labels but for the Compose project and service and the Kubernetes pod,
+  health checks, log options and registry settings. The command of a
+  container is returned as it is.
+
+runtime:
+  type: wasm
+  entry: sys_containers_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_containers
+
+capabilities:
+  exec:
+    commands:
+      - /usr/bin/docker
+      - /usr/local/bin/docker
+      - /snap/bin/docker
+      - /usr/bin/podman
+      - /usr/local/bin/podman
+      - /usr/bin/crictl
+      - /usr/local/bin/crictl
+
+requires_features:
+  - exec_max_output
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 60000
+
+signature:
+  algo: minisign-ed25519
+  key_id: 5C9C41AD529D87AC
+  sig_file: sys_containers_linux.wasm.minisig

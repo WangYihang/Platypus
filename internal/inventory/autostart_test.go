@@ -127,9 +127,9 @@ func TestCollectAutostart_Limits(t *testing.T) {
 		"entries":   {func(l *autostartLimits) { l.entries = 4 }, []item{{"items": system}}, 4, "1 entries left out, over 4 on the host"},
 		"bytes":     {func(l *autostartLimits) { l.bytes = 0 }, []item{{"items": system}}, 0, "5 entries left out, over 0 MiB on the host"},
 		"warnings":  {func(l *autostartLimits) { l.warnings = 2 }, []item{{"items": notes}}, 0, "3 warnings left out, over 2"},
-		"pages":     {func(l *autostartLimits) { l.pages = 1 }, []item{{"items": system}, {"items": ann}}, 5, "stopped after 1 pages: what comes after /etc/crontab is missing"},
-		"time":      {func(l *autostartLimits) { l.budget = -time.Second }, []item{{"items": system}}, 0, "stopped after -1s: what comes before the first entry is missing"},
-		"stuck":     {nil, []item{{"items": system}, {"items": []item{}, "next_cursor": "p1"}, {}}, 5, "the collector's cursor did not move: what comes after /etc/crontab is missing"},
+		"pages":     {func(l *autostartLimits) { l.pages = 1 }, []item{{"items": system}, {"items": ann}}, 5, "stopped after 1 pages: the entries that come after /etc/crontab are missing"},
+		"time":      {func(l *autostartLimits) { l.budget = -time.Second }, []item{{"items": system}}, 0, "stopped after -1s: the entries that come before the first of them are missing"},
+		"stuck":     {nil, []item{{"items": system}, {"items": []item{}, "next_cursor": "p1"}, {}}, 5, "the collector's cursor did not move: the entries that come after /etc/crontab are missing"},
 		"too large": {nil, []item{{"items": system, "truncated": true}}, 5, "the collector left out entries that do not fit a page, see the warnings"},
 		"new kind":  {nil, []item{{"items": []item{{"item": "hologram"}}}}, 0, "the collector returned hologram items, which this server does not know"},
 	} {

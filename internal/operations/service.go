@@ -236,6 +236,11 @@ type Service struct {
 	ListHostAutostart    *Op[AutostartListRequest, HostAutostartEntries]
 	RefreshHostAutostart *Op[RefreshRequest, AutostartRefreshed]
 
+	GetHostContainers       *Op[HostContainersRequest, HostContainers]
+	ListHostContainers      *Op[ContainerListRequest, HostContainerList]
+	ListHostContainerImages *Op[ContainerImageListRequest, HostContainerImages]
+	RefreshHostContainers   *Op[RefreshRequest, ContainersRefreshed]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

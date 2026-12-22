@@ -1,6 +1,11 @@
 package operations
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -42,6 +47,44 @@ type InventoryHead struct {
 	// IncompleteReasons says what is missing.
 	Incomplete        bool     `json:"incomplete"`
 	IncompleteReasons []string `json:"incomplete_reasons,omitempty"`
+}
+
+// covered is a pointer to an audit with a hostaudit.Coverage.
+type covered[A any] interface {
+	*A
+	Cover() *hostaudit.Coverage
+}
+
+// loadAudit returns the head of the host's stored collection, nil before
+// the first one.
+func loadAudit[A any, P covered[A]](
+	ctx context.Context, hostID string, get func(context.Context, string) (*storage.HostSnapshot, error),
+) (P, error) {
+	snap, err := get(ctx, hostID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, nil
+	}
+	audit := P(new(A))
+	if err == nil {
+		err = json.Unmarshal(snap.Payload, audit)
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "load the inventory", Err: err}
+	}
+	// A payload kept because nothing changed has its first time.
+	audit.Cover().CollectedAtUnix = snap.CollectedAtUnix
+	return audit, nil
+}
+
+func inventoryHead[A any, P covered[A]](hostID string, audit P) InventoryHead {
+	if audit == nil {
+		return InventoryHead{HostID: hostID}
+	}
+	c := audit.Cover()
+	return InventoryHead{
+		HostID: hostID, Collected: true, CollectedAtUnix: c.CollectedAtUnix,
+		Incomplete: c.Incomplete, IncompleteReasons: c.IncompleteReasons,
+	}
 }
 
 // InventoryCut is what a bounded (MCP) answer leaves out.

@@ -1,10 +1,11 @@
 //! The agent's host functions behind the Host trait.
 
-use crate::host::{DirEntry, Host, HostError, Stat};
+use crate::host::{DirEntry, ExecOutput, Host, HostError, Stat};
 use base64::Engine;
 use extism_pdk::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::collections::HashMap;
 
 #[host_fn("platypus")]
 extern "ExtismHost" {
@@ -12,6 +13,7 @@ extern "ExtismHost" {
     fn host_fs_listdir_page(req: String) -> Json<Envelope>;
     fn host_fs_stat(path: String) -> Json<Envelope>;
     fn host_fs_readlink(path: String) -> Json<Envelope>;
+    fn host_exec(req: String) -> Json<Envelope>;
 }
 
 /// What every host function answers with.
@@ -61,6 +63,26 @@ pub fn call<T: for<'de> Deserialize<'de>>(f: HostFn, arg: String) -> Result<T, H
         return Err(HostError::classify(&env.0.error));
     }
     serde_json::from_value(env.0.data).map_err(|_| HostError::Other("bad host reply".into()))
+}
+
+/// exec runs a command of the manifest's allowlist. It gets the variables in
+/// env and no others.
+pub fn exec(
+    command: &str,
+    args: &[String],
+    env: &[(&str, &str)],
+    timeout_ms: u32,
+    max_output: usize,
+) -> Result<ExecOutput, HostError> {
+    let env: HashMap<_, _> = env.iter().copied().collect();
+    let req = json!({
+        "command": command,
+        "args": args,
+        "env": env,
+        "timeout_ms": timeout_ms,
+        "max_output_bytes": max_output,
+    });
+    call(host_exec, req.to_string())
 }
 
 pub struct WasmHost;

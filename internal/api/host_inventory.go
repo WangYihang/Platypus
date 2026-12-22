@@ -20,6 +20,7 @@ const (
 	SysSSHAuditPluginID       = inventory.SSHAuditPluginID
 	SysLoginsPluginID         = inventory.AuthEventsPluginID
 	SysAutostartPluginID      = inventory.AutostartPluginID
+	SysContainersPluginID     = inventory.ContainersPluginID
 )
 
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
@@ -299,5 +300,6 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerInventorySearchRoutes(g, h)
 	registerSSHAuditRoutes(g, h)
 	registerAutostartRoutes(g, h)
+	registerContainersRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }
