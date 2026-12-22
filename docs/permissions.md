@@ -82,4 +82,4 @@ and admin hold them) but no operation checks them; enrollment needs
   [host inventory](host-inventory.md#permissions).
 - Alerts and their rules: [alerts](alerts.md#permissions).
 - Plugin installs: [plugins/USERS.md](plugins/USERS.md).
-- Token scopes over MCP: [MCP](mcp.md#creating-a-token).
+- Token scopes over MCP: [MCP](mcp.md#what-an-agent-may-do).

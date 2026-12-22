@@ -104,9 +104,13 @@ func (w *world) rule(kind string) *storage.AlertRule {
 
 func (w *world) enable(kind string, on bool) {
 	w.Helper()
-	if _, err := w.db.Alerts().SetRuleEnabled(w.Context(), w.rule(kind).ID, on, "u-scale", w.now); err != nil {
-		w.Fatal(err)
-	}
+	w.change(w.rule(kind), func(r *storage.AlertRule) { r.Enabled = on })
+}
+
+func (w *world) change(r *storage.AlertRule, fn func(r *storage.AlertRule)) {
+	w.Helper()
+	fn(r)
+	w.must(w.db.Alerts().UpdateRule(w.Context(), r, "u-scale", w.now))
 }
 
 func (w *world) ack(alerts []*storage.Alert) {
@@ -472,6 +476,32 @@ func TestHostOffline(t *testing.T) {
 	w.want(w.titles(storage.AlertOpen), "Host is offline")
 }
 
+// Each round that changes alerts is announced once per project, and none
+// that does not.
+func TestOnChange(t *testing.T) {
+	w := newWorld(t, 3)
+	var told []string
+	w.e.OnChange = func(id string) { told = append(told, id) }
+	round := func(what string, after time.Duration, want int) {
+		t.Helper()
+		told = nil
+		w.now = w.now.Add(after)
+		w.e.report(t.Context(), "timer", w.e.Timer(t.Context()))
+		if len(told) != want || want > 0 && told[0] != w.host.ProjectID {
+			t.Fatalf("%s: told of %v, want %d", what, told, want)
+		}
+	}
+	w.enable(storage.AlertHostOffline, true)
+	round("nothing yet", time.Minute, 0)
+	round("three hosts offline", 20*time.Minute, 1)
+	round("still offline", time.Minute, 0)
+	w.seen(w.host, w.now)
+	round("one is back", time.Minute, 1)
+	w.must(w.db.Hosts().Archive(t.Context(), w.fleet.Hosts[0][1].ID, "u-scale", "", w.now))
+	round("one was archived", time.Minute, 1)
+	round("nothing more", time.Minute, 0)
+}
+
 // A rule covers the hosts of its scope.
 func TestScope(t *testing.T) {
 	w := newWorld(t, 2)
@@ -683,4 +713,81 @@ func TestRetention(t *testing.T) {
 		t.Fatalf("deleted %d, %v; want the resolved one", n, err)
 	}
 	w.want(w.titles(), "stays")
+}
+
+// Changing a rule leaves its alerts, and they still end; deleting it
+// resolves them.
+func TestChangedRule(t *testing.T) {
+	w := newWorld(t, 1)
+	w.scan(map[string]string{"k": "ok"}, nil)
+	w.scan(map[string]string{"k": "ok"}, map[string]map[string]string{"k": {"a": "high", "b": "critical"}})
+	w.want(w.titles(storage.AlertOpen), "a", "b")
+	w.change(w.rule(storage.AlertFindingNew), func(r *storage.AlertRule) { r.Params = Params{MinSeverity: storage.SeverityCritical}.JSON() })
+	w.want(w.titles(storage.AlertOpen), "a", "b")
+	w.scan(map[string]string{"k": "ok"}, map[string]map[string]string{"k": {"b": "critical", "c": "high"}})
+	w.want(w.titles(storage.AlertOpen), "b")
+
+	own := NewRule(w.host.ProjectID, KindOf(storage.AlertHostOffline), Params{OfflineMin: 5}, storage.AlertScope{})
+	own.Enabled = true
+	w.must(w.db.Alerts().CreateRule(t.Context(), &own, 10, "u-scale", w.now))
+	w.seen(w.host, w.now)
+	w.timer(6 * time.Minute)
+	w.want(w.titles(storage.AlertOpen), "Host is offline", "b")
+	w.must(w.db.Alerts().DeleteRule(t.Context(), own.ID, w.now))
+	w.want(w.titles(storage.AlertOpen), "b")
+	w.want(w.titles(storage.AlertResolved), "Host is offline", "a")
+	// The engine read the rule before it was deleted.
+	stale := storage.AlertChanges{Raise: []storage.AlertRaise{{Rule: &own, HostID: w.host.ID, Subject: w.host.ID, Severity: "low", Title: "late"}}}
+	w.must(w.db.Alerts().Apply(t.Context(), stale, w.now))
+	w.want(w.titles(storage.AlertOpen), "b")
+}
+
+func TestPreview(t *testing.T) {
+	w := newWorld(t, 3)
+	hosts := w.fleet.Hosts[0]
+	preview := func(kind string, p Params, scope storage.AlertScope) *Preview {
+		t.Helper()
+		k := KindOf(kind)
+		p, err := k.Check(p)
+		w.must(err)
+		out, err := PreviewRule(t.Context(), w.db, NewRule(w.host.ProjectID, k, p, scope), w.now)
+		w.must(err)
+		return out
+	}
+	const ip = "203.0.113.9"
+	w.logins(attempt{ago: 8 * 24 * time.Hour, ip: ip, times: 40}, attempt{ago: 8*24*time.Hour - time.Minute, ip: ip, ok: true},
+		attempt{ago: 49 * time.Hour, ip: ip, times: 12}, attempt{ago: 48*time.Hour + 30*time.Minute, ip: ip, ok: true})
+	got := preview(storage.AlertLoginAfterFailures, Params{}, storage.AlertScope{})
+	if got.Found != 1 || got.Hosts != 1 || got.HostsInScope != 3 || got.HostsChecked != 3 || got.Truncated || !strings.Contains(got.Examples[0].Title, "after 12 failed logins") {
+		t.Fatalf("logins after failures: %+v", got)
+	}
+	if got := preview(storage.AlertLoginAfterFailures, Params{Failures: 13}, storage.AlertScope{}); got.Found != 0 || got.Examples == nil {
+		t.Fatalf("a higher threshold: %+v", got)
+	}
+	if got := preview(storage.AlertLoginFailures, Params{Failures: 12}, storage.AlertScope{Tag: "no=such"}); got.Found+got.HostsInScope != 0 {
+		t.Fatalf("no host in scope: %+v", got)
+	}
+	defer func(n int) { previewEvents = n }(previewEvents)
+	previewEvents = 1
+	if got := preview(storage.AlertLoginFailures, Params{Failures: 12}, storage.AlertScope{}); !got.Truncated || got.HostsChecked == 3 {
+		t.Fatalf("too many events: %+v", got)
+	}
+
+	w.seen(hosts[0], w.now)
+	w.seen(hosts[1], w.now.Add(-20*time.Minute))
+	w.seen(hosts[2], w.now.Add(-24*time.Hour))
+	if got := preview(storage.AlertHostOffline, Params{}, storage.AlertScope{}); got.Found != 2 || got.Hosts != 2 || len(got.Examples) != 2 {
+		t.Fatalf("offline: %+v", got)
+	}
+
+	w.scan(map[string]string{"k": "ok"}, map[string]map[string]string{"k": {"a": "high", "b": "critical", "c": "low"}})
+	got = preview(storage.AlertFindingNew, Params{}, storage.AlertScope{})
+	if got.Found != 2 || got.Hosts != 1 || got.Examples[0].Title != "b" || got.Examples[0].Detail != "critical" {
+		t.Fatalf("findings: %+v", got)
+	}
+	w.sshAudit(audit{keys: map[string][]string{"root": {"a", "b"}, "ada": {"a"}}})
+	if got := preview(storage.AlertSSHKeyAdded, Params{}, storage.AlertScope{}); got.Found != 3 || got.Hosts != 1 || len(got.Examples) != 0 {
+		t.Fatalf("keys: %+v", got)
+	}
+	w.want(w.titles(storage.AlertOpen))
 }

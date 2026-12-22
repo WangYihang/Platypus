@@ -25,6 +25,7 @@ import {
 } from "@/lib/api";
 import { listAllPluginUpdates } from "@/lib/api/agents/plugins";
 import { hostName } from "@/lib/hostName";
+import { useAlertsSummary } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
 import { hasRole } from "@/lib/roles";
 import { useProjectRoleQuery } from "@/lib/useProjectRole";
@@ -125,6 +126,7 @@ function useOverview(projectID: string) {
         queryFn: () => getFindingsSummary(projectID),
         refetchInterval: POLL_MS,
     });
+    const alerts = useAlertsSummary(projectID);
     const agents = useAgentUpgradeSummary(isAdmin ? projectID : "");
     const plugins = useQuery({
         queryKey: qk.pluginUpdates(projectID),
@@ -145,6 +147,7 @@ function useOverview(projectID: string) {
             qk.members(projectID),
             qk.hostSummary(projectID),
             qk.findingsSummary(projectID),
+            qk.alertsSummary(projectID),
             qk.agentUpgradeSummary(projectID),
             qk.pluginUpdates(projectID),
             qk.sessionStats(projectID),
@@ -154,7 +157,7 @@ function useOverview(projectID: string) {
         setRefreshing(false);
     }
 
-    return { sources: { role, hosts, findings, agents, plugins }, stats, info, refresh, refreshing };
+    return { sources: { role, hosts, findings, alerts, agents, plugins }, stats, info, refresh, refreshing };
 }
 
 // Loaded is a part of the page once its source has answered, and says so

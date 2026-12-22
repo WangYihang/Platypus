@@ -16,7 +16,8 @@ func TestAlertRoutes(t *testing.T) {
 	e := setupHostAuthzEnv(t)
 	db := e.fixture.DB
 	r := gin.New()
-	RegisterV1AlertRoutes(r, db, e.fixture.RBAC)
+	changed := 0
+	RegisterV1AlertRoutes(r, db, e.fixture.RBAC, func(string) { changed++ })
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	base := "/api/v1/projects/" + e.fixture.ProjectID
@@ -24,9 +25,10 @@ func TestAlertRoutes(t *testing.T) {
 	// Reading the rules creates the built-in ones.
 	status, body := e.call(t, "admin", "GET", base+"/alert_rules", "")
 	var rules struct {
-		Rules []struct{ ID, Kind string } `json:"rules"`
+		Rules    []struct{ ID, Kind string } `json:"rules"`
+		Interval int                         `json:"collection_interval_sec"`
 	}
-	if err := json.Unmarshal([]byte(body), &rules); err != nil || status != 200 || len(rules.Rules) != 5 {
+	if err := json.Unmarshal([]byte(body), &rules); err != nil || status != 200 || len(rules.Rules) != 5 || rules.Interval != 3600 {
 		t.Fatalf("rules: %d %s", status, body)
 	}
 	enabled, err := db.Alerts().EnabledRules(t.Context())
@@ -76,6 +78,17 @@ func TestAlertRoutes(t *testing.T) {
 		routeCase{role: "operator", method: "PATCH", path: rule, body: `{"enabled":false}`, status: 403},
 		routeCase{role: "admin", method: "PATCH", path: rule, body: `{}`, status: 400},
 		routeCase{role: "admin", method: "PATCH", path: rule, body: `{"enabled":false}`, status: 200},
+		routeCase{role: "admin", method: "PATCH", path: rule, body: `{"params":{"failures":3}}`, status: 400},
+		routeCase{role: "operator", method: "POST", path: base + "/alert_rules", body: `{"kind":"host_offline"}`, status: 403},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_rules", body: `{"kind":"host_offline","name":"Prod","scope":{"tag":"env=prod"}}`, status: 201},
+		routeCase{role: "operator", method: "POST", path: base + "/alert_rules/preview", body: `{"kind":"host_offline"}`, status: 403},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_rules/preview", body: `{"kind":"host_offline","params":{"offline_min":1}}`, status: 400},
+		routeCase{role: "admin", method: "POST", path: base + "/alert_rules/preview", body: `{"kind":"ssh_key_added"}`, status: 200},
+		routeCase{role: "operator", method: "DELETE", path: rule, status: 403},
+		routeCase{role: "admin", method: "DELETE", path: rule, status: 409},
 		routeCase{role: "admin", method: "PATCH", path: base + "/alert_rules/x", body: `{"enabled":false}`, status: 404},
 	))
+	if changed != 3 {
+		t.Fatalf("%d changes announced, want one for the acknowledgement, the rule turned off and the new one", changed)
+	}
 }

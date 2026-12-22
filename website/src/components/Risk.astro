@@ -1,0 +1,6 @@
+---
+// The risk of an entry and the permissions it comes from.
+const { risk } = Astro.props;
+---
+{risk ? <span class={`badge ${risk.level}`}>{risk.label}</span><span class="small soft why">{risk.reasons.join(", ")}</span> : <span class="badge">No permissions</span>}
+<style>.why { display: block; margin-top: 4px; }</style>

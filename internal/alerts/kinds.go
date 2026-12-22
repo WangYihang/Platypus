@@ -5,8 +5,10 @@ package alerts
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -37,6 +39,12 @@ type Params struct {
 	MinSeverity string `json:"min_severity,omitempty"`
 	// OfflineMin is how many minutes a host must be offline.
 	OfflineMin int `json:"offline_min,omitempty"`
+}
+
+// JSON is p as storage.AlertRule has it.
+func (p Params) JSON() string {
+	b, _ := json.Marshal(p)
+	return string(b)
 }
 
 func (p Params) window() time.Duration { return time.Duration(p.WindowMin) * time.Minute }
@@ -86,11 +94,7 @@ func KindOf(name string) *Kind {
 func BuiltinRules() []storage.AlertRule {
 	out := make([]storage.AlertRule, len(Kinds))
 	for i, k := range Kinds {
-		params, _ := json.Marshal(k.Params)
-		out[i] = storage.AlertRule{
-			Kind: k.Name, Name: k.Title, Enabled: k.Enabled, Severity: k.Severity, Params: string(params),
-			CooldownSec: int64(defaultCooldown / time.Second),
-		}
+		out[i] = NewRule("", &k, k.Params, storage.AlertScope{})
 	}
 	return out
 }
@@ -107,6 +111,63 @@ func RuleParams(r *storage.AlertRule) (Params, error) {
 		return p, fmt.Errorf("alert rule %s: params: %w", r.ID, err)
 	}
 	return p, nil
+}
+
+// paramRange bounds a number of minutes or failures.
+type paramRange struct{ min, max int }
+
+var (
+	failuresRange = paramRange{1, 10_000}
+	windowRange   = paramRange{1, 24 * 60}
+	// An agent reports every few seconds, and a host seen within the
+	// last minute is online.
+	offlineRange = paramRange{2, 30 * 24 * 60}
+)
+
+// orDefault is value, or def when it is 0, if the kind has the parameter
+// and it is in range.
+func (r paramRange) orDefault(name string, value, def int) (int, error) {
+	switch {
+	case value == 0:
+		return def, nil
+	case def == 0:
+		return 0, fmt.Errorf("this kind of rule has no %s", name)
+	case value < r.min || value > r.max:
+		return 0, fmt.Errorf("%s must be %d to %d", name, r.min, r.max)
+	}
+	return value, nil
+}
+
+// Check returns p for a rule of kind k, with the built-in rule's value
+// for what is not set. The error is for the user.
+func (k *Kind) Check(p Params) (Params, error) {
+	var err [4]error
+	p.Failures, err[0] = failuresRange.orDefault("failures", p.Failures, k.Params.Failures)
+	p.WindowMin, err[1] = windowRange.orDefault("window_min", p.WindowMin, k.Params.WindowMin)
+	p.OfflineMin, err[2] = offlineRange.orDefault("offline_min", p.OfflineMin, k.Params.OfflineMin)
+	switch {
+	case p.MinSeverity == "":
+		p.MinSeverity = k.Params.MinSeverity
+	case k.Params.MinSeverity == "":
+		err[3] = errors.New("this kind of rule has no min_severity")
+	case !slices.Contains(Severities, p.MinSeverity):
+		err[3] = fmt.Errorf("min_severity %q is not one of %s", p.MinSeverity, strings.Join(Severities, ", "))
+	}
+	return p, errors.Join(err[:]...)
+}
+
+// Severities are the severities of alerts, the worst first.
+var Severities = []string{
+	storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo,
+}
+
+// NewRule is a rule of the project that is not stored yet. p is what
+// Check returned.
+func NewRule(projectID string, k *Kind, p Params, scope storage.AlertScope) storage.AlertRule {
+	return storage.AlertRule{
+		ProjectID: projectID, Kind: k.Name, Name: k.Title, Enabled: k.Enabled, Severity: k.Severity,
+		Params: p.JSON(), Scope: scope, CooldownSec: int64(defaultCooldown / time.Second),
+	}
 }
 
 // rule is a rule with its parameters read.

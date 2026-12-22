@@ -55,6 +55,8 @@ export interface ListActivitiesOpts {
     sources?: ActivitySource[];
     outcome?: ActivityOutcome;
     sessionId?: string;
+    // The id of the access token used.
+    token?: string;
     targetType?: string;
     targetId?: string;
     q?: string;
@@ -76,22 +78,26 @@ export interface ListActivitiesResponse {
 // Centralised so list + export hit the same query shape the backend expects.
 function buildActivityParams(opts: ListActivitiesOpts): URLSearchParams {
     const p = new URLSearchParams();
+    const texts = {
+        actor: opts.actor,
+        outcome: opts.outcome,
+        session_id: opts.sessionId,
+        token: opts.token,
+        target_type: opts.targetType,
+        target_id: opts.targetId,
+        q: opts.q,
+        cursor: opts.cursor,
+    };
+    for (const [name, value] of Object.entries(texts)) if (value) p.set(name, value);
     if (opts.from) p.set("from", opts.from.toISOString());
     if (opts.to) p.set("to", opts.to.toISOString());
     if (opts.category && opts.category.length) p.set("category", opts.category.join(","));
     if (opts.action) {
         for (const a of opts.action) p.append("action", a);
     }
-    if (opts.actor) p.set("actor", opts.actor);
     if (opts.actorType && opts.actorType.length) p.set("actor_type", opts.actorType.join(","));
     if (opts.sources && opts.sources.length) p.set("source", opts.sources.join(","));
-    if (opts.outcome) p.set("outcome", opts.outcome);
-    if (opts.sessionId) p.set("session_id", opts.sessionId);
-    if (opts.targetType) p.set("target_type", opts.targetType);
-    if (opts.targetId) p.set("target_id", opts.targetId);
-    if (opts.q) p.set("q", opts.q);
     if (opts.limit) p.set("limit", String(opts.limit));
-    if (opts.cursor) p.set("cursor", opts.cursor);
     if (opts.includeGlobal) p.set("include_global", "true");
     if (opts.includeTotal) p.set("include_total", "true");
     return p;

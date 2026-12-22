@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import { getSession, login } from "@/lib/auth";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -34,8 +34,10 @@ describe("<Account> wrong current password (#531)", () => {
         answer(403, { error: "current password is incorrect" });
         const user = userEvent.setup();
         renderWithQueryClient(
-            <MemoryRouter>
-                <Account />
+            <MemoryRouter initialEntries={["/account"]}>
+                <Routes>
+                    <Route path="/account/:tab?" element={<Account />} />
+                </Routes>
             </MemoryRouter>,
         );
         await user.click(screen.getByRole("tab", { name: "Password" }));

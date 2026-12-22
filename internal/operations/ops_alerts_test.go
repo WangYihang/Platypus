@@ -96,7 +96,7 @@ func TestAlertPermissions(t *testing.T) {
 	}
 	on := false
 	rules, _ := f.svc.ListAlertRules.Do(ctx, f.callers["admin"], &ListAlertRulesRequest{Project: "A"})
-	update := &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, Enabled: &on}
+	update := &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, AlertRuleFields: AlertRuleFields{Enabled: &on}}
 	if _, err := f.svc.UpdateAlertRule.Do(ctx, f.callers["operator"], update); KindOf(err) != KindForbidden {
 		t.Errorf("operator changes a rule: %v", err)
 	}
@@ -195,7 +195,7 @@ func TestUpdateAlertRule(t *testing.T) {
 	}
 	set := func(on bool) *AlertRuleView {
 		t.Helper()
-		v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: r.ID, Enabled: &on})
+		v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: r.ID, AlertRuleFields: AlertRuleFields{Enabled: &on}})
 		if err != nil || v.Enabled != on {
 			t.Fatalf("set %v: %+v, %v", on, v, err)
 		}
@@ -218,5 +218,84 @@ func TestUpdateAlertRule(t *testing.T) {
 	}
 	if _, err := f.svc.UpdateAlertRule.Do(ctx, f.callers["global-admin"], &UpdateAlertRuleRequest{Project: "B", ID: r.ID}); err == nil {
 		t.Fatal("changed through another project")
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// The fields of a rule are checked, and a rule of one's own can be
+// deleted, a built-in one cannot.
+func TestOwnAlertRules(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	create := func(kind string, fields AlertRuleFields) (*AlertRuleView, error) {
+		return f.svc.CreateAlertRule.Do(ctx, admin, &CreateAlertRuleRequest{Project: "A", Kind: kind, AlertRuleFields: fields})
+	}
+	for name, bad := range map[string]struct {
+		kind   string
+		fields AlertRuleFields
+	}{
+		"unknown kind":        {"disk_full", AlertRuleFields{}},
+		"no name":             {storage.AlertHostOffline, AlertRuleFields{Name: ptr(" ")}},
+		"two lines":           {storage.AlertHostOffline, AlertRuleFields{Name: ptr("a\nb")}},
+		"unknown severity":    {storage.AlertHostOffline, AlertRuleFields{Severity: ptr("urgent")}},
+		"a finding's own":     {storage.AlertFindingNew, AlertRuleFields{Severity: ptr("low")}},
+		"another's parameter": {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{Failures: 3}}},
+		"out of range":        {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{OfflineMin: 1}}},
+		"negative":            {storage.AlertLoginFailures, AlertRuleFields{Params: &alerts.Params{Failures: -1}}},
+		"min severity":        {storage.AlertFindingNew, AlertRuleFields{Params: &alerts.Params{MinSeverity: "x"}}},
+		"bad tag":             {storage.AlertHostOffline, AlertRuleFields{Scope: &storage.AlertScope{Tag: "a b"}}},
+		"no host":             {storage.AlertHostOffline, AlertRuleFields{Scope: &storage.AlertScope{Tag: "a", NotTag: "a="}}},
+	} {
+		if v, err := create(bad.kind, bad.fields); KindOf(err) != KindInvalidArgument {
+			t.Errorf("%s: %+v, %v", name, v, err)
+		}
+	}
+	own, err := create(storage.AlertLoginFailures, AlertRuleFields{
+		Name: ptr(" Prod logins "), Enabled: ptr(true), Severity: ptr("critical"), Params: &alerts.Params{Failures: 5}, Scope: &storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"},
+	})
+	want := alerts.Params{Failures: 5, WindowMin: 10}
+	if err != nil || own.Builtin || !own.Enabled || own.Name != "Prod logins" || own.Severity != "critical" || own.Params != want ||
+		own.Scope != (storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"}) || own.UpdatedByName != "a-admin" {
+		t.Fatalf("created %+v, %v", own, err)
+	}
+	// What a change leaves out stays.
+	v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: own.ID, AlertRuleFields: AlertRuleFields{Name: ptr("Prod")}})
+	if err != nil || v.Name != "Prod" || v.Params != want || v.Scope != own.Scope || !v.Enabled || v.ActiveFromMs != own.ActiveFromMs {
+		t.Fatalf("renamed %+v, %v", v, err)
+	}
+	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A"})
+	if err != nil || len(page.Rules) != 6 || page.Rules[5].ID != own.ID {
+		t.Fatalf("rules %+v, %v", page, err)
+	}
+	remove := func(project, id string) error {
+		_, err := f.svc.DeleteAlertRule.Do(ctx, f.callers["global-admin"], &AlertRuleRequest{Project: project, ID: id})
+		return err
+	}
+	if err := remove("A", page.Rules[0].ID); KindOf(err) != KindConflict {
+		t.Fatalf("deleted a built-in rule: %v", err)
+	}
+	if err := remove("B", own.ID); KindOf(err) != KindNotFound {
+		t.Fatalf("deleted through another project: %v", err)
+	}
+	if err := remove("A", own.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove("A", own.ID); KindOf(err) != KindNotFound {
+		t.Fatalf("deleted twice: %v", err)
+	}
+	for range MaxAlertRules - 5 {
+		if _, err := create(storage.AlertHostOffline, AlertRuleFields{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := create(storage.AlertHostOffline, AlertRuleFields{}); KindOf(err) != KindConflict {
+		t.Fatalf("one rule too many: %v", err)
+	}
+	if _, err := f.svc.PreviewAlertRule.Do(ctx, f.callers["operator"], &PreviewAlertRuleRequest{Project: "A", Kind: storage.AlertHostOffline}); KindOf(err) != KindForbidden {
+		t.Fatalf("operator previews: %v", err)
+	}
+	if p, err := f.svc.PreviewAlertRule.Do(ctx, admin, &PreviewAlertRuleRequest{Project: "A", Kind: storage.AlertFindingNew}); err != nil || p.Found != 0 {
+		t.Fatalf("preview: %+v, %v", p, err)
 	}
 }

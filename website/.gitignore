@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+# Written by scripts/prepare.mjs and scripts/example-packages.sh
+.packages/
+.versions/
+public/plugins/
+public/docs-images/
+
+# The root .gitignore hides every data folder; this one is source.
+!data/

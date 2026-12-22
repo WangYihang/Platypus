@@ -1,0 +1,12 @@
+# See docs/design/website.md for the format.
+feature: firewall
+reads: nft, iptables-save, ufw or firewall-cmd, the first one there is.
+needs: [root, a firewall tool]
+limits:
+  - on: [linux]
+    text: Where iptables is installed, rules made with nft itself are not shown. The plugin asks iptables-save first and stops there.
+probe:
+  seed: nft 'add table inet matrix; add chain inet matrix input { type filter hook input priority 0; }; add rule inet matrix input tcp dport 4242 drop'
+  method: list_firewall_rules
+  expect: rules
+  contains: "4242"

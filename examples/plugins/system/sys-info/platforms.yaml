@@ -1,0 +1,7 @@
+# See docs/design/website.md for the format.
+feature: host-info
+reads: /proc, /sys and /etc.
+limits:
+  - on: [darwin, windows]
+    text: The plugin reads Linux files only. The agent reports the basics itself when it enrolls.
+probe: { method: sys_info, expect: hostname }

@@ -31,12 +31,18 @@ const (
 // Engine evaluates the alert rules. It runs on the leader replica; two at
 // once do no harm (storage.AlertsRepo.CommitSource).
 type Engine struct {
+	// OnChange, when set, is told after a round which projects' alerts
+	// changed. Set it before Run.
+	OnChange func(projectID string)
+
 	db     *storage.DB
 	logger *slog.Logger
 	now    func() time.Time
 	// offlineFrom is when hosts may first be called offline.
 	offlineFrom time.Time
 	failed      map[storage.AlertSource]time.Time
+	// changed are the projects OnChange still has to hear about.
+	changed map[string]bool
 }
 
 // NewEngine builds the engine.
@@ -46,7 +52,7 @@ func NewEngine(db *storage.DB, logger *slog.Logger) *Engine {
 	}
 	return &Engine{
 		db: db, logger: logger.With(slog.String("component", "alerts")), now: time.Now,
-		failed: map[storage.AlertSource]time.Time{},
+		failed: map[storage.AlertSource]time.Time{}, changed: map[string]bool{},
 	}
 }
 
@@ -70,7 +76,15 @@ func (e *Engine) Run(ctx context.Context) {
 	}
 }
 
+// report logs how a round went and passes on what it changed, also when
+// it stopped halfway.
 func (e *Engine) report(ctx context.Context, what string, err error) {
+	for id := range e.changed {
+		if e.OnChange != nil {
+			e.OnChange(id)
+		}
+	}
+	clear(e.changed)
 	if err != nil && ctx.Err() == nil {
 		e.logger.Warn("evaluation failed", slog.String("step", what), slog.String("error", err.Error()))
 	}
@@ -239,7 +253,16 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 	if s := string(raw); s != old {
 		baseline = &s
 	}
-	return e.db.Alerts().CommitSource(ctx, src, baseline, changes, in.now)
+	return e.noteChange(src.ProjectID, changes, e.db.Alerts().CommitSource(ctx, src, baseline, changes, in.now))
+}
+
+// noteChange passes err on, and without one remembers that changes were
+// made.
+func (e *Engine) noteChange(projectID string, changes storage.AlertChanges, err error) error {
+	if err == nil && len(changes.Raise)+len(changes.Resolve) > 0 {
+		e.changed[projectID] = true
+	}
+	return err
 }
 
 // evaluateWith reads the baseline old into a B and has fn update it. One
@@ -286,8 +309,12 @@ func (e *Engine) Timer(ctx context.Context) error {
 	if err := repo.EnsureBuiltinRules(ctx, "", BuiltinRules(), e.now()); err != nil {
 		return err
 	}
-	if err := repo.ResolveGone(ctx, e.now()); err != nil {
+	gone, err := repo.ResolveGone(ctx, e.now())
+	if err != nil {
 		return err
+	}
+	for _, id := range gone {
+		e.changed[id] = true
 	}
 	byProject, err := e.rules(ctx)
 	if err != nil {
@@ -317,9 +344,17 @@ func (e *Engine) returned(ctx context.Context, r rule) error {
 			changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: subject(id, ""), Reason: "The host is back online."})
 		}
 		hosts = hosts[n:]
-		err = e.db.Alerts().Apply(ctx, changes, now)
+		err = e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now))
 	}
 	return err
+}
+
+// offline is the alert about h.
+func (r rule) offline(h storage.OfflineHost) storage.AlertRaise {
+	return storage.AlertRaise{
+		Rule: r.AlertRule, HostID: h.ID, Hostname: h.Name, Subject: subject(h.ID, ""), Severity: r.Severity,
+		Title: "Host is offline", Detail: "Last seen " + utc(h.LastSeenAt) + ".", Once: true,
+	}
 }
 
 // offline opens an alert for each host that went quiet after r was
@@ -338,12 +373,9 @@ func (e *Engine) offline(ctx context.Context, r rule) error {
 		}
 		var changes storage.AlertChanges
 		for _, h := range hosts {
-			changes.Raise = append(changes.Raise, storage.AlertRaise{
-				Rule: r.AlertRule, HostID: h.ID, Hostname: h.Name, Subject: subject(h.ID, ""), Severity: r.Severity,
-				Title: "Host is offline", Detail: "Last seen " + utc(h.LastSeenAt) + ".", Once: true,
-			})
+			changes.Raise = append(changes.Raise, r.offline(h))
 		}
-		if err := e.db.Alerts().Apply(ctx, changes, now); err != nil {
+		if err := e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now)); err != nil {
 			return err
 		}
 		after = hosts[len(hosts)-1].ID

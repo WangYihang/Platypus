@@ -9,12 +9,13 @@ import ActorName from "./ActorName";
 import { CATEGORY_OPTIONS, OUTCOME_TONE, formatDuration } from "./format";
 
 // The filters of the event table, each a column of it.
-export const ACTIVITY_FILTERS = ["within", "category", "actor", "source", "outcome", "scope"] as const;
+export const ACTIVITY_FILTERS = ["within", "category", "actor", "source", "outcome", "scope", "token"] as const;
 
 const secondary = "text-text-secondary";
 
-/** The columns of the event table; me is who is logged in. */
-export const activityColumns = (me?: string): ServerColumn<ActivityItem>[] => [
+/** The columns of the event table; me is who is logged in, tokenID and
+ *  tokenName the access token a link filters by. */
+export const activityColumns = (me?: string, tokenID?: string, tokenName?: string): ServerColumn<ActivityItem>[] => [
     {
         id: "action",
         header: "Action",
@@ -109,5 +110,15 @@ export const activityColumns = (me?: string): ServerColumn<ActivityItem>[] => [
         className: secondary,
         cell: (it) => (it.project_id ? "Project" : "Server"),
         filter: { more: true, single: true, options: [{ value: "all", label: "With server-wide events" }] },
+    },
+    {
+        id: "token",
+        header: "Token",
+        hidden: true,
+        className: secondary,
+        cell: (it) => <Mono>{it.actor_token_id || "—"}</Mono>,
+        filter: tokenID
+            ? { more: true, single: true, options: [{ value: tokenID, label: tokenName ?? tokenID }] }
+            : undefined,
     },
 ];

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import AccountTokensTab from "./account/AccountTokensTab";
+import AIAgentsTab from "./account/agents/AIAgentsTab";
 import CheckboxLabel from "@/components/CheckboxLabel";
 
 // Account is the home of *user-level, server-side* settings:
@@ -26,6 +27,9 @@ import CheckboxLabel from "@/components/CheckboxLabel";
 //   • Password   — change-password form (ends other sessions; can also
 //                  revoke the caller's PATs)
 //   • Tokens     — manage user-self PATs (`pat_*`)
+//   • AI agents  — the tokens AI agents connect with over MCP
+//
+// The tab is in the address: /account/tokens.
 //
 // Distinct from /preferences (browser-local).
 const passwordSchema = z
@@ -44,6 +48,7 @@ type PasswordFormValues = z.infer<typeof passwordSchema>;
 export default function Account() {
     const user = getSessionUser();
     const navigate = useNavigate();
+    const { tab = "identity" } = useParams();
     const { t: tc } = useTranslation("common");
 
     const pwForm = useForm<PasswordFormValues>({
@@ -76,12 +81,13 @@ export default function Account() {
             title="Account"
             subtitle={user ? `Signed in as ${user.username}` : "Account"}
         >
-            <div className="max-w-180">
-                <Tabs defaultValue="identity">
+            <div className={tab === "ai-agents" ? undefined : "max-w-180"}>
+                <Tabs value={tab} onValueChange={(v) => void navigate(`/account/${v}`)}>
                     <TabsList data-testid="account-tabs" className="mb-4">
                         <TabsTrigger value="identity">Identity</TabsTrigger>
                         <TabsTrigger value="password">Password</TabsTrigger>
                         <TabsTrigger value="tokens">Tokens</TabsTrigger>
+                        <TabsTrigger value="ai-agents">AI agents</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="identity" className="space-y-4">
@@ -153,6 +159,10 @@ export default function Account() {
 
                     <TabsContent value="tokens" className="space-y-4">
                         <AccountTokensTab />
+                    </TabsContent>
+
+                    <TabsContent value="ai-agents" className="space-y-4">
+                        <AIAgentsTab />
                     </TabsContent>
                 </Tabs>
             </div>

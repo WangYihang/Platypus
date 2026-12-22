@@ -8,8 +8,8 @@
 A host management hub for fleets of Linux machines. Install the Platypus
 agent on every host you own; the agent dials back to your Platypus server
 over TLS + protobuf; from the server you get an interactive shell, file
-management, and network tunnelling on every managed host — through one
-central control plane.
+management, inventory and security findings on every managed host —
+through one central control plane.
 
 ## Screenshots
 
@@ -23,33 +23,28 @@ More pictures are where the feature is described: the
 
 ## Architecture
 
-Platypus ships as two backend binaries plus a standalone desktop client:
+Platypus ships as three binaries plus a standalone desktop client:
 
 | Binary | Role |
 |---|---|
-| `platypus-server`  | Daemon. Accepts inbound agent connections on TLS ingress ports; exposes a REST + WebSocket API for admin tooling; serves agent binaries for distribution. |
+| `platypus-server`  | Daemon. One TLS port for the web UI, the REST + WebSocket API, agent connections and agent binaries for distribution. |
 | `platypus-agent`   | The process that runs on each managed host. Dials back to the server over TLS + protobuf. |
-| `platypus-desktop` | Native (Wails v2) desktop GUI. Connect to any reachable server with URL + secret; tabbed UI for sessions, terminals, listeners, files, tunnels. See [`desktop/`](./desktop/). |
+| `platypus-cli`     | Command line for plugin authors: scaffold, sign, verify and install plugins. |
+| `platypus-desktop` | Native (Wails v2) desktop GUI with the pages of the web UI, for one or more servers. See [`desktop/`](./desktop/). |
 
-The server is purely an API — no embedded web UI. Multiple desktops can
-connect to the same server simultaneously.
+The web UI is built into the server: open its address in a browser.
 
 ## Features
 
 - TLS + protobuf channel between agent and server
-- Multiple ingress ports so fleets in different networks share one hub
-- Interactive shell per host, streamed over WebSocket
+- [Interactive shell](./docs/terminal.md) per host, streamed over WebSocket
 - File read / write / upload / download with chunked transfer
-- Network tunnels: local-port-forward, remote-port-forward, dynamic SOCKS5
+- [Host inventory](./docs/host-inventory.md), security findings and [alerts](./docs/alerts.md)
+- Sandboxed, signed [plugins](./docs/plugins/USERS.md)
 - Bearer-token-authenticated [REST API](./docs/swagger.yaml)
 - [MCP server](./docs/mcp.md) so AI agents (Claude Code and others) can inspect hosts
 - [Python SDK](https://github.com/WangYihang/Platypus-Python)
-- Auto-start listeners from `config.yml`
-- Graceful shutdown (drains connections on SIGINT/SIGTERM within 30s)
-
-## Documents
-
-* [Chinese | 中文文档](https://platypus-reverse-shell.vercel.app/)
+- Graceful shutdown (drains connections on SIGINT/SIGTERM, `--shutdown-grace`)
 
 ## Quick start
 
@@ -210,32 +205,19 @@ contract, every metric, span and setting.
 
 ### Production caveats
 
-* **Single-instance only.** The opaque-token verifier caches verified
-  tokens in a per-process LRU. Revocation (logout, password change,
-  AAT revoke, user delete) drops the entry on the same process
-  synchronously — but a multi-replica deployment has no cross-process
-  invalidation channel today, so a revoked token can keep working on
-  other replicas for up to the cache TTL (30s). Don't run more than
-  one `platypus-server` against the same DB until cross-process
-  revocation lands. Vertical scale + an HA stand-by is the supported
-  shape; horizontal load-balanced replicas are not.
+* **One server by default.** Several replicas need PostgreSQL, S3 and
+  `--cluster`; see
+  [several replicas](./docs/deploy-kubernetes.md#several-replicas).
 * **The CA key-encryption-key.** The CA private key is sealed
   with AES-256-GCM against a 32-byte hex value from `PLATYPUS_CA_KEK`
   or the file named by `PLATYPUS_CA_KEK_FILE`. Without either, the
-  server refuses to start unless `PLATYPUS_DEV=1` is present (a
-  dev-only on-disk fallback at `<data-dir>/ca.kek` — unsafe for
-  production because the ciphertext and key end up on the same
-  volume).
+  server creates `<data-dir>/ca.kek` and warns: whoever reads both the
+  key and the database can decrypt the CA key, so keep it off the data
+  volume in production.
 * **Built for a desktop, usable on a phone.** The Web UI is laid out for
   viewports from 1280px. On narrower ones every page stays reachable and
   the page itself does not scroll sideways, but wide tables scroll inside
   their own frame.
-* **Object-store credentials.** When the distributor is enabled
-  (`distributor.store.endpoint` set), set
-  `PLATYPUS_DISTRIBUTOR_STORE_ACCESS_KEY_ID` and
-  `PLATYPUS_DISTRIBUTOR_STORE_SECRET_ACCESS_KEY` rather than baking
-  them into `config.yml`. The bundled `config.docker.yml` ships with
-  the YAML fields blank for that reason.
 
 ## Usage
 
@@ -247,15 +229,15 @@ contract, every metric, span and setting.
 
 ### Quick tour
 
-First, run `./platypus-server`. A `config.yml` is generated from
-`assets/config.example.yml` if none exists. Defaults are sensible.
+First, run `./platypus-server`. It needs no configuration for a first
+try; [docs/quickstart.md](./docs/quickstart.md) has what it creates.
 
 To enrol a new managed host:
 
 1. Open the Web UI / desktop app, navigate to the project, click
-   **Add Agent**.
-2. Pick the target OS / arch and TTL, click **Generate**.
-3. Copy the one-liner the UI displays and run it on the managed host.
+   **Enroll agent**.
+2. Choose a preset or go through the steps, then run the one-liner the UI
+   displays on the managed host.
 
 The server-rendered one-liner looks like:
 
@@ -286,9 +268,10 @@ rotating the server link key.
 
 ### Desktop / Web
 
-Open the desktop app (`platypus-desktop`) or the web UI (`scripts/task web-ui:serve`),
-fill in the server URL and secret, and you're in. Tabs: Sessions (every
-agent that's dialled in), Terminal, Files, Tunnels, Listeners.
+Open the server's address in a browser, or the desktop app
+(`platypus-desktop`), and sign in. A project has the tabs Overview,
+Hosts, Activity, Security, Inventory and Settings; a host's page has its
+terminal, files and what the plugins collect.
 
 ## Advanced usages
 

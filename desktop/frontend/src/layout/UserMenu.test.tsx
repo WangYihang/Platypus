@@ -10,7 +10,6 @@ vi.mock("../lib/auth", () => ({
 }));
 
 import UserMenu from "./UserMenu";
-import { MCP_DOCS_URL } from "../lib/docsLinks";
 
 const adminUser = {
     id: "u1",
@@ -55,9 +54,7 @@ describe("<UserMenu>", () => {
         expect(prefs).toBeInTheDocument();
         expect(prefs).toHaveAttribute("href", "/preferences");
 
-        const mcp = screen.getByRole("link", { name: /mcp/i });
-        expect(mcp).toHaveAttribute("href", MCP_DOCS_URL);
-        expect(mcp).toHaveAttribute("target", "_blank");
+        expect(screen.getByRole("link", { name: "AI agents" })).toHaveAttribute("href", "/account/ai-agents");
     });
 
     it("does NOT surface admin links for non-admin users", async () => {

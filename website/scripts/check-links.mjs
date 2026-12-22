@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// Checks the built site: every internal link and anchor leads somewhere, every
+// image has a text, and nothing is loaded from another domain. Links to other
+// sites are not requested, so that a build does not depend on them.
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { REPO } from "./plugins.mjs";
+import { BASE, SITE } from "../site.config.mjs";
+
+const DIST = path.join(REPO, "website/dist");
+const files = readdirSync(DIST, { recursive: true });
+const read = (f) => readFileSync(path.join(DIST, f), "utf8");
+const pages = files.filter((f) => f.endsWith(".html"));
+if (!pages.length) { console.error("nothing is built yet: run pnpm build first"); process.exit(1); }
+const ids = new Map();
+const idsOf = (f) => ids.get(f) ?? ids.set(f, new Set([...read(f).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))).get(f);
+const wrong = new Set();
+let links = 0;
+
+for (const page of pages) {
+    const html = read(page);
+    const base = new URL(`${BASE}/${page.replace(/index\.html$/, "")}`, SITE);
+    for (const [, tag, attrs] of html.matchAll(/<(a|img|script|link|source|iframe|video)\b([^>]*)>/g)) {
+        const get = (n) => attrs.match(new RegExp(`\\s${n}="([^"]*)"`))?.[1]?.replaceAll("&amp;", "&");
+        if (tag === "img" && get("alt") === undefined) wrong.add(`${page}: image without alt: ${get("src")}`);
+        const refs = [get("href"), get("src"), ...(get("srcset") ?? "").split(",").map((s) => s.trim().split(/\s+/)[0])].filter(Boolean);
+        for (const ref of refs) {
+            if (/^(mailto|data):/.test(ref)) continue;
+            const url = new URL(ref, base);
+            if (url.origin !== new URL(SITE).origin) {
+                if (tag !== "a" && get("rel") !== "canonical") wrong.add(`${page}: loads ${ref}`);
+                continue;
+            }
+            links++;
+            if (!url.pathname.startsWith(`${BASE}/`)) { wrong.add(`${page}: ${ref} is outside of ${BASE}/`); continue; }
+            let file = decodeURIComponent(url.pathname).slice(BASE.length + 1);
+            if (file === "" || file.endsWith("/")) file += "index.html";
+            const full = path.join(DIST, file);
+            if (!existsSync(full) || statSync(full).isDirectory()) wrong.add(`${page}: ${ref} does not exist`);
+            else if (url.hash.length > 1 && file.endsWith(".html") && !idsOf(file).has(decodeURIComponent(url.hash.slice(1)))) wrong.add(`${page}: ${ref} has no such heading`);
+        }
+    }
+}
+for (const f of files.filter((f) => f.endsWith(".css"))) for (const [, u] of read(f).matchAll(/url\(["']?(https?:[^)"']+|\/\/[^)"']+)/g)) wrong.add(`${f}: loads ${u}`);
+
+if (wrong.size) { console.error([...wrong].join("\n")); process.exit(1); }
+console.log(`links: ${pages.length} pages, ${links} internal links, none broken, nothing from other domains`);

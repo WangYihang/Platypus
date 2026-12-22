@@ -111,12 +111,15 @@ func (o *Options) ExternalAddrDefaulted() bool { return o.externalAddrDefaulted 
 // at <data-dir>/ca.kek because no KEK source was configured.
 func (o *Options) KEKDefaulted() bool { return o.kekDefaulted }
 
+// DefaultWebURL is the Web UI address without --web-url.
+func (o *Options) DefaultWebURL() string { return "https://" + o.ExternalAddr }
+
 // resolveWebURL trims the Web UI base URL and defaults it to the
 // server's public HTTPS address when unset.
 func (o *Options) resolveWebURL() {
 	o.WebURL = strings.TrimRight(strings.TrimSpace(o.WebURL), "/")
 	if o.WebURL == "" {
-		o.WebURL = "https://" + o.ExternalAddr
+		o.WebURL = o.DefaultWebURL()
 	}
 }
 
