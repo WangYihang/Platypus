@@ -378,6 +378,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) **Live updates stopped after a lost connection** until the page was
+  loaded again: the state of hosts, alerts and transfers no longer changed by
+  itself. The page now connects again.
 - (inventory) **Command history stored old commands again** when a shell at
   its size limit dropped the first lines of its history file (#572). They
   got a new "first seen" and the table grew with each collection. Commands
@@ -644,6 +647,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (files) Uploads of more than 8 MiB go on by themselves after a lost
+  connection, while a host is away and after a restart of the server (#565).
+  They are sent in parts that the host checks, and the file appears under its
+  name only when it is whole. The button and drag and drop ask before they
+  replace a file. After a reload of the page an upload cannot be continued
+  yet. Needs an updated agent; with an older one a file is sent as before.
+  Migration 000089.
+- (security) The security scan notices processes and kernel modules that are
+  missing from one of the kernel's lists, and mounts that cover a process.
+  Autostart lists libraries in `/etc/ld.so.preload`. The scan no longer
+  reports `at`, Postfix and other programs that distributions install with a
+  setuid or setgid bit (#476). Needs `sys-security` 3.1.0 and
+  `sys-autostart-linux` 1.0.1.
 - (alerts) A new kind of rule, *Out of memory* (`oom_kill`), opens an
   alert when the kernel of a Linux host ends a process for lack of memory
   (#450). **It is on by default**: turn it off under *Alerts → Rules* if you
