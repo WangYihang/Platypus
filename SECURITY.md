@@ -6,8 +6,8 @@ Fixes land on the latest minor release. Older minors are not backported.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.5.x   | :white_check_mark: |
-| < 1.5   | :x:                |
+| 2.0.x   | :white_check_mark: |
+| < 2.0   | :x:                |
 
 ## Reporting a vulnerability
 
@@ -71,7 +71,8 @@ filing.
 ## Operating Platypus safely
 
 A few defaults worth knowing about, since they affect your exposure more
-than most bugs would:
+than most bugs would ([docs/hardening.md](docs/hardening.md) has the whole
+list):
 
 - **`PLATYPUS_CA_KEK`** — set it in production. Without it the server
   auto-generates a KEK next to the data volume, so anyone who can read
