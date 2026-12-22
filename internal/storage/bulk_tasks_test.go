@@ -424,7 +424,7 @@ func TestBulkTaskRetention(t *testing.T) {
 	if _, err := repo.Get(ctx, "old"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("old task: %v", err)
 	}
-	if hosts, err := repo.Hosts(ctx, "old"); err != nil || len(hosts) != 0 {
+	if hosts, err := repo.Hosts(ctx, "old", BulkHostFilter{}); err != nil || len(hosts) != 0 {
 		t.Errorf("hosts of the deleted task: %v, %v", hosts, err)
 	}
 	for _, id := range []string{"new", "open"} {
@@ -481,6 +481,17 @@ func TestBulkTaskCreateSkipsHosts(t *testing.T) {
 	}
 	if page, _, err := repo.HostsPage(ctx, "t3", BulkHostFilter{States: []string{BulkFailed}, Codes: []string{BulkCodeBusy}}); err != nil || len(page) != 1 || page[0].AgentID != "a" {
 		t.Errorf("busy hosts = %+v, %v", page, err)
+	}
+	for states, want := range map[string]int{
+		BulkFailed: 1, BulkFailed + ":" + BulkCodeBusy: 1, BulkFailed + ":!" + BulkCodeBusy: 0, BulkFailed + ":!forbidden": 1,
+		BulkOffline + "," + BulkFailed + ":!" + BulkCodeBusy: 1, BulkOffline + "," + BulkFailed + ":" + BulkCodeBusy: 2,
+	} {
+		f := BulkHostFilter{States: strings.Split(states, ",")}
+		page, _, err := repo.HostsPage(ctx, "t3", f)
+		all, allErr := repo.Hosts(ctx, "t3", f)
+		if err != nil || allErr != nil || len(page) != want || len(all) != want {
+			t.Errorf("%s: %d and %d hosts, %v, %v; want %d", states, len(page), len(all), err, allErr, want)
+		}
 	}
 	if s, err := repo.Secrets(ctx, "t3"); err != nil || s != "" {
 		t.Errorf("secrets of a task born finished = %q, %v", s, err)

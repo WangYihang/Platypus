@@ -304,8 +304,9 @@ hosts with their outcome: filter them, copy the names of the failed ones
   whose outcome is **Unknown** are offered too but never ticked for you:
   the command may already have run there. More than one host needs the
   number typed in again, for a command.
-- A plugin task with hosts that wait for an approval shows their scope
-  changes, one per digest; approving one repeats the task on just those
+- A plugin task shows hosts that wait for an approval as **Needs
+  approval**, apart from the failed ones (the API has them as `failed`
+  with the code `needs_approval`), and their scope changes, one per digest; approving one repeats the task on just those
   hosts.
 
 | `kind` | Started by | Permission | `request` |
@@ -319,7 +320,7 @@ hosts with their outcome: filter them, copy the names of the failed ones
 |---|---|
 | `GET /` | The project's tasks, newest first (`kind=exec,agent_upgrade`, `active=true` for unfinished ones; paged with `limit` and `cursor`) |
 | `GET /{id}` | One task: `state` (`running` or `finished`), `counts` per host state, `codes` per host code, and the `request` |
-| `GET /{id}/hosts` | Its hosts in request order (`state=failed,unknown`, `code=needs_approval`; paged). `upgrade` is how far an agent upgrade got, `plugin` the row of the bulk plugin routes, and a command has its `exit_code` and in `output` the first 200 bytes it printed (of `stderr` if it failed) |
+| `GET /{id}/hosts` | Its hosts in request order (`state=failed,unknown`, `code=needs_approval`; paged). A state may be narrowed by a code: `state=offline,failed:!needs_approval` is offline, or failed with any other code. `upgrade` is how far an agent upgrade got, `plugin` the row of the bulk plugin routes, and a command has its `exit_code` and in `output` the first 200 bytes it printed (of `stderr` if it failed) |
 | `GET /{id}/hosts/{seq}` | One host; for a command, `result` is the row the bulk call returns, output included |
 | `POST /{id}/cancel` | Cancels the hosts not started yet; running ones finish |
 | `POST /{id}/retry` | 202 with a new task for the hosts in `{"states": [...], "codes": [...]}` |
@@ -349,7 +350,8 @@ task changes, about once a second at most; read the task again then.
   and the host's scope change again.
 - **Retry** starts a new task (`retry_of`), as the caller. It repeats
   `failed` and `offline` hosts; name `unknown` or `cancelled` to repeat
-  those, and `codes` to narrow it to, say, `incompatible`. A command that
+  those, and `codes` to narrow it to, say, `incompatible`. `states` takes
+  `failed:!needs_approval` too, as the host list does. A command that
   had environment values cannot be retried, since the values are gone:
   send it again. A plugin task sends the same build again.
 - **Approve and retry.** For a plugin task,

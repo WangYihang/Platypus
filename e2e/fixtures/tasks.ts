@@ -161,6 +161,15 @@ function tasks(): FakeTask[] {
     ];
 }
 
+// inStates matches a host with the states of a filter or a retry: state,
+// state:code or state:!code.
+const inStates = (h: FakeTaskHost, terms: string[]) =>
+    terms.some((term) => {
+        const [state, code = ""] = term.split(":");
+        if (h.state !== state) return false;
+        return code.startsWith("!") ? h.code !== code.slice(1) : !code || h.code === code;
+    });
+
 const count = (values: (string | undefined)[]) => {
     const out: Record<string, number> = {};
     for (const v of values) if (v) out[v] = (out[v] ?? 0) + 1;
@@ -208,10 +217,10 @@ export async function fakeTasks(page: Page) {
                 return json(route, view(task));
             case "hosts": {
                 if (seq) return json(route, task.rows[Number(seq)]);
-                const [states, codes] = [listed("state"), listed("code")];
+                const states = listed("state");
                 return json(route, {
                     hosts: task.rows
-                        .filter((h) => (!states || states.includes(h.state)) && (!codes || codes.includes(h.code ?? "")))
+                        .filter((h) => !states || inStates(h, states))
                         .map(({ result: _, ...h }) => h),
                 });
             }
@@ -224,7 +233,7 @@ export async function fakeTasks(page: Page) {
                 retries.push(body);
                 const again = task.rows.filter(
                     (h) =>
-                        body.states?.includes(h.state) &&
+                        inStates(h, body.states ?? []) &&
                         (!body.scope_digest ||
                             (h.plugin as { scope_change?: { digest: string } })?.scope_change?.digest === body.scope_digest),
                 );

@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref, taskHref } from "@/layout/nav";
 import {
-    type BulkHostState,
     type BulkTask,
     type BulkTaskHost,
     type Project,
@@ -39,12 +38,15 @@ import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
 import {
-    HOST_STATES,
+    HOST_OUTCOMES,
     TASK_KINDS,
+    hostOutcome,
     hostSentence,
     noRetryReason,
+    outcomeCount,
+    outcomeCounts,
+    outcomeStates,
     retryChoices,
-    stateCounts,
     taskState,
     taskTitle,
     unknownMeaning,
@@ -172,7 +174,7 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
 
 function Notices({ task }: { task: BulkTask }) {
     const unknown = task.counts.unknown ?? 0;
-    const waiting = task.codes?.needs_approval ?? 0;
+    const waiting = outcomeCount(task, "needs_approval");
     const noRetry = retryChoices(task).length > 0 && noRetryReason(task);
     return (
         <>
@@ -228,12 +230,15 @@ function hostColumns(task: BulkTask): ServerColumn<BulkTaskHost>[] {
             id: "state",
             header: "Status",
             phone: "beside",
-            cell: (h) => (
-                <Badge tone={HOST_STATES[h.state].tone} dot className="text-sm font-normal" data-testid="host-state">
-                    {HOST_STATES[h.state].label}
-                </Badge>
-            ),
-            filter: { options: stateCounts(task).map(({ state, label, count }) => ({ value: state, label, count })) },
+            cell: (h) => {
+                const { label, tone } = HOST_OUTCOMES[hostOutcome(h)];
+                return (
+                    <Badge tone={tone} dot className="text-sm font-normal" data-testid="host-state">
+                        {label}
+                    </Badge>
+                );
+            },
+            filter: { options: outcomeCounts(task).map(({ outcome, label, count }) => ({ value: outcome, label, count })) },
         },
         exec && {
             id: "exit",
@@ -269,16 +274,16 @@ const hostID = (h: BulkTaskHost) => String(h.seq);
 function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
     const [params, setParams] = useSearchParams();
     const state = useTableState(FILTERS);
-    const query = { states: state.filters.state };
+    const query = outcomeStates(state.filters.state);
     const page = usePagedList(
         // The state: read once more when the task ends.
-        qk.bulkTaskHosts(project.id, task.id, { ...query, task: task.state }),
+        qk.bulkTaskHosts(project.id, task.id, { states: query, task: task.state }),
         (cursor) => listBulkTaskHosts(project.id, task.id, query, { cursor }),
         { keepPrevious: true, refetchInterval: task.state === "running" ? TASK_POLL_MS : undefined },
     );
     const columns = useMemo(() => hostColumns(task), [task]);
-    const chosen = state.filters.state.length > 0 ? state.filters.state : stateCounts(task).map((c) => c.state);
-    const total = chosen.reduce((n, s) => n + (task.counts[s as BulkHostState] ?? 0), 0);
+    const chosen = state.filters.state;
+    const total = outcomeCounts(task).reduce((n, c) => (chosen.length === 0 || chosen.includes(c.outcome) ? n + c.count : n), 0);
 
     const hostParam = (seq?: number) => {
         const next = new URLSearchParams(params);
@@ -301,7 +306,7 @@ function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
                 totalUnfiltered={task.hosts}
                 rowID={hostID}
                 rowHref={(h) => `?${hostParam(h.seq)}`}
-                toolbar={<CopyHosts projectID={project.id} task={task} states={state.filters.state} count={total} />}
+                toolbar={<CopyHosts projectID={project.id} task={task} states={query} count={total} />}
                 empty={<StateView state="empty" title="No hosts" />}
             />
             {open !== null && /^\d+$/.test(open) && (
@@ -333,10 +338,10 @@ function CopyHosts({
     count: number;
 }) {
     const filtered = states.length > 0;
-    const n = filtered ? count : (task.counts.failed ?? 0);
+    const n = filtered ? count : outcomeCount(task, "failed");
     const copy = useMutation({
         mutationFn: async () => {
-            const hosts = await listAllBulkTaskHosts(projectID, task.id, { states: filtered ? states : ["failed"] });
+            const hosts = await listAllBulkTaskHosts(projectID, task.id, filtered ? states : outcomeStates(["failed"]));
             await copyText(hosts.map((h) => h.hostname || h.agent_id).join("\n"), `Copied ${plural(hosts.length, "host name")}`);
         },
     });

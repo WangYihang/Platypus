@@ -6,7 +6,7 @@ import { type BulkTask, retryBulkTask } from "@/lib/api";
 import { plural } from "@/pages/fleet/agentUpgrades";
 import TypedCount, { countTyped } from "@/pages/fleet/bulk/TypedCount";
 
-import { retryChoices } from "./tasks";
+import { type HostOutcome, outcomeStates, retryChoices } from "./tasks";
 
 // RetryDialog repeats a finished task on the hosts of the chosen outcomes,
 // as a new task.
@@ -22,15 +22,15 @@ export default function RetryDialog({
     onRetried: (next: BulkTask) => void;
 }) {
     const choices = retryChoices(task);
-    const [ticked, setTicked] = useState(() => new Set(choices.filter((c) => c.ticked).map((c) => c.state)));
+    const [ticked, setTicked] = useState(() => new Set(choices.filter((c) => c.ticked).map((c) => c.outcome)));
     const [typed, setTyped] = useState("");
-    const chosen = choices.filter((c) => ticked.has(c.state));
+    const chosen = choices.filter((c) => ticked.has(c.outcome));
     const n = chosen.reduce((sum, c) => sum + c.count, 0);
     const command = task.kind === "exec";
-    const toggle = (state: (typeof choices)[number]["state"], on: boolean) => {
+    const toggle = (outcome: HostOutcome, on: boolean) => {
         const next = new Set(ticked);
-        if (on) next.add(state);
-        else next.delete(state);
+        if (on) next.add(outcome);
+        else next.delete(outcome);
         setTicked(next);
     };
     return (
@@ -42,22 +42,21 @@ export default function RetryDialog({
             submitLabel={`Retry on ${plural(n, "host")}`}
             submitDisabled={n === 0 || (command && !countTyped(n, typed))}
             destructive={command}
-            onSubmit={async () => onRetried(await retryBulkTask(projectID, task.id, { states: chosen.map((c) => c.state) }))}
+            onSubmit={async () => {
+                const states = outcomeStates(chosen.map((c) => c.outcome));
+                onRetried(await retryBulkTask(projectID, task.id, { states }));
+            }}
             data-testid="retry-dialog"
         >
             <div className="flex flex-col gap-2">
                 {choices.map((c) => (
-                    <div key={c.state}>
-                        <CheckboxLabel checked={ticked.has(c.state)} onChange={(on) => toggle(c.state, on)}>
+                    <div key={c.outcome}>
+                        <CheckboxLabel checked={ticked.has(c.outcome)} onChange={(on) => toggle(c.outcome, on)}>
                             <span className="text-text-primary">
                                 {c.label} ({c.count})
                             </span>
                         </CheckboxLabel>
-                        {c.warning && (
-                            <p className={`pl-6 text-sm ${c.state === "unknown" ? "text-warning" : "text-text-secondary"}`}>
-                                {c.warning}
-                            </p>
-                        )}
+                        {c.warning && <p className="pl-6 text-sm text-warning">{c.warning}</p>}
                     </div>
                 ))}
             </div>

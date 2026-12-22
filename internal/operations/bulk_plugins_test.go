@@ -138,7 +138,7 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 		r.BulkTaskRequest = target
 		return f.svc.RetryBulkTask.Do(ctx, admin, &r)
 	}
-	for _, bad := range []RetryBulkTaskRequest{{ScopeApproval: ScopeApproval{Confirm: true}}, {States: []string{storage.BulkSucceeded}}} {
+	for _, bad := range []RetryBulkTaskRequest{{ScopeApproval: ScopeApproval{Confirm: true}}, {States: []string{storage.BulkSucceeded}}, {States: []string{"succeeded:up_to_date"}}, {States: []string{"failed:!"}}} {
 		if _, err := retry(bad); KindOf(err) != KindInvalidArgument {
 			t.Errorf("retry %+v: %v, want invalid argument", bad, err)
 		}
@@ -160,6 +160,11 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 	if err := f.db.Hosts().SetAgentSupport(ctx, "ag-legacy", &plugincompat.Advertisement{Features: []string{"new_feature"}}); err != nil {
 		t.Fatal(err)
 	}
+	if rest, err := retry(RetryBulkTaskRequest{States: []string{"failed:!needs_approval"}}); err != nil {
+		t.Error(err)
+	} else if got := ended(t, f.db, rest.ID); len(got) != 2 || got["ag-legacy"] == nil || got["ag-none"] == nil {
+		t.Errorf("retried without the hosts that wait = %+v", got)
+	}
 	again, err := retry(RetryBulkTaskRequest{Codes: []string{"incompatible"}})
 	if err != nil {
 		t.Fatal(err)
@@ -168,12 +173,12 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 		t.Errorf("retried = %+v", got["ag-legacy"])
 	}
 	if keys := buildKeys(t, store); len(keys) != 1 {
-		t.Errorf("stored builds = %v, want one for three tasks", keys)
+		t.Errorf("stored builds = %v, want one for four tasks", keys)
 	}
-	if r := rows("plugin.upgrade.bulk", 3); len(r) != 3 || !strings.Contains(r[0].Meta, `"retry_of":"`+task.ID) {
+	if r := rows("plugin.upgrade.bulk", 4); len(r) != 4 || !strings.Contains(r[0].Meta, `"retry_of":"`+task.ID) {
 		t.Errorf("start rows = %+v", r)
 	}
-	if r := rows("bulk_task.end", 3); r[0].Category != storage.CategoryAgent {
+	if r := rows("bulk_task.end", 4); r[0].Category != storage.CategoryAgent {
 		t.Errorf("end row = %+v", r[0])
 	}
 }

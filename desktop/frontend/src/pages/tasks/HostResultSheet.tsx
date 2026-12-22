@@ -14,7 +14,7 @@ import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
-import { HOST_STATES, decodeOutput, hostSentence } from "./tasks";
+import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence } from "./tasks";
 
 // HostResultSheet is all that is known of one host of a task. A command's
 // output, which can be long, is only loaded here.
@@ -46,8 +46,8 @@ export default function HostResultSheet({
                     <SheetTitle className="flex flex-wrap items-center gap-3 text-lg">
                         <span className="min-w-0 break-words">{host?.hostname || "Host"}</span>
                         {host && (
-                            <Badge tone={HOST_STATES[host.state].tone} dot className="text-sm font-normal">
-                                {HOST_STATES[host.state].label}
+                            <Badge tone={HOST_OUTCOMES[hostOutcome(host)].tone} dot className="text-sm font-normal">
+                                {HOST_OUTCOMES[hostOutcome(host)].label}
                             </Badge>
                         )}
                     </SheetTitle>

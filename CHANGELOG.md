@@ -22,13 +22,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a plugin on many hosts now leads to that page at once instead of
   waiting in a dialog; it shows every host's outcome and output, cancels
   what has not started, retries failed and offline hosts (unknown ones
-  only when ticked) and approves scope changes. The status bar shows what
+  only when ticked) and approves scope changes; hosts that wait for one
+  read **Needs approval**, not failed. The status bar shows what
   runs. **A bulk plugin upgrade is confirmed in a normal dialog**, no
   longer by typing the number of hosts; a command still is. Bulk actions
   a role may not use are no longer shown. For the API:
   `GET .../bulk_tasks` takes several kinds (`kind=exec,agent_upgrade`),
   and `GET .../bulk_tasks/:id/hosts` has each command's `exit_code` and
-  the first 200 bytes of its `output`.
+  the first 200 bytes of its `output`. A host state in `state` and in
+  the `states` of a retry may be narrowed by a code:
+  `failed:needs_approval`, or `failed:!needs_approval` for the others.
 
 - (hosts) `GET /api/v1/projects/:pid/hosts` takes `q`, `status`, `os`,
   `machine_type`, `agent` (`outdated`), `sort` (`hostname`, `os`,

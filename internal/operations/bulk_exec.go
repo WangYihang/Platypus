@@ -278,7 +278,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 // one per requested agent, repeats included. gone, when set, is why the
 // call stopped waiting for hosts without an outcome.
 func (s *Service) bulkExecReplies(ctx context.Context, id string, agents []string, gone error) (*BulkResult, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, id)
+	hosts, err := s.db.BulkTasks().Hosts(ctx, id, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "read bulk task", Err: err}
 	}

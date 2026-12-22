@@ -8,15 +8,23 @@ import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
 
 interface StateLook {
     label: string;
+    /** The label for several hosts, where it differs. */
+    many?: string;
     tone: Tone;
 }
 
-// HOST_STATES are the states of a host, in the order they are shown.
+/** What became of a host, as shown: its state, except that a host whose
+ *  scope change waits for an approval, which the server keeps as failed
+ *  with a code, did not fail. */
+export type HostOutcome = BulkHostState | "needs_approval";
+
+// HOST_OUTCOMES are the outcomes of a host, in the order they are shown.
 // Unknown is amber: nobody knows, so it is neither a success nor a
-// failure. Grey is what nothing was sent to.
-export const HOST_STATES: Record<BulkHostState, StateLook> = {
+// failure. So is what waits for a person. Grey is what nothing was sent to.
+export const HOST_OUTCOMES: Record<HostOutcome, StateLook> = {
     succeeded: { label: "Succeeded", tone: "success" },
     failed: { label: "Failed", tone: "danger" },
+    needs_approval: { label: "Needs approval", many: "Need approval", tone: "warning" },
     unknown: { label: "Unknown", tone: "warning" },
     offline: { label: "Offline", tone: "neutral" },
     cancelled: { label: "Cancelled", tone: "neutral" },
@@ -24,20 +32,37 @@ export const HOST_STATES: Record<BulkHostState, StateLook> = {
     queued: { label: "Waiting", tone: "neutral" },
 };
 
-export interface StateCount extends StateLook {
-    state: BulkHostState;
-    count: number;
-}
-
-/** How many hosts are in each state that has any. */
-export function stateCounts(t: BulkTask): StateCount[] {
-    return (Object.keys(HOST_STATES) as BulkHostState[]).flatMap((state) => {
-        const count = t.counts[state] ?? 0;
-        return count > 0 ? [{ state, count, ...HOST_STATES[state] }] : [];
-    });
+export function hostOutcome(h: BulkTaskHost): HostOutcome {
+    return h.code === "needs_approval" ? h.code : h.state;
 }
 
 /** How many hosts have an outcome. */
+export function outcomeCount(t: BulkTask, outcome: HostOutcome): number {
+    const waiting = t.codes?.needs_approval ?? 0;
+    if (outcome === "needs_approval") return waiting;
+    return (t.counts[outcome] ?? 0) - (outcome === "failed" ? waiting : 0);
+}
+
+export interface OutcomeCount extends StateLook {
+    outcome: HostOutcome;
+    count: number;
+}
+
+/** The outcomes that have hosts, and how many. */
+export function outcomeCounts(t: BulkTask): OutcomeCount[] {
+    return (Object.keys(HOST_OUTCOMES) as HostOutcome[]).flatMap((outcome) => {
+        const count = outcomeCount(t, outcome);
+        return count > 0 ? [{ outcome, count, ...HOST_OUTCOMES[outcome] }] : [];
+    });
+}
+
+/** The states the server takes for outcomes, to filter hosts or to retry. */
+export function outcomeStates(outcomes: readonly string[]): string[] {
+    const states: Record<string, string> = { failed: "failed:!needs_approval", needs_approval: "failed:needs_approval" };
+    return outcomes.map((o) => states[o] ?? o);
+}
+
+/** How many hosts are done. */
 export function hostsDone(t: BulkTask): number {
     return t.hosts - (t.counts.queued ?? 0) - (t.counts.running ?? 0);
 }
@@ -46,8 +71,8 @@ export function hostsDone(t: BulkTask): number {
 export function taskState(t: BulkTask): StateLook {
     if (t.state === "running") return { label: t.cancelled_at_ms ? "Stopping" : "Running", tone: "info" };
     const label = t.cancelled_at_ms ? "Cancelled" : "Finished";
-    if (t.counts.failed) return { label, tone: "danger" };
-    if (t.counts.unknown) return { label, tone: "warning" };
+    if (outcomeCount(t, "failed") > 0) return { label, tone: "danger" };
+    if (t.counts.unknown || outcomeCount(t, "needs_approval") > 0) return { label, tone: "warning" };
     return { label, tone: t.counts.succeeded === t.hosts ? "success" : "neutral" };
 }
 
@@ -129,7 +154,7 @@ function upgradePhase(u: NonNullable<BulkTaskHost["upgrade"]>): string {
 }
 
 export interface RetryChoice {
-    state: BulkHostState;
+    outcome: HostOutcome;
     count: number;
     label: string;
     /** Ticked when the dialog opens. */
@@ -138,35 +163,24 @@ export interface RetryChoice {
     warning?: string;
 }
 
-const approvals = (t: BulkTask) => t.codes?.needs_approval ?? 0;
-
 /** Whether hosts wait for someone to approve a scope change. */
 export function waitsForApproval(t: BulkTask): boolean {
-    return t.state === "finished" && approvals(t) > 0;
+    return t.state === "finished" && outcomeCount(t, "needs_approval") > 0;
 }
 
 /**
  * retryChoices are the outcomes a finished task can be repeated for. What
  * may have run already is offered, but never ticked for the user. Hosts
- * that only wait for an approval would fail the same way again.
+ * that wait for an approval are repeated by giving it.
  */
 export function retryChoices(t: BulkTask): RetryChoice[] {
     if (t.state !== "finished") return [];
-    const n = (state: BulkHostState) => t.counts[state] ?? 0;
-    const waiting = approvals(t);
-    const all: RetryChoice[] = [
+    const all: Omit<RetryChoice, "count">[] = [
+        { outcome: "failed", label: "that failed", ticked: true },
+        { outcome: "offline", label: "that were offline", ticked: true },
+        { outcome: "cancelled", label: "that were cancelled", ticked: false },
         {
-            state: "failed",
-            count: n("failed") > waiting ? n("failed") : 0,
-            label: "that failed",
-            ticked: true,
-            warning: waiting > 0 ? `${waiting} of them will wait for an approval again.` : undefined,
-        },
-        { state: "offline", count: n("offline"), label: "that were offline", ticked: true },
-        { state: "cancelled", count: n("cancelled"), label: "that were cancelled", ticked: false },
-        {
-            state: "unknown",
-            count: n("unknown"),
+            outcome: "unknown",
             label: "with an unknown outcome",
             ticked: false,
             warning:
@@ -175,7 +189,7 @@ export function retryChoices(t: BulkTask): RetryChoice[] {
                     : "It may have taken effect there already, or may still be under way.",
         },
     ];
-    return all.filter((c) => c.count > 0);
+    return all.map((c) => ({ ...c, count: outcomeCount(t, c.outcome) })).filter((c) => c.count > 0);
 }
 
 /** Why the task cannot be repeated although hosts are left, if so. */
@@ -200,7 +214,7 @@ export function approvalGroups(hosts: readonly BulkTaskHost[]): ApprovalGroup[] 
     const groups = new Map<string, ApprovalGroup>();
     for (const h of hosts) {
         const change = h.plugin?.scope_change;
-        if (h.code !== "needs_approval" || !change) continue;
+        if (hostOutcome(h) !== "needs_approval" || !change) continue;
         const g = groups.get(change.digest) ?? { change, hosts: [] };
         g.hosts.push(h);
         groups.set(change.digest, g);
