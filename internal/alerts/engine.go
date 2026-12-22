@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -37,6 +38,9 @@ type Engine struct {
 	// UsageEvery, when set, is how often the usage of hosts is recorded, 0
 	// for never; else it is once a minute. Set it before Run.
 	UsageEvery func() time.Duration
+	// ItemKey, when set, is for recording what changed in the inventory.
+	// Set it before Run.
+	ItemKey changes.Key
 
 	db     *storage.DB
 	logger *slog.Logger
@@ -247,21 +251,29 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 	default:
 		return nil // of a newer release
 	}
+	if err == nil {
+		err = e.itemChanges(ctx, src, &changes)
+	}
 	if errors.Is(err, errNoData) {
 		return e.db.Alerts().CommitSource(ctx, src, nil, storage.AlertChanges{}, in.now)
 	}
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(updated)
+	baseline, err := newBaseline(updated, old)
 	if err != nil {
 		return err
 	}
-	var baseline *string
-	if s := string(raw); s != old {
-		baseline = &s
-	}
 	return e.noteChange(src.ProjectID, changes, e.db.Alerts().CommitSource(ctx, src, baseline, changes, in.now))
+}
+
+// newBaseline is what to store for updated, nil when it is old.
+func newBaseline(updated any, old string) (*string, error) {
+	raw, err := json.Marshal(updated)
+	if s := string(raw); err == nil && s != old {
+		return &s, nil
+	}
+	return nil, err
 }
 
 // noteChange passes err on, and without one remembers that changes were

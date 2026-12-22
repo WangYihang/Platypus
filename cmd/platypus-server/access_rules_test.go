@@ -118,6 +118,9 @@ alerts:manage
 	DELETE /api/v1/projects/:pid/alert_rules/:id
 	PATCH /api/v1/projects/:pid/alert_rules/:id
 	POST /api/v1/projects/:pid/alert_rules/preview
+	POST /api/v1/projects/:pid/inspections
+	DELETE /api/v1/projects/:pid/inspections/:id
+	PATCH /api/v1/projects/:pid/inspections/:id
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
@@ -211,6 +214,11 @@ hosts:read
 	GET /api/v1/projects/:pid/hosts/pending/count
 	GET /api/v1/projects/:pid/hosts/places
 	GET /api/v1/projects/:pid/hosts/summary
+	GET /api/v1/projects/:pid/inspection_runs/:id
+	GET /api/v1/projects/:pid/inspection_runs/:id/results
+	GET /api/v1/projects/:pid/inspection_runs/:id/results/export
+	GET /api/v1/projects/:pid/inspections
+	GET /api/v1/projects/:pid/inspections/:id/runs
 	GET /api/v1/projects/:pid/resumable-job-schedules
 	GET /api/v1/projects/:pid/resumable-jobs
 	GET /api/v1/projects/:pid/resumable-jobs/:jid
@@ -224,6 +232,7 @@ hosts:read
 hosts:scan
 	POST /api/v1/projects/:pid/hosts/:hid/config-audit
 	POST /api/v1/projects/:pid/hosts/:hid/security-scan
+	POST /api/v1/projects/:pid/inspections/:id/run
 hosts:upgrade
 	POST /api/v1/projects/:pid/agent_upgrades
 	GET /api/v1/projects/:pid/agent_upgrades/:batch_id
@@ -251,6 +260,7 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/developer-tools/items
 	GET /api/v1/projects/:pid/hosts/:hid/env
 	GET /api/v1/projects/:pid/hosts/:hid/env/summary
+	GET /api/v1/projects/:pid/hosts/:hid/changes
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories/items
 	GET /api/v1/projects/:pid/hosts/:hid/hardware
@@ -266,6 +276,7 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/compare
 	GET /api/v1/projects/:pid/inventory/compare/export
 	GET /api/v1/projects/:pid/inventory/env/export
+	GET /api/v1/projects/:pid/inventory/changes
 	GET /api/v1/projects/:pid/inventory/env/search
 	GET /api/v1/projects/:pid/inventory/policy
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
@@ -351,6 +362,9 @@ hosts:read
 	list_alert_rules
 	list_alerts
 	list_hosts
+	list_inspection_results
+	list_inspection_runs
+	list_inspections
 	list_processes
 hosts:exec
 	exec
@@ -379,7 +393,9 @@ inventory:read
 	list_host_credential_files
 	list_host_developer_tools
 	list_host_env_variables
+	list_host_changes
 	list_host_git_repositories
+	list_inventory_changes
 	list_host_hardware
 	list_host_network_security
 	list_host_package_audit

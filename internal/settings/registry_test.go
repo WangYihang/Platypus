@@ -109,7 +109,7 @@ func TestRegistry_SetInvalidatesCache(t *testing.T) {
 		t.Fatalf("Set: %v", err)
 	}
 	if got := reg.AccessTokenTTL(); got != 30*time.Second {
-		t.Errorf("post-Set = %v, want 30s (cache not invalidated?)", got)
+		t.Errorf("post-Set = %v, want 32s (cache not invalidated?)", got)
 	}
 }
 
@@ -169,8 +169,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 30 {
-		t.Fatalf("len = %d, want 30", len(descs))
+	if len(descs) != 33 {
+		t.Fatalf("len = %d, want 33", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}

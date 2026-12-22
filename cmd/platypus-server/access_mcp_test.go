@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -44,11 +45,18 @@ func (s *accessServer) tools(t *testing.T) map[string]mcpTool {
 	return out
 }
 
-// callTool calls a tool on host in project and returns its text.
-func (s *accessServer) callTool(t *testing.T, tl mcpTool, project, host, alert, token string) string {
+// toolObjects are the objects that tools name by id.
+var toolObjects = map[string]string{
+	"get_alert": "alerts/:id", "list_inspection_runs": "inspections/:id", "list_inspection_results": "inspection_runs/:id",
+}
+
+// callTool calls a tool on host in project, or on what it names of objects,
+// and returns its text.
+func (s *accessServer) callTool(t *testing.T, tl mcpTool, project, host string, objects map[string]string, token string) string {
 	t.Helper()
+	object := cmp.Or(objects[toolObjects[tl.Name]], "ghost")
 	known := map[string]any{
-		"project": project, "host": host, "host_ids": []string{host, s.here.host.ID}, "id": alert,
+		"project": project, "host": host, "host_ids": []string{host, s.here.host.ID}, "id": object, "inspection_id": object,
 		"path": "/", "command": "id", "section": "environment",
 	}
 	if tl.Name == "read_host_lists" {
@@ -98,7 +106,7 @@ func TestToolsNeedTheirPermission(t *testing.T) {
 	for _, name := range slices.Sorted(maps.Keys(tools)) {
 		need := rules[name]
 		for _, c := range callersFor(need) {
-			text := s.callTool(t, tools[name], s.here.id, s.here.host.ID, s.here.objects["alerts/:id"], c.token)
+			text := s.callTool(t, tools[name], s.here.id, s.here.host.ID, s.here.objects, c.token)
 			if refused := strings.HasPrefix(text, "forbidden: "); refused == c.may(need) {
 				t.Errorf("%s as %s, needs %s: %s", name, c.name, need, text)
 			}
@@ -112,29 +120,29 @@ func TestToolsStopAtTheProject(t *testing.T) {
 	s := newAccessServer(t)
 	admin := s.session(t, "neighbour", "viewer", s.here.id, "admin")
 	for name, tl := range s.tools(t) {
-		alert := s.there.objects["alerts/:id"]
+		objects := s.there.objects
 		if name == "list_projects" {
 			continue
 		}
 		for _, host := range []string{s.there.host.ID, s.there.host.Hostname} {
 			if _, ok := tl.InputSchema.Properties["host"]; ok {
-				text := s.callTool(t, tl, "", host, alert, admin)
+				text := s.callTool(t, tl, "", host, objects, admin)
 				if !strings.HasPrefix(text, "forbidden: ") && !strings.HasPrefix(text, "not found: ") && !strings.HasPrefix(text, "not_found: ") {
 					t.Errorf("%s on host %s: %s", name, host, text)
 				}
-				ghost := s.callTool(t, tl, "", "ghost", alert, admin)
+				ghost := s.callTool(t, tl, "", "ghost", objects, admin)
 				if strings.ReplaceAll(text, host, "ghost") != ghost {
 					t.Errorf("%s tells that host %s is there: %q, for no host %q", name, host, text, ghost)
 				}
 			}
 		}
 		if _, ok := tl.InputSchema.Properties["project"]; ok {
-			if text := s.callTool(t, tl, s.there.id, s.there.host.ID, alert, admin); !strings.HasPrefix(text, "forbidden: ") {
+			if text := s.callTool(t, tl, s.there.id, s.there.host.ID, objects, admin); !strings.HasPrefix(text, "forbidden: ") {
 				t.Errorf("%s on the other project: %s", name, text)
 			}
 		}
-		if name == "get_alert" || slices.Contains(tl.InputSchema.Required, "host_ids") {
-			text, ghost := s.callTool(t, tl, s.here.id, s.there.host.ID, alert, admin), s.callTool(t, tl, s.here.id, "ghost", "ghost", admin)
+		if toolObjects[name] != "" || slices.Contains(tl.InputSchema.Required, "host_ids") {
+			text, ghost := s.callTool(t, tl, s.here.id, s.there.host.ID, objects, admin), s.callTool(t, tl, s.here.id, "ghost", nil, admin)
 			if strings.ReplaceAll(text, s.there.host.ID, "ghost") != ghost {
 				t.Errorf("%s with ids of the other project: %q, for ids of nothing %q", name, text, ghost)
 			}

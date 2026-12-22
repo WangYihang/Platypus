@@ -67,22 +67,22 @@ func (h *HistoryRecorder) flush(ctx context.Context, complete bool) error {
 	if len(h.window) == 0 {
 		return nil
 	}
-	tokens := make([]historyToken, len(h.window))
+	commands := make([]readCommand, len(h.window))
 	for i, e := range h.window {
-		tokens[i] = historyToken{commandHash(e.Command), max(e.OccurredAtUnix, 0)}
+		commands[i] = newReadCommand(e)
 	}
 	if h.file == nil {
 		stored, err := h.repo.storedFile(ctx, h.hostID, h.path)
 		if err != nil {
 			return err
 		}
-		h.file = newHistoryFile(stored, tokens, complete)
+		h.file = newHistoryFile(stored, commands, complete)
 	}
 	var known, added []*CommandHistoryEntry
 	for i, e := range h.window {
 		placed := *e
-		placed.CommandHash = tokens[i].hash
-		placed.ID, placed.EntryIndex = h.file.place(tokens[i])
+		placed.CommandHash = commands[i].token.hash
+		placed.ID, placed.EntryIndex = h.file.place(commands[i])
 		if placed.ID != "" {
 			known = append(known, &placed)
 		} else {
@@ -99,6 +99,41 @@ type historyToken struct {
 	hash string
 	// occurred is 0 when the shell stores no times.
 	occurred int64
+}
+
+// readCommand is a command of the file as it is read now.
+type readCommand struct {
+	token historyToken
+	// damaged is what an agent before sys-command-history-linux 1.1.1 made
+	// of it, the same as token for most.
+	damaged historyToken
+}
+
+func newReadCommand(e *CommandHistoryEntry) readCommand {
+	c := readCommand{token: historyToken{commandHash(e.Command), max(e.OccurredAtUnix, 0)}}
+	c.damaged = c.token
+	if e.Shell == "zsh" {
+		c.damaged.hash = commandHash(damagedZsh(e.Command))
+	}
+	return c
+}
+
+// is reports whether c is the stored command t.
+func (c readCommand) is(t historyToken) bool { return t == c.token || t == c.damaged }
+
+// damagedZsh is how a command with letters beyond ASCII was stored: zsh
+// writes some bytes as 0x83 and the byte with a bit flipped, which was not
+// undone, and what is no UTF-8 then became U+FFFD.
+func damagedZsh(command string) string {
+	raw := make([]byte, 0, len(command))
+	for _, b := range []byte(command) {
+		if b >= 0x83 && b <= 0xa2 {
+			raw = append(raw, 0x83)
+			b ^= 0x20
+		}
+		raw = append(raw, b)
+	}
+	return string([]rune(string(raw)))
 }
 
 // storedCommand is a stored entry of a file.
@@ -126,7 +161,7 @@ type historyFile struct {
 
 // newHistoryFile: stored are the entries of the file by index, start is how
 // it begins now, or all of it when complete.
-func newHistoryFile(stored []storedCommand, start []historyToken, complete bool) *historyFile {
+func newHistoryFile(stored []storedCommand, start []readCommand, complete bool) *historyFile {
 	f := &historyFile{stored: stored}
 	if n := len(stored); n > 0 {
 		f.next = stored[n-1].index + 1
@@ -152,9 +187,9 @@ func newHistoryFile(stored []storedCommand, start []historyToken, complete bool)
 }
 
 // continues reports whether start is stored as far as both go.
-func continues(stored []storedCommand, start []historyToken) bool {
+func continues(stored []storedCommand, start []readCommand) bool {
 	for i := range min(len(stored), len(start)) {
-		if stored[i].token != start[i] {
+		if !start[i].is(stored[i].token) {
 			return false
 		}
 	}
@@ -174,14 +209,17 @@ func (f *historyFile) unused(i int) map[historyToken][]storedCommand {
 	return out
 }
 
-// countIn counts the tokens that are in stored, each entry once.
-func countIn(stored map[historyToken][]storedCommand, tokens []historyToken) int {
+// countIn counts the commands that are in stored, each entry once.
+func countIn(stored map[historyToken][]storedCommand, commands []readCommand) int {
 	used := map[historyToken]int{}
 	n := 0
-	for _, t := range tokens {
-		if used[t] < len(stored[t]) {
-			used[t]++
-			n++
+	for _, c := range commands {
+		for _, t := range []historyToken{c.token, c.damaged} {
+			if used[t] < len(stored[t]) {
+				used[t]++
+				n++
+				break
+			}
 		}
 	}
 	return n
@@ -189,16 +227,19 @@ func countIn(stored map[historyToken][]storedCommand, tokens []historyToken) int
 
 // place returns the stored entry that the file's next command is, id ""
 // when it is new, and its index.
-func (f *historyFile) place(t historyToken) (id string, index int64) {
+func (f *historyFile) place(c readCommand) (id string, index int64) {
 	if f.loose == nil && f.at < len(f.stored) {
-		if c := f.stored[f.at]; c.token == t {
+		if s := f.stored[f.at]; c.is(s.token) {
 			f.at++
-			return c.id, c.index
+			return s.id, s.index
 		}
 		f.loose = f.unused(f.at)
 	}
-	if left := f.loose[t]; len(left) > 0 {
-		id, f.loose[t] = left[0].id, left[1:]
+	for _, t := range []historyToken{c.token, c.damaged} {
+		if left := f.loose[t]; len(left) > 0 {
+			id, f.loose[t] = left[0].id, left[1:]
+			break
+		}
 	}
 	index = f.next
 	f.next++

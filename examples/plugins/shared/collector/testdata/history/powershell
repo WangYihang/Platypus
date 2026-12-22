@@ -1,0 +1,8 @@
+echo "één 日本語"
+1..2 | % {`
+$_`
+}
+"a`"b"
+echo tick`
+next
+exit

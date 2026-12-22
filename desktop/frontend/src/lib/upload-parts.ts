@@ -4,7 +4,8 @@
 // part where the next one starts.
 
 import { authFetchOn } from "./auth";
-import { wait, waitFor } from "./retryWait";
+import { waitFor } from "./retryWait";
+import { type Sender, asSender } from "./upload-senders";
 import { ApiError } from "./apiError";
 
 /** Answer of the routes under /fs/uploads. */
@@ -51,6 +52,8 @@ export interface UploadContext {
     signal?: AbortSignal;
 }
 
+type Unsent = Omit<UploadContext, "file"> & { file?: File };
+
 const jsonHeaders = { "Content-Type": "application/json" };
 
 /** The URL of a file route of the host. */
@@ -58,7 +61,7 @@ export function fsPath(c: { projectId: string; agentId: string }, suffix: string
     return `/api/v1/projects/${encodeURIComponent(c.projectId)}/agents/${encodeURIComponent(c.agentId)}/fs/${suffix}`;
 }
 
-async function call(c: UploadContext, suffix: string, init: RequestInit = {}): Promise<UploadStatus> {
+async function call(c: Unsent, suffix: string, init: RequestInit = {}): Promise<UploadStatus> {
     const r = await authFetchOn(c.serverId, fsPath(c, suffix), { ...init, signal: c.signal });
     return (await r.json()) as UploadStatus;
 }
@@ -86,22 +89,27 @@ export async function uploadInParts(c: UploadContext): Promise<boolean> {
         if (!(await c.confirmReplace?.({ path: c.path, target: e.body.target, changed: false }))) return false;
         st = await start(true);
     }
-    return drive(c, st);
+    return asSender(st.transfer_id, (sender) => drive(c, st, sender));
 }
 
 /**
  * Goes on with an upload of this user, after a reload of the page say,
- * once it is sure that file is the one that was sent so far.
+ * once it is sure that file is the one that was sent so far. All of it
+ * may have been sent: then no file is needed.
  */
-export async function continueUpload(c: UploadContext, transferId: string): Promise<boolean> {
-    const st = await call(c, uploadURL(transferId));
-    if (st.status === "running") {
-        const same =
-            c.file.size === st.size &&
-            (st.received === 0 || (await chainOf(c.file, st.received, st.part_size!, c.signal)) === st.chain);
-        if (!same) throw new Error("This is not the same file, or it has changed.");
-    }
-    return drive(c, st);
+export async function continueUpload(c: Unsent, transferId: string): Promise<boolean> {
+    return asSender(transferId, async (sender) => {
+        sender.show("comparing");
+        const st = await call(c, uploadURL(transferId));
+        if (c.file && st.status === "running") {
+            const same =
+                c.file.size === st.size &&
+                (st.received === 0 || (await chainOf(c.file, st.received, st.part_size!, c.signal)) === st.chain);
+            if (!same) throw new Error("This is not the same file, or it has changed.");
+        }
+        sender.show("sending");
+        return drive(c, st, sender);
+    });
 }
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -132,9 +140,11 @@ const FINISH_POLL_MS = 1_000;
 // Tries in a row for what may be a passing fault of the server or host.
 const FAULT_TRIES = 6;
 const FINISH_TRIES = 3;
+// How often a paused upload looks whether it was canceled.
+const PAUSED_POLL_MS = 60_000;
 
 /** drive takes the upload from st to its end. */
-async function drive(c: UploadContext, st: UploadStatus): Promise<boolean> {
+async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boolean> {
     const url = uploadURL(st.transfer_id);
     const status = () => call(c, url);
     const finish = (replace: boolean) =>
@@ -145,8 +155,9 @@ async function drive(c: UploadContext, st: UploadStatus): Promise<boolean> {
 
     // One step on from st.
     const step = async (): Promise<UploadStatus> => {
+        if (!sender.stopped) sender.show("sending");
         if (st.state === "finishing") {
-            await wait(FINISH_POLL_MS, c.signal);
+            await sender.sleep(FINISH_POLL_MS, c.signal);
             return status();
         }
         if (st.state === "target_changed") {
@@ -157,6 +168,12 @@ async function drive(c: UploadContext, st: UploadStatus): Promise<boolean> {
             return status();
         }
         if (st.received < st.size) {
+            if (sender.stopped) {
+                sender.show("paused");
+                await sender.sleep(PAUSED_POLL_MS, c.signal);
+                return status();
+            }
+            if (!c.file) throw new Error("Choose the file to go on with this upload.");
             return call(c, `${url}?offset=${st.received}&chain=${st.chain}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/octet-stream" },
@@ -166,7 +183,7 @@ async function drive(c: UploadContext, st: UploadStatus): Promise<boolean> {
         if (finishes > 0) {
             // The host could not finish it. That may pass, as a lost link does.
             if (finishes >= FINISH_TRIES) throw new Error(st.error || "The host could not finish the upload.");
-            await wait(waitFor(finishes), c.signal);
+            await sender.sleep(waitFor(finishes), c.signal);
         }
         finishes++;
         return finish(false);
@@ -179,9 +196,9 @@ async function drive(c: UploadContext, st: UploadStatus): Promise<boolean> {
         } catch (e) {
             c.signal?.throwIfAborted();
             failures++;
-            await checkReadable(c.file, e);
+            if (c.file) await checkReadable(c.file, e);
             if (!passing(e, failures)) throw e;
-            st = await resync(c, status, failures, e);
+            st = await resync(c, sender, status, failures, e);
         }
     }
     if (st.status === "done") return true;
@@ -190,11 +207,14 @@ async function drive(c: UploadContext, st: UploadStatus): Promise<boolean> {
 }
 
 /** resync asks where the upload is after the error e, until it knows. */
-async function resync(c: UploadContext, status: () => Promise<UploadStatus>, tries: number, e: unknown): Promise<UploadStatus> {
+async function resync(c: Unsent, sender: Sender, status: () => Promise<UploadStatus>, tries: number, e: unknown): Promise<UploadStatus> {
     for (;;) {
         // These say that the position is another one: nothing to wait for.
         const moved = e instanceof ApiError && (e.code === "upload_position" || e.code === "gone");
-        if (!moved || tries > 1) await wait(waitFor(tries), c.signal);
+        if (!moved || tries > 1) {
+            sender.show(e instanceof ApiError && e.code === "offline" ? "no-host" : "no-connection");
+            await sender.sleep(waitFor(tries), c.signal);
+        }
         try {
             return await status();
         } catch (next) {

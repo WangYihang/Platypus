@@ -9,6 +9,7 @@
 import { ApiError } from "./apiError";
 import { authFetchOn } from "./auth";
 import { getActiveServerId } from "./servers";
+import { whileUploading } from "./upload-senders";
 import { type UploadContext, type UploadTarget, fsPath, uploadInParts } from "./upload-parts";
 
 /** The server's part size. */
@@ -28,7 +29,10 @@ function checkBytesWritten(written: number | undefined, sent: number): void {
 export async function uploadFile(opts: Omit<UploadContext, "serverId">): Promise<boolean> {
     const serverId = getActiveServerId();
     if (!serverId) throw new Error("not logged in");
-    const c: UploadContext = { ...opts, serverId };
+    return whileUploading(() => upload({ ...opts, serverId }));
+}
+
+async function upload(c: UploadContext): Promise<boolean> {
     if (c.file.size > ONE_REQUEST_MAX) {
         try {
             return await uploadInParts(c);

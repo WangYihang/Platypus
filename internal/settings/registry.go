@@ -180,6 +180,12 @@ func (r *Registry) AlertRetentionDays() int {
 	return r.intSetting(KeyAlertRetentionDays)
 }
 
+// InspectionRetentionDays is the number of days the runs of inspections are
+// kept before the reaper deletes them; 0 keeps them forever.
+func (r *Registry) InspectionRetentionDays() int {
+	return r.intSetting(KeyInspectionRetentionDays)
+}
+
 // ReportRetentionDays is the number of days host reports are kept before
 // the retention reaper deletes them (#471). 0 = keep forever.
 func (r *Registry) ReportRetentionDays() int {
@@ -239,6 +245,17 @@ func (r *Registry) InventoryAuthEventsRetentionDays() int {
 // (#445). 0 = no cap.
 func (r *Registry) InventoryAuthEventsMaxPerHost() int {
 	return r.intSetting(KeyInventoryAuthEventsMaxPerHost)
+}
+
+// InventoryChangesRetentionDays bounds how long changes between collections
+// are kept (#453). 0 = keep forever.
+func (r *Registry) InventoryChangesRetentionDays() int {
+	return r.intSetting(KeyInventoryChangesRetentionDays)
+}
+
+// InventoryChangesMaxPerHost caps them per host. 0 = no cap.
+func (r *Registry) InventoryChangesMaxPerHost() int {
+	return r.intSetting(KeyInventoryChangesMaxPerHost)
 }
 
 // InventoryScheduleInterval is how often connected hosts' inventory

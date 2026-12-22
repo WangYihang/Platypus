@@ -17,7 +17,7 @@ import { useHostContext } from "./HostContext";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PluginItem from "./PluginItem";
-import { type HostView, missingPlugins } from "./views";
+import { type HostView, guidesInstall, missingPlugins, viewLimits } from "./views";
 
 interface Props {
     projectID: string;
@@ -50,10 +50,16 @@ export default function RequiresPlugins({ projectID, agentID, view, children }: 
             />
         );
     }
-    if (live && missing.length > 0 && !view.explainsMissing) {
+    if (live && missing.length > 0 && guidesInstall(view, host.os ?? "")) {
         return <InstallGuide projectID={projectID} agentID={agentID} missingIDs={missing} />;
     }
-    return <>{children}</>;
+    const limits = viewLimits(view, host.os ?? "");
+    return (
+        <>
+            {limits && <p className="mb-3 text-xs text-muted-foreground">{limits}</p>}
+            {children}
+        </>
+    );
 }
 
 // InstallGuide is the panel rendered in place of the tab body when

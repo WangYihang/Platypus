@@ -247,8 +247,8 @@ func listDirReplyBody(ld *v2pb.ListDirResponse) listDirResponseJSON {
 // @Param       path query string true "Absolute path on the host"
 // @Success     200 {object} object{entry=RestFileEntry}
 // @Failure     403 {object} deniedJSON "missing files:read"
-// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
-// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     404 {object} errorJSON "no such file; or no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed"
 // @Failure     504 {object} errorJSON "no answer in time"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/stat [get]

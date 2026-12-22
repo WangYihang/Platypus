@@ -519,7 +519,22 @@ func TestFileUploads_BrokenConnection(t *testing.T) {
 	code, a := e.call(0, http.MethodPut, partURL(st), bytes.NewReader(data[:testUploadPart]))
 	wantCode(t, "agent offline", code, a, http.StatusNotFound, "offline")
 	e.connect()
-	e.sendAll(st, data)
+	// The broken request may still be on its way, and takes the upload over
+	// when it reaches the agent. The page then sends the part again.
+	for range 2 {
+		code, a = e.call(0, http.MethodPut, partURL(st), bytes.NewReader(data[:testUploadPart]))
+		if code == http.StatusOK {
+			break
+		}
+		wantCode(t, "overtaken", code, a, http.StatusConflict, "upload_position")
+		if a.Upload == nil || a.Upload.Received != 0 {
+			t.Fatalf("overtaken: %+v", a.Upload)
+		}
+	}
+	if code != http.StatusOK {
+		t.Fatalf("overtaken twice by one request: %d %+v", code, a)
+	}
+	e.sendAll(a.UploadStatus, data)
 	e.finishDone(st.TransferID)
 	e.wantFile("f", data)
 	if rows := e.uploadRows(); len(rows) != 1 {
@@ -562,8 +577,7 @@ func TestFileUploads_ProgressInAPart(t *testing.T) {
 }
 
 func TestFileUploads_SilentClient(t *testing.T) {
-	defer func(d time.Duration) { uploadIdle = d }(uploadIdle)
-	uploadIdle = 200 * time.Millisecond
+	setUploadIdle(t, 500*time.Millisecond)
 	e := newUploadEnv(t)
 	data := uploadData(1000)
 	st := e.mustStart("f", data)

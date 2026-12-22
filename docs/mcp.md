@@ -54,12 +54,17 @@ roles apply, and every call is recorded in the activity log.
 | `list_host_developer_tools` | Every version of language runtimes and tools: path, source, whose, and whether the plain name leads to it, filter by `types`, `user` and `query`; paginated, 50 a page, at most 200. | `inventory:read` |
 | `get_host_git_repositories` | What of a host's [Git repositories](host-inventory.md#git-repositories) is not a repository: findings, how many of each type, what could not be looked at. | `inventory:read` |
 | `list_host_git_repositories` | The repositories: path, owner, branch, commit, upstream and remotes without their credentials, filter by `types`, `user`, `flag`, `flagged` and `query`; paginated, 50 a page, at most 200. | `inventory:read` |
+| `list_host_changes` | What [appeared, went or changed](host-inventory.md#changes) in a host's autostart, containers and SSH keys and settings between two collections, with before and after, commands masked, and since when that is recorded; filter by `kinds`, `changes`, `severities`, `user`, `query` and time; paginated, 50 a page. | `inventory:read` |
+| `list_inventory_changes` | The same for all hosts of a project. | `inventory:read` |
 | `compare_hosts` | [2 to 10 hosts side by side](host-inventory.md#comparing-hosts), one `section` at a time, filter by `status` and `query`; paginated, 50 rows a page, at most 200 or about 128 KiB. Values are cut at 256 bytes (`value_truncated`) and 5 a cell (`values_omitted`); a row with a masked value is not compared. | `inventory:read` (facts, tags: `hosts:read` too; packages, services, listeners: `rpc:invoke` too; values: as above) |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, `hosts_behind` and how many of those are online; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
 | `list_alerts` | A project's [alerts](alerts.md), the last seen first, filter by `state`, `severity`, `kind`, `host_id`, `rule_id`, `seen_from_ms` and `seen_before_ms`; paginated, 50 a page, at most 200. | `hosts:read`; alerts on SSH keys also `inventory:read`, on logins `inventory:history` |
 | `get_alert` | One alert by id. | as above |
 | `list_alert_rules` | A project's alert rules: kind, parameters, hosts, on or off, when each last opened an alert; paginated, 50 a page, at most 200. | as above |
+| `list_inspections` | A project's [inspections](inspections.md) with their checks and last run; paginated, 50 a page, at most 200. | `hosts:read` |
+| `list_inspection_runs` | The runs of an inspection, the latest first: hosts by result for each check, newly failed and fixed; paginated, 50 a page, at most 200. | `hosts:read`; the check on allowed ports also `inventory:read` |
+| `list_inspection_results` | What a run found by host and check, filter by `result`, `check`, `change`, `host_id` and `q`; paginated, 50 a page, at most 200. | as above |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_ssh_audit` | Collects the SSH audit now; answers with the number of accounts, keys and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
@@ -75,8 +80,9 @@ roles apply, and every call is recorded in the activity log.
 | `refresh_host_git_repositories` | Looks for Git repositories now; answers with their number, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
 
-The alert tools only read: acknowledging and changing rules is for
-people, in the web UI or over the REST API.
+The alert and inspection tools only read: acknowledging, changing rules and
+inspections, and starting a run is for people, in the web UI or over the REST
+API.
 
 The plugin tools only read: installing, upgrading and trusting a
 publisher are not offered over MCP. Use the web UI or the REST API.

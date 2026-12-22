@@ -117,6 +117,10 @@ type Hooks struct {
 	// changed by hand (api.AlertsNotifier in production; the engine
 	// reports its own changes).
 	AlertsChanged func(projectID string)
+	// InspectionsChanged runs after an inspection was changed or started by
+	// hand (api.InspectionsNotifier in production; the runner reports what
+	// ended).
+	InspectionsChanged func(projectID string)
 }
 
 // Service holds every registered operation. Construct it with New;
@@ -296,6 +300,8 @@ type Service struct {
 	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]
 	ListHostDeveloperTools     *Op[AuditItemsRequest, HostDeveloperTools]
 	RefreshHostDeveloperTools  *Op[RefreshRequest, AuditRefreshed]
+	ListHostChanges            *Op[HostChangesRequest, HostInventoryChanges]
+	ListInventoryChanges       *Op[ProjectChangesRequest, InventoryChanges]
 	GetHostGitRepositories     *Op[HostAuditRequest, HostAudit]
 	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
 	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]
@@ -444,6 +450,16 @@ type Service struct {
 	TestAlertChannel           *Op[AlertChannelRequest, AlertChannelTest]
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
 
+	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
+	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
+	UpdateInspection        *Op[UpdateInspectionRequest, InspectionView]
+	DeleteInspection        *Op[InspectionRequest, DeletedInspection]
+	RunInspection           *Op[InspectionRequest, InspectionRunView]
+	ListInspectionRuns      *Op[ListInspectionRunsRequest, InspectionRunsPage]
+	GetInspectionRun        *Op[InspectionRunRequest, InspectionRunDetail]
+	ListInspectionResults   *Op[InspectionResultsRequest, InspectionResultsPage]
+	ExportInspectionResults *Op[InspectionResultsRequest, InspectionExport]
+
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
@@ -501,6 +517,7 @@ func New(d Deps) *Service {
 	s.registerConfigAudit()
 	s.registerAlerts()
 	s.registerAlertChannels()
+	s.registerInspections()
 
 	s.registerResumable()
 	s.registerActivities()

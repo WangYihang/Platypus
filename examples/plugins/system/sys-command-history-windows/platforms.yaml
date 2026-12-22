@@ -1,7 +1,7 @@
 # See docs/design/website.md for the format.
 feature: history
 optional: true
-reads: The PSReadLine history and PowerShell profiles of each user.
+reads: The PowerShell history (PSReadLine) of each user.
 limits:
   - on: [windows]
-    text: A command over several lines is stored as several commands.
+    text: PowerShell stores no times and leaves out lines with words such as "password" or "token". cmd.exe keeps no history. Not tried on a real Windows host yet.

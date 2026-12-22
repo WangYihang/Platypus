@@ -20,16 +20,26 @@ pub struct FakeHost {
 /// allowed says whether a plugin.yaml has the path in its fs.read, as the
 /// agent decides it.
 pub fn allowed(manifest: &str, path: &str) -> bool {
+    let path = &slashes(path);
     let entries = manifest.lines().map(str::trim);
     let mut paths = entries
         .filter_map(|l| l.strip_prefix("- "))
-        .filter(|p| p.starts_with('/'));
+        .map(|p| slashes(&p.trim_matches('"').replace("\\\\", "\\")))
+        .filter(|p| p.starts_with(['/', 'C']));
     paths.any(|p| match p.contains(['*', '?']) {
-        true => glob::matches(p, path),
+        true => glob::matches(&p, path),
         false => path
-            .strip_prefix(p)
+            .strip_prefix(p.as_str())
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('/')),
     })
+}
+
+/// A path of Windows as FakeHost keeps it.
+fn slashes(path: &str) -> String {
+    match path.starts_with("C:\\") {
+        true => path.replace('\\', "/"),
+        false => path.to_string(),
+    }
 }
 
 impl FakeHost {
@@ -52,7 +62,7 @@ impl FakeHost {
             gid: Some(0),
             ..Default::default()
         };
-        self.files.insert(path.to_string(), (stat, data.to_vec()));
+        self.files.insert(slashes(path), (stat, data.to_vec()));
         self
     }
 
@@ -101,17 +111,17 @@ impl FakeHost {
     }
 
     pub fn error(mut self, path: &str, e: HostError) -> Self {
-        self.errors.insert(path.to_string(), e);
+        self.errors.insert(slashes(path), e);
         self
     }
 
     /// The path itself and where it leads, as the agent resolves it.
     fn resolve(&self, path: &str) -> Result<String, HostError> {
         self.calls.set(self.calls.get() + 1);
-        if let Some(e) = self.errors.get(path) {
+        let mut path = slashes(path);
+        if let Some(e) = self.errors.get(&path) {
             return Err(e.clone());
         }
-        let mut path = path.to_string();
         for _ in 0..8 {
             let link = self.links.iter().find(|(from, _)| {
                 path == **from || path.strip_prefix(*from).is_some_and(|r| r.starts_with('/'))

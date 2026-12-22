@@ -111,3 +111,6 @@ var rules = hostaudit.NewFlagRules(CheckPrefix, Category,
 		Remediation: "List the commands that are allowed instead.",
 	}, Severity: low, Confidence: certain},
 )
+
+// Flags lists the rules that a flag of the collector names.
+func Flags() []string { return rules.Flags() }
