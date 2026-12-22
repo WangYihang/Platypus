@@ -116,6 +116,7 @@ func TestFileRoutes_DenialsMatchMiddleware(t *testing.T) {
 		{"global admin, unknown agent", "global-admin", http.MethodGet, e.agentURL(pid, "ghost", "/fs/stat?path=/x"), 404, `{"error":"agent not found"}`},
 		{"global admin, unknown project", "global-admin", http.MethodGet, e.agentURL("nope", e.fixture.AgentID, "/fs/stat?path=/x"), 404, `{"error":"project not found"}`},
 		{"operator, bad mode after authz", "operator", http.MethodPatch, own("/fs/mode?path=/x&mode=rw"), 400, "mode must be numeric"},
+		{"operator, setuid", "operator", http.MethodPatch, own("/fs/mode?path=/x&mode=2541"), 400, "mode 4755 (octal) has bits beyond 777; setuid, setgid and sticky cannot be set"},
 	}
 	for _, tc := range cases {
 		status, body := e.call(t, tc.role, tc.method, tc.url)

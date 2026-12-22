@@ -108,14 +108,6 @@ fn write_frame(body: &[u8]) -> Result<(), Error> {
 // Shared host-fn JSON wrappers
 // ============================================================
 
-#[derive(Deserialize)]
-struct HostFsEntry {
-    name: String,
-    is_dir: bool,
-    size: i64,
-    mtime_unix: i64,
-}
-
 #[derive(Deserialize, Default, Debug, Clone)]
 struct StatRespFull {
     #[serde(default)]
@@ -139,6 +131,15 @@ struct ListEntryFull {
     size: i64,
     #[serde(default, rename = "mtime_unix")]
     mtime_unix: i64,
+    // None from agents that do not report it; those before #566 also
+    // leave it out when it is 0.
+    #[serde(default)]
+    mode: Option<u32>,
+    // None from agents before #566.
+    #[serde(default)]
+    is_link: Option<bool>,
+    #[serde(default)]
+    link_target: String,
 }
 
 #[derive(Serialize)]
@@ -434,7 +435,11 @@ pub struct ListDirRequest {
 #[derive(Serialize)]
 pub struct FileEntry {
     pub name: String,
+    // S_IFMT type bits | permission bits, as in st_mode. The permission
+    // bits only mean something when mode_known is set.
     pub mode: u32,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub mode_known: bool,
     pub size: i64,
     #[serde(rename = "mtime_unix_nano")]
     pub mtime_unix_nano: i64,
@@ -606,15 +611,34 @@ fn list_dir_limit(requested: usize) -> usize {
     }
 }
 
-// host_fs_listdir_page returns mtime in seconds; the wire type wants
-// nanoseconds. Converting here keeps the bridge wrapper schema-clean.
+// known_permissions is None when the agent did not tell. An agent that
+// cannot mark links reports a link as a file with the link's own 0777,
+// which says nothing about the file, so that counts as unknown too.
+fn known_permissions(e: &ListEntryFull) -> Option<u32> {
+    if e.is_link.is_none() && !e.is_dir && e.mode == Some(0o777) {
+        return None;
+    }
+    e.mode.map(|m| m & 0o7777)
+}
+
+// The host returns mtime in seconds; the wire type wants nanoseconds.
+// Converting here keeps the bridge wrapper schema-clean.
 fn list_entry_to_file_entry(e: ListEntryFull) -> FileEntry {
+    let file_type = if e.is_link == Some(true) {
+        0o120000
+    } else if e.is_dir {
+        0o040000
+    } else {
+        0o100000
+    };
+    let permissions = known_permissions(&e);
     FileEntry {
         name: e.name,
-        mode: if e.is_dir { 0o040000 } else { 0o100000 },
+        mode: file_type | permissions.unwrap_or(0),
+        mode_known: permissions.is_some(),
         size: e.size,
         mtime_unix_nano: e.mtime_unix.saturating_mul(1_000_000_000),
-        symlink_target: String::new(),
+        symlink_target: e.link_target,
     }
 }
 
@@ -667,7 +691,7 @@ pub fn stat(req: Json<StatRequest>) -> FnResult<Json<StatResponse>> {
             error: env.error,
         }));
     }
-    let raw: HostFsEntry = match serde_json::from_value(env.data) {
+    let raw: ListEntryFull = match serde_json::from_value(env.data) {
         Ok(v) => v,
         Err(e) => {
             return Ok(Json(StatResponse {
@@ -677,13 +701,7 @@ pub fn stat(req: Json<StatRequest>) -> FnResult<Json<StatResponse>> {
         }
     };
     Ok(Json(StatResponse {
-        entry: Some(FileEntry {
-            name: raw.name,
-            mode: if raw.is_dir { 0o040000 } else { 0o100000 },
-            size: raw.size,
-            mtime_unix_nano: raw.mtime_unix.saturating_mul(1_000_000_000),
-            symlink_target: String::new(),
-        }),
+        entry: Some(list_entry_to_file_entry(raw)),
         error: String::new(),
     }))
 }
@@ -2021,6 +2039,29 @@ mod browse_tests {
             serde_json::to_string(&snapshot_page_request(&first)).unwrap(),
             r#"{"path":"/","order":"snapshot","offset":0,"limit":10000,"fs_order":true}"#
         );
+    }
+
+    #[test]
+    fn entries_carry_real_modes_and_links() {
+        let entry = |json: &str| list_entry_to_file_entry(serde_json::from_str(json).unwrap());
+        for (json, mode, known) in [
+            (r#"{"name":"f","mode":420,"is_link":false}"#, 0o100644, true),
+            (r#"{"name":"suid","mode":2541,"is_link":false}"#, 0o104755, true),
+            (r#"{"name":"d","is_dir":true,"mode":1023,"is_link":false}"#, 0o041777, true),
+            (r#"{"name":"none","mode":0,"is_link":false}"#, 0o100000, true),
+            (r#"{"name":"open","mode":511,"is_link":false}"#, 0o100777, true),
+            // Agents before #566: no is_link, and mode left out when 0.
+            (r#"{"name":"old","mode":420}"#, 0o100644, true),
+            (r#"{"name":"old-dir","is_dir":true,"mode":511}"#, 0o040777, true),
+            (r#"{"name":"old-none"}"#, 0o100000, false),
+            (r#"{"name":"old-maybe-link","mode":511}"#, 0o100000, false),
+        ] {
+            let e = entry(json);
+            assert_eq!((e.mode, e.mode_known), (mode, known), "{json}");
+        }
+        let link = entry(r#"{"name":"l","mode":511,"is_link":true,"link_target":"../x"}"#);
+        assert_eq!((link.mode, link.mode_known), (0o120777, true));
+        assert_eq!(link.symlink_target, "../x");
     }
 
     #[test]
