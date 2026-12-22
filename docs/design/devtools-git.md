@@ -101,6 +101,9 @@ names lies in a root and names the worktree back.
 
 None is opened when it is a link or empty (a FIFO would block). What does not
 look like a reference or a hash is dropped, so no other file's text gets out.
+The agent opens files by path only, so an owner who swaps one for a link just
+after the check can still lead a read elsewhere: never out of the scope, which
+the agent checks on what it opens, and never past the same filter.
 Commits, authors, messages, stashes, the index and files are not read.
 
 **Remote URLs** lose the user and password of `http(s)`, the password of
@@ -129,6 +132,9 @@ not known), `state`, `remotes` (`name`, `url`, `credential`; 20 at most),
 | `credential_in_config`: a remote or header holds one | high |
 | `writable_by_others`: all can write to `.git` or its `config` and get there, so choose what git runs | high |
 | `in_web_root`: under `/var/www`; is `/.git` served? | medium |
+
+No finding is made twice: #478 has `~/.git-credentials` by its mode, and
+`sys-config-audit` does not enter `.git`.
 
 ## Shared
 

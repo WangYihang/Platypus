@@ -147,8 +147,9 @@ func TestSysGitReposLinux_Collects(t *testing.T) {
 		if hash := git(want.dir, "rev-parse", "HEAD"); it["commit"] != hash {
 			t.Errorf("%s: commit %v; git says %s", want.dir, it["commit"], hash)
 		}
-		if want.kind != "bare" && it["changed_unix"] == nil {
-			t.Errorf("%s: no time of the last change", want.dir)
+		// A bare repository keeps no log of HEAD.
+		if (it["changed_unix"] == nil) != (want.kind == "bare") {
+			t.Errorf("%s: last change %v", want.dir, it["changed_unix"])
 		}
 	}
 	if len(got) != 4 || got["tree"]["main"] != home+"/work" {
