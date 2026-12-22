@@ -421,6 +421,7 @@ type installTrustResponse struct {
 // @Summary     Agent trust material for a manual install
 // @Description The server link key to pin (agent --server-key) and, when the
 // @Description server's TLS certificate needs one, the extra CA (--tls-ca-file).
+// @ID          get_install_trust
 // @Tags        install
 // @Produce     json
 // @Success     200 {object} installTrustResponse
@@ -462,6 +463,7 @@ type installPlatformsResponse struct {
 // dialog can render a clear empty-state hint.
 //
 // @Summary     Agent platforms the active release channel provides
+// @ID          list_install_platforms
 // @Tags        install
 // @Produce     json
 // @Success     200 {object} installPlatformsResponse

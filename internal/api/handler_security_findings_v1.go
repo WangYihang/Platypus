@@ -82,6 +82,7 @@ func (h *SecurityFindingsHandler) List(c *gin.Context) {
 // @Description each, on how many hosts, and per category. scanned_hosts says how
 // @Description many of the approved hosts have been scanned at all. Needs
 // @Description hosts:read.
+// @ID          security_findings_summary
 // @Tags        security
 // @Produce     json
 // @Param       pid path string true "Project ID"

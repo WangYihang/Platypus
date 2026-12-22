@@ -51,6 +51,7 @@ func RegisterV1PluginPublisherRoutes(engine *gin.Engine, rbac *RBAC) {
 // @Description the index for the plugins in marketplace_plugins) or unknown.
 // @Description pubkey is empty for a key known only by id. Paged (?limit=, default 50,
 // @Description at most 200; ?cursor=next_cursor). Needs admin:settings.
+// @ID          list_plugin_publishers
 // @Tags        plugins
 // @Produce     json
 // @Param       limit  query int    false "Page size"
@@ -76,6 +77,7 @@ func (h *PluginPublishersHandler) List(c *gin.Context) {
 // @Description are not allowed (setting plugins.allow_unknown_publishers). pubkey must
 // @Description have key_id; 409 when the server already knows key_id with another key.
 // @Description Needs admin:settings; recorded as plugin.publisher.trust.
+// @ID          trust_plugin_publisher
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -110,6 +112,7 @@ func (h *PluginPublishersHandler) Trust(c *gin.Context) {
 // @Description running; new installs signed by it are refused unless unknown
 // @Description publishers are allowed. Needs admin:settings; recorded as
 // @Description plugin.publisher.untrust.
+// @ID          untrust_plugin_publisher
 // @Tags        plugins
 // @Param       key_id path string true "Publisher key id"
 // @Success     204

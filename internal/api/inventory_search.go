@@ -57,6 +57,7 @@ func historySearchRequest(c *gin.Context) *operations.HistorySearchRequest {
 // @Description the same permissions and redaction as the per-host view. Matching
 // @Description runs on the redacted text, so it never reveals more than the caller
 // @Description could read on the host.
+// @ID          search_environment
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -86,6 +87,7 @@ func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
 // @Description Matches command history over the project's live hosts, newest first,
 // @Description under inventory:history and each host's redaction. Entries matched
 // @Description only inside a masked part are withheld and excluded from the total.
+// @ID          search_command_history
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -145,6 +147,7 @@ func safeFilenameRune(r rune) rune {
 // @Description attachment. format=csv (default) streams CSV; format=json returns the
 // @Description same shape as the search. X-Inventory-Truncated reports whether the
 // @Description bound cut the scan short. Rate limited.
+// @ID          export_environment
 // @Tags        inventory
 // @Produce     json
 // @Produce     text/csv
@@ -195,6 +198,7 @@ func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
 // @Description an attachment. format=csv (default) streams CSV; format=json returns
 // @Description the same shape as the search. X-Inventory-Total reports the match
 // @Description count. Rate limited.
+// @ID          export_command_history
 // @Tags        inventory
 // @Produce     json
 // @Produce     text/csv

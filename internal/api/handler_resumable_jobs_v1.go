@@ -154,6 +154,7 @@ func toResumableScheduleResponse(s *storage.ResumableJobSchedule) ResumableSched
 // @Description invokes the plugin repeatedly, passing the continuation token the
 // @Description previous segment returned, until a segment returns no continuation.
 // @Description At most one running/paused job may exist per (agent, plugin, method).
+// @ID          start_resumable_job
 // @Tags        resumable-jobs
 // @Accept      json
 // @Produce     json
@@ -187,6 +188,7 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 // @Summary     List resumable plugin jobs
 // @Description Newest first, without results. Optional filters: agent_id, host_id,
 // @Description plugin_id, method, state; limit defaults to 50 (max 500).
+// @ID          list_resumable_jobs
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid       path  string true  "Project ID"
@@ -223,6 +225,7 @@ func restJobRequest(c *gin.Context) *operations.ResumableJobRequest {
 // GetJob handles GET /projects/:pid/resumable-jobs/:jid.
 //
 // @Summary     Get a resumable plugin job with its latest result
+// @ID          get_resumable_job
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -245,6 +248,7 @@ func (h *ResumableJobsHandler) GetJob(c *gin.Context) {
 // @Summary     Cancel a resumable plugin job
 // @Description Stops a running or paused job and aborts its in-flight segment. The
 // @Description latest result is kept. Cancelling a finished job returns 409.
+// @ID          cancel_resumable_job
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -270,6 +274,7 @@ func (h *ResumableJobsHandler) CancelJob(c *gin.Context) {
 // @Description weekly, for one agent or (agent_id "") every approved host in the
 // @Description project. A firing is skipped for an agent whose previous job is
 // @Description still active.
+// @ID          create_resumable_schedule
 // @Tags        resumable-jobs
 // @Accept      json
 // @Produce     json
@@ -302,6 +307,7 @@ func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 // @Summary     List resumable-job schedules
 // @Description Optional agent_id narrows to that agent's schedules plus the
 // @Description project-wide ones.
+// @ID          list_resumable_schedules
 // @Tags        resumable-jobs
 // @Produce     json
 // @Param       pid      path  string true  "Project ID"
@@ -328,6 +334,7 @@ func (h *ResumableJobsHandler) ListSchedules(c *gin.Context) {
 //
 // @Summary     Delete a resumable-job schedule
 // @Description Jobs the schedule already started keep running.
+// @ID          delete_resumable_schedule
 // @Tags        resumable-jobs
 // @Param       pid path string true "Project ID"
 // @Param       sid path string true "Schedule ID"

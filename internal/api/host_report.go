@@ -29,6 +29,7 @@ func registerHostReportRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Summary     What a report on the host would have
 // @Description The sections of a report, in its order: whether the caller may have it,
 // @Description whether there is data, when it was collected and what is missing.
+// @ID          get_host_report_contents
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -54,6 +55,7 @@ func (h *HostsHandler) GetHostReportContents(c *gin.Context) {
 // @Description with their total and order. Commands and values of environment variables are only
 // @Description in it when asked for; secrets in them are masked by pattern, whatever the host's
 // @Description policy. A report never changes. Recorded in the activity log. Rate limited.
+// @ID          create_host_report
 // @Tags        inventory
 // @Accept      json
 // @Produce     json
@@ -87,6 +89,7 @@ func (h *HostsHandler) CreateHostReport(c *gin.Context) {
 //
 // @Summary     List a host's reports
 // @Description The stored reports, the newest first, without their data.
+// @ID          list_host_reports
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -112,6 +115,7 @@ func (h *HostsHandler) ListHostReports(c *gin.Context) {
 // @Description needs the permission of its view now, whoever made the report, and
 // @Description inventory:secrets if it has commands or values that only those may see; one that
 // @Description is missing is named as not permitted. Recorded in the activity log.
+// @ID          get_host_report
 // @Tags        inventory
 // @Produce     json
 // @Produce     html
@@ -159,6 +163,7 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 //
 // @Summary     Delete a report on a host
 // @Description For who made it, and for hosts:manage. Recorded in the activity log.
+// @ID          delete_host_report
 // @Tags        inventory
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"

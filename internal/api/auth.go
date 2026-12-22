@@ -205,6 +205,7 @@ type tokenResponse struct {
 //
 // @Summary     Exchange secret for token
 // @Description First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
+// @ID          exchange_token
 // @Tags        auth
 // @Accept      json
 // @Produce     json

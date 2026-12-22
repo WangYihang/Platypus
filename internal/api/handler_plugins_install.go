@@ -73,6 +73,7 @@ type installResponse struct {
 // @Description the install progression. Refused with 409 when the agent's advertised
 // @Description support lacks a host function or feature the build needs; the agent
 // @Description refuses such a build itself too (progress error_code needs_agent_upgrade).
+// @ID          install_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json

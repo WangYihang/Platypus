@@ -61,6 +61,7 @@ func (h *AgentPluginsHandler) WithSystemBundle(bundle fs.FS) *AgentPluginsHandle
 // install.
 //
 // @Summary     Install a system plugin from the server's bundle
+// @ID          install_system_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json

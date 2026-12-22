@@ -84,6 +84,7 @@ func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector
 // @Description result row's `error` field; the HTTP status is 200 unless the request
 // @Description body itself was malformed (400) or one of the listed agents is not in
 // @Description the project (403).
+// @ID          bulk_plugin_call
 // @Tags        bulk-rpc
 // @Accept      json
 // @Produce     json

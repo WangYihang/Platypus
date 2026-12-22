@@ -28,6 +28,7 @@ type setHostTagBody struct {
 //
 // @Summary     Host notes and tags
 // @Description The host's note and its tags, for the host detail view.
+// @ID          get_host_annotations
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -51,6 +52,7 @@ func (h *HostsHandler) GetHostAnnotations(c *gin.Context) {
 //
 // @Summary     Set a host's note
 // @Description Replaces the host's free-form note. Needs hosts:annotate.
+// @ID          set_host_note
 // @Tags        hosts
 // @Accept      json
 // @Produce     json
@@ -84,6 +86,7 @@ func (h *HostsHandler) SetHostNote(c *gin.Context) {
 // @Description Adds a tag, or replaces the value of an existing key. Needs
 // @Description hosts:annotate. A key is a short label (letters, digits and - _ . : /);
 // @Description the value may be empty for a bare key.
+// @ID          set_host_tag
 // @Tags        hosts
 // @Accept      json
 // @Produce     json
@@ -117,6 +120,7 @@ func (h *HostsHandler) SetHostTag(c *gin.Context) {
 // @Summary     Remove a host tag
 // @Description Removes the tag with the given key. Needs hosts:annotate. Removing a
 // @Description missing tag succeeds with removed=false.
+// @ID          delete_host_tag
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path  string true "Project ID"
@@ -154,6 +158,7 @@ type bulkTagHostsBody struct {
 // @Description All or nothing: if one of them is archived or not in the project,
 // @Description nothing changes and the answer is 404. changed counts the hosts whose
 // @Description tags changed. Needs hosts:annotate.
+// @ID          bulk_tag_hosts
 // @Tags        hosts
 // @Accept      json
 // @Produce     json
@@ -187,6 +192,7 @@ func (h *HostsHandler) BulkTagHosts(c *gin.Context) {
 // @Description Returns the ids of the project's hosts with a tag. An empty value
 // @Description matches any value for the key; a value matches exactly. For filtering
 // @Description the host list and selecting hosts for bulk operations. Needs hosts:read.
+// @ID          list_hosts_by_tag
 // @Tags        hosts
 // @Produce     json
 // @Param       pid   path  string true  "Project ID"

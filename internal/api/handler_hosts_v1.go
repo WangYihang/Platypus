@@ -272,6 +272,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Description Sorting by last_seen puts all online hosts together, as they were
 // @Description when the first page was read. Answers 304 when If-None-Match names the
 // @Description current ETag. Needs hosts:read.
+// @ID          list_hosts
 // @Tags        hosts
 // @Produce     json
 // @Param       pid           path  string   true  "Project ID"
@@ -354,6 +355,7 @@ type hostListResponse struct {
 // @Description approval count in status only. At most the 200 most common values per
 // @Description filter, the most common first. Answers 304 when If-None-Match names the
 // @Description current ETag. Needs hosts:read.
+// @ID          host_filters
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -388,6 +390,7 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 // @Description public address, unknown those with one the database does not place;
 // @Description database is false when the server has no location database. Answers
 // @Description 304 when If-None-Match names the current ETag. Needs hosts:read.
+// @ID          host_places
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -569,6 +572,7 @@ func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 // @Description the offline hosts seen in the last recently_offline_days days. Up to
 // @Description three of those, the longest away first, and up to three pending
 // @Description hosts, oldest first, are named. Needs hosts:read.
+// @ID          host_summary
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"

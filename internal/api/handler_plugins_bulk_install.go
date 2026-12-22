@@ -61,6 +61,7 @@ type bulkInstallResponse struct {
 // @Description The install is stored as a bulk task (kind plugin_install), see
 // @Description /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
 // @Description the server stops. With "async": true the call answers 202 with it at once.
+// @ID          bulk_install_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json

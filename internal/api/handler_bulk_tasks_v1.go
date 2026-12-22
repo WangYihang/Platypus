@@ -90,6 +90,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Description Newest first. Lists only the kinds of task the caller may run
 // @Description (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
 // @Description plugin_upgrade plugins:manage); others are left out.
+// @ID          bulk_task_list
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -122,6 +123,7 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 // @Description command, the command, args, cwd, timeout_ms and the names of its
 // @Description environment variables (never their values); for an agent upgrade, the
 // @Description target; for a plugin, its version, digest, grant and approval.
+// @ID          bulk_task_get
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -148,6 +150,7 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Description Host states: queued, running, succeeded, failed, offline (nothing was
 // @Description sent), cancelled (nothing was sent), unknown (the server stopped or lost
 // @Description the agent after it may have sent the request, which may have taken effect).
+// @ID          bulk_task_hosts
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -182,6 +185,7 @@ func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
 // @Description for the host: exit_code,
 // @Description and stdout and stderr (base64, each cut to 16 KiB), as the host sent
 // @Description them, unmasked.
+// @ID          bulk_task_host
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -217,6 +221,7 @@ func getBulkTaskHost(ops *operations.Service) gin.HandlerFunc {
 // @Description Hosts not started yet are cancelled. Running hosts finish: what was
 // @Description already sent to an agent cannot be stopped. Cancelling a finished
 // @Description task changes nothing.
+// @ID          bulk_task_cancel
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -244,6 +249,7 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Description scope_digest approves that change and repeats only the hosts waiting for
 // @Description it; without them the approval of the first task still counts. The same
 // @Description plugin build is sent again.
+// @ID          bulk_task_retry
 // @Tags        bulk-tasks
 // @Accept      json
 // @Produce     json

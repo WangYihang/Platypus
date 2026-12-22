@@ -78,6 +78,7 @@ type BulkExecResponse struct {
 // @Description host's output (as sent) are stored as a bulk task: see
 // @Description /projects/{pid}/bulk_tasks. With "async": true the call answers 202
 // @Description with that task at once.
+// @ID          bulk_exec
 // @Tags        bulk-rpc
 // @Accept      json
 // @Produce     json

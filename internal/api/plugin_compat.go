@@ -178,6 +178,7 @@ type pluginInstallBlockJSON struct {
 // @Summary     Plugin compatibility of an agent
 // @Description What the agent advertised it can run (host functions, feature flags) and
 // @Description the plugin versions the server holds back from it, with the reason.
+// @ID          plugin_compat
 // @Tags        plugins
 // @Produce     json
 // @Param       pid      path string true "Project ID"

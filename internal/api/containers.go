@@ -22,6 +22,7 @@ func registerContainersRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Description runtime (Docker, Podman, CRI) with the reason when it is missing, stopped or
 // @Description refuses the agent's user, the number of containers by state, the findings and
 // @Description what could not be read. incomplete and incomplete_reasons say what is missing.
+// @ID          get_host_containers
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -45,6 +46,7 @@ func (h *HostsHandler) GetHostContainers(c *gin.Context) {
 // @Description the rules that apply. Environment variables are not collected, and labels come
 // @Description without their values but for a few. Commands are masked unless the caller holds
 // @Description inventory:secrets.
+// @ID          list_host_containers
 // @Tags        inventory
 // @Produce     json
 // @Param       pid     path  string true  "Project ID"
@@ -75,6 +77,7 @@ func (h *HostsHandler) ListHostContainers(c *gin.Context) {
 // @Summary     Host container images
 // @Description One page of the host's images by tag, those without one last, with size,
 // @Description digests and how many containers of the host use them.
+// @ID          list_host_container_images
 // @Tags        inventory
 // @Produce     json
 // @Param       pid     path  string true  "Project ID"
@@ -103,6 +106,7 @@ func (h *HostsHandler) ListHostContainerImages(c *gin.Context) {
 // @Description Asks the container runtimes on the host, stores the result and answers with
 // @Description the number of containers and images, the number of findings by severity and
 // @Description what could not be read. Rate limited.
+// @ID          refresh_host_containers
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"

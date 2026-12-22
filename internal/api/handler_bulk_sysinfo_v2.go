@@ -55,6 +55,7 @@ type BulkSysInfoResponse struct {
 // @Description process_count / uptime per agent. Slim projection of the per-agent
 // @Description sys_info RPC; ~5x smaller wire payload than embedding the full
 // @Description SysInfoResponse per row.
+// @ID          bulk_sysinfo
 // @Tags        bulk-rpc
 // @Accept      json
 // @Produce     json

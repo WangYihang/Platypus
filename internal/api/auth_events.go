@@ -53,6 +53,7 @@ func authEventFilter(c *gin.Context) (f operations.AuthEventFilter, ok bool) {
 // @Description timeline is complete. Names typed in failed logins that are no account
 // @Description may be passwords and are hidden unless the caller holds
 // @Description inventory:secrets; commands are masked as in the command history.
+// @ID          list_auth_events
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -89,6 +90,7 @@ func (h *HostsHandler) ListAuthEvents(c *gin.Context) {
 // @Description failed logins, who was logged in at the last collection, each user's
 // @Description last login, and since when the timeline is complete. Failed logins with
 // @Description a hidden name are only counted.
+// @ID          get_auth_events_summary
 // @Tags        inventory
 // @Produce     json
 // @Param       pid  path  string true  "Project ID"
@@ -116,6 +118,7 @@ func (h *HostsHandler) GetAuthEventsSummary(c *gin.Context) {
 // @Description Reads what is new in the host's login records and logs and answers with
 // @Description the number of new events, since when the timeline is complete, and what
 // @Description could not be read. Rate limited.
+// @ID          refresh_auth_events
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -147,6 +150,7 @@ func authEventSearchRequest(c *gin.Context) (*operations.AuthEventSearchRequest,
 // @Description The login events of the project's hosts that are not archived, newest
 // @Description first, hidden and masked as in the per-host timeline. A hidden name is
 // @Description not found by the user filter either.
+// @ID          search_auth_events
 // @Tags        inventory
 // @Produce     json
 // @Param       pid         path  string true  "Project ID"
@@ -182,6 +186,7 @@ func (h *HostsHandler) SearchAuthEvents(c *gin.Context) {
 // @Description attachment. format=csv (default) or json, the same shape as the search.
 // @Description X-Inventory-Truncated says whether there are more, and
 // @Description X-Inventory-Next-Cursor is then the cursor to go on with. Rate limited.
+// @ID          export_auth_events
 // @Tags        inventory
 // @Produce     json
 // @Produce     text/csv

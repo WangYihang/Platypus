@@ -37,6 +37,7 @@ func compareRequest(c *gin.Context) *operations.CompareHostsRequest {
 // @Description are listed with collected=false and do not count. Values are cut at 4 KiB
 // @Description and 20 a cell, and a page at about 4 MiB. Facts and tags need hosts:read as
 // @Description well; packages, services and listeners need rpc:invoke.
+// @ID          compare_hosts
 // @Tags        inventory
 // @Produce     json
 // @Param       pid     path  string   true  "Project ID"
@@ -66,6 +67,7 @@ func (h *HostsHandler) CompareHosts(c *gin.Context) {
 // @Description has a column per host; format=json has the shape of the comparison. At most
 // @Description 10000 rows or about 32 MiB: X-Inventory-Truncated says whether there is more,
 // @Description and X-Inventory-Next-Cursor is then the cursor to go on with. Rate limited.
+// @ID          export_host_comparison
 // @Tags        inventory
 // @Produce     json
 // @Produce     text/csv
@@ -157,6 +159,7 @@ type readHostListsBody struct {
 // @Description of up to 10 hosts, and stores it in place of the host's last one. Answers
 // @Description with the outcome of each host: one that is offline, lacks the plugin or has
 // @Description collection disabled by its policy keeps what was stored. Rate limited.
+// @ID          read_host_lists
 // @Tags        inventory
 // @Accept      json
 // @Produce     json

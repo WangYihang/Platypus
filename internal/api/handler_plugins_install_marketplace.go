@@ -41,6 +41,7 @@ type installMarketplaceRequest struct {
 // reusing the same agent-side install stream.
 //
 // @Summary     Install a plugin from the marketplace catalog
+// @ID          install_marketplace_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json

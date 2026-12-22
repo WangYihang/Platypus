@@ -140,10 +140,15 @@ type topologyLink struct {
 // reporting RTT / bytes / msgs from the real link_stats events; the
 // shape stays compatible.
 //
-// @Summary     Project topology snapshot (live + persistent)
+// @Summary     Get a project's topology
+// @Description The hosts of the project and how they are connected, live and as last
+// @Description stored. Needs hosts:read.
+// @ID          topology
 // @Tags        topology
 // @Produce     json
 // @Param       pid path string true "Project ID"
+// @Success     200 {object} topologySnapshot
+// @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/topology [get]
 func (h *TopologyHandler) Get(c *gin.Context) {

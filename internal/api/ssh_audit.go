@@ -33,6 +33,7 @@ func writeInventoryResult(c *gin.Context, res any, err error) {
 // @Description incomplete_reasons say what the collection did not cover. Commands in
 // @Description the configuration are masked unless the caller holds
 // @Description inventory:secrets.
+// @ID          get_host_ssh_audit
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -57,6 +58,7 @@ func (h *HostsHandler) GetHostSSHAudit(c *gin.Context) {
 // @Description Runs the SSH collector on the host, stores the audit and answers with
 // @Description its counts, the number of findings by severity and what could not be
 // @Description read. Rate limited.
+// @ID          refresh_host_ssh_audit
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -80,6 +82,7 @@ func (h *HostsHandler) RefreshHostSSHAudit(c *gin.Context) {
 // @Description One page of the public keys of the host's SSH audit: its own host keys,
 // @Description then the authorized keys by user. Values of options such as command=
 // @Description are masked unless the caller holds inventory:secrets.
+// @ID          list_host_ssh_keys
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -107,6 +110,7 @@ func (h *HostsHandler) ListHostSSHKeys(c *gin.Context) {
 // @Description Every place a key is in over the project's hosts that are not archived,
 // @Description by fingerprint or comment, or without either every key, as of each
 // @Description host's last collection. Option values are masked as in the per-host list.
+// @ID          search_ssh_keys
 // @Tags        inventory
 // @Produce     json
 // @Param       pid         path  string true  "Project ID"

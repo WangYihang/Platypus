@@ -51,6 +51,7 @@ func (h *FleetUpgradesHandler) WithBulkTasks(tasks *operations.BulkTasks) *Fleet
 // @Description Aggregates the plugin versions held back from each host because its agent
 // @Description is too old (#406) and the hosts whose agent build trails the distributor's
 // @Description current build. Lists only affected hosts.
+// @ID          upgrade_summary
 // @Tags        agents
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -82,6 +83,7 @@ func (h *FleetUpgradesHandler) summary(ops *operations.Service) gin.HandlerFunc 
 // @Description selector (e.g. "tag:env=prod") is recorded in the activity log only.
 // @Description The batch is a stored bulk task of kind agent_upgrade with the same id,
 // @Description see /projects/{pid}/bulk_tasks: it goes on when the server stops.
+// @ID          start_upgrade_batch
 // @Tags        agents
 // @Accept      json
 // @Produce     json
@@ -116,6 +118,7 @@ func (h *FleetUpgradesHandler) bulkUpgrade(ops *operations.Service) gin.HandlerF
 // getBatch handles GET /api/v1/projects/:pid/agent_upgrades/:batch_id.
 //
 // @Summary     Progress of a bulk agent upgrade
+// @ID          get_upgrade_batch
 // @Tags        agents
 // @Produce     json
 // @Param       pid      path string true "Project ID"

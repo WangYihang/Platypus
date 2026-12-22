@@ -31,6 +31,7 @@ const (
 // @Description caller. Values are masked unless the caller holds inventory:secrets
 // @Description and the host's policy is not "masked"; redaction reports which rule
 // @Description applied.
+// @ID          get_host_environment
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -57,6 +58,7 @@ func (h *HostsHandler) GetHostEnvironment(c *gin.Context) {
 // @Description collection time, counts, collector errors, and the processes (command
 // @Description lines masked under the host's policy) and environment files with their
 // @Description number of variables. The same view as the MCP tool of the same name.
+// @ID          get_host_environment_summary
 // @Tags        inventory
 // @Produce     json
 // @Param       pid   path  string true  "Project ID"
@@ -83,6 +85,7 @@ func (h *HostsHandler) GetHostEnvironmentSummary(c *gin.Context) {
 // @Summary     Collect the host environment now
 // @Description Runs the environment collector on the host and returns the fresh
 // @Description snapshot, redacted for the caller. Rate limited.
+// @ID          refresh_host_environment
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -108,6 +111,7 @@ func (h *HostsHandler) RefreshHostEnvironment(c *gin.Context) {
 // @Summary     Host command history
 // @Description One page of the command history recorded on the host, newest first,
 // @Description redacted under the host's policy. Filter by user, shell or substring.
+// @ID          list_command_history
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
@@ -155,6 +159,7 @@ func parsePositiveInt(raw string, fallback int) int {
 // @Summary     Collect the host command history now
 // @Description Runs the command-history collector on the host and reports how many
 // @Description entries were recorded. Rate limited.
+// @ID          refresh_command_history
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -185,19 +190,17 @@ func inventoryPolicyTarget(c *gin.Context) operations.InventoryPolicyRequest {
 // GetInventoryPolicy handles GET .../inventory/policy.
 //
 // @Summary     Inventory policy in effect
-// @Description The inventory collection policy in effect, at the project level or,
-// @Description when the path names a host, that host's. Reports whether the value
-// @Description is inherited and the default redact patterns.
+// @Description The project's inventory collection policy, whether it is inherited and
+// @Description the default redact patterns.
+// @ID          get_inventory_policy
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true  "Project ID"
-// @Param       hid path string true "Host ID (host-scoped route only)"
 // @Success     200 {object} operations.InventoryPolicyView
 // @Failure     403 {object} deniedJSON "missing inventory:read"
 // @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/policy [get]
-// @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [get]
 func (h *HostsHandler) GetInventoryPolicy(c *gin.Context) {
 	req := inventoryPolicyTarget(c)
 	res, err := h.ops.GetInventoryPolicy.Do(c.Request.Context(), restCaller(c), &req)
@@ -209,6 +212,20 @@ func (h *HostsHandler) GetInventoryPolicy(c *gin.Context) {
 }
 
 // GetHostInventoryPolicy is GetInventoryPolicy for the policy of one host.
+//
+// @Summary     Inventory policy in effect for a host
+// @Description The host's inventory collection policy, whether it is inherited from the
+// @Description project and the default redact patterns.
+// @ID          get_host_inventory_policy
+// @Tags        inventory
+// @Produce     json
+// @Param       pid path string true  "Project ID"
+// @Param       hid path string true "Host ID"
+// @Success     200 {object} operations.InventoryPolicyView
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [get]
 func (h *HostsHandler) GetHostInventoryPolicy(c *gin.Context) { h.GetInventoryPolicy(c) }
 
 // PutInventoryPolicy handles PUT .../inventory/policy with
@@ -216,14 +233,13 @@ func (h *HostsHandler) GetHostInventoryPolicy(c *gin.Context) { h.GetInventoryPo
 // {"inherit": true}.
 //
 // @Summary     Set the inventory policy
-// @Description Replaces the project's inventory policy, or a host's when the path
-// @Description names one. {"inherit": true} removes the row so it falls back to the
-// @Description project (or the default). Needs inventory:policy.
+// @Description Replaces the project's inventory policy. {"inherit": true} removes it, so
+// @Description that the default applies. Needs inventory:policy.
+// @ID          set_inventory_policy
 // @Tags        inventory
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string                              true  "Project ID"
-// @Param       hid  path string                              true  "Host ID (host-scoped route only)"
 // @Param       body body operations.SetInventoryPolicyRequest true "New policy"
 // @Success     200 {object} operations.InventoryPolicyView
 // @Failure     400 {object} errorJSON "invalid body"
@@ -231,7 +247,6 @@ func (h *HostsHandler) GetHostInventoryPolicy(c *gin.Context) { h.GetInventoryPo
 // @Failure     404 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/policy [put]
-// @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [put]
 func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 	var req operations.SetInventoryPolicyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -248,6 +263,23 @@ func (h *HostsHandler) PutInventoryPolicy(c *gin.Context) {
 }
 
 // PutHostInventoryPolicy is PutInventoryPolicy for the policy of one host.
+//
+// @Summary     Set the inventory policy of a host
+// @Description Replaces the host's inventory policy. {"inherit": true} removes it, so
+// @Description that the project's applies. Needs inventory:policy.
+// @ID          set_host_inventory_policy
+// @Tags        inventory
+// @Accept      json
+// @Produce     json
+// @Param       pid  path string                              true  "Project ID"
+// @Param       hid  path string                              true  "Host ID"
+// @Param       body body operations.SetInventoryPolicyRequest true "New policy"
+// @Success     200 {object} operations.InventoryPolicyView
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     403 {object} deniedJSON "missing inventory:policy"
+// @Failure     404 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/inventory/policy [put]
 func (h *HostsHandler) PutHostInventoryPolicy(c *gin.Context) { h.PutInventoryPolicy(c) }
 
 // GetInventoryStatus handles GET /projects/:pid/hosts/:hid/inventory/status.
@@ -256,6 +288,7 @@ func (h *HostsHandler) PutHostInventoryPolicy(c *gin.Context) { h.PutInventoryPo
 // @Description Per-kind collection status for the host: whether automatic collection
 // @Description is on, the last attempt and success, the next scheduled run, and any
 // @Description collector held back because the agent is too old.
+// @ID          get_inventory_status
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"

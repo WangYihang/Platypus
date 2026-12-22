@@ -59,6 +59,7 @@ type hostLogsResponse struct {
 // @Description Newest forwarded agent and plugin log lines, oldest first, from the
 // @Description server's in-memory window, plus whether the agent supports and is
 // @Description currently streaming log forwarding.
+// @ID          host_logs
 // @Tags        hosts
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"

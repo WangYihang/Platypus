@@ -45,6 +45,7 @@ type inspectResponse struct {
 // @Description not) and returns publisher_status, how an install would classify the key
 // @Description (system, trusted, marketplace or unknown). Touches no agent and stores
 // @Description nothing; the agent verifies the signature at install time.
+// @ID          inspect_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json

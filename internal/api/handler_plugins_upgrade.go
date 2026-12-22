@@ -69,6 +69,7 @@ func (h *AgentPluginsHandler) marketplaceResolver(pluginID, version string) func
 // @Description granted_capabilities), whether it needs approval, the publisher key's status
 // @Description and whether the agent can run it. An older version previews a rollback. An
 // @Description agent that does not report declared scopes gives scope_change.known false.
+// @ID          plugin_upgrade_preview
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -114,6 +115,7 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 // @Description describe) is refused with 409 scope_change_needs_approval unless
 // @Description confirm_scope_change is true (and scope_digest, when sent, matches);
 // @Description the system publisher's builds need no approval.
+// @ID          upgrade_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -174,6 +176,7 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 // @Description The upgrade is stored as a bulk task (kind plugin_upgrade), see
 // @Description /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
 // @Description the server stops. With "async": true the call answers 202 with it at once.
+// @ID          bulk_upgrade_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -215,6 +218,7 @@ func (h *AgentPluginsHandler) BulkUpgrade(c *gin.Context) {
 // @Description same key (versions compared by semver), and how many hosts run an older
 // @Description one. A version signed by another key is never offered. Paged by plugin id
 // @Description (?limit=, default 50, at most 200; ?cursor=next_cursor).
+// @ID          plugin_updates
 // @Tags        plugins
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"

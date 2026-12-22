@@ -108,6 +108,7 @@ type listActivitiesResponse struct {
 // @Summary     List a project's activity
 // @Description Newest first. Repeated reads may be coalesced into one row with
 // @Description count, first_at and last_at.
+// @ID          list_activities
 // @Tags        activities
 // @Produce     json
 // @Param       pid            path  string true  "Project ID"
@@ -149,6 +150,7 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 //
 // @Summary     List activity across all projects (global admin)
 // @Description Same filters as the project listing, plus scope.
+// @ID          list_all_activities
 // @Tags        activities
 // @Produce     json
 // @Param       from           query string false "RFC3339 lower bound (inclusive)"
