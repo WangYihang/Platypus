@@ -729,6 +729,10 @@ tasks:
         sh: 'cat {{.RELEASE_PUBKEY_FILE}} 2>/dev/null || true'
       SERVER_LDFLAGS: '{{if and (eq .BIN "platypus-server") .RELEASE_PUBKEY}} -X github.com/WangYihang/Platypus/internal/releases.PublicKey={{.RELEASE_PUBKEY}}{{end}}'
       VERSION_LDFLAGS: '{{if .BUILD_VERSION}} -X github.com/WangYihang/Platypus/pkg/version.Version={{.BUILD_VERSION}}{{end}}'
+    env:
+      # Static, like the releases: linked to glibc, the agent does not start
+      # on Alpine.
+      CGO_ENABLED: '0'
     cmds:
       - '{{.GO}} build -trimpath {{.TAGS}} -ldflags="{{.LDFLAGS}}{{.VERSION_LDFLAGS}}{{.AGENT_LDFLAGS}}{{.SERVER_LDFLAGS}}" -o {{.BUILD_DIR}}/{{.OUT | default .BIN}}{{exeExt}} ./cmd/{{.BIN}}'
 

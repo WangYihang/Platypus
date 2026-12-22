@@ -349,6 +349,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   A wrong server secret when creating the first admin is reported under
   its field too, instead of "Session expired". (#531)
 
+- (build) `scripts/task build` makes static binaries, like the releases,
+  so an agent built from a checkout starts on Alpine too. (#493)
+
 - (ui) Opening a host's page no longer opens a terminal by itself. A
   terminal is a real shell on the host, recorded and audited, so it now
   opens only from a button, a menu or the command palette. An open
