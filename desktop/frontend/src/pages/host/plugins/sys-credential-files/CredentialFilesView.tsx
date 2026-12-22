@@ -1,22 +1,20 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import DataList from "@/components/DataList";
-import DataTable from "@/components/DataTable";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
-import { type AuditPage, type CredentialFile, type HostAudit, credentialFiles } from "@/lib/api";
+import { type CredentialFile, type HostAudit, credentialFiles } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
-import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
 import { formatModeDetail } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
-import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
-import AuditHead from "../shared/AuditHead";
+import { AuditCoverage } from "../shared/AuditFindings";
+import AuditTable from "../shared/AuditTable";
+import AuditView, { type HostProps } from "../shared/AuditView";
 import FileLink, { linkClass } from "../shared/FileLink";
 import { ShowFlagged, flagQuery } from "../shared/flags";
 import { FLAG_LABEL, credentialFileColumns, ownerOf } from "./credentialFileColumns";
@@ -27,81 +25,50 @@ type Filters = TableState<(typeof FILTERS)[number]>;
 // CredentialFilesView is the stored inventory of the files that tools keep
 // credentials in, and of who can get at them (#478).
 export default function CredentialFilesView({ projectID, hostID, active }: PluginUIProps) {
-    const key = qk.hostCredentialFiles(projectID, hostID);
-    const query = useQuery({ queryKey: key, queryFn: () => credentialFiles.get(projectID, hostID), enabled: active });
+    const host = { projectID, hostID, active };
     const state = useTableState(FILTERS);
-    const audit = query.data;
-    if (!audit) {
-        return <StateView state="loading" what="the credential files" error={query.error} onRetry={query.refetch} />;
-    }
     const showFiles = (flag: string) => {
         state.setFilter("flags", [flag]);
         document.getElementById("credential-files")?.scrollIntoView({ block: "start" });
     };
     return (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
-            <AuditHead
-                projectID={projectID}
-                hostID={hostID}
-                active={active}
-                kind="credential_files"
-                audit={audit}
-                query={query}
-                queryKey={key}
-                collect={() => credentialFiles.refresh(projectID, hostID)}
-                collected={(res) => `${res.items} ${res.items === 1 ? "file" : "files"}`}
-            />
-            {audit.collected ? (
+        <AuditView
+            {...host}
+            kind="credential_files"
+            what="credential files"
+            noun={["file", "files"]}
+            icon={<KeyRound />}
+            hint="They are looked for when the agent connects, on a schedule, and with “Collect now”. No file is opened."
+            queryKey={qk.hostCredentialFiles(projectID, hostID)}
+            api={credentialFiles}
+            findings={(finding) => <ShowFlagged finding={finding} labels={FLAG_LABEL} what="files" show={showFiles} />}
+        >
+            {(audit) => (
                 <>
-                    <AuditFindings
-                        audit={audit}
-                        more={(finding) => (
-                            <ShowFlagged finding={finding} labels={FLAG_LABEL} what="files" show={showFiles} />
-                        )}
-                    />
-                    <Files projectID={projectID} hostID={hostID} active={active} audit={audit} state={state} />
+                    <Files {...host} audit={audit} state={state} />
                     <Coverage audit={audit} />
                 </>
-            ) : (
-                <StateView
-                    state="empty"
-                    icon={<KeyRound />}
-                    title="The credential files were not collected yet"
-                    description="They are looked for when the agent connects, on a schedule, and with “Collect now”. No file is opened."
-                />
             )}
-        </div>
+        </AuditView>
     );
 }
 
-function Files({
-    projectID,
-    hostID,
-    active,
-    audit,
-    state,
-}: Pick<PluginUIProps, "projectID" | "hostID" | "active"> & { audit: HostAudit; state: Filters }) {
+function Files({ audit, state, ...host }: HostProps & { audit: HostAudit; state: Filters }) {
     const { kind, user, flags } = state.filters;
-    const filter = { q: state.q.trim(), type: kind, user: user[0], ...flagQuery(flags) };
-    const files = usePagedList<CredentialFile, AuditPage<CredentialFile>>(
-        // Below the head's key, so collecting reloads both.
-        [...qk.hostCredentialFiles(projectID, hostID), "files", filter],
-        (cursor) => credentialFiles.list(projectID, hostID, filter, cursor),
-        { enabled: active, keepPrevious: true },
-    );
     const columns = useMemo(() => credentialFileColumns(audit.users), [audit.users]);
     return (
         <div id="credential-files">
             <Section title="Files" aside="Found by their path; none was opened">
-                <DataTable<CredentialFile>
-                    mode="server"
+                <AuditTable<CredentialFile>
+                    {...host}
                     id="credential-files"
                     noun="file"
+                    audit={audit}
+                    queryKey={qk.hostCredentialFiles(host.projectID, host.hostID)}
+                    list={credentialFiles.list}
+                    filter={{ type: kind, user: user[0], ...flagQuery(flags) }}
                     state={state}
                     columns={columns}
-                    page={files}
-                    total={files.first?.total}
-                    totalUnfiltered={audit.items_total}
                     rowID={(f) => f.path}
                     search="Search path or user"
                     detail={(f) => <Details file={f} />}

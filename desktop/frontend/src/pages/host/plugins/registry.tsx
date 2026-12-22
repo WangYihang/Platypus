@@ -18,6 +18,8 @@ import NetworkSecurityView from "./sys-net-security/NetworkSecurityView";
 import HistoryActivity from "./sys-command-history/HistoryActivity";
 import { CronJobs } from "./sys-cron-linux/CronJobs";
 import { Filesystems } from "./sys-disk/Filesystems";
+import DeveloperToolsView from "./sys-devtools/DeveloperToolsView";
+import RepositoriesView from "./sys-git-repos/RepositoriesView";
 import HardwareView from "./sys-hardware/HardwareView";
 import EnvActivity from "./sys-env/EnvActivity";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
@@ -67,6 +69,8 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     autostart: AutostartView,
     containers: ContainersView,
     hardware: HardwareView,
+    "developer-tools": DeveloperToolsView,
+    repositories: RepositoriesView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,
     network: Network,
