@@ -648,7 +648,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`). MCP
   tools: `get_host_network_security`, `list_host_network_security`, and
   `refresh_host_network_security` with `--mcp-allow-actions`. Activity:
-  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000085.
+  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000088.
   **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation. Its
   signed bundle is not in the server yet; until then the view says that the
@@ -706,7 +706,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
   `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
   `inventory.credential_files.view`, `.list`, `.refresh`. New ones of high severity open alerts
-  under the rule *New security finding*. Migration 000085.
+  under the rule *New security finding*. Migration 000088.
   **The collector `com.platypus.sys-credential-files-linux` becomes a
   mandatory system plugin**, installed on every Linux host without a
   confirmation. Its signed bundle is not in the server yet; until then the
