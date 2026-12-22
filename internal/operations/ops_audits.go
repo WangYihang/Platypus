@@ -16,8 +16,9 @@ import (
 )
 
 // Operations of the kinds that have their items in host_audit_items:
-// credential files (#478) and network security (#477). Nothing in them is a secret, so inventory:read
-// shows all of it.
+// credential files (#478) and network security (#477). inventory:read shows
+// all of an item but its hostaudit.Private values, which are masked as
+// environment variables are.
 
 // MaxAuditRows cuts each list of a head for bounded origins (MCP).
 const MaxAuditRows = 100
@@ -65,6 +66,8 @@ func (r *AuditItemsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 // AuditItems is one page of a host's items, as collected.
 type AuditItems[T any] struct {
 	InventoryHead
+	// ValueRedaction is set for a kind whose items have private values.
+	*ValueRedaction
 	// Total matches the filter, over all pages.
 	Total      int           `json:"total"`
 	Items      []*T          `json:"items"`
@@ -190,28 +193,52 @@ func listAuditItems[T any](
 		if err != nil {
 			return nil, listError("list items", err)
 		}
-		if out.Items, out.Cut, err = decodeItems(items, c.Caller.Origin.bounded(), texts); err != nil {
+		if out.Items, err = decodeItems[T](items); err != nil {
 			return nil, err
+		}
+		if out.ValueRedaction, err = maskPrivate(ctx, s, c, out.Items); err != nil {
+			return nil, err
+		}
+		if c.Caller.Origin.bounded() {
+			cut := &InventoryCut{Rows: map[string]int{}}
+			for _, it := range out.Items {
+				cut.text(MaxInventoryTextBytes, texts(it)...)
+			}
+			out.Cut = cut.orNil()
 		}
 		c.setMeta("returned", len(out.Items))
 		return out, nil
 	}
 }
 
-// decodeItems reads stored items; cut says to cut their texts.
-func decodeItems[T any](stored []*storage.AuditItem, cut bool, texts func(*T) []*string) ([]*T, *InventoryCut, error) {
+// decodeItems reads stored items.
+func decodeItems[T any](stored []*storage.AuditItem) ([]*T, error) {
 	items := make([]*T, len(stored))
-	left := &InventoryCut{Rows: map[string]int{}}
 	for i, it := range stored {
 		items[i] = new(T)
 		if err := json.Unmarshal(it.Item.(json.RawMessage), items[i]); err != nil {
-			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "read an item", Err: err}
-		}
-		if cut {
-			left.text(MaxInventoryTextBytes, texts(items[i])...)
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "read an item", Err: err}
 		}
 	}
-	return items, left.orNil(), nil
+	return items, nil
+}
+
+// maskPrivate masks the private values of items for the caller and says how,
+// or nil for a type without any.
+func maskPrivate[T any](ctx context.Context, s *Service, c *Call, items []*T) (*ValueRedaction, error) {
+	if _, ok := any(new(T)).(hostaudit.Private); !ok {
+		return nil, nil
+	}
+	red, _, err := s.redactorFor(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range items {
+		red.Private(any(it).(hostaudit.Private))
+	}
+	c.setMeta("masked_values", red.Masked())
+	out := valueRedaction(c, red.Level(), red.Masked())
+	return &out, nil
 }
 
 func (s *Service) refreshHostAudit(kind string) func(context.Context, *Call, *RefreshRequest) (*AuditRefreshed, error) {
