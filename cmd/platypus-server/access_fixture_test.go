@@ -174,11 +174,22 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	upgrade.ID, upgrade.Kind, upgrade.Request = id("agent_upgrades/:batch_id"), "agent_upgrade", "{}"
 	must(t, s.db.BulkTasks().Create(ctx, &upgrade, "", []*storage.BulkTaskHost{{HostID: p.host.ID, AgentID: agent, Hostname: p.host.Hostname, State: storage.BulkQueued}}))
 
+	// The client refuses this address, so a test message goes nowhere.
+	channel := &storage.AlertChannel{ProjectID: p.id, Name: "own channel", Kind: "json", Target: "127.0.0.1", Enabled: true}
+	must(t, s.db.Alerts().CreateChannel(ctx, channel, storage.ChannelSettings{"url": "https://127.0.0.1/hook"}, 20, s.root.ID, now))
+	o["alert_channels/:id"] = channel.ID
 	rule := &storage.AlertRule{ID: id("alert_rules/:id"), ProjectID: p.id, Kind: "host_offline", Name: "own rule", Enabled: true, Severity: "low", Params: "{}"}
-	must(t, s.db.Alerts().CreateRule(ctx, rule, 100, s.root.ID, now))
+	must(t, s.db.Alerts().CreateRule(ctx, rule, []string{channel.ID}, 100, s.root.ID, now))
 	must(t, s.db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{{
 		Rule: rule, HostID: p.host.ID, Hostname: p.host.Hostname, Subject: "x", Severity: "low", Title: "gone",
 	}}}, now))
+	delivery, err := s.db.Alerts().ClaimDelivery(ctx, channel.ID, 0, future)
+	must(t, err)
+	if delivery == "" {
+		t.Fatal("the alert was not sent to its channel")
+	}
+	must(t, s.db.Alerts().FinishAttempt(ctx, channel.ID, delivery, storage.DeliveryResult{Error: "refused"}, future))
+	o["alert_deliveries/:id"] = delivery
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID

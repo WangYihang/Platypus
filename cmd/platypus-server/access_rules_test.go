@@ -107,6 +107,12 @@ admin:users
 alerts:ack
 	POST /api/v1/projects/:pid/alerts/acknowledge
 alerts:manage
+	GET /api/v1/projects/:pid/alert_channels
+	POST /api/v1/projects/:pid/alert_channels
+	DELETE /api/v1/projects/:pid/alert_channels/:id
+	PATCH /api/v1/projects/:pid/alert_channels/:id
+	POST /api/v1/projects/:pid/alert_channels/:id/test
+	POST /api/v1/projects/:pid/alert_deliveries/:id/retry
 	POST /api/v1/projects/:pid/alert_rules
 	DELETE /api/v1/projects/:pid/alert_rules/:id
 	PATCH /api/v1/projects/:pid/alert_rules/:id

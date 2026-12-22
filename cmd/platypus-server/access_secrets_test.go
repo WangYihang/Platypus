@@ -53,6 +53,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	secrets := map[string]string{
 		"password": "canary-password-1", "new password": "canary-password-2", "wrong password": "canary-password-3",
 		"bootstrap secret": "canary-bootstrap", "bad token": "canary-bad-token", "project secret": "canary-project-secret",
+		"channel address": "canary-channel-url", "channel signing key": "canary-signing-key",
 	}
 	call := func(method, path, token string, body any) map[string]any {
 		t.Helper()
@@ -96,6 +97,12 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	ticket := keep("ticket", "ticket", call(http.MethodPost, "/api/v1/ws/ticket", root, nil))
 	call(http.MethodGet, "/notify?ticket="+ticket, "", nil)
 	call(http.MethodPost, project+"/secrets", root, map[string]any{"name": "db", "value": secrets["project secret"]})
+	channel := call(http.MethodPost, project+"/alert_channels", root, map[string]any{"name": "hook", "kind": "json", "settings": map[string]string{
+		"url": "https://1.1.1.1/" + secrets["channel address"], "signing_key": secrets["channel signing key"], // nothing is sent there
+	}})
+	if channel["status"] != http.StatusCreated {
+		t.Fatalf("no channel: %v", channel)
+	}
 	keep("enrollment token", "token", call(http.MethodPost, project+"/pat-tokens", root, map[string]any{"description": "d"}))
 	install := keep("install link", "download_token", call(http.MethodPost, project+"/install-artifacts", root, map[string]any{"server_endpoint": "localhost:443"}))
 	call(http.MethodGet, "/api/v1/install/"+install, "", nil)
@@ -108,7 +115,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 		fmt.Fprintf(&traced, "%s %v %v %v\n", sp.Name, sp.Attributes, sp.Events, sp.Status)
 	}
 	places["traces"] = traced.String()
-	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", project + "/secrets", project + "/pat-tokens", project + "/install-artifacts"} {
+	for _, path := range []string{"/api/v1/activities?limit=200", "/api/v1/users", "/api/v1/account/pat", "/api/v1/auth/sessions", "/api/v1/admin/settings", project + "/secrets", project + "/alert_channels", project + "/pat-tokens", project + "/install-artifacts"} {
 		w := s.do(http.MethodGet, path, root, "")
 		if w.Code != http.StatusOK {
 			t.Errorf("%s: %d", path, w.Code)
