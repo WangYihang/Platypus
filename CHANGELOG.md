@@ -787,6 +787,29 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   collection no finding counts as gone, except that a container runtime
   which never answers does not hold back the findings of the others.
 
+- (alerts) More kinds of alert channels: Telegram through your own bot, to
+  a person, group, topic or channel (#542); group bots of WeCom and
+  DingTalk (#543); email (#544); phones through ntfy, Gotify or Bark, with
+  a priority that follows the severity (#545); and Discord (#545). For
+  email the operator sets the mail server with `--smtp-address` and the
+  other `--smtp-*` settings, and admins of a project enter up to 10
+  recipients. Mails of a channel are at least 5 minutes apart, and a
+  project sends at most 200 an hour (`--smtp-hourly-limit`).
+  `--telegram-api-url` names a self-hosted Bot API server. See
+  [the kinds](docs/alerts.md#kinds).
+
+- (alerts) Alert channels can also be told when a host goes online or
+  offline (#541). It is off for every channel until turned on; the
+  server-wide Feishu bot works as before. The details of a channel list
+  the messages sent to it, where a failed one can be sent again. With
+  `--alert-channel-proxy` messages go through an HTTP, HTTPS or SOCKS5
+  proxy, which is asked only for the hosts of known services and for the
+  host names in `--alert-channel-allow`.
+
+- (alerts) Alert channels wait as long as a receiver asks for with
+  `Retry-After`, at most a day (#542). An alert that is too long for a chat
+  message is cut instead of left out (#543).
+
 - (alerts) Alerts can be sent to channels (#467): Slack, Feishu / Lark or a
   webhook that gets JSON with an optional signature. Admins add them under
   *Alerts → Channels* and choose them in rules; nothing is sent before

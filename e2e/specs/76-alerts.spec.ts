@@ -127,10 +127,17 @@ test("channels: a failed message is seen and sent again; one is added, tested an
 
     await page.getByRole("link", { name: "Open channels" }).click();
     await expect(page.getByTestId("alert-channels-table")).toContainText("the receiver answered HTTP 503");
+    await page.getByTestId("alert-channels-table").getByRole("button", { name: "Details" }).first().click();
+    const messages = page.getByRole("list", { name: "Messages" });
+    await expect(messages.getByRole("listitem")).toHaveCount(4);
+    await messages.getByRole("listitem").filter({ hasText: "2 hosts offline" }).getByRole("button", { name: "Send again" }).click();
+    await expect(page.getByText("It is sent again within seconds").last()).toBeVisible();
+
     await page.getByRole("button", { name: "Add channel" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Pager");
     await dialog.getByLabel("URL").fill("https://pager.example/token");
+    await dialog.getByRole("checkbox", { name: "Tell when a host goes online or offline" }).click();
     await dialog.getByRole("button", { name: "Add channel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId("alert-channels-table")).toContainText("pager.example");
@@ -141,7 +148,7 @@ test("channels: a failed message is seen and sent again; one is added, tested an
     await page.getByRole("switch", { name: "Pager" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
     await expect(page.getByRole("switch", { name: "Pager" })).not.toBeChecked();
-    expect(calls).toContain("POST /alert_deliveries/d2/retry {}");
+    expect(calls).toEqual(expect.arrayContaining(["POST /alert_deliveries/d2/retry {}", "POST /alert_deliveries/m2/retry {}"]));
 });
 
 test("the real server keeps the URL of a channel to itself", async ({ page }) => {
@@ -153,9 +160,27 @@ test("the real server keeps the URL of a channel to itself", async ({ page }) =>
     await dialog.getByLabel("Name").fill("Pager");
     // A documentation name: it does not resolve, and nothing is sent to it.
     await dialog.getByLabel("URL").fill("https://pager.invalid/token");
+    await dialog.getByRole("checkbox", { name: "Tell when a host goes online or offline" }).click();
     await dialog.getByRole("button", { name: "Add channel" }).click();
-    await expect(page.getByTestId("alert-channels-table")).toContainText("pager.invalid");
+    await expect(page.getByTestId("alert-channels-table")).toContainText("pager.invalid · host events");
     await expect(page.locator("body")).not.toContainText("pager.invalid/token");
+    await page.getByTestId("alert-channels-table").getByRole("button", { name: "Details" }).click();
+    await expect(page.getByText("No messages yet")).toBeVisible();
+
+    await page.getByRole("button", { name: "Add channel" }).click();
+    await dialog.getByRole("combobox", { name: "Kind" }).click();
+    await page.getByRole("option", { name: "Telegram" }).click();
+    await expect(dialog.getByText("How to set it up")).toBeVisible();
+    await dialog.getByLabel("Name").fill("Chat");
+    await dialog.getByLabel("Bot token").fill("123456789:AAEmade-up-token-of-no-bot");
+    await dialog.getByLabel("Chat id").fill("-1001234567890");
+    await dialog.getByRole("button", { name: "Add channel" }).click();
+    await expect(page.getByTestId("alert-channels-table")).toContainText("Telegram · -1001234567890");
+    await expect(page.locator("body")).not.toContainText("made-up-token");
+    await page.getByRole("button", { name: "Delete Chat" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete channel" }).click();
+    await expect(page.getByTestId("alert-channels-table")).not.toContainText("Telegram");
+
     await page.getByRole("button", { name: "Delete Pager" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete channel" }).click();
     await expect(page.getByText("No channels")).toBeVisible();

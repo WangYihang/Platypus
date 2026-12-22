@@ -7,9 +7,12 @@ alerts for hosts that were already online. In a multi-replica
 deployment the monitor runs only on the elected leader.
 
 This is one bot for the whole server. To have a project's
-[alerts](alerts.md#channels) sent to Slack, Feishu or a service of your
-own, add a channel in the project. With the *Host offline* rule on, both
-report an outage.
+[alerts](alerts.md#channels), or its hosts
+[going online and offline](alerts.md#hosts-online-and-offline), sent to
+Slack, Feishu or a service of your own, add a channel in the project. If it
+tells the same group as this bot, an outage is reported twice.
+
+The bot uses `HTTPS_PROXY` if it is set, not `--alert-channel-proxy`.
 
 ## Configuration
 

@@ -183,7 +183,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.Alerts().Apply(ctx, storage.AlertChanges{Raise: []storage.AlertRaise{{
 		Rule: rule, HostID: p.host.ID, Hostname: p.host.Hostname, Subject: "x", Severity: "low", Title: "gone",
 	}}}, now))
-	delivery, err := s.db.Alerts().ClaimDelivery(ctx, channel.ID, 0, future)
+	delivery, err := s.db.Alerts().ClaimDelivery(ctx, channel.ID, 0, nil, future)
 	must(t, err)
 	if delivery == "" {
 		t.Fatal("the alert was not sent to its channel")

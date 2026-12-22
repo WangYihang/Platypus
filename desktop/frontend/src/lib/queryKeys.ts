@@ -136,6 +136,8 @@ export const qk = {
         ["alerts", projectId, "rules"] as const,
     alertChannels: (projectId: string) =>
         ["alerts", projectId, "channels"] as const,
+    channelDeliveries: (projectId: string, id: string) =>
+        ["alerts", projectId, "channels", id, "deliveries"] as const,
     alert: (projectId: string, id: string) =>
         ["alerts", projectId, "alert", id] as const,
 

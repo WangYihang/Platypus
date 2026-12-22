@@ -62,24 +62,122 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
     },
 };
 
-interface ChannelKindInfo {
+/** A setting of a channel, as the form asks for it. */
+export interface ChannelSetting {
+    name: string;
     label: string;
-    urlHint: string;
-    /** What the signing key is; absent for a kind without one. */
-    signing?: string;
+    hint: string;
+    placeholder?: string;
+    optional?: boolean;
+    /** It is hidden while it is typed. */
+    secret?: boolean;
+    /** The channel's target shows it, or a part of it. */
+    target?: boolean;
+    /** The channel's target is its whole value, so it can be edited. */
+    shown?: boolean;
 }
 
+interface ChannelKindInfo {
+    label: string;
+    settings: readonly ChannelSetting[];
+    /** How to get the settings, step by step. */
+    help?: readonly string[];
+}
+
+const url = (hint: string, placeholder = "https://"): ChannelSetting => ({
+    name: "url",
+    label: "URL",
+    placeholder,
+    target: true,
+    hint: `${hint} It is stored encrypted; later only its host is shown.`,
+});
+
+const signingKey = (hint: string): ChannelSetting => ({ name: "signing_key", label: "Signing key", hint, optional: true, secret: true });
+
 export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
-    slack: { label: "Slack", urlHint: "The incoming webhook URL of Slack, or of a service that takes Slack messages." },
+    slack: { label: "Slack", settings: [url("The incoming webhook URL of Slack, or of a service that takes Slack messages.")] },
     feishu: {
         label: "Feishu / Lark",
-        urlHint: "The webhook URL of a custom bot.",
-        signing: "Only for a bot with signature verification: its secret.",
+        settings: [url("The webhook URL of a custom bot."), signingKey("Only for a bot with signature verification: its secret.")],
+    },
+    telegram: {
+        label: "Telegram",
+        help: [
+            "Send /newbot to @BotFather in Telegram. It answers with the token of the new bot.",
+            "Add the bot to the group, or to the channel as an administrator. To get the messages yourself, send /start to the bot.",
+            "Send a message that starts with / to the group, then open https://api.telegram.org/bot<token>/getUpdates: the chat id is the number at “chat”, “id”. For a public group or channel its @name does.",
+        ],
+        settings: [
+            { name: "bot_token", label: "Bot token", hint: "It is stored encrypted and not shown again.", placeholder: "123456789:AAE…", secret: true },
+            { name: "chat_id", label: "Chat id", hint: "Negative for a group.", placeholder: "-1001234567890", target: true },
+            { name: "topic_id", label: "Topic id", hint: "Only for a group with topics: the number in the link to a message, before the last one.", optional: true },
+        ],
+    },
+    wecom: {
+        label: "WeCom",
+        help: ["Add a group bot (群机器人) in the settings of the WeCom group and copy its webhook URL. Keep the URL secret: whoever has it can write to the group."],
+        settings: [url("The webhook URL of the bot.")],
+    },
+    dingtalk: {
+        label: "DingTalk",
+        help: [
+            "Add a custom bot (自定义) in the settings of the DingTalk group and copy its webhook URL.",
+            "As its security setting choose signing (加签), and enter its secret below as the signing key.",
+            "With a keyword (自定义关键词) instead, enter Platypus there: each message starts with it, and DingTalk refuses messages without a keyword. With an IP address (IP地址), enter the public one of the server.",
+        ],
+        settings: [url("The webhook URL of the bot."), signingKey("The secret of a bot with signing. It starts with SEC.")],
+    },
+    email: {
+        label: "Email",
+        settings: [
+            {
+                name: "recipients",
+                label: "Recipients",
+                hint: "Up to 10 addresses, separated by commas. They see each other. Mails are at least 5 minutes apart, so an alert can come up to 5 minutes after the one before.",
+                placeholder: "ops@example.com, oncall@example.com",
+                shown: true,
+            },
+        ],
+    },
+    discord: {
+        label: "Discord",
+        help: ["In the settings of the Discord channel open Integrations, Webhooks, add one and copy its URL."],
+        settings: [url("The webhook URL.")],
+    },
+    ntfy: {
+        label: "ntfy (phone push)",
+        help: [
+            "Think of a topic and subscribe to it in the ntfy app.",
+            "On ntfy.sh and other open servers, whoever knows the name of a topic can read it. Use a long random name, or a server that asks for a token.",
+        ],
+        settings: [
+            url("The server alone, without the topic.", "https://ntfy.sh"),
+            { name: "topic", label: "Topic", hint: "Letters, digits, - and _. It is stored encrypted and not shown again.", secret: true },
+            { name: "token", label: "Access token", hint: "Only for a server that asks for one. It starts with tk_.", optional: true, secret: true },
+        ],
+    },
+    gotify: {
+        label: "Gotify (phone push)",
+        help: ["Create an application on your Gotify server and copy its token. A token of a client does not work."],
+        settings: [
+            url("The Gotify server.", "https://gotify.example.com"),
+            { name: "token", label: "Application token", hint: "It is stored encrypted and not shown again.", secret: true },
+        ],
+    },
+    bark: {
+        label: "Bark (iPhone push)",
+        help: [
+            "Open the Bark app and copy the key from its example URL: the part after the server.",
+            "A critical alert rings also when the phone is silent or in a focus mode.",
+        ],
+        settings: [
+            url("The Bark server of the app.", "https://api.day.app"),
+            { name: "device_key", label: "Device key", hint: "It is stored encrypted and not shown again.", secret: true },
+        ],
     },
     json: {
         label: "JSON",
-        urlHint: "Gets a POST with JSON.",
-        signing: "Optional. Lets the receiver check that a message is from this server.",
+        settings: [url("Gets a POST with JSON."), signingKey("Optional. Lets the receiver check that a message is from this server.")],
     },
 };
 

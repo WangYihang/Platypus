@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -22,9 +23,17 @@ import (
 
 // Kinds of channels.
 const (
-	ChannelJSON   = "json"
-	ChannelSlack  = "slack"
-	ChannelFeishu = "feishu"
+	ChannelJSON     = "json"
+	ChannelSlack    = "slack"
+	ChannelFeishu   = "feishu"
+	ChannelTelegram = "telegram"
+	ChannelWeCom    = "wecom"
+	ChannelDingTalk = "dingtalk"
+	ChannelEmail    = "email"
+	ChannelNtfy     = "ntfy"
+	ChannelGotify   = "gotify"
+	ChannelBark     = "bark"
+	ChannelDiscord  = "discord"
 )
 
 // Settings of the kinds.
@@ -36,7 +45,8 @@ const (
 const maxSigningKey = 256
 
 // channelKind is a way to send alerts. What all share, such as retries,
-// is in Channels and storage.AlertsRepo.
+// is in Channels and storage.AlertsRepo. notify.ServiceHosts has its hosts,
+// but for email, which goes to the mail server.
 type channelKind struct {
 	// settings are the names of what the kind can be told and whether it
 	// must be.
@@ -45,23 +55,42 @@ type channelKind struct {
 	spacing time.Duration
 	// check returns where the settings send to, as it may be shown, "" when
 	// they do not say. They are the changed ones only.
-	check func(ctx context.Context, client *notify.WebhookClient, changed storage.ChannelSettings) (target string, err error)
+	check func(ctx context.Context, w *Channels, changed storage.ChannelSettings) (target string, err error)
 	// send sends m. Its error is a notify.SendError.
-	send func(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error
+	send func(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error
 }
 
 var channelKinds = map[string]channelKind{
-	ChannelJSON:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendJSON},
-	ChannelSlack:  {map[string]bool{settingURL: true}, 30 * time.Second, checkURL, sendSlack},
-	ChannelFeishu: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL, sendFeishu},
+	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
+	ChannelSlack:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelSlack), sendSlack},
+	ChannelFeishu:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
+	ChannelTelegram: {map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}, 30 * time.Second, checkTelegram, sendTelegram},
+	ChannelWeCom:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelWeCom), sendWeCom},
+	ChannelDingTalk: {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelDingTalk), sendDingTalk},
+	ChannelEmail:    {map[string]bool{settingRecipients: true}, emailSpacing, checkEmail, sendEmail},
+	ChannelNtfy:     {map[string]bool{settingURL: true, settingTopic: true, settingToken: false}, 30 * time.Second, checkNtfy, sendNtfy},
+	ChannelGotify:   {map[string]bool{settingURL: true, settingToken: true}, 30 * time.Second, checkURL(ChannelGotify), sendGotify},
+	ChannelBark:     {map[string]bool{settingURL: true, settingDeviceKey: true}, 30 * time.Second, checkURL(ChannelBark), sendBark},
+	ChannelDiscord:  {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelDiscord), sendDiscord},
 }
 
 // ChannelKinds returns the kinds, sorted.
 func ChannelKinds() []string { return slices.Sorted(maps.Keys(channelKinds)) }
 
+// Unavailable returns the kinds that this server cannot send to, and why.
+func (w *Channels) Unavailable() map[string]string {
+	if w.SMTP == nil {
+		return map[string]string{ChannelEmail: noMailServer}
+	}
+	return map[string]string{}
+}
+
 // CheckNew trims and checks the settings of a new channel and returns its
 // target. The error is for the user.
 func (w *Channels) CheckNew(ctx context.Context, kind string, settings storage.ChannelSettings) (target string, err error) {
+	if reason := w.Unavailable()[kind]; reason != "" {
+		return "", errors.New(reason)
+	}
 	for _, name := range slices.Sorted(maps.Keys(channelKinds[kind].settings)) {
 		if channelKinds[kind].settings[name] && settings[name] == "" {
 			return "", fmt.Errorf("%s is required", name)
@@ -87,17 +116,24 @@ func (w *Channels) CheckChange(ctx context.Context, kind string, changed storage
 			return "", fmt.Errorf("%s is required", name)
 		}
 	}
-	return k.check(ctx, w.client, changed)
+	return k.check(ctx, w, changed)
 }
 
-func checkURL(ctx context.Context, client *notify.WebhookClient, changed storage.ChannelSettings) (string, error) {
-	if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
-		return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
+func checkURL(kind string) func(context.Context, *Channels, storage.ChannelSettings) (string, error) {
+	return func(ctx context.Context, w *Channels, changed storage.ChannelSettings) (string, error) {
+		if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
+			return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
+		}
+		for name, s := range pushSettings {
+			if v := changed[name]; v != "" && !s.valid.MatchString(v) {
+				return "", fmt.Errorf("%s must be %s", name, s.is)
+			}
+		}
+		if changed[settingURL] == "" {
+			return "", nil
+		}
+		return w.clientFor(kind).CheckURL(ctx, changed[settingURL])
 	}
-	if changed[settingURL] == "" {
-		return "", nil
-	}
-	return client.CheckURL(ctx, changed[settingURL])
 }
 
 // Headers of a webhook message. The signature is "sha256=" and the hex
@@ -109,7 +145,7 @@ const (
 	HeaderSignature = "X-Platypus-Signature"
 )
 
-func sendJSON(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	body, err := json.Marshal(m.json())
 	if err != nil {
 		return errUnwritten
@@ -119,7 +155,7 @@ func sendJSON(ctx context.Context, client *notify.WebhookClient, settings storag
 		header.Set(HeaderDelivery, m.delivery)
 	}
 	sign(header, settings[settingSigningKey], m.now, body)
-	_, err = client.Post(ctx, settings[settingURL], header, body)
+	_, err = w.clientFor(ChannelJSON).Post(ctx, settings[settingURL], header, body)
 	return err
 }
 
@@ -146,7 +182,7 @@ const (
 	feishuText  = 14_000
 )
 
-func sendSlack(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+func sendSlack(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	host := ""
 	if u, err := url.Parse(settings[settingURL]); err == nil {
 		host = u.Hostname()
@@ -155,7 +191,7 @@ func sendSlack(ctx context.Context, client *notify.WebhookClient, settings stora
 	if err != nil {
 		return errUnwritten
 	}
-	_, err = client.Post(ctx, settings[settingURL], nil, body)
+	_, err = w.clientFor(ChannelSlack).Post(ctx, settings[settingURL], nil, body)
 	return err
 }
 
@@ -168,15 +204,16 @@ func (m message) slack(host string) string {
 	if host == "discord.com" || host == "discordapp.com" {
 		limit = discordText
 	}
-	return slackClean(m.title()) + "\n" + m.text(limit, slackClean) + "\n" + m.web + "/list"
+	href, _ := m.link()
+	return slackClean(m.title()) + "\n" + m.text(limit, slackClean) + "\n" + href
 }
 
-func sendFeishu(ctx context.Context, client *notify.WebhookClient, settings storage.ChannelSettings, m message) error {
+func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	body, err := notify.FeishuMessage(m.feishu(), settings[settingSigningKey], m.now)
 	if err != nil {
 		return errUnwritten
 	}
-	answer, err := client.Post(ctx, settings[settingURL], nil, body)
+	answer, err := w.clientFor(ChannelFeishu).Post(ctx, settings[settingURL], nil, body)
 	if err != nil {
 		return err
 	}
@@ -184,9 +221,10 @@ func sendFeishu(ctx context.Context, client *notify.WebhookClient, settings stor
 }
 
 func (m message) feishu() notify.Notification {
+	href, label := m.link()
 	return notify.Notification{
-		Title: m.title(), Body: m.text(feishuText, func(s string) string { return s }), Plain: true,
-		URL: m.web + "/list", LinkText: "Open alerts",
+		Title: m.title(), Body: m.text(feishuText, plain), Plain: true,
+		URL: href, LinkText: label,
 	}
 }
 

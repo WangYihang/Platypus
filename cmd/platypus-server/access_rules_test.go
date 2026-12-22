@@ -111,6 +111,7 @@ alerts:manage
 	POST /api/v1/projects/:pid/alert_channels
 	DELETE /api/v1/projects/:pid/alert_channels/:id
 	PATCH /api/v1/projects/:pid/alert_channels/:id
+	GET /api/v1/projects/:pid/alert_channels/:id/deliveries
 	POST /api/v1/projects/:pid/alert_channels/:id/test
 	POST /api/v1/projects/:pid/alert_deliveries/:id/retry
 	POST /api/v1/projects/:pid/alert_rules

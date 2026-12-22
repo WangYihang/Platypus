@@ -5467,6 +5467,78 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/alert_channels/{id}/deliveries": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:manage. The latest first, with how many alerts and hosts each told of and\nwhether it arrived. What waits to join a message is not in the list.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List the messages of an alert channel",
+                "operationId": "list_alert_channel_deliveries",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing alerts:manage",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such channel",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/alert_channels/{id}/test": {
             "post": {
                 "security": [
@@ -16419,17 +16491,80 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage": {
+            "type": "object",
+            "properties": {
+                "deliveries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelDelivery"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertChannelDelivery": {
+            "type": "object",
+            "properties": {
+                "attempts": {
+                    "type": "integer"
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "hosts_offline": {
+                    "type": "integer"
+                },
+                "hosts_online": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "next_attempt_at_ms": {
+                    "description": "NextAttemptAtMs is when a pending one is sent, at the earliest.",
+                    "type": "integer"
+                },
+                "opened": {
+                    "description": "Opened and Resolved count alerts, without those deleted since.",
+                    "type": "integer"
+                },
+                "resolved": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "sent",
+                        "failed"
+                    ]
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertChannelFields": {
             "type": "object",
             "properties": {
                 "enabled": {
                     "type": "boolean"
                 },
+                "host_events": {
+                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -16458,6 +16593,10 @@ const docTemplate = `{
                 "enabled": {
                     "type": "boolean"
                 },
+                "host_events": {
+                    "description": "HostEvents: it is told of hosts that go online or offline.",
+                    "type": "boolean"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -16466,7 +16605,15 @@ const docTemplate = `{
                     "enum": [
                         "json",
                         "slack",
-                        "feishu"
+                        "feishu",
+                        "telegram",
+                        "wecom",
+                        "dingtalk",
+                        "email",
+                        "ntfy",
+                        "gotify",
+                        "bark",
+                        "discord"
                     ]
                 },
                 "last_error": {
@@ -16493,7 +16640,7 @@ const docTemplate = `{
                     }
                 },
                 "target": {
-                    "description": "Target says where it sends to: the host of a URL.",
+                    "description": "Target says where it sends to: the host of a URL, a chat id,\nor the recipients of mails.",
                     "type": "string"
                 },
                 "updated_at_ms": {
@@ -16518,6 +16665,17 @@ const docTemplate = `{
                 },
                 "next_cursor": {
                     "type": "string"
+                },
+                "server_bot": {
+                    "description": "ServerBot: the server has a bot of its own that is told of the hosts\nof all projects.",
+                    "type": "boolean"
+                },
+                "unavailable": {
+                    "description": "Unavailable are the kinds this server cannot send to, with the reason.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -22398,19 +22556,31 @@ const docTemplate = `{
                 "enabled": {
                     "type": "boolean"
                 },
+                "host_events": {
+                    "description": "HostEvents has the channel told of hosts that go online or offline.",
+                    "type": "boolean"
+                },
                 "kind": {
                     "type": "string",
                     "enum": [
                         "json",
                         "slack",
-                        "feishu"
+                        "feishu",
+                        "telegram",
+                        "wecom",
+                        "dingtalk",
+                        "email",
+                        "ntfy",
+                        "gotify",
+                        "bark",
+                        "discord"
                     ]
                 },
                 "name": {
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All have url; json and feishu may have\nsigning_key: the key of the HMAC, and the bot's signing secret. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
