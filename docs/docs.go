@@ -4845,7 +4845,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "unknown section",
+                        "description": "unknown section, or the report would be larger than 16 MiB",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {

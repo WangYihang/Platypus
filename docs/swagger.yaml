@@ -8062,7 +8062,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportRow'
         "400":
-          description: unknown section
+          description: unknown section, or the report would be larger than 16 MiB
           schema:
             additionalProperties:
               type: string

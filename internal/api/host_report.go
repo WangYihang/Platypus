@@ -61,7 +61,7 @@ func (h *HostsHandler) GetHostReportContents(c *gin.Context) {
 // @Param       hid  path string true  "Host ID"
 // @Param       body body operations.CreateHostReportRequest false "Sections (all if empty: findings, alerts, config, ssh, logins, autostart, containers, environment, history, processes, listeners, services, packages) and options"
 // @Success     201 {object} operations.HostReportRow
-// @Failure     400 {object} map[string]string "unknown section"
+// @Failure     400 {object} map[string]string "unknown section, or the report would be larger than 16 MiB"
 // @Failure     403 {object} map[string]string "missing hosts:read, or inventory:secrets for values"
 // @Failure     404 {object} map[string]string
 // @Failure     429 {object} map[string]string "rate limited"
@@ -150,6 +150,8 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 		writeInventoryError(c, err)
 		return
 	}
+	// Should a browser show it all the same, then without scripts and requests.
+	c.Header("Content-Security-Policy", hostreport.ContentSecurityPolicy+"; sandbox; frame-ancestors 'none'")
 	writeInventoryBody(c, "text/html; charset=utf-8", page.Bytes())
 }
 

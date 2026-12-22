@@ -23,6 +23,10 @@ import (
 // and openHostReport must still read all of them.
 const hostReportFormat = 1
 
+// maxHostReportBytes bounds a report's JSON. Rows and texts are cut long
+// before; this is for a host whose every text is at its limit.
+const maxHostReportBytes = 16 << 20
+
 // ListHostReportsRequest asks for one page of a host's reports.
 type ListHostReportsRequest struct {
 	HostTarget
@@ -101,9 +105,9 @@ func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHost
 	if err != nil {
 		return nil, err
 	}
-	payload, err := json.Marshal(report)
+	payload, err := encodeHostReport(report, maxHostReportBytes)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "encode report", Err: err}
+		return nil, err
 	}
 	stored := &storage.HostReport{
 		ID: uuid.NewString(), ProjectID: c.Host.ProjectID, HostID: c.Host.ID, CreatedAtMs: s.now().UnixMilli(),
@@ -119,6 +123,17 @@ func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHost
 	c.setMeta("masked_values", report.MaskedValues)
 	row := hostReportRow(c, stored, true)
 	return &row, nil
+}
+
+func encodeHostReport(r *HostReport, limit int) ([]byte, error) {
+	payload, err := json.Marshal(r)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "encode report", Err: err}
+	}
+	if len(payload) > limit {
+		return nil, Errorf(KindInvalidArgument, "the report would be larger than %d MiB; leave out some sections", limit>>20)
+	}
+	return payload, nil
 }
 
 func hostReportRow(c *Call, r *storage.HostReport, manages bool) HostReportRow {

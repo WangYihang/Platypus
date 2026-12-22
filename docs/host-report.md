@@ -94,6 +94,9 @@ downloaded it could see.
 A policy that becomes stricter does not change reports that are stored.
 Delete those that should no longer be there.
 
+A report of more than 16 MiB is refused with that reason; leave out some
+sections then. Lists and texts are cut long before.
+
 ## How long reports are kept
 
 Forever, unless a server administrator sets `reports.retention_days` (Admin

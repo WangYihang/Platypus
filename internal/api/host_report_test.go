@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -49,6 +50,9 @@ func TestHostReportOverREST(t *testing.T) {
 	if w.Code != 200 || head.Get("Content-Type") != "text/html; charset=utf-8" || !strings.HasPrefix(page, "<!DOCTYPE html>") ||
 		!strings.Contains(page, "app --fast") || !strings.Contains(page, "teal") || strings.Contains(page, "raw-secret") || strings.Contains(page, "<b>") {
 		t.Errorf("html: %d %v %s", w.Code, head, page)
+	}
+	if csp := head.Values("Content-Security-Policy"); len(csp) != 1 || !strings.HasPrefix(csp[0], "default-src 'none'; style-src 'sha256-") || !strings.Contains(csp[0], "; sandbox;") {
+		t.Errorf("policy: %q", csp)
 	}
 	if name := head.Get("Content-Disposition"); !regexp.MustCompile(`^attachment; filename="report-we_b_.._+b_1-\d{8}T\d{6}Z\.html"$`).MatchString(name) {
 		t.Errorf("file name: %s", name)
@@ -106,5 +110,55 @@ func TestHostReportOverREST(t *testing.T) {
 	}
 	if len(list.Reports) != 1 || list.Total != 1 || list.Reports[0].CanDelete || !list.Reports[0].Values {
 		t.Errorf("list: %+v", list)
+	}
+}
+
+// One report with every section, read by each role: the page that is shown,
+// the file and the JSON have the same sections, those of the role's views.
+func TestHostReportIsTheSameInEveryFormat(t *testing.T) {
+	r, db := hostsTestSetup(t)
+	ctx := context.Background()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	host := seedHostForSecurityTest(t, db, proj, "web")
+	payload, err := os.ReadFile("../operations/testdata/host_report_v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.HostReports().Create(ctx, &storage.HostReport{ID: "all", ProjectID: proj.ID, HostID: host.ID, Format: 1, Payload: payload}); err != nil {
+		t.Fatal(err)
+	}
+	all := "findings alerts config ssh logins autostart containers environment history processes listeners services packages"
+	tokens := map[string]string{"admin": mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)}
+	for _, role := range []string{"operator", "viewer"} {
+		u := seedUserForAPITest(t, db, role, user.RoleViewer)
+		if err := db.Projects().AddMember(ctx, proj.ID, u.ID, user.Role(role)); err != nil {
+			t.Fatal(err)
+		}
+		tokens[role] = mintBearerForUserID(t, db, u.ID, user.RoleViewer)
+	}
+	heading := regexp.MustCompile(`<h2 id="([a-z]+)">`)
+	for role, want := range map[string]string{"admin": all, "operator": all, "viewer": "findings alerts config"} {
+		url := "/api/v1/projects/" + proj.ID + "/hosts/" + host.ID + "/reports/all"
+		shown := probeReqWithPath(r, "GET", url, tokens[role], nil).Body.String()
+		if file := probeReqWithPath(r, "GET", url+"?download=true", tokens[role], nil).Body.String(); file != shown {
+			t.Errorf("%s: the file differs from the page", role)
+		}
+		var inPage, inJSON []string
+		for _, m := range heading.FindAllStringSubmatch(shown, -1) {
+			inPage = append(inPage, m[1])
+		}
+		var data map[string]json.RawMessage
+		if err := json.Unmarshal(probeReqWithPath(r, "GET", url+"?format=json", tokens[role], nil).Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range strings.Fields(all) {
+			if data[name] != nil {
+				inJSON = append(inJSON, name)
+			}
+		}
+		if page, js := strings.Join(inPage, " "), strings.Join(inJSON, " "); page != want || js != want {
+			t.Errorf("%s: want %s\n page %s\n JSON %s", role, want, page, js)
+		}
 	}
 }

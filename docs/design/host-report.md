@@ -99,7 +99,8 @@ A report leaves the product, so it is stricter than the views:
 **Text from hosts is untrusted.** The HTML is made with `html/template`,
 which escapes by context. It has no script and no link made from host text,
 and forbids both with a `Content-Security-Policy` in the file
-(`default-src 'none'`, styles by hash). Control characters and those that
+(`default-src 'none'`, styles by hash), which the server also sends as a
+header, with `sandbox`. Control characters and those that
 change the reading direction are shown as `\u202e`, so a name cannot disguise
 itself.
 
@@ -168,6 +169,7 @@ change stored reports; that would be changing a document after the fact.
 | Findings | the 500 most severe |
 | One text | 1 KiB, evidence 4 KiB; marked when cut |
 | Reports at a time, per server | 2. Another one waits up to 10 seconds, then gets `503` and *try again*, as the comparison |
+| Size | 16 MiB of JSON; more is refused with that reason, not cut in some place that nobody sees |
 | Rate limit | one token of the caller's budget to make one, as the exports |
 
 ## Permissions, audit, API

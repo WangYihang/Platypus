@@ -209,6 +209,16 @@ func TestHostReportFormat1StillOpens(t *testing.T) {
 	}
 }
 
+func TestHostReportHasASizeLimit(t *testing.T) {
+	r := &HostReport{GeneratedBy: strings.Repeat("x", 1<<20)}
+	if _, err := encodeHostReport(r, 1<<20); KindOf(err) != KindInvalidArgument || !strings.Contains(err.Error(), "larger than 1 MiB") {
+		t.Errorf("too large: %v", err)
+	}
+	if _, err := encodeHostReport(r, 2<<20); err != nil {
+		t.Error(err)
+	}
+}
+
 // lost lists what is in want but not in got.
 func lost(at string, want, got any) []string {
 	switch w := want.(type) {

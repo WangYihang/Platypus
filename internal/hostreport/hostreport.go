@@ -39,18 +39,26 @@ var tmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 	"included": func(sec operations.ReportSection) bool { return sec.State == operations.ReportIncluded },
 }).Parse(page))
 
+// ContentSecurityPolicy allows the file its own style sheet and nothing
+// else. It is in the file; a server sends it with the file too.
+var ContentSecurityPolicy = contentSecurityPolicy()
+
+func contentSecurityPolicy() string {
+	sum := sha256.Sum256([]byte(style))
+	return "default-src 'none'; style-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'; base-uri 'none'; form-action 'none'"
+}
+
 type document struct {
 	*operations.HostReport
-	Style     template.CSS
-	StyleHash string
+	Style  template.CSS
+	Policy string
 }
 
 // WriteHTML writes the report as an HTML file.
 func WriteHTML(w io.Writer, r *operations.HostReport) error {
-	sum := sha256.Sum256([]byte(style))
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, document{
-		HostReport: r, Style: template.CSS(style), StyleHash: "sha256-" + base64.StdEncoding.EncodeToString(sum[:]), //nolint:gosec // G203: our own style sheet
+		HostReport: r, Style: template.CSS(style), Policy: ContentSecurityPolicy, //nolint:gosec // G203: our own style sheet
 	}); err != nil {
 		return fmt.Errorf("render host report: %w", err)
 	}
