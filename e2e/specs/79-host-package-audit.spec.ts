@@ -41,6 +41,21 @@ test("Updates & trust shows what is missing, how old that is, and who is trusted
     expect(fleet.calls).toEqual(["POST /hosts/host-web/package-audit/refresh"]);
 });
 
+test("changed programs are looked for on request, and the result says how old it is", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(VIEW);
+    const section = page.getByRole("region", { name: "Changed programs and libraries" });
+    await expect(section).toContainText("Not checked yet");
+    await section.getByRole("button", { name: "Check files" }).click();
+    await expect(page.getByText("Files checked, 2 changed")).toBeVisible();
+    await expect(section).toContainText("Checked a minute ago · 1 could not be read");
+    await expect(section.getByRole("link", { name: "/usr/bin/tar" })).toBeVisible();
+    await section.getByPlaceholder("Search path").fill("libz");
+    await expect(section.locator("tbody tr")).toHaveCount(1);
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/package-audit/check-files"]);
+});
+
 test("a number that is not known is not shown as none", async ({ page }) => {
     await fakeFleet(page, { packages: "pacman" });
     await loginAsAdmin(page);

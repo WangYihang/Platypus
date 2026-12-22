@@ -37,6 +37,7 @@ export const CHECKS: Readonly<Record<InspectionCheckID, Check>> = {
     hardware: { label: "Hardware", about: "Findings on hardware and kernel, such as a degraded RAID", view: "hardware", params: severity },
     updates: { label: "Updates", about: "Security updates or a restart pending, or no recent look for updates", view: "package-audit", params: severity },
     package_sources: { label: "Package sources", about: "Repositories that are not signed, or that others can change", view: "package-audit", params: severity },
+    changed_files: { label: "Changed programs", about: "Programs that differ from their package, once someone has checked the files", view: "package-audit", params: { ...severity, max_age_hours: 720 } },
 };
 
 export const CHECK_IDS = Object.keys(CHECKS) as InspectionCheckID[];
@@ -49,8 +50,11 @@ const MAX_AGE_HOURS = 48;
 
 export const newCheck = (check: InspectionCheckID): InspectionCheck => ({ check, max_age_hours: MAX_AGE_HOURS, ...CHECKS[check].params });
 
-/** Where a new inspection starts: every check that needs no answer. */
-export const baseline = (): InspectionCheck[] => CHECK_IDS.filter((id) => id !== "allowed_ports").map(newCheck);
+// One needs an answer, for the other somebody must check the files of each host first.
+const NOT_AT_FIRST: readonly InspectionCheckID[] = ["allowed_ports", "changed_files"];
+
+/** Where a new inspection starts. */
+export const baseline = (): InspectionCheck[] => CHECK_IDS.filter((id) => !NOT_AT_FIRST.includes(id)).map(newCheck);
 
 // The worst first, as the counts are shown.
 export const RESULTS: Readonly<Record<InspectionResultName, { label: string; tone: Tone }>> = {

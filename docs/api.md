@@ -1,7 +1,8 @@
 # Using the REST API
 
 For scripts and programs that use a Platypus server. The web UI uses the same
-API. AI agents have [MCP](mcp.md) instead.
+API. AI agents have [MCP](mcp.md) instead. To be called when something happens,
+see [webhooks](alert-webhook.md).
 
 * [First calls](#first-calls)
 * [Tokens](#tokens)

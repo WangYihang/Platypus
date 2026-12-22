@@ -137,7 +137,7 @@ never a partial count shown as whole. Slowest measured, with strace: zypper
 
 ## Storage, API, view
 
-The two tables of #478. Migration 000088 for the switch
+The two tables of #478. A migration for the switch
 `collect_package_audit` and the alert trigger. Routes
 `.../hosts/{hid}/package-audit`, `/items`, `/refresh`; MCP
 `get_/list_/refresh_host_package_audit`. The view **Updates & trust** is

@@ -101,6 +101,8 @@ pub struct ExecOutput {
     pub stderr: String,
     #[serde(default)]
     pub stdout_truncated: bool,
+    #[serde(default)]
+    pub stderr_truncated: bool,
 }
 
 pub trait Host {

@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -335,5 +336,69 @@ func TestBuiltinRuleOverTheLimit(t *testing.T) {
 	}
 	if _, err := f.svc.CreateAlertRule.Do(ctx, admin, &CreateAlertRuleRequest{Project: "A", Kind: storage.AlertHostOffline}); KindOf(err) != apierror.CodeConflict {
 		t.Fatalf("one rule more: %v", err)
+	}
+}
+
+// An open alert about a login says what is collected every hour because of
+// it, as the policy allows; the status of the host agrees.
+func TestAlertCollecting(t *testing.T) {
+	f, ids := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	get := func(kind string) *AlertCollecting {
+		t.Helper()
+		one, err := f.svc.GetAlert.Do(ctx, admin, &AlertRequest{Project: "A", ID: ids[kind]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := f.svc.ListAlerts.Do(ctx, admin, &ListAlertsRequest{Project: "A", Kind: kind})
+		if err != nil || len(page.Alerts) != 1 || !reflect.DeepEqual(page.Alerts[0].Collecting, one.Collecting) {
+			t.Fatalf("the list has %+v, %v; the alert %+v", page, err, one.Collecting)
+		}
+		return one.Collecting
+	}
+	interval := func(kind string) int64 {
+		t.Helper()
+		st, err := f.svc.GetInventoryStatus.Do(ctx, admin, &InventoryStatusRequest{HostTarget{Project: "A", HostID: f.hostA.ID}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range st.Kinds {
+			if k.Kind == kind {
+				return k.IntervalSeconds
+			}
+		}
+		return -1
+	}
+	login := storage.AlertLoginAfterFailures
+	c := get(login)
+	if c == nil || !slices.Equal(c.Kinds, []string{"command_history", "autostart", "containers"}) ||
+		time.Until(time.UnixMilli(c.UntilMs)).Round(time.Hour) != 24*time.Hour {
+		t.Errorf("collecting %+v", c)
+	}
+	if got := get(storage.AlertSSHKeyAdded); got != nil {
+		t.Errorf("a new key collects %+v", got)
+	}
+	if a, e := interval("autostart"), interval("environment"); a != 3600 || e != 86400 {
+		t.Errorf("intervals %d and %d", a, e)
+	}
+	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
+		ProjectID: "A", Mode: storage.InventoryModeFull, UpdatedAtUnix: 1, Skip: map[string]bool{"command_history": true, "containers": true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if c := get(login); c == nil || !slices.Equal(c.Kinds, []string{"autostart"}) {
+		t.Errorf("with a policy: %+v", c)
+	}
+	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeDisabled, UpdatedAtUnix: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if c := get(login); c != nil {
+		t.Errorf("collection disabled: %+v", c)
+	}
+	if _, err := f.svc.AcknowledgeAlerts.Do(ctx, admin, &AcknowledgeAlertsRequest{Project: "A", IDs: []string{ids[login]}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := interval("autostart"); got != 86400 {
+		t.Errorf("acknowledged: every %d s", got)
 	}
 }

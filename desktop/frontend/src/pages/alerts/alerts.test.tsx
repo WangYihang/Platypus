@@ -24,6 +24,7 @@ vi.mock("@/lib/notify", () => ({
 
 import type { Alert, AlertRule } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
+import { clockTime } from "@/lib/time";
 import { useLiveAlerts } from "@/lib/queries/alerts";
 import AlertRulePreview from "./AlertRulePreview";
 import AlertRulesPage from "./AlertRulesPage";
@@ -105,6 +106,15 @@ describe("<AlertsPage>", () => {
         expect(sizes).toEqual([200, 1]);
         await waitFor(() => expect(screen.queryByTestId("selection-bar")).toBeNull());
     }, 20_000);
+
+    it("says what is collected every hour because of a login, and until when", async () => {
+        const until = Date.now() + 3_600_000;
+        show("/", [alert("a", { kind: "login_after_failures", collecting: { kinds: ["command_history", "autostart"], until_ms: until } }), alert("b")]);
+        for (const button of await screen.findAllByRole("button", { name: "Details" })) await userEvent.click(button);
+        const said = screen.getAllByText(/every hour until/);
+        expect(said).toHaveLength(1);
+        expect(said[0]).toHaveTextContent(`Command history, Autostart: every hour until ${clockTime(until)}, or until the alert is acknowledged.`);
+    });
 
     it("offers a viewer nothing to change", async () => {
         as.role = "viewer";

@@ -14,6 +14,7 @@ has begun (#561, #562).
 scripts/task perf -- sqlite 1000     # or postgres 1000, or agent
 scripts/task perf -- -compare build/perf/results/<run>/result.json sqlite 1000
 scripts/task perf -- -hang 20 sqlite 1000   # 20 of them answer nothing
+scripts/task perf -- -sooner 100 sqlite 200 # 100 have a suspicious login at once
 ```
 
 Linux only; PostgreSQL and the agent need Docker. The first run for a size
@@ -114,12 +115,16 @@ costs more, above all when the server collects from it.
 
 | | Target | Measured |
 |---|---|---|
-| CPU, average of a day | 0.5% of a core | 0.05% |
-| Traffic in a day | 10 MB | 1.5 MB |
-| Memory, nobody works | | 100 MB |
-| Memory, highest | 100 MB | 168 MB, over |
-| First connect, with its plugins | | 5.0 s of CPU, 7.1 MB, 5.6 s |
-| Later connect, everything collected | | 2.6 s of CPU, 0.07 MB, 2.8 s |
+| CPU, average of a day | 0.5% of a core | 0.07% |
+| Traffic in a day | 10 MB | 2.0 MB |
+| Memory, nobody works | | 32 MB |
+| Memory, highest | 100 MB | 83 MB |
+| First connect, with its plugins | | 6.9 s of CPU, 7.1 MB, 6.6 s |
+| Later connect, everything collected | | 2.5 s of CPU, 0.07 MB, 2.7 s |
+| A page, first time in 5 minutes | | 0.1 s longer, config audit 0.6 s |
+
+Measured again after the agent learned to unload plugins that nobody uses
+([how](design/agent-memory.md)); before, it needed 100 MB and 168 MB.
 
 ## The largest costs
 
@@ -161,4 +166,4 @@ runs above; the tables still show the numbers from before.
 7. **A metric counts all inventory rows once an hour.** That is 84% of the
    CPU in the quiet minute (SQLite, 1,000 hosts), over 11 s.
 
-For the agent (#562): its highest memory, 168 MB.
+For the agent (#562): its highest memory was 168 MB. *Fixed*: 83 MB.

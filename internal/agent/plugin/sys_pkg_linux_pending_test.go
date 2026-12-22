@@ -5,6 +5,8 @@ package plugin_test
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -85,4 +87,33 @@ func TestSysPkgLinux_Pending(t *testing.T) {
 		t.Errorf("list_installed: %d packages, error %q", len(installed.Packages), installed.Error)
 	}
 	t.Logf("%d packages", len(installed.Packages))
+}
+
+// TestSysPkgLinux_ChangedFiles asks the package manager of this machine. With
+// PLATYPUS_CHANGED_FILE it must name that program, which something changed.
+func TestSysPkgLinux_ChangedFiles(t *testing.T) {
+	const id = "com.platypus.sys-pkg-linux"
+	reg, paths := newInventoryRegistry(t)
+	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", id, "sys_pkg_linux.wasm", []plugin.CapabilityID{"exec"})
+	started := time.Now()
+	resp := reg.Invoke(context.Background(), &v2pb.PluginCallRequest{PluginId: id, Method: "changed_files", Payload: []byte(`{}`)})
+	if resp.GetError() != "" {
+		t.Fatal(resp.GetError())
+	}
+	var got struct {
+		Manager, Unknown string
+		Files            []string
+		FilesTotal       int `json:"files_total"`
+		NotRead          int `json:"not_read"`
+	}
+	if err := json.Unmarshal(resp.GetPayload(), &got); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s in %s: %+v", got.Manager, time.Since(started).Round(time.Millisecond), got)
+	if got.Unknown != "" && got.FilesTotal > 0 {
+		t.Error("not known, but there are files")
+	}
+	if want := os.Getenv("PLATYPUS_CHANGED_FILE"); want != "" && !slices.Contains(got.Files, want) {
+		t.Errorf("%s is not among them", want)
+	}
 }

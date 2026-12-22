@@ -109,11 +109,11 @@ func TestSchedulerSweep(t *testing.T) {
 		db: db, settings: fixedInterval(24 * time.Hour), logger: discardLogger(),
 		lanes: lanes(), now: func() time.Time { return now },
 		connected: func() []string { return []string{"agent-a", "agent-unknown"} },
-		collect: func(_ context.Context, h *storage.Host, kind string) error {
+		collect: func(_ context.Context, h *storage.Host, kind, trigger string) error {
 			mu.Lock()
 			ran[kind]++
 			mu.Unlock()
-			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, storage.InventoryTriggerSchedule, now.Unix(), "", nil)
+			return db.InventoryStatuses().Record(ctx, h.ID, h.ProjectID, kind, trigger, now.Unix(), "", nil)
 		},
 	}
 	if n := s.Sweep(ctx); n != len(Kinds) || len(ran) != n {
@@ -165,7 +165,7 @@ func TestSchedulerBoundsConcurrency(t *testing.T) {
 		db: db, settings: fixedInterval(time.Hour), logger: discardLogger(),
 		lanes: []lane{{kinds: Kinds, concurrency: 3}}, now: time.Now,
 		connected: func() []string { return agents },
-		collect: func(context.Context, *storage.Host, string) error {
+		collect: func(context.Context, *storage.Host, string, string) error {
 			n := inFlight.Add(1)
 			for {
 				p := peak.Load()

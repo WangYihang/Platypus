@@ -42,6 +42,8 @@ const (
 	InventoryTriggerConnect  = "connect"
 	InventoryTriggerManual   = "manual"
 	InventoryTriggerSchedule = "schedule"
+	// InventoryTriggerAlert: the schedule, sooner because of an alert.
+	InventoryTriggerAlert = "alert"
 )
 
 // inventoryErrorMax bounds the stored error text.

@@ -1175,6 +1175,16 @@ definitions:
           reason.
         type: object
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertCollecting:
+    properties:
+      kinds:
+        description: Kinds are inventory kinds, without those the policy turns off.
+        items:
+          type: string
+        type: array
+      until_ms:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertDeliveryView:
     properties:
       attempts:
@@ -1332,6 +1342,11 @@ definitions:
         type: string
       acknowledged_by_name:
         type: string
+      collecting:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertCollecting'
+        description: Collecting is set while the alert has its host collected every
+          hour.
       count:
         description: Count is how often it happened.
         type: integer
@@ -3936,7 +3951,8 @@ definitions:
       interval_seconds:
         description: |-
           IntervalSeconds is how often this kind is collected on a
-          schedule; 0 when it is not.
+          schedule, now: a suspicious login makes some kinds hourly for a
+          day. 0 when it is not.
         type: integer
       kind:
         type: string
@@ -4063,6 +4079,17 @@ definitions:
       service_limit:
         description: 'ServiceLimit: the service reached its own limit.'
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageFileCheck:
+    properties:
+      changed_total:
+        type: integer
+      checked_at_unix:
+        type: integer
+      manager:
+        type: string
+      not_read:
+        type: integer
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -5261,6 +5288,11 @@ definitions:
       state:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile:
+    properties:
+      path:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_packageaudit.File:
     properties:
       gid:
@@ -5274,12 +5306,27 @@ definitions:
       uid:
         type: integer
     type: object
+  github_com_WangYihang_Platypus_internal_packageaudit.FileCheck:
+    properties:
+      changed_total:
+        type: integer
+      checked_at_unix:
+        type: integer
+      manager:
+        type: string
+      not_read:
+        type: integer
+    type: object
   github_com_WangYihang_Platypus_internal_packageaudit.Item:
     properties:
       automatic_updates:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Automatic'
+      changed_file:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile'
       file:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.File'
+      file_check:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.FileCheck'
       flags:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
@@ -5357,6 +5404,8 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_packageaudit.Restart:
     properties:
+      guessed:
+        type: boolean
       newest:
         type: string
       reason:
@@ -17430,6 +17479,54 @@ paths:
       summary: Host updates and package trust
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/package-audit/check-files:
+    post:
+      description: |-
+        Has the package manager read every installed file, which can take over a
+        minute, and stores which programs and libraries differ, as items of the types
+        file_check and changed_file. They stay until the next check. A check that
+        fails or takes too long stores nothing. Rate limited.
+      operationId: check_host_package_files
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageFileCheck'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: nothing collected yet, plugin missing or too old, or collection
+            disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Compare the host's programs and libraries with their packages now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/package-audit/items:
     get:
       description: |-
@@ -19157,8 +19254,8 @@ paths:
       - application/json
       description: |-
         The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,
-        credential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates and package_sources. Each
-        takes max_age_hours (48): older data does not count as passed. Those on findings
+        credential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates, package_sources
+        and changed_files. Each takes max_age_hours (48, changed_files 720): older data does not count as passed. Those on findings
         take severity (medium), allowed_ports takes ports, disk takes percent (90).
         Needs alerts:manage, and for each check the permission to read its source.
       operationId: create_inspection
