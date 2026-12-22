@@ -41,6 +41,8 @@ type fleet struct {
 	plugins    []*v2pb.PluginInfo
 	identities []identity
 	traffic    traffic
+	// hang is how many of the hosts answer nothing.
+	hang int
 
 	online, collected atomic.Int64
 	// lastError is of the last link that failed or ended.
@@ -167,15 +169,24 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 	begin := time.Now()
 	up()
 	deps := h.handlers(f.plugins, collected)
+	if f.hangs(h) {
+		deps = hanging()
+	}
 	deps.OnDrain = func(within time.Duration, _ string) { backoff.Drained(within) }
 	err = agent.ServeLink(ctx, sess, deps)
 	return time.Since(begin), err
 }
 
+// hangs reports whether h is one of the hosts that answer nothing. They are
+// spread over the fleet.
+func (f *fleet) hangs(h host) bool {
+	return f.hang > 0 && int(h)%(len(f.identities)/f.hang) == 0 && int(h)/(len(f.identities)/f.hang) < f.hang
+}
+
 // settled waits until all agents have been online and the server has
 // asked each for everything it collects on connect.
 func (f *fleet) settled(ctx context.Context, progress func(online, collected int)) error {
-	want := int64(len(f.identities))
+	want := int64(len(f.identities) - f.hang)
 	for tick := time.NewTicker(time.Second); ; {
 		progress(int(f.online.Load()), int(f.collected.Load()))
 		if f.collected.Load() >= want {

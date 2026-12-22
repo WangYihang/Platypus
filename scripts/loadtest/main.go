@@ -35,6 +35,7 @@ const (
 type config struct {
 	database string
 	hosts    int
+	hang     int
 	server   string
 	dir      string
 	postgres string
@@ -79,6 +80,7 @@ func main() {
 	flag.DurationVar(&c.work, "work", 90*time.Second, "how long people work")
 	flag.StringVar(&c.agent, "agent", "build/perf/platypus-agent", "agent binary to measure, built without cgo")
 	flag.StringVar(&c.image, "image", "postgres:17", "container image the agent runs in; any Linux")
+	flag.IntVar(&c.hang, "hang", 0, "how many hosts connect but answer nothing the server asks; only the restart is measured")
 	flag.BoolVar(&c.prepare, "prepare", false, "only make the data")
 	flag.Parse()
 	if err := c.parse(flag.Args()); err != nil {
@@ -106,6 +108,9 @@ func (c *config) parse(args []string) error {
 	hosts, err := strconv.Atoi(args[1])
 	if err != nil || hosts < 1 {
 		return fmt.Errorf("%q is not a number of hosts", args[1])
+	}
+	if c.hang < 0 || c.hang > hosts/2 {
+		return fmt.Errorf("-hang %d: at most half of the hosts", c.hang)
 	}
 	if args[0] == dbPostgres && c.postgres == "" {
 		return errors.New("postgres needs -postgres or PLATYPUS_PERF_POSTGRES_URL")
