@@ -20,11 +20,11 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
-import { useHostContext } from "../../HostContext";
 import { formatModeDetail } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
-import AuditFindings, { Unread } from "../shared/AuditFindings";
+import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
+import FileLink, { linkClass, useMayOpen } from "../shared/FileLink";
 import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { ShowFlagged, flagLabel, flagQuery } from "../shared/flags";
@@ -60,11 +60,6 @@ export default function AutostartView({ projectID, hostID, active }: PluginUIPro
                 queryKey={key}
                 collect={() => refreshHostAutostart(projectID, hostID)}
                 collected={(res) => `${res.entries} entries`}
-                notes={
-                    audit.owners_missing
-                        ? ["The agent is too old to say who owns a file, so files of another user are not found. Upgrade it."]
-                        : []
-                }
             />
             {audit.collected ? (
                 <>
@@ -153,26 +148,6 @@ function LiveViews() {
                 Scheduled tasks
             </Link>
         </>
-    );
-}
-
-const linkClass = "underline underline-offset-2 hover:text-text-primary";
-
-const useMayOpen = () => useHostContext().access.can("files:read");
-
-function FileLink({ path, children }: { path: string; children?: ReactNode }) {
-    if (!useMayOpen()) {
-        return <span className="font-mono wrap-anywhere">{children ?? path}</span>;
-    }
-    return (
-        <Link
-            to={`../files?file=${encodeURIComponent(path)}`}
-            relative="path"
-            title="Open in Files"
-            className={`font-mono wrap-anywhere ${linkClass}`}
-        >
-            {children ?? path}
-        </Link>
     );
 }
 
@@ -265,27 +240,17 @@ const COUNTS: Record<string, string> = {
 // Coverage says what the entries do not show, so that an absence is not
 // taken for an answer.
 function Coverage({ audit }: { audit: HostAutostart }) {
-    const counts = Object.entries(audit.counts).filter(([, n]) => n > 0);
     return (
-        <Section title="Coverage">
-            <div className="grid gap-3">
-                <p className="text-text-secondary">
-                    Looked at: cron, at, systemd, init scripts, shell startup files, SSH rc files, desktop autostart and
-                    sudoers. Not looked at: PAM, udev rules, kernel modules, ld.so.preload, inittab, transient systemd
-                    units, and the hooks of package managers, network managers and git.
-                </p>
-                {counts.length > 0 && (
-                    <p className="text-text-secondary">
-                        Not listed: {counts.map(([k, v]) => `${v} ${COUNTS[k] ?? k.replaceAll("_", " ")}`).join(", ")}.
-                    </p>
-                )}
-                <Unread
-                    warnings={audit.warnings}
-                    one="file or line"
-                    many="files and lines"
-                    none="Every file that was looked at could be read."
-                />
-            </div>
-        </Section>
+        <AuditCoverage
+            audit={audit}
+            counts={COUNTS}
+            one="file or line"
+            many="files and lines"
+            none="Every file that was looked at could be read."
+        >
+            Looked at: cron, at, systemd, init scripts, shell startup files, SSH rc files, desktop autostart and sudoers.
+            Not looked at: PAM, udev rules, kernel modules, inittab, transient systemd units, and the hooks of
+            package managers, network managers and git.
+        </AuditCoverage>
     );
 }

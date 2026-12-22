@@ -609,6 +609,61 @@ func TestTerminalBridge_HeaderInALog(t *testing.T) {
 	}
 }
 
+// What was typed just before a header is on the line that the server clears
+// after its probe, so it is typed again.
+func TestTerminalBridge_KeysBeforeAHeader(t *testing.T) {
+	for name, c := range map[string]struct{ before, during, after, want string }{
+		"start of a line":     {before: "cat log\rec", during: "ho\r", want: "\x15echo\r"},
+		"nothing":             {before: "cat log\r", during: "ls\r", want: "\x15ls\r"},
+		"not a plain line":    {before: "cat log\rec\t", during: "x", want: "\x15x"},
+		"nothing typed after": {before: "cat log\ré", want: "\x15é"},
+		"canceled in the log": {before: "cat log\rec", after: strings.Repeat("\x18", 8), want: "\x15ec"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newPipeHost(t)
+			typed := make(chan string, 1<<10)
+			go func() {
+				for {
+					var f v2pb.ProcessFrame
+					if link.ReadFrame(h.typed, &f) != nil {
+						return
+					}
+					typed <- string(f.GetStdin())
+				}
+			}()
+			for _, k := range c.before {
+				if err := h.input([]byte(string(k))); err != nil {
+					t.Fatal(err)
+				}
+				<-typed
+			}
+			h.print("**\x18B00000000000000\r\n")
+			<-typed // the probe
+			if c.during != "" {
+				if err := h.input([]byte(c.during)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.after != "" {
+				h.print(c.after)
+			}
+			var all string
+			for end := time.After(3 * time.Second); ; {
+				select {
+				case s := <-typed:
+					all += s
+					continue
+				case <-end:
+				}
+				break
+			}
+			if all = strings.TrimLeft(all, "\x18"); all != c.want {
+				t.Errorf("typed %q after the probe, want %q", all, c.want)
+			}
+		})
+	}
+}
+
 // A lost link ends the terminal with an error, a closed tab without one.
 func TestTerminalBridge_WhyItEnds(t *testing.T) {
 	lost, left := newPipeHost(t), newPipeHost(t)

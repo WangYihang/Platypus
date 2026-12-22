@@ -82,10 +82,10 @@ The index keeps the server's format (`internal/core/plugin/catalog.go`) with two
 
 A real server was pointed at the draft's index and installed the Echo example through its web UI.
 
-**The signature covers the wasm, not the manifest** ([SECURITY.md](../plugins/SECURITY.md)). So an author could change the permission list after a review, and "permissions from the signed manifest" (#552) is not true today. Before outside plugins are listed:
+**The signature covers the manifest** since #568 ([signed-manifest.md](signed-manifest.md)), so the permissions shown for a plugin in the registry are the ones its publisher signed; the registry takes no others. Built-in plugins show it once they are signed again. Before outside plugins are listed:
 
 1. Done: the site keeps its own copy of every reviewed package, instead of linking to the author's files.
-2. The server checks `manifest_sha256_hex`.
+2. The server refuses plugins whose signature does not cover the manifest (step B of the design). Then it needs no `manifest_sha256_hex`.
 3. The index is signed with a key of its own, and the server verifies it. The index carries publishers' keys, so whoever can change it can make a server trust a new publisher.
 
 **Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until points 2 and 3 are done.
@@ -148,6 +148,6 @@ Made by the owner on 2026-12-22.
 1. Done: decisions, the CI job, Dependabot, the workflow for GitHub Pages.
 2. Publish, when the owner has seen the pages. Then the domain.
 3. Matrix results from real machines, with #489.
-4. Manifest checksum and index signature in the server.
+4. The signed manifest (#568), and the index signature in the server.
 5. Done: the registry and its check. Open: the first outside plugins, after 4. Then reconsider the default.
 6. When 2.0.0 is out, `/docs/` shows the newest release and main moves to `/docs/next/`.

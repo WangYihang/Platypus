@@ -40,7 +40,7 @@ func TestAlertChannels(t *testing.T) {
 		kind   string
 		fields AlertChannelFields
 	}{
-		"unknown kind": {"discord", AlertChannelFields{Name: ptr("x"), Settings: url(good)}},
+		"unknown kind": {"teams", AlertChannelFields{Name: ptr("x"), Settings: url(good)}},
 		"no name":      {"slack", AlertChannelFields{Settings: url(good)}},
 		"no url":       {"slack", AlertChannelFields{Name: ptr("x")}},
 		"internal":     {"slack", AlertChannelFields{Name: ptr("x"), Settings: url("https://10.0.0.1/")}},
@@ -131,6 +131,31 @@ func TestAlertChannels(t *testing.T) {
 	if err := retry(); KindOf(err) != apierror.CodeConflict {
 		t.Fatalf("retried a pending message: %v", err)
 	}
+	messages, err := f.svc.ListAlertChannelDeliveries.Do(ctx, admin, &ListAlertChannelDeliveriesRequest{Project: "A", ID: ch.ID})
+	if err != nil || len(messages.Deliveries) != 1 || messages.Deliveries[0].ID != a.Deliveries[0].ID || messages.Deliveries[0].Opened != 1 ||
+		messages.Deliveries[0].State != "pending" || messages.Deliveries[0].NextAttemptAtMs == 0 {
+		t.Fatalf("messages %+v, %v", messages, err)
+	}
+
+	// Host events are not for a channel to where the server's own bot sends.
+	f.svc.channels.ServerBot = good
+	hostEvents := AlertChannelFields{Name: ptr("Hosts"), HostEvents: ptr(true)}
+	if v, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: hostEvents}); KindOf(err) != apierror.CodeInvalidArgument || strings.Contains(err.Error(), "token") {
+		t.Fatalf("told twice: %+v, %v", v, err)
+	}
+	f.svc.channels.ServerBot = good + "-of-another-group"
+	if v := update(hostEvents); !v.HostEvents {
+		t.Fatalf("host events %+v", v)
+	}
+	if v := update(AlertChannelFields{Name: ptr("On call")}); !v.HostEvents {
+		t.Fatalf("renaming turned host events off: %+v", v)
+	}
+	if v := update(AlertChannelFields{Events: &[]string{storage.EventTerminalOpened, storage.EventEnrollmentTokenCreated}}); len(v.Events) != 2 {
+		t.Fatalf("events %+v", v)
+	}
+	if v := update(AlertChannelFields{Name: ptr("On call")}); len(v.Events) != 2 {
+		t.Fatalf("renaming turned events off: %+v", v)
+	}
 	test := func() *AlertChannelTest {
 		t.Helper()
 		v, err := f.svc.TestAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID})
@@ -192,5 +217,49 @@ func TestAlertChannels(t *testing.T) {
 		if strings.Contains(string(log)+stored, private) {
 			t.Errorf("%q is readable in the database", private)
 		}
+	}
+}
+
+func TestEmailChannels(t *testing.T) {
+	f, _ := alertFixture(t)
+	ctx, admin := context.Background(), f.callers["admin"]
+	rec := activity.New(f.db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	to := func(list string) map[string]string { return map[string]string{"recipients": list} }
+	create := func() (*AlertChannelView, error) {
+		return f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: "email", AlertChannelFields: AlertChannelFields{Name: ptr("Mail"), Settings: to("a@example.com b@example.com")}})
+	}
+	unavailable := func() string {
+		page, err := f.svc.ListAlertChannels.Do(ctx, admin, &ListAlertChannelsRequest{Project: "A"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page.Unavailable["email"]
+	}
+	if _, err := create(); KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(unavailable(), "no mail server") {
+		t.Fatalf("without a mail server: %v, %q", err, unavailable())
+	}
+	f.svc.channels.SMTP = &notify.SMTP{}
+	ch, err := create()
+	if err != nil || ch.Target != "a@example.com, b@example.com" || unavailable() != "" {
+		t.Fatalf("%+v, %v", ch, err)
+	}
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: to("b@example.com, c@example.com")}}); err != nil {
+		t.Fatal(err)
+	}
+	rec.Close()
+	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{Limit: 200})
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := strings.ReplaceAll(string(log), `\`, "")
+	if !strings.Contains(meta, `"recipients_added":["c@example.com"]`) || !strings.Contains(meta, `"recipients_removed":["a@example.com"]`) {
+		t.Fatalf("audit %s", meta)
 	}
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { type InfiniteData, useQueryClient } from "@tanstack/react-query";
 
 import type { Page } from "@/lib/api";
-import { NotifyEvent, onNotify } from "@/lib/notify";
+import { NotifyEvent, onConnectionStateChange, onNotify } from "@/lib/notify";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TransferItem, type TransferQuery, listTransfers } from "@/lib/transfers";
@@ -38,6 +38,14 @@ export function useTransferPages(projectID: string, query: TransferQuery) {
                 void client.invalidateQueries({ queryKey: key });
             }),
         [client, key, projectID],
+    );
+    // What happened while the events were cut off.
+    useEffect(
+        () =>
+            onConnectionStateChange((_, state) => {
+                if (state === "connected") void client.invalidateQueries({ queryKey: key });
+            }),
+        [client, key],
     );
     return usePagedList(key, (cursor) => listTransfers(projectID, query, cursor), { keepPrevious: true });
 }

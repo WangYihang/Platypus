@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import ChangesTab from "../ChangesTab";
 import ConfigTab from "../ConfigTab";
 import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
@@ -13,9 +14,14 @@ import SessionsTab from "../SessionsTab";
 import type { HostViewKey } from "../views";
 import AutostartView from "./sys-autostart/AutostartView";
 import ContainersView from "./sys-containers/ContainersView";
+import CredentialFilesView from "./sys-credential-files/CredentialFilesView";
+import NetworkSecurityView from "./sys-net-security/NetworkSecurityView";
 import HistoryActivity from "./sys-command-history/HistoryActivity";
 import { CronJobs } from "./sys-cron-linux/CronJobs";
 import { Filesystems } from "./sys-disk/Filesystems";
+import DeveloperToolsView from "./sys-devtools/DeveloperToolsView";
+import RepositoriesView from "./sys-git-repos/RepositoriesView";
+import HardwareView from "./sys-hardware/HardwareView";
 import EnvActivity from "./sys-env/EnvActivity";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
 import { Firewall } from "./sys-firewall/Firewall";
@@ -23,6 +29,7 @@ import LoginsView from "./sys-logins/LoginsView";
 import { Mounts } from "./sys-mounts/Mounts";
 import { Network } from "./sys-net/Network";
 import { Packages } from "./sys-pkg/Packages";
+import PackageAuditView from "./sys-pkg-audit/PackageAuditView";
 import { Services } from "./sys-services/Services";
 import SSHView from "./sys-ssh-audit/SSHView";
 import { SystemdServices } from "./sys-systemd-linux/Services";
@@ -48,6 +55,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     info: InfoTab,
     usage: UsageTab,
     reports: ReportsTab,
+    changes: ChangesTab,
     files: FilesTab,
     processes: ProcessesTab,
     sessions: SessionsTab,
@@ -63,6 +71,12 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     logins: LoginsView,
     autostart: AutostartView,
     containers: ContainersView,
+    hardware: HardwareView,
+    "developer-tools": DeveloperToolsView,
+    repositories: RepositoriesView,
+    "credential-files": CredentialFilesView,
+    "network-security": NetworkSecurityView,
+    "package-audit": PackageAuditView,
     network: Network,
     firewall: Firewall,
     "file-caps": FileCaps,

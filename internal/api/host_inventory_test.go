@@ -275,3 +275,68 @@ func pluginResp(body map[string]any) *v2pb.PluginCallResponse {
 	payload, _ := json.Marshal(body)
 	return &v2pb.PluginCallResponse{Payload: payload}
 }
+
+// TestHostInventory_OtherSystems: on macOS and Windows the policy masks and
+// switches off what it does on Linux, for the collectors of that system.
+func TestHostInventory_OtherSystems(t *testing.T) {
+	for os, file := range map[string]string{
+		"darwin":  "/Users/ann/.zsh_history",
+		"windows": `C:\Users\ann\AppData\Roaming\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt`,
+	} {
+		t.Run(os, func(t *testing.T) {
+			_, db := hostsTestSetup(t)
+			ctx := context.Background()
+			admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+			proj := seedProjectForAPITest(t, db, "prod", admin)
+			tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+			host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+				ProjectID: proj.ID, MachineID: "m", Fingerprint: "fp", OS: os, AgentID: "agent", SeenAt: time.Now().UTC(),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc := fakePluginAgent(t, "agent", func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+				secret := map[string]string{"API_TOKEN": "raw-secret", "LANG": "C"}
+				switch pc.GetPluginId() + " " + pc.GetMethod() {
+				case "com.platypus.sys-env-" + os + " collect_env":
+					return pluginResp(map[string]any{"processes": []any{map[string]any{"pid": 5, "environment": secret}}, "next_after_pid": 5, "done": true})
+				case "com.platypus.sys-env-" + os + " collect_env_files":
+					return pluginResp(map[string]any{"files": []any{map[string]any{"path": "f", "variables": secret}}, "next_offset": 1, "total": 1, "done": true, "errors": []string{"g: not read"}})
+				case "com.platypus.sys-command-history-" + os + " collect_history":
+					return pluginResp(map[string]any{"entries": []any{map[string]any{"user": "ann", "source_path": file, "command": "run API_TOKEN=raw-secret"}}, "done": true})
+				}
+				return &v2pb.PluginCallResponse{Error: "plugin_not_installed: " + pc.GetPluginId()}
+			})
+			r := hostsRouterWithHandler(t, db, NewHostsHandler(db).WithAgentLinks(svc))
+			base := "/api/v1/projects/" + proj.ID
+			call := func(method, path string, body any, status int) string {
+				t.Helper()
+				w := probeReqWithPath(r, method, base+path, tok, body)
+				if w.Code != status {
+					t.Fatalf("%s %s: status %d, want %d (%s)", method, path, w.Code, status, w.Body)
+				}
+				return w.Body.String()
+			}
+			views := []string{"/hosts/" + host.ID + "/env", "/hosts/" + host.ID + "/command-history"}
+			for _, v := range views {
+				call("POST", v+"/refresh", nil, http.StatusOK)
+				if got := call("GET", v, nil, http.StatusOK); !strings.Contains(got, "raw-secret") {
+					t.Errorf("%s: not collected: %s", v, got)
+				}
+			}
+			if got := call("GET", views[0], nil, http.StatusOK); !strings.Contains(got, "g: not read") {
+				t.Errorf("what a file page could not read is missing: %s", got)
+			}
+			call("PUT", "/inventory/policy", gin.H{"mode": "masked", "redact_patterns": []string{"*TOKEN*"}}, http.StatusOK)
+			for _, v := range views {
+				if got := call("GET", v, nil, http.StatusOK); strings.Contains(got, "raw-secret") || !strings.Contains(got, inventory.Mask) {
+					t.Errorf("%s: not masked: %s", v, got)
+				}
+			}
+			call("PUT", "/inventory/policy", gin.H{"mode": "disabled"}, http.StatusOK)
+			for _, v := range views {
+				call("POST", v+"/refresh", nil, http.StatusConflict)
+			}
+		})
+	}
+}

@@ -12,7 +12,9 @@ export type AlertKind =
     | "finding_new"
     | "login_failures"
     | "host_offline"
-    | "usage_high";
+    | "usage_high"
+    | "host_health"
+    | "oom_kill";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 
@@ -55,12 +57,24 @@ export interface AlertDelivery {
     finished_at_ms?: number;
 }
 
+/** A message to a channel, with how much it told. */
+export interface ChannelDelivery extends Pick<AlertDelivery, "state" | "attempts" | "next_attempt_at_ms" | "error" | "finished_at_ms"> {
+    id: string;
+    created_at_ms: number;
+    opened: number;
+    resolved: number;
+    hosts_online: number;
+    hosts_offline: number;
+    /** Other events. */
+    events: number;
+}
+
 export interface AlertRuleParams {
     failures?: number;
     window_min?: number;
     min_severity?: Severity;
     offline_min?: number;
-    metric?: "disk" | "memory" | "cpu";
+    metric?: "disk" | "memory" | "cpu" | "memory_pressure";
     limit_percent?: number;
     high_min?: number;
 }
@@ -85,15 +99,28 @@ export interface AlertRule {
     channels: { id: string; name: string }[];
 }
 
-export type ChannelKind = "json" | "slack" | "feishu";
+export type ChannelKind = "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
+
+/** Events beyond alerts and hosts going online or offline. */
+export type ChannelEvent =
+    | "host.pending"
+    | "host.approved"
+    | "bulk_task.ended"
+    | "terminal.opened"
+    | "plugin.installed"
+    | "plugin.upgraded"
+    | "enrollment_token.created";
 
 export interface AlertChannel {
     id: string;
     name: string;
     kind: ChannelKind;
-    /** Where it sends to, as it may be shown: the host of a URL. */
+    /** Where it sends to, as it may be shown: the host of a URL, a chat id, or the recipients of mails. */
     target: string;
     enabled: boolean;
+    /** It is told of hosts that go online or offline. */
+    host_events: boolean;
+    events: ChannelEvent[];
     /** The names of the settings that are stored. */
     settings: string[];
     last_ok_at_ms?: number;
@@ -208,18 +235,32 @@ export function getAlert(pid: string, id: string): Promise<Alert> {
     return authJSON(`${base(pid)}/alerts/${encodeURIComponent(id)}`);
 }
 
+export interface AlertChannels {
+    channels: AlertChannel[];
+    server_bot: boolean;
+    /** The kinds this server cannot send to, with the reason. */
+    unavailable: Partial<Record<ChannelKind, string>>;
+}
+
 /** All channels: a project has at most 20. */
-export function listAlertChannels(pid: string): Promise<{ channels: AlertChannel[] }> {
+export function listAlertChannels(pid: string): Promise<AlertChannels> {
     return authJSON(`${base(pid)}/alert_channels?limit=${MAX_PAGE_LIMIT}`);
 }
 
 const channelPath = (pid: string, id: string) => `${base(pid)}/alert_channels/${encodeURIComponent(id)}`;
 
+export async function listChannelDeliveries(pid: string, id: string, cursor?: string): Promise<Page<ChannelDelivery>> {
+    const j = await authJSON<{ deliveries: ChannelDelivery[]; next_cursor?: string }>(pagePath(`${channelPath(pid, id)}/deliveries`, { cursor }));
+    return { items: j.deliveries, next_cursor: j.next_cursor };
+}
+
 export interface AlertChannelFields {
     name?: string;
     enabled?: boolean;
+    host_events?: boolean;
+    events?: ChannelEvent[];
     /**
-     * url, and signing_key for some kinds. They are stored encrypted and
+     * Such as url; they depend on the kind. They are stored encrypted and
      * never come back; "" removes one, and those left out stay.
      */
     settings?: Record<string, string>;

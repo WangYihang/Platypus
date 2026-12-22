@@ -1,0 +1,130 @@
+api_version: 1
+id: com.platypus.sys-devtools-linux
+name: Developer tools (linux)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+description: |
+  Linux developer tool collector. One read-only RPC, collect_devtools,
+  paged by cursor: runtimes (Python, Node.js, Go, Rust, Java, .NET, Ruby,
+  PHP, Perl) and tools (git, docker, podman, kubectl, helm, terraform, gcc,
+  clang, make, cmake, ninja) with version, path and where they come from:
+  packages, directories of their own, or version managers in homes.
+
+  No tool is started to ask for its version: it could be a user's file.
+  Versions come from package data, files and the names of directories; when
+  they do not say, the version is empty. The one program it runs is rpm,
+  with fixed arguments, because the database of RPM is no text.
+
+  A path that ends in ? stands for that directory itself, without what is
+  below it: /hom? is /home.
+
+runtime:
+  type: wasm
+  entry: sys_devtools_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: collect_devtools
+
+capabilities:
+  exec:
+    commands:
+      - /usr/bin/rpm
+  fs.read:
+    paths:
+      - /etc/passwd
+      - /hom?
+      # The databases of packages.
+      - /var/lib/dpkg/status
+      - /lib/apk/db/installed
+      - /usr/lib/apk/db/installed
+      - /var/lib/pacman/loca?
+      # Programs: which names are there and where links lead.
+      - /usr/local/sbi?
+      - /usr/local/sbin/*
+      - /usr/local/bi?
+      - /usr/local/bin/*
+      - /usr/sbi?
+      - /usr/sbin/*
+      - /usr/bi?
+      - /usr/bin/*
+      - /etc/alternatives/*
+      # Tools with a directory of their own.
+      - /usr/li?
+      - /usr/local/go/VERSION
+      - /usr/lib/golang/VERSION
+      - /usr/lib/go/VERSION
+      - /usr/lib/go-*/VERSION
+      - /usr/share/go-*/VERSION
+      - /usr/lib/jv?
+      - /usr/lib/jvm/*
+      - /usr/lib/jvm/*/release
+      - /opt/jav?
+      - /opt/java/*
+      - /opt/java/*/release
+      - /usr/share/dotnet/sd?
+      - /usr/share/dotnet/shared/Microsoft.NETCore.Ap?
+      - /usr/lib/dotnet/sd?
+      - /usr/lib/dotnet/shared/Microsoft.NETCore.Ap?
+      - /usr/lib64/dotnet/sd?
+      - /usr/lib64/dotnet/shared/Microsoft.NETCore.Ap?
+      # Headers installed with a program.
+      - /**/include/node/node_version.h
+      - /**/include/python3.*/patchlevel.h
+      # Version managers in homes, wherever they are.
+      - /**/.pyenv/versions
+      - /**/.pyenv/version
+      - /**/.rbenv/versions
+      - /**/.rbenv/version
+      - /**/.goenv/versions
+      - /**/.goenv/version
+      - /**/.nvm/versions/node
+      - /**/.nvm/alias/default
+      - /**/.local/share/fnm/node-versions
+      - /**/.local/share/fnm/aliases/default
+      - /**/.volta/tools/image/node
+      - /**/.volta/tools/user/platform.json
+      - /**/.rustup/toolchains
+      - /**/.rustup/settings.toml
+      - /**/.rustup/toolchains/*/lib/rustlib/multirust-channel-manifest.toml
+      - /**/.sdkman/candidates/java
+      - /**/.sdkman/candidates/java/current
+      - /**/.local/share/uv/python
+      - /**/.asdf/installs/*
+      - /**/.local/share/mise/installs/*
+      - /**/.dotnet/sdk
+      - /**/.dotnet/shared/Microsoft.NETCore.App
+      - /**/.tool-versions
+      # And for everybody.
+      - /opt/pyenv/version?
+      - /opt/rbenv/version?
+      - /opt/goenv/version?
+      - /opt/nvm/versions/nod?
+      - /opt/volta/tools/image/nod?
+      - /opt/rustup/toolchain?
+      - /opt/rustup/toolchains/*/lib/rustlib/multirust-channel-manifest.toml
+      - /opt/sdkman/candidates/jav?
+      - /opt/asdf/installs/*
+      - /usr/local/pyenv/version?
+      - /usr/local/rbenv/version?
+      - /usr/local/goenv/version?
+      - /usr/local/nvm/versions/nod?
+      - /usr/local/volta/tools/image/nod?
+      - /usr/local/rustup/toolchain?
+      - /usr/local/rustup/toolchains/*/lib/rustlib/multirust-channel-manifest.toml
+      - /usr/local/sdkman/candidates/jav?
+      - /usr/local/asdf/installs/*
+
+resources:
+  max_memory_mb: 128
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  key_id: 5C9C41AD529D87AC
+  sig_file: sys_devtools_linux.wasm.minisig

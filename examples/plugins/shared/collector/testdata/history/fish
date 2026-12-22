@@ -1,0 +1,10 @@
+- cmd: echo één 日本語 Ä 😀
+  when: 1797965548
+- cmd: for i in 1 2\necho $i\nend
+  when: 1797965549
+- cmd: echo a\\\\nb
+  when: 1797965550
+- cmd: printf "x\\ty"
+  when: 1797965550
+- cmd: exit
+  when: 1797965551

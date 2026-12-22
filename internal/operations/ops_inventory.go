@@ -142,6 +142,13 @@ func (s *Service) registerInventory() {
 	s.registerAuthEvents()
 	s.registerAutostart()
 	s.registerContainers()
+	s.registerCredentialFiles()
+	s.registerNetworkSecurity()
+	s.registerPackageAudit()
+	s.registerHardware()
+	s.registerDeveloperTools()
+	s.registerInventoryChanges()
+	s.registerGitRepositories()
 	s.registerInventoryCompare()
 	s.registerHostReport()
 }
@@ -411,9 +418,11 @@ type SetInventoryPolicyRequest struct {
 	Inherit bool `json:"inherit,omitempty"`
 	// Collect switches automatic (connect-time and scheduled)
 	// collection per inventory kind ("environment", "command_history",
-	// "ssh_audit", "auth_events", "autostart", "containers") and of
-	// resource usage ("metrics", #553). An omitted kind is on for
-	// the first two (#461) and left as it is for the others, which older
+	// "ssh_audit", "auth_events", "autostart", "containers",
+	// "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
+	// "git_repositories") and of resource usage
+	// ("metrics", #553). An omitted kind is on for the first two (#461)
+	// and left as it is for the others, which older
 	// clients do not know.
 	Collect map[string]bool `json:"collect,omitempty"`
 	// CollectEnv / CollectHistory are the older spelling of

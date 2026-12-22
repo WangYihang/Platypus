@@ -67,7 +67,7 @@ func TestRules_CoverTheCollector(t *testing.T) {
 	if !slices.Equal(flags, known) {
 		t.Errorf("collector: %v\nserver: %v", flags, known)
 	}
-	for _, r := range rules {
+	for _, r := range rules.Rules {
 		if r.Title == "" || r.Description == "" || r.Remediation == "" || strings.HasSuffix(r.Title, ".") {
 			t.Errorf("%s: %+v", r.ID, r)
 		}

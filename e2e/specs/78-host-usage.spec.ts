@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
+
 import { loginAsAdmin } from "../fixtures/auth";
-import { BASELINE_HOST_ID } from "../fixtures/env";
+import { backendURL, BASELINE_HOST_ID } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/test";
 
@@ -20,6 +22,15 @@ test("a real agent's usage reaches the page and the host list", async ({ page })
     }
     await expect(page.getByText("newer agent")).toHaveCount(0);
 
+    // Linux has the pressure, unless the kernel runs without it.
+    const project = (JSON.parse(process.env.PLATYPUS_E2E_PROJECTS!) as { slug: string; id: string }[]).find((p) => p.slug === "default")!;
+    const res = await page.request.get(`${backendURL}/api/v1/projects/${project.id}/hosts/${BASELINE_HOST_ID}/metrics`, {
+        headers: { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
+    });
+    const { points, oom_kills } = await res.json();
+    expect(oom_kills).toEqual(expect.any(Array));
+    if (existsSync("/proc/pressure/cpu")) expect(points.at(-1).cpu_pressure.avg).toBeGreaterThanOrEqual(0);
+
     await page.goto("/projects/default/hosts");
     await page.getByRole("button", { name: "Columns" }).click();
     await page.getByRole("menuitemcheckbox", { name: "CPU used" }).click();
@@ -37,6 +48,9 @@ test("the charts have gaps, ranges and a reading under the pointer", async ({ pa
     const line = cpu.locator("path.recharts-line-curve");
     await expect.poll(async () => (await line.getAttribute("d"))?.match(/M/g)?.length).toBe(2);
     await expect(page.getByText(/^Less full: \/home 13%/)).toBeVisible();
+    await expect(page.getByRole("figure", { name: /^Waiting for: CPU last/ })).toBeVisible();
+    const ended = page.getByRole("region", { name: "Ended for lack of memory" });
+    await expect(ended.getByRole("listitem")).toHaveText([/node with 511 MB in container 5fd0a1c3b2e4, at the memory limit/, /postgres with 3\.40 GB/]);
 
     await cpu.locator("svg").first().hover();
     await expect(cpu.getByText(/^CPU, at most \d+%/)).toBeVisible();
@@ -62,7 +76,7 @@ test("a rule on usage is added, previewed, changed and deleted; its alert opens 
     await dialog.getByRole("combobox", { name: "Watch for" }).click();
     await page.getByRole("option", { name: "High usage" }).click();
     await dialog.getByLabel("Name").fill("Any disk in use");
-    await dialog.getByLabel("Used, at least %").fill("5");
+    await dialog.getByLabel("At least %").fill("5");
     await dialog.getByLabel("For minutes").fill("1");
     await expect(dialog.getByText("A disk of a host is 5% used or more for a minute. The alert ends below 3%.")).toBeVisible();
     await dialog.getByRole("button", { name: "Preview on stored data" }).click();
@@ -81,7 +95,7 @@ test("a rule on usage is added, previewed, changed and deleted; its alert opens 
 
     // The disk of the machine running this cannot be emptied: the limit moves.
     await page.getByRole("button", { name: "Edit Any disk in use" }).click();
-    await dialog.getByLabel("Used, at least %").fill("100");
+    await dialog.getByLabel("At least %").fill("100");
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText("A disk of a host is 100% used or more for a minute.")).toBeVisible();

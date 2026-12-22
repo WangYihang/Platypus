@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { HOST_VIEWS, VIEW_GROUPS, findView, hostViews, missingPlugins, viewsNeedingPlugin } from "./views";
+import { HOST_VIEWS, VIEW_GROUPS, findView, guidesInstall, hostViews, missingPlugins, viewLimits, viewsNeedingPlugin } from "./views";
 
 const titles = (os: string, may = true) => hostViews(os, { can: () => may }).map((v) => v.title);
 
 describe("host views", () => {
     it("come in the order of the sidebar", () => {
         expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
-            ["Info", "Usage", "Reports"],
+            ["Info", "Usage", "Reports", "Changes"],
             ["Files", "Processes", "Sessions"],
-            ["Services", "Packages", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Environment"],
-            ["Findings", "SSH", "Logins", "Autostart", "Network", "Firewall", "File capabilities", "Config audit"],
+            ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
+            ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);
     });
 
     it("leave out what the OS does not have", () => {
         expect(titles("linux")).toHaveLength(HOST_VIEWS.length);
-        for (const t of ["SSH", "Logins", "Autostart", "Containers", "Environment", "Command history", "File capabilities"]) {
+        for (const t of ["SSH", "Logins", "Autostart", "Credential files", "Network security", "Containers", "Hardware", "Developer tools", "Repositories", "File capabilities"]) {
             expect(titles("windows")).not.toContain(t);
             expect(titles("darwin")).not.toContain(t);
         }
@@ -39,6 +39,17 @@ describe("host views", () => {
         expect(missingPlugins(processes, "linux", null)).toEqual([]);
         expect(viewsNeedingPlugin("com.platypus.sys-files-write")).toEqual(["Files"]);
         expect(viewsNeedingPlugin("com.platypus.unknown")).toEqual([]);
+    });
+
+    it("offer to install what is not there by default", () => {
+        for (const key of ["environment", "history"]) {
+            const view = findView(key).view!;
+            expect([guidesInstall(view, "linux"), guidesInstall(view, "darwin"), guidesInstall(view, "windows")]).toEqual([false, true, true]);
+            expect(viewLimits(view, "linux")).toBeUndefined();
+            expect(viewLimits(view, "windows")).toBeTruthy();
+        }
+        expect(guidesInstall(findView("disks").view!, "linux")).toBe(true);
+        expect(guidesInstall(findView("logs").view!, "darwin")).toBe(false);
     });
 
     it("keep their old addresses", () => {

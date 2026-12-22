@@ -29,7 +29,7 @@ type ListAlertsRequest struct {
 	Project  string `json:"project" jsonschema:"Project id."`
 	State    string `json:"state,omitempty" jsonschema:"Only these states, separated by commas: open, acknowledged, resolved. Default: all."`
 	Severity string `json:"severity,omitempty" jsonschema:"Only these severities, separated by commas: critical, high, medium, low, info."`
-	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high."`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill."`
 	HostID   string `json:"host_id,omitempty" jsonschema:"Only alerts about this host."`
 	RuleID   string `json:"rule_id,omitempty" jsonschema:"Only alerts of this rule."`
 	// SeenFromMs and SeenBeforeMs bound when an alert was last seen.
@@ -48,7 +48,7 @@ type AlertView struct {
 	RuleID    string `json:"rule_id"`
 	// RuleName and Hostname are the names when the alert opened.
 	RuleName string `json:"rule_name"`
-	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high"`
+	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,oom_kill"`
 	HostID   string `json:"host_id"`
 	Hostname string `json:"hostname"`
 	// State is open until someone acknowledges the alert or what it is
@@ -128,14 +128,14 @@ func (r *ListAlertRulesRequest) scope() Scope { return Scope{Project: r.Project}
 type AlertRuleView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high"`
+	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,oom_kill"`
 	// Builtin rules cannot be deleted.
 	Builtin bool   `json:"builtin"`
 	Name    string `json:"name"`
 	Enabled bool   `json:"enabled"`
 	// ActiveFromMs: what happened before does not open an alert.
 	ActiveFromMs int64 `json:"active_from_ms"`
-	// Severity of the rule's alerts; those of finding_new have the
+	// Severity of the rule's alerts; those of finding_new and host_health have the
 	// severity of their finding.
 	Severity string             `json:"severity" enums:"critical,high,medium,low,info"`
 	Params   alerts.Params      `json:"params"`
@@ -196,10 +196,11 @@ type AlertRuleFields struct {
 // apply checks the fields and sets them on r, a rule of kind k.
 func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 	if f.Name != nil {
-		r.Name = strings.TrimSpace(*f.Name)
-		if r.Name == "" || utf8.RuneCountInString(r.Name) > maxAlertRuleName || strings.ContainsFunc(r.Name, unicode.IsControl) {
-			return Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+		name, err := checkName(*f.Name)
+		if err != nil {
+			return err
 		}
+		r.Name = name
 	}
 	if f.Enabled != nil {
 		r.Enabled = *f.Enabled
@@ -230,8 +231,18 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 	return nil
 }
 
+// checkName returns the name of a rule or an inspection without the blanks
+// around it.
+func checkName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxAlertRuleName || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+	}
+	return name, nil
+}
+
 func checkAlertSeverity(k *alerts.Kind, severity string) error {
-	if k.Name == storage.AlertFindingNew {
+	if k.Params.MinSeverity != "" {
 		return Errorf(apierror.CodeInvalidArgument, "a rule on findings has no severity: its alerts have that of their finding")
 	}
 	if !slices.Contains(alerts.Severities, severity) {
@@ -343,16 +354,28 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 		if len(only) > 0 && !slices.Contains(only, k.Name) {
 			continue
 		}
-		err := s.mayInProject(ctx, c.Caller, k.Reads, c.Resource.ProjectID)
-		var denied *authz.Denied
-		switch {
-		case err == nil:
+		ok, err := s.mayRead(ctx, c, k.Reads)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			kinds = append(kinds, k.Name)
-		case !errors.As(err, &denied):
-			return nil, fromAuthz(err)
 		}
 	}
 	return kinds, nil
+}
+
+// mayRead says whether the caller holds action in the call's project.
+func (s *Service) mayRead(ctx context.Context, c *Call, action authz.Action) (bool, error) {
+	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
+	var denied *authz.Denied
+	if errors.As(err, &denied) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fromAuthz(err)
+	}
+	return true, nil
 }
 
 // alertKindVisible is the error of a call about an object of a kind the

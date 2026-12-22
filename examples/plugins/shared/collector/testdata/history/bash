@@ -1,0 +1,8 @@
+#1797965595
+HISTTIMEFORMAT=%s; HISTFILE=/root/h
+#1797965596
+echo één 日本語
+#1797965596
+for i in 1 2; do echo $i; done
+#1797965597
+exit

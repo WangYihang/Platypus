@@ -696,9 +696,7 @@ func TestFleetUpgrade_EndToEnd_BlocksClearAfterReadvertise(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "system-plugins")
 	stagePublisherKey(t, root)
 	stageBundle(t, root, pluginID, "1.1.0", nil)
-	if err := os.WriteFile(filepath.Join(root, pluginID, "1.1.0", "plugin.wasm"), pagingWasm(), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	stageWasm(t, root, pluginID, "1.1.0", pagingWasm())
 
 	pki := mintAgentLinkPKI(t, agentID, e.projectID)
 	pki.recordIssued(t, db, agentID)

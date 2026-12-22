@@ -1,0 +1,46 @@
+# Transfers
+
+Every upload and download has an entry in the drawer behind **Transfers**, at
+the bottom right, and under *Activity › Transfers*. Both show how far it is
+and have the same buttons.
+
+![The transfers of a project: an upload that waits for its file with the buttons Choose file and Cancel, one that waits for its owner, a failed one that can be started again, and two that are done](screenshots/transfers.png)
+
+## Uploads that go on
+
+An upload of more than 8 MiB from the *Files* page is sent in parts. The host
+keeps the parts beside the target, and the file gets its name only when all of
+it is there and its checksum is right. Until then an existing file with that
+name stays as it is.
+
+This needs an updated agent. With an older one, and for smaller files, an
+upload that breaks off has to start again.
+
+| The entry says | What it means | What you can do |
+| --- | --- | --- |
+| Paused | You paused it. The part under way was still sent. | **Continue** |
+| Waiting for the connection, or for the host | It tries again by itself, at least every 30 seconds. | **Try now** |
+| Choose the file again to continue | Its page was closed or reloaded. | **Choose file** |
+| All is sent, but not yet in its place | Only the last step is missing. | **Finish** |
+| Waiting for its owner | Another user started it, and their page is closed. | Only **Cancel** |
+| The file on the host changed meanwhile | Somebody wrote to the target after the upload began. | **Replace** |
+
+A browser cannot open a file again by itself after a reload, so you choose it
+once more. The page compares it with what was sent, and then sends only the
+rest. Another file, or one that has changed, is refused. The comparison needs
+HTTPS.
+
+An upload without new parts is kept until the date in its entry, 7 days unless
+an admin set *Unfinished upload retention* to another time; then it is
+canceled. **Cancel** ends it at once. Either way its parts are deleted
+from the host.
+
+A failed or canceled upload of your own has **Start again**: it asks for the
+file and sends it from the beginning, to the same path.
+
+## On a phone
+
+![The transfers drawer on a phone, with an upload that waits for its file](screenshots/transfers-phone.png)
+
+A phone stops the page while it is locked or shows another app. The upload
+goes on when you come back to the page.

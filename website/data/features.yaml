@@ -19,10 +19,10 @@ groups:
         title: Open a web terminal
         os: [linux, darwin, windows]
         check: core.terminal
-        reads: An interactive shell on a pseudo terminal, with resize.
+        reads: An interactive shell on a pseudo terminal, with resize. With the package lrzsz on the host, sz and rz move files through it.
         limits:
           - on: [windows]
-            text: Runs on ConPTY, which needs Windows 10 1809 or Server 2019.
+            text: Runs on ConPTY, which needs Windows 10 1809 or Server 2019. sz and rz do not work there.
       - id: exec
         title: Run a command
         os: [linux, darwin, windows]
@@ -32,7 +32,7 @@ groups:
         title: Browse and move files
         os: [linux, darwin, windows]
         check: core.files
-        reads: List, read, write, upload, download, rename and delete as the user the agent runs as.
+        reads: List, read, write, upload, download, rename and delete as the user the agent runs as. An upload of more than 8 MiB goes on after a lost connection.
       - id: reboot
         title: Come back after a reboot
         os: [linux]
@@ -45,6 +45,15 @@ groups:
   - title: Look at a host
     features:
       - { id: host-info, title: See system information }
+      - id: usage
+        title: Follow usage over time
+        os: [linux, darwin, windows]
+        check: core.usage
+        reads: CPU, memory, load, disks and network traffic, measured by the agent itself once a minute. On Linux also what the host waits for and what the kernel ended for lack of memory.
+        limits:
+          - on: [windows]
+            text: Has no load average.
+      - { id: hardware, title: See hardware and kernel health }
       - { id: processes, title: See processes }
       - { id: disks, title: See disk usage }
       - { id: mounts, title: See mounts and volumes }
@@ -57,7 +66,6 @@ groups:
       - { id: services, title: See and control services }
       - { id: scheduled, title: See scheduled jobs }
       - { id: firewall, title: See firewall rules }
-      - { id: hardware, title: See hardware and kernel health }
   - title: Audit a host
     features:
       - { id: security, title: Scan for security problems }
@@ -65,10 +73,15 @@ groups:
       - { id: ssh-audit, title: Audit SSH settings and keys }
       - { id: logins, title: Follow logins and sudo }
       - { id: autostart, title: See what starts by itself }
+      - { id: credential-files, title: See who can read credential files }
+      - { id: package-audit, title: See missing updates and trusted package sources }
+      - { id: network-security, title: See what can be reached and which certificates expire }
       - { id: environment, title: Collect environment variables }
       - { id: history, title: Collect command history }
       - { id: file-caps, title: Find files with extra capabilities }
       - { id: containers, title: See containers and their risks }
+      - { id: devtools, title: See developer tools and their versions }
+      - { id: git-repos, title: See Git repositories and their remotes }
   - title: Housekeeping
     features:
       - { id: home-proof, title: Prove control of a host }

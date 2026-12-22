@@ -191,6 +191,8 @@ type envFilePage struct {
 	NextOffset int       `json:"next_offset"`
 	Total      int       `json:"total"`
 	Done       bool      `json:"done"`
+	// Errors says what could not be read. The Linux plugin does not send it.
+	Errors []string `json:"errors,omitempty"`
 }
 
 // EnvFile is one environment or shell startup file and the variables
@@ -250,6 +252,16 @@ func CallPluginJSON(
 	agentID, pluginID, method string,
 	req, out any,
 ) error {
+	return callPluginJSON(ctx, svc, agentID, pluginID, method, pluginCallTimeoutMS, req, out)
+}
+
+func callPluginJSON(
+	ctx context.Context,
+	svc *core.AgentLinkService,
+	agentID, pluginID, method string,
+	timeoutMS uint32,
+	req, out any,
+) error {
 	payload, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("marshal plugin request: %w", err)
@@ -259,7 +271,7 @@ func CallPluginJSON(
 			PluginId:  pluginID,
 			Method:    method,
 			Payload:   payload,
-			TimeoutMs: pluginCallTimeoutMS,
+			TimeoutMs: timeoutMS,
 		}},
 	})
 	if err != nil {
@@ -479,6 +491,7 @@ func appendNotes(dst, notes []string, max int) []string {
 }
 
 func (s *envCollectState) addFilePage(pg *envFilePage) {
+	s.snapshot.Errors = appendNotes(s.snapshot.Errors, pg.Errors, envMaxErrors)
 	for _, f := range pg.Files {
 		if f.Truncated {
 			s.snapshot.Truncated = true
@@ -720,6 +733,7 @@ func CollectCommandHistoryResult(
 	}
 	nowUnix := time.Now().UTC().Unix()
 	pluginID := HistoryPluginFor(host.OS)
+	recorder := db.CommandHistory().Recorder(host.ID, host.ProjectID, nowUnix)
 	cursor := ""
 	for page := 0; page < historyMaxPages; page++ {
 		var pg historyPage
@@ -730,28 +744,28 @@ func CollectCommandHistoryResult(
 		}
 		if err := CallPluginJSON(ctx, svc, host.AgentID, pluginID,
 			historyMethod, req, &pg); err != nil {
-			return res, err
+			// What came before is kept.
+			return res, errors.Join(err, recorder.Close(ctx, false))
 		}
 		res.Warnings = appendNotes(res.Warnings, pg.Errors, historyMaxWarnings)
 		entries := historyRequestEntries(&pg)
-		n, err := db.CommandHistory().UpsertEntries(ctx, host.ID, host.ProjectID, entries, nowUnix)
-		if err != nil {
+		if err := recorder.Add(ctx, entries); err != nil {
 			return res, err
 		}
-		res.Recorded += n
+		res.Recorded += len(entries)
 		if pg.Done {
-			return res, nil
+			return res, recorder.Close(ctx, true)
 		}
 		if pg.NextCursor == "" || pg.NextCursor == cursor ||
 			res.Recorded >= historyMaxEntries {
 			log.L.Warn("host inventory: history collection stopped early",
 				"host_id", host.ID, "agent_id", host.AgentID,
 				"entries", res.Recorded, "truncated", pg.Truncated)
-			return res, nil
+			return res, recorder.Close(ctx, false)
 		}
 		cursor = pg.NextCursor
 	}
 	log.L.Warn("host inventory: history collection hit page cap",
 		"host_id", host.ID, "agent_id", host.AgentID, "entries", res.Recorded)
-	return res, nil
+	return res, recorder.Close(ctx, false)
 }

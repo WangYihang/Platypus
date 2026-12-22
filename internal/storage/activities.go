@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -115,9 +116,44 @@ func (r *ActivityRepo) RecordWithin(ctx context.Context, e *Activity, window tim
 		return false, err
 	}
 	if window <= 0 || !coalescible(e) {
-		return false, insertActivity(ctx, r.db, e, "")
+		return false, r.recordWithEvent(ctx, e)
 	}
 	return r.recordCoalesced(ctx, e, window)
+}
+
+// recordWithEvent inserts e and, in the same transaction, tells channels of
+// the event it stands for. The row must not depend on them: when they
+// cannot be told, it is stored alone.
+func (r *ActivityRepo) recordWithEvent(ctx context.Context, e *Activity) error {
+	if event, _, _ := activityEvent(e); event == "" {
+		return insertActivity(ctx, r.db, e, "")
+	}
+	err := inTx(ctx, r.db, func(tx *sql.Tx) error {
+		if err := insertActivity(ctx, tx, e, ""); err != nil {
+			return err
+		}
+		return noteActivityEvent(ctx, tx, e)
+	})
+	if err == nil {
+		return nil
+	}
+	slog.WarnContext(ctx, "channels not told of an event", slog.String("action", e.Action), slog.String("error", err.Error()))
+	// The time of ctx may be used up.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	return insertActivity(ctx, r.db, e, "")
+}
+
+func inTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // normalizeActivity fills defaults and rejects rows missing required

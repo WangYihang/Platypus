@@ -26,6 +26,9 @@ type RetentionProvider interface {
 	AlertRetentionDays() int
 	// ReportRetentionDays bounds how long host reports are kept (#471).
 	ReportRetentionDays() int
+	// InspectionRetentionDays bounds how long inspection runs are kept
+	// (#470).
+	InspectionRetentionDays() int
 }
 
 // Reaper runs a background loop that deletes audit rows older than
@@ -94,6 +97,9 @@ func (r *Reaper) sweep(ctx context.Context) {
 	})
 	r.purge("host_report", r.settings.ReportRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.HostReports().DeleteOlderThan(ctx, cutoff)
+	})
+	r.purge("inspection_run", r.settings.InspectionRetentionDays(), func(cutoff time.Time) (int64, error) {
+		return r.db.Inspections().DeleteRunsOlderThan(ctx, cutoff)
 	})
 }
 

@@ -16,7 +16,8 @@ import (
 //   - a storage.InventoryKind* constant;
 //   - its policy switch: a collect_<kind> column in inventory_policies
 //     (migration) and an entry in storage's inventoryPolicyColumns;
-//   - an entry in registry below.
+//   - an entry in registry below, and one in auditKinds for a kind that
+//     has its items in host_audit_items.
 type KindSpec struct {
 	// Kind is the storage.InventoryKind* name, as stored in
 	// host_inventory_status and keyed in the policy.
@@ -86,6 +87,12 @@ var registry = []KindSpec{
 			return containersStatusWarnings(audit), err
 		},
 	},
+	credentialFiles.spec(),
+	networkSecurity.spec(),
+	packageAudit.spec(),
+	hardwareAudit.spec(),
+	developerTools.spec(),
+	gitRepositories.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.
@@ -107,6 +114,13 @@ func kindSpec(kind string) *KindSpec {
 		}
 	}
 	return nil
+}
+
+// Collects says whether kind can be collected on a host running os: there
+// is a collector for it, or, with an unknown OS, for Linux.
+func Collects(kind, os string) bool {
+	k := kindSpec(kind)
+	return k != nil && (os == "" || os == "linux" || k.Plugins[os] != "")
 }
 
 // PluginFor is the system plugin that collects kind on a host running
