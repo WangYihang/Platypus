@@ -670,7 +670,9 @@ and 20 a cell, and ends early at about 4 MiB; what is cut is marked
 **Show whole values** in the row's details fetches it. Every page is
 computed from the hosts' whole snapshots, read one after another, so it
 costs one environment view per host
-([measured](#limits-and-scaling)). The lists are in the tables
+([measured](#limits-and-scaling)). A server runs 2 comparisons at a time,
+exports included. Another one waits up to 10 seconds for its turn, and is
+then refused with `503` and *try again*. The lists are in the tables
 `host_package_lists`, `host_service_lists` and `host_listener_lists`,
 one row per host, deleted with the host.
 
@@ -779,6 +781,7 @@ What grows with the data:
 - A page of a comparison grows the server's memory by up to 290 MiB for
   the environment of 10 hosts at the snapshot limit, and by 85 MiB for
   their processes, while it is computed. Usual snapshots are far smaller.
+  At most 2 are computed at a time per server, so under 600 MiB.
 - Every environment view decodes the host's whole snapshot, about five
   times its size in memory (a 15 MiB snapshot: 73 to 86 MB per call),
   and every page of `list_host_env_variables` decodes it again. Paging

@@ -6723,6 +6723,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "503":
+          description: busy with other comparisons for 10 seconds; try again
+          schema:
+            additionalProperties:
+              type: string
+            type: object
       security:
       - BearerAuth: []
       summary: Compare hosts side by side
@@ -6805,6 +6811,12 @@ paths:
             type: object
         "429":
           description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: busy with other comparisons for 10 seconds; try again
           schema:
             additionalProperties:
               type: string

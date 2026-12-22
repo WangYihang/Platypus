@@ -439,7 +439,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `compare_hosts` and, with `--mcp-allow-actions`, `read_host_lists`, and
   migration 000073 (three tables). Viewers can now tick hosts in the
   list, to compare them. Every inventory export says when it is not
-  complete. See
+  complete. A server runs 2 comparisons at a time; others wait up to 10
+  seconds. See
   [comparing hosts](docs/host-inventory.md#comparing-hosts).
 
 - (ui) *Inventory* searches SSH keys (by fingerprint, or by a part of the

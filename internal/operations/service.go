@@ -116,6 +116,8 @@ type Service struct {
 	upg     *AgentUpgrades
 	bulk    *BulkTasks
 	market  MarketplaceIndex
+	// comparing has a place for each comparison that may run.
+	comparing chan struct{}
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -378,6 +380,7 @@ func New(d Deps) *Service {
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
+		comparing: make(chan struct{}, maxComparisons),
 	}
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links)

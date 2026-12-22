@@ -52,6 +52,7 @@ func compareRequest(c *gin.Context) *operations.CompareHostsRequest {
 // @Failure     400 {object} map[string]string "invalid section, status, row, limit or cursor, or not 2 to 10 hosts"
 // @Failure     403 {object} map[string]string "missing inventory:read, or what the section needs"
 // @Failure     404 {object} map[string]string "a host is not in the project, or is archived"
+// @Failure     503 {object} map[string]string "busy with other comparisons for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/compare [get]
 func (h *HostsHandler) CompareHosts(c *gin.Context) {
@@ -82,6 +83,7 @@ func (h *HostsHandler) CompareHosts(c *gin.Context) {
 // @Failure     403 {object} map[string]string "missing inventory:read, or what the section needs"
 // @Failure     404 {object} map[string]string "a host is not in the project, or is archived"
 // @Failure     429 {object} map[string]string "rate limited"
+// @Failure     503 {object} map[string]string "busy with other comparisons for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inventory/compare/export [get]
 func (h *HostsHandler) ExportHostComparison(c *gin.Context) {

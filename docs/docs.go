@@ -4620,6 +4620,15 @@ const docTemplate = `{
                                 "type": "string"
                             }
                         }
+                    },
+                    "503": {
+                        "description": "busy with other comparisons for 10 seconds; try again",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
                     }
                 }
             }
@@ -4737,6 +4746,15 @@ const docTemplate = `{
                     },
                     "429": {
                         "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "busy with other comparisons for 10 seconds; try again",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {

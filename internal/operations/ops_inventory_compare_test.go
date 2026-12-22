@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -198,6 +200,76 @@ func TestCompareExportHidesMaskedValues(t *testing.T) {
 	}
 	if raw, _ := json.Marshal(export(f.callers["operator"])); strings.Contains(string(raw), "s3cret-b") {
 		t.Errorf("masked policy: %s", raw)
+	}
+}
+
+func TestComparisonsWaitForAPlace(t *testing.T) {
+	f := newFixture(t)
+	defer func(d time.Duration) { compareWait = d }(compareWait)
+	compareWait = time.Minute
+	// A section whose hosts take until the request is cancelled.
+	started := make(chan struct{}, maxComparisons)
+	compareSections["slow"] = compareSection{authz.InventoryRead, func(_ *Service, ctx context.Context, _ *inventory.Redactor, _ *storage.Host) (*compareSide, error) {
+		started <- struct{}{}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}}
+	defer delete(compareSections, "slow")
+	do := func(ctx context.Context, op *Op[CompareHostsRequest, Comparison], section string) error {
+		c := *f.callers["operator"]
+		_, err := op.Do(ctx, &c, &CompareHostsRequest{Project: "A", Section: section, HostIDs: f.hostIDs("A")})
+		return err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ended := make(chan error, maxComparisons)
+	for i := range maxComparisons {
+		go func() {
+			ended <- do(ctx, []*Op[CompareHostsRequest, Comparison]{f.svc.CompareHosts, f.svc.ExportHostComparison}[i%2], "slow")
+		}()
+	}
+	for range maxComparisons {
+		<-started
+	}
+
+	// Every place is taken: one that waits gives up with its request, or
+	// when it took too long.
+	gone, leave := context.WithCancel(context.Background())
+	leave()
+	if err := do(gone, f.svc.CompareHosts, "facts"); err == nil {
+		t.Error("a cancelled request ran")
+	}
+	compareWait = 10 * time.Millisecond
+	for _, op := range []*Op[CompareHostsRequest, Comparison]{f.svc.CompareHosts, f.svc.ExportHostComparison} {
+		if err := do(context.Background(), op, "facts"); KindOf(err) != KindUnavailable || !strings.Contains(err.Error(), "try again") {
+			t.Errorf("busy: %v", err)
+		}
+	}
+	// What is refused anyway does not wait.
+	if err := do(context.Background(), f.svc.CompareHosts, "x"); KindOf(err) != KindInvalidArgument {
+		t.Errorf("invalid: %v", err)
+	}
+
+	// One that waits gets the place of one that is cancelled.
+	compareWait = time.Minute
+	waiting := make(chan error, 1)
+	go func() { waiting <- do(context.Background(), f.svc.CompareHosts, "facts") }()
+	select {
+	case err := <-waiting:
+		t.Fatalf("did not wait: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	cancel()
+	if err := <-waiting; err != nil {
+		t.Errorf("waited: %v", err)
+	}
+	for range maxComparisons {
+		if err := <-ended; err == nil {
+			t.Error("a cancelled comparison ended without an error")
+		}
+	}
+	if n := len(f.svc.comparing); n != 0 {
+		t.Errorf("%d places still taken", n)
 	}
 }
 
