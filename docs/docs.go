@@ -2627,7 +2627,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline",
                         "name": "kind",
                         "in": "query"
                     },
@@ -5280,92 +5280,6 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.hostLogsResponse"
-                        }
-                    },
-                    "404": {
-                        "description": "Not Found",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/projects/{pid}/hosts/{hid}/metrics": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Processor, memory, swap, load, network and file systems as average and\nmaximum per step, oldest first. A longer time has longer steps. A value the\nhost did not report is absent. Points further apart than step_seconds have a\ngap between them: nothing was recorded.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "hosts"
-                ],
-                "summary": "What a host used over time",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Host ID",
-                        "name": "hid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Unix time the series begins at (default: an hour before until)",
-                        "name": "since",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Unix time the series ends at (default: now)",
-                        "name": "until",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "Points at most (default 500, max 2000)",
-                        "name": "max",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetrics"
-                        }
-                    },
-                    "400": {
-                        "description": "since is not before until",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "missing hosts:read",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
                         }
                     },
                     "404": {
@@ -8123,21 +8037,6 @@ const docTemplate = `{
                     "description": "Failures within WindowMin minutes, for the login kinds.",
                     "type": "integer"
                 },
-                "high_min": {
-                    "type": "integer"
-                },
-                "limit_percent": {
-                    "type": "integer"
-                },
-                "metric": {
-                    "description": "Metric (one of Metrics) at LimitPercent or more for HighMin minutes.",
-                    "type": "string",
-                    "enum": [
-                        "disk",
-                        "memory",
-                        "cpu"
-                    ]
-                },
                 "min_severity": {
                     "description": "MinSeverity is the least severity of a finding.",
                     "type": "string"
@@ -8162,7 +8061,7 @@ const docTemplate = `{
                     }
                 },
                 "found": {
-                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, what is above\nthe limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
+                    "description": "Found counts the alerts a login rule would have opened since\nFromMs, the hosts that are offline that long now, the findings that\nare severe enough now, or the SSH keys that are known now. The last\ntwo are the baseline: only later ones open alerts.",
                     "type": "integer"
                 },
                 "from_ms": {
@@ -8600,8 +8499,7 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline",
-                        "usage_high"
+                        "host_offline"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -8705,8 +8603,7 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline",
-                        "usage_high"
+                        "host_offline"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -10435,70 +10332,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_WangYihang_Platypus_internal_operations.HostMetrics": {
-            "type": "object",
-            "properties": {
-                "host_id": {
-                    "type": "string"
-                },
-                "points": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint"
-                    }
-                },
-                "recording": {
-                    "type": "boolean"
-                },
-                "since": {
-                    "type": "integer"
-                },
-                "step_seconds": {
-                    "type": "integer"
-                },
-                "supported": {
-                    "description": "Supported: the host's agent can measure. Recording: it is asked to.",
-                    "type": "boolean"
-                },
-                "until": {
-                    "type": "integer"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_operations.HostMetricsPoint": {
-            "type": "object",
-            "properties": {
-                "at": {
-                    "type": "integer"
-                },
-                "cpu": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
-                },
-                "disks": {
-                    "description": "Disks is how full each file system was at most.",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "number",
-                        "format": "float64"
-                    }
-                },
-                "load": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
-                },
-                "memory": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
-                },
-                "receive": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
-                },
-                "swap": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
-                },
-                "transmit": {
-                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MetricsValue"
-                }
-            }
-        },
         "github_com_WangYihang_Platypus_internal_operations.HostNoteView": {
             "type": "object",
             "properties": {
@@ -10929,26 +10762,6 @@ const docTemplate = `{
                 }
             }
         },
-        "github_com_WangYihang_Platypus_internal_operations.HostUsageNow": {
-            "type": "object",
-            "properties": {
-                "at": {
-                    "type": "integer"
-                },
-                "cpu": {
-                    "type": "number"
-                },
-                "disk": {
-                    "type": "number"
-                },
-                "disk_mount": {
-                    "type": "string"
-                },
-                "memory": {
-                    "type": "number"
-                }
-            }
-        },
         "github_com_WangYihang_Platypus_internal_operations.HostsByTagResult": {
             "type": "object",
             "properties": {
@@ -11168,17 +10981,6 @@ const docTemplate = `{
                 "schedule_interval_seconds": {
                     "description": "ScheduleIntervalSeconds is the scheduled collection interval of\nthe environment and command history; 0 when scheduled collection\nis off. IntervalSeconds of a kind is that kind's own.",
                     "type": "integer"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_internal_operations.MetricsValue": {
-            "type": "object",
-            "properties": {
-                "avg": {
-                    "type": "number"
-                },
-                "max": {
-                    "type": "number"
                 }
             }
         },
@@ -12313,7 +12115,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\") and of\nresource usage (\"metrics\", #553). An omitted kind is on for\nthe first two (#461) and left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\"). An omitted kind is on for\nthe first two (#461) and left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -13575,8 +13377,7 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline",
-                        "usage_high"
+                        "host_offline"
                     ]
                 },
                 "name": {
@@ -13616,8 +13417,7 @@ const docTemplate = `{
                         "login_after_failures",
                         "finding_new",
                         "login_failures",
-                        "host_offline",
-                        "usage_high"
+                        "host_offline"
                     ]
                 },
                 "params": {
@@ -14640,14 +14440,6 @@ const docTemplate = `{
                 },
                 "timezone": {
                     "type": "string"
-                },
-                "usage": {
-                    "description": "Usage is what the host used in the last minute recorded (#553), as\nold as LatencyMS in the list. Absent while the host is offline or\nits usage is not recorded.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostUsageNow"
-                        }
-                    ]
                 }
             }
         },
