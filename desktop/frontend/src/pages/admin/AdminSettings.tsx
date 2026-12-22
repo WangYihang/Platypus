@@ -300,10 +300,10 @@ interface AdminSettingRowProps {
 function AdminSettingRow({ d, value, onChange, onReset, disabled }: AdminSettingRowProps) {
     return (
         <div
+            // One column on a phone: beside the control the text has no room.
+            className="grid grid-cols-1 items-center sm:grid-cols-[minmax(0,1fr)_240px_auto]"
+            data-testid={`setting-${d.key}`}
             style={{
-                display: "grid",
-                gridTemplateColumns: "minmax(0,1fr) 240px auto",
-                alignItems: "center",
                 gap: space[3],
                 padding: `${space[2]}px 0`,
                 borderBottom: `1px solid ${palette.border}`,
@@ -334,6 +334,7 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled }: AdminSetting
                         color: palette.textMuted,
                         marginTop: space[1],
                         fontFamily: "var(--font-mono, monospace)",
+                        overflowWrap: "anywhere",
                     }}
                 >
                     {d.key} · default: {String(d.default)}
@@ -345,6 +346,7 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled }: AdminSetting
             <Button
                 variant="ghost"
                 size="sm"
+                className="justify-self-start"
                 disabled={disabled || d.source !== "db"}
                 onClick={onReset}
                 title={d.source === "db" ? "Reset to default" : "No override to reset"}

@@ -58,6 +58,9 @@ export default function Card({
                 border: `1px solid ${palette.border}`,
                 borderRadius: radius.md,
                 overflow: "hidden",
+                // With overflow hidden a flex column may shrink the card
+                // below its content and clip it (#525).
+                flexShrink: 0,
                 ...style,
             }}
         >

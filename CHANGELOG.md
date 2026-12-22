@@ -246,6 +246,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   terminal still survives switching views and collapsing the drawer.
   (#524)
 
+- (ui) Admin › Settings no longer squeezes its cards into unreadable
+  strips: every setting is visible and the page scrolls. On a narrow
+  screen each setting is stacked in one column. The plugin publishers
+  page had the same fault. (#525)
+
 - (inventory) One process whose command line alone did not fit a
   collection page (over ~400 KB) no longer stops environment
   collection: `sys-env-linux` returned an empty page at the same pid, so
