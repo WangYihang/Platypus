@@ -75,6 +75,23 @@ func (t *Terminal) OpenShell(req *v2pb.ProcessOpenRequest) (io.ReadWriteCloser, 
 // connection moved.
 func (t *Terminal) Moving() bool { return t.links.Moving(t.Host.AgentID) }
 
+// displacedWait is how long Displaced waits for another replica's word:
+// the broken stream may arrive before it.
+const displacedWait = time.Second
+
+// Displaced reports whether the agent link this terminal ran on ended
+// because the agent connected again. Call it once the stream broke.
+func (t *Terminal) Displaced() bool {
+	deadline := time.Now().Add(displacedWait)
+	for !t.links.WasDisplaced(t.Host.AgentID, t.sess.LinkSessionID()) {
+		if !t.sess.Remote() || time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(displacedWait / 20)
+	}
+	return true
+}
+
 // Closed writes the terminal's "shell.close" activity row: its
 // lifetime since it was opened and, when runErr is a failure (not a
 // cancellation or EOF), the error. The "shell.open" row is the

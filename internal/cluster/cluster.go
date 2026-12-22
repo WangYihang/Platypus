@@ -235,6 +235,7 @@ func (n *Node) Start(ctx context.Context) error {
 	}
 	n.bus.Subscribe(TopicAgentRegistered, n.onAgentRegistered)
 	n.bus.Subscribe(TopicAgentRevoked, n.onAgentRevoked)
+	n.bus.Subscribe(TopicAgentDisplaced, n.onAgentDisplaced)
 	n.bus.Subscribe(TopicAgentsMoving, n.onAgentsMoving)
 	n.bus.Subscribe(TopicAgentsMovingQuery, n.onMovingQuery)
 	n.bus.OnResync(n.invalidateRemote)
@@ -294,11 +295,12 @@ type agentRegistered struct {
 	ReplicaID     string    `json:"replica_id"`
 	LinkSessionID string    `json:"link_session_id"`
 	ConnectedAt   time.Time `json:"connected_at"`
+	ClientIP      string    `json:"client_ip,omitempty"`
 }
 
 // Registered implements core.LinkPresence: this replica now holds the
 // agent's link.
-func (n *Node) Registered(agentID, sessionID string) {
+func (n *Node) Registered(agentID, sessionID string, peer core.LinkPeer) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	now := time.Now().UTC()
@@ -309,7 +311,7 @@ func (n *Node) Registered(agentID, sessionID string) {
 		n.logger.Warn("cluster: presence upsert failed", "agent_id", agentID, "error", err.Error())
 	}
 	n.bus.Publish(TopicAgentRegistered, agentRegistered{
-		AgentID: agentID, ReplicaID: n.cfg.ReplicaID, LinkSessionID: sessionID, ConnectedAt: now,
+		AgentID: agentID, ReplicaID: n.cfg.ReplicaID, LinkSessionID: sessionID, ConnectedAt: now, ClientIP: peer.ClientIP,
 	})
 }
 
@@ -333,7 +335,18 @@ func (n *Node) onAgentRegistered(raw json.RawMessage) {
 	n.invalidateRemote()
 	n.landed(ev.AgentID)
 	if ev.ReplicaID != n.cfg.ReplicaID && !ev.ConnectedAt.IsZero() {
-		n.links.CloseIfConnectedBefore(ev.AgentID, ev.ConnectedAt)
+		n.links.CloseIfConnectedBefore(ev.AgentID, ev.ConnectedAt, core.LinkPeer{ClientIP: ev.ClientIP})
+	}
+}
+
+// LinkDisplaced tells the other replicas that a newer link of an agent
+// displaced one held here (core.AgentLinkService calls it).
+func (n *Node) LinkDisplaced(d core.LinkDisplaced) { n.bus.Publish(TopicAgentDisplaced, d) }
+
+func (n *Node) onAgentDisplaced(raw json.RawMessage) {
+	var d core.LinkDisplaced
+	if json.Unmarshal(raw, &d) == nil && d.AgentID != "" {
+		n.links.NoteDisplaced(d)
 	}
 }
 
