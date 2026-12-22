@@ -747,16 +747,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) Changes: what appeared, went or changed on a host between two
   collections of its inventory: programs and variables, ports, autostart,
   containers, SSH, hardware, credential files, developer tools, Git
-  repositories and package sources (#453), with before and after, in the new **Changes** view of the host page. The first
-  collection after the upgrade is what later ones are compared with. Over
-  REST `GET hosts/{hid}/changes` and `GET inventory/changes` for a project,
-  over MCP `list_host_changes` and `list_inventory_changes`, all with
-  `inventory:read`; commands and serial numbers are masked as in
-  their own views, and of a
-  variable is recorded that its value changed, never the value. Changes are
-  kept for 180 days and at most 20,000 per host
-  (`inventory.changes_retention_days`, `inventory.changes_max_per_host`).
-  See [changes](docs/host-inventory.md#changes).
+  repositories and package sources (#453), with before and after, in the new
+  **Changes** view of the host page. The first collection after the upgrade is
+  what later ones are compared with. Over REST `GET hosts/{hid}/changes` and
+  `GET inventory/changes` for a project, over MCP `list_host_changes` and
+  `list_inventory_changes`, all with `inventory:read`; commands and serial
+  numbers are masked as in their own views, and of a variable is recorded that
+  its value changed, never the value. Changes are kept for 180 days and at
+  most 20,000 per host (`inventory.changes_retention_days`,
+  `inventory.changes_max_per_host`). See
+  [changes](docs/host-inventory.md#changes).
+- (alerts) A rule for what is new on a host (`item_new`): autostart entries,
+  containers and ports, or programs too (#453). It is off by default.
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
   whether hardware and kernel are in order (#449). The new plugin
   `sys-hardware-linux` starts no program; it reads the processor with its

@@ -67,6 +67,16 @@ definitions:
         type: integer
       high_min:
         type: integer
+      items:
+        description: Items are the types of what is new, of Items.
+        items:
+          enum:
+          - entry
+          - container
+          - port
+          - program
+          type: string
+        type: array
       limit_percent:
         type: integer
       metric:
@@ -1288,6 +1298,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       last_alert_at_ms:
         description: |-
@@ -1378,6 +1389,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       last_seen_at_ms:
         type: integer
@@ -6702,6 +6714,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       name:
         type: string
@@ -6735,6 +6748,7 @@ definitions:
         - usage_high
         - host_health
         - oom_kill
+        - item_new
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -13940,7 +13954,8 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, usage_high, host_health, oom_kill'
+          finding_new, login_failures, host_offline, usage_high, host_health, oom_kill,
+          item_new'
         in: query
         name: kind
         type: string

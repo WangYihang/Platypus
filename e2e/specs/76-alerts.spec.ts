@@ -85,13 +85,22 @@ test("an admin previews, adds, edits and deletes a rule", async ({ page }) => {
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText("A host has not been seen for 5 minutes.")).toBeVisible();
 
+    await page.getByRole("button", { name: "Edit New on a host" }).click();
+    for (const item of ["autostart entry", "container", "port"]) await dialog.getByRole("checkbox", { name: item }).click();
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    await dialog.getByRole("checkbox", { name: "program" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("A collection finds a new program on a host.")).toBeVisible();
+
     await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(1);
     await page.getByRole("button", { name: "Delete Break-ins on production" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
-    await expect(page.getByRole("switch")).toHaveCount(8);
+    await expect(page.getByRole("switch")).toHaveCount(9);
     expect(calls.filter((c) => !c.includes("preview"))).toEqual([
         'POST /alert_rules {"name":"Break-ins on production","params":{"failures":6,"window_min":60},"scope":{"tag":"env=prod"},"channel_ids":["w1"],"severity":"critical","kind":"login_after_failures","enabled":true}',
         'PATCH /alert_rules/rule-host_offline {"name":"Host offline","params":{"offline_min":5},"scope":{},"channel_ids":[],"severity":"medium"}',
+        'PATCH /alert_rules/rule-item_new {"name":"New on a host","params":{"items":["program"]},"scope":{},"channel_ids":[],"severity":"medium"}',
         "DELETE /alert_rules/rule-own null",
     ]);
 });
@@ -109,7 +118,7 @@ test("the real server previews, adds and deletes a rule", async ({ page }) => {
     await expect(page.getByRole("switch", { name: "Quiet hosts" })).toBeChecked();
     await page.getByRole("button", { name: "Delete Quiet hosts" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
-    await expect(page.getByRole("switch")).toHaveCount(8);
+    await expect(page.getByRole("switch")).toHaveCount(9);
 });
 
 test("channels: a failed message is seen and sent again; one is added, tested and turned off", async ({ page }) => {
@@ -202,7 +211,7 @@ test("a viewer reads, and is told who may change", async ({ page }) => {
 test("the real server has eight rules and no alert", async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto(`${URL}/rules`);
-    await expect(page.getByRole("switch")).toHaveCount(8);
+    await expect(page.getByRole("switch")).toHaveCount(9);
     await expect(page.getByRole("switch", { checked: true })).toHaveCount(4);
     await page.getByRole("link", { name: /^Alerts/ }).last().click();
     await expect(page.getByTestId("alerts-table")).toContainText(/No open alerts|Acknowledge/);

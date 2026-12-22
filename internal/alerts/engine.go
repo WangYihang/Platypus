@@ -263,6 +263,7 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 	}
 	if err == nil {
 		err = e.itemChanges(ctx, src, &changes)
+		in.newItems(&changes)
 	}
 	if errors.Is(err, errNoData) {
 		return e.db.Alerts().CommitSource(ctx, src, nil, storage.AlertChanges{}, in.now)

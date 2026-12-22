@@ -6388,7 +6388,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, oom_kill, item_new",
                         "name": "kind",
                         "in": "query"
                     },
@@ -18633,6 +18633,19 @@ const docTemplate = `{
                 "high_min": {
                     "type": "integer"
                 },
+                "items": {
+                    "description": "Items are the types of what is new, of Items.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "entry",
+                            "container",
+                            "port",
+                            "program"
+                        ]
+                    }
+                },
                 "limit_percent": {
                     "type": "integer"
                 },
@@ -20299,7 +20312,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -20414,7 +20428,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -27668,7 +27683,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "name": {
@@ -27711,7 +27727,8 @@ const docTemplate = `{
                         "host_offline",
                         "usage_high",
                         "host_health",
-                        "oom_kill"
+                        "oom_kill",
+                        "item_new"
                     ]
                 },
                 "params": {

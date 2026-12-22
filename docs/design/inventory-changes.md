@@ -1,6 +1,6 @@
 # Inventory changes (#453)
 
-**Status: steps 1 to 3 of 4 are built**; it is
+**Status: all steps are built**; it is
 described in [Changes](../host-inventory.md#changes). What appeared, went or changed on a host
 since the last collection, as rows the host's timeline (#468) can read.
 

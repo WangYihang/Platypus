@@ -25,11 +25,12 @@ const (
 	AlertUsageHigh          = "usage_high"
 	AlertHostHealth         = "host_health"
 	AlertOomKill            = "oom_kill"
+	AlertItemNew            = "item_new"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
 // something that happened and cannot end: acknowledging finishes them.
-const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `'`
+const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `'`
 
 // States of an alert.
 const (
