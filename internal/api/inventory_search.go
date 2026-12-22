@@ -174,25 +174,23 @@ func (h *HostsHandler) ExportEnvironment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.ops.ExportEnvironment.Do(c.Request.Context(), restCaller(c), envSearchRequest(c))
+	file := newExportFile(format, "matches",
+		[]string{"host_id", "hostname", "source", "pid", "process", "path", "user", "name", "value", "collected_at"},
+		func(m *operations.EnvMatch) []string {
+			return []string{
+				m.HostID, m.Hostname, m.Source, optInt(int64(m.PID)), m.Process, m.Path, m.User, m.Name, m.Value, unixRFC3339(m.CollectedAtUnix),
+			}
+		})
+	req := envSearchRequest(c)
+	req.Each = file.add
+	res, err := h.ops.ExportEnvironment.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	c.Header("X-Inventory-Truncated", strconv.FormatBool(res.Truncated))
 	attachment(c, "env", format)
-	if format == "json" {
-		writeInventoryJSON(c, res)
-		return
-	}
-	rows := make([][]string, 0, len(res.Matches)+1)
-	rows = append(rows, []string{"host_id", "hostname", "source", "pid", "process", "path", "user", "name", "value", "collected_at"})
-	for _, m := range res.Matches {
-		rows = append(rows, []string{
-			m.HostID, m.Hostname, m.Source, optInt(int64(m.PID)), m.Process, m.Path, m.User, m.Name, m.Value, unixRFC3339(m.CollectedAtUnix),
-		})
-	}
-	writeCSV(c, rows)
+	file.send(c, res)
 }
 
 // ExportCommandHistory handles GET /projects/:pid/inventory/command-history/export.
@@ -228,26 +226,24 @@ func (h *HostsHandler) ExportCommandHistory(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.ops.ExportCommandHistory.Do(c.Request.Context(), restCaller(c), historySearchRequest(c))
+	file := newExportFile(format, "entries",
+		[]string{"host_id", "hostname", "user", "shell", "source_path", "line_no", "occurred_at", "first_seen_at", "last_seen_at", "command"},
+		func(e *operations.HistoryMatch) []string {
+			return []string{
+				e.HostID, e.Hostname, e.Username, e.Shell, e.SourcePath, strconv.FormatInt(e.LineNo, 10),
+				unixRFC3339(e.OccurredAtUnix), unixRFC3339(e.FirstSeenAtUnix), unixRFC3339(e.LastSeenAtUnix), e.Command,
+			}
+		})
+	req := historySearchRequest(c)
+	req.Each = file.add
+	res, err := h.ops.ExportCommandHistory.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	c.Header("X-Inventory-Total", strconv.Itoa(res.Total))
 	attachment(c, "command-history", format)
-	if format == "json" {
-		writeInventoryJSON(c, res)
-		return
-	}
-	rows := make([][]string, 0, len(res.Entries)+1)
-	rows = append(rows, []string{"host_id", "hostname", "user", "shell", "source_path", "line_no", "occurred_at", "first_seen_at", "last_seen_at", "command"})
-	for _, e := range res.Entries {
-		rows = append(rows, []string{
-			e.HostID, e.Hostname, e.Username, e.Shell, e.SourcePath, strconv.FormatInt(e.LineNo, 10),
-			unixRFC3339(e.OccurredAtUnix), unixRFC3339(e.FirstSeenAtUnix), unixRFC3339(e.LastSeenAtUnix), e.Command,
-		})
-	}
-	writeCSV(c, rows)
+	file.send(c, res)
 }
 
 func optInt(n int64) string {
