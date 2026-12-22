@@ -1,0 +1,58 @@
+import { screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { expect, it, vi } from "vitest";
+
+import type { Host } from "@/lib/api";
+import { toAccess } from "@/lib/permissions";
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
+
+const held = vi.hoisted(() => ({ files: false }));
+
+const host = {
+    id: "h1",
+    project_id: "p1",
+    agent_id: "a1",
+    os: "linux",
+    approval_status: "approved",
+    online: true,
+    last_seen_at: new Date().toISOString(),
+} as Host;
+
+vi.mock("@/lib/api", async (original) => ({
+    ...(await original<typeof import("@/lib/api")>()),
+    getHost: () => Promise.resolve(host),
+    getHostSysInfo: () => new Promise(() => {}),
+    listHostSessions: () => Promise.resolve([]),
+}));
+vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", slug: "demo" }) }));
+vi.mock("@/lib/useAccess", () => ({
+    useAccess: () =>
+        toAccess([{ slug: "files:read", description: "Read files on managed hosts.", held: held.files }]),
+}));
+vi.mock("./host/HostHeader", () => ({ default: () => null }));
+vi.mock("./host/plugins/registry", () => ({ HOST_VIEW_COMPONENTS: { files: () => <p>The files</p> } }));
+
+import HostView from "./HostView";
+
+const open = () =>
+    renderWithQueryClient(
+        <MemoryRouter>
+            <HostView projectID="p1" hostID="h1" view="files" />
+        </MemoryRouter>,
+    );
+
+it("offers no Files to who may not read them, and a link there says what is missing", async () => {
+    held.files = false;
+    open();
+    expect(await screen.findByText("You need permission to read files on managed hosts")).toBeInTheDocument();
+    expect(screen.queryByText("The files")).toBeNull();
+    expect(screen.queryByTestId("host-view-files")).toBeNull();
+    expect(screen.getAllByTestId("host-view-processes")).not.toHaveLength(0);
+});
+
+it("shows Files to who may read them", async () => {
+    held.files = true;
+    open();
+    expect(await screen.findByText("The files")).toBeInTheDocument();
+    expect(screen.getAllByTestId("host-view-files")).not.toHaveLength(0);
+});

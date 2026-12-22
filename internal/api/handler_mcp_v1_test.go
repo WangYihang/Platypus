@@ -404,6 +404,11 @@ func TestMCP_RBACDenied(t *testing.T) {
 	if !res.IsError || !strings.Contains(toolText(res), "forbidden") {
 		t.Fatalf("viewer exec: %s", toolText(res))
 	}
+	// Nor read files, though the token names them.
+	res = call(t, cs, "fs_list", map[string]any{"project": env.fixture.ProjectID, "host": "host-mcp-agent", "path": "/"}, nil)
+	if !res.IsError || !strings.Contains(toolText(res), "forbidden") {
+		t.Fatalf("viewer fs_list: %s", toolText(res))
+	}
 	// An outsider does not see the host at all.
 	cs = env.connect(t, mintSessionForTest(t, env.fixture.DB, outsider))
 	res = call(t, cs, "get_host", map[string]any{"host": "host-mcp-agent"}, nil)
