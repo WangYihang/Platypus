@@ -53,10 +53,11 @@ plugin reads from.
 | **Command history** (`collect_history`) | `sys-command-history-linux` shell/REPL history files under /root, /home | `sys-command-history-darwin` (in the server, not installed by default) | `sys-command-history-windows` (in the server, not installed by default) |
 | **SSH audit** (`collect_ssh_config` / `collect_ssh_keys`) | `sys-ssh-audit-linux` /etc/ssh, `~/.ssh`, `sshd -T` | — | — |
 | **Logins** (`collect_auth_events`) | `sys-logins-linux` wtmp, btmp, utmp, `journalctl`, auth.log/secure | — | — |
+| **Autostart** (`collect_autostart`) | `sys-autostart-linux` cron, at, systemd, init, shell, SSH, desktop and sudoers files | — | — |
 | **Home proof** (`write_proof`) | `sys-home-proof` writes `~/.platypus/proof.json` for the agent user | same | same |
 | **TCP forwarding** (`pull` stream) | `sys-tunnel-tcp` (multi-platform via host_net_dial / host_net_relay) | same | same |
 
-The environment, history and SSH audit rows are the [host inventory](../host-inventory.md)
+The environment, history, SSH audit, logins and autostart rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
 "Source only" means the crate is in `examples/plugins/system/` and the
 server knows its id, but it is not among the system plugins the server

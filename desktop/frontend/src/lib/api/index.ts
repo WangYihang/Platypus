@@ -24,5 +24,7 @@ export * from "./marketplace";
 export * from "./agent_upgrades";
 export * from "./bulk";
 export * from "./inventory_search";
+export * from "./inventory_views";
 export * from "./ssh_audit";
+export * from "./autostart";
 export * from "./auth_events";

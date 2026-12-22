@@ -7,6 +7,7 @@ export const INVENTORY_KINDS = [
     { kind: "command_history", label: "Command history" },
     { kind: "ssh_audit", label: "SSH configuration and keys" },
     { kind: "auth_events", label: "Logins" },
+    { kind: "autostart", label: "Autostart" },
 ] as const;
 
 export type InventoryKind = (typeof INVENTORY_KINDS)[number]["kind"];

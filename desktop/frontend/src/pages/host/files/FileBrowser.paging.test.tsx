@@ -92,12 +92,12 @@ function legacyPage(entries: ReturnType<typeof file>[], nextCursor: string, comp
     };
 }
 
-function renderBrowser() {
+function renderBrowser(file?: string) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
         <QueryClientProvider client={qc}>
             <TooltipProvider>
-                <FileBrowser projectID="default" sessionHash="h1" host={null} />
+                <FileBrowser projectID="default" sessionHash="h1" host={null} file={file} />
             </TooltipProvider>
         </QueryClientProvider>,
     );
@@ -175,6 +175,20 @@ describe("FileBrowser with browse snapshots", () => {
         expect(qs).not.toContain("f");
         expect(qs).not.toContain("f0");
         expect(lastOpts()).toMatchObject({ offset: 0, snapshot: "s1" });
+    });
+
+    it("starts at a file asked for, a hidden one too", async () => {
+        window.localStorage.setItem("platypus:lastDir:h1", "/var/log");
+        ListDirBrowse.mockImplementation(async (...args: Parameters<ReturnType<typeof snapshotDir>>) => ({
+            ...(await snapshotDir(1)(...args)),
+            entries: [file(".bashrc")],
+        }));
+        const { findAllByText, getByTestId } = renderBrowser("/home/ada/.bashrc");
+        // Selected, so its preview names it too.
+        expect((await findAllByText(".bashrc")).length).toBeGreaterThan(1);
+        expect(getByTestId("files-filter")).toHaveValue(".bashrc");
+        expect(ListDirBrowse.mock.calls.every((c) => c[2] === "/home/ada")).toBe(true);
+        expect(lastOpts()).toMatchObject({ q: ".bashrc", hideHidden: false });
     });
 
     it("sends a column sort to the agent", async () => {
