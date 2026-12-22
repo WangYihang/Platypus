@@ -352,6 +352,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
   change its permissions, id or version after signing: the CLI, the server
   and the agent refuse such a plugin (`manifest_changed`) (#568).
+- (alerts) Alert channels can also be told of other events (#549): a host
+  waits for approval or is approved, a bulk task ends, a terminal is opened,
+  a plugin is installed or upgraded, an enrollment token is created. Each is
+  chosen per channel and off at first. The JSON of a webhook has a `version`
+  now. Migration 000091. See [alerts](docs/alerts.md#other-events).
 - (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
   a host and the browser from the web terminal (#488). `sz` needs the
   permission `files:read`, `rz` needs `files:write`. Each file shows in
