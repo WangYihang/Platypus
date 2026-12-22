@@ -290,6 +290,7 @@ type Service struct {
 	GetHostPackageAudit     *Op[HostAuditRequest, HostAudit]
 	ListHostPackageAudit    *Op[AuditItemsRequest, HostPackageAudit]
 	RefreshHostPackageAudit *Op[RefreshRequest, AuditRefreshed]
+	CheckHostPackageFiles   *Op[RefreshRequest, PackageFileCheck]
 
 	// Developer tools (#452) and Git repositories (#448).
 	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]

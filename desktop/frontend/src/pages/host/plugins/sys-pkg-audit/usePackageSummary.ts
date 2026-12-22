@@ -6,7 +6,7 @@ import { qk } from "@/lib/queryKeys";
 import type { PluginUIProps } from "../registry";
 
 // The types that are not in a table of their own.
-const SUMMARY = { type: ["updates", "automatic_updates", "restart", "patch"], limit: 200 };
+const SUMMARY = { type: ["updates", "automatic_updates", "restart", "patch", "file_check"], limit: 200 };
 
 export const usePackageSummary = ({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) =>
     useQuery({

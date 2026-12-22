@@ -12,7 +12,7 @@ import (
 
 // RulesVersion changes when a rule is added or judges differently. A host's
 // findings follow at its next collection.
-const RulesVersion = 1
+const RulesVersion = 2
 
 // Category is the findings' SecurityFinding.Category; with a dot it precedes
 // a flag in SecurityFinding.CheckID.
@@ -33,10 +33,11 @@ const (
 	repositoryWritable     = "repository_writable"
 	restartNeeded          = "restart_needed"
 	repositoryOverHTTP     = "repository_over_http"
+	filesChanged           = "files_changed"
 )
 
 var rules = hostaudit.NewFlagRules(Category+".", Category,
-	map[string]string{likely: "Confidence: medium. It was worked out from the names of the installed kernels."},
+	nil,
 	hostaudit.FlagRule{Rule: hostaudit.Rule{
 		ID:          repositoryWritable,
 		Title:       "Others than root can change where packages come from",
@@ -73,6 +74,12 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 		Description: "Signatures protect the packages. But someone on the way sees which ones this host installs, and can hold updates back.",
 		Remediation: "Use https:// in the address if the server offers it.",
 	}, Severity: low, Confidence: sure},
+	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		ID:          filesChanged,
+		Title:       "Programs or libraries are not what their package installed",
+		Description: "Their content differs from the checksum in the package database. The usual cause is harmless: a customised image, or software that patches or replaces files of packages. It can also be a program that an intruder replaced. This finding stays until a new check finds none.",
+		Remediation: "Find out who changed the files. If nobody did on purpose, treat the host as taken over; otherwise install the package again, such as with `apt install --reinstall` or `dnf reinstall`, and check again.",
+	}, Severity: medium, Confidence: likely},
 )
 
 const day = 24 * time.Hour
@@ -103,6 +110,10 @@ func (it *Item) judge(now time.Time) []storage.AuditFlag {
 		add(r.Signed != "no" && r.PlainHTTP, repositoryOverHTTP, low)
 	case it.File != nil:
 		add(it.File.others() != "", repositoryWritable, high)
+	case it.FileCheck != nil:
+		add(it.FileCheck.ChangedTotal > 0, filesChanged, medium)
+	case it.Changed != nil:
+		add(true, filesChanged, medium)
 	}
 	return out
 }
@@ -140,7 +151,7 @@ func Evaluate(items []*storage.AuditItem) []*storage.AuditFinding {
 		for _, flag := range it.Flags {
 			r, _ := rules.For(flag.Flag)
 			confidence := r.Confidence
-			if v.Restart != nil && v.Restart.guessed {
+			if v.Restart != nil && v.Restart.Guessed {
 				confidence = likely
 			}
 			hits.Add(r.ID, flag.Severity, confidence, "%s", v.evidence(flag.Flag))
@@ -162,14 +173,25 @@ func (it *Item) evidence(flag string) string {
 		return joined(fmt.Sprintf("%s %s -> %s", u.Name, cmp.Or(u.Installed, "?"), u.Available), u.Severity, u.Advisory)
 	case it.Restart != nil:
 		r := it.Restart
-		return joined(r.Reason, "running "+cmp.Or(r.Running, "not known"), "newest installed "+cmp.Or(r.Newest, "not known"))
+		return joined(r.Reason, r.basis(), "running "+cmp.Or(r.Running, "not known"), "newest installed "+cmp.Or(r.Newest, "not known"))
 	case it.Repository != nil:
 		r := it.Repository
 		return joined(fmt.Sprintf("%s in %s", r.Name, hostaudit.At(r.Path, r.Line)), r.Setting, strings.Join(r.URLs, " "))
 	case it.File != nil:
 		return fmt.Sprintf("%s can write to %s (mode %04o)", it.File.others(), it.File.Path, it.File.Mode&0o7777)
+	case it.FileCheck != nil:
+		return fmt.Sprintf("%d changed as of %s", it.FileCheck.ChangedTotal, date(it.FileCheck.CheckedUnix))
+	case it.Changed != nil:
+		return it.Changed.Path
 	}
 	return it.Type
+}
+
+func (r *Restart) basis() string {
+	if r.Guessed {
+		return "worked out from the names of the installed kernels"
+	}
+	return ""
 }
 
 func (u *Updates) pending() string {

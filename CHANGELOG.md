@@ -362,6 +362,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   tools `get_`, `list_` and `refresh_host_package_audit`, and the switch
   `package_audit` in the collection policy, on by default. Migration 000095.
   See [updates and package trust](docs/host-inventory.md#updates-and-package-trust).
+- (inventory) **Check files** in *Updates & trust* finds programs and libraries
+  that differ from what their package installed (#476). It reads every installed
+  file, so it runs only when someone asks. What it finds is a medium finding,
+  `package_audit.files_changed`, which stays until a check finds nothing. New
+  route: `POST hosts/{hid}/package-audit/check-files`. See
+  [changed programs and libraries](docs/host-inventory.md#changed-programs-and-libraries).
 - (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
   before an upgrade, and the new features with links to their guides. The
   pictures in the docs show the current web UI (#493).

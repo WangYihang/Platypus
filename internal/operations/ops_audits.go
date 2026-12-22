@@ -131,6 +131,9 @@ func (s *Service) registerPackageAudit() {
 	s.ListHostPackageAudit = define(s, auditSpec(kind, "list", "list"),
 		listAuditItems(s, kind, packageaudit.Types, (*packageaudit.Item).Texts))
 	s.RefreshHostPackageAudit = define(s, auditRefreshSpec(kind), s.refreshHostAudit(kind))
+	check := auditRefreshSpec(kind)
+	check.Name, check.Audit.Action = "check_host_package_files", "inventory.package_audit.check_files"
+	s.CheckHostPackageFiles = define(s, check, s.checkHostPackageFiles)
 }
 
 func auditSpec(kind, verb, action string) Spec {

@@ -2,6 +2,7 @@ import type { ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { PackageAuditItem, PackageRepository, PackageUpdate } from "@/lib/api";
 
+import FileLink from "../shared/FileLink";
 import { flagsColumn } from "../shared/flags";
 
 // The flags of internal/packageaudit/rules.go, by the table their items are
@@ -15,10 +16,11 @@ export const REPOSITORY_FLAGS: Record<string, string> = {
 const secondary = "text-text-secondary";
 const muted = "text-xs font-normal text-text-muted";
 
-type Row<K extends "update" | "repository" | "key"> = PackageAuditItem & { [P in K]: NonNullable<PackageAuditItem[P]> };
+type Row<K extends "update" | "repository" | "key" | "changed_file"> = PackageAuditItem & { [P in K]: NonNullable<PackageAuditItem[P]> };
 export type UpdateRow = Row<"update">;
 export type RepositoryRow = Row<"repository">;
 export type KeyRow = Row<"key">;
+export type FileRow = Row<"changed_file">;
 
 const SECURITY: Record<PackageUpdate["security"], string> = { yes: "Yes", no: "No", not_marked: "Not known" };
 export const securityLabel = (u: PackageUpdate) => SECURITY[u.security] ?? "Not known";
@@ -93,6 +95,10 @@ export const REPOSITORY_COLUMNS: ServerColumn<RepositoryRow>[] = [
     { id: "signed", header: "Signature", phone: "right", className: secondary, cell: ({ repository: r }) => signedLabel(r) },
     // A filter of its own: ?flags= is the updates'.
     { ...flagsColumn<RepositoryRow>(REPOSITORY_FLAGS), id: "repo_flags" },
+];
+
+export const FILE_COLUMNS: ServerColumn<FileRow>[] = [
+    { id: "name", header: "File", primary: true, cell: ({ changed_file: f }) => <FileLink path={f.path} /> },
 ];
 
 export const KEY_COLUMNS: ServerColumn<KeyRow>[] = [

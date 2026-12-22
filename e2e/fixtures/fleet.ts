@@ -571,7 +571,10 @@ function networkSecurityItems(params: URLSearchParams) {
     return { items, total: items.length };
 }
 
-function packageAudit() {
+/** The answer of a check of the files, and what it adds to the audit. */
+const fileCheck = () => ({ manager: "apt", checked_at_unix: now() - 60, changed_total: 2, not_read: 1 });
+
+function packageAudit(checked = false) {
     const finding = (flag: string, severity: string, confidence: string, title: string, evidence: string, remediation: string) => ({
         check_id: `package_audit.${flag}`, severity, confidence, title, evidence, remediation,
     });
@@ -581,7 +584,7 @@ function packageAudit() {
         collected_at_unix: now() - 2 * HOUR,
         incomplete: false,
         items_total: 14,
-        types: { updates: 1, automatic_updates: 1, restart: 1, update: 5, repository: 3, key: 3 },
+        types: { updates: 1, automatic_updates: 1, restart: 1, update: 5, repository: 3, key: 3, ...(checked && { file_check: 1, changed_file: 2 }) },
         users: [],
         counts: {},
         warnings: [],
@@ -600,7 +603,7 @@ function packageAudit() {
  *  not mark security updates. */
 type Packages = "apt" | "pacman";
 
-function packageAuditItems(params: URLSearchParams, manager: Packages = "apt") {
+function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", checked = false) {
     const flags = (flag?: string, severity = "medium") => (flag ? [{ flag, severity }] : []);
     const update = (name: string, installed: string, available: string, repository: string, security: string, flag?: string) => ({
         type: "update", update: { name, arch: "amd64", installed, available, repository, security }, flags: flags(flag),
@@ -629,6 +632,8 @@ function packageAuditItems(params: URLSearchParams, manager: Packages = "apt") {
         key("Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-automatic.asc", true),
         key("Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "05AB90340C0C5E797F44A8C8254CF3B5AEC0A8F0", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-security-automatic.asc", true),
         key("Example Packages <packages@example.com>", "0123456789ABCDEF0123456789ABCDEF01234567", "/etc/apt/keyrings/example.gpg", false),
+        ...(checked ? [{ type: "file_check", file_check: fileCheck(), flags: flags("files_changed") }] : []),
+        ...(checked ? ["/usr/bin/tar", "/usr/lib/x86_64-linux-gnu/libz.so.1.2.13"] : []).map((path) => ({ type: "changed_file", changed_file: { path }, flags: flags("files_changed") })),
     ];
     const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
     const items = all.filter((i) =>
@@ -822,6 +827,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false } = options;
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
+    let filesChecked = false;
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
         route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -957,9 +963,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             case "/credential-files/refresh":
                 return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
             case "/package-audit":
-                return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit());
+                return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit(filesChecked));
             case "/package-audit/items":
-                return reply(route, packageAuditItems(url.searchParams, options.packages));
+                return reply(route, packageAuditItems(url.searchParams, options.packages, filesChecked));
+            case "/package-audit/check-files":
+                filesChecked = true;
+                return reply(route, fileCheck());
             case "/package-audit/refresh":
                 return reply(route, { items: 14, findings: { critical: 0, high: 0, medium: 4, low: 1, info: 0 } });
             case "/network-security":

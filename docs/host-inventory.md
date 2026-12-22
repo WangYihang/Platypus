@@ -724,6 +724,8 @@ rest is kept.
 | `repository` | name, addresses, whether it is in use, whether what comes from it must be signed, and the keys it is limited to. A login in an address stays on the host; only that there is one is reported |
 | `key` | a trusted public key: fingerprint, name, file, and whether it counts for every repository. The server computes the fingerprint and does not keep the key |
 | `file` | a repository or key file that others than root can change |
+| `file_check` | the last [check of installed files](#changed-programs-and-libraries): when, how many differ, how many could not be read |
+| `changed_file` | a program or library that differed then, the first 200 |
 
 **Not known is not none.** A number that is not known is absent from the API
 and the view says *Not known* with the reason:
@@ -743,10 +745,33 @@ and the view says *Not known* with the reason:
 | `lists_outdated` | low from 7 days; medium from 30 days |
 | `restart_needed` | medium |
 | `repository_over_http` (signed, but over plain HTTP) | low |
+| `files_changed` (programs or libraries differ from their package, as of the last check) | medium |
 
 No automatic updates and a key for every repository are shown, not judged.
 The findings are part of the *Security* findings by the same rules as those
 of the [SSH audit](#ssh-audit).
+
+### Changed programs and libraries
+
+**Check files** has the package manager compare every installed file with the
+checksum in its database (`dpkg --verify`, `rpm -Va`, `pacman -Qkk`,
+`apk audit --system`). That reads all of them, so it is not part of the
+collection: it runs only when someone asks. It took under 5 seconds on small
+hosts and 26 seconds on one with 838 packages.
+
+- Only changed **content** below `bin`, `sbin`, `lib*`, `opt` and `boot`
+  counts. Configuration, documentation, modes, times and missing files do not.
+- The usual cause is harmless: a customised image, or software that patches
+  files of packages. So the finding is medium and opens no alert.
+- The result stays, with its age, until the next check; a collection does not
+  change it. A check that fails or takes over 80 seconds stores nothing, so
+  only a check without changes ends the finding.
+- An agent that does not run as root cannot read every file. How many it could
+  not read is shown.
+- **No change is no proof**: whoever is root can change the package database
+  too. Files that no package installed are not looked at.
+
+It needs `sys-pkg-linux` 1.2.0 or later.
 
 **Not covered**: what was published after the lists were refreshed; known
 vulnerabilities (CVE) by version; services that still run an old library;
@@ -758,6 +783,7 @@ updates; keys that were revoked or have expired.
 | `GET hosts/{hid}/package-audit` (findings, counts, warnings) | `inventory:read` |
 | `GET hosts/{hid}/package-audit/items` (`type`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
 | `POST hosts/{hid}/package-audit/refresh` | `inventory:refresh` |
+| `POST hosts/{hid}/package-audit/check-files` | `inventory:refresh` |
 
 Pages hold 50 rows by default, at most 200. Limits per collection: 5 000
 items, 2 000 updates (all are counted), 500 repositories, 500 keys, 2 000
@@ -1070,7 +1096,7 @@ containers (`inventory.containers.view`, `inventory.containers.list`,
 `inventory.containers.images`, `inventory.containers.refresh`), of
 credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
 network security (`inventory.network_security.view`, `.list`, `.refresh`), of
-updates (`inventory.package_audit.view`, `.list`, `.refresh`), of hardware
+updates (`inventory.package_audit.view`, `.list`, `.refresh`, `.check_files`), of hardware
 (`inventory.hardware.view`, `.list`, `.refresh`), of developer tools
 (`inventory.developer_tools.view`, `.list`, `.refresh`) and of Git repositories
 (`inventory.git_repositories.view`, `.list`, `.refresh`).

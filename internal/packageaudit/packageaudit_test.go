@@ -92,7 +92,7 @@ func TestFindings(t *testing.T) {
 repository_not_signed high high: worse in /r:9, gpgcheck=0, http://c.example | open in /r:5, gpgcheck=0, https://b.example
 security_updates_pending medium high: pending updates that fix a security flaw: 1 of 2, as of 2027-01-06 | openssl 3.0 -> 3.1, important, RHSA-1
 lists_outdated low high: last refreshed 2027-01-06, the list of baseos
-restart_needed medium medium: A newer kernel is installed than the one that runs, running 5.14.0-427.el9.x86_64, newest installed 5.14.0-503.11.1.el9_5.x86_64
+restart_needed medium medium: A newer kernel is installed than the one that runs, worked out from the names of the installed kernels, running 5.14.0-427.el9.x86_64, newest installed 5.14.0-503.11.1.el9_5.x86_64
 repository_over_http low high: plain in /r:13, http://d.example`
 	if got := found(items); got != want {
 		t.Errorf("findings:\n%s\nwant:\n%s", got, want)
