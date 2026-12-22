@@ -33,6 +33,7 @@ const (
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
+	KeyMeshEnabled                = "mesh.enabled"
 	KeyMeshDiscoveryLAN           = "mesh.discovery_lan"
 	KeyMeshDiscoveryIntervalSec   = "mesh.discovery_interval_seconds"
 	KeyAuditRetentionDays         = "audit.retention_days"
@@ -68,11 +69,14 @@ const (
 // match (or be sensible replacements for) the historical YAML
 // defaults so behaviour is unchanged when no override is present.
 const (
-	DefaultAccessTokenTTL       = 15 * time.Minute
-	DefaultRefreshTokenTTL      = 14 * 24 * time.Hour
-	DefaultPATDefaultTTL        = time.Hour
-	DefaultDistributorChannel   = "stable"
-	DefaultPresignedTTL         = 5 * time.Minute
+	DefaultAccessTokenTTL     = 15 * time.Minute
+	DefaultRefreshTokenTTL    = 14 * 24 * time.Hour
+	DefaultPATDefaultTTL      = time.Hour
+	DefaultDistributorChannel = "stable"
+	DefaultPresignedTTL       = 5 * time.Minute
+	// Off in a new deployment (#569). Migration 000085 wrote "on" for
+	// the deployments that existed before the setting.
+	DefaultMeshEnabled          = false
 	DefaultMeshDiscoveryLAN     = true
 	DefaultMeshDiscoveryIntSecs = 30
 	// 0 = keep forever. Default is conservative: don't silently

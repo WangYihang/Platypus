@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"io"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/log"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // DispatchLegacyWasmStream is the dispatch path for typed stream
@@ -36,11 +39,15 @@ import (
 // and streams on the same plugin use the pool's other instances.
 func (r *Registry) DispatchLegacyWasmStream(
 	ctx context.Context,
+	t v2pb.StreamType,
 	stream io.ReadWriteCloser,
 	pluginID, method string,
 	metadata []byte,
 ) error {
 	defer func() { _ = stream.Close() }()
+	if t == v2pb.StreamType_STREAM_TYPE_FILE_READ || t == v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE {
+		go closeWithPeer(stream)
+	}
 
 	r.mu.RLock()
 	l, ok := r.plugins[pluginID]
@@ -57,9 +64,10 @@ func (r *Registry) DispatchLegacyWasmStream(
 	// The active stream slot is a wire-backed streamCtx (no
 	// channels): host_stream_read / host_stream_write consult the
 	// instance's activeStream() and operate on s.wire directly.
+	s := &streamCtx{wire: stream, appendMode: isAppend(t, metadata)}
 	callErr := l.pool.do(ctx, func(inst *instance) error {
 		inst.pctx.setCorrelationID(agent.CorrelationIDFromContext(ctx))
-		inst.pctx.setActiveStream(&streamCtx{wire: stream})
+		inst.pctx.setActiveStream(s)
 		defer inst.pctx.clearActiveStream()
 		_, err := inst.call(ctx, method, metadata)
 		return err
@@ -73,4 +81,22 @@ func (r *Registry) DispatchLegacyWasmStream(
 		return callErr
 	}
 	return nil
+}
+
+// isAppend reports whether a stream writes to the end of a file.
+func isAppend(t v2pb.StreamType, metadata []byte) bool {
+	if t != v2pb.StreamType_STREAM_TYPE_FILE_WRITE {
+		return false
+	}
+	var req v2pb.FileWriteRequest
+	return proto.Unmarshal(metadata, &req) == nil && req.GetAppend()
+}
+
+// closeWithPeer closes a stream the server sends nothing more on once the
+// server closes its side. That alone does not end the plugin's write: it
+// would wait for the server to read on, and hold its instance, until yamux
+// gives up after minutes.
+func closeWithPeer(stream io.ReadWriteCloser) {
+	_, _ = io.Copy(io.Discard, stream)
+	_ = stream.Close()
 }

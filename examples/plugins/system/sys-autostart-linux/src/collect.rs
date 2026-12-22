@@ -1,160 +1,27 @@
 //! collect_autostart: everything on this host that starts by itself, and
 //! what sudo allows. Paged; see docs/plugins/COLLECTORS.md.
-//!
-//! The groups below are read in order, each a list of sources by name: a
-//! file, a part of the system or an account. A source gives its items in
-//! one go; the cursor names the source and the next item in it.
 
-use crate::entry::{too_large, Item};
-use crate::source::Source;
+use crate::entry::{Item, Source};
 use crate::systemd::Manager;
 use crate::{jobs, startup, sudoers, systemd};
-use collector::accounts::{read_accounts, Account, Accounts};
+use collector::accounts::Accounts;
 use collector::host::Host;
-use collector::page::{Full, Page};
-use collector::text::Warning;
-use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use collector::page::Page;
+use collector::walk::{accounts_and_notes, homes, Request, Response, Sources};
+use std::collections::BTreeSet;
 
-#[derive(Deserialize, Default)]
-pub struct Request {
-    #[serde(default)]
-    pub cursor: String,
-    #[serde(default)]
-    pub max_items: usize,
-    #[serde(default)]
-    pub max_bytes: usize,
+const CRON: usize = 0;
+const SYSTEM: usize = 1;
+const USERS: usize = 2;
+
+pub struct Autostart {
+    accounts: Accounts,
 }
 
-#[derive(Serialize)]
-pub struct Response {
-    pub items: Vec<Item>,
-    /// Pass it back as cursor, until done.
-    pub next_cursor: String,
-    pub done: bool,
-    /// An item was replaced by a warning because it does not fit a page.
-    pub truncated: bool,
-    /// The agent is too old to tell who owns a file.
-    pub owner_missing: bool,
-}
-
-#[derive(Clone, Copy)]
-enum Group {
-    Cron,
-    System,
-    Users,
-    At,
-}
-const GROUPS: [Group; 4] = [Group::Cron, Group::System, Group::Users, Group::At];
-
-/// Where the next page starts. The list of sources may have changed since;
-/// then it goes on with the one after it by name.
-#[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
-struct Cursor {
-    group: usize,
-    source: String,
-    item: usize,
-    /// Of the items before, to see that the source is the same.
-    stamp: u64,
-}
-
-pub fn collect(host: &dyn Host, req: &Request) -> Result<Response, String> {
-    let mut at = Cursor::default();
-    if !req.cursor.is_empty() {
-        at = serde_json::from_str(&req.cursor).map_err(|e| format!("bad cursor: {e}"))?;
-    }
-    let mut page = Page::new(host, req.max_items, req.max_bytes, too_large);
-    let next = fill(&mut page, at);
-    let next_cursor = next.as_ref().and_then(|c| serde_json::to_string(c).ok());
-    Ok(Response {
-        owner_missing: page.owner_missing(),
-        truncated: page.truncated,
-        items: page.items,
-        done: next.is_none(),
-        next_cursor: next_cursor.unwrap_or_default(),
+pub fn collect(host: &dyn Host, req: &Request) -> Result<Response<Item>, String> {
+    collector::walk::collect(host, req, |host| Autostart {
+        accounts: accounts_and_notes(host),
     })
-}
-
-/// fill adds items from `at` on and returns where the next page starts.
-fn fill(page: &mut Page<Item>, at: Cursor) -> Option<Cursor> {
-    let accounts = read_accounts_and_notes(page.host);
-    let mut worked = false;
-    for (n, group) in GROUPS.iter().enumerate().skip(at.group) {
-        let start = if n == at.group {
-            at.clone()
-        } else {
-            Cursor::default()
-        };
-        let (names, notes) = sources(page, *group, &accounts);
-        // The notes come first, under a name that sorts before the others.
-        for name in std::iter::once(String::new()).chain(names) {
-            if name < start.source {
-                continue;
-            }
-            let mut from = Cursor {
-                group: n,
-                source: name.clone(),
-                ..Default::default()
-            };
-            if worked && page.worked() {
-                return Some(from);
-            }
-            worked = true;
-            let items = match name.is_empty() {
-                true => notes.clone(),
-                false => load(page, *group, &name, &accounts),
-            };
-            if name == start.source {
-                (from.item, from.stamp) = (start.item, start.stamp);
-            }
-            if let Err(next) = push_from(page, &items, from) {
-                return Some(next);
-            }
-        }
-    }
-    None
-}
-
-/// push_from adds the items from the cursor on, or returns where the next
-/// page goes on.
-fn push_from(page: &mut Page<Item>, items: &[Item], from: Cursor) -> Result<(), Cursor> {
-    if from.item > 0 && from.stamp != stamp(items, from.item) {
-        let msg = "changed while it was read: entries may be missing or old";
-        let note = Item::Warning(Warning::new("file_changed", &from.source, 0, msg));
-        // The page is still empty, so there is room.
-        let _ = page.push(note);
-    }
-    for (i, item) in items.iter().enumerate().skip(from.item) {
-        if page.push(item.clone()) == Err(Full) {
-            return Err(Cursor {
-                item: i,
-                stamp: stamp(items, i),
-                ..from
-            });
-        }
-    }
-    Ok(())
-}
-
-/// stamp is an FNV-1a hash of the first items.
-fn stamp(items: &[Item], count: usize) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for item in items.iter().take(count) {
-        for b in serde_json::to_vec(item).unwrap_or_default() {
-            hash = (hash ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
-        }
-    }
-    hash
-}
-
-fn read_accounts_and_notes(host: &dyn Host) -> Accounts {
-    let mut errors = Vec::new();
-    let mut accounts = read_accounts(host, &mut errors);
-    for e in errors {
-        let note = Warning::new("accounts", "/etc/passwd", 0, &e);
-        accounts.notes.push(note);
-    }
-    accounts
 }
 
 type Read = fn(&mut Source);
@@ -170,57 +37,55 @@ const SYSTEM_SOURCES: &[(&str, Read)] = &[
     ("systemd-user", |s| systemd::collect(s, &Manager::EveryUser)),
 ];
 
-/// sources returns the names of a group's sources, and what to say about
-/// the group itself.
-fn sources(page: &Page<Item>, group: Group, accounts: &Accounts) -> (BTreeSet<String>, Vec<Item>) {
-    let mut src = Source::new(page);
-    let names = match group {
-        Group::Cron => jobs::cron_files(&mut src),
-        Group::System => SYSTEM_SOURCES.iter().map(|(n, _)| n.to_string()).collect(),
-        Group::Users => {
-            let notes = accounts.notes.iter().cloned();
-            src.items.extend(notes.map(Item::Warning));
-            homes(accounts)
-                .into_values()
-                .map(|a| a.user.clone())
-                .collect()
-        }
-        Group::At => jobs::at_files(&mut src),
-    };
-    (names, src.items)
-}
+impl Sources for Autostart {
+    type Item = Item;
+    const GROUPS: usize = 4;
 
-/// homes gives each home to one account: many system accounts share "/"
-/// or "/bin". One that can log in goes first.
-fn homes(accounts: &Accounts) -> BTreeMap<&str, &Account> {
-    let mut out: BTreeMap<&str, &Account> = BTreeMap::new();
-    for a in accounts.by_name.values() {
-        let known = out.entry(a.home.trim_end_matches('/')).or_insert(a);
-        if a.login_shell() && !known.login_shell() {
-            *known = a;
+    fn place(item: &Item) -> (&str, usize) {
+        match item {
+            Item::Entry(e) => (&e.path, e.line),
+            Item::Warning(w) => (&w.path, w.line),
+            Item::Count(_) => ("", 0),
         }
     }
-    out
-}
 
-fn load(page: &Page<Item>, group: Group, name: &str, accounts: &Accounts) -> Vec<Item> {
-    let mut src = Source::new(page);
-    match group {
-        Group::Cron => jobs::cron(&mut src, name),
-        Group::At => jobs::at(&mut src, name, accounts),
-        Group::System => {
-            if let Some((_, read)) = SYSTEM_SOURCES.iter().find(|(n, _)| *n == name) {
-                read(&mut src);
+    fn names(&self, page: &Page<Item>, group: usize) -> (BTreeSet<String>, Vec<Item>) {
+        let mut src = Source::new(page);
+        let names = match group {
+            CRON => jobs::cron_files(&mut src),
+            SYSTEM => SYSTEM_SOURCES.iter().map(|(n, _)| n.to_string()).collect(),
+            USERS => {
+                let notes = self.accounts.notes.iter().cloned();
+                src.items.extend(notes.map(Item::from));
+                homes(&self.accounts)
+                    .into_values()
+                    .map(|a| a.user.clone())
+                    .collect()
             }
-        }
-        Group::Users => {
-            if let Some(a) = accounts.by_name.get(name) {
-                startup::home(&mut src, a);
-                systemd::collect(&mut src, &Manager::User(a));
-            }
-        }
+            _ => jobs::at_files(&mut src),
+        };
+        (names, src.items)
     }
-    src.items
+
+    fn load(&self, page: &Page<Item>, group: usize, name: &str) -> Vec<Item> {
+        let mut src = Source::new(page);
+        match group {
+            CRON => jobs::cron(&mut src, name),
+            SYSTEM => {
+                if let Some((_, read)) = SYSTEM_SOURCES.iter().find(|(n, _)| *n == name) {
+                    read(&mut src);
+                }
+            }
+            USERS => {
+                if let Some(a) = self.accounts.by_name.get(name) {
+                    startup::home(&mut src, a);
+                    systemd::collect(&mut src, &Manager::User(a));
+                }
+            }
+            _ => jobs::at(&mut src, name, &self.accounts),
+        }
+        src.items
+    }
 }
 
 #[cfg(test)]

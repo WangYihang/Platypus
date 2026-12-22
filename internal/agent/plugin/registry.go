@@ -27,6 +27,7 @@ import (
 //	install.go               handleInstall (entry point)
 //	install_receive.go       receive + chunk parsing + sha256
 //	install_persist.go       persistInstall + hotLoad
+//	upload.go                file uploads in parts
 type Registry struct {
 	paths   Paths
 	catalog *Catalog
@@ -36,6 +37,9 @@ type Registry struct {
 
 	mu      sync.RWMutex
 	plugins map[string]*loaded
+
+	// writers has the streams working on file uploads (upload.go).
+	writers uploadWriters
 }
 
 // Auditor is the hook for emitting per-call audit records into the

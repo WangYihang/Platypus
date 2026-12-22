@@ -1,9 +1,9 @@
 //! cron, anacron and at.
 
+use crate::entry::Source;
 use crate::entry::{Entry, MAX_COMMANDS};
 use crate::flags;
 use crate::shell::base;
-use crate::source::Source;
 use collector::accounts::Accounts;
 use collector::cron::{parse_line, Format, Line};
 use collector::text::LineSet;
@@ -238,13 +238,13 @@ fn at_commands(text: &str) -> Option<Vec<&str>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entry::{too_large, Item};
+    use crate::entry::Item;
     use collector::accounts::parse_passwd;
     use collector::fake::FakeHost;
     use collector::page::Page;
 
     fn run(host: &FakeHost, f: impl Fn(&mut Source)) -> (Vec<Entry>, String) {
-        let page = Page::new(host, 0, 0, too_large);
+        let page = Page::new(host, 0, 0, Clone::clone);
         let mut src = Source::new(&page);
         f(&mut src);
         let rest = format!("{:?}", src.items);

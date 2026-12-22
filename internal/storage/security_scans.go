@@ -542,13 +542,20 @@ const sshFindingsFrom = `FROM host_ssh_audits l` + policyJoin + `
 
 // kindFindingsFrom is findingsFrom for the findings of the other
 // inventory kinds, as long as the policy in effect collects the kind.
-const kindFindingsFrom = `FROM host_inventory_findings l` + policyJoin + `
+var kindFindingsFrom = `FROM host_inventory_findings l` + policyJoin + `
 	JOIN host_inventory_findings f ON f.id = l.id
 	 AND COALESCE(hp.mode, pp.mode, '') <> '` + InventoryModeDisabled + `'
-	 AND CASE l.kind
-	     WHEN '` + InventoryKindAutostart + `' THEN COALESCE(hp.collect_autostart, pp.collect_autostart, 1)
-	     WHEN '` + InventoryKindContainers + `' THEN COALESCE(hp.collect_containers, pp.collect_containers, 1)
-	     ELSE 0 END = 1`
+	 AND CASE l.kind ` + kindCollected() + ` ELSE 0 END = 1`
+
+// kindCollected has a WHEN for each inventory kind: its switch in the policy
+// in effect.
+func kindCollected() string {
+	whens := make([]string, len(inventoryPolicyColumns))
+	for i, c := range inventoryPolicyColumns {
+		whens[i] = fmt.Sprintf("WHEN '%s' THEN COALESCE(hp.%s, pp.%s, 1)", c.kind, c.column, c.column)
+	}
+	return strings.Join(whens, " ")
+}
 
 // currentFindingsArgs is how often currentFindings has its where, so how
 // often its args are needed.

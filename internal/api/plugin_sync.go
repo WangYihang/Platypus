@@ -57,6 +57,8 @@ var mandatorySystemPlugins = []string{
 	SysSSHAuditPluginID,
 	SysAutostartPluginID,
 	SysContainersPluginID,
+	SysCredentialFilesPluginID,
+	SysNetSecurityPluginID,
 	SysLoginsPluginID,
 	SysHomeProofPluginID,
 	SysCronRebootPluginID,
@@ -129,10 +131,35 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 	// enumerateSystemPlugins sorts by (id asc, version asc); the last
 	// row for any id is the highest staged version.
 	latestByID := make(map[string]systemPluginInfo, len(catalog))
+	notSigned := 0
 	for _, p := range catalog {
+		err := verifySystemPlugin(systemBundle, pubkeyBytes, p)
+		if errors.Is(err, agentplugin.ErrManifestNotSigned) {
+			notSigned++
+		} else if err != nil {
+			log.Error("system plugins: %s@%s is left out: %v", p.ID, p.Version, err)
+			continue
+		}
 		latestByID[p.ID] = p
 	}
+	if notSigned > 0 {
+		log.Warn("system plugins: the signatures of %d of %d do not cover plugin.yaml; a later version refuses them", notSigned, len(catalog))
+	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
+}
+
+// verifySystemPlugin checks p's files in the bundle with its key.
+func verifySystemPlugin(bundle fs.FS, pubkey []byte, p systemPluginInfo) error {
+	pk, _, err := agentplugin.LoadPublicKeyFromBytes(pubkey)
+	if err != nil {
+		return err
+	}
+	manifest, wasm, sig, err := readSystemBundle(bundle, p.ID, p.Version)
+	if err != nil {
+		return err
+	}
+	_, err = agentplugin.VerifyPackage(pk, manifest, wasm, sig)
+	return err
 }
 
 // notBundled remembers the plugins already logged as missing from the

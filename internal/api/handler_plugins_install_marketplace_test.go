@@ -46,7 +46,7 @@ func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 	// (#475): nothing stored, unknown publishers not allowed.
 	pub := newTestPublisher(t)
 	manifest := pub.manifest("com.example.x", "1.0.0")
-	sig := []byte("MINISIG-FAKE")
+	sig := pub.sign(t, manifest, wasm)
 	wasmHash := sha256.Sum256(wasm)
 
 	catalogRow := MarketplaceRow{

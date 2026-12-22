@@ -55,14 +55,15 @@ func signedPluginDir(t *testing.T) string {
 		t.Fatal(err)
 	}
 	wasm := []byte("\x00asm-not-really")
-	sig, err := plugin.Sign(sk, wasm, "test")
+	manifest := strings.Replace(installTestManifest, "KEYID", plugin.HumanKeyID(pk), 1)
+	sig, err := plugin.SignPackage(sk, []byte(manifest), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]string{
-		"plugin.yaml":        strings.Replace(installTestManifest, "KEYID", plugin.HumanKeyID(pk), 1),
+		"plugin.yaml":        manifest,
 		"hello.wasm":         string(wasm),
-		"hello.wasm.minisig": plugin.EncodeSignature(sig),
+		"hello.wasm.minisig": string(sig),
 		"publisher.pub":      plugin.EncodePublicKey(pk, ""),
 	}
 	for name, data := range files {

@@ -269,7 +269,7 @@ func TestRoute_UsesCallingInstanceState(t *testing.T) {
 	var seen []string
 	fn := base.route(func(pctx *pluginCtx, _ context.Context, _ *extism.CurrentPlugin, _ []uint64) {
 		seen = append(seen, pctx.correlationID())
-	})
+	}, nil, nil)
 	fn(context.WithValue(context.Background(), instanceCtxKey{}, a), nil, nil)
 	fn(context.WithValue(context.Background(), instanceCtxKey{}, b), nil, nil)
 	fn(context.Background(), nil, nil)

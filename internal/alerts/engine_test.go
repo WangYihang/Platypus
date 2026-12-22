@@ -347,8 +347,11 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 		cover.Missing(reason)
 	}
 	var audit any = containers.Audit{Coverage: cover, RulesVersion: head.RulesVersion, Runtimes: head.Runtimes}
-	if kind == storage.InventoryKindAutostart {
+	switch kind {
+	case storage.InventoryKindAutostart:
 		audit = autostart.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
+	case storage.InventoryKindCredentialFiles:
+		audit = hostaudit.Audit{Coverage: cover, RulesVersion: head.RulesVersion, OwnersMissing: head.OwnersMissing}
 	}
 	payload, err := json.Marshal(audit)
 	w.must(err)
@@ -359,9 +362,12 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	snap := &storage.HostSnapshot{
 		HostID: w.host.ID, ProjectID: w.host.ProjectID, CollectedAtUnix: w.now.Unix(), Payload: payload, ContentHash: fmt.Sprint(head, findings),
 	}
-	if kind == storage.InventoryKindAutostart {
+	switch kind {
+	case storage.InventoryKindAutostart:
 		w.must(w.db.Autostart().Save(w.Context(), snap, nil, rows))
-	} else {
+	case storage.InventoryKindCredentialFiles:
+		w.must(w.db.HostAudits(kind).Save(w.Context(), snap, nil, rows))
+	default:
 		w.must(w.db.Containers().Save(w.Context(), snap, nil, nil, rows))
 	}
 	w.recorded(kind)
@@ -371,14 +377,14 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 func TestKindFindings(t *testing.T) {
 	v1 := kindHead{RulesVersion: 1}
 	partial := kindHead{RulesVersion: 1, IncompleteReasons: []string{"entries left out"}}
-	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers} {
+	for _, kind := range []string{storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles} {
 		t.Run(kind, func(t *testing.T) {
 			w := newWorld(t, 1)
 			w.collect(kind, v1, map[string]string{"old": "critical"})
 			w.want(w.titles()) // the baseline
 			w.collect(kind, v1, map[string]string{"old": "critical", "a": "high", "low": "medium"})
 			w.want(w.titles(storage.AlertOpen), "a")
-			if a := w.alerts()[0]; a.Detail != "Found by the collection of "+kind+"." {
+			if a := w.alerts()[0]; a.Detail != "Found by the collection of "+strings.ReplaceAll(kind, "_", " ")+"." {
 				t.Fatalf("detail = %q", a.Detail)
 			}
 			w.ack(w.alerts())

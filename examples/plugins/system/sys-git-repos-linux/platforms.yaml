@@ -1,0 +1,11 @@
+# See docs/design/website.md for the format.
+feature: git-repos
+reads: HEAD, references and the configuration of repositories. It does not run git.
+probe:
+  # A repository made by hand: git need not be installed.
+  seed: |
+    mkdir -p /srv/matrix/.git/refs/heads /srv/matrix/.git/objects
+    echo "ref: refs/heads/main" > /srv/matrix/.git/HEAD
+  method: collect_git_repos
+  expect: items
+  contains: /srv/matrix

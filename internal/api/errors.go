@@ -143,7 +143,11 @@ func badRequest(c *gin.Context, format string, args ...any) {
 
 // upstreamError reports a failed exchange with an agent.
 func upstreamError(c *gin.Context, what string, err error) {
-	writeError(c, &operations.Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err})
+	writeError(c, upstream(what, err))
+}
+
+func upstream(what string, err error) *operations.Error {
+	return &operations.Error{Kind: apierror.CodeUpstream, Msg: what + ": " + err.Error(), Err: err}
 }
 
 // writeUnparsed answers a request whose body could not be parsed: check

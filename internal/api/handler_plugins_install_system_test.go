@@ -11,7 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -65,14 +64,12 @@ func stageSystemBundle(t *testing.T, dataDir, pluginID, version string) (wasm []
 	if err := os.MkdirAll(pluginRoot, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// The embedded system publisher key: installs signed by it skip
-	// the server's publisher trust check (#475).
 	if err := os.WriteFile(filepath.Join(root, "publisher.pub"),
-		[]byte(plugin.SystemPublisherKey), 0o600); err != nil {
+		[]byte(bundlePublisher(t).Pubkey), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(pluginRoot, "plugin.yaml"),
-		manifestFor(pluginID, version, plugin.SystemPublisherKeyID()), 0o600); err != nil {
+	manifest := bundlePublisher(t).manifest(pluginID, version)
+	if err := os.WriteFile(filepath.Join(pluginRoot, "plugin.yaml"), manifest, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	wasm = []byte("FAKE-SYSTEM-WASM-BYTES")
@@ -80,7 +77,7 @@ func stageSystemBundle(t *testing.T, dataDir, pluginID, version string) (wasm []
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(pluginRoot, "x.wasm.minisig"),
-		[]byte("FAKE-SIG"), 0o600); err != nil {
+		bundlePublisher(t).sign(t, manifest, wasm), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return wasm
@@ -132,6 +129,7 @@ func TestInstallFromSystem_HappyPath(t *testing.T) {
 		},
 	)
 
+	bundlePublisher(t).trust(t, a.fixture.DB)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	h := NewAgentPluginsHandler(a.svc).WithSystemBundle(os.DirFS(filepath.Join(dataDir, "system-plugins")))

@@ -55,6 +55,14 @@ function joinPath(dir: string, name: string): string {
     return trimmed === "" ? `/${name}` : `${trimmed}/${name}`;
 }
 
+/** checkBytesWritten throws unless the host wrote all sent bytes. */
+export function checkBytesWritten(written: number | undefined, sent: number): number {
+    if (written !== sent) {
+        throw new Error(`the host confirmed ${written ?? 0} of ${sent} bytes; the file there may be incomplete`);
+    }
+    return sent;
+}
+
 /**
  * uploadFile streams `file` to the named directory on the agent.
  * Resolves with the server's bytes_written + transfer_id; rejects
@@ -88,10 +96,10 @@ export async function uploadFile(opts: UploadFileOptions): Promise<UploadFileRes
     try {
         body = await resp.json();
     } catch {
-        // Tolerate empty bodies — fall back to header-derived metadata.
+        // No JSON: the check below fails, nothing confirmed the bytes.
     }
     const transferId = body.transfer_id || resp.headers.get("X-Transfer-Id") || "";
-    const bytesWritten = body.bytes_written ?? opts.file.size;
+    const bytesWritten = checkBytesWritten(body.bytes_written, opts.file.size);
     opts.onProgress?.(bytesWritten, opts.file.size);
     return { transferId, bytesWritten };
 }
