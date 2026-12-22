@@ -148,7 +148,11 @@ function offlineRow(slug: string, h: HostSummary): AttentionRow | null {
         tone: "neutral",
         title: `${plural(n, "host")} offline`,
         detail: n === 1 ? `${who} has been away for ${away}.` : `${who}. The longest has been away for ${away}.`,
-        action: { label: n === 1 ? "View host" : "View hosts", to: hostsHref(slug, { status: "offline" }) },
+        // The list has the long gone too, after these.
+        action: {
+            label: n === 1 ? "View host" : "View hosts",
+            to: hostsHref(slug, { status: "offline", sort: "last_seen", desc: "true" }),
+        },
     };
 }
 
@@ -173,7 +177,7 @@ function agentsRow(slug: string, s: AgentUpgradeSummary): AttentionRow | null {
             ? `${plural(hosts.length, "agent is", "agents are")} ${tooOld}`
             : `${plural(hosts.length, "agent has", "agents have")} an update`,
         detail: !all && heldBack.length > 0 ? `${runs} ${plural(heldBack.length, "is", "are")} ${tooOld}.` : runs,
-        action: { label: hosts.length === 1 ? "Show host" : "Show hosts", to: hostsHref(slug, { agent: "outdated" }) },
+        action: { label: hosts.length === 1 ? "Show host" : "Show hosts", to: hostsHref(slug, { agent: "outdated", status: "online" }) },
     };
 }
 

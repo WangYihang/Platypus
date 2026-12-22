@@ -130,8 +130,8 @@ describe("attention", () => {
         expect(a.rows.map((r) => ("to" in r.action ? r.action.to : r.action.upgrade.length))).toEqual([
             "/projects/shop/security?severity=critical,high",
             "/projects/shop/hosts/enrollment/approvals",
-            "/projects/shop/hosts?status=offline",
-            "/projects/shop/hosts?agent=outdated",
+            "/projects/shop/hosts?status=offline&sort=last_seen&desc=true",
+            "/projects/shop/hosts?agent=outdated&status=online",
             1,
         ]);
         // Red is for security, offline is grey.

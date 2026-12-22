@@ -8,6 +8,10 @@ import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), bulkTagHosts: vi.fn() }));
 
+const role = vi.hoisted(() => ({ value: "admin" }));
+vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => role.value }));
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => vi.fn() }));
+
 import { toast } from "sonner";
 import { BulkActionButtons, TagBulkMenu, useBulkActions } from "./bulkActions";
 
@@ -18,8 +22,8 @@ function Harness({ tags = [], total = 0, loadAll = vi.fn() }: { tags?: string[];
     const bulk = useBulkActions("p1");
     return (
         <>
-            <BulkActionButtons hosts={hosts} start={bulk.start} />
-            <TagBulkMenu tags={tags} total={total} loadAll={loadAll} start={bulk.start} />
+            <BulkActionButtons hosts={hosts} actions={bulk.actions} start={bulk.start} />
+            <TagBulkMenu tags={tags} total={total} loadAll={loadAll} actions={bulk.actions} start={bulk.start} />
             {bulk.dialog}
         </>
     );
@@ -27,7 +31,20 @@ function Harness({ tags = [], total = 0, loadAll = vi.fn() }: { tags?: string[];
 
 beforeEach(() => {
     vi.clearAllMocks();
+    role.value = "admin";
     vi.mocked(bulkTagHosts).mockResolvedValue({ hosts: 2, changed: 2 });
+});
+
+describe("who may do what", () => {
+    it.each([
+        ["admin", ["Run command…", "Tag…", "Upgrade…", "Install plugin…"]],
+        ["operator", ["Run command…"]],
+        ["viewer", []],
+    ])("%s", (name, labels) => {
+        role.value = name;
+        renderWithQueryClient(<Harness tags={["env=prod"]} />);
+        expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(labels);
+    });
 });
 
 describe("the menu for a tag filter", () => {

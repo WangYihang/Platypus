@@ -26,8 +26,8 @@ test("each problem has a count, a sentence and one way on", async ({ page }) => 
     for (const [link, to] of [
         ["Open findings", /\/security\?severity=critical/],
         ["Review host", /\/hosts\/enrollment\/approvals$/],
-        ["View hosts", /\/hosts\?status=offline$/],
-        ["Show hosts", /\/hosts\?agent=outdated$/],
+        ["View hosts", /\/hosts\?status=offline&sort=last_seen&desc=true$/],
+        ["Show hosts", /\/hosts\?agent=outdated&status=online$/],
     ] as const) {
         await attention(page).getByRole("link", { name: link, exact: true }).click();
         await expect(page).toHaveURL(to);

@@ -7,6 +7,7 @@
 // surfaces as a 404.
 
 import { authJSON } from "../../auth";
+import { type BulkTask, postJSON } from "../bulk";
 import { type Page, pagePath } from "../paging";
 
 /** How the server classifies the key that signs a plugin (#475):
@@ -349,8 +350,8 @@ export type BulkInstallSource =
     | { kind: "files"; build: InstallFromFilesArgs }
     | { kind: "marketplace"; pluginID: string; version: string; grantedCapabilities: string[] };
 
-/** One agent's outcome of a bulk install. Mirrors bulkInstallRow in
- *  internal/api/handler_plugins_bulk_install.go. */
+/** One agent's outcome of a bulk install or upgrade. Mirrors
+ *  operations.BulkInstallReply. */
 export interface BulkInstallRow {
     agent_id: string;
     /** needs_approval: the agent has the plugin and the build widens
@@ -392,25 +393,17 @@ export interface ScopeChange {
     digest: string;
 }
 
-export interface BulkInstallResponse {
-    plugin_id: string;
-    version: string;
-    results: BulkInstallRow[];
-}
-
 /**
- * Install one plugin on many agents of a project (#508). The build is
- * sent once; the server installs it on each agent, four at a time,
- * and answers when every agent is done. At most 500 agents, all in
- * the project; selector is recorded in the activity log only.
+ * Install one plugin on many agents of a project (#508), as a bulk task.
+ * The build is sent once; the server installs it on each agent, four at a
+ * time. At most 500 agents, all in the project.
  */
-export async function bulkInstallPlugin(
+export async function startBulkInstall(
     pid: string,
     agentIDs: string[],
     selector: string,
     source: BulkInstallSource,
-    approve?: ScopeApproval,
-): Promise<BulkInstallResponse> {
+): Promise<BulkTask> {
     const build =
         source.kind === "files"
             ? {
@@ -429,15 +422,12 @@ export async function bulkInstallPlugin(
                   version: source.version,
                   granted_capabilities: source.grantedCapabilities,
               };
-    const r = await authJSON<BulkInstallResponse>(
-        `/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/install_plugin`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ agent_ids: agentIDs, selector: selector || undefined, ...build, ...approvalBody(approve) }),
-        },
-    );
-    return { ...r, results: r.results ?? [] };
+    return postJSON(`/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/install_plugin`, {
+        agent_ids: agentIDs,
+        selector: selector || undefined,
+        ...build,
+        async: true,
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -553,33 +543,24 @@ export async function listAllPluginUpdates(pid: string): Promise<PluginUpdate[]>
 }
 
 /**
- * Upgrade one plugin to a marketplace version on many agents. With
- * approve, the agents whose scope change has that digest are upgraded
- * too; other widening hosts report needs_approval.
+ * Upgrade one plugin to a marketplace version on many agents, as a bulk
+ * task. A host whose scope the change widens is not touched and waits for
+ * an approval (retryBulkTask).
  */
-export async function bulkUpgradePlugin(
+export function startBulkPluginUpgrade(
     pid: string,
     agentIDs: string[],
     selector: string,
     pluginID: string,
     version: string,
-    approve?: ScopeApproval,
-): Promise<BulkInstallResponse> {
-    const r = await authJSON<BulkInstallResponse>(
-        `/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/upgrade_plugin`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                agent_ids: agentIDs,
-                selector: selector || undefined,
-                plugin_id: pluginID,
-                version,
-                ...approvalBody(approve),
-            }),
-        },
-    );
-    return { ...r, results: r.results ?? [] };
+): Promise<BulkTask> {
+    return postJSON(`/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/upgrade_plugin`, {
+        agent_ids: agentIDs,
+        selector,
+        plugin_id: pluginID,
+        version,
+        async: true,
+    });
 }
 
 // ---------------------------------------------------------------------------

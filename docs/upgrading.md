@@ -235,6 +235,7 @@ Agents upgrade themselves from the server's distributor, one from its
 host page or many with a batch
 ([Bulk actions → Upgrade agents](hosts.md#upgrade-agents)), and only to
 a strictly newer version. A batch survives a restart of the server
+and is followed under *Activity → Tasks*
 ([bulk tasks](hosts.md#bulk-tasks)). Do not start one while servers are
 being rolled out from a release that keeps batches in memory: an old
 replica does not see the batches of a new one and may upgrade the same

@@ -1807,7 +1807,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "one kind only: exec, agent_upgrade, plugin_install or plugin_upgrade",
+                        "description": "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade",
                         "name": "kind",
                         "in": "query"
                     },
@@ -1983,7 +1983,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "In request order. A command's output is left out; an agent upgrade has\nits progress (upgrade), a plugin install or upgrade its outcome (plugin).\nHost states: queued, running, succeeded, failed, offline (nothing was\nsent), cancelled (nothing was sent), unknown (the server stopped or lost\nthe agent after it may have sent the request, which may have taken effect).",
+                "description": "In request order. A host that ran a command has its exit_code and the first\n200 bytes of its output (stderr if it failed and wrote any, else stdout), an\nagent upgrade its progress (upgrade), a plugin install or upgrade its outcome (plugin).\nHost states: queued, running, succeeded, failed, offline (nothing was\nsent), cancelled (nothing was sent), unknown (the server stopped or lost\nthe agent after it may have sent the request, which may have taken effect).",
                 "produces": [
                     "application/json"
                 ],
@@ -6091,6 +6091,10 @@ const docTemplate = `{
                 "error": {
                     "type": "string"
                 },
+                "exit_code": {
+                    "description": "ExitCode and Output are those of a host that ran a command: its exit\ncode and the start of what it printed, for a list. A command that\nfailed shows its stderr, if it wrote any.",
+                    "type": "integer"
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -6098,6 +6102,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "hostname": {
+                    "type": "string"
+                },
+                "output": {
                     "type": "string"
                 },
                 "plugin": {
@@ -8670,6 +8677,10 @@ const docTemplate = `{
                 "error": {
                     "type": "string"
                 },
+                "exit_code": {
+                    "description": "ExitCode and Output are those of a host that ran a command: its exit\ncode and the start of what it printed, for a list. A command that\nfailed shows its stderr, if it wrote any.",
+                    "type": "integer"
+                },
                 "finished_at_ms": {
                     "type": "integer"
                 },
@@ -8677,6 +8688,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "hostname": {
+                    "type": "string"
+                },
+                "output": {
                     "type": "string"
                 },
                 "plugin": {

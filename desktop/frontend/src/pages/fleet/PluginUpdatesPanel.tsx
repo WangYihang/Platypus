@@ -24,7 +24,7 @@ type Open = { update: PluginUpdate; hosts: Host[]; key: number };
 // those hosts. Paged by plugin id like the server; hidden when no
 // plugin is behind.
 export default function PluginUpdatesPanel({ projectID }: { projectID: string }) {
-    const list = usePagedList(["plugin-updates-paged", projectID], (cursor) => listPluginUpdates(projectID, cursor));
+    const list = usePagedList([...qk.pluginUpdates(projectID), "pages"], (cursor) => listPluginUpdates(projectID, cursor));
     const behind = useMemo(() => (list.items ?? []).filter((u) => u.hosts_behind > 0 && u.latest_version), [list.items]);
     const qc = useQueryClient();
     const [open, setOpen] = useState<Open | null>(null);

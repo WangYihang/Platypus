@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // Reading, cancelling and retrying stored bulk tasks (#533). The
@@ -20,7 +22,7 @@ import (
 // ListBulkTasksRequest lists a project's bulk tasks, newest first.
 type ListBulkTasksRequest struct {
 	Project string
-	// Kind lists one kind only.
+	// Kind lists these kinds only, separated by commas.
 	Kind string
 	// Active, a boolean as the query string gives it, lists unfinished
 	// tasks only.
@@ -120,6 +122,11 @@ type BulkTaskHostView struct {
 	// Reply is the answer of a host that ran a command, on a single
 	// host only.
 	Reply *BulkReply `json:"-"`
+	// ExitCode and Output are those of a host that ran a command: its exit
+	// code and the start of what it printed, for a list. A command that
+	// failed shows its stderr, if it wrote any.
+	ExitCode *int32 `json:"exit_code,omitempty"`
+	Output   string `json:"output,omitempty"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
 	// absent before the agent said anything.
 	Upgrade *UpgradeOutcome `json:"upgrade,omitempty"`
@@ -183,10 +190,16 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 			return nil, Errorf(KindInvalidArgument, "active must be true or false")
 		}
 	}
-	if _, ok := s.bulk.kinds[req.Kind]; req.Kind != "" && !ok {
-		return nil, Errorf(KindInvalidArgument, "unknown kind %q", req.Kind)
+	var only []string
+	if req.Kind != "" {
+		only = strings.Split(req.Kind, ",")
 	}
-	if f.Kinds, err = s.visibleBulkKinds(ctx, c, req.Kind); err != nil {
+	for _, kind := range only {
+		if _, ok := s.bulk.kinds[kind]; !ok {
+			return nil, Errorf(KindInvalidArgument, "unknown kind %q", kind)
+		}
+	}
+	if f.Kinds, err = s.visibleBulkKinds(ctx, c, only); err != nil {
 		return nil, err
 	}
 	tasks, next, err := s.db.BulkTasks().List(ctx, f)
@@ -201,12 +214,12 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 	return out, nil
 }
 
-// visibleBulkKinds lists the kinds (or only, when set) whose tasks the
+// visibleBulkKinds lists the kinds (of only, when set) whose tasks the
 // caller may see in the call's project.
-func (s *Service) visibleBulkKinds(ctx context.Context, c *Call, only string) ([]string, error) {
+func (s *Service) visibleBulkKinds(ctx context.Context, c *Call, only []string) ([]string, error) {
 	var kinds []string
 	for name, kind := range s.bulk.kinds {
-		if only != "" && name != only {
+		if len(only) > 0 && !slices.Contains(only, name) {
 			continue
 		}
 		err := s.mayInProject(ctx, c.Caller, kind.action, c.Resource.ProjectID)
@@ -274,8 +287,7 @@ func (s *Service) listBulkTaskHosts(ctx context.Context, c *Call, req *ListBulkT
 		return nil, err
 	}
 	t := c.Object.(*storage.BulkTask)
-	// Only the output of commands is too long for a list.
-	f := storage.BulkHostFilter{Results: t.Kind != bulkKindExec, PageOpts: page}
+	f := storage.BulkHostFilter{PageOpts: page}
 	if req.State != "" {
 		f.States = strings.Split(req.State, ",")
 		if err := checkBulkStates(f.States, storage.BulkStates); err != nil {
@@ -315,6 +327,9 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		if h.Result != "" {
 			r := bulkExecReply(h)
 			v.Reply = &r
+			if ex := r.Resp.GetExec(); ex != nil {
+				v.ExitCode, v.Output = &ex.ExitCode, outputPreview(ex)
+			}
 		}
 	case bulkKindAgentUpgrade:
 		v.Upgrade = upgradeOutcomeOf(h)
@@ -322,6 +337,20 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.Plugin = pluginResultOf(h)
 	}
 	return v
+}
+
+// maxOutputPreview is the bytes of a command's output a host list shows.
+const maxOutputPreview = 200
+
+// outputPreview is the start of what a command printed: of its stderr
+// when it failed and wrote any, else of its stdout.
+func outputPreview(ex *v2pb.ExecResponse) string {
+	out := ex.Stdout
+	if ex.ExitCode != 0 && len(bytes.TrimSpace(ex.Stderr)) > 0 {
+		out = ex.Stderr
+	}
+	out = bytes.TrimSpace(out)
+	return strings.ToValidUTF8(string(out[:min(len(out), maxOutputPreview)]), "")
 }
 
 func (s *Service) getBulkTaskHost(ctx context.Context, c *Call, req *BulkTaskHostRequest) (*BulkTaskHostView, error) {

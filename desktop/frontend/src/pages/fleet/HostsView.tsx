@@ -84,11 +84,23 @@ function HostsTable() {
                 rowID={hostID}
                 rowHref={(h) => hostHref(project.slug, h.id)}
                 search="Search name, OS or IP"
-                selection={{
-                    label: hostName,
-                    actions: (hosts) => <BulkActionButtons hosts={hosts} start={bulk.start} />,
-                }}
-                toolbar={<TagBulkMenu tags={filters.tag} total={total ?? 0} loadAll={loadAll} start={bulk.start} />}
+                selection={
+                    bulk.actions.length > 0
+                        ? {
+                              label: hostName,
+                              actions: (hosts) => <BulkActionButtons hosts={hosts} actions={bulk.actions} start={bulk.start} />,
+                          }
+                        : undefined
+                }
+                toolbar={
+                    <TagBulkMenu
+                        tags={filters.tag}
+                        total={total ?? 0}
+                        loadAll={loadAll}
+                        actions={bulk.actions}
+                        start={bulk.start}
+                    />
+                }
                 banner={pending.length > 0 && <PendingHosts hosts={pending} />}
                 empty={<NoHosts projectID={project.id} pending={pending.length > 0} />}
             />

@@ -10,6 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/cn";
 
 interface Props {
     open: boolean;
@@ -18,6 +19,10 @@ interface Props {
     description?: ReactNode;
     submitLabel?: string;
     submitDisabled?: boolean;
+    // For what cannot be undone, such as running a command.
+    destructive?: boolean;
+    // Room for a list or two columns.
+    wide?: boolean;
     // The dialog is busy until this settles; if it throws, the error shows
     // in the dialog. Closing on success is up to the caller. With
     // react-hook-form pass form.handleSubmit(save).
@@ -25,6 +30,7 @@ interface Props {
     // More buttons beside submit, such as "Add another" or "Back".
     extraActions?: ReactNode;
     children: ReactNode;
+    "data-testid"?: string;
 }
 
 // FormDialog is a dialog that collects input: the heading, the fields and
@@ -36,9 +42,12 @@ export default function FormDialog({
     description,
     submitLabel = "Save",
     submitDisabled = false,
+    destructive = false,
+    wide = false,
     onSubmit,
     extraActions,
     children,
+    "data-testid": testID,
 }: Props) {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<unknown>(null);
@@ -68,7 +77,8 @@ export default function FormDialog({
     return (
         <Dialog open={open} onOpenChange={change}>
             <DialogContent
-                className="max-h-[calc(100vh-2rem)] overflow-y-auto"
+                className={cn("max-h-[calc(100vh-2rem)] overflow-y-auto", wide && "sm:max-w-3xl")}
+                data-testid={testID}
                 {...(description ? {} : { "aria-describedby": undefined })}
             >
                 <form onSubmit={(e) => void submit(e)} className="grid min-w-0 gap-4">
@@ -83,7 +93,7 @@ export default function FormDialog({
                             Cancel
                         </Button>
                         {extraActions}
-                        <Button type="submit" loading={submitting} disabled={submitDisabled}>
+                        <Button type="submit" variant={destructive ? "destructive" : "default"} loading={submitting} disabled={submitDisabled}>
                             {submitLabel}
                         </Button>
                     </DialogFooter>

@@ -92,7 +92,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "one kind only: exec, agent_upgrade, plugin_install or plugin_upgrade"
+// @Param       kind   query string false "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
@@ -141,8 +141,9 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // listBulkTaskHosts lists the hosts of a bulk task.
 //
 // @Summary     List a bulk task's hosts
-// @Description In request order. A command's output is left out; an agent upgrade has
-// @Description its progress (upgrade), a plugin install or upgrade its outcome (plugin).
+// @Description In request order. A host that ran a command has its exit_code and the first
+// @Description 200 bytes of its output (stderr if it failed and wrote any, else stdout), an
+// @Description agent upgrade its progress (upgrade), a plugin install or upgrade its outcome (plugin).
 // @Description Host states: queued, running, succeeded, failed, offline (nothing was
 // @Description sent), cancelled (nothing was sent), unknown (the server stopped or lost
 // @Description the agent after it may have sent the request, which may have taken effect).

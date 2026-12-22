@@ -1,24 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 
-const toastMocks = vi.hoisted(() => ({
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
-}));
-vi.mock("sonner", () => ({ toast: toastMocks }));
+const openTask = vi.hoisted(() => vi.fn());
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => openTask }));
+const role = vi.hoisted(() => ({ value: "admin" }));
+vi.mock("@/lib/useProjectRole", () => ({ useProjectRole: () => role.value }));
 
 vi.mock("../../lib/api", () => ({
     getAgentUpgradeSummary: vi.fn(),
     startBulkAgentUpgrade: vi.fn(),
-    getAgentUpgradeBatch: vi.fn(),
 }));
 
 import {
-    type AgentUpgradeBatch,
     type AgentUpgradeSummary,
-    getAgentUpgradeBatch,
     getAgentUpgradeSummary,
     startBulkAgentUpgrade,
 } from "../../lib/api";
@@ -29,7 +23,6 @@ import { confirmWith } from "@/testing/dialogs";
 
 const summaryMock = vi.mocked(getAgentUpgradeSummary);
 const startMock = vi.mocked(startBulkAgentUpgrade);
-const batchMock = vi.mocked(getAgentUpgradeBatch);
 
 const block = (plugin_id: string) => ({
     plugin_id,
@@ -74,33 +67,9 @@ const empty: AgentUpgradeSummary = {
     held_back_plugin_count: 0, hosts: [],
 };
 
-function batch(done: boolean): AgentUpgradeBatch {
-    return {
-        id: "b1", project_id: "p1", target_version: "1.6.0", channel: "stable",
-        max_concurrency: 4, created_at_ms: 1, done,
-        items: [
-            {
-                agent_id: "a1", host_id: "h1", hostname: "alpha",
-                ...(done
-                    ? { state: "exited" as const, resolved_version: "1.6.0" }
-                    : { state: "running" as const, phase: "PHASE_DOWNLOAD", bytes_done: 1, bytes_total: 4 }),
-            },
-            {
-                agent_id: "a2", host_id: "h2", hostname: "bravo",
-                ...(done
-                    ? { state: "failed" as const, error_code: "signature_mismatch" }
-                    : { state: "queued" as const }),
-            },
-            {
-                agent_id: "a3", host_id: "h3", hostname: "charlie",
-                state: "skipped_offline", error_message: "agent not connected",
-            },
-        ],
-    };
-}
-
 beforeEach(() => {
     vi.clearAllMocks();
+    role.value = "admin";
 });
 
 describe("<AgentUpgradeBanner>", () => {
@@ -131,10 +100,9 @@ describe("<AgentUpgradeBanner>", () => {
         expect(screen.getByRole("checkbox", { name: "Select charlie" })).toBeDisabled();
     });
 
-    it("upgrades all affected hosts and shows per-host progress until done", async () => {
+    it("upgrades all affected hosts and leads to the task", async () => {
         summaryMock.mockResolvedValue(affected);
-        startMock.mockResolvedValue(batch(false));
-        batchMock.mockResolvedValueOnce(batch(false)).mockResolvedValue(batch(true));
+        startMock.mockResolvedValue({ id: "b1" });
         renderWithQueryClient(<AgentUpgradeBanner projectID="p1" />);
 
         fireEvent.click(await screen.findByTestId("agent-upgrade-all"));
@@ -146,34 +114,12 @@ describe("<AgentUpgradeBanner>", () => {
                 channel: "stable",
             }),
         );
-
-        // Running: per-host state while the batch is in flight.
-        const status = await screen.findByTestId("agent-upgrade-batch-status");
-        expect(status.textContent).toContain("1 of 3 done");
-        expect(screen.getByTestId("agent-upgrade-item-a1").dataset.state).toBe("running");
-        expect(screen.getByTestId("agent-upgrade-item-a1").textContent).toContain("download 25%");
-        expect(screen.getByTestId("agent-upgrade-item-a3").textContent).toContain("skipped: offline");
-        expect(screen.getByTestId("agent-upgrade-all")).toBeDisabled();
-
-        // Polling picks up the finished batch; the summary is refetched.
-        await waitFor(
-            () =>
-                expect(screen.getByTestId("agent-upgrade-batch-status").textContent).toBe(
-                    "Upgrade finished: 1 upgraded, 1 failed, 1 skipped",
-                ),
-            { timeout: 5000 },
-        );
-        expect(batchMock).toHaveBeenCalledWith("p1", "b1");
-        expect(screen.getByTestId("agent-upgrade-item-a2").textContent).toContain("signature_mismatch");
-        expect(toastMocks.warning).toHaveBeenCalledWith(
-            "Agent upgrade finished: 1 upgraded, 1 failed, 1 skipped",
-        );
-        await waitFor(() => expect(summaryMock.mock.calls.length).toBeGreaterThan(1));
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith({ id: "b1" }));
     });
 
     it("upgrades only the selected hosts", async () => {
         summaryMock.mockResolvedValue(affected);
-        startMock.mockResolvedValue(batch(true));
+        startMock.mockResolvedValue({ id: "b1" });
         renderWithQueryClient(<AgentUpgradeBanner projectID="p1" />);
 
         fireEvent.click(await screen.findByTestId("agent-upgrade-toggle"));
@@ -197,7 +143,17 @@ describe("<AgentUpgradeBanner>", () => {
         fireEvent.click(await screen.findByTestId("agent-upgrade-all"));
         await confirmWith("Upgrade");
         expect(await screen.findByText("Forbidden")).toBeInTheDocument();
-        expect(screen.queryByTestId("agent-upgrade-batch")).toBeNull();
+        expect(openTask).not.toHaveBeenCalled();
+    });
+
+    it("tells an operator, who may not upgrade", async () => {
+        role.value = "operator";
+        summaryMock.mockResolvedValue(affected);
+        renderWithQueryClient(<AgentUpgradeBanner projectID="p1" />);
+        fireEvent.click(await screen.findByTestId("agent-upgrade-toggle"));
+        expect(screen.getByTestId("agent-upgrade-host-a1")).toBeInTheDocument();
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(screen.queryByRole("button", { name: /^Upgrade/ })).toBeNull();
     });
 });
 

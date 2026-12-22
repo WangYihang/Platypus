@@ -347,28 +347,31 @@ function ViewControls({ columns, visibility }: Pick<Props, "columns" | "visibili
 
 function PhoneFilters({ id, state, columns, filters }: Props) {
     const sort = state.sort;
+    const sortable = columns.filter((c) => c.sort);
     return (
         <div id={`${id}-filters`} className="grid gap-4 rounded-lg border border-border p-4">
-            {columns.some((c) => c.sort) && <div className="flex items-center gap-3 text-sm text-text-secondary">
-                Sort by
-                <OptionSelect
-                    aria-label="Sort by"
-                    size="sm"
-                    className="min-w-0 flex-1"
-                    value={sort?.id ?? ""}
-                    placeholder="Default order"
-                    onChange={(to) => state.setSort({ id: to, desc: false })}
-                    options={columns.filter((c) => c.sort).map((c) => ({ value: c.id, label: c.header }))}
-                />
-                <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!sort}
-                    onClick={() => sort && state.setSort({ id: sort.id, desc: !sort.desc })}
-                >
-                    {sort?.desc ? "Descending" : "Ascending"}
-                </Button>
-            </div>}
+            {sortable.length > 0 && (
+                <div className="flex items-center gap-3 text-sm text-text-secondary">
+                    Sort by
+                    <OptionSelect
+                        aria-label="Sort by"
+                        size="sm"
+                        className="min-w-0 flex-1"
+                        value={sort?.id ?? ""}
+                        placeholder="Default order"
+                        onChange={(to) => state.setSort({ id: to, desc: false })}
+                        options={sortable.map((c) => ({ value: c.id, label: c.header }))}
+                    />
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!sort}
+                        onClick={() => sort && state.setSort({ id: sort.id, desc: !sort.desc })}
+                    >
+                        {sort?.desc ? "Descending" : "Ascending"}
+                    </Button>
+                </div>
+            )}
             {filters.map((f) => {
                 const on = state.filters[f.id];
                 const set = (values: readonly string[]) => state.setFilter(f.id, values);

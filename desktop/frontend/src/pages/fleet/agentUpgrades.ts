@@ -48,6 +48,10 @@ export function upgradeReasons(
     return lines;
 }
 
+/** What an upgrade does to an agent, for its confirmation. */
+export const UPGRADE_STEPS =
+    "Each agent fetches the signed manifest, verifies it, replaces its binary and restarts under the new build; a few run at a time. Offline hosts are not upgraded.";
+
 export function plural(n: number, one: string, many = `${one}s`): string {
     return `${n} ${n === 1 ? one : many}`;
 }

@@ -214,13 +214,13 @@ To install one build on a group of hosts, tick them in the host list and
 choose **Install plugin…**, or filter the list by a tag and use
 **Bulk actions → Install plugin…**: pick a
 marketplace version or the same four files as **Install from files**,
-untick hosts you want to leave out, grant the capabilities once for all
-of them and confirm. The server sends the build to four agents at a
-time (at most 500 per call) and reports each host as installed, failed,
-incompatible, offline or outcome unknown. The install is stored as a
-[bulk task](../hosts.md#bulk-tasks): it goes on after the tab is closed
-or the server restarts, and its result can be read, and the hosts that
-missed out retried, later. The REST route is
+grant the capabilities once for all hosts, untick hosts you want to
+leave out and confirm. The server sends the build to four agents at a
+time (at most 500 per call). The install is a
+[bulk task](../hosts.md#bulk-tasks): its page under *Activity → Tasks*
+shows what became of each host, it goes on after the tab is closed or
+the server restarts, and the hosts that missed out can be retried later.
+The REST route is
 `POST /api/v1/projects/:pid/agents/bulk/install_plugin`, with the same
 artefact fields as the single-agent body above plus `agent_ids` and
 `source`; it needs `plugins:manage` and every agent in the project.
@@ -360,9 +360,10 @@ widening change needs the **I reviewed this change…** box ticked before
 the upgrade is sent, with the change's digest. The fleet **Hosts** view
 shows a **Plugin updates** panel (from `GET .../plugins/updates`) with
 **Upgrade all** per plugin: it opens the bulk dialog with the hosts
-behind, asks you to type their count, runs the bulk upgrade and lists
-each host's result. Hosts that report `needs_approval` are grouped by
-digest; approve a group to upgrade just those hosts.
+behind, asks for confirmation and leads to the page of the
+[bulk task](../hosts.md#bulk-tasks). Hosts whose change needs approval
+are grouped there by digest; approve a group to upgrade just those
+hosts, as a new task.
 
 ## Listing what's installed
 
