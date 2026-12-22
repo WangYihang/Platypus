@@ -201,8 +201,11 @@ func (s snapshotStore) contentHash(ctx context.Context, hostID string) (string, 
 // a kind that is a source of alerts, and when it was made, or ErrNotFound.
 func (db *DB) SnapshotStamp(ctx context.Context, kind, hostID string) (hash string, at int64, err error) {
 	store := findingStores[kind]
-	if kind == InventoryKindSSHAudit {
+	switch kind {
+	case InventoryKindSSHAudit:
 		store.table = sshAuditTable
+	case InventoryKindEnv:
+		store.table = "host_env_snapshots"
 	}
 	query, args := equal(`SELECT content_hash, collected_at_unix FROM `+store.table+` WHERE host_id = ?`, []any{hostID}, "kind", store.kind) //nolint:gosec // G202: constant table name, values bound
 	err = db.QueryRowContext(ctx, query, args...).Scan(&hash, &at)
