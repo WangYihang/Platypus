@@ -1,24 +1,27 @@
 import { type ReactNode, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import FormDialog from "@/components/FormDialog";
 import RelativeTime from "@/components/RelativeTime";
+import IconButton from "@/components/IconButton";
 import StateView from "@/components/StateView";
-import { Button } from "@/components/ui/button";
+import { useCurrentProject } from "@/layout/ProjectShell";
+import { hostHref } from "@/layout/nav";
 import {
     type Host,
-    type ReportFormat,
     type ReportSection,
-    getHostReport,
+    createHostReport,
     getHostReportContents,
     readHostLists,
     reauditHost,
     refreshHostAuthEvents,
     refreshHostAutostart,
     refreshHostCommandHistory,
+    refreshHostContainers,
     refreshHostEnvironment,
     refreshHostSSHAudit,
     rescanHost,
@@ -26,7 +29,6 @@ import {
 import { hostName } from "@/lib/hostName";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
-import { saveBlob } from "@/lib/saveBlob";
 
 async function readList(pid: string, hid: string, section: string) {
     const { hosts } = await readHostLists(pid, section, [hid]);
@@ -41,6 +43,7 @@ const REFRESH: Record<string, (pid: string, hid: string, section: string) => Pro
     ssh: refreshHostSSHAudit,
     logins: refreshHostAuthEvents,
     autostart: refreshHostAutostart,
+    containers: refreshHostContainers,
     environment: refreshHostEnvironment,
     processes: refreshHostEnvironment,
     history: refreshHostCommandHistory,
@@ -57,61 +60,51 @@ interface Props {
 }
 
 // ReportDialog makes a report on a host from what is stored about it, and
-// says beforehand what will be in it and how old that is.
+// says beforehand what will be in it and how old that is. Then it opens it.
 export default function ReportDialog({ host, canRefresh, onClose }: Props) {
     const pid = host.project_id;
+    const project = useCurrentProject();
+    const navigate = useNavigate();
+    const client = useQueryClient();
     const contents = useQuery({
-        queryKey: qk.hostReport(pid, host.id),
+        queryKey: qk.hostReportContents(pid, host.id),
         queryFn: () => getHostReportContents(pid, host.id),
         // The ages must be right.
         staleTime: 0,
     });
     const [off, setOff] = useState<ReadonlySet<string>>(new Set());
     const [commands, setCommands] = useState(false);
+    const [values, setValues] = useState(false);
 
-    const permitted = contents.data?.filter((s) => s.state !== "not_permitted") ?? [];
+    const permitted = contents.data?.sections.filter((s) => s.state !== "not_permitted") ?? [];
     const chosen = permitted.filter((s) => !off.has(s.section)).map((s) => s.section);
+    const mayValues = !!contents.data?.can_see_values;
 
-    async function download(format: ReportFormat) {
-        const { blob, filename } = await getHostReport(pid, host.id, {
-            format,
+    async function create() {
+        const report = await createHostReport(pid, host.id, {
             sections: chosen.length < permitted.length ? chosen : undefined,
             commands,
+            values,
         });
-        saveBlob(blob, filename);
-        toast.success(`Saved ${filename}`);
+        void client.invalidateQueries({ queryKey: qk.hostReports(pid, host.id) });
         onClose();
+        void navigate(`${hostHref(project.slug, host.id, "reports")}?report=${report.id}`);
     }
-    const json = useMutation({
-        mutationFn: () => download("json"),
-        onError: (e) => toast.error(`Could not make the report: ${humanizeError(e)}`),
-    });
 
     return (
         <FormDialog
             open
             onOpenChange={onClose}
             title={`Report on ${hostName(host)}`}
-            description="One file with what the server has stored about this host. Nothing is asked of the host, and no copy is kept. For a PDF, open the HTML file and print it."
-            submitLabel="Download HTML"
-            submitDisabled={chosen.length === 0 || json.isPending}
-            onSubmit={() => download("html")}
-            extraActions={
-                <Button
-                    type="button"
-                    variant="outline"
-                    disabled={chosen.length === 0}
-                    loading={json.isPending}
-                    onClick={() => json.mutate()}
-                >
-                    Download JSON
-                </Button>
-            }
+            description="What the server has stored about this host, in one document. Nothing is asked of the host. The report is kept under Reports and never changes."
+            submitLabel="Create report"
+            submitDisabled={chosen.length === 0}
+            onSubmit={create}
             data-testid="host-report-dialog"
         >
             {contents.data ? (
                 <ul className="divide-y rounded-md border">
-                    {contents.data.map((s) => (
+                    {contents.data.sections.map((s) => (
                         <SectionRow
                             key={s.section}
                             section={s}
@@ -129,13 +122,22 @@ export default function ReportDialog({ host, canRefresh, onClose }: Props) {
             ) : (
                 <StateView state="loading" what="the sections" error={contents.error} onRetry={contents.refetch} />
             )}
-            <div>
-                <CheckboxLabel checked={commands} onChange={setCommands}>
-                    Include commands
-                </CheckboxLabel>
-                <p className="mt-1 text-xs text-text-secondary">
-                    Recorded commands, command lines of processes and what autostart entries run. Passwords can be in
-                    them. Values of environment variables are never in a report.
+            <div className="space-y-1">
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                    <CheckboxLabel checked={commands} onChange={setCommands}>
+                        Include commands
+                    </CheckboxLabel>
+                    <CheckboxLabel checked={values} onChange={setValues} disabled={!mayValues}>
+                        Include environment values
+                    </CheckboxLabel>
+                </div>
+                {contents.data && !mayValues && (
+                    <p className="text-xs text-text-secondary">
+                        Environment values need the permission inventory:secrets.
+                    </p>
+                )}
+                <p className="text-xs text-text-secondary">
+                    Secrets in them are masked by pattern, which can miss one. Read the report before you pass it on.
                 </p>
             </div>
         </FormDialog>
@@ -194,16 +196,6 @@ function Refresh({ host, section: { section, title } }: { host: Host; section: R
     });
     if (!load) return null;
     return (
-        <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`Refresh ${title}`}
-            title="Get it from the host now"
-            loading={run.isPending}
-            onClick={() => run.mutate()}
-        >
-            <RefreshCw />
-        </Button>
+        <IconButton label={`Refresh ${title}`} icon={<RefreshCw />} loading={run.isPending} onClick={() => run.mutate()} />
     );
 }

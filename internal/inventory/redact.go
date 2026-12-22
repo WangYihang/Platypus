@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -114,6 +115,18 @@ func NewRedactor(pol *storage.InventoryPolicy, canSeeValues bool) *Redactor {
 		r.level = RedactAll
 	}
 	return r
+}
+
+// StrictPolicy is pol for a document that leaves the server: masked,
+// whatever pol's mode, by its own name patterns and the default ones.
+func StrictPolicy(pol *storage.InventoryPolicy) *storage.InventoryPolicy {
+	out := storage.InventoryPolicy{}
+	if pol != nil {
+		out = *pol
+	}
+	out.Mode = storage.InventoryModeMasked
+	out.RedactPatterns = slices.Concat(DefaultRedactPatterns, out.RedactPatterns)
+	return &out
 }
 
 // Level is how this redactor masks.

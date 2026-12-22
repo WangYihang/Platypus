@@ -51,7 +51,7 @@ func fill(v reflect.Value, text string) {
 }
 
 var sections = []string{
-	"findings", "alerts", "config", "ssh", "logins", "autostart", "environment", "history", "processes", "listeners", "services", "packages",
+	"findings", "alerts", "config", "ssh", "logins", "autostart", "containers", "environment", "history", "processes", "listeners", "services", "packages",
 }
 
 func filled(text string) *operations.HostReport {
@@ -139,7 +139,7 @@ func TestPolicyAllowsOnlyTheStyle(t *testing.T) {
 }
 
 func TestStatesAndCutLists(t *testing.T) {
-	names := make([]operations.ReportEnvName, 500)
+	names := make([]operations.ReportEnvVar, 500)
 	r := &operations.HostReport{
 		GeneratedAtUnix: 1_800_000_000, Host: operations.ReportHost{Hostname: "web-1", LastSeenAtUnix: 1_799_990_000},
 		Sections: []operations.ReportSection{
@@ -150,7 +150,7 @@ func TestStatesAndCutLists(t *testing.T) {
 			{Section: "history", Title: "Command history", State: operations.ReportLeftOut},
 			{Section: "packages", Title: "Packages", State: operations.ReportFailed, Notes: []string{"The server could not read it."}},
 		},
-		Environment: &operations.ReportList[operations.ReportEnvName]{Items: names, Total: 1240, Order: "by name"},
+		Environment: &operations.ReportList[operations.ReportEnvVar]{Items: names, Total: 1240, Order: "by name"},
 		Services:    &operations.ReportItems{ReportList: operations.ReportList[operations.HostFact]{Order: "by name"}},
 	}
 	page := render(t, r)

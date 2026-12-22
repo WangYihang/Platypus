@@ -183,6 +183,7 @@ func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, e
 func (db *DB) InventoryTimes(ctx context.Context, hostID string) (map[string]int64, error) {
 	tables := map[string]string{
 		InventoryKindEnv: "host_env_snapshots", InventoryKindSSHAudit: sshAuditTable, InventoryKindAutostart: autostartTable,
+		InventoryKindContainers: containersTable,
 	}
 	maps.Copy(tables, hostListTables)
 	parts := []string{

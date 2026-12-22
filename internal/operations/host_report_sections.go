@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,7 +76,9 @@ type HostReport struct {
 	GeneratedBy     string `json:"generated_by"`
 	// Commands: commands are in it, as far as GeneratedBy may see them.
 	Commands bool `json:"commands"`
-	// Redaction of the commands in it, and how many values were masked.
+	// Values: values of environment variables are in it.
+	Values bool `json:"values"`
+	// Redaction of the commands, and how many secrets were masked in all.
 	Redaction    inventory.Redaction `json:"redaction"`
 	MaskedValues int                 `json:"masked_values"`
 	Host         ReportHost          `json:"host"`
@@ -87,7 +90,8 @@ type HostReport struct {
 	SSH         *ReportSSH                 `json:"ssh,omitempty"`
 	Logins      *AuthEventsSummary         `json:"logins,omitempty"`
 	Autostart   *ReportList[ReportEntry]   `json:"autostart,omitempty"`
-	Environment *ReportList[ReportEnvName] `json:"environment,omitempty"`
+	Containers  *ReportContainers          `json:"containers,omitempty"`
+	Environment *ReportList[ReportEnvVar]  `json:"environment,omitempty"`
 	History     *ReportHistory             `json:"history,omitempty"`
 	Processes   *ReportList[ReportProcess] `json:"processes,omitempty"`
 	Listeners   *ReportItems               `json:"listeners,omitempty"`
@@ -107,6 +111,8 @@ type ReportHost struct {
 	FirstSeenAtUnix int64         `json:"first_seen_at_unix,omitempty"`
 	LastSeenAtUnix  int64         `json:"last_seen_at_unix,omitempty"`
 	BootTimeUnix    int64         `json:"boot_time_unix,omitempty"`
+	ArchivedAtUnix  int64         `json:"archived_at_unix,omitempty"`
+	ArchivedBy      string        `json:"archived_by,omitempty"`
 	Tags            []HostTagView `json:"tags"`
 	Note            string        `json:"note,omitempty"`
 	// Facts are its addresses, system, hardware and agent.
@@ -168,14 +174,15 @@ func (b *reportBuild) findings(sec *ReportSection) error {
 	return nil
 }
 
-// evidence is a finding's evidence. That of the agent's sudoers check is
-// a place, two spaces and the rule, which may have a command.
+// evidence is a finding's evidence, with secrets masked. That of the
+// agent's sudoers check is a place, two spaces and the rule, which may
+// have a command.
 func (b *reportBuild) evidence(f *storage.SecurityFinding) string {
-	if b.commands || f.CheckID != "auth.sudoers" {
-		return f.Evidence
+	text := f.Evidence
+	if !b.commands && f.CheckID == "auth.sudoers" {
+		text, _, _ = strings.Cut(text, "  ")
 	}
-	place, _, _ := strings.Cut(f.Evidence, "  ")
-	return place
+	return b.red.Command(text)
 }
 
 func (b *reportBuild) alerts(sec *ReportSection) error {
@@ -191,15 +198,7 @@ func (b *reportBuild) alerts(sec *ReportSection) error {
 	if err != nil {
 		return err
 	}
-	var hidden []string
-	for _, k := range alertKindNames() {
-		if !slices.Contains(kinds, k) {
-			hidden = append(hidden, k)
-		}
-	}
-	if len(hidden) > 0 {
-		sec.incomplete("Not permitted: alerts of the kinds " + strings.Join(hidden, ", ") + ".")
-	}
+	sec.hiddenAlertKinds(kinds)
 	total, err := b.s.db.Alerts().Count(b.ctx, storage.AlertFilter{
 		ProjectID: b.call.Resource.ProjectID, HostID: req.HostID, Kinds: kinds,
 		States: []string{storage.AlertOpen, storage.AlertAcknowledged},
@@ -210,6 +209,16 @@ func (b *reportBuild) alerts(sec *ReportSection) error {
 	list := reportList(page.Alerts, storage.MaxPageLimit, total, "the last seen first")
 	b.out.Alerts = &list
 	return nil
+}
+
+// hiddenAlertKinds says which kinds of alerts are missing when only kinds
+// may be seen.
+func (sec *ReportSection) hiddenAlertKinds(kinds []string) {
+	hidden := slices.DeleteFunc(alertKindNames(), func(k string) bool { return slices.Contains(kinds, k) })
+	note := "Not permitted: alerts of the kinds " + strings.Join(hidden, ", ") + "."
+	if len(hidden) > 0 && !slices.Contains(sec.Notes, note) {
+		sec.incomplete(note)
+	}
 }
 
 // ReportLeak is a secret found in a file, without its text.
@@ -486,6 +495,85 @@ func (b *reportBuild) autostart(sec *ReportSection) error {
 	return nil
 }
 
+// --- containers ---
+
+// ReportContainers are the containers, and how many images there are.
+type ReportContainers struct {
+	Images int `json:"images"`
+	ReportList[ReportContainer]
+}
+
+func containerPort(p storage.ContainerPort) string {
+	inside := fmt.Sprintf("%d/%s", p.ContainerPort, p.Protocol)
+	switch {
+	case p.HostPort == 0:
+		return inside
+	case p.HostIP == "":
+		return fmt.Sprintf("%d->%s", p.HostPort, inside)
+	}
+	return net.JoinHostPort(p.HostIP, strconv.Itoa(p.HostPort)) + "->" + inside
+}
+
+// ReportContainer is a container.
+type ReportContainer struct {
+	Runtime    string `json:"runtime"`
+	Name       string `json:"name"`
+	Pod        string `json:"pod,omitempty"`
+	Image      string `json:"image"`
+	State      string `json:"state"`
+	User       string `json:"user,omitempty"`
+	Privileged bool   `json:"privileged"`
+	// Ports, a published one such as 0.0.0.0:80->8080/tcp.
+	Ports   []string `json:"ports,omitempty"`
+	Flags   []string `json:"flags,omitempty"`
+	Command string   `json:"command,omitempty"`
+}
+
+func (b *reportBuild) containers(sec *ReportSection) error {
+	audit, err := b.s.loadContainers(b.ctx, b.call.Host.ID)
+	if err != nil {
+		return err
+	}
+	if audit == nil {
+		return errReportDataGone
+	}
+	if audit.Incomplete {
+		sec.incomplete(audit.IncompleteReasons...)
+	}
+	total := 0
+	found, err := reportPages(maxReportRows, func(p storage.PageOpts) ([]*storage.Container, string, error) {
+		rows, next, n, err := b.s.db.Containers().List(b.ctx, storage.ContainerFilter{HostID: b.call.Host.ID}, p)
+		total = n
+		return rows, next, err
+	})
+	if err != nil {
+		return err
+	}
+	rows := make([]ReportContainer, len(found))
+	cut := &InventoryCut{Rows: map[string]int{}}
+	for i, c := range found {
+		c.Command = maskCommand(b.red, "", c.Command)
+		cut.container(c)
+		row := ReportContainer{
+			Runtime: c.Runtime, Name: c.Name, Pod: c.Pod, Image: c.Image, State: c.State, User: c.User, Privileged: c.Privileged,
+		}
+		for _, p := range c.Ports {
+			row.Ports = append(row.Ports, containerPort(p))
+		}
+		for _, f := range c.Flags {
+			row.Flags = append(row.Flags, f.Flag)
+		}
+		if b.commands {
+			row.Command = c.Command
+		}
+		rows[i] = row
+	}
+	b.out.Containers = &ReportContainers{
+		Images: audit.ImagesTotal, ReportList: reportList(rows, maxReportRows, total, "running ones first, then by name"),
+	}
+	return nil
+}
+
 // --- environment, processes ---
 
 // snapshot is the environment snapshot, loaded once for its two
@@ -510,12 +598,44 @@ func (b *reportBuild) snapshot(sec *ReportSection) (*inventory.Snapshot, error) 
 	return b.env, nil
 }
 
-// ReportEnvName is an environment variable's name and how many
-// processes and files set it. Its values are never in a report.
-type ReportEnvName struct {
-	Name      string `json:"name"`
-	Processes int    `json:"processes"`
-	Files     int    `json:"files"`
+// ReportEnvVar is an environment variable, how many processes and files
+// set it, and with values one of the values they set it to.
+type ReportEnvVar struct {
+	Name string `json:"name"`
+	// Value has its secrets masked; absent in a report without values.
+	Value     *string `json:"value,omitempty"`
+	Processes int     `json:"processes"`
+	Files     int     `json:"files"`
+}
+
+// envRows are the rows of the environment section by name and value.
+type envRows struct {
+	values *inventory.Redactor
+	rows   map[[2]string]*ReportEnvVar
+	// raw finds the row of a value that was masked before: many processes
+	// have the same variables.
+	raw map[[2]string]*ReportEnvVar
+}
+
+func (e *envRows) at(name, value string) *ReportEnvVar {
+	if e.values == nil {
+		value = ""
+	}
+	raw := [2]string{name, value}
+	if row := e.raw[raw]; row != nil {
+		return row
+	}
+	row := &ReportEnvVar{Name: name}
+	if e.values != nil {
+		value = e.values.Value(name, value)
+		row.Value = &value
+	}
+	key := [2]string{name, value}
+	if e.rows[key] == nil {
+		e.rows[key] = row
+	}
+	e.raw[raw] = e.rows[key]
+	return e.rows[key]
 }
 
 func (b *reportBuild) environment(sec *ReportSection) error {
@@ -523,32 +643,25 @@ func (b *reportBuild) environment(sec *ReportSection) error {
 	if err != nil {
 		return err
 	}
-	names := map[string]*ReportEnvName{}
-	at := func(name string) *ReportEnvName {
-		if names[name] == nil {
-			names[name] = &ReportEnvName{Name: name}
-		}
-		return names[name]
-	}
+	found := envRows{values: b.values, rows: map[[2]string]*ReportEnvVar{}, raw: map[[2]string]*ReportEnvVar{}}
 	for _, p := range snap.Processes {
-		for name := range p.Environment {
-			at(name).Processes++
+		for name, value := range p.Environment {
+			found.at(name, value).Processes++
 		}
 	}
 	for _, f := range snap.Files {
-		for name := range f.Variables {
-			at(name).Files++
+		for name, value := range f.Variables {
+			found.at(name, value).Files++
 		}
 	}
-	rows := make([]ReportEnvName, 0, len(names))
-	for _, name := range slices.Sorted(maps.Keys(names)) {
-		rows = append(rows, *names[name])
-	}
-	list := reportList(rows, maxReportRows, 0, "by name")
+	keys := slices.SortedFunc(maps.Keys(found.rows), func(x, y [2]string) int { return slices.Compare(x[:], y[:]) })
+	rows := make([]ReportEnvVar, min(len(keys), maxReportRows))
 	cut := &InventoryCut{}
-	for i := range list.Items {
-		cut.text(MaxInventoryTextBytes, &list.Items[i].Name)
+	for i := range rows {
+		rows[i] = *found.rows[keys[i]]
+		cut.text(MaxInventoryTextBytes, &rows[i].Name, rows[i].Value)
 	}
+	list := reportList(rows, maxReportRows, len(keys), "by name")
 	b.out.Environment = &list
 	return nil
 }
@@ -576,7 +689,8 @@ func (b *reportBuild) processes(sec *ReportSection) error {
 		}
 		row := ReportProcess{Name: p.Name, User: processUser(p)}
 		if b.commands {
-			row.Command = strings.Join(b.red.Cmdline(p.Cmdline), " ")
+			// As one text, so that the value after a flag is found too.
+			row.Command = b.red.Command(strings.Join(p.Cmdline, " "))
 		}
 		counts[row]++
 	}

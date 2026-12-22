@@ -228,7 +228,10 @@ type Service struct {
 	ReadHostLists        *Op[ReadHostListsRequest, HostListsRead]
 
 	HostReportContents *Op[HostReportContentsRequest, HostReportContents]
-	ExportHostReport   *Op[HostReportRequest, HostReport]
+	CreateHostReport   *Op[CreateHostReportRequest, HostReportRow]
+	ListHostReports    *Op[ListHostReportsRequest, HostReportsPage]
+	GetHostReport      *Op[StoredHostReportRequest, HostReport]
+	DeleteHostReport   *Op[StoredHostReportRequest, Done]
 
 	GetHostSSHAudit     *Op[HostSSHAuditRequest, HostSSHAudit]
 	ListHostSSHKeys     *Op[HostSSHKeysRequest, HostSSHKeys]

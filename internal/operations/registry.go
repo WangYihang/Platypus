@@ -186,6 +186,9 @@ type Call struct {
 	// noAudit, when Run sets it, writes no activity row for the call
 	// (a routine answer such as a renewal asked for too early).
 	noAudit bool
+	// strictMasking treats every inventory policy as inventory.StrictPolicy
+	// does, for a document that leaves the server.
+	strictMasking bool
 }
 
 // auditTargetRow is an activity row's target.

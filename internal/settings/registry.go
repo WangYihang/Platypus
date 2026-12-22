@@ -174,6 +174,12 @@ func (r *Registry) AlertRetentionDays() int {
 	return r.intSetting(KeyAlertRetentionDays)
 }
 
+// ReportRetentionDays is the number of days host reports are kept before
+// the retention reaper deletes them (#471). 0 = keep forever.
+func (r *Registry) ReportRetentionDays() int {
+	return r.intSetting(KeyReportRetentionDays)
+}
+
 // InventoryHistoryRetentionDays bounds how long a command history
 // entry is kept after it was last seen on its host (#465). 0 = keep
 // forever.

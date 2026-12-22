@@ -26,7 +26,7 @@ tr { break-inside: avoid; }
 th.n, td.n { padding-right: 1.5rem; }
 .n { text-align: right; font-variant-numeric: tabular-nums; }
 .t { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0 2rem; margin: .75rem 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 0 2rem; margin: .75rem 0; }
 .facts div { display: grid; grid-template-columns: 8.5rem 1fr; padding: .2rem 0; border-bottom: 1px solid var(--line); }
 .facts dt { color: var(--soft); }
 .facts dd { margin: 0; }
@@ -44,6 +44,15 @@ th.n, td.n { padding-right: 1.5rem; }
 .cols li { break-inside: avoid; padding: .1rem 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 40rem) {
   .scroll table { min-width: 34rem; }
+}
+@media screen and (max-width: 40rem) {
+  /* A section's state goes below its name, not out of sight. */
+  .toc table { min-width: 0; }
+  .toc table, .toc tbody { display: block; }
+  .toc thead { display: none; }
+  .toc tr { display: grid; grid-template-columns: 1fr auto auto; column-gap: .75rem; }
+  .toc td { padding: .3rem 0 0; border: 0; }
+  .toc td:last-child { grid-column: 1 / -1; padding: 0 0 .3rem; border-bottom: 1px solid var(--line); }
 }
 @page { margin: 14mm 13mm 16mm; @bottom-right { content: counter(page) " / " counter(pages); font: 8pt sans-serif; } }
 @media print {

@@ -1,8 +1,13 @@
 # Host report
 
-**Report** on the page of a host makes one file with what the server has
+**Report** on the page of a host makes one document with what the server has
 stored about it (#471): for triage, a handover or a review. Nothing is asked
-of the host, so it works while the host is offline, and no copy is kept.
+of the host, so it works while the host is offline, and for an
+[archived](#offline-and-archived-hosts) one.
+
+A report is stored and never changes. **Reports** on the page of the host
+lists them: when each was made, by whom, what is in it and how much space it
+takes. There you can open, download and delete them.
 
 * **Download HTML** gives a page that needs nothing else: no script, no
   image, no request. It is made for white paper; for a PDF open it and print
@@ -21,7 +26,8 @@ The host itself with its tags and note, a list of the sections, and then:
 | SSH | accounts that can log in, authorized keys and host keys, sshd settings | `inventory:read` |
 | Logins | the last 30 days: counts, who was logged in, last logins, most failures | `inventory:history` |
 | Autostart | what starts by itself, and sudo rules | `inventory:read` |
-| Environment variables | names, and how many processes and files have each | `inventory:read` |
+| Containers | containers with image, state, ports and what is risky about them; images as a count | `inventory:read` |
+| Environment variables | names, and how many processes and files have each; with values if included | `inventory:read` |
 | Command history | how many commands each user ran; the last 100 if commands are included | `inventory:history` |
 | Processes | names, users and how many run | `inventory:read` |
 | Listening ports, services, packages | the lists last read with *Refresh* here or *Read now* in [Compare](host-inventory.md#comparing-hosts) | `rpc:invoke` |
@@ -43,13 +49,22 @@ with its total and by which order the rows were chosen. A text is cut at
 
 A report leaves the product, so it has less than the views:
 
-* **Commands are left out** unless the author ticks *Include commands*. Then
-  they are masked as in the author's own views: in full without
-  `inventory:secrets`, and by the host's
-  [policy](host-inventory.md#policy) for everybody. This is about recorded
-  commands, command lines of processes, commands of autostart entries and
-  sudo rules, `ForceCommand` and the like, and options of SSH keys.
-* **Values of environment variables are never in it**, only their names.
+* **Commands are left out** unless the author ticks *Include commands*, and
+  then only what the author may see: most need `inventory:secrets`. This is
+  about recorded commands, command lines of processes, commands of
+  containers and autostart entries, sudo rules, `ForceCommand` and the like,
+  and options of SSH keys.
+* **Values of environment variables are left out** unless the author ticks
+  *Include environment values*, which needs `inventory:secrets`. Processes
+  and files with the same name and value share a row. Names are always in
+  it.
+* **Secrets in both are masked** as `[redacted]` before the report is
+  stored, also where the host's [policy](host-inventory.md#policy) shows
+  them in full: by the built-in name patterns and those of the policy
+  together, and by the shape of known tokens and keys. The report says how
+  many were masked. **Masking goes by patterns and can miss a secret**, such
+  as a password given as a plain argument. Read a report before you pass it
+  on.
 * **Names in failed logins that may be passwords** are never in it, only
   counted.
 
@@ -60,22 +75,65 @@ readers who should not see them.
 What comes from the host is shown as text. Characters that would hide or
 reorder it are written out, as in `\u202e`.
 
+## Who may read a report
+
+Everyone who may read the host, but never more than the views show them.
+What counts is what the reader may see now, not who made the report:
+
+* Each section needs the permission in the table above.
+* A section with commands or values that its author saw with
+  `inventory:secrets` needs that too.
+* Alerts of a kind the reader may not see are left out, and so is when an SSH
+  key last logged in without `inventory:history`.
+
+A section the reader may not see is named as *not permitted*. One that the
+author could not see stays so for everybody. This is the same for the page,
+the HTML file and the JSON. A file that was downloaded has what the one who
+downloaded it could see.
+
+A policy that becomes stricter does not change reports that are stored.
+Delete those that should no longer be there.
+
+## How long reports are kept
+
+Forever, unless a server administrator sets `reports.retention_days` (Admin
+→ Settings, default 0). Older reports are then deleted, checked every hour.
+A report can be deleted by its author and by those with `hosts:manage`. All
+go with the record of their host, but not when the host is archived.
+
+A report of a usual host takes about 40 KB in the database, 60 KB with
+commands and values, and at most about 150 KB. **1 000 hosts with a report
+a week each are 2 to 3 GB a year.**
+
+## Offline and archived hosts
+
+A report has the last known state, however old, and says how old. The head
+says since when the host is offline, or when it was archived and by whom.
+*Hosts → Archived* links to the page of an archived host.
+
+A new report cannot show an earlier state than the last known one. For that,
+make reports at the time and compare them by eye.
+
 ## API
 
 All under `/api/v1/projects/{pid}/hosts/{hid}`:
 
 | Route | |
 |---|---|
-| `GET report` | `format` (`html`, the default, or `json`), `section` (repeatable; all if absent), `commands=true`. Answers with an attachment |
-| `GET report/contents` | the sections with their state, age and what is missing |
+| `GET report/contents` | what a report made now would have: the sections with their state, age and what is missing |
+| `POST reports` | makes a report: `{"sections": [...], "commands": true, "values": true}`, all optional. Answers `201` with its entry in the list |
+| `GET reports` | the list, the newest first, [paged](hosts.md#paging-the-host-list) |
+| `GET reports/{rid}` | the report; `format` is `html` (the default) or `json`. `download=true` records it as a download |
+| `DELETE reports/{rid}` | deletes it |
 
 The sections are `findings`, `alerts`, `config`, `ssh`, `logins`,
-`autostart`, `environment`, `history`, `processes`, `listeners`, `services`
-and `packages`. The shape of the JSON is in the OpenAPI spec
-(`docs/swagger.yaml`).
+`autostart`, `containers`, `environment`, `history`, `processes`,
+`listeners`, `services` and `packages`. The shape of the JSON is in the
+OpenAPI spec (`docs/swagger.yaml`); `schema_version` is its version.
 
-Every report is in the activity log as `host.report`, with its format,
-sections, whether it has commands, and how they were masked. Reports are rate
+The activity log has `host.report.create`, with the sections, the options
+and how many secrets were masked, and `host.report.view`,
+`host.report.download` and `host.report.delete`. Making reports is rate
 limited like exports. A server makes 2 at a time; another one waits up to 10
 seconds and then gets `503`.
 

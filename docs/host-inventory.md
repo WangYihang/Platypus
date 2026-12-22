@@ -683,7 +683,7 @@ Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.compare.read`), are recorded with their filters, except an
 environment value searched for, recorded only as `value_query`, and the
 user of a login event, recorded only as `user_query`. [Host
-reports](host-report.md) are recorded as `host.report`.
+reports](host-report.md) are recorded as `host.report.*`.
 Repeated identical views within five minutes share one row with a count.
 AI agents read the same data through the [MCP tools](mcp.md#tools), which
 are audited the same way, with `origin: mcp`.

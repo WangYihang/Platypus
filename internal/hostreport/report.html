@@ -49,7 +49,13 @@
 {{- range .Items}}<tr><td>{{.Kind}}</td><td>{{.Name}}{{if not .Enabled}} <span class="soft">(off)</span>{{end}}<br><code class="soft">{{.Path}}{{if .Line}}:{{.Line}}{{end}}</code></td><td>{{.User}}</td><td>{{words .Trigger}}{{with .Schedule}}<br><code>{{.}}</code>{{end}}</td>{{if $commands}}<td>{{range .Commands}}<code>{{.Command}}</code><br>{{end}}</td>{{end}}<td>{{range .Flags}}{{words .}}<br>{{end}}</td></tr>{{end -}}
 </tbody></table></div>{{end}}{{end}}{{end -}}
 
-{{- define "environment"}}{{with .Environment}}<p class="soft">Names only. Values are never in a report.</p>{{template "cut" .}}{{if .Items}}<ul class="cols">{{range .Items}}<li><code>{{.Name}}</code> <span class="soft">{{if .Processes}}{{plural .Processes "process" "processes"}}{{end}}{{if and .Processes .Files}}, {{end}}{{if .Files}}{{plural .Files "file" "files"}}{{end}}</span></li>{{end}}</ul>{{end}}{{end}}{{end -}}
+{{- define "containers"}}{{$commands := .Commands}}{{with .Containers}}<p>{{plural .Images "image" "images"}} on the host.</p>{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>Name</th><th>Image</th><th>State</th><th>Ports</th>{{if $commands}}<th>Command</th>{{end}}<th>Flags</th></tr></thead><tbody>
+{{- range .Items}}<tr><td>{{.Name}}{{with .Pod}}<br><span class="soft">pod {{.}}</span>{{end}}</td><td>{{.Image}}<br><span class="soft">{{.Runtime}}{{with .User}}, user {{.}}{{end}}</span></td><td>{{.State}}</td><td>{{range .Ports}}<code>{{.}}</code><br>{{end}}</td>{{if $commands}}<td><code>{{.Command}}</code></td>{{end}}<td>{{if .Privileged}}<strong>privileged</strong><br>{{end}}{{range .Flags}}{{words .}}<br>{{end}}</td></tr>{{end -}}
+</tbody></table></div>{{end}}{{end}}{{end -}}
+
+{{- define "environment"}}{{$values := .Values}}{{with .Environment}}{{if not $values}}<p class="soft">Names only.</p>{{end}}{{template "cut" .}}{{if and .Items $values}}<div class="scroll"><table><thead><tr><th>Name</th><th>Value</th><th class="n">Processes</th><th class="n">Files</th></tr></thead><tbody>
+{{- range .Items}}<tr><td><code>{{.Name}}</code></td><td>{{with .Value}}<code>{{.}}</code>{{end}}</td><td class="n">{{.Processes}}</td><td class="n">{{.Files}}</td></tr>{{end -}}
+</tbody></table></div>{{else if .Items}}<ul class="cols">{{range .Items}}<li><code>{{.Name}}</code> <span class="soft">{{if .Processes}}{{plural .Processes "process" "processes"}}{{end}}{{if and .Processes .Files}}, {{end}}{{if .Files}}{{plural .Files "file" "files"}}{{end}}</span></li>{{end}}</ul>{{end}}{{end}}{{end -}}
 
 {{- define "history"}}{{with .History}}{{template "cut" .Users}}{{if .Users.Items}}<div class="scroll"><table><thead><tr><th>User</th><th>Shell</th><th class="n">Commands</th><th>Last with a time</th></tr></thead><tbody>
 {{- range .Users.Items}}<tr><td>{{.Username}}</td><td>{{.Shell}}</td><td class="n">{{number .Commands}}</td><td>{{template "time" .LastUnix}}</td></tr>{{end -}}
@@ -75,9 +81,11 @@
 <header>
 <p class="soft">Host report</p>
 <h1>{{or .Host.Hostname .Host.ID}}</h1>
-<p>{{if .Host.Online}}Online{{else}}<strong>Offline</strong>{{with .Host.LastSeenAtUnix}}, last seen {{time .}}{{end}}{{end}}. Project {{.Host.Project}}.</p>
+<p>{{if .Host.ArchivedAtUnix}}<strong>Archived</strong> on {{time .Host.ArchivedAtUnix}}{{with .Host.ArchivedBy}} by {{.}}{{end}}{{with .Host.LastSeenAtUnix}}, last seen {{time .}}{{end}}{{else if .Host.Online}}Online{{else}}<strong>Offline</strong>{{with .Host.LastSeenAtUnix}}, last seen {{time .}}{{end}}{{end}}. Project {{.Host.Project}}.</p>
 <p class="soft">Made {{time .GeneratedAtUnix}}{{with .GeneratedBy}} by {{.}}{{end}} from what the server had stored.
-{{if .Commands}}<strong>Commands are in this report</strong>{{if .MaskedValues}}; {{plural .MaskedValues "value is" "values are"}} masked{{end}}.{{else}}Commands were left out.{{end}} All times are UTC.</p>
+{{if .Commands}}<strong>Commands are in this report.</strong>{{else}}Commands were left out.{{end}}
+{{if .Values}}<strong>Values of environment variables are in this report.</strong>{{else}}Values of environment variables were left out.{{end}}
+{{if or .Commands .Values}}{{plural .MaskedValues "secret was" "secrets were"}} masked, by patterns, which can miss some.{{end}} All times are UTC.</p>
 {{with .Host.Tags}}<p>{{range .}}<span class="tag">{{.Key}}{{with .Value}}={{.}}{{end}}</span> {{end}}</p>{{end}}
 {{with .Host.Note}}<p class="note">{{.}}</p>{{end}}
 <dl class="facts">
@@ -90,7 +98,7 @@
 </header>
 
 <h2>Contents</h2>
-<div class="scroll"><table><thead><tr><th>Section</th><th>Data from</th><th class="n">Shown</th><th>State</th></tr></thead><tbody>
+<div class="scroll toc"><table><thead><tr><th>Section</th><th>Data from</th><th class="n">Shown</th><th>State</th></tr></thead><tbody>
 {{range .Sections}}<tr><td>{{if included .}}<a href="#{{.Section}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td><td>{{template "time" .CollectedAtUnix}}</td><td class="n">{{if included .}}{{$.Shown .Section}}{{end}}</td><td>{{state .}}{{if not (included .)}}{{range .Notes}} {{.}}{{end}}{{end}}</td></tr>
 {{end}}</tbody></table></div>
 
@@ -105,6 +113,7 @@
 {{else if eq .Section "ssh"}}{{template "ssh" $}}
 {{else if eq .Section "logins"}}{{template "logins-section" $}}
 {{else if eq .Section "autostart"}}{{template "autostart" $}}
+{{else if eq .Section "containers"}}{{template "containers" $}}
 {{else if eq .Section "environment"}}{{template "environment" $}}
 {{else if eq .Section "history"}}{{template "history" $}}
 {{else if eq .Section "processes"}}{{template "processes" $}}

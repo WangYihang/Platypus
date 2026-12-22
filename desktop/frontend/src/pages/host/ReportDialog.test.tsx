@@ -1,25 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("@/lib/api", async (importOriginal) => ({
     ...(await importOriginal<object>()),
-    getHostReport: vi.fn(),
+    createHostReport: vi.fn(),
     getHostReportContents: vi.fn(),
     readHostLists: vi.fn(),
     refreshHostSSHAudit: vi.fn(),
 }));
-vi.mock("@/lib/saveBlob", () => ({ saveBlob: vi.fn() }));
+vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", slug: "prod" }) }));
 
 import {
     type Host,
+    type HostReport,
     type ReportSection,
-    getHostReport,
+    createHostReport,
     getHostReportContents,
     readHostLists,
     refreshHostSSHAudit,
 } from "@/lib/api";
-import { saveBlob } from "@/lib/saveBlob";
 import ReportDialog from "./ReportDialog";
 
 const host = { id: "h1", project_id: "p1", hostname: "web-1" } as Host;
@@ -32,11 +33,18 @@ const sections: ReportSection[] = [
 ];
 
 const onClose = vi.fn();
+function Where() {
+    const { pathname, search } = useLocation();
+    return <output>{pathname + search}</output>;
+}
 async function open(canRefresh = true) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
         <QueryClientProvider client={client}>
-            <ReportDialog host={host} canRefresh={canRefresh} onClose={onClose} />
+            <MemoryRouter>
+                <ReportDialog host={host} canRefresh={canRefresh} onClose={onClose} />
+                <Where />
+            </MemoryRouter>
         </QueryClientProvider>,
     );
     await screen.findByText("Alerts");
@@ -46,8 +54,8 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 
 beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getHostReportContents).mockResolvedValue(sections);
-    vi.mocked(getHostReport).mockResolvedValue({ blob: new Blob(["x"]), filename: "report-web-1.html" });
+    vi.mocked(getHostReportContents).mockResolvedValue({ sections, can_see_values: true });
+    vi.mocked(createHostReport).mockResolvedValue({ id: "r1" } as HostReport);
 });
 
 describe("ReportDialog", () => {
@@ -60,36 +68,47 @@ describe("ReportDialog", () => {
         expect(row("Packages").getByText("No data. The list was never read from the host.")).toBeTruthy();
     });
 
-    it("downloads everything but commands with one click", async () => {
+    it("makes a report of everything but commands and values, and opens it", async () => {
         await open();
-        click("Download HTML");
-        await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), "report-web-1.html"));
-        expect(getHostReport).toHaveBeenCalledWith("p1", "h1", { format: "html", sections: undefined, commands: false });
-        expect(onClose).toHaveBeenCalled();
+        click("Create report");
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(createHostReport).toHaveBeenCalledWith("p1", "h1", { sections: undefined, commands: false, values: false });
+        await waitFor(() =>
+            expect(document.querySelector("output")!.textContent).toBe("/projects/prod/hosts/h1/reports?report=r1"),
+        );
     });
 
-    it("leaves sections out and includes commands when asked to", async () => {
+    it("leaves sections out and includes commands and values when asked to", async () => {
         await open();
         fireEvent.click(row("SSH").getByRole("checkbox"));
         fireEvent.click(screen.getByLabelText("Include commands"));
-        click("Download JSON");
+        fireEvent.click(screen.getByLabelText("Include environment values"));
+        click("Create report");
         await waitFor(() =>
-            expect(getHostReport).toHaveBeenCalledWith("p1", "h1", {
-                format: "json",
+            expect(createHostReport).toHaveBeenCalledWith("p1", "h1", {
                 sections: ["alerts", "packages"],
                 commands: true,
+                values: true,
             }),
         );
+        expect(screen.getByText(/masked by pattern, which can miss one/)).toBeTruthy();
+    });
+
+    it("says why values cannot be included", async () => {
+        vi.mocked(getHostReportContents).mockResolvedValue({ sections, can_see_values: false });
+        await open();
+        expect(screen.getByLabelText("Include environment values")).toHaveProperty("disabled", true);
+        expect(screen.getByText("Environment values need the permission inventory:secrets.")).toBeTruthy();
     });
 
     it("makes no report without a section, and stays open when it fails", async () => {
         await open();
-        vi.mocked(getHostReport).mockRejectedValue(new Error("503: busy"));
-        click("Download HTML");
+        vi.mocked(createHostReport).mockRejectedValue(new Error("503: busy"));
+        click("Create report");
         await screen.findByText(/Server error \(503\)/);
         expect(onClose).not.toHaveBeenCalled();
         for (const title of ["Alerts", "SSH", "Packages"]) fireEvent.click(row(title).getByRole("checkbox"));
-        expect(screen.getByRole("button", { name: "Download HTML" })).toHaveProperty("disabled", true);
+        expect(screen.getByRole("button", { name: "Create report" })).toHaveProperty("disabled", true);
     });
 
     it("refreshes a section from the host and reads its age again", async () => {

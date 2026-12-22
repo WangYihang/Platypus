@@ -20,6 +20,7 @@ func reportFixture(t *testing.T) *fixture {
 	f, _ := alertFixture(t)
 	ctx, h := context.Background(), f.hostA
 	seedAutostart(t, f, h, 3)
+	seedContainers(t, f, h, 3)
 	seedSSHAudit(t, f, h, 3)
 	seedAuthEvents(t, f, h)
 	seedLargeInventory(t, f, h, 10, 120)
@@ -54,14 +55,29 @@ func reportFixture(t *testing.T) *fixture {
 	return f
 }
 
-func (f *fixture) report(t *testing.T, c *Caller, req HostReportRequest) *HostReport {
+func (f *fixture) makeReport(t *testing.T, c *Caller, req CreateHostReportRequest) *HostReportRow {
 	t.Helper()
-	req.Host = f.hostA.ID
-	res, err := f.svc.ExportHostReport.Do(context.Background(), c, &req)
+	req.HostTarget = HostTarget{Project: "A", HostID: f.hostA.ID}
+	row, err := f.svc.CreateHostReport.Do(context.Background(), c, &req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return res
+	return row
+}
+
+func (f *fixture) readReport(t *testing.T, c *Caller, id string) *HostReport {
+	t.Helper()
+	r, err := f.svc.GetHostReport.Do(context.Background(), c, &StoredHostReportRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}, ID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// report makes a report and reads it as its author.
+func (f *fixture) report(t *testing.T, c *Caller, req CreateHostReportRequest) *HostReport {
+	t.Helper()
+	return f.readReport(t, c, f.makeReport(t, c, req).ID)
 }
 
 func (r *HostReport) state(name string) ReportState {
@@ -80,7 +96,7 @@ func asJSON(v any) string {
 
 func TestHostReportHasEverySection(t *testing.T) {
 	f := reportFixture(t)
-	r := f.report(t, f.callers["admin"], HostReportRequest{})
+	r := f.report(t, f.callers["admin"], CreateHostReportRequest{})
 	for _, name := range reportSectionNames() {
 		if r.state(name) != ReportIncluded {
 			t.Errorf("%s is %s", name, r.state(name))
@@ -90,7 +106,7 @@ func TestHostReportHasEverySection(t *testing.T) {
 		}
 	}
 	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 5 || r.Alerts.Total != 5 ||
-		len(r.Config.Items) != 1 || len(r.SSH.Keys.Items) != 3 || len(r.Autostart.Items) != 3 ||
+		len(r.Config.Items) != 1 || len(r.SSH.Keys.Items) != 3 || len(r.Autostart.Items) != 3 || len(r.Containers.Items) != 3 || r.Containers.Images != 3 ||
 		len(r.Packages.Items) != 2 || r.Packages.Source != "dpkg" || r.History.Users.Items[0].Commands != 120 || len(r.Logins.LastLogins) == 0 {
 		t.Errorf("report: %s", asJSON(r))
 	}
@@ -116,13 +132,14 @@ func TestHostReportHasEverySection(t *testing.T) {
 }
 
 // Commands are in a report only when asked for, and then as the caller
-// may see them. Environment values and what may be a password never are.
+// may see them, with secrets masked also where the policy is full. What
+// may be a password never is.
 func TestHostReportSecrets(t *testing.T) {
 	f := reportFixture(t)
-	secrets := []string{"raw-secret", autostartSecret, sshSecret, "echo 1", "--token="}
+	secrets := []string{"raw-secret", autostartSecret, sshSecret, "hunter2-containers", "token=abc", typedPassword, "tok_matched"}
 	for _, role := range []string{"admin", "operator", "viewer"} {
-		raw := asJSON(f.report(t, f.callers[role], HostReportRequest{}))
-		for _, secret := range append(secrets, "/bin/x", typedPassword, "tok_matched") {
+		raw := asJSON(f.report(t, f.callers[role], CreateHostReportRequest{}))
+		for _, secret := range append(secrets, "/bin/x", "echo 1", "--token=", "serve", `"value":"v"`) {
 			if strings.Contains(raw, secret) {
 				t.Errorf("%s without commands sees %q", role, secret)
 			}
@@ -132,40 +149,81 @@ func TestHostReportSecrets(t *testing.T) {
 		}
 	}
 
-	admin := f.report(t, f.callers["admin"], HostReportRequest{Commands: true})
+	admin := f.report(t, f.callers["admin"], CreateHostReportRequest{Commands: true})
 	raw := asJSON(admin)
-	for _, want := range []string{autostartSecret, sshSecret, "/bin/x", "app --token=abc", "echo 1"} {
+	for _, want := range []string{"/bin/x", "app --token=", "backup --token=", "serve --token=", "echo 1", inventory.Mask} {
 		if !strings.Contains(raw, want) {
 			t.Errorf("the admin's report with commands lacks %q", want)
 		}
 	}
-	if strings.Contains(raw, typedPassword) || strings.Contains(raw, `"V001":"v"`) || len(admin.History.Recent.Items) != maxReportCommands || admin.History.Recent.Total != 120 {
-		t.Errorf("report with commands: %s", raw)
+	for _, secret := range secrets {
+		if strings.Contains(raw, secret) {
+			t.Errorf("the admin's report with commands has %q", secret)
+		}
+	}
+	if strings.Contains(raw, `"value":"v"`) || admin.MaskedValues == 0 || admin.Redaction != inventory.RedactPolicy ||
+		len(admin.History.Recent.Items) != maxReportCommands || admin.History.Recent.Total != 120 {
+		t.Errorf("report with commands: %d masked, %s", admin.MaskedValues, raw)
 	}
 
-	// Without inventory:secrets commands are masked as in the views.
-	limited := asJSON(f.report(t, historyReader(t, f), HostReportRequest{Commands: true}))
-	for _, secret := range []string{autostartSecret, sshSecret} {
-		if strings.Contains(limited, secret) {
-			t.Errorf("without inventory:secrets the report has %q", secret)
+	// Without inventory:secrets there are no commands, as in the views.
+	limited := f.report(t, historyReader(t, f), CreateHostReportRequest{Commands: true})
+	if raw := asJSON(limited); limited.Redaction != inventory.RedactAll || strings.Contains(raw, "backup") || strings.Contains(raw, "serve") {
+		t.Errorf("without inventory:secrets: %s", raw)
+	}
+}
+
+// Values of environment variables need inventory:secrets, and secrets in
+// them are masked by the default patterns and the policy's own ones,
+// whatever the policy's mode.
+func TestHostReportValues(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	env := map[string]string{"LANG": "C", "API_TOKEN": "raw-secret", "LUNCH": "pizza", "URL": "https://bob:hunter2@db/x"}
+	f.saveEnv(t, f.hostA, 5, inventory.Snapshot{
+		Processes: []inventory.EnvProcess{
+			proc(1, "a", "a", env), proc(2, "b", "b", env),
+			proc(3, "c", "c --password hunter2", map[string]string{"LANG": "de", "API_TOKEN": "other-secret", "LONG": strings.Repeat("y", 5000)}),
+		},
+		Files: []inventory.EnvFile{{Path: "/etc/environment", Variables: map[string]string{"LANG": "C"}}},
+	})
+	for _, mode := range []string{storage.InventoryModeFull, storage.InventoryModeMasked} {
+		if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: mode, RedactPatterns: []string{"LUNCH"}}); err != nil {
+			t.Fatal(err)
+		}
+		r := f.report(t, f.callers["admin"], CreateHostReportRequest{Values: true, Commands: true})
+		var got []string
+		for _, v := range r.Environment.Items {
+			got = append(got, fmt.Sprintf("%s=%.20s %d/%d", v.Name, *v.Value, v.Processes, v.Files))
+		}
+		want := []string{"API_TOKEN=[redacted] 3/0", "LANG=C 2/1", "LANG=de 1/0", "LONG=yyyyyyyyyyyyyyyyyyyy 1/0", "LUNCH=[redacted] 2/0", "URL=https://bob:[redacte 2/0"}
+		if !slices.Equal(got, want) || r.MaskedValues == 0 || !r.Values {
+			t.Errorf("%s: %d masked, %q", mode, r.MaskedValues, got)
+		}
+		for _, secret := range []string{"raw-secret", "other-secret", "hunter2", "pizza", strings.Repeat("y", MaxInventoryTextBytes+20)} {
+			if strings.Contains(asJSON(r), secret) {
+				t.Errorf("%s: the report has %.20q", mode, secret)
+			}
 		}
 	}
 
-	// A masked policy applies to everybody.
-	if err := f.db.InventoryPolicies().Put(context.Background(), &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeMasked}); err != nil {
-		t.Fatal(err)
-	}
-	masked := f.report(t, f.callers["admin"], HostReportRequest{Commands: true})
-	if raw := asJSON(masked.History) + asJSON(masked.Processes) + asJSON(masked.Autostart) + asJSON(masked.SSH); masked.MaskedValues == 0 ||
-		strings.Contains(raw, "raw-secret") || strings.Contains(raw, autostartSecret) || strings.Contains(raw, sshSecret) || strings.Contains(raw, "token=abc") {
-		t.Errorf("masked policy: %d masked, %s", masked.MaskedValues, raw)
+	for role, may := range map[string]bool{"admin": true, "operator": true, "viewer": false} {
+		target := HostTarget{Host: f.hostA.ID}
+		contents, err := f.svc.HostReportContents.Do(ctx, f.callers[role], &HostReportContentsRequest{HostTarget: target})
+		if err != nil || contents.CanSeeValues != may {
+			t.Errorf("%s: %+v %v", role, contents, err)
+		}
+		_, err = f.svc.CreateHostReport.Do(ctx, f.callers[role], &CreateHostReportRequest{HostTarget: target, Values: true})
+		if (err == nil) != may || !may && KindOf(err) != KindForbidden {
+			t.Errorf("%s: %v", role, err)
+		}
 	}
 }
 
 func TestHostReportPermissions(t *testing.T) {
 	f := reportFixture(t)
 	ctx := context.Background()
-	r := f.report(t, f.callers["viewer"], HostReportRequest{Sections: []string{"logins", "history", "packages", "ssh", "alerts"}})
+	r := f.report(t, f.callers["viewer"], CreateHostReportRequest{Sections: []string{"logins", "history", "packages", "ssh", "alerts"}})
 	want := map[string]ReportState{
 		"logins": ReportNotPermitted, "history": ReportNotPermitted, "packages": ReportNotPermitted, "services": ReportNotPermitted,
 		"ssh": ReportIncluded, "alerts": ReportIncluded, "autostart": ReportLeftOut, "findings": ReportLeftOut,
@@ -188,14 +246,14 @@ func TestHostReportPermissions(t *testing.T) {
 		if name == "other project" {
 			host = f.hostB.ID
 		}
-		if _, err := f.svc.ExportHostReport.Do(ctx, c, &HostReportRequest{HostTarget: HostTarget{Host: host}}); err == nil {
+		if _, err := f.svc.CreateHostReport.Do(ctx, c, &CreateHostReportRequest{HostTarget: HostTarget{Host: host}}); err == nil {
 			t.Errorf("%s got a report", name)
 		}
 		if _, err := f.svc.HostReportContents.Do(ctx, c, &HostReportContentsRequest{HostTarget: HostTarget{Host: host}}); err == nil {
 			t.Errorf("%s got the contents", name)
 		}
 	}
-	if _, err := f.svc.ExportHostReport.Do(ctx, f.callers["admin"], &HostReportRequest{
+	if _, err := f.svc.CreateHostReport.Do(ctx, f.callers["admin"], &CreateHostReportRequest{
 		HostTarget: HostTarget{Host: f.hostA.ID}, Sections: []string{"ssh", "x"},
 	}); KindOf(err) != KindInvalidArgument {
 		t.Errorf("unknown section: %v", err)
@@ -212,7 +270,7 @@ func TestHostReportWithoutData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := f.report(t, c, HostReportRequest{})
+	r := f.report(t, c, CreateHostReportRequest{})
 	if asJSON(contents.Sections) != asJSON(r.Sections) {
 		t.Errorf("contents %s\nreport %s", asJSON(contents.Sections), asJSON(r.Sections))
 	}
@@ -231,7 +289,7 @@ func TestHostReportWithoutData(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedAutostart(t, f, f.hostA, 1)
-	r = f.report(t, c, HostReportRequest{})
+	r = f.report(t, c, CreateHostReportRequest{})
 	if r.state("findings") != ReportIncluded || len(r.Findings.Items) == 0 || !strings.Contains(asJSON(r.Sections[0]), "findings of the inventory only") {
 		t.Errorf("findings: %s", asJSON(r))
 	}
@@ -256,7 +314,7 @@ func TestHostReportCutsLists(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	r := f.report(t, f.callers["admin"], HostReportRequest{})
+	r := f.report(t, f.callers["admin"], CreateHostReportRequest{})
 	for name, got := range map[string][2]int{
 		"autostart": {len(r.Autostart.Items), r.Autostart.Total}, "keys": {len(r.SSH.Keys.Items), r.SSH.Keys.Total},
 		"environment": {len(r.Environment.Items), r.Environment.Total}, "packages": {len(r.Packages.Items), r.Packages.Total},
@@ -282,7 +340,7 @@ func TestHostReportGoesOnWhenASectionFails(t *testing.T) {
 	if _, err := f.db.ExecContext(context.Background(), `UPDATE host_env_snapshots SET payload = '{', payload_encoding = ''`); err != nil {
 		t.Fatal(err)
 	}
-	r := f.report(t, f.callers["admin"], HostReportRequest{})
+	r := f.report(t, f.callers["admin"], CreateHostReportRequest{})
 	if r.state("environment") != ReportFailed || r.state("processes") != ReportFailed || r.Environment != nil || r.state("packages") != ReportIncluded {
 		t.Errorf("report: %s", asJSON(r.Sections))
 	}
@@ -299,7 +357,7 @@ func TestHostReportsWaitForAPlace(t *testing.T) {
 		}
 		defer done()
 	}
-	_, err := f.svc.ExportHostReport.Do(context.Background(), f.callers["admin"], &HostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
+	_, err := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
 	if KindOf(err) != KindUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
 		t.Errorf("busy: %v", err)
 	}
@@ -312,13 +370,24 @@ func TestHostReportIsRecorded(t *testing.T) {
 	activity.SetRecorder(rec)
 	c := *f.callers["operator"]
 	c.Origin = OriginREST
-	f.report(t, &c, HostReportRequest{Sections: []string{"history", "ssh"}, Commands: true, Format: "json"})
-	meta := auditMeta(t, f, rec, "host.report")
-	if meta["format"] != "json" || meta["commands"] != true || meta["redaction"] != "none" || fmt.Sprint(meta["sections"]) != "[ssh history]" ||
+	row := f.makeReport(t, &c, CreateHostReportRequest{Sections: []string{"history", "ssh"}, Commands: true})
+	stored := StoredHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}, ID: row.ID}
+	f.readReport(t, &c, row.ID)
+	stored.Download, stored.Format = true, "json"
+	if _, err := f.svc.GetHostReport.Do(context.Background(), &c, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.DeleteHostReport.Do(context.Background(), &c, &stored); err != nil {
+		t.Fatal(err)
+	}
+	meta := auditMeta(t, f, rec, "host.report.create")
+	if meta["report_id"] != row.ID || meta["commands"] != true || meta["values"] != false || meta["redaction"] != "policy" || fmt.Sprint(meta["sections"]) != "[ssh history]" ||
 		meta["query"] != nil || strings.Contains(asJSON(meta), "secret") {
 		t.Errorf("activity: %v", meta)
 	}
-	if slices.Contains(storage.CoalescibleActions(), "host.report") {
-		t.Error("reports share an activity row")
+	for action, format := range map[string]any{"host.report.view": nil, "host.report.download": "json", "host.report.delete": nil} {
+		if meta := auditMeta(t, f, rec, action); meta["report_id"] != row.ID || meta["format"] != format {
+			t.Errorf("%s: %v", action, meta)
+		}
 	}
 }

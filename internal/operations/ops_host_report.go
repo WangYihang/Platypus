@@ -2,10 +2,8 @@ package operations
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -15,9 +13,10 @@ import (
 )
 
 // Host reports (#471): what the server has stored about one host, in one
-// document. A report leaves the product, so it has less than the views:
-// commands only when asked for, environment values never. Nothing is
-// read from the agent and nothing is stored.
+// document, stored and never changed. A report leaves the product, so it
+// has less than the views: commands and environment values only when asked
+// for, and secrets in them masked whatever the host's policy. Nothing is
+// read from the agent. Who may read a stored report: host_reports.go.
 
 const (
 	// maxHostReports are made at a time: each has the host's whole
@@ -34,18 +33,19 @@ type HostReportContentsRequest struct {
 
 func (r *HostReportContentsRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
-// HostReportRequest makes a report.
-type HostReportRequest struct {
-	HostTarget
+// CreateHostReportRequest makes a report.
+type CreateHostReportRequest struct {
+	HostTarget `json:"-"`
 	// Sections to put in; all when empty.
-	Sections []string
+	Sections []string `json:"sections,omitempty"`
 	// Commands: include commands, as the caller may see them.
-	Commands bool
-	// Format is what the report is turned into, for the activity log.
-	Format string
+	Commands bool `json:"commands,omitempty"`
+	// Values: include the values of environment variables. Needs
+	// inventory:secrets.
+	Values bool `json:"values,omitempty"`
 }
 
-func (r *HostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+func (r *CreateHostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
 
 // ReportState is what became of a section.
 type ReportState string
@@ -61,7 +61,7 @@ const (
 
 // ReportSection is a section's line in the contents.
 type ReportSection struct {
-	Section string      `json:"section" enums:"findings,alerts,config,ssh,logins,autostart,environment,history,processes,listeners,services,packages"`
+	Section string      `json:"section" enums:"findings,alerts,config,ssh,logins,autostart,containers,environment,history,processes,listeners,services,packages"`
 	Title   string      `json:"title"`
 	State   ReportState `json:"state" enums:"included,not_collected,not_permitted,left_out,failed"`
 	// Needs is the permission the caller lacks, when not_permitted.
@@ -72,6 +72,9 @@ type ReportSection struct {
 	Old bool `json:"old,omitempty"`
 	// Incomplete: the collection did not cover everything on the host.
 	Incomplete bool `json:"incomplete,omitempty"`
+	// Secrets: it has commands or values that only inventory:secrets may
+	// see.
+	Secrets bool `json:"secrets,omitempty"`
 	// Notes say what is missing and why.
 	Notes []string `json:"notes,omitempty"`
 }
@@ -80,33 +83,45 @@ type ReportSection struct {
 type HostReportContents struct {
 	Online   bool            `json:"online"`
 	Sections []ReportSection `json:"sections"`
+	// CanSeeValues: the caller may put values of environment variables in.
+	CanSeeValues bool `json:"can_see_values"`
 }
+
+// What a section can have that may be a secret.
+const (
+	holdsCommands = "commands"
+	holdsValues   = "values"
+)
 
 // reportSection is a kind of section: who may have it, where its data is
 // from and how to load it. load is only called for a section with data.
 type reportSection struct {
+	// name is also the JSON name of its field in HostReport.
 	name, title string
 	needs       authz.Action
 	// kind is the section's key in storage's InventoryTimes and, for an
 	// inventory kind, in its collection status.
 	kind string
-	load func(b *reportBuild, sec *ReportSection) error
+	// holds is holdsCommands, holdsValues or empty.
+	holds string
+	load  func(b *reportBuild, sec *ReportSection) error
 }
 
 // reportSections are in the report's order.
 var reportSections = []reportSection{
-	{"findings", "Security findings", authz.HostsRead, "", (*reportBuild).findings},
-	{"alerts", "Alerts", authz.HostsRead, "", (*reportBuild).alerts},
-	{"config", "Secrets in configuration files", authz.HostsRead, "", (*reportBuild).config},
-	{"ssh", "SSH", authz.InventoryRead, storage.InventoryKindSSHAudit, (*reportBuild).ssh},
-	{"logins", "Logins", authz.InventoryHistory, storage.InventoryKindAuthEvents, (*reportBuild).logins},
-	{"autostart", "Autostart", authz.InventoryRead, storage.InventoryKindAutostart, (*reportBuild).autostart},
-	{"environment", "Environment variables", authz.InventoryRead, storage.InventoryKindEnv, (*reportBuild).environment},
-	{"history", "Command history", authz.InventoryHistory, storage.InventoryKindHistory, (*reportBuild).history},
-	{"processes", "Processes", authz.InventoryRead, storage.InventoryKindEnv, (*reportBuild).processes},
-	{"listeners", "Listening ports", authz.RPCInvoke, storage.HostListListeners, reportHostList(storage.HostListListeners)},
-	{"services", "Services", authz.RPCInvoke, storage.HostListServices, reportHostList(storage.HostListServices)},
-	{"packages", "Packages", authz.RPCInvoke, storage.HostListPackages, reportHostList(storage.HostListPackages)},
+	{"findings", "Security findings", authz.HostsRead, "", "", (*reportBuild).findings},
+	{"alerts", "Alerts", authz.HostsRead, "", "", (*reportBuild).alerts},
+	{"config", "Secrets in configuration files", authz.HostsRead, "", "", (*reportBuild).config},
+	{"ssh", "SSH", authz.InventoryRead, storage.InventoryKindSSHAudit, holdsCommands, (*reportBuild).ssh},
+	{"logins", "Logins", authz.InventoryHistory, storage.InventoryKindAuthEvents, "", (*reportBuild).logins},
+	{"autostart", "Autostart", authz.InventoryRead, storage.InventoryKindAutostart, holdsCommands, (*reportBuild).autostart},
+	{"containers", "Containers", authz.InventoryRead, storage.InventoryKindContainers, holdsCommands, (*reportBuild).containers},
+	{"environment", "Environment variables", authz.InventoryRead, storage.InventoryKindEnv, holdsValues, (*reportBuild).environment},
+	{"history", "Command history", authz.InventoryHistory, storage.InventoryKindHistory, holdsCommands, (*reportBuild).history},
+	{"processes", "Processes", authz.InventoryRead, storage.InventoryKindEnv, holdsCommands, (*reportBuild).processes},
+	{"listeners", "Listening ports", authz.RPCInvoke, storage.HostListListeners, "", reportHostList(storage.HostListListeners)},
+	{"services", "Services", authz.RPCInvoke, storage.HostListServices, "", reportHostList(storage.HostListServices)},
+	{"packages", "Packages", authz.RPCInvoke, storage.HostListPackages, "", reportHostList(storage.HostListPackages)},
 }
 
 func reportSectionNames() []string {
@@ -117,41 +132,24 @@ func reportSectionNames() []string {
 	return names
 }
 
-func (s *Service) registerHostReport() {
-	s.HostReportContents = define(s, Spec{Name: "get_host_report_contents", Action: authz.HostsRead}, s.hostReportContents)
-	s.ExportHostReport = define(s, Spec{
-		Name:        "export_host_report",
-		Action:      authz.HostsRead,
-		RateLimited: true,
-		Audit:       &AuditSpec{Category: storage.CategoryAgent, Action: "host.report", Target: TargetHost},
-	}, s.exportHostReport)
-}
-
 func (s *Service) hostReportContents(ctx context.Context, c *Call, _ *HostReportContentsRequest) (*HostReportContents, error) {
 	now := s.now()
 	sections, err := s.reportContents(ctx, c, now, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &HostReportContents{Online: HostOnline(c.Host, now), Sections: sections}, nil
+	canSee, err := s.canSeeValues(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return &HostReportContents{Online: HostOnline(c.Host, now), Sections: sections, CanSeeValues: canSee}, nil
 }
 
-func (s *Service) exportHostReport(ctx context.Context, c *Call, req *HostReportRequest) (*HostReport, error) {
-	c.setMeta("format", TruncateForAudit(req.Format, 16))
-	c.setMeta("commands", req.Commands)
-	for _, name := range req.Sections {
-		if !slices.Contains(reportSectionNames(), name) {
-			return nil, Errorf(KindInvalidArgument, "section must be one of %s", strings.Join(reportSectionNames(), ", "))
-		}
-	}
-	done, err := s.reporting.take(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer done()
+// makeHostReport makes the report and names the sections in it.
+func (s *Service) makeHostReport(ctx context.Context, c *Call, req *CreateHostReportRequest) (*HostReport, []string, error) {
 	b, err := s.newReportBuild(ctx, c, req)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	included := []string{}
 	for i, kind := range reportSections {
@@ -162,31 +160,46 @@ func (s *Service) exportHostReport(ctx context.Context, c *Call, req *HostReport
 		if err := kind.load(b, sec); err != nil {
 			// One broken part must not cost the others.
 			if ctx.Err() != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			log.L.Warn("host_report: section failed", "host_id", c.Host.ID, "section", kind.name, "error", err.Error())
 			sec.State, sec.Notes = ReportFailed, []string{"The server could not read it."}
 			continue
 		}
+		sec.Secrets = b.hasSecrets(kind)
 		included = append(included, kind.name)
 	}
 	b.out.Redaction, b.out.MaskedValues = b.red.Level(), b.masked+b.red.Masked()
-	c.setMeta("sections", included)
-	c.setMeta("redaction", string(b.out.Redaction))
-	c.setMeta("masked_values", b.out.MaskedValues)
-	return b.out, nil
+	if b.values != nil {
+		b.out.MaskedValues += b.values.Masked()
+	}
+	return b.out, included, nil
+}
+
+// hasSecrets reports whether the section has what its author saw only
+// with inventory:secrets.
+func (b *reportBuild) hasSecrets(kind reportSection) bool {
+	switch kind.holds {
+	case holdsCommands:
+		return b.commands && b.red.Level() != inventory.RedactAll
+	case holdsValues:
+		return b.values != nil
+	}
+	return false
 }
 
 // reportBuild is a report being made. call is the caller's, without its
 // activity row; its caller sees values that may be secrets only when the
 // report has commands. That is the one place that decides about them, but
-// for lists that are commands only: see commands.
+// for lists that are commands only: see commands. values is set in a report
+// with values of environment variables.
 type reportBuild struct {
 	s        *Service
 	ctx      context.Context
 	call     *Call
 	commands bool
 	red      *inventory.Redactor
+	values   *inventory.Redactor
 	pol      *storage.InventoryPolicy
 	// masked counts what was masked without red.
 	masked int
@@ -195,15 +208,21 @@ type reportBuild struct {
 	env *inventory.Snapshot
 }
 
-func (s *Service) newReportBuild(ctx context.Context, c *Call, req *HostReportRequest) (*reportBuild, error) {
+func (s *Service) newReportBuild(ctx context.Context, c *Call, req *CreateHostReportRequest) (*reportBuild, error) {
 	caller, sub := *c.Caller, *c
 	caller.MaskInventoryValues = caller.MaskInventoryValues || !req.Commands
 	caller.Origin = OriginREST // a report has its own bounds
-	sub.Caller, sub.Meta = &caller, nil
+	sub.Caller, sub.Meta, sub.strictMasking = &caller, nil, true
 	b := &reportBuild{s: s, ctx: ctx, call: &sub, commands: req.Commands}
 	var err error
 	if b.red, b.pol, err = s.redactorFor(ctx, &sub); err != nil {
 		return nil, err
+	}
+	if req.Values {
+		if err := s.mayInProject(ctx, c.Caller, authz.InventorySecrets, c.Resource.ProjectID); err != nil {
+			return nil, fromAuthz(err)
+		}
+		b.values = inventory.NewRedactor(b.pol, true)
 	}
 	if b.out, err = s.reportHead(ctx, c, req); err != nil {
 		return nil, err
@@ -212,7 +231,7 @@ func (s *Service) newReportBuild(ctx context.Context, c *Call, req *HostReportRe
 	return b, err
 }
 
-func (s *Service) reportHead(ctx context.Context, c *Call, req *HostReportRequest) (*HostReport, error) {
+func (s *Service) reportHead(ctx context.Context, c *Call, req *CreateHostReportRequest) (*HostReport, error) {
 	now := s.now()
 	h := c.Host
 	notes, err := s.getHostAnnotations(ctx, c, nil)
@@ -223,15 +242,20 @@ func (s *Service) reportHead(ctx context.Context, c *Call, req *HostReportReques
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "load project", Err: err}
 	}
+	names := map[string]string{}
 	out := &HostReport{
-		SchemaVersion: 1, GeneratedAtUnix: now.Unix(),
-		GeneratedBy: s.username(ctx, c.Caller.UserID, map[string]string{}), Commands: req.Commands,
+		SchemaVersion: hostReportFormat, GeneratedAtUnix: now.Unix(),
+		GeneratedBy: s.username(ctx, c.Caller.UserID, names), Commands: req.Commands, Values: req.Values,
 		Host: ReportHost{
 			ID: h.ID, Hostname: h.Hostname, ProjectID: h.ProjectID, Project: project.Name,
 			MachineID: h.MachineID, AgentID: h.AgentID, Online: HostOnline(h, now), LastSeenAtUnix: unixOrZero(h.LastSeenAt),
 			FirstSeenAtUnix: unixOrZero(h.FirstSeenAt), BootTimeUnix: h.BootTimeUnix,
 			Tags: notes.Tags, Note: notes.Note.Note, Facts: []HostFact{},
 		},
+	}
+	if h.ArchivedAt != nil {
+		out.Host.ArchivedAtUnix = h.ArchivedAt.Unix()
+		out.Host.ArchivedBy = s.username(ctx, h.ArchivedBy, names)
 	}
 	addresses := []HostFact{
 		{"Primary IP", h.PrimaryIP}, {"MAC address", h.PrimaryMAC},
@@ -268,13 +292,12 @@ func (s *Service) reportContents(ctx context.Context, c *Call, now time.Time, on
 	for i, kind := range reportSections {
 		sec := &out[i]
 		sec.Section, sec.Title = kind.name, kind.title
-		err := s.mayInProject(ctx, c.Caller, kind.needs, c.Resource.ProjectID)
-		var denied *authz.Denied
+		permitted, err := s.allowed(ctx, c, kind.needs)
 		switch {
-		case errors.As(err, &denied):
-			sec.State, sec.Needs = ReportNotPermitted, kind.needs
 		case err != nil:
-			return nil, fromAuthz(err)
+			return nil, err
+		case !permitted:
+			sec.State, sec.Needs = ReportNotPermitted, kind.needs
 		case len(only) > 0 && !slices.Contains(only, kind.name):
 			sec.State = ReportLeftOut
 		default:

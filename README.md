@@ -296,7 +296,7 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
-* [Host report](./docs/host-report.md): one HTML or JSON file about a host, to hand over or print
+* [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
 * [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts
 * [Agent link security](./docs/agent-link.md): the agent protocol, certificates and their renewal, host approval

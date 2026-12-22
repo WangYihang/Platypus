@@ -55,6 +55,8 @@ const (
 	KeyBulkTaskRetentionDays = "bulk_tasks.retention_days"
 	// Alert retention (#467).
 	KeyAlertRetentionDays = "alerts.retention_days"
+	// Host report retention (#471).
+	KeyReportRetentionDays = "reports.retention_days"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -88,6 +90,9 @@ const (
 	// Finished alerts are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultAlertRetentionDays = 0
+	// Host reports are kept until an admin sets a limit. 0 = keep
+	// forever.
+	DefaultReportRetentionDays = 0
 	// Command history entries not seen on their host for this many
 	// days are pruned by the inventory GC (#465). 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180

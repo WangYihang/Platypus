@@ -87,6 +87,7 @@ func (d document) Shown(section string) string {
 		"config":      func() string { return shown(*d.Config) },
 		"ssh":         func() string { return shown(d.SSH.Keys) + " keys" },
 		"autostart":   func() string { return shown(*d.Autostart) },
+		"containers":  func() string { return shown(d.Containers.ReportList) },
 		"environment": func() string { return shown(*d.Environment) },
 		"history":     func() string { return shown(d.History.Users) + " users" },
 		"processes":   func() string { return shown(*d.Processes) },

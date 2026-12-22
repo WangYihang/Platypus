@@ -50,6 +50,7 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     <Badge tone={state.tone} dot className="gap-2 text-sm font-normal">
                         {state.label}
                     </Badge>
+                    {host.archived_at && <Badge tone="neutral">Archived</Badge>}
                     {host.approval_status === "rejected" && <Badge tone="danger">Rejected</Badge>}
                     {host.fingerprint_fallback && (
                         <Badge tone="warning" title="The agent did not report a stable machine ID, so another host could be taken for this one">
@@ -161,7 +162,7 @@ function MoreMenu({ host, role, live, refreshing, onRefresh }: Props) {
                         <RotateCw />
                         Refresh now
                     </DropdownMenuItem>
-                    {hasRole(role, "admin") && (
+                    {hasRole(role, "admin") && !host.archived_at && (
                         <DropdownMenuItem onSelect={() => setArchiving(true)}>
                             <Archive />
                             Archive host…
