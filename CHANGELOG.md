@@ -73,6 +73,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (`platypus.db-wal`) stays small (#561). With 1,000 new hosts it grew to
   7.7 GB before the server was stopped; now to 25 MB.
 
+- (agent) An agent whose server is away tries again at least every 20 seconds
+  instead of every minute (#561), so hosts are back sooner after an upgrade
+  that takes long. Agents of older versions stay as they are.
+- (server) Searching the environment variables of many hosts for something
+  that few have takes half the time (#561).
+- (server) With SQLite, a server opens at most 30 database connections, as
+  with PostgreSQL (#561). With 1,000 hosts it needs about 350 MB of memory
+  after a restart instead of 890 MB.
 - (server) With many hosts on SQLite, every request took about 2 s once every
   20 s after a restart of the server (#561): all hosts reported at the same
   moment. Their reports are now spread.
@@ -483,6 +491,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   server without a name for ever, although its help says that it needs none.
   It remembers the server it was connected to now, and says so if it knows
   none.
+- (web, docs) **Agents of `v2.0.0-rc.1` need one command on their host**
+  within 30 days of their enrolment; most cannot upgrade themselves. The
+  upgrade dialogs and [upgrading](docs/upgrading.md#agents-of-v200-rc1) name
+  it.
+- (server) An enrollment that failed on the server used up the install
+  token, so that the host could not try again. The token stays valid now.
+- (agent) An agent whose server came back under another address gives the old
+  one up after 20 seconds. It waited until the system did, for minutes, and
+  without end for a server that took the connection and said nothing.
+- (agent) The install command says when the agent will not come back after a
+  reboot: without cron, not as root, or not on Linux. See
+  [as a systemd service](docs/agent-link.md#as-a-systemd-service).
+- (server) Without `--external-addr`, the setup link and the install commands
+  named port 9443 also when `--listen` had another one. They take the address
+  of `--listen` now.
+- (web) **Reinstall** for an agent that has the newest version always failed:
+  agents refuse their own version and older ones. The button is gone, and
+  **Upgrade** is offered only for a newer version. `rc.10` counts as newer
+  than `rc.9` there and in the list of plugin versions.
+- (server) No warning and no activity entry `plugin.system.scope_widened` when
+  nothing is known to have changed, and a failing mDNS search logs one error
+  instead of one every 30 seconds.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
