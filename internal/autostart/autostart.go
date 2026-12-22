@@ -43,12 +43,6 @@ const CheckPrefix = "autostart."
 // Category is the findings' SecurityFinding.Category.
 const Category = "autostart"
 
-// rule is a flag of the collector and how serious it is.
-type rule struct {
-	hostaudit.Rule
-	severity, confidence string
-}
-
 // agentJob is the file sys-cron-reboot writes: it downloads and starts
 // the agent at boot.
 const agentJob = "/etc/cron.d/platypus-agent"
@@ -63,13 +57,11 @@ var agentJobFlags = map[string]bool{
 func Judge(e *storage.AutostartEntry) {
 	for i := range e.Flags {
 		f := &e.Flags[i]
-		switch r, known := byFlag[f.Flag]; {
-		case !known:
-			f.Severity = storage.SeverityLow
-		case e.Path == agentJob && agentJobFlags[f.Flag]:
+		switch r, known := rules.For(f.Flag); {
+		case known && e.Path == agentJob && agentJobFlags[f.Flag]:
 			f.Severity = storage.SeverityInfo
 		default:
-			f.Severity = r.severity
+			f.Severity = r.Severity
 		}
 	}
 }
@@ -81,14 +73,11 @@ func Evaluate(entries []*storage.AutostartEntry) []*storage.AuditFinding {
 	hits := hostaudit.Hits{}
 	for _, e := range entries {
 		for _, f := range e.Flags {
-			r, known := byFlag[f.Flag]
-			if !known {
-				r = rules[len(rules)-1]
-			}
-			hits.Add(r.ID, f.Severity, r.confidence, "%s", evidence(e, &f))
+			r, _ := rules.For(f.Flag)
+			hits.Add(r.ID, f.Severity, r.Confidence, "%s", evidence(e, &f))
 		}
 	}
-	return ruleset.Findings(hits)
+	return rules.Findings(hits)
 }
 
 func evidence(e *storage.AutostartEntry, f *storage.AutostartFlag) string {
@@ -115,7 +104,7 @@ func evidence(e *storage.AutostartEntry, f *storage.AutostartFlag) string {
 	if !e.Enabled {
 		b.WriteString(", disabled")
 	}
-	if _, known := byFlag[f.Flag]; !known {
+	if _, known := rules.For(f.Flag); !known {
 		b.WriteString(", flag " + f.Flag)
 	}
 	if f.Severity == storage.SeverityInfo {

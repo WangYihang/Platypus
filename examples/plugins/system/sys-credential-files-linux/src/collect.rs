@@ -110,6 +110,10 @@ impl<'a> Search<'a, '_> {
 
     fn home(&mut self, a: &'a Account) {
         let home = a.home.trim_end_matches('/');
+        // Services that need none have / as their home.
+        if home.is_empty() {
+            return;
+        }
         let mut dirs = Dirs::default();
         self.user = &a.user;
         self.owner = Owner {
@@ -259,7 +263,7 @@ mod tests {
     }
 
     const PASSWD: &str = "root:x:0:0::/root:/bin/sh\nann:x:7:7::/home/ann:/bin/sh\n\
-        pg:x:8:8::/var/lib/pg:/bin/sh\nwww-data:x:33:33::/var/www:/sbin/nologin\n";
+        pg:x:8:8::/var/lib/pg:/bin/sh\nwww-data:x:33:33::/var/www:/sbin/nologin\nnet:x:9:9::/:/sbin/nologin\n";
 
     fn host() -> FakeHost {
         FakeHost::new(in_scope).file("/etc/passwd", PASSWD)

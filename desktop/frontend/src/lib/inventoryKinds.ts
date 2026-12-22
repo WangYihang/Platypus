@@ -9,6 +9,7 @@ export const INVENTORY_KINDS = [
     { kind: "auth_events", label: "Logins" },
     { kind: "autostart", label: "Autostart" },
     { kind: "containers", label: "Containers" },
+    { kind: "credential_files", label: "Credential files" },
 ] as const;
 
 export type InventoryKind = (typeof INVENTORY_KINDS)[number]["kind"];

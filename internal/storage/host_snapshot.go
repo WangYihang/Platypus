@@ -44,7 +44,8 @@ const (
 // the columns of host_env_snapshots: host_id (primary key),
 // project_id, collected_at_unix, updated_at_unix, payload,
 // payload_encoding, content_hash and raw_bytes. A new snapshot kind
-// creates such a table in its migration and wraps a snapshotStore.
+// creates such a table in its migration and wraps a snapshotStore, or is
+// a kind in host_audits, which has one row per host and kind.
 type snapshotStore struct {
 	// db is the database, or a transaction save takes part in.
 	db interface {
@@ -53,6 +54,8 @@ type snapshotStore struct {
 	}
 	// table is a constant table name, never input.
 	table string
+	// kind is set for a table with a kind column.
+	kind string
 	// gzipReady reports whether every server sharing the database
 	// reads compressed payloads in table. nil compresses always: right
 	// for a table no older server knows of.
@@ -115,9 +118,11 @@ func (s snapshotStore) save(ctx context.Context, snapshot *HostSnapshot) error {
 		touch := "UPDATE " + s.table + //nolint:gosec // G202: constant table name, values bound
 			` SET collected_at_unix = ?, updated_at_unix = ?
 			 WHERE host_id = ? AND project_id = ? AND content_hash = ?`
-		res, err := s.db.ExecContext(ctx, touch,
+		touch, args := equal(touch, []any{
 			snapshot.CollectedAtUnix, snapshot.UpdatedAtUnix,
-			snapshot.HostID, snapshot.ProjectID, snapshot.ContentHash)
+			snapshot.HostID, snapshot.ProjectID, snapshot.ContentHash,
+		}, "kind", s.kind)
+		res, err := s.db.ExecContext(ctx, touch, args...)
 		if err != nil {
 			return fmt.Errorf("%s: touch: %w", s.table, err)
 		}
@@ -131,12 +136,18 @@ func (s snapshotStore) save(ctx context.Context, snapshot *HostSnapshot) error {
 	if err != nil {
 		return fmt.Errorf("%s: compress: %w", s.table, err)
 	}
-	upsert := "INSERT INTO " + s.table + //nolint:gosec // G202: constant table name, values bound
-		` (
-			host_id, project_id, collected_at_unix, updated_at_unix, payload,
+	key, value := "host_id", "?"
+	args := []any{snapshot.HostID}
+	if s.kind != "" {
+		key, value, args = "host_id, kind", "?, ?", append(args, s.kind)
+	}
+	args = append(args, snapshot.ProjectID, snapshot.CollectedAtUnix, snapshot.UpdatedAtUnix,
+		payload, encoding, snapshot.ContentHash, len(snapshot.Payload))
+	upsert := "INSERT INTO " + s.table + //nolint:gosec // G202: constant names, values bound
+		` (` + key + `, project_id, collected_at_unix, updated_at_unix, payload,
 			payload_encoding, content_hash, raw_bytes
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(host_id) DO UPDATE SET
+		) VALUES (` + value + `, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(` + key + `) DO UPDATE SET
 			project_id        = excluded.project_id,
 			collected_at_unix = excluded.collected_at_unix,
 			updated_at_unix   = excluded.updated_at_unix,
@@ -144,11 +155,7 @@ func (s snapshotStore) save(ctx context.Context, snapshot *HostSnapshot) error {
 			payload_encoding  = excluded.payload_encoding,
 			content_hash      = excluded.content_hash,
 			raw_bytes         = excluded.raw_bytes`
-	_, err = s.db.ExecContext(ctx, upsert,
-		snapshot.HostID, snapshot.ProjectID, snapshot.CollectedAtUnix,
-		snapshot.UpdatedAtUnix, payload, encoding, snapshot.ContentHash, len(snapshot.Payload),
-	)
-	if err != nil {
+	if _, err = s.db.ExecContext(ctx, upsert, args...); err != nil {
 		return fmt.Errorf("%s: save: %w", s.table, err)
 	}
 	return nil
@@ -164,7 +171,8 @@ func (s snapshotStore) get(ctx context.Context, hostID string) (*HostSnapshot, e
 	query := `SELECT host_id, project_id, collected_at_unix, updated_at_unix, payload,
 		       payload_encoding, content_hash FROM ` + s.table + //nolint:gosec // G202: constant table name, values bound
 		` WHERE host_id = ?`
-	err := s.db.QueryRowContext(ctx, query, hostID).
+	query, args := equal(query, []any{hostID}, "kind", s.kind)
+	err := s.db.QueryRowContext(ctx, query, args...).
 		Scan(&out.HostID, &out.ProjectID, &out.CollectedAtUnix, &out.UpdatedAtUnix, &payload,
 			&encoding, &out.ContentHash)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -193,6 +201,7 @@ func (db *DB) InventoryTimes(ctx context.Context, hostID string) (map[string]int
 	for kind, table := range tables {
 		parts = append(parts, `SELECT '`+kind+`', collected_at_unix FROM `+table+` WHERE host_id = ?`)
 	}
+	parts = append(parts, `SELECT kind, collected_at_unix FROM host_audits WHERE host_id = ?`)
 	args := make([]any, len(parts))
 	for i := range args {
 		args[i] = hostID

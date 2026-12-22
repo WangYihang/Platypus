@@ -11,6 +11,9 @@ import CollectNow from "./CollectNow";
 import CollectionStatus from "./CollectionStatus";
 import { RedactionNotice } from "./InventoryNotice";
 
+const OWNERS_MISSING =
+    "The agent is too old to say who owns a file, so files of another user are not found. Upgrade it.";
+
 // AuditHead is the top of the view of a stored inventory with findings:
 // when it was collected, collecting now, and what is missing.
 export default function AuditHead<T extends { findings: SeverityCounts }>({
@@ -26,7 +29,7 @@ export default function AuditHead<T extends { findings: SeverityCounts }>({
     notes = [],
 }: Pick<PluginUIProps, "projectID" | "hostID" | "active"> & {
     kind: InventoryKind;
-    audit: InventoryHead & { policy_mode: InventoryPolicyMode };
+    audit: InventoryHead & { policy_mode: InventoryPolicyMode; owners_missing?: boolean };
     query: Pick<UseQueryResult, "error" | "refetch">;
     queryKey: readonly unknown[];
     collect: () => Promise<T>;
@@ -63,7 +66,7 @@ export default function AuditHead<T extends { findings: SeverityCounts }>({
             </Toolbar>
             <InlineError error={query.error} onRetry={query.refetch} />
             <RedactionNotice policyMode={audit.policy_mode} />
-            <NotCovered notes={[...(audit.incomplete_reasons ?? []), ...notes]} />
+            <NotCovered notes={[...(audit.incomplete_reasons ?? []), ...(audit.owners_missing ? [OWNERS_MISSING] : []), ...notes]} />
         </div>
     );
 }

@@ -767,6 +767,65 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   whoever controls a runtime is root on the host if the agent runs as root
   or is in the `docker` group, so the capability is worth as much
   ([details](docs/host-inventory.md#what-the-collector-may-run)).
+- (inventory) Credential files: who can get at the files that tools keep
+  credentials in, on a Linux host (#478). The new inventory kind
+  `credential_files` stores path, kind, owner, mode, size and age of cloud,
+  cluster, registry, Git, database, GPG, mail, TLS and VPN credentials and
+  `.env` files on connect, on schedule and on demand; the policy's
+  `collect.credential_files` switches the automatic collection (on by
+  default, and left as it is by a client that does not send it). **No
+  credential file is opened**: nothing of the content is collected, not
+  even a hash. Findings ([rules](docs/host-inventory.md#credential-files))
+  appear in the Security findings as `credential_files.<rule>`. The host
+  page has a **Credential files** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/credential-files`, `GET .../files`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`).
+  MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
+  `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
+  `inventory.credential_files.view`, `.list`, `.refresh`. Migration 000081.
+  **The collector `com.platypus.sys-credential-files-linux` becomes a
+  mandatory system plugin**, installed on every Linux host without a
+  confirmation. Its signed bundle is not in the server yet; until then the
+  view says that the plugin is missing. Its only capability is `fs.read`:
+  - `/etc/passwd`, the only file it opens;
+  - names and modes in `/home`, `/root`, `/srv`, `/opt` and `/var/www`,
+    without what is below (`/hom?`, `/home/*`, `/roo?`, `/sr?`, `/op?`,
+    `/var/ww?`);
+  - in homes, wherever they are, `.aws/credentials`,
+    `.azure/accessTokens.json`, `.azure/msal_token_cache.json`,
+    `.azure/service_principal_entries.json`,
+    `.config/gcloud/application_default_credentials.json`,
+    `.config/gcloud/credentials.db`, `.config/gcloud/access_tokens.db`,
+    `.aliyun/config.json`, `.config/doctl/config.yaml`, `.s3cfg`,
+    `.config/rclone/rclone.conf`, `.boto`, `.kube/config`, `.vault-token`,
+    `.terraform.d/credentials.tfrc.json`, `.terraformrc`,
+    `.config/containers/auth.json`, `.pypirc`, `.cargo/credentials`,
+    `.cargo/credentials.toml`, `.gem/credentials`, `.composer/auth.json`,
+    `.config/composer/auth.json`, `.docker/config.json`, `.npmrc`,
+    `.m2/settings.xml`, `.gradle/gradle.properties`, `.git-credentials`,
+    `.config/git/credentials`, `.netrc`, `.config/gh/hosts.yml`,
+    `.config/glab-cli/config.yml`, `.pgpass`, `.mylogin.cnf`, `.my.cnf`,
+    `.gnupg/private-keys-v1.d/*.key`, `.gnupg/secring.gpg`, `.msmtprc`,
+    and the directories on the way to them;
+  - `.env` and `.env.{local,prod,production,staging,dev,development,test}`
+    wherever they are (`/**/.env`);
+  - of the system `/etc/kubernetes/*.conf`, `/etc/kubernetes/pki/*.key`,
+    `/etc/kubernetes/pki/etcd/*.key`, `/etc/rancher/k3s/k3s.yaml`,
+    `/var/lib/kubelet/config.json`, `/etc/mysql/debian.cnf`,
+    `/etc/postfix/sasl_passwd`, `/etc/postfix/sasl_passwd.db`,
+    `/etc/exim4/passwd.client`, `/etc/ssl/private/*`,
+    `/etc/pki/tls/private/*`, `/etc/letsencrypt/archive/*/privkey*.pem`,
+    `/etc/wireguard/*.conf`, `/etc/openvpn/*.key`,
+    `/etc/openvpn/client/*.key`, `/etc/openvpn/server/*.key`,
+    `/etc/krb5.keytab`, `/etc/NetworkManager/system-connections/*`,
+    `/etc/ipsec.secrets`, `/etc/ppp/chap-secrets`, `/etc/ppp/pap-secrets`,
+    and the directories on the way.
+
+  The agent has no capability for owner and mode alone, so this scope would
+  allow reading these files; the collector never asks for it.
+- (plugins) `sys-autostart-linux` 1.0.1 shares how it pages and reads with
+  the credential file collector and behaves as before. Its signed bundle is
+  not in the server yet, which has 1.0.0. (#478)
 - (plugins) `sys-ssh-audit-linux` 1.0.1 shares how it runs a command with
   the containers collector and behaves as before. (#446)
 - (plugins) `sys-cron-linux` 1.0.5 shares its crontab parser with the

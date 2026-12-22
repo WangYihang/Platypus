@@ -15,12 +15,13 @@ import (
 // history, the SSH audit and login events. Reconciled onto every Linux
 // host (mandatory list) and invoked automatically after each agent connect.
 const (
-	SysEnvPluginID            = inventory.EnvPluginID
-	SysCommandHistoryPluginID = inventory.HistoryPluginID
-	SysSSHAuditPluginID       = inventory.SSHAuditPluginID
-	SysLoginsPluginID         = inventory.AuthEventsPluginID
-	SysAutostartPluginID      = inventory.AutostartPluginID
-	SysContainersPluginID     = inventory.ContainersPluginID
+	SysEnvPluginID             = inventory.EnvPluginID
+	SysCommandHistoryPluginID  = inventory.HistoryPluginID
+	SysSSHAuditPluginID        = inventory.SSHAuditPluginID
+	SysLoginsPluginID          = inventory.AuthEventsPluginID
+	SysAutostartPluginID       = inventory.AutostartPluginID
+	SysContainersPluginID      = inventory.ContainersPluginID
+	SysCredentialFilesPluginID = inventory.CredentialFilesPluginID
 )
 
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
@@ -303,5 +304,6 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerSSHAuditRoutes(g, h)
 	registerAutostartRoutes(g, h)
 	registerContainersRoutes(g, h)
+	registerCredentialFilesRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }

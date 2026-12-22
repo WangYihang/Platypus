@@ -30,8 +30,9 @@ A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
 configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
 its logins, failed logins, sudo and su; a fifth, [autostart](#autostart),
 what starts by itself; a sixth, [containers](#containers), the containers
-and images. **Containers** is under *System*, the other three are
-under *Security & network*. **SSH** shows the findings, the settings sshd
+and images; a seventh, [credential files](#credential-files), who can get
+at the files that tools keep credentials in. **Containers** is under
+*System*, the others are under *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
 and the timeline itself, filtered by user, source, address, kind, result and
@@ -554,6 +555,73 @@ Limits per collection: 5 000 containers, 5 000 images, 2 000 warnings,
 for one command. What a limit leaves out is in `incomplete_reasons`, and
 one container that cannot be inspected is a warning beside the others.
 
+## Credential files
+
+`com.platypus.sys-credential-files-linux` (#478) looks for the files that
+tools keep credentials in, as the kind `credential_files`, and says who can
+read or change them. It is installed on every Linux host.
+
+**No credential file is opened.** The collector reads `/etc/passwd`; of
+everything else it asks only for owner, mode, size and time. A credential is
+recognised by its path, so whether one is really in the file, and still
+works, is not known. The agent has no capability for that alone: `fs.read`
+on these paths would allow opening them.
+
+| Kind | In each home | Of the system |
+|---|---|---|
+| `cloud` | AWS, Azure, Google Cloud, Alibaba Cloud, doctl, rclone, s3cmd, boto | |
+| `cluster` | `.kube/config`, Vault, Terraform | `/etc/kubernetes`, k3s |
+| `registry` | Docker, Podman, npm, PyPI, Cargo, RubyGems, Composer, Maven, Gradle | the kubelet's `config.json` |
+| `git` | `.git-credentials`, `.netrc`, `gh`, `glab` | |
+| `database` | `.pgpass`, `.my.cnf`, `.mylogin.cnf` | `/etc/mysql/debian.cnf` |
+| `gpg` | private keys in `.gnupg` | |
+| `mail` | `.msmtprc` | Postfix, Exim |
+| `tls_key` | | `/etc/ssl/private`, `/etc/pki/tls/private`, Let's Encrypt |
+| `network` | | WireGuard, OpenVPN, NetworkManager, IPsec, PPP, `/etc/krb5.keytab` |
+| `env_file` | `.env` and `.env.{local,prod,production,staging,dev,development,test}` in the home and in the directories directly in it | the same in `/srv`, `/opt` and `/var/www` |
+
+Every path is in the plugin's
+[manifest](../examples/plugins/system/sys-credential-files-linux/plugin.yaml):
+each file by its name, and each directory on the way to one, without what is
+below it. Empty files are counted, not listed. A file whose name does not
+say for sure that it holds a credential, such as `.npmrc`, has `certain:
+false`.
+
+| Check (`credential_files.…`) | Severity |
+|---|---|
+| `readable_by_everyone` | high; medium when not `certain` |
+| `writable_by_everyone` (the file, or a directory above it without the sticky bit) | high |
+| `owned_by_other` (in a home, by neither its user nor root) | high |
+| `writable_by_group` | medium |
+| `readable_by_group` | medium; low for the group of a service (gid under 1000) |
+| `owner_has_no_account` (no account in `/etc/passwd` has the uid) | medium |
+| `protected_by_directory_only` (open to everyone in a closed directory; only for files that are `certain`) | low |
+
+A file open to everyone in a closed directory cannot be reached, so the
+mode of every directory above counts; where one of them is not known, the
+confidence is medium. A group counts when it is neither root's nor the
+owner's own. The findings are part of the *Security* findings by the same
+rules as those of the [SSH audit](#ssh-audit).
+
+**Next to the other audits**: `sys-config-audit` opens files and searches
+them for secrets, when asked to; this one says who can get at them, every
+day. SSH keys are in the [SSH audit](#ssh-audit).
+
+**Not covered**: other names and places, `.env` files further down, access
+control lists, files in containers, keyrings, instance metadata, and the
+home of an account whose home is `/`.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/credential-files` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/credential-files/files` (`type`, `user`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/credential-files/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Nothing is masked, as there is
+no secret in it. Limits per collection: 20 000 files, 500 of one account,
+1 000 entries of one directory, 2 000 warnings, 32 MiB, 400 pages, and no
+new page after 75 seconds.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
@@ -580,10 +648,10 @@ one container that cannot be inspected is a warning beside the others.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, and the Autostart and Containers views, commands masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files view | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart and containers on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers and credential files on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -671,7 +739,8 @@ So are those of login events (`inventory.auth.view`,
 And those of autostart (`inventory.autostart.view`,
 `inventory.autostart.list`, `inventory.autostart.refresh`) and of
 containers (`inventory.containers.view`, `inventory.containers.list`,
-`inventory.containers.images`, `inventory.containers.refresh`).
+`inventory.containers.images`, `inventory.containers.refresh`), and of
+credential files (`inventory.credential_files.view`, `.list`, `.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -694,6 +763,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `list_auth_events`, `get_auth_events_summary`, `search_auth_events`,
 `get_host_autostart`, `list_host_autostart`,
 `get_host_containers`, `list_host_containers`, `list_host_container_images`,
+`get_host_credential_files`, `list_host_credential_files`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
@@ -701,7 +771,7 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart and containers are
+The environment, command history, SSH audit, login events, autostart, containers and credential files are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
@@ -725,9 +795,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart` or `containers` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`auth_events`, `autostart`, `containers` or `credential_files` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -736,7 +806,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 (`inventory:read`) returns, per kind, the last attempt and success,
 the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures, the next scheduled run and `warnings`, what the
-last successful collection could not read (history, SSH audit, login events, autostart and containers, at most 20;
+last successful collection could not read (every kind but the environment, at most 20;
 a failed attempt keeps those of the last success); each kind's view on the
 host page shows it.
 
@@ -789,11 +859,12 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 | `GET`, `PUT hosts/{hid}/inventory/policy`; `GET`, `PUT inventory/policy` | `inventory:read` to read, `inventory:policy` to change |
 
 Those of the [SSH audit](#ssh-audit), the
-[login timeline](#login-timeline), [autostart](#autostart) and
-[containers](#containers) are in their sections. All
+[login timeline](#login-timeline), [autostart](#autostart),
+[containers](#containers) and [credential files](#credential-files) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
-`host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host),
+`host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
+(one row per host and kind) with `host_audit_items`,
 `host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
 `host_autostart_entries`, `host_container_items`, `host_container_images`, `host_inventory_findings` and
 `host_auth_events` (one row per entry), `host_auth_sources` (how far
@@ -944,7 +1015,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart) and [containers](#containers) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers) and [credential files](#credential-files) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

@@ -18,7 +18,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -413,6 +413,52 @@ function authSummary(hidden: boolean) {
     };
 }
 
+function credentialFiles() {
+    const finding = (flag: string, severity: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `credential_files.${flag}`, severity, confidence: "high", title, evidence, remediation,
+    });
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: false,
+        items_total: 7,
+        types: { cloud: 2, git: 1, database: 1, tls_key: 1, registry: 1, env_file: 1 },
+        users: ["ada", "deploy", "root"],
+        counts: { empty_files: 2 },
+        warnings: [{ code: "permission_denied", path: "/home/ada/.gnupg", message: "permission denied" }],
+        policy_mode: "full",
+        findings: [
+            finding("readable_by_everyone", "high", "Any user can read a credential file", "/home/ada/.aws/credentials (mode 0644)", "Close it with `chmod 600`, or give it to the one group that needs it."),
+            finding("owned_by_other", "high", "Another user owns a credential file in a home", "/home/deploy/.git-credentials (owner ada)", "Set the owner with `chown`, and find out how the file got there."),
+            finding("readable_by_group", "medium", "A group can read a credential file", "/srv/shop/.env (group 1005, mode 0640)", "Check who is in the group, or close the file with `chmod g-r`."),
+            finding("protected_by_directory_only", "low", "Only a closed directory protects a credential file", "/root/.pgpass (mode 0644)", "Close the file too, with `chmod 600`."),
+        ],
+    };
+}
+
+function credentialFileList(params: URLSearchParams) {
+    const file = (kind: string, user: string, path: string, mode: number, days: number, over: object = {}) => ({
+        kind, user, path, certain: true, owner: user || "root", uid: 1000, gid: 1000, mode, size: 412, mtime_unix: now() - days * DAY, flags: [], ...over,
+    });
+    const all = [
+        file("cloud", "ada", "/home/ada/.aws/credentials", 0o644, 512, { flags: [{ flag: "readable_by_everyone", severity: "high" }] }),
+        file("cloud", "ada", "/home/ada/.config/gcloud/credentials.db", 0o600, 40, { closed_by: "/home/ada/.config/gcloud" }),
+        file("registry", "ada", "/home/ada/.docker/config.json", 0o600, 91, { certain: false }),
+        file("git", "deploy", "/home/deploy/.git-credentials", 0o600, 3, { owner: "ada", flags: [{ flag: "owned_by_other", severity: "high" }] }),
+        file("database", "root", "/root/.pgpass", 0o644, 230, { uid: 0, gid: 0, closed_by: "/root", flags: [{ flag: "protected_by_directory_only", severity: "low" }] }),
+        file("tls_key", "", "/etc/ssl/private/ssl-cert-snakeoil.key", 0o640, 800, { uid: 0, gid: 110, closed_by: "/etc/ssl/private" }),
+        file("env_file", "", "/srv/shop/.env", 0o640, 18, { certain: false, owner: "deploy", uid: 1001, gid: 1005, flags: [{ flag: "readable_by_group", severity: "medium" }] }),
+    ];
+    const q = params.get("q") ?? "";
+    const types = params.getAll("type");
+    const [user, flag] = [params.get("user"), params.get("flag")];
+    const files = all.filter((f) =>
+        `${f.path} ${f.user}`.includes(q) && (!types.length || types.includes(f.kind)) && (!user || f.user === user) &&
+        (!flag || f.flags.some((x: { flag: string }) => x.flag === flag)) && (!params.has("flagged") || f.flags.length > 0));
+    return { items: files, total: files.length };
+}
+
 function containers() {
     return {
         host_id: "host-web",
@@ -624,6 +670,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("auth_events", sys("logins-linux")[0], noCollectors),
                 kind("autostart", sys("autostart-linux")[0], noCollectors),
                 kind("containers", sys("containers-linux")[0], noCollectors),
+                kind("credential_files", sys("credential-files-linux")[0], noCollectors),
             ],
         };
     };
@@ -711,6 +758,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, containerImages(url.searchParams));
             case "/containers/refresh":
                 return reply(route, { containers: 4, images: 3, findings: { critical: 1, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/credential-files":
+                return reply(route, nothing ? { ...credentialFiles(), collected: false, incomplete: false, items_total: 0 } : credentialFiles());
+            case "/credential-files/files":
+                return reply(route, credentialFileList(url.searchParams));
+            case "/credential-files/refresh":
+                return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
             default:
@@ -728,7 +781,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (scope === "agents") {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
-                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers/.test(p)) : INSTALLED;
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files/.test(p)) : INSTALLED;
                 return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();

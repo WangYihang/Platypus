@@ -11,8 +11,10 @@ in [host inventory](../host-inventory.md).
 `examples/plugins/shared/collector` is a library crate for the Linux
 collectors: the file calls behind a trait with a fake for tests, the
 accounts of `/etc/passwd` and `/home`, text cleaning, a page with its
-budgets, and the crontab line format. `sys-ssh-audit-linux`,
-`sys-cron-linux`, `sys-autostart-linux` and `sys-containers-linux` use it.
+budgets, a cursor over named sources, a file source that keeps warnings,
+and the crontab line format. `sys-ssh-audit-linux`, `sys-cron-linux`,
+`sys-autostart-linux`, `sys-containers-linux` and
+`sys-credential-files-linux` use it.
 
 ## The limits a page must fit
 

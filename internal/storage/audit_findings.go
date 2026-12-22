@@ -56,20 +56,21 @@ func replaceRows(ctx context.Context, tx *sql.Tx, table, cols, hostID string, ro
 	return err
 }
 
-// saveAudit replaces the host's snapshot in table and the findings of
+// saveAudit replaces the host's snapshot in store's table and the findings of
 // kind in one transaction. rewrite replaces what else belongs to the
 // snapshot, and is not called when the content hash is unchanged, so the
 // hash must cover that too.
 func saveAudit(
-	ctx context.Context, db *sql.DB, table, kind string, snap *HostSnapshot, findings []*AuditFinding, rewrite func(*sql.Tx) error,
+	ctx context.Context, db *sql.DB, store snapshotStore, kind string, snap *HostSnapshot, findings []*AuditFinding, rewrite func(*sql.Tx) error,
 ) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("%s: begin tx: %w", table, err)
+		return fmt.Errorf("%s: begin tx: %w", store.table, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	// First, so its row lock makes two collections of a host take turns.
-	if err := (snapshotStore{db: tx, table: table}).save(ctx, snap); err != nil {
+	store.db = tx
+	if err := store.save(ctx, snap); err != nil {
 		return err
 	}
 	if !snap.Unchanged {
@@ -88,7 +89,7 @@ func saveAudit(
 		return fmt.Errorf("host_inventory_findings: insert: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("%s: commit: %w", table, err)
+		return fmt.Errorf("%s: commit: %w", store.table, err)
 	}
 	return nil
 }

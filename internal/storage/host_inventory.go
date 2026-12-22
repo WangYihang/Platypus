@@ -61,7 +61,12 @@ type InventoryUsage struct {
 	ContainerBytes      int64 // command and detail text bytes
 	ContainerImages     int64
 	ContainerImageBytes int64 // tag and detail text bytes
+	// AuditItems are those of host_audit_items by kind.
+	AuditItems map[string]StoredRows
 }
+
+// StoredRows counts rows and the bytes of their names and details.
+type StoredRows struct{ Rows, Bytes int64 }
 
 // InventoryUsage sums the inventory tables. It scans them, so callers
 // run it from a background loop, not per request.
@@ -108,7 +113,8 @@ func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("inventory usage: containers: %w", err)
 	}
-	return &u, nil
+	u.AuditItems, err = db.auditUsage(ctx)
+	return &u, err
 }
 
 // CommandHistoryEntry is one recorded command-history entry for a host.

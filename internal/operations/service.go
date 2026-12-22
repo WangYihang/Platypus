@@ -263,6 +263,10 @@ type Service struct {
 	ListHostContainerImages *Op[ContainerImageListRequest, HostContainerImages]
 	RefreshHostContainers   *Op[RefreshRequest, ContainersRefreshed]
 
+	GetHostCredentialFiles     *Op[HostAuditRequest, HostAudit]
+	ListHostCredentialFiles    *Op[AuditItemsRequest, HostCredentialFiles]
+	RefreshHostCredentialFiles *Op[RefreshRequest, AuditRefreshed]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

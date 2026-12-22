@@ -45,18 +45,18 @@ its path; whether one is really in the file is not known, and said.
 | Kind | In each home | System |
 |---|---|---|
 | `cloud` | `.aws/credentials`, `.azure/{accessTokens,msal_token_cache,service_principal_entries}.json`, `.config/gcloud/{application_default_credentials.json,credentials.db,access_tokens.db}`, `.aliyun/config.json`, `.config/doctl/config.yaml`, `.config/rclone/rclone.conf`*, `.s3cfg`, `.boto`* | |
-| `cluster` | `.kube/config`, `.vault-token`, `.terraform.d/credentials.tfrc.json`, `.terraformrc`* | `/etc/kubernetes/*.conf`, `/etc/kubernetes/pki/{,etcd/}*.key`, `/etc/rancher/k3s/k3s.yaml`, `/var/lib/kubelet/config.json` |
-| `registry` | `.docker/config.json`*, `.config/containers/auth.json`, `.npmrc`*, `.pypirc`, `.cargo/credentials{,.toml}`, `.gem/credentials`, `{.composer,.config/composer}/auth.json`, `.m2/settings.xml`*, `.gradle/gradle.properties`* | |
+| `cluster` | `.kube/config`, `.vault-token`, `.terraform.d/credentials.tfrc.json`, `.terraformrc`* | `/etc/kubernetes/*.conf`, `/etc/kubernetes/pki/{,etcd/}*.key`, `/etc/rancher/k3s/k3s.yaml` |
+| `registry` | `.docker/config.json`*, `.config/containers/auth.json`, `.npmrc`*, `.pypirc`, `.cargo/credentials{,.toml}`, `.gem/credentials`, `{.composer,.config/composer}/auth.json`, `.m2/settings.xml`*, `.gradle/gradle.properties`* | `/var/lib/kubelet/config.json` |
 | `git` | `.git-credentials`, `.config/git/credentials`, `.netrc`, `.config/gh/hosts.yml`*, `.config/glab-cli/config.yml`* | |
 | `database` | `.pgpass`, `.my.cnf`*, `.mylogin.cnf` | `/etc/mysql/debian.cnf` |
 | `gpg` | `.gnupg/private-keys-v1.d/*.key`, `.gnupg/secring.gpg` | |
 | `mail` | `.msmtprc` | `/etc/postfix/sasl_passwd{,.db}`, `/etc/exim4/passwd.client` |
 | `tls_key` | | `/etc/ssl/private/*`, `/etc/pki/tls/private/*`, `/etc/letsencrypt/archive/*/privkey*.pem` |
-| `network` | | `/etc/wireguard/*.conf`, `/etc/openvpn/{,client/,server/}*.key`, `/etc/NetworkManager/system-connections/*`*, `/etc/ipsec.secrets`, `/etc/ppp/{chap,pap}-secrets`, `/etc/krb5.keytab` |
-| `env_file` | `.env` and `.env.*`* in the home and in the directories directly in it | the same in `/srv`, `/opt` and `/var/www` |
+| `network` | | `/etc/wireguard/*.conf`, `/etc/openvpn/{,client/,server/}*.key`, `/etc/NetworkManager/system-connections/*`*, `/etc/ipsec.secrets`*, `/etc/ppp/{chap,pap}-secrets`*, `/etc/krb5.keytab` |
+| `env_file` | `.env`*, `.env.{local,prod,production,staging,dev,development,test}`* in the home and in the directories directly in it | the same in `/srv`, `/opt` and `/var/www` |
 
-\* may hold a credential, often does not. `.env.example`, `.sample`,
-`.template` and `.dist` are left out and counted.
+\* may hold a credential, often does not. The names of `.env` files are fixed,
+because finding others would take the right to list those directories.
 
 ### Scopes
 
@@ -64,8 +64,8 @@ its path; whether one is really in the file is not known, and said.
 `/var/ww?` (names and modes in these directories, not what is below); each
 file above by its name, in homes as `/**/.aws/credentials`; and each
 directory on the way to one, also by name (`/**/.aws`), because a closed
-directory protects an open file. `/**/.env` and `/**/.env.*` are the only
-wide names. No directory is allowed with everything below it.
+directory protects an open file. The `.env` names, as `/**/.env`, are the only
+wide ones. No directory is allowed with everything below it.
 
 ### Item
 
@@ -80,16 +80,16 @@ and counted.
 | Severity | Rule | When |
 |---|---|---|
 | high; medium for * | `readable_by_everyone` | other users can read it, and every directory above lets them in |
-| high | `writable_by_everyone` | the file, or its directory without the sticky bit |
-| high | `owned_by_other` | in a home, and the owner is neither root nor that user |
-| medium; low for a system group (gid under 1000) | `readable_by_group` | the group is not root's nor the owner's own |
+| high | `writable_by_everyone` | the file, or a directory above it without the sticky bit |
+| high | `owned_by_other` | in a home, and the owner is neither root nor that user; not for `.env` files |
+| medium; low for a system group (gid under 1000) | `readable_by_group` | the group is not root's nor the owner's own (a primary group that several accounts share is not) |
 | medium | `writable_by_group` | the same groups |
 | medium | `owner_has_no_account` | the uid is not in `/etc/passwd`; the next account with it gets the file |
-| low | `protected_by_directory_only` | open to everyone, but a directory above is closed: a copy or a move opens it |
+| low | `protected_by_directory_only` | open to everyone, but a directory above is closed: a copy or a move opens it; not for * |
 
 A home outside `/home` and `/root` is not in scope itself, so whether it is
-closed is unknown: the finding then has confidence medium and says so. Age
-is shown and can be sorted by, not judged: a file's time is not when its key
+closed is unknown: the finding then has confidence medium and says so. A
+home that is `/` is not looked at. Age is shown, not judged: a file's time is not when its key
 was issued.
 
 ### Next to the other audits

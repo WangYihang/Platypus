@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
@@ -36,6 +37,23 @@ const actionsGate = "--mcp-allow-actions"
 const valuesGate = "--mcp-allow-secret-values"
 
 func actionsEnabled(o Options) bool { return o.AllowActions }
+
+// auditText sums up a collection of what.
+func auditText(what string) func(*operations.HostAuditRequest, *operations.HostAudit) string {
+	return func(_ *operations.HostAuditRequest, r *operations.HostAudit) string {
+		if !r.Collected {
+			return fmt.Sprintf("no %s collected for %s", what, r.HostID)
+		}
+		return fmt.Sprintf("%s of %s at %d: %d items, %d findings, %d warnings%s",
+			what, r.HostID, r.CollectedAtUnix, r.ItemsTotal, len(r.Findings), len(r.Warnings), partial(r.InventoryHead))
+	}
+}
+
+func auditRefreshedText(what string) func(*operations.RefreshRequest, *operations.AuditRefreshed) string {
+	return func(_ *operations.RefreshRequest, r *operations.AuditRefreshed) string {
+		return fmt.Sprintf("collected: %d %s%s", r.Items, what, partial(r.InventoryHead))
+	}
+}
 
 // tools is the MCP tool table: one entry per exposed operation. The
 // tool's name, input and output schemas (from the request and result
@@ -153,7 +171,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("note of %d bytes, %d tags", len(r.Note.Note), len(r.Tags))
 			}),
 		toolFor(ops.GetInventoryStatus,
-			"Show whether a host's environment, command history, SSH audit, login events, autostart entries and containers are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
+			"Show whether a host's environment, command history, SSH audit, login events, autostart entries, containers and credential files are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
 			func(_ *operations.InventoryStatusRequest, r *operations.InventoryStatusResult) string {
 				return fmt.Sprintf("inventory status of %s: policy %s, %d kinds", r.HostID, r.PolicyMode, len(r.Kinds))
 			}),
@@ -288,6 +306,18 @@ func inventoryTools(ops *operations.Service) []Tool {
 			func(_ *operations.RefreshRequest, r *operations.ContainersRefreshed) string {
 				return fmt.Sprintf("collected: %d containers, %d images%s", r.Containers, r.Images, partial(r.InventoryHead))
 			}),
+			actionsGate, actionsEnabled),
+		toolFor(ops.GetHostCredentialFiles,
+			"Show what the last collection of a host's credential files covers: number of files by kind (types), findings about who can read or change them with severity, confidence and evidence, and what could not be looked at. Files are recognised by their path and never opened, so it is not known whether a credential is in one. incomplete and incomplete_reasons say what is missing. Use list_host_credential_files for the files."+untrusted,
+			auditText("credential files")),
+		toolFor(ops.ListHostCredentialFiles,
+			fmt.Sprintf("List the files on a host that tools keep credentials in, optionally by type (%s), user, flag or substring: path, whose home, owner, mode, size, time, and flags for who can get at it. No content. Paginated: pass next_cursor back as cursor.", strings.Join(credentialfiles.Kinds, ", "))+untrusted,
+			func(_ *operations.AuditItemsRequest, r *operations.HostCredentialFiles) string {
+				return fmt.Sprintf("%d of %d credential files on %s%s%s", len(r.Items), r.Total, r.HostID, partial(r.InventoryHead), more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.RefreshHostCredentialFiles,
+			"Look for credential files on a host now and store what is found; answers with the number of files, findings by severity, and what could not be looked at. Rate limited and recorded in the activity log. The host must be online."+untrusted,
+			auditRefreshedText("credential files")),
 			actionsGate, actionsEnabled),
 		withGate(toolMapped(ops.RefreshHostEnvironment,
 			"Collect a host's environment variables now and store the snapshot; answers with the same summary as get_host_environment_summary. Rate limited and recorded in the activity log. The host must be online."+untrusted,

@@ -21,6 +21,8 @@ const (
 	InventoryKindAutostart = "autostart"
 	// InventoryKindContainers: containers and images (#446).
 	InventoryKindContainers = "containers"
+	// InventoryKindCredentialFiles: files that hold credentials (#478).
+	InventoryKindCredentialFiles = "credential_files" //nolint:gosec // G101: a kind
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.
