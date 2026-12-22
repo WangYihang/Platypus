@@ -92,12 +92,16 @@ release later, as an older replica may still read it.
 - **Alerts:** rule kind `usage_high` with value, limit and
   minutes. The leader checks once a minute. It opens when every recorded minute
   is at the limit or above and at most one in five is missing. It resolves
-  after 5 minutes below it, so that usage around the limit is one alert. A gap
+  more than 2 points below it, so that usage around the limit is one alert; the
+  message about that waits 10 minutes like that of any alert (#467). A gap
   changes nothing. Only a host whose newest record is at the limit has its
   history read; with all 5,000 at it a round takes 0.4 s on SQLite and 1.2 s
   on PostgreSQL.
 
 ## Decisions
+
+A PostgreSQL row takes about 300 bytes, of which the disks are 37: most is the
+row's header and the host id, once in the row and once in the key.
 
 1. Hold 10 minutes in the agent, or always leave a gap? **Hold.**
 2. Host id as text or integer key? **Text**: simpler, and the size is bounded.

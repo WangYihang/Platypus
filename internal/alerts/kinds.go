@@ -131,7 +131,7 @@ var (
 	// An agent reports every few seconds, and a host seen within the
 	// last minute is online.
 	offlineRange = paramRange{2, 30 * 24 * 60}
-	percentRange = paramRange{1, 100}
+	percentRange = paramRange{5, 100}
 )
 
 // orDefault is value, or def when it is 0, if the kind has the parameter

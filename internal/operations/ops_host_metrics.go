@@ -127,9 +127,10 @@ type HostUsageNow struct {
 }
 
 // currentUsage is the last usage of hosts, by host id. A host whose last
-// record is older than two intervals has none.
+// record is older than two intervals and a minute has none, rather than an
+// old one shown as current.
 func (s *Service) currentUsage(ctx context.Context, hostIDs []string, now time.Time) (map[string]*HostUsageNow, error) {
-	last, err := s.db.HostUsage().Latest(ctx, hostIDs, now.Add(-2*s.metricsEvery()-2*time.Minute))
+	last, err := s.db.HostUsage().Latest(ctx, hostIDs, now.Add(-2*s.metricsEvery()-time.Minute))
 	if err != nil {
 		return nil, &Error{Kind: KindInternal, Msg: "load host usage", Err: err}
 	}

@@ -60,9 +60,9 @@ test("a disk alert opens, and resolves once the disk is below the limit", async 
     await dialog.getByRole("combobox", { name: "Watch for" }).click();
     await page.getByRole("option", { name: "High usage" }).click();
     await dialog.getByLabel("Name").fill("Any disk in use");
-    await dialog.getByLabel("Used, at least %").fill("1");
+    await dialog.getByLabel("Used, at least %").fill("5");
     await dialog.getByLabel("For minutes").fill("1");
-    await expect(dialog.getByText("A disk of a host is 1% used or more for a minute.")).toBeVisible();
+    await expect(dialog.getByText("A disk of a host is 5% used or more for a minute. The alert ends below 3%.")).toBeVisible();
     await dialog.getByRole("button", { name: "Add rule" }).click();
     await expect(page.getByRole("switch", { name: "Any disk in use" })).toBeChecked();
 
@@ -79,7 +79,7 @@ test("a disk alert opens, and resolves once the disk is below the limit", async 
     await page.goto("/projects/default/alerts/list?state=resolved");
     await expect(alert.first()).toBeVisible({ timeout: 180_000 });
     await alert.first().getByRole("button", { name: "Details" }).click();
-    await expect(page.getByText("Below 100% again.")).toBeVisible();
+    await expect(page.getByText(/Down to \d+%\.$/)).toBeVisible();
 
     await page.goto("/projects/default/alerts/rules");
     await page.getByRole("button", { name: "Delete Any disk in use" }).click();

@@ -25,9 +25,8 @@ full a disk may be differs between hosts.
 `usage_high` watches each disk, the memory or the CPU of a host, as
 [recorded](hosts.md#usage): add a rule for each. It opens an alert per disk
 when every record of that time is at the limit or above. With more than one
-record in five missing it opens none. The alert ends after 5 minutes below
-the limit (or the rule's own time, when that is shorter), or when the disk is
-gone. While the host is offline or not recorded, nothing changes.
+record in five missing it opens none. The alert ends when usage is more than 2
+points below the limit, 88 % for one of 90 %, or when the disk is gone. While the host is offline or not recorded, nothing changes.
 
 ### Change and add rules
 

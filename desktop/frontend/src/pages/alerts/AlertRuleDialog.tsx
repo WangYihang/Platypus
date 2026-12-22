@@ -111,7 +111,7 @@ const NUMBERS = [
     { key: "failures", label: "Failed logins, at least", min: 1, max: 10_000 },
     { key: "window_min", label: "Within minutes", min: 1, max: 1440 },
     { key: "offline_min", label: "Not seen for minutes", min: 2, max: 43_200 },
-    { key: "limit_percent", label: "Used, at least %", min: 1, max: 100 },
+    { key: "limit_percent", label: "Used, at least %", min: 5, max: 100 },
     { key: "high_min", label: "For minutes", min: 1, max: 1440 },
 ] as const;
 

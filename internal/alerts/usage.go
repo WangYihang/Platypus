@@ -23,10 +23,10 @@ const (
 var Metrics = []string{MetricDisk, MetricMemory, MetricCPU}
 
 const (
-	// calmAfter is how long usage must be below the limit before its alert
-	// ends, or as long as it had to be above, when that is less: usage
-	// around the limit is one alert, not one a minute.
-	calmAfter = 5 * time.Minute
+	// calmMargin is how many percentage points usage must fall below the
+	// limit before its alert ends, so that usage around the limit is one
+	// alert.
+	calmMargin = 2
 	// usageLate is how old the last record of a host may be, beyond two
 	// intervals, for it to say something about now.
 	usageLate = 2 * time.Minute
@@ -190,8 +190,8 @@ func (e *Engine) usageHigh(ctx context.Context, u usageReader, r rule) error {
 	})
 }
 
-// usageCalm resolves the alerts about what is below the limit again. While
-// nothing is recorded they stay as they are.
+// usageCalm resolves the alerts about what is well below the limit again,
+// or no longer there. While nothing is recorded they stay as they are.
 func (e *Engine) usageCalm(ctx context.Context, u usageReader, r rule) error {
 	active, err := e.db.Alerts().ActiveSubjects(ctx, r.ID)
 	if err != nil || len(active) == 0 {
@@ -203,41 +203,31 @@ func (e *Engine) usageCalm(ctx context.Context, u usageReader, r rule) error {
 	}
 	var changes storage.AlertChanges
 	for id, latest := range newest {
-		rows, err := u.last(ctx, id, latest.At, min(calmAfter, time.Duration(r.HighMin)*time.Minute), time.Time{})
-		if err != nil {
-			return err
+		now := map[string]float64{}
+		for key, v := range r.readings(latest) {
+			now[subject(id, key)] = v
 		}
-		if len(rows) == 0 {
-			continue
+		if len(now) == 0 {
+			continue // not measured: a disk that hangs hides all of them
 		}
 		for _, s := range active[id] {
-			if !r.highIn(rows, id, s) {
-				changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: s, Reason: r.calmReason(rows, id, s)})
+			if reason := r.calm(now, s); reason != "" {
+				changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: s, Reason: reason})
 			}
 		}
 	}
 	return e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, u.now))
 }
 
-// highIn: what subject s is about was at the limit in one of rows.
-func (r rule) highIn(rows []storage.HostUsage, hostID, s string) bool {
-	for _, u := range rows {
-		for key, v := range r.readings(u) {
-			if r.high(v) && subject(hostID, key) == s {
-				return true
-			}
-		}
+// calm is why the alert about subject s is over, empty when it is not.
+func (p Params) calm(now map[string]float64, s string) string {
+	switch v, ok := now[s]; {
+	case !ok:
+		return "The host no longer reports it."
+	case v < float64(p.LimitPercent-calmMargin):
+		return fmt.Sprintf("Down to %.0f%%.", v)
 	}
-	return false
-}
-
-func (r rule) calmReason(rows []storage.HostUsage, hostID, s string) string {
-	for key := range r.readings(rows[len(rows)-1]) {
-		if subject(hostID, key) == s {
-			return fmt.Sprintf("Below %d%% again.", r.LimitPercent)
-		}
-	}
-	return "The host no longer reports it."
+	return ""
 }
 
 // usage evaluates a rule about usage.

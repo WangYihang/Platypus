@@ -47,16 +47,17 @@ func TestUsageHigh(t *testing.T) {
 	w.timer(time.Hour)
 	w.want(w.titles(storage.AlertAcknowledged), "Disk /data is 95% full", "Disk /var is 91% full")
 
-	// /var is emptied, /data unmounted. One minute below is not enough.
-	calm := map[string]float64{"/": 40, "/var": 60}
-	w.usedFor(1, calm)
+	// A disk that hangs hides all of them, and just below is not over.
+	w.usedFor(2, nil)
+	w.usedFor(2, map[string]float64{"/": 40, "/var": 88, "/data": 89.9})
 	w.want(w.titles(storage.AlertResolved))
-	w.usedFor(4, calm)
+	// /var is emptied, /data unmounted.
+	w.usedFor(1, map[string]float64{"/": 40, "/var": 60})
 	reasons := map[string]string{}
 	for _, a := range w.alerts(storage.AlertResolved) {
 		reasons[a.Title] = a.ResolvedReason
 	}
-	if len(reasons) != 2 || reasons["Disk /var is 91% full"] != "Below 90% again." || reasons["Disk /data is 95% full"] != "The host no longer reports it." {
+	if len(reasons) != 2 || reasons["Disk /var is 91% full"] != "Down to 60%." || reasons["Disk /data is 95% full"] != "The host no longer reports it." {
 		t.Fatalf("resolved: %v", reasons)
 	}
 
@@ -107,7 +108,7 @@ func TestUsageHigh_Preview(t *testing.T) {
 	for _, c := range []struct {
 		params       Params
 		found, hosts int
-	}{{Params{}, 2, 1}, {Params{LimitPercent: 95}, 1, 1}, {Params{Metric: MetricCPU, LimitPercent: 50}, 1, 1}, {Params{Metric: MetricMemory, LimitPercent: 1}, 0, 0}, {Params{HighMin: 60}, 0, 0}} {
+	}{{Params{}, 2, 1}, {Params{LimitPercent: 95}, 1, 1}, {Params{Metric: MetricCPU, LimitPercent: 50}, 1, 1}, {Params{Metric: MetricMemory, LimitPercent: 5}, 0, 0}, {Params{HighMin: 60}, 0, 0}} {
 		p, err := k.Check(c.params)
 		w.must(err)
 		got, err := PreviewRule(t.Context(), w.db, NewRule(w.host.ProjectID, k, p, storage.AlertScope{}), w.now, time.Minute)

@@ -203,7 +203,8 @@ where nothing was recorded the line is broken. The four fullest file systems
 are drawn, the others named with their last value. The host list has the
 columns *CPU used*, *Memory used* and *Fullest disk* (under *Columns*, hidden at
 first) with the last minute recorded, up to two minutes late; they are empty
-while a host is offline.
+while a host is offline or its last record is older than 3 minutes. Deleting a
+host deletes its records; an archived host keeps them.
 
 `GET /api/v1/projects/{pid}/hosts/{hid}/metrics` (`hosts:read`; `since` and
 `until` in Unix seconds, an hour by default) and the
