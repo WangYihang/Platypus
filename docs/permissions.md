@@ -41,8 +41,8 @@ history ([host inventory](host-inventory.md#permissions)).
 | `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
-| `inventory:secrets` | See environment values and commands in the SSH audit | | ✓ | ✓ |
-| `inventory:history` | Read and search command history | | ✓ | ✓ |
+| `inventory:secrets` | See environment values, commands in the SSH audit, and names in failed logins that may be passwords | | ✓ | ✓ |
+| `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |

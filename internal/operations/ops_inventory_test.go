@@ -22,6 +22,7 @@ var inventoryOps = []string{
 	"get_inventory_status", "search_environment", "export_environment",
 	"search_command_history", "export_command_history", "get_host_environment_summary", "list_host_env_variables",
 	"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
+	"list_auth_events", "get_auth_events_summary", "search_auth_events", "export_auth_events", "refresh_auth_events",
 }
 
 func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
@@ -66,6 +67,16 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.SearchSSHKeys.Do(ctx, c, &SSHKeySearchRequest{Project: h.ProjectID, Comment: "x"})
 	case "refresh_host_ssh_audit":
 		_, err = f.svc.RefreshHostSSHAudit.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "list_auth_events":
+		_, err = f.svc.ListAuthEvents.Do(ctx, c, &HostAuthEventsRequest{HostTarget: target})
+	case "get_auth_events_summary":
+		_, err = f.svc.GetAuthEventsSummary.Do(ctx, c, &AuthEventsSummaryRequest{HostTarget: target})
+	case "search_auth_events":
+		_, err = f.svc.SearchAuthEvents.Do(ctx, c, &AuthEventSearchRequest{Project: h.ProjectID})
+	case "export_auth_events":
+		_, err = f.svc.ExportAuthEvents.Do(ctx, c, &AuthEventSearchRequest{Project: h.ProjectID})
+	case "refresh_auth_events":
+		_, err = f.svc.RefreshAuthEvents.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	default:
 		panic(name)
 	}
@@ -85,6 +96,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"refresh_command_history", "search_environment", "export_environment", "search_command_history", "export_command_history",
 			"get_host_environment_summary", "list_host_env_variables",
 			"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
+			"list_auth_events", "get_auth_events_summary", "search_auth_events", "export_auth_events", "refresh_auth_events",
 		},
 		"admin":        inventoryOps,
 		"global-admin": inventoryOps,
@@ -233,6 +245,7 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 		"env":     func() error { _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); return err },
 		"history": func() error { _, err := svc.RefreshCommandHistory.Do(ctx, op, target); return err },
 		"ssh":     func() error { _, err := svc.RefreshHostSSHAudit.Do(ctx, op, target); return err },
+		"logins":  func() error { _, err := svc.RefreshAuthEvents.Do(ctx, op, target); return err },
 	} {
 		if err := do(); KindOf(err) != KindConflict || !strings.Contains(err.Error(), "disabled by policy") {
 			t.Errorf("%s refresh under disabled policy: %v", name, err)

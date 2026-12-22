@@ -213,6 +213,12 @@ type Service struct {
 	SearchSSHKeys       *Op[SSHKeySearchRequest, SSHKeySearchResult]
 	RefreshHostSSHAudit *Op[RefreshRequest, SSHAuditRefreshed]
 
+	ListAuthEvents       *Op[HostAuthEventsRequest, HostAuthEvents]
+	GetAuthEventsSummary *Op[AuthEventsSummaryRequest, AuthEventsSummary]
+	SearchAuthEvents     *Op[AuthEventSearchRequest, AuthEventSearchResult]
+	ExportAuthEvents     *Op[AuthEventSearchRequest, AuthEventSearchResult]
+	RefreshAuthEvents    *Op[RefreshRequest, AuthEventsRefreshed]
+
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]

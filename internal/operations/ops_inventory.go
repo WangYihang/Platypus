@@ -138,6 +138,7 @@ func (s *Service) registerInventory() {
 	s.registerInventoryStatus()
 	s.registerInventorySearch()
 	s.registerSSHAudit()
+	s.registerAuthEvents()
 }
 
 // canSeeValues reports whether the caller may see inventory values on
@@ -390,7 +391,7 @@ type SetInventoryPolicyRequest struct {
 	Inherit bool `json:"inherit,omitempty"`
 	// Collect switches automatic (connect-time and scheduled)
 	// collection per inventory kind ("environment", "command_history",
-	// "ssh_audit"). An omitted kind is on for the first two (#461) and
+	// "ssh_audit", "auth_events"). An omitted kind is on for the first two (#461) and
 	// left as it is for the others, which older clients do not know.
 	Collect map[string]bool `json:"collect,omitempty"`
 	// CollectEnv / CollectHistory are the older spelling of

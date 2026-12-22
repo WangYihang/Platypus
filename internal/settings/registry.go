@@ -174,6 +174,18 @@ func (r *Registry) InventoryHistoryMaxEntriesPerHost() int {
 	return r.intSetting(KeyInventoryHistoryMaxEntriesPerHost)
 }
 
+// InventoryAuthEventsRetentionDays bounds how long login events are kept
+// (#445). 0 = keep forever.
+func (r *Registry) InventoryAuthEventsRetentionDays() int {
+	return r.intSetting(KeyInventoryAuthEventsRetentionDays)
+}
+
+// InventoryAuthEventsMaxPerHost caps stored login events per host
+// (#445). 0 = no cap.
+func (r *Registry) InventoryAuthEventsMaxPerHost() int {
+	return r.intSetting(KeyInventoryAuthEventsMaxPerHost)
+}
+
 // InventoryScheduleInterval is how often connected hosts' inventory
 // is re-collected (#461). 0 disables scheduled collection.
 func (r *Registry) InventoryScheduleInterval() time.Duration {

@@ -156,20 +156,8 @@ func replaceRows(ctx context.Context, tx *sql.Tx, table, cols, hostID string, ro
 	if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE host_id = ?`, hostID); err != nil { //nolint:gosec // G202: constant table name
 		return fmt.Errorf("%s: delete: %w", table, err)
 	}
-	for len(rows) > 0 {
-		chunk := rows[:min(historyChunk, len(rows))]
-		rows = rows[len(chunk):]
-		args := make([]any, 0, len(chunk)*len(chunk[0]))
-		for _, r := range chunk {
-			args = append(args, r...)
-		}
-		values := "(" + placeholders(len(chunk[0])) + ")"
-		q := `INSERT INTO ` + table + ` (` + cols + `) VALUES ` + strings.Repeat(values+", ", len(chunk)-1) + values //nolint:gosec // G202: constant fragments, values bound
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("%s: insert %d rows: %w", table, len(chunk), err)
-		}
-	}
-	return nil
+	_, err := insertRows(ctx, tx, table, cols, "", rows)
+	return err
 }
 
 // sharedKeys finds which of keys the project's other hosts have too,

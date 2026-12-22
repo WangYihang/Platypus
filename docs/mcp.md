@@ -24,7 +24,7 @@ roles apply, and every call is recorded in the activity log.
 | `fs_read` | Part of a file: at most 64 KiB a call from an offset. Text in `content`, binary data base64 in `content_base64`; `truncated` and `next_offset` say whether it continues. | `files:read` |
 | `exec` | Runs a command (no shell) and returns the exit code and output, each stream cut at 64 KiB. Timeout 30 s by default, 5 min at most. **Only with `--mcp-allow-exec`.** | `hosts:exec` |
 | `get_host_annotations` | A host's note and tags. Notes are text users wrote: untrusted. | `hosts:read` |
-| `get_inventory_status` | Whether a host's environment, history and SSH audit are collected: per kind, automatic collection, last attempt, success and error, next run, collector held back. | `inventory:read` |
+| `get_inventory_status` | Whether a host's environment, history, SSH audit and login events are collected: per kind, automatic collection, last attempt, success and error, next run, collector held back. | `inventory:read` |
 | `get_host_environment_summary` | A host's environment snapshot without any value: when collected, counts, collector errors, and up to `limit` processes (pid, user, name, executable, command line cut at 256 bytes, number of variables) and files (path, number of variables). Lists: 100 rows by default, at most 200. | `inventory:read` |
 | `list_host_env_variables` | One host's variables (process environments, then files), filter by `name` and `source`; paginated, 100 a page, at most 500. Values masked (see below), cut at 256 bytes (`value_truncated`). | `inventory:read` (values: `inventory:secrets` and `--mcp-allow-secret-values`) |
 | `search_environment` | Variables over every host of a project by `name` and `value`; paginated, 100 a page, at most 200. Values as above. | `inventory:read` |
@@ -33,11 +33,15 @@ roles apply, and every call is recorded in the activity log.
 | `get_host_ssh_audit` | A host's [SSH audit](host-inventory.md#ssh-audit): findings, sshd configuration, and accounts with their `~/.ssh`; accounts are paginated, 50 a page, at most 200, the rest comes with the first page. Lists are cut at 200 rows (20 in an account), values at 1 KiB, user names at 64 bytes; `cut` counts what is left out. | `inventory:read` (commands: `inventory:secrets` and `--mcp-allow-secret-values`) |
 | `list_host_ssh_keys` | A host's host keys and authorized keys, filter by `kind` and `user`; paginated, 50 a page, at most 200. Texts cut as above (`truncated`), option values masked. | as above |
 | `search_ssh_keys` | Where a key is over every host of a project, by `fingerprint` or `comment`; paginated and cut the same way. | as above |
+| `list_auth_events` | A host's [login timeline](host-inventory.md#login-timeline): logins, failed logins, sudo, su, boots, newest first, filter by `kind`, `result`, `user`, `remote`, `source`, `since` and `until`; paginated, 50 a page, at most 200. `coverage` on the first page says since when it is complete. Names are cut at 64 bytes and commands at 512 (`truncated`); names that may be passwords are hidden (see below), commands masked under the host's policy. | `inventory:history` (hidden names: `inventory:secrets` and `--mcp-allow-secret-values`) |
+| `get_auth_events_summary` | Events per day and kind, the addresses and names with the most failed logins, who was logged in, each user's last login (at most 100), and coverage. Names as above. | as above |
+| `search_auth_events` | Login events over every host of a project, also by `host_ids` and SSH key `fingerprint`; paginated, cut and hidden as above. | as above |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, and `hosts_behind`; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_ssh_audit` | Collects the SSH audit now; answers with the number of accounts, keys and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `refresh_auth_events` | Reads what is new in the host's login logs now; answers with the number of new events, `coverage` and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 
 The plugin tools only read: installing, upgrading and trusting a
 publisher are not offered over MCP. Use the web UI or the REST API.
@@ -78,7 +82,13 @@ The same goes for the commands in the SSH audit: the value of every
 option before an authorized key, and of sshd settings such as
 `ForceCommand`.
 
-Command history and process command lines are masked by the host's
+And for a user name in a failed login that is no account on the host: it
+may be a password typed in the wrong place. It reads `[redacted]`
+(`user_hidden`), the `user` filter does not find it, and
+`names_hidden_by_mcp: true` says that the MCP setting hid it. Every name
+in the login timeline is untrusted: whoever can reach sshd chooses it.
+
+Command history, sudo and su commands and process command lines are masked by the host's
 policy alone, as in the web UI: under `full`, a token with
 `inventory:history` sees commands as recorded, including any secret
 typed on a command line. Use a `masked` policy on hosts whose history
@@ -99,8 +109,8 @@ scopes has its owner's access on every surface.
 |---------|---------|---|
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` removes `/api/v1/mcp`. |
 | `--mcp-allow-exec` / `PLATYPUS_MCP_ALLOW_EXEC` | `false` | Offers the `exec` tool. |
-| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | Offers `refresh_host_environment`, `refresh_command_history` and `refresh_host_ssh_audit`. |
-| `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | Lets environment variable values, and commands in the SSH audit, through to tokens holding `inventory:secrets` (see [above](#environment-values-and-secrets)). |
+| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | Offers `refresh_host_environment`, `refresh_command_history`, `refresh_host_ssh_audit` and `refresh_auth_events`. |
+| `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | Lets environment variable values, commands in the SSH audit, and login names that may be passwords, through to tokens holding `inventory:secrets` (see [above](#environment-values-and-secrets)). |
 
 Without `--mcp-allow-exec` the `exec` tool does not exist on the server,
 whatever the token holds. With it, `exec` is still limited to projects

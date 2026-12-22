@@ -9,16 +9,18 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// GCSettings supplies the command history limits. The settings
+// GCSettings supplies the limits on history and login events. The settings
 // registry implements it; values are re-read on every sweep so admin
 // edits apply without a restart. 0 disables a limit.
 type GCSettings interface {
 	InventoryHistoryRetentionDays() int
 	InventoryHistoryMaxEntriesPerHost() int
+	InventoryAuthEventsRetentionDays() int
+	InventoryAuthEventsMaxPerHost() int
 }
 
-// GC prunes command history by age and per-host count and publishes
-// inventory storage metrics (#465). Environment snapshots need no
+// GC prunes command history and login events by age and per-host count
+// and publishes inventory storage metrics (#465). Environment snapshots need no
 // pruning: there is one row per host, removed with the host.
 type GC struct {
 	db       *storage.DB
@@ -80,30 +82,44 @@ func (g *GC) Sweep(ctx context.Context) GCResult {
 	start := time.Now()
 	defer func() { metrics.InventoryGC(time.Since(start)) }()
 	var res GCResult
-	repo := g.db.CommandHistory()
-	if days := g.settings.InventoryHistoryRetentionDays(); days > 0 {
-		cutoff := g.now().Add(-time.Duration(days) * 24 * time.Hour).Unix()
-		n, err := repo.DeleteNotSeenSince(ctx, cutoff, g.batch)
-		res.Expired = n
-		g.report("retention", n, err)
-	}
-	if limit := g.settings.InventoryHistoryMaxEntriesPerHost(); limit > 0 {
-		n, err := repo.TrimPerHost(ctx, limit)
-		res.Trimmed = n
-		g.report("per_host_cap", n, err)
+	for _, k := range []struct {
+		what      string
+		days, max int
+		expire    func(ctx context.Context, cutoffUnix int64, batch int) (int64, error)
+		trim      func(ctx context.Context, maxPerHost int) (int64, error)
+	}{
+		{
+			"command history", g.settings.InventoryHistoryRetentionDays(), g.settings.InventoryHistoryMaxEntriesPerHost(),
+			g.db.CommandHistory().DeleteNotSeenSince, g.db.CommandHistory().TrimPerHost,
+		},
+		{
+			"login events", g.settings.InventoryAuthEventsRetentionDays(), g.settings.InventoryAuthEventsMaxPerHost(),
+			g.db.AuthEvents().DeleteBefore, g.db.AuthEvents().TrimPerHost,
+		},
+	} {
+		if k.days > 0 {
+			n, err := k.expire(ctx, g.now().Add(-time.Duration(k.days)*24*time.Hour).Unix(), g.batch)
+			res.Expired += n
+			g.report(k.what, "retention", n, err)
+		}
+		if k.max > 0 {
+			n, err := k.trim(ctx, k.max)
+			res.Trimmed += n
+			g.report(k.what, "per_host_cap", n, err)
+		}
 	}
 	g.publishUsage(ctx)
 	return res
 }
 
-func (g *GC) report(reason string, n int64, err error) {
+func (g *GC) report(what, reason string, n int64, err error) {
 	metrics.InventoryGCDeleted(reason, n)
 	if err != nil {
-		g.logger.Warn("command history gc", slog.String("reason", reason), slog.String("error", err.Error()))
+		g.logger.Warn("inventory gc", slog.String("what", what), slog.String("reason", reason), slog.String("error", err.Error()))
 		return
 	}
 	if n > 0 {
-		g.logger.Info("command history purged", slog.String("reason", reason), slog.Int64("rows", n))
+		g.logger.Info("inventory purged", slog.String("what", what), slog.String("reason", reason), slog.Int64("rows", n))
 	}
 }
 
@@ -118,4 +134,5 @@ func (g *GC) publishUsage(ctx context.Context) {
 	metrics.InventoryStored("command_history", u.HistoryEntries, u.HistoryStoredBytes)
 	metrics.InventoryStored("ssh_audit", u.SSHAudits, u.SSHAuditBytes)
 	metrics.InventoryStored("ssh_key", u.SSHKeys, u.SSHKeyBytes)
+	metrics.InventoryStored("auth_event", u.AuthEvents, u.AuthEventBytes)
 }

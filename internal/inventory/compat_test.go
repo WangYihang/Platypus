@@ -91,7 +91,7 @@ func TestHeldBackAndScheduler(t *testing.T) {
 		},
 	}
 	s.Sweep(ctx)
-	if !slices.Equal(ran, []string{storage.InventoryKindHistory, storage.InventoryKindSSHAudit}) {
+	if !slices.Equal(ran, []string{storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents}) {
 		t.Fatalf("scheduler ran %v; want all but env, which is held back", ran)
 	}
 }

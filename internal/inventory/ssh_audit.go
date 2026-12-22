@@ -46,7 +46,6 @@ var defaultSSHAuditLimits = sshAuditLimits{
 
 const (
 	sshPageMaxItems = 1000
-	sshPageMaxBytes = 400_000
 	// sshMaxMissingUsers names are kept; the rest is counted.
 	sshMaxMissingUsers = 1000
 )
@@ -241,38 +240,22 @@ func (s *sshCollectState) addPage(pg *sshKeysPage) error {
 
 // collectSSHKeys pages the accounts and their keys.
 func collectSSHKeys(ctx context.Context, svc *core.AgentLinkService, agentID, pluginID string, s *sshCollectState) error {
-	start := time.Now()
-	cursor := ""
-	for page := 0; ; page++ {
-		switch {
-		case page == s.limits.pages:
-			s.unreached(fmt.Sprintf("stopped after %d pages", page))
-			return nil
-		case time.Since(start) > s.limits.budget:
-			s.unreached(fmt.Sprintf("stopped after %s", s.limits.budget))
-			return nil
-		}
+	stopped, err := walkPages("", s.limits.pages, s.limits.budget, func(cursor string) (string, bool, error) {
 		var pg sshKeysPage
-		req := map[string]any{"cursor": cursor, "max_items": sshPageMaxItems, "max_bytes": sshPageMaxBytes}
+		req := map[string]any{"cursor": cursor, "max_items": sshPageMaxItems, "max_bytes": pageMaxBytes}
 		if s.skip != "" {
 			req["skip_user"] = s.skip
 		}
 		if err := CallPluginJSON(ctx, svc, agentID, pluginID, sshKeysMethod, req, &pg); err != nil {
-			return err
-		}
-		if err := s.addPage(&pg); err != nil {
-			return err
+			return "", false, err
 		}
 		// A page may hold no items and not be the last.
-		if pg.Done {
-			return nil
-		}
-		if pg.NextCursor == "" || pg.NextCursor == cursor {
-			s.unreached("the collector's cursor did not move")
-			return nil
-		}
-		cursor = pg.NextCursor
+		return pg.NextCursor, pg.Done, s.addPage(&pg)
+	})
+	if stopped != "" {
+		s.unreached(stopped)
 	}
+	return err
 }
 
 // CollectSSHAudit collects the host's SSH audit through the

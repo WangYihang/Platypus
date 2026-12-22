@@ -57,6 +57,14 @@ var registry = []KindSpec{
 			return sshStatusWarnings(audit), err
 		},
 	},
+	{
+		Kind:    storage.InventoryKindAuthEvents,
+		Plugins: authEventsPlugins,
+		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
+			res, err := CollectAuthEvents(ctx, svc, db, host)
+			return res.Warnings, err
+		},
+	},
 }
 
 // Kinds lists the inventory kinds in collection order.

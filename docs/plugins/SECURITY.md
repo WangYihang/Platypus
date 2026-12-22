@@ -120,7 +120,8 @@ path P is allowed iff:
   nothing else (the history collector uses one such entry per history
   file name). `/hom?` is the directory `/home` itself, not what is
   below it (the SSH audit collector reads the modes of homes that way,
-  and only `/**/.ssh/**` inside them).
+  and only `/**/.ssh/**` inside them). `/var/log/wtmp.*` allows rotated
+  files next to a log without the directory (the login collector).
 
 Symlink follow-through is the subtle one. A plugin manifest with
 `fs.read.paths: [/etc/nginx]` and an operator-installed
@@ -140,6 +141,14 @@ Arguments and environment variables are passed through as-is. The
 agent does not sanitize them: a plugin allowed to run
 `/usr/bin/awk` can run any awk script, which is full code execution.
 The reason exec is an opt-in capability is precisely that fact.
+
+The login collector (`sys-logins-linux`, a mandatory system plugin) may
+run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole
+journal of a root agent, not only the entries of sshd, sudo and su that
+the plugin asks for. What it returns can hold a password someone typed as
+a user name: `user_known: false` marks those, and a consumer of
+`collect_auth_events` other than the server has to hide them itself
+([names that may be passwords](../host-inventory.md#names-that-may-be-passwords)).
 
 ## Signature verification
 

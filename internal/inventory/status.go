@@ -50,6 +50,17 @@ func RefreshSSHAudit(
 	return audit, warnings, err
 }
 
+// RefreshAuthEvents collects the host's login events and records the
+// attempt, with the warnings it also returns, in host_inventory_status
+// (#445).
+func RefreshAuthEvents(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
+) (AuthCollection, error) {
+	res, err := CollectAuthEvents(ctx, svc, db, host)
+	recordAttempt(db, host, storage.InventoryKindAuthEvents, trigger, err, res.Warnings)
+	return res, err
+}
+
 // Offline reports whether err means the agent was not reachable, which
 // is not recorded as a failed collection.
 func Offline(err error) bool {

@@ -53,6 +53,8 @@ type InventoryUsage struct {
 	SSHAuditBytes      int64 // payload bytes as stored (compressed)
 	SSHKeys            int64
 	SSHKeyBytes        int64 // comment and option text bytes
+	AuthEvents         int64
+	AuthEventBytes     int64 // user name and detail text bytes
 }
 
 // InventoryUsage sums the inventory tables. It scans them, so callers
@@ -79,6 +81,12 @@ func (db *DB) InventoryUsage(ctx context.Context) (*InventoryUsage, error) {
 		Scan(&u.SSHAudits, &u.SSHAuditBytes, &u.SSHKeys, &u.SSHKeyBytes)
 	if err != nil {
 		return nil, fmt.Errorf("inventory usage: ssh audit: %w", err)
+	}
+	err = db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(LENGTH(username) + LENGTH(details)), 0) FROM host_auth_events`).
+		Scan(&u.AuthEvents, &u.AuthEventBytes)
+	if err != nil {
+		return nil, fmt.Errorf("inventory usage: auth events: %w", err)
 	}
 	return &u, nil
 }
@@ -137,21 +145,10 @@ func historyRowArgs(
 	}, true
 }
 
-// historyChunk is the number of rows one INSERT writes: 13 bound
-// parameters a row stays far under SQLite's and PostgreSQL's limits.
-// One statement per row cost a round trip per row on PostgreSQL, about
-// 175 ms for the collector's page of 500 entries, all of it under the
-// database-wide write lock (#480).
-const historyChunk = 100
-
 const (
-	historyInsert = `INSERT INTO host_command_history (
-			id, host_id, project_id, username, shell, source_path,
-			entry_index, line_no, occurred_at_unix, command,
-			command_hash, first_seen_at_unix, last_seen_at_unix
-		) VALUES `
-	historyRowValues = `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	historyConflict  = `
+	historyCols = `id, host_id, project_id, username, shell, source_path, entry_index, line_no,
+		occurred_at_unix, command, command_hash, first_seen_at_unix, last_seen_at_unix`
+	historyConflict = `
 		ON CONFLICT(host_id, source_path, entry_index, command_hash) DO UPDATE SET
 			username           = excluded.username,
 			shell              = excluded.shell,
@@ -187,24 +184,6 @@ func historyRows(hostID, projectID string, entries []*CommandHistoryEntry, nowUn
 	return rows, valid
 }
 
-// upsertHistoryRows writes rows historyChunk at a time.
-func upsertHistoryRows(ctx context.Context, tx *sql.Tx, rows [][]any) error {
-	for len(rows) > 0 {
-		chunk := rows[:min(historyChunk, len(rows))]
-		rows = rows[len(chunk):]
-		args := make([]any, 0, len(chunk)*len(chunk[0]))
-		for _, r := range chunk {
-			args = append(args, r...)
-		}
-		//nolint:gosec // G202: literal fragments, values bound via args
-		q := historyInsert + strings.Repeat(historyRowValues+", ", len(chunk)-1) + historyRowValues + historyConflict
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("host_command_history: upsert %d entries: %w", len(chunk), err)
-		}
-	}
-	return nil
-}
-
 // UpsertEntries records a batch of entries atomically. Re-seeing an
 // unchanged entry only advances last_seen_at_unix; a new line appended
 // to a history file (or a rotated file with a different command at the
@@ -227,7 +206,7 @@ func (r *CommandHistoryRepo) UpsertEntries(
 		return 0, fmt.Errorf("host_command_history: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := upsertHistoryRows(ctx, tx, rows); err != nil {
+	if _, err := insertRows(ctx, tx, "host_command_history", historyCols, historyConflict, rows); err != nil {
 		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -410,82 +389,15 @@ func (r *CommandHistoryRepo) Search(ctx context.Context, f CommandHistorySearch)
 }
 
 // DeleteNotSeenSince deletes history entries last seen by a
-// collection before cutoffUnix, in batches so a large purge never
-// holds the write lock for long. Returns the rows deleted. Safe to
-// run from several replicas at once: each batch deletes what is still
-// there.
+// collection before cutoffUnix; see deleteWhere.
 func (r *CommandHistoryRepo) DeleteNotSeenSince(ctx context.Context, cutoffUnix int64, batch int) (int64, error) {
-	if batch <= 0 {
-		batch = 5000
-	}
-	var total int64
-	for {
-		res, err := r.db.ExecContext(ctx, `
-			DELETE FROM host_command_history WHERE id IN (
-				SELECT id FROM host_command_history
-				 WHERE last_seen_at_unix < ?
-				 LIMIT ?)`, cutoffUnix, batch)
-		if err != nil {
-			return total, fmt.Errorf("host_command_history: delete not seen since: %w", err)
-		}
-		n, _ := res.RowsAffected()
-		total += n
-		if n < int64(batch) {
-			return total, nil
-		}
-	}
+	return deleteWhere(ctx, r.db, "host_command_history", "last_seen_at_unix < ?", []any{cutoffUnix}, batch)
 }
 
 // TrimPerHost keeps at most maxPerHost entries per host, deleting the
 // ones last seen longest ago first. Returns the rows deleted.
 func (r *CommandHistoryRepo) TrimPerHost(ctx context.Context, maxPerHost int) (int64, error) {
-	if maxPerHost <= 0 {
-		return 0, nil
-	}
-	over, err := r.hostsOver(ctx, maxPerHost)
-	if err != nil {
-		return 0, err
-	}
-	var total int64
-	for host, n := range over {
-		// Delete what ranks past the newest maxPerHost rows rather
-		// than n-maxPerHost oldest: a concurrent trim or delete then
-		// never takes the host below the cap.
-		res, err := r.db.ExecContext(ctx, `
-			DELETE FROM host_command_history WHERE id IN (
-				SELECT id FROM host_command_history
-				 WHERE host_id = ?
-				 ORDER BY last_seen_at_unix DESC, occurred_at_unix DESC, first_seen_at_unix DESC, id DESC
-				 LIMIT ? OFFSET ?)`, host, n, maxPerHost)
-		if err != nil {
-			return total, fmt.Errorf("host_command_history: trim %s: %w", host, err)
-		}
-		d, _ := res.RowsAffected()
-		total += d
-	}
-	return total, nil
-}
-
-// hostsOver returns the hosts holding more than limit entries, with
-// their counts.
-func (r *CommandHistoryRepo) hostsOver(ctx context.Context, limit int) (map[string]int, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT host_id, COUNT(*) FROM host_command_history
-		 GROUP BY host_id HAVING COUNT(*) > ?`, limit)
-	if err != nil {
-		return nil, fmt.Errorf("host_command_history: count per host: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	out := map[string]int{}
-	for rows.Next() {
-		var (
-			host string
-			n    int
-		)
-		if err := rows.Scan(&host, &n); err != nil {
-			return nil, fmt.Errorf("host_command_history: scan count: %w", err)
-		}
-		out[host] = n
-	}
-	return out, rows.Err()
+	n, _, err := trimPerHost(ctx, r.db, "host_command_history",
+		"last_seen_at_unix DESC, occurred_at_unix DESC, first_seen_at_unix DESC, id DESC", maxPerHost)
+	return n, err
 }

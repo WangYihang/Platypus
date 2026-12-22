@@ -131,6 +131,16 @@ type SSHKeyView struct {
 	Options []storage.SSHKeyOption `json:"options,omitempty"`
 	// Truncated: the options or the comment were cut.
 	Truncated bool `json:"truncated,omitempty"`
+	// LastLogin comes with authorized keys, for a caller who holds
+	// inventory:history.
+	LastLogin *SSHKeyLastLogin `json:"last_login,omitempty" jsonschema:"When the key last logged someone in, from the stored login events; absent without inventory:history."`
+}
+
+// SSHKeyLastLogin is the newest login with a key, in microseconds since
+// 1970; absent when the login events have none.
+type SSHKeyLastLogin struct {
+	HostUs    int64 `json:"host_us,omitempty" jsonschema:"On this host."`
+	ProjectUs int64 `json:"project_us,omitempty" jsonschema:"On any host of the project."`
 }
 
 // HostSSHKeys is one page of a host's keys, as collected: the host's
@@ -471,6 +481,9 @@ func (s *Service) sshKeyPage(ctx context.Context, c *Call, f storage.SSHKeyFilte
 			cut += boolInt(out[i].bound())
 		}
 	}
+	if err := s.addKeyUse(ctx, c, out); err != nil {
+		return nil, "", none, err
+	}
 	setViewMeta(c, reds.level, reds.masked(), len(out), cut)
 	return out, next, sshRedaction(c, reds.level, reds.masked()), nil
 }
@@ -521,16 +534,22 @@ func (s *Service) listHostSSHKeys(ctx context.Context, c *Call, req *HostSSHKeys
 	return out, nil
 }
 
+// sshFingerprint is a fingerprint a caller gave, as it is stored.
+func sshFingerprint(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" || strings.HasPrefix(s, "SHA256:") {
+		return s
+	}
+	return "SHA256:" + s
+}
+
 func (s *Service) searchSSHKeys(ctx context.Context, c *Call, req *SSHKeySearchRequest) (*SSHKeySearchResult, error) {
 	if err := validKeyKind(req.Kind); err != nil {
 		return nil, err
 	}
-	fingerprint, comment := strings.TrimSpace(req.Fingerprint), strings.TrimSpace(req.Comment)
+	fingerprint, comment := sshFingerprint(req.Fingerprint), strings.TrimSpace(req.Comment)
 	if fingerprint == "" && comment == "" {
 		return nil, Errorf(KindInvalidArgument, "fingerprint or comment is required")
-	}
-	if fingerprint != "" && !strings.HasPrefix(fingerprint, "SHA256:") {
-		fingerprint = "SHA256:" + fingerprint
 	}
 	setSearchMeta(c, map[string]string{"kind": req.Kind, "fingerprint": fingerprint, "comment": comment})
 	out := &SSHKeySearchResult{}

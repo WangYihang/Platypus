@@ -43,6 +43,8 @@ const (
 	// Host inventory storage lifecycle (#465).
 	KeyInventoryHistoryRetentionDays     = "inventory.history_retention_days"
 	KeyInventoryHistoryMaxEntriesPerHost = "inventory.history_max_entries_per_host"
+	KeyInventoryAuthEventsRetentionDays  = "inventory.auth_events_retention_days"
+	KeyInventoryAuthEventsMaxPerHost     = "inventory.auth_events_max_per_host"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	// Plugin publisher trust (#475).
 	KeyPluginsAllowUnknownPublishers = "plugins.allow_unknown_publishers"
@@ -82,6 +84,10 @@ const (
 	// Per-host cap on stored command history entries (#465); the
 	// least recently seen go first. 0 = no cap.
 	DefaultInventoryHistoryMaxEntriesPerHost = 100000
+	// Login events (#445) are kept forever, on every host, unless an
+	// admin sets a limit.
+	DefaultInventoryAuthEventsRetentionDays = 0
+	DefaultInventoryAuthEventsMaxPerHost    = 0
 	// Connected hosts are re-collected this often (#461). 0 turns
 	// scheduled collection off.
 	DefaultInventoryScheduleIntervalHours = 24

@@ -124,13 +124,15 @@ func utmpRecord(kind int16, user, line, host string, at time.Time) []byte {
 
 const loginsChildEnv = "PLATYPUS_TEST_LOGINS_CHILD"
 
-// TestSysLoginsLinux_Files runs the collector over logs of its own. The
-// plugin's paths are fixed, so the test runs again in a private mount
-// namespace with an empty file system on /var/log and /run: this
-// machine's files are not touched. Skipped where that is not allowed.
-func TestSysLoginsLinux_Files(t *testing.T) {
+// inPrivateLogs runs the rest of the calling test again in a private
+// mount namespace with an empty file system on /var/log and /run, because
+// the plugin's paths are fixed: this machine's files are not touched. It
+// returns true there, and false in the caller, which then has nothing
+// left to do. Skipped where that is not allowed.
+func inPrivateLogs(t *testing.T) bool {
+	t.Helper()
 	if os.Getenv(loginsChildEnv) == "" {
-		cmd := exec.Command(os.Args[0], "-test.run=^TestSysLoginsLinux_Files$", "-test.v")
+		cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
 		cmd.Env = append(os.Environ(), loginsChildEnv+"=1")
 		cmd.SysProcAttr = &syscall.SysProcAttr{Unshareflags: syscall.CLONE_NEWNS}
 		out, err := cmd.CombinedOutput()
@@ -144,7 +146,7 @@ func TestSysLoginsLinux_Files(t *testing.T) {
 		if bytes.Contains(out, []byte("--- SKIP")) {
 			t.Skip("skipped in the namespace")
 		}
-		return
+		return false
 	}
 	// Before anything is mounted: nothing may reach the machine.
 	if err := syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""); err != nil {
@@ -154,6 +156,14 @@ func TestSysLoginsLinux_Files(t *testing.T) {
 		if err := syscall.Mount("tmpfs", dir, "tmpfs", 0, ""); err != nil {
 			t.Skipf("cannot mount on %s: %v", dir, err)
 		}
+	}
+	return true
+}
+
+// TestSysLoginsLinux_Files runs the collector over logs of its own.
+func TestSysLoginsLinux_Files(t *testing.T) {
+	if !inPrivateLogs(t) {
+		return
 	}
 	now := time.Now()
 	writeLoginsFixtures(t, now)

@@ -15,6 +15,8 @@ const (
 	InventoryKindHistory = "command_history"
 	// InventoryKindSSHAudit: sshd settings, keys and accounts (#444).
 	InventoryKindSSHAudit = "ssh_audit"
+	// InventoryKindAuthEvents: logins, failed logins, sudo and su (#445).
+	InventoryKindAuthEvents = "auth_events"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

@@ -31,6 +31,8 @@ var coalescibleActions = map[string]struct{}{
 	"inventory.history.view": {},
 	"inventory.ssh.view":     {},
 	"inventory.ssh.keys":     {},
+	"inventory.auth.view":    {},
+	"inventory.auth.summary": {},
 }
 
 // IsCoalescibleAction reports whether action is on the allow-list.

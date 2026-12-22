@@ -68,6 +68,32 @@ func serveRegistry(t *testing.T, reg *plugin.Registry, agentID string) *core.Age
 	return links
 }
 
+// serverWithHost is a server's database with one host, whose agent is
+// agentID.
+func serverWithHost(t *testing.T, agentID string) (*storage.DB, *storage.Host) {
+	t.Helper()
+	ctx := context.Background()
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	now := time.Now().UTC()
+	if err := db.Users().Create(ctx, &user.User{ID: "u1", Username: "u1", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Projects().Create(ctx, &storage.Project{ID: "p1", Name: "p1", Slug: "p1", CreatedAt: now, CreatedBy: "u1"}); err != nil {
+		t.Fatal(err)
+	}
+	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: "p1", MachineID: "m1", Fingerprint: "f1", Hostname: "alpha", OS: "linux", SeenAt: now, AgentID: agentID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db, host
+}
+
 // TestSysSSHAuditLinux_CollectedByServer runs the server's collection
 // against the real plugin: this machine's accounts, plus a home with a
 // key anyone may change.
@@ -88,24 +114,7 @@ func TestSysSSHAuditLinux_CollectedByServer(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	db, err := storage.Open(":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	now := time.Now().UTC()
-	if err := db.Users().Create(ctx, &user.User{ID: "u1", Username: "u1", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Projects().Create(ctx, &storage.Project{ID: "p1", Name: "p1", Slug: "p1", CreatedAt: now, CreatedBy: "u1"}); err != nil {
-		t.Fatal(err)
-	}
-	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
-		ProjectID: "p1", MachineID: "m1", Fingerprint: "f1", Hostname: "alpha", OS: "linux", SeenAt: now, AgentID: "agent-ssh",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db, host := serverWithHost(t, "agent-ssh")
 
 	audit, err := inventory.CollectSSHAudit(ctx, serveRegistry(t, reg, "agent-ssh"), db, host)
 	if err != nil {

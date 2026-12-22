@@ -311,8 +311,8 @@ lose the whole collector.
 ## Example: logs read backwards
 
 `sys-logins-linux` (#445) collects logins, failed logins, sudo and su.
-It is source only: its signed bundle is not in the server, and nothing
-collects it yet. Its one method, `collect_auth_events`, is an example
+The server's side is `internal/inventory/auth_events.go`. Its one method,
+`collect_auth_events`, is an example
 for data that has no end but has a time, newest first:
 
 ```json
@@ -464,4 +464,9 @@ refreshes its timestamps.
      under `examples/plugins/system/`, signs them with the system key
      (`scripts/.system-signing.secret`) and stages them under
      `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`;
-     commit the staged files.
+     commit the staged files. A collector that was mandatory before its
+     bundle was there has an exception in
+     `TestMandatorySystemPlugins_Bundled`
+     (`internal/api/plugin_sync_test.go`), which fails once it is
+     staged: remove it, and add the id to
+     `TestReconcileSystemPlugins_PrebuiltEmbed`.

@@ -43,10 +43,12 @@ func TestPayloadAt(t *testing.T) {
 	}
 }
 
-type fakeGCSettings struct{ days, max int }
+type fakeGCSettings struct{ days, max, authDays, authMax int }
 
 func (f fakeGCSettings) InventoryHistoryRetentionDays() int     { return f.days }
 func (f fakeGCSettings) InventoryHistoryMaxEntriesPerHost() int { return f.max }
+func (f fakeGCSettings) InventoryAuthEventsRetentionDays() int  { return f.authDays }
+func (f fakeGCSettings) InventoryAuthEventsMaxPerHost() int     { return f.authMax }
 
 func TestGCSweep(t *testing.T) {
 	db, host := newInventoryTestDB(t)

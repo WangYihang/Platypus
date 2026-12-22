@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -480,14 +481,17 @@ func TestMandatorySystemPlugins_Bundled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadSystemPluginCatalog: %v", err)
 	}
-	// Not staged yet: signing it needs the release key (#444). Remove
-	// the exception, and add the id to wantIDs of
+	// Not staged yet: signing them needs the release key (#444, #445).
+	// Remove an exception, and add the id to wantIDs of
 	// TestReconcileSystemPlugins_PrebuiltEmbed, once it is.
-	if _, ok := cat.latestByID[SysSSHAuditPluginID]; ok {
-		t.Errorf("%s is staged now: drop its exception here", SysSSHAuditPluginID)
+	unstaged := []string{SysSSHAuditPluginID, SysLoginsPluginID}
+	for _, id := range unstaged {
+		if _, ok := cat.latestByID[id]; ok {
+			t.Errorf("%s is staged now: drop its exception here", id)
+		}
 	}
 	for _, id := range mandatorySystemPlugins {
-		if _, ok := cat.latestByID[id]; !ok && id != SysSSHAuditPluginID {
+		if _, ok := cat.latestByID[id]; !ok && !slices.Contains(unstaged, id) {
 			t.Errorf("mandatory plugin %s missing from embedded system bundle", id)
 		}
 	}

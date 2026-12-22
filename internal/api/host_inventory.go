@@ -12,12 +12,13 @@ import (
 )
 
 // System plugins that collect host environment variables, user command
-// history and the SSH audit. Reconciled onto every Linux host (mandatory list)
-// and invoked automatically after each agent connect.
+// history, the SSH audit and login events. Reconciled onto every Linux
+// host (mandatory list) and invoked automatically after each agent connect.
 const (
 	SysEnvPluginID            = inventory.EnvPluginID
 	SysCommandHistoryPluginID = inventory.HistoryPluginID
 	SysSSHAuditPluginID       = inventory.SSHAuditPluginID
+	SysLoginsPluginID         = inventory.AuthEventsPluginID
 )
 
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
@@ -296,4 +297,5 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.GET("/hosts/:hid/inventory/status", h.GetInventoryStatus)
 	registerInventorySearchRoutes(g, h)
 	registerSSHAuditRoutes(g, h)
+	registerAuthEventRoutes(g, h)
 }

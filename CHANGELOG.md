@@ -358,6 +358,41 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (inventory) Login timeline, server side (#445; no UI yet). The new
+  inventory kind `auth_events` stores a host's logins, logouts, failed
+  logins, sudo and su commands, boots and shutdowns from `wtmp`, `btmp`,
+  the journal and `auth.log` or `secure`, on connect, on schedule and on
+  demand; the policy's `collect.auth_events` switches the automatic
+  collection (on by default, and left as it is by a client that does not
+  send it). The first collection goes 30 days back. **Events are kept
+  forever**, without a limit per host, unless
+  `inventory.auth_events_retention_days` or
+  `inventory.auth_events_max_per_host` is set (both 0). Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/auth-events`, `GET .../summary`,
+  `GET /api/v1/projects/:pid/inventory/auth-events/search` and
+  `.../export` (`inventory:history`), and
+  `POST .../auth-events/refresh` (`inventory:refresh`). `coverage` says
+  since when a host's timeline is complete and what is missing; a record
+  that two logs have is shown once
+  ([rules](docs/host-inventory.md#login-timeline)). A user name typed in
+  a failed login that is no account may be a password: it is hidden, and
+  not found by a search, without `inventory:secrets`. SSH keys in the key
+  lists have `last_login`. MCP tools: `list_auth_events`,
+  `get_auth_events_summary`, `search_auth_events`, and
+  `refresh_auth_events` with `--mcp-allow-actions`; over MCP hidden names
+  need `--mcp-allow-secret-values` too. Activity:
+  `inventory.auth.view`, `.summary`, `.search`, `.export`, `.refresh`.
+  Adds the tables `host_auth_events` and `host_auth_sources`.
+  **The collector `com.platypus.sys-logins-linux` becomes a mandatory
+  system plugin**, installed on every Linux host once its signed bundle
+  is in the server; until then nothing is collected and the status says
+  `collector_missing`. Its scopes: `fs.read` on `/etc/passwd`,
+  `/etc/localtime`, `/run/utmp`, `/var/log/wtmp`, `/var/log/wtmp.*`,
+  `/var/log/wtmp-*`, `/var/log/btmp`, `/var/log/btmp.*`,
+  `/var/log/btmp-*`, `/var/log/auth.log`, `/var/log/auth.log.*`,
+  `/var/log/auth.log-*`, `/var/log/secure`, `/var/log/secure.*` and
+  `/var/log/secure-*`; `exec` of `/usr/bin/journalctl` and
+  `/bin/journalctl` only. (#445)
 - (inventory) SSH audit, server side (#444; no UI yet). The new
   inventory kind `ssh_audit` stores a host's sshd configuration,
   accounts and SSH keys on connect, on schedule and on demand; the
@@ -416,8 +451,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the fields; plugins treat a missing owner as unknown. (#444)
 - (plugins) New login collector for Linux,
   `com.platypus.sys-logins-linux`, as source in
-  `examples/plugins/system/sys-logins-linux`. **It is not shipped and
-  nothing collects it yet**: its signed bundle is not in the server.
+  `examples/plugins/system/sys-logins-linux`. **Its signed bundle is not
+  in the server yet.**
   `collect_auth_events` pages over logins, logouts, failed logins, boots,
   and sudo and su commands, newest first, from `wtmp`, `btmp`, `utmp`,
   the systemd journal and, for times the journal does not cover,
@@ -429,9 +464,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `/var/log/wtmp`, `/var/log/btmp`, `/var/log/auth.log` and
   `/var/log/secure`, each also with `.*` and `-*` appended for rotated
   files (not `/var/log` itself or anything below another directory);
-  `exec` of `/usr/bin/journalctl` and `/bin/journalctl` only. It is
-  meant to become a mandatory, automatically collected system plugin.
-  (#445)
+  `exec` of `/usr/bin/journalctl` and `/bin/journalctl` only. (#445)
 - (plugins) New SSH audit collector for Linux,
   `com.platypus.sys-ssh-audit-linux`, as source in
   `examples/plugins/system/sys-ssh-audit-linux`. **Its signed bundle is

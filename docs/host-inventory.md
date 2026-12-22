@@ -27,7 +27,9 @@ Before the first collection each tab says so and offers *Collect now*
 [History](screenshots/27-host-history-empty.png)).
 
 A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
-configuration and SSH keys. It has an API and MCP tools, and no tab yet.
+configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
+its logins, failed logins, sudo and su. They have an API and MCP tools,
+and no tab yet.
 
 Both routinely contain credentials, so access is split into separate
 permissions and every view is audited (#460). How the two collector
@@ -216,6 +218,139 @@ server whose plugin bundle does not have it), the kind's status has
 `collector_missing: true`, *Collect now* answers `409`, and everything
 else works as before.
 
+## Login timeline
+
+`com.platypus.sys-logins-linux` (#445) collects a Linux host's logins,
+logouts, failed logins, sudo, su, boots and shutdowns, as the kind
+`auth_events`, from:
+
+| Source | Has |
+|---|---|
+| `wtmp` | logins, logouts, boots, shutdowns |
+| `btmp` | failed logins |
+| `journal` | what sshd, sudo and su logged |
+| `auth_log` (`/var/log/auth.log`, `/var/log/secure`) | the same, for the time the journal does not cover |
+| `utmp` | who is logged in now; shown in the summary, not in the timeline |
+
+Rotated files are read too. Only parsed fields are stored, never a line
+of a log. systemd's newer `wtmpdb` is not read. The details are in
+[COLLECTORS.md](plugins/COLLECTORS.md#example-logs-read-backwards).
+
+### What is stored and for how long
+
+The first collection of a host goes 30 days back. Later ones read from
+65 minutes before the newest event stored, for records written late, and
+store only what is new. Events are **kept forever**, without a limit per
+host, unless an admin sets one ([Storage lifecycle](#storage-lifecycle)):
+a host with sshd open to the internet can add tens of thousands of
+failed logins a day.
+
+Times are those of the host's clock. An event with a time in the future
+is stored, and does not keep later ones from being collected.
+
+A collection reads at most 50 000 events of a log, the newest first (and
+as many again for each older gap), 400 pages a log, and asks for no
+further page after 75 seconds. Each log has its share of that time, so a
+flood of failed logins leaves some for the others. What a limit, or an
+error, left out becomes a **gap**: the next collections go on where the
+last one stopped, the newest gap first. If that place cannot be found
+again (the log was rotated away), or there are more than eight gaps in a
+log (the two oldest are then joined into one), the gap stays for good.
+Open gaps are in the status' `warnings` and in `coverage`.
+
+### Coverage
+
+`coverage`, with the first page of a host's timeline, its summary and a
+refresh, says since when the timeline is complete:
+
+- `complete_from_unix` to `complete_to_unix`: every event that the logs
+  had is stored. Absent when a log did not say how far back it goes, for
+  example because the agent may read only part of the journal. It is
+  after every gap, after what the retention settings deleted, and not
+  before a log's oldest record. A log that is empty counts as complete
+  since it was first found empty.
+- `sources`: per file or journal, whether it could be read, why not, and
+  the same per log. A log that was never readable is listed here and
+  does not count above: on a host without `btmp` the failed logins come
+  from the journal alone.
+- `gaps`, with `open: true` when the next collection goes on there.
+
+Two things cannot be seen: a file missing between two dated ones, and
+records an intruder removed.
+
+### One event in two logs
+
+sshd writes a login to `wtmp` and to the journal. Such records are shown
+as one event with both in `sources`. The rule: the same host, kind, user
+and address (for sudo and su also the target user and the command), from
+different sources, at most 5 seconds apart. The nearest in time is
+taken, and a record stands for one of another source, or for as many as
+it counts (`count`, for "message repeated 5 times").
+
+The rule is applied once, when a record is stored: the later one to
+arrive is marked as a duplicate of the first, and both are kept. Paging
+therefore never repeats or skips an event while others are added. The
+`source` filter lists every record of that log, with `duplicate_of` on
+those that are part of another event. Where a log spells the user or the
+address in another way (a truncated name in `wtmp`), both show.
+
+`session` on a login says when it ended and how: `logout` (the next
+record of its terminal in `wtmp`), `session_closed` (by the same sshd
+process), or `boot` or `shutdown` when the machine went down first. It is
+absent while the session is open, and when the terminal was used again
+without a logout.
+
+### Names that may be passwords
+
+People type their password where the user name goes, and sshd logs it. A
+name in a failed attempt (`login_failed`, `invalid_user`,
+`login_denied`, `max_attempts`, `disconnect`, `pam_auth_failed`) that is
+not known to be an account on the host reads `[redacted]`, with
+`user_hidden: true`, for a caller without `inventory:secrets`. Such a
+caller cannot find it with the `user` filter either; the summary only
+counts it (`hidden_name_failures`). Accounts from LDAP or SSSD are not in
+`/etc/passwd`, so their failed logins are hidden too. Names in every
+other kind of event are accounts and are always shown. A user searched
+for is not written to the activity log, only `user_query`.
+
+sudo and su commands follow the command history: whoever holds
+`inventory:history` sees them as recorded, and a `masked` policy masks
+the secrets in them for everyone.
+
+### API
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/auth-events` (filters, `limit`, `cursor`) | `inventory:history` |
+| `GET hosts/{hid}/auth-events/summary` (`days`: 30 by default, at most 365) | `inventory:history` |
+| `POST hosts/{hid}/auth-events/refresh` | `inventory:refresh` |
+| `GET inventory/auth-events/search` (filters, `host`, `fingerprint`, `limit`, `cursor`) | `inventory:history` |
+| `GET inventory/auth-events/export` (as search, `format=csv\|json`) | `inventory:history` |
+
+Filters: `kind`, `result` (`success` or `failure`), `user`, `remote` (an
+address, or a host name) and `source` match exactly; `since` and `until`
+are unix seconds, inclusive. Pages hold 50 events by default, at most
+200, newest first; pass `next_cursor` as `cursor`. An export returns up
+to 10 000 rows; `X-Inventory-Truncated: true` says that there are more,
+and `X-Inventory-Next-Cursor` goes on from there. Search and export leave
+out archived hosts.
+
+The summary has the events per day (UTC) and kind, the ten addresses and
+the ten names with the most failed logins, who was logged in at the last
+collection (`sessions`, at most 500, `null` when not known), the last
+login of up to 100 users, and `coverage`.
+
+An authorized key in the [SSH audit's](#ssh-audit) key lists has
+`last_login`, for callers who also hold `inventory:history`: when it last
+logged someone in on that host (`host_us`) and in the project
+(`project_us`). Neither is there when no stored event has the key's
+fingerprint, which sshd logs from `LogLevel INFO` on; check the coverage
+before calling a key unused.
+
+Without the collector on the host, everything behaves as for the
+[SSH audit](#ssh-audit): `collector_missing: true`, and `409` for
+*Collect now*.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are shipped with the server. On
@@ -243,9 +378,9 @@ else works as before.
 | Permission | Allows | Builtin roles |
 |---|---|---|
 | `inventory:read` | Open the Environment tab: variable names, values masked; read the SSH audit and search SSH keys, commands masked | viewer, operator, admin |
-| `inventory:secrets` | See environment values, and commands in the SSH audit (subject to the policy below) | operator, admin |
-| `inventory:history` | Read the command history | operator, admin |
-| `inventory:refresh` | Collect environment, history and the SSH audit on demand | operator, admin |
+| `inventory:secrets` | See environment values, commands in the SSH audit, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
+| `inventory:history` | Read the command history and the login timeline | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit and login events on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -304,6 +439,13 @@ effective `policy_mode`.
   It holds no private key, but `ForceCommand` and `command=` are stored
   as they are, secrets in them included. User names, key comments and
   paths are written by the host's users: treat them as untrusted text.
+- The login timeline is a record of when people work and from where, kept
+  forever by default. It can hold passwords typed as user names
+  ([above](#names-that-may-be-passwords)) and secrets in sudo commands,
+  both stored as they are. Anyone who can reach sshd can put text of
+  their choice into it as a user name, and any local user can write a
+  line to a text log: treat names as untrusted, and an event from
+  `auth_log` as a claim.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
   the home directories can read the same data; grant such scopes with
   the same care ([plugin capabilities](plugins/SECURITY.md#capability-model)).
@@ -317,10 +459,14 @@ Every environment view (`inventory.env.view`), history view
 caller, host and outcome; refused calls are recorded as `denied`.
 SSH audit views (`inventory.ssh.view`, `inventory.ssh.keys`) and
 collections (`inventory.ssh.refresh`) are recorded the same way.
-Fleet searches (`inventory.env.search`, `inventory.ssh.search`, `inventory.history.search`) and
-exports (`inventory.env.export`, `inventory.history.export`) are
-recorded with their filters, except an environment value searched for,
-which is recorded only as `value_query`.
+So are those of login events (`inventory.auth.view`,
+`inventory.auth.summary`, `inventory.auth.refresh`).
+Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
+`inventory.history.search`, `inventory.auth.search`) and exports
+(`inventory.env.export`, `inventory.history.export`,
+`inventory.auth.export`) are recorded with their filters, except an
+environment value searched for, recorded only as `value_query`, and the
+user of a login event, recorded only as `user_query`.
 Repeated identical views within five minutes share one row with a count.
 AI agents read the same data through the [MCP tools](mcp.md#tools), which
 are audited the same way, with `origin: mcp`.
@@ -331,15 +477,16 @@ The MCP server offers the inventory as bounded, paginated tools
 (`get_host_environment_summary`, `list_host_env_variables`,
 `search_environment`, `list_command_history`, `search_command_history`,
 `get_host_ssh_audit`, `list_host_ssh_keys`, `search_ssh_keys`,
+`list_auth_events`, `get_auth_events_summary`, `search_auth_events`,
 `get_inventory_status`), under the same permissions and policy. Over MCP
-environment values are masked for every caller unless the server runs
+environment values, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools exist only with
 `--mcp-allow-actions`; see [MCP](mcp.md#environment-values-and-secrets).
 
 ## Scheduled collection
 
-The environment, command history and SSH audit are collected when an agent
-connects, on demand (*Collect now*, `inventory:refresh`) and on a
+The environment, command history, SSH audit and login events are
+collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule: the leader replica re-collects every connected host every
 `inventory.schedule_interval_hours` hours (Admin → Settings →
 inventory; default 24, `0` turns the schedule off). It checks every
@@ -352,9 +499,9 @@ is not counted as a failure.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true}`.
-Environment or command history left out is on; `ssh_audit` left out
-keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true}`.
+Environment or command history left out is on; `ssh_audit` or
+`auth_events` left out keeps its switch, so clients that do not know it change nothing. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
 `disabled` still stops every collection.
@@ -363,7 +510,7 @@ when `collect` leaves that kind out. *Collect now* still works; mode
 (`inventory:read`) returns, per kind, the last attempt and success,
 the last error and its trigger (`connect`, `manual`, `schedule`), the
 consecutive failures, the next scheduled run and `warnings`, what the
-last successful collection could not read (history and SSH audit, at most 20;
+last successful collection could not read (history, SSH audit and login events, at most 20;
 a failed attempt keeps those of the last success); the Environment and
 History tabs show it.
 
@@ -415,11 +562,14 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 | `GET hosts/{hid}/inventory/status` | `inventory:read` |
 | `GET`, `PUT hosts/{hid}/inventory/policy`; `GET`, `PUT inventory/policy` | `inventory:read` to read, `inventory:policy` to change |
 
-They are described with their parameters and response shapes in the
+Those of the [SSH audit](#ssh-audit) and the
+[login timeline](#login-timeline) are in their sections. All
+are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots` and `host_ssh_audits` (one row per host),
-`host_command_history`, `host_ssh_keys` and `host_ssh_findings` (one row
-per entry), `inventory_policies` and `host_inventory_status`.
+`host_command_history`, `host_ssh_keys`, `host_ssh_findings` and
+`host_auth_events` (one row per entry), `host_auth_sources` (how far
+each log was read), `inventory_policies` and `host_inventory_status`.
 
 ## Fleet search and export
 
@@ -456,13 +606,15 @@ snapshot also stores a hash of its content without the collection
 time: when a reconnect collects the same environment again, only the
 row's timestamps change and the payload is not rewritten.
 
-Command history is one row per entry. A background GC, run hourly on
-the leader replica, deletes:
+Command history and login events are one row per entry. A background GC,
+run hourly on the leader replica, deletes:
 
 | Setting (Admin → Settings → inventory) | Default | Deletes |
 |---|---|---|
 | `inventory.history_retention_days` | 180 | entries not seen in a collection for this many days |
 | `inventory.history_max_entries_per_host` | 100000 | the least recently seen entries of a host over this count |
+| `inventory.auth_events_retention_days` | 0 (off) | login events older than this many days |
+| `inventory.auth_events_max_per_host` | 0 (off) | the oldest login events of a host over this count |
 
 `0` turns a limit off. Edits apply on the next sweep. An entry still in
 a host's history file is collected again on the next refresh, so keep
@@ -491,7 +643,8 @@ changes.
 ## Limits and scaling
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
-SSH audit are [above](#ssh-audit):
+[SSH audit](#ssh-audit) and the [login timeline](#login-timeline) are
+above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|
@@ -522,6 +675,25 @@ Measured with `scripts/task bench:inventory` on a 4-core VM (SQLite file
 | Collect a 16 MiB snapshot / 50 000 history entries | fake agent, SQLite | 0.6 s / 1.1 s | — |
 | Open an empty database (every migration) | — | 66 ms | 116 ms |
 | Inventory migrations over existing data (000053 on) / 000065 alone | 1000 hosts, 200 000 entries | 0.65 / 0.34 s | 0.52 / 0.29 s |
+
+Measured on a 4-core VM with 110 000 login events of one host, 100 000
+of them failed logins of a brute-force attack (SQLite in memory /
+PostgreSQL 17 in Docker, after autovacuum's `ANALYZE`):
+
+| Operation | SQLite | PostgreSQL |
+|---|---|---|
+| Store 110 000 events, 1000 a batch | 6.4 s | 6.5 s |
+| Host timeline: a page / 100 pages | 0.3 / 48 ms | 1.2 / 117 ms |
+| Host timeline by a user nobody tried, or successes only | 62 / 55 ms | 15 / 15 ms |
+| Project search: a page, one user, one address, a hidden name | 0.2 to 0.7 ms | 1.2 to 2.2 ms |
+| Export of 10 000 events | 58 ms | 91 ms |
+| Summary: counts per day + top addresses + top names + last logins | 92 + 92 + 88 + 9 ms | 49 + 36 + 41 + 6 ms |
+
+Within one host the `user`, `remote`, `result` and `source` filters read
+the host's events until a page is full, so a value that is rare costs the
+whole host. The project search has indexes for user, address and key.
+The summary reads every event of the days it covers. Until PostgreSQL has
+analysed a table that was just filled, a page of the search takes about 150 ms.
 
 What grows with the data:
 

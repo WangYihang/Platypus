@@ -1965,6 +1965,279 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/auth-events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the host's logins, failed logins, sudo, su, boots and\nshutdowns, newest first. An event that two logs have is listed once,\nwith both in sources. coverage, on the first page, says since when the\ntimeline is complete. Names typed in failed logins that are no account\nmay be passwords and are hidden unless the caller holds\ninventory:secrets; commands are masked as in the command history.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host login timeline",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this kind of event, e.g. login, login_failed or sudo",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "success | failure",
+                        "name": "result",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact user name",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact remote address or host name",
+                        "name": "remote",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "wtmp | btmp | journal | auth_log; lists every record of that log",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only events at or after this Unix time",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only events at or before this Unix time",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Events per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAuthEvents"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:history",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/auth-events/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reads what is new in the host's login records and logs and answers with\nthe number of new events, since when the timeline is complete, and what\ncould not be read. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Collect the host's login events now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventsRefreshed"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "collector missing, or collection disabled by policy",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/auth-events/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Events per day (UTC) and kind, the addresses and names with the most\nfailed logins, who was logged in at the last collection, each user's\nlast login, and since when the timeline is complete. Failed logins with\na hidden name are only counted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Host login summary",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Days to count, today included (default 30, max 365)",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventsSummary"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid days",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:history",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/command-history": {
             "get": {
                 "security": [
@@ -3050,6 +3323,266 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inventory/auth-events/export": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The auth-events/search query with a larger bound, downloaded as an\nattachment. format=csv (default) or json, the same shape as the search.\nX-Inventory-Truncated says whether there are more, and\nX-Inventory-Next-Cursor is then the cursor to go on with. Rate limited.",
+                "produces": [
+                    "application/json",
+                    "text/csv"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Export login events",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "csv (default) | json",
+                        "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Limit to these host IDs (repeatable)",
+                        "name": "host",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this kind of event, e.g. login, login_failed or sudo",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "success | failure",
+                        "name": "result",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact user name",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact remote address or host name",
+                        "name": "remote",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "wtmp | btmp | journal | auth_log; lists every record of that log",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact SHA256 fingerprint of the SSH key used",
+                        "name": "fingerprint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only events at or after this Unix time",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only events at or before this Unix time",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max rows (default and cap: 10000)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "X-Inventory-Next-Cursor of the previous export",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventSearchResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid format, filter, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:history",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inventory/auth-events/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The login events of the project's hosts that are not archived, newest\nfirst, hidden and masked as in the per-host timeline. A hidden name is\nnot found by the user filter either.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Search login events across a project",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Limit to these host IDs (repeatable)",
+                        "name": "host",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only this kind of event, e.g. login, login_failed or sudo",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "success | failure",
+                        "name": "result",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact user name",
+                        "name": "user",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact remote address or host name",
+                        "name": "remote",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "wtmp | btmp | journal | auth_log; lists every record of that log",
+                        "name": "source",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Exact SHA256 fingerprint of the SSH key used",
+                        "name": "fingerprint",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only events at or after this Unix time",
+                        "name": "since",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Only events at or before this Unix time",
+                        "name": "until",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Events per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventSearchResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid filter, limit or cursor",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:history",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4358,6 +4891,385 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AuthCoverageView": {
+            "type": "object",
+            "properties": {
+                "complete_from_unix": {
+                    "description": "CompleteFromUnix: every event from then to CompleteToUnix that a\nreadable log had is stored. Absent when not known.",
+                    "type": "integer"
+                },
+                "complete_to_unix": {
+                    "type": "integer"
+                },
+                "gaps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthGapView"
+                    }
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthSourceView"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthDay": {
+            "type": "object",
+            "properties": {
+                "counts": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "day": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthEventSearchResult": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventView"
+                    }
+                },
+                "masked_values": {
+                    "description": "MaskedValues counts masked parts of commands, and hidden names.",
+                    "type": "integer"
+                },
+                "names_hidden": {
+                    "description": "NamesHidden: names that may be passwords read [redacted].",
+                    "type": "boolean"
+                },
+                "names_hidden_by_mcp": {
+                    "type": "boolean"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "Redaction of commands: none, or policy.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthEventView": {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string"
+                },
+                "count": {
+                    "description": "Count is how many times it happened, when that is more than once.",
+                    "type": "integer"
+                },
+                "cwd": {
+                    "type": "string"
+                },
+                "duplicate_of": {
+                    "description": "DuplicateOf is the id of the event that this record is part of;\nonly with a source filter, which lists records as they are.",
+                    "type": "string"
+                },
+                "flags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "key_fingerprint": {
+                    "type": "string"
+                },
+                "key_type": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "log_host": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "remote_host": {
+                    "type": "string"
+                },
+                "remote_ip": {
+                    "type": "string"
+                },
+                "remote_port": {
+                    "type": "integer"
+                },
+                "service": {
+                    "type": "string"
+                },
+                "session": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthSessionView"
+                },
+                "sources": {
+                    "description": "Sources are the logs that have the event.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "success": {
+                    "type": "boolean"
+                },
+                "target_group": {
+                    "type": "string"
+                },
+                "target_user": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "description": "Truncated: names or texts were cut for a bounded (MCP) caller.",
+                    "type": "boolean"
+                },
+                "ts_inferred": {
+                    "description": "TsInferred: the log has no year or zone and they were worked out.",
+                    "type": "boolean"
+                },
+                "ts_us": {
+                    "type": "integer"
+                },
+                "tty": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                },
+                "user_hidden": {
+                    "description": "UserHidden: User reads [redacted], because it is no account and\nmay be a password.",
+                    "type": "boolean"
+                },
+                "user_known": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthEventsRefreshed": {
+            "type": "object",
+            "properties": {
+                "coverage": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthCoverageView"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "new_events": {
+                    "type": "integer"
+                },
+                "warnings": {
+                    "description": "Warnings: what the collection could not read or left out, as in\nthe collection status.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthEventsSummary": {
+            "type": "object",
+            "properties": {
+                "counts": {
+                    "description": "Counts are the events by kind, Days the same per day in UTC. A day\nwithout events is left out; an event counts as often as its log\nsays it happened, and once if two logs have it.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "coverage": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthCoverageView"
+                },
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthDay"
+                    }
+                },
+                "hidden_name_failures": {
+                    "description": "HiddenNameFailures are failed logins with a hidden name.",
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "last_logins": {
+                    "description": "LastLogins has each user's newest login in the whole timeline.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthLogin"
+                    }
+                },
+                "last_logins_truncated": {
+                    "type": "boolean"
+                },
+                "names_hidden": {
+                    "type": "boolean"
+                },
+                "names_hidden_by_mcp": {
+                    "type": "boolean"
+                },
+                "sessions": {
+                    "description": "Sessions are who was logged in at SessionsAtUnix; null when that\ncould not be read.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthLogin"
+                    }
+                },
+                "sessions_at_unix": {
+                    "type": "integer"
+                },
+                "sessions_truncated": {
+                    "type": "boolean"
+                },
+                "since_unix": {
+                    "type": "integer"
+                },
+                "top_failed_remotes": {
+                    "description": "The addresses and names with the most failed logins.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthTally"
+                    }
+                },
+                "top_failed_users": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthTally"
+                    }
+                },
+                "truncated": {
+                    "description": "Truncated: names were cut for a bounded (MCP) caller.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthGapView": {
+            "type": "object",
+            "properties": {
+                "from_unix": {
+                    "type": "integer"
+                },
+                "log": {
+                    "type": "string"
+                },
+                "open": {
+                    "description": "Open: the next collection goes on there. False: it stays.",
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "to_unix": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthLogin": {
+            "type": "object",
+            "properties": {
+                "remote_host": {
+                    "type": "string"
+                },
+                "remote_ip": {
+                    "type": "string"
+                },
+                "ts_us": {
+                    "type": "integer"
+                },
+                "tty": {
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthSessionView": {
+            "type": "object",
+            "properties": {
+                "end": {
+                    "description": "End is logout, session_closed, or boot or shutdown when the\nmachine went down.",
+                    "type": "string"
+                },
+                "ended_us": {
+                    "type": "integer"
+                },
+                "seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthSourceView": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "type": "boolean"
+                },
+                "complete_from_unix": {
+                    "description": "CompleteFromUnix is as in AuthCoverageView, for this log. The\njournal and the text logs count as one.",
+                    "type": "integer"
+                },
+                "covers_from_unix": {
+                    "description": "CoversFromUnix is how far back the log went when it was read last.",
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "read_at_unix": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AuthTally": {
+            "type": "object",
+            "properties": {
+                "failures": {
+                    "type": "integer"
+                },
+                "last_us": {
+                    "type": "integer"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult": {
             "type": "object",
             "properties": {
@@ -4686,6 +5598,50 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostTagView"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostAuthEvents": {
+            "type": "object",
+            "properties": {
+                "coverage": {
+                    "description": "Coverage comes with the first page only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthCoverageView"
+                        }
+                    ]
+                },
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventView"
+                    }
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "masked_values": {
+                    "description": "MaskedValues counts masked parts of commands, and hidden names.",
+                    "type": "integer"
+                },
+                "names_hidden": {
+                    "description": "NamesHidden: names that may be passwords read [redacted].",
+                    "type": "boolean"
+                },
+                "names_hidden_by_mcp": {
+                    "type": "boolean"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "redaction": {
+                    "description": "Redaction of commands: none, or policy.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction"
+                        }
+                    ]
                 }
             }
         },
@@ -5437,6 +6393,17 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SSHKeyLastLogin": {
+            "type": "object",
+            "properties": {
+                "host_us": {
+                    "type": "integer"
+                },
+                "project_us": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SSHKeySearchResult": {
             "type": "object",
             "properties": {
@@ -5483,6 +6450,14 @@ const docTemplate = `{
                 },
                 "kind": {
                     "type": "string"
+                },
+                "last_login": {
+                    "description": "LastLogin comes with authorized keys, for a caller who holds\ninventory:history.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyLastLogin"
+                        }
+                    ]
                 },
                 "line": {
                     "type": "integer"
@@ -5601,7 +6576,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\"). An omitted kind is on for the first two (#461) and\nleft as it is for the others, which older clients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\"). An omitted kind is on for the first two (#461) and\nleft as it is for the others, which older clients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"

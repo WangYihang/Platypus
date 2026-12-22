@@ -21,6 +21,9 @@ const masked = " Values are masked ([redacted]) unless the server runs with --mc
 // maskedCommands is masked for the SSH audit.
 const maskedCommands = " Commands in the sshd configuration and the values of key options such as command= are masked ([redacted]) unless the server runs with --mcp-allow-secret-values and you hold inventory:secrets; redaction and values_hidden_by_mcp say which rule applied."
 
+// hiddenNames is what the login tools hide and cut.
+var hiddenNames = fmt.Sprintf(" A user name typed in a failed login that is no account may be a password: it reads [redacted] (user_hidden), and the user filter does not find it, unless the server runs with --mcp-allow-secret-values and you hold inventory:secrets. Names are cut at %d bytes and commands at %d (truncated).", operations.MaxAuthNameBytes, operations.MaxAuthTextBytes)
+
 // actionsGate is the flag that enables the inventory refresh tools.
 const actionsGate = "--mcp-allow-actions"
 
@@ -114,7 +117,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("note of %d bytes, %d tags", len(r.Note.Note), len(r.Tags))
 			}),
 		toolFor(ops.GetInventoryStatus,
-			"Show whether a host's environment, command history and SSH audit are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
+			"Show whether a host's environment, command history, SSH audit and login events are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
 			func(_ *operations.InventoryStatusRequest, r *operations.InventoryStatusResult) string {
 				return fmt.Sprintf("inventory status of %s: policy %s, %d kinds", r.HostID, r.PolicyMode, len(r.Kinds))
 			}),
@@ -164,6 +167,27 @@ func inventoryTools(ops *operations.Service) []Tool {
 			"Collect a host's SSH audit now and store it; answers with the number of accounts, keys and findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			func(_ *operations.RefreshRequest, r *operations.SSHAuditRefreshed) string {
 				return fmt.Sprintf("collected: %d accounts, %d authorized keys%s", r.Accounts, r.AuthorizedKeys, partial(r.SSHAuditHead))
+			}),
+			actionsGate, actionsEnabled),
+		toolFor(ops.ListAuthEvents,
+			"List a host's logins, failed logins, sudo, su, boots and shutdowns, newest first, optionally by kind, result, user, remote address, log and time. An event found in two logs is listed once, with both in sources; session says when a login ended, if the logs tell. coverage, on the first page, says since when the timeline is complete. Paginated: pass next_cursor back as cursor."+hiddenNames+untrusted,
+			func(_ *operations.HostAuthEventsRequest, r *operations.HostAuthEvents) string {
+				return fmt.Sprintf("%d login events of %s%s", len(r.Events), r.HostID, more(r.NextCursor))
+			}),
+		toolFor(ops.GetAuthEventsSummary,
+			"Sum up a host's login events: counts per day and kind, the addresses and names with the most failed logins, who was logged in at the last collection, each user's last login, and since when the timeline is complete. Failed logins with a hidden name are only counted."+hiddenNames+untrusted,
+			func(_ *operations.AuthEventsSummaryRequest, r *operations.AuthEventsSummary) string {
+				return fmt.Sprintf("%s since %d: %d logins, %d failed logins, %d sudo", r.HostID, r.SinceUnix, r.Counts["login"], r.Counts["login_failed"], r.Counts["sudo"])
+			}),
+		toolFor(ops.SearchAuthEvents,
+			"Search the login events of every host of a project, newest first: where a user or an address logged in or tried to, where an SSH key (fingerprint) was used, who ran sudo. Paginated: pass next_cursor back as cursor."+hiddenNames+untrusted,
+			func(_ *operations.AuthEventSearchRequest, r *operations.AuthEventSearchResult) string {
+				return fmt.Sprintf("%d login events%s", len(r.Events), more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.RefreshAuthEvents,
+			"Read what is new in a host's login records and logs now and store it; answers with the number of new events, since when the timeline is complete and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
+			func(_ *operations.RefreshRequest, r *operations.AuthEventsRefreshed) string {
+				return fmt.Sprintf("collected: %d new login events", r.NewEvents)
 			}),
 			actionsGate, actionsEnabled),
 		withGate(toolMapped(ops.RefreshHostEnvironment,

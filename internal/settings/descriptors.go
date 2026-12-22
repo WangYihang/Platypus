@@ -130,11 +130,25 @@ var allDescriptors = []descriptorMeta{
 		Description: "Keep at most this many command history entries per host; the least recently seen are deleted first. 0 = no cap.",
 	},
 	{
+		Key:         KeyInventoryAuthEventsRetentionDays,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Login event retention (days)",
+		Description: "Delete logins, failed logins, sudo and su older than this many days. 0 = keep forever.",
+	},
+	{
+		Key:         KeyInventoryAuthEventsMaxPerHost,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Login event cap per host",
+		Description: "Keep at most this many login events per host; the oldest are deleted first. 0 = no cap.",
+	},
+	{
 		Key:         KeyInventoryScheduleIntervalHours,
 		Type:        typeInt,
 		Section:     "inventory",
 		Label:       "Scheduled collection interval (hours)",
-		Description: "Re-collect the environment and command history of connected hosts this often. 0 = only on connect and on demand.",
+		Description: "Re-collect the environment, command history, SSH audit and login events of connected hosts this often. 0 = only on connect and on demand.",
 	},
 	{
 		Key:         KeyEnrollmentRequireApproval,
@@ -216,6 +230,8 @@ var intDefaults = map[string]int{
 	KeyClosedSessionRetentionDays:        DefaultClosedSessionRetentionDays,
 	KeyInventoryHistoryRetentionDays:     DefaultInventoryHistoryRetentionDays,
 	KeyInventoryHistoryMaxEntriesPerHost: DefaultInventoryHistoryMaxEntriesPerHost,
+	KeyInventoryAuthEventsRetentionDays:  DefaultInventoryAuthEventsRetentionDays,
+	KeyInventoryAuthEventsMaxPerHost:     DefaultInventoryAuthEventsMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 }
