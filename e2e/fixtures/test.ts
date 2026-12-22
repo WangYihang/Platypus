@@ -56,8 +56,13 @@ function isRefusedView(m: Capture): boolean {
     return /status of 403/.test(m.text) && /\/auth-events\/(summary$|search\?)/.test(m.location ?? "");
 }
 
+// Adding a member by a name no user has.
+function isUnknownMember(m: Capture): boolean {
+    return /status of 400/.test(m.text) && !!m.location?.endsWith("/members");
+}
+
 function isIgnored(m: Capture): boolean {
-    return isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isUnknownMember(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 export const test = base.extend<{ quietConsole: void }>({

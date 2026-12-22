@@ -1,6 +1,6 @@
 # Project access from one place (#563)
 
-**Status: proposed.** No migration: `project_members.role` already
+**Status: built.** No migration: `project_members.role` already
 references `roles`; only the operations refuse custom roles.
 
 ## A project's admin adds an existing user
@@ -13,7 +13,7 @@ references `roles`; only the operations refuse custom roles.
 **Choice: exact user name.** `POST /projects/:pid/members` takes
 `username` in place of `user_id`. The name is looked up only after the
 caller passed `projects:settings` and the role check. Every failed lookup
-has one answer: "No user was added. Check the name with a server admin."
+has one answer (400): "No user was added. Check the name with a server admin."
 By name one can only add; a member keeps their role (409, and the list
 shows them anyway).
 
@@ -33,10 +33,10 @@ each other. `GET /projects/:pid/roles` (`projects:read`) lists the project
 roles with name, description and `assignable`, computed by the same
 authorizer, so the UI offers what the server accepts.
 
-The UI decides what to show by viewer / operator / admin. A custom role
-counts as the highest of these whose permissions it holds in full (else
-viewer); the server sends that as `level` with each member. A role between
-two levels may see fewer buttons than it could use, never more access.
+The UI offers what the caller's permissions allow, not what a role is
+called: `GET /account/access?project=` answers for each permission whether
+the caller may use it, from the same authorizer and within a token's
+scopes. Each page and button asks for the permission the server checks.
 
 ## Creating a user with projects
 
@@ -45,7 +45,7 @@ the check of adding a member there. The user and all memberships are one
 transaction. The activity log gets `user.create` (with the projects) and
 one `project.member_add` in each project; a refused or failed call leaves
 one `user.create` row and changes nothing. `GET /users` returns each user's
-projects, limited to those the caller can see. Later changes use the
+projects: those the caller can see, and how many more there are. Later changes use the
 existing member operations, one row each.
 
 ## Dialogs

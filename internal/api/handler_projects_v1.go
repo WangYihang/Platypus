@@ -29,7 +29,7 @@ func (h *ProjectsHandler) WithLogForwardNotifier(fn func(projectID string, level
 }
 
 func NewProjectsHandler(db *storage.DB) *ProjectsHandler {
-	deps := operations.Deps{DB: db}
+	deps := operations.Deps{DB: db, NameLimiter: newThrottle(memberNameRateConfig)}
 	return &ProjectsHandler{deps: deps, ops: operations.New(deps)}
 }
 
@@ -39,8 +39,9 @@ type createProjectRequest struct {
 }
 
 type addMemberRequest struct {
-	UserID string `json:"user_id" binding:"required"`
-	Role   string `json:"role" binding:"required"`
+	UserID   string `json:"user_id"`
+	Username string `json:"username"`
+	Role     string `json:"role" binding:"required"`
 }
 
 type projectResponse struct {
@@ -188,7 +189,8 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 }
 
 // AddMember handles POST /projects/:pid/members: projects:settings,
-// and every permission of the role given.
+// and every permission of the role given. The body names the user by
+// user_id, or by username, which only adds someone who is no member yet.
 func (h *ProjectsHandler) AddMember(c *gin.Context) {
 	var req addMemberRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -197,7 +199,7 @@ func (h *ProjectsHandler) AddMember(c *gin.Context) {
 		return
 	}
 	_, err := h.ops.AddMember.Do(c.Request.Context(), restCaller(c), &operations.AddMemberRequest{
-		Project: c.Param("pid"), UserID: req.UserID, Role: req.Role,
+		Project: c.Param("pid"), UserID: req.UserID, Username: req.Username, Role: req.Role,
 	})
 	if err != nil {
 		writeOpJSONError(c, err)
@@ -237,6 +239,33 @@ func (h *ProjectsHandler) ListMembers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"members": out})
 }
 
+// roleChoice is a role a picker offers.
+type roleChoice struct {
+	Slug        string `json:"slug"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Assignable says whether the caller may give the role.
+	Assignable bool `json:"assignable"`
+}
+
+func writeRoleChoices(c *gin.Context, res *operations.AssignableRoles, err error) {
+	if err != nil {
+		writeOpJSONError(c, err)
+		return
+	}
+	out := make([]roleChoice, 0, len(res.Roles))
+	for _, r := range res.Roles {
+		out = append(out, roleChoice{Slug: r.Role.Slug, Name: r.Role.Name, Description: r.Role.Description, Assignable: r.Assignable})
+	}
+	c.JSON(http.StatusOK, gin.H{"roles": out})
+}
+
+// ListRoles handles GET /projects/:pid/roles: projects:read.
+func (h *ProjectsHandler) ListRoles(c *gin.Context) {
+	res, err := h.ops.ListProjectRoles.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	writeRoleChoices(c, res, err)
+}
+
 // RegisterV1ProjectsRoutes mounts the /projects surface. The routes
 // carry authentication only; each operation declares the permission
 // it needs.
@@ -248,6 +277,7 @@ func RegisterV1ProjectsRoutes(engine *gin.Engine, h *ProjectsHandler, rbac *RBAC
 	engine.DELETE("/api/v1/projects/:pid", auth, h.Delete)
 	engine.PATCH("/api/v1/projects/:pid", auth, h.Update)
 	engine.GET("/api/v1/projects/:pid/members", auth, h.ListMembers)
+	engine.GET("/api/v1/projects/:pid/roles", auth, h.ListRoles)
 	engine.POST("/api/v1/projects/:pid/members", auth, h.AddMember)
 	engine.DELETE("/api/v1/projects/:pid/members/:uid", auth, h.RemoveMember)
 }

@@ -14,6 +14,8 @@ vi.mock("@/lib/useAccess", async () => {
     return { useAccess: () => accessAs(as.role) };
 });
 
+vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u", username: "ada", role: "viewer" }) }));
+
 import ProjectsLanding from "./ProjectsLanding";
 
 function renderInRouter(ui: React.ReactElement) {
@@ -42,7 +44,7 @@ describe("<ProjectsLanding> empty state", () => {
         ).toBeInTheDocument();
     });
 
-    it("tells operators / viewers to ask their admin", () => {
+    it("tells others whom to ask, and for which user name", () => {
         useShellMock.mockReturnValue({
             projects: [],
             project: null,
@@ -52,8 +54,8 @@ describe("<ProjectsLanding> empty state", () => {
         as.role = "operator";
         renderInRouter(<ProjectsLanding />);
         expect(
-            screen.getByText(/ask your admin/i),
-        ).toBeInTheDocument();
+            screen.getByText(/ask a project.s admin or a server admin/i),
+        ).toHaveTextContent(/user name: ada$/);
         expect(
             screen.queryByText(/use new project/i),
         ).toBeNull();

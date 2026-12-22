@@ -456,6 +456,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) Give a user access to chosen projects from one place (#563), see
+  [permissions](docs/permissions.md#give-someone-one-project). *New user*
+  takes projects and the role in each, *Users* shows and changes them
+  later, and *Members* lets whoever may change the project's settings add
+  an existing user by exact name. Custom roles can be given, in a project
+  and globally, within what the caller holds. New users are offered the
+  global role viewer first, no longer operator. For the API:
+  `POST /api/v1/users` takes `projects: [{project_id, role}]`, all or
+  nothing; `GET /api/v1/users` has each user's `projects` and
+  `other_projects`, how many more the caller cannot see;
+  `POST /api/v1/projects/:pid/members` takes `username` in place of
+  `user_id`, 20 at once and then one a minute per user; new are
+  `GET /api/v1/projects/:pid/roles` and `GET /api/v1/users/roles`, the
+  roles with `assignable`. Adding a user id that does not exist answers
+  404, no longer 500.
+
 - (ui) The web UI asks the server what the caller may do
   (`GET /api/v1/account/access?project=<id>`) instead of comparing role
   names (#563). A custom role now gets exactly the buttons and pages of

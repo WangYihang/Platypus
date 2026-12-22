@@ -30,6 +30,9 @@ type Deps struct {
 	// Limiter is the per-user RPC budget for RateLimited operations.
 	// Nil disables rate limiting.
 	Limiter Limiter
+	// NameLimiter is the per-user budget for adding project members by
+	// user name. Nil means no limit.
+	NameLimiter Limiter
 	// Cancels tears down in-flight file transfers. Nil disables
 	// cancel_transfer.
 	Cancels TransferCanceler
@@ -112,15 +115,16 @@ type Hooks struct {
 // Service holds every registered operation. Construct it with New;
 // adapters call the exported Op fields.
 type Service struct {
-	db      *storage.DB
-	links   *core.AgentLinkService
-	authz   *authz.Authorizer
-	limiter Limiter
-	cancels TransferCanceler
-	jobs    HostJobCanceller
-	upg     *AgentUpgrades
-	bulk    *BulkTasks
-	market  MarketplaceIndex
+	db          *storage.DB
+	links       *core.AgentLinkService
+	authz       *authz.Authorizer
+	limiter     Limiter
+	nameLimiter Limiter
+	cancels     TransferCanceler
+	jobs        HostJobCanceller
+	upg         *AgentUpgrades
+	bulk        *BulkTasks
+	market      MarketplaceIndex
 	// comparing has a place for each comparison that may run.
 	comparing chan struct{}
 	// resumable and logs: see Deps.
@@ -309,6 +313,8 @@ type Service struct {
 	SetLogForwardLevel *Op[SetLogForwardLevelRequest, ProjectRow]
 	ListMembers        *Op[ProjectRequest, ProjectMembers]
 	AddMember          *Op[AddMemberRequest, Done]
+	ListProjectRoles   *Op[ProjectRequest, AssignableRoles]
+	ListGlobalRoles    *Op[ListUsersRequest, AssignableRoles]
 	RemoveMember       *Op[RemoveMemberRequest, Done]
 
 	ListSecrets  *Op[ProjectRequest, ProjectSecrets]
@@ -398,7 +404,7 @@ type Service struct {
 // New registers every operation.
 func New(d Deps) *Service {
 	s := &Service{
-		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter,
+		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
 		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
