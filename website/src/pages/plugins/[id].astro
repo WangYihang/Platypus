@@ -4,12 +4,12 @@ import Mark from "../../components/Mark.astro";
 import Risk from "../../components/Risk.astro";
 import { directory, short } from "../../lib/directory.mjs";
 import { STATUS, targets } from "../../lib/matrix.mjs";
-import { RISK_LABELS } from "../../../../desktop/frontend/src/lib/capabilities.ts";
+import { everything } from "../../lib/permissions.mjs";
 import { REPOSITORY } from "../../../site.config.mjs";
 
 export const getStaticPaths = () => directory.map((p) => ({ params: { id: p.slug }, props: { p } }));
 const { p } = Astro.props;
-const everything = (scope) => scope.length === 1 && (scope[0] === "*" || scope[0] === "/");
+const KIND = { builtin: "Built in", registry: "By others, reviewed", example: "Example" };
 // Two packages for the same systems are told apart by their names.
 const bySystem = new Set(p.packages.map((q) => q.systems.join())).size === p.packages.length && p.systems.length > 0;
 const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
@@ -19,15 +19,17 @@ const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
     <div class="page-head">
       <p class="small"><a href="/plugins/">All plugins</a></p>
       <h1>{p.title}</h1>
-      <p class="ids"><span class={`badge ${p.builtin ? "" : "info"}`}>{p.builtin ? "Built in" : "Example"}</span> <span class="soft">{p.systems.join(", ")}</span></p>
-      {!p.builtin && <p class="lead">{p.sources[0].text}</p>}
+      <p class="ids"><span class={`badge ${p.kind === "builtin" ? "" : "info"}`}>{KIND[p.kind]}</span> <span class="soft">{p.systems.join(", ")}</span></p>
+      {p.kind !== "builtin" && <p class="lead">{p.sources[0].text}</p>}
     </div>
     <div class="cols">
       <div class="body">
         <section>
-          <h2>{p.builtin ? "Installation" : "Install"}</h2>
-          {p.builtin ? (
+          <h2>{p.kind === "builtin" ? "Installation" : "Install"}</h2>
+          {p.kind === "builtin" ? (
             <p class="note">{some.length < p.systems.length && <><strong>There is nothing to install{some.length > 0 && ` on ${p.systems.filter((s) => !some.includes(s)).join(" and ")}`}.</strong> The server brings the plugin and puts it on every host it is meant for. </>}{some.length > 0 && <>On {some.join(" and ")} the server has it, but does not install it by itself: add it in the host’s Plugins view.</>}</p>
+          ) : p.kind === "registry" ? (
+            <p class="note"><strong>{p.packages[0].author} wrote this plugin, not the Platypus project.</strong> A person read what version {p.packages[0].version} asks for before it was listed here; that is no promise about its code. Read its permissions below before you install it.</p>
           ) : (
             <p class="note"><strong>This is an example.</strong> There is no official marketplace yet. The <a href="/docs/plugins/authors/">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.</p>
           )}
@@ -44,9 +46,9 @@ const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
               <ul class="perms">
                 {q.permissions.map((c) => (
                   <li>
-                    <h4>{c.label} <span class={`badge ${c.risk}`}>{RISK_LABELS[c.risk]}</span></h4>
+                    <h4>{c.label} <span class={`badge ${c.risk}`}>{c.riskLabel}</span></h4>
                     <p class="soft">{c.summary}</p>
-                    {c.scope.length > 0 && (everything(c.scope) ? <p>Everything the agent’s user can reach: <code>{c.scope[0]}</code></p> : <ul class="scope">{c.scope.map((s) => <li><code>{s}</code></li>)}</ul>)}
+                    {c.scope.length > 0 && (everything(c.scope) ? <p>Everything the agent’s user can reach: <code>{everything(c.scope)}</code></p> : <ul class="scope">{c.scope.map((s) => <li><code>{s}</code></li>)}</ul>)}
                   </li>
                 ))}
               </ul>
@@ -56,12 +58,12 @@ const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
               <dt>Version</dt><dd>{q.version}{q.versions.length > 1 && `, older: ${q.versions.slice(1).join(", ")}`}</dd>
               <dt>Publisher</dt><dd>{q.author} <span class="mono">{q.keyID}</span></dd>
               <dt>License</dt><dd>{q.license}</dd>
-              <dt>Source</dt><dd><a href={`${REPOSITORY}/tree/main/examples/plugins/${q.builtin ? `system/${short(q.id)}` : short(q.id).replace("example-", "")}`}>On GitHub</a></dd>
+              <dt>Source</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/examples/plugins/${q.kind === "builtin" ? `system/${short(q.id)}` : short(q.id).replace("example-", "")}`}>{q.repository ? new URL(q.repository).host : "On GitHub"}</a></dd>
             </dl>
             <details><summary>What the author says</summary><p class="author soft">{q.description}</p></details>
           </section>
         ))}
-        <p class="small soft">The permissions are taken from the manifest in the package. {p.builtin ? "The server grants a built-in plugin all of them." : "The server shows you this list again when you install, and the agent enforces what you grant."} A risk says what a hostile plugin could do with a permission (<a href="/plugins/#risk">more</a>). The signature covers the code of a plugin, not yet its manifest.</p>
+        <p class="small soft">The permissions are taken from the manifest in the package. {p.kind === "builtin" ? "The server grants a built-in plugin all of them." : "The server shows you this list again when you install, and the agent enforces what you grant."} A risk says what a hostile plugin could do with a permission (<a href="/plugins/#risk">more</a>). The signature covers the code of a plugin, not yet its manifest.</p>
       </div>
 
       <aside>
@@ -81,6 +83,7 @@ const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
   </div>
 </Base>
 <style>
+  h1, .lead { overflow-wrap: anywhere; }
   .ids { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 72px; }
   .body, aside, .body section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }

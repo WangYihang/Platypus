@@ -3,6 +3,7 @@ dist/
 .astro/
 # Written by scripts/prepare.mjs and scripts/example-packages.sh
 .packages/
+.registry/
 .versions/
 public/plugins/
 public/docs-images/
