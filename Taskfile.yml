@@ -510,6 +510,42 @@ tasks:
         task: '_bench:inventory:{{.ITEM}}'
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
+  perf:
+    desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent]'
+    summary: |
+      Measures the binaries of this tree against the targets of
+      docs/design/performance.md and prints a table (scripts/loadtest).
+      Linux only. docs/performance.md has the last numbers.
+        sqlite N    N simulated hosts, a year of data, on SQLite
+        postgres N  the same on PostgreSQL: the server at
+                    PLATYPUS_PERF_POSTGRES_URL, else a postgres:17 container
+                    (needs docker), whose data stays in the volume
+                    platypus-perf
+        agent       one real agent in a container (needs docker)
+      The data for a database and N is made once and kept in build/perf:
+      minutes for 100 hosts, an hour or more from 1000. A run then takes
+      about 10 minutes. Tables, JSON and profiles are in build/perf/results.
+      Flags come first: -- -compare build/perf/results/…/result.json sqlite 1000
+    preconditions:
+      - sh: '[ -n "{{.CLI_ARGS}}" ]'
+        msg: 'say what to measure: scripts/task perf -- sqlite 1000'
+    cmds:
+      - for: [platypus-server, platypus-agent]
+        task: _build:bin
+        vars: { BIN: '{{.ITEM}}', OUT: 'perf/{{.ITEM}}' }
+      - '{{.GO}} build -o {{.BUILD_DIR}}/perf/loadtest ./scripts/loadtest'
+      - |
+        case " {{.CLI_ARGS}} " in *" postgres "*)
+          if [ -z "${PLATYPUS_PERF_POSTGRES_URL:-}" ]; then
+            id=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=perf -v platypus-perf:/var/lib/postgresql/data postgres:17 -c max_connections=300 -c shared_preload_libraries=pg_stat_statements)
+            trap 'docker stop "$id" >/dev/null' EXIT
+            addr=$(docker port "$id" 5432/tcp | head -n1)
+            until docker exec "$id" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
+            export PLATYPUS_PERF_POSTGRES_URL="postgres://postgres:perf@$addr/postgres?sslmode=disable"
+          fi
+        esac
+        {{.BUILD_DIR}}/perf/loadtest {{.CLI_ARGS}}
+
   fuzz:
     desc: 'Run each Go fuzz target for a while (FUZZTIME=30s)  [-- package …]'
     summary: |
