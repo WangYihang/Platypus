@@ -131,21 +131,22 @@ func readPlaces(path string, into map[string]*country) error {
 		if len(f[4]) != 2 {
 			continue // a reserved range
 		}
-		c := into[f[4]]
-		if c == nil {
-			c = &country{names: map[string]bool{}, provinces: map[string]map[string]bool{}}
-			into[f[4]] = c
+		if into[f[4]] == nil {
+			into[f[4]] = &country{names: map[string]bool{}, provinces: map[string]map[string]bool{}}
 		}
-		c.names[f[0]] = true
-		province, city := zeroEmpty(f[1]), zeroEmpty(f[2])
-		if c.provinces[province] == nil {
-			c.provinces[province] = map[string]bool{}
-		}
-		if city != "" {
-			c.provinces[province][city] = true
-		}
+		into[f[4]].add(f[0], zeroEmpty(f[1]), zeroEmpty(f[2]))
 	}
 	return nil
+}
+
+func (c *country) add(name, province, city string) {
+	c.names[name] = true
+	if c.provinces[province] == nil {
+		c.provinces[province] = map[string]bool{}
+	}
+	if city != "" {
+		c.provinces[province][city] = true
+	}
 }
 
 func zeroEmpty(s string) string {
@@ -471,15 +472,12 @@ func (s *stats) write(out *bytes.Buffer, world map[string]*nation, code string, 
 }
 
 func (s *stats) writeProvince(out *bytes.Buffer, world map[string]*nation, n *nation, code, province string, cities map[string]bool) {
-	admin1, at := "", (*place)(nil)
+	var admin1 string
+	var at *place
 	if part := world[chinaParts[province]]; code == "CN" && part != nil {
 		n, at = part, part.centre("")
 	} else if province != "" {
-		if admin1 = n.admin1(province, cities); admin1 != "" {
-			at = n.centre(admin1)
-		} else if at = n.biggest(province); at != nil {
-			admin1 = at.admin1 // a city in the place of a province
-		}
+		admin1, at = n.province(province, cities)
 	}
 	if province != "" {
 		s.provinces++
@@ -490,27 +488,48 @@ func (s *stats) writeProvince(out *bytes.Buffer, world map[string]*nation, n *na
 	}
 	writeLine(out, "\t", province, at)
 	for _, city := range slices.Sorted(maps.Keys(cities)) {
-		s.cities++
-		p := n.find(city, admin1)
-		if p == nil && slices.Equal(keys(city), keys(province)) {
-			p = n.biggest(city) // a capital outside the province named after it
+		p := n.city(city, province, admin1)
+		if p == nil && code == "CN" {
+			p = n.autonomous(city, admin1)
 		}
-		if code == "CN" {
-			if p == nil {
-				p = n.autonomous(city, admin1)
-			}
-			s.cnAll++
-		}
+		s.countCity(code, p != nil)
 		if p == nil {
-			s.noCity++
-			if code == "CN" {
-				s.cnMissing++
-			}
 			s.miss(code, province, city)
 			continue
 		}
 		writeLine(out, "\t\t", city, p)
 	}
+}
+
+func (s *stats) countCity(code string, found bool) {
+	missing := 0
+	if !found {
+		missing = 1
+	}
+	s.cities++
+	s.noCity += missing
+	if code == "CN" {
+		s.cnAll++
+		s.cnMissing += missing
+	}
+}
+
+// province finds a province with these cities: its code and its centre.
+func (n *nation) province(name string, cities map[string]bool) (admin1 string, at *place) {
+	if admin1 = n.admin1(name, cities); admin1 != "" {
+		return admin1, n.centre(admin1)
+	}
+	if at = n.biggest(name); at != nil {
+		return at.admin1, at // a city in the place of a province
+	}
+	return "", nil
+}
+
+func (n *nation) city(name, province, admin1 string) *place {
+	if p := n.find(name, admin1); p != nil || !slices.Equal(keys(name), keys(province)) {
+		return p
+	}
+	return n.biggest(name) // a capital outside the province named after it
 }
 
 // writeLine writes a place with its coordinates in hundredths of a

@@ -197,8 +197,8 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 // online: ID, ApprovalStatus, LastSeenAt and the addresses.
 func (r *HostRepo) ListAddresses(ctx context.Context, o HostListOpts) ([]*Host, error) {
 	where, args := hostListWhere(o)
-	rows, err := r.db.QueryContext(ctx, `SELECT id, approval_status, last_seen_at, COALESCE(egress_ip, ''), COALESCE(public_ip, ''),
-		COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '') FROM hosts WHERE `+where, args...) //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
+	const cols = `id, approval_status, last_seen_at, COALESCE(egress_ip, ''), COALESCE(public_ip, ''), COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')`
+	rows, err := r.db.QueryContext(ctx, `SELECT `+cols+` FROM hosts WHERE `+where, args...) //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
 	if err != nil {
 		return nil, fmt.Errorf("hosts: addresses: %w", err)
 	}
