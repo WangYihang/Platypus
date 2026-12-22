@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 # What the Linux inventory collectors share: the host calls, the accounts,
-# text cleaning, pages and the crontab format. Not a plugin itself.
+# text cleaning, pages, the crontab format, sockets and who owns them. Not a plugin itself.
 
 [features]
 # The host made of maps that the plugins' tests run on.
