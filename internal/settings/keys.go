@@ -46,6 +46,8 @@ const (
 	KeyInventoryHistoryMaxEntriesPerHost = "inventory.history_max_entries_per_host"
 	KeyInventoryAuthEventsRetentionDays  = "inventory.auth_events_retention_days"
 	KeyInventoryAuthEventsMaxPerHost     = "inventory.auth_events_max_per_host"
+	KeyInventoryChangesRetentionDays     = "inventory.changes_retention_days"
+	KeyInventoryChangesMaxPerHost        = "inventory.changes_max_per_host"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	KeyInventoryAccessIntervalHours      = "inventory.access_interval_hours"
 	// Plugin publisher trust (#475).
@@ -124,6 +126,9 @@ const (
 	// admin sets a limit.
 	DefaultInventoryAuthEventsRetentionDays = 0
 	DefaultInventoryAuthEventsMaxPerHost    = 0
+	// Changes between collections (#453) are pruned as command history is.
+	DefaultInventoryChangesRetentionDays = 180
+	DefaultInventoryChangesMaxPerHost    = 20000
 	// Connected hosts are re-collected this often (#461). 0 turns
 	// scheduled collection off.
 	DefaultInventoryScheduleIntervalHours = 24

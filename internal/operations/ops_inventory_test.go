@@ -31,6 +31,7 @@ var inventoryOps = []string{
 	"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 	"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
 	"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
+	"list_host_changes", "list_inventory_changes",
 	"compare_hosts", "export_host_comparison", "read_host_lists",
 }
 
@@ -130,6 +131,10 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ListHostNetworkSecurity.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
 	case "refresh_host_network_security":
 		_, err = f.svc.RefreshHostNetworkSecurity.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "list_host_changes":
+		_, err = f.svc.ListHostChanges.Do(ctx, c, &HostChangesRequest{HostTarget: target})
+	case "list_inventory_changes":
+		_, err = f.svc.ListInventoryChanges.Do(ctx, c, &ProjectChangesRequest{Project: h.ProjectID})
 	case "compare_hosts":
 		_, err = f.svc.CompareHosts.Do(ctx, c, &CompareHostsRequest{Project: h.ProjectID, Section: "environment", HostIDs: f.hostIDs(h.ProjectID)})
 	case "export_host_comparison":
@@ -155,6 +160,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_hardware", "list_host_hardware",
 			"get_host_developer_tools", "list_host_developer_tools",
 			"get_host_git_repositories", "list_host_git_repositories",
+			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison",
 		},
 		"operator": {
@@ -170,6 +176,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
 			"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
 			"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
+			"list_host_changes", "list_inventory_changes",
 			"compare_hosts", "export_host_comparison", "read_host_lists",
 		},
 		"admin":        inventoryOps,

@@ -93,7 +93,7 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), pluginTools(ops), alertTools(ops))...)
+	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), inventoryChangesTools(ops), pluginTools(ops), alertTools(ops))...)
 }
 
 // pluginTools are the read-only plugin tools (#475): what a host has

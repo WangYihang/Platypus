@@ -39,6 +39,7 @@ var coalescibleActions = map[string]struct{}{
 	"inventory.containers.list":       {},
 	"inventory.containers.images":     {},
 	"inventory.credential_files.view": {},
+	"inventory.changes.view":          {},
 	"inventory.credential_files.list": {},
 	"inventory.network_security.view": {},
 	"inventory.network_security.list": {},

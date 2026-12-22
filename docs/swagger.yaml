@@ -2936,6 +2936,33 @@ definitions:
       value:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostInventoryChanges:
+    properties:
+      changes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryChangeView'
+        type: array
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      since_unix:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: |-
+          SinceUnix is when recording began, by kind. A kind that is missing
+          was not collected yet.
+        type: object
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostListRead:
     properties:
       error:
@@ -3425,6 +3452,79 @@ definitions:
         type: string
       version:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.InventoryChangeView:
+    properties:
+      after_at_unix:
+        description: |-
+          AfterAtUnix is the collection before: it happened between the two.
+          Absent: the item may be older, it could not be read before.
+        type: integer
+      change:
+        enum:
+        - added
+        - removed
+        - changed
+        - many
+        type: string
+      fields:
+        description: |-
+          Fields differ; for an item that was added or removed they are what it
+          had.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.ChangeDetail'
+        type: array
+      host_id:
+        type: string
+      host_time_unix:
+        description: HostTimeUnix is when the host says the file was changed.
+        type: integer
+      hostname:
+        type: string
+      id:
+        type: string
+      item:
+        type: string
+      kind:
+        enum:
+        - autostart
+        - containers
+        - ssh_audit
+        type: string
+      place:
+        type: string
+      seen_at_unix:
+        description: SeenAtUnix is when it was collected.
+        type: integer
+      severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        - info
+        type: string
+      title:
+        type: string
+      user:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.InventoryChanges:
+    properties:
+      changes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryChangeView'
+        type: array
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      values_hidden_by_mcp:
+        type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_operations.InventoryCut:
     properties:
@@ -5219,6 +5319,20 @@ definitions:
         type: array
       severity:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.ChangeDetail:
+    properties:
+      after:
+        type: string
+      before:
+        type: string
+      cut:
+        description: 'Cut: a text is longer than what is kept of it.'
+        type: boolean
+      field:
+        type: string
+      private:
+        type: boolean
     type: object
   github_com_WangYihang_Platypus_internal_storage.CommandHistoryUse:
     properties:
@@ -14776,6 +14890,96 @@ paths:
       summary: Collect the host autostart inventory now
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/changes:
+    get:
+      description: |-
+        What appeared, went or changed in the host's autostart, containers and SSH audit
+        between two collections, the last seen first. It happened between after_at_unix
+        and seen_at_unix; who did it is not known. The first collection of a kind is what
+        later ones are compared with (since_unix). Commands are masked without
+        inventory:secrets. Needs inventory:read.
+      operationId: list_host_changes
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: autostart | containers | ssh_audit; may be repeated
+        in: query
+        items:
+          type: string
+        name: kind
+        type: array
+      - collectionFormat: multi
+        description: added | removed | changed | many; may be repeated
+        in: query
+        items:
+          type: string
+        name: change
+        type: array
+      - collectionFormat: multi
+        description: 'critical | high | medium | low | info: the worst flag of the
+          item; may be repeated'
+        in: query
+        items:
+          type: string
+        name: severity
+        type: array
+      - description: Exact name of the user the item belongs to
+        in: query
+        name: user
+        type: string
+      - description: Substring of the title, path or user
+        in: query
+        name: q
+        type: string
+      - description: Seen at this time or later, Unix seconds
+        in: query
+        name: since
+        type: integer
+      - description: Seen before this time, Unix seconds
+        in: query
+        name: until
+        type: integer
+      - description: Changes per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostInventoryChanges'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Changes on a host
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/command-history:
     get:
       description: |-
@@ -18336,6 +18540,88 @@ paths:
       security:
       - BearerAuth: []
       summary: Search login events across a project
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/inventory/changes:
+    get:
+      description: |-
+        As the changes on a host, for all hosts of the project but archived ones. Needs
+        inventory:read.
+      operationId: list_inventory_changes
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: autostart | containers | ssh_audit; may be repeated
+        in: query
+        items:
+          type: string
+        name: kind
+        type: array
+      - collectionFormat: multi
+        description: added | removed | changed | many; may be repeated
+        in: query
+        items:
+          type: string
+        name: change
+        type: array
+      - collectionFormat: multi
+        description: 'critical | high | medium | low | info: the worst flag of the
+          item; may be repeated'
+        in: query
+        items:
+          type: string
+        name: severity
+        type: array
+      - description: Exact name of the user the item belongs to
+        in: query
+        name: user
+        type: string
+      - description: Substring of the title, path or user
+        in: query
+        name: q
+        type: string
+      - description: Seen at this time or later, Unix seconds
+        in: query
+        name: since
+        type: integer
+      - description: Seen before this time, Unix seconds
+        in: query
+        name: until
+        type: integer
+      - description: Changes per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryChanges'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Changes on the hosts of a project
       tags:
       - inventory
   /api/v1/projects/{pid}/inventory/command-history/export:

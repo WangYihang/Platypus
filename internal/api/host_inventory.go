@@ -341,6 +341,7 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.GET("/hosts/:hid/listeners", h.ListHostListeners)
 	registerHardwareRoutes(g, h)
 	registerDeveloperToolsRoutes(g, h)
+	registerInventoryChangesRoutes(g, h)
 	registerGitRepositoriesRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }

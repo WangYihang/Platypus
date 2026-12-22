@@ -39,6 +39,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
@@ -700,6 +701,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
 	alertEngine.UsageEvery = settingsReg.MetricsInterval
+	if alertEngine.ItemKey, err = changes.NewKey(); err != nil {
+		log.L.Warn("inventory_changes_off", "error", err.Error())
+	}
 	cl.elector.Add("alerts", alertEngine.Run)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)

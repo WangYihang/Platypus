@@ -291,6 +291,8 @@ type Service struct {
 	GetHostDeveloperTools      *Op[HostAuditRequest, HostAudit]
 	ListHostDeveloperTools     *Op[AuditItemsRequest, HostDeveloperTools]
 	RefreshHostDeveloperTools  *Op[RefreshRequest, AuditRefreshed]
+	ListHostChanges            *Op[HostChangesRequest, HostInventoryChanges]
+	ListInventoryChanges       *Op[ProjectChangesRequest, InventoryChanges]
 	GetHostGitRepositories     *Op[HostAuditRequest, HostAudit]
 	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
 	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]

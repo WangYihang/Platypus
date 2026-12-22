@@ -251,6 +251,7 @@ inventory:read
 	GET /api/v1/projects/:pid/hosts/:hid/developer-tools/items
 	GET /api/v1/projects/:pid/hosts/:hid/env
 	GET /api/v1/projects/:pid/hosts/:hid/env/summary
+	GET /api/v1/projects/:pid/hosts/:hid/changes
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories
 	GET /api/v1/projects/:pid/hosts/:hid/git-repositories/items
 	GET /api/v1/projects/:pid/hosts/:hid/hardware
@@ -264,6 +265,7 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/compare
 	GET /api/v1/projects/:pid/inventory/compare/export
 	GET /api/v1/projects/:pid/inventory/env/export
+	GET /api/v1/projects/:pid/inventory/changes
 	GET /api/v1/projects/:pid/inventory/env/search
 	GET /api/v1/projects/:pid/inventory/policy
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
@@ -374,7 +376,9 @@ inventory:read
 	list_host_credential_files
 	list_host_developer_tools
 	list_host_env_variables
+	list_host_changes
 	list_host_git_repositories
+	list_inventory_changes
 	list_host_hardware
 	list_host_network_security
 	list_host_ssh_keys
