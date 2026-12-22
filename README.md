@@ -13,12 +13,13 @@ central control plane.
 
 ## Screenshots
 
-A Vercel-style flat-nav UI with a project dashboard, a host/listener/session
-browser, a multi-host dispatch console, and an admin user manager. See the
-full gallery at [`docs/screenshots/`](docs/screenshots/README.md). Re-run
-`scripts/task e2e:screenshots` to regenerate them from the live app.
+A project opens on what needs attention, next to the state of its fleet:
 
-[![Project overview dashboard](docs/screenshots/04-project-overview.png)](docs/screenshots/README.md)
+![Project overview: security findings, a host awaiting approval, offline hosts and pending updates, with the fleet's figures, sessions by hour and recent activity](docs/screenshots/project-overview.png)
+
+More pictures are where the feature is described: the
+[host list, host page and bulk tasks](docs/hosts.md) and the
+[environment, command history, SSH and logins of a host](docs/host-inventory.md).
 
 ## Architecture
 
@@ -40,7 +41,7 @@ connect to the same server simultaneously.
 - Interactive shell per host, streamed over WebSocket
 - File read / write / upload / download with chunked transfer
 - Network tunnels: local-port-forward, remote-port-forward, dynamic SOCKS5
-- Bearer-token-authenticated [REST API](./docs/RESTful.md)
+- Bearer-token-authenticated [REST API](./docs/swagger.yaml)
 - [MCP server](./docs/mcp.md) so AI agents (Claude Code and others) can inspect hosts
 - [Python SDK](https://github.com/WangYihang/Platypus-Python)
 - Auto-start listeners from `config.yml`
@@ -291,11 +292,12 @@ agent that's dialled in), Terminal, Files, Tunnels, Listeners.
 
 ## Advanced usages
 
-* [REST API](./docs/RESTful.md)
+* [REST API](./docs/swagger.yaml)
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
+* [Alerts](./docs/alerts.md): new SSH keys, suspicious logins, new security findings, offline hosts
 * [Agent link security](./docs/agent-link.md): the agent protocol, certificates and their renewal, host approval
 * Plugins: [installing](./docs/plugins/USERS.md), [writing](./docs/plugins/AUTHORS.md), [paginated collectors](./docs/plugins/COLLECTORS.md)
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)

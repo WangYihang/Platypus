@@ -364,6 +364,13 @@ type Service struct {
 	RevokeCert *Op[RevokeCertRequest, Done]
 	BuildCRL   *Op[ProjectRequest, CRL]
 
+	ListAlerts        *Op[ListAlertsRequest, AlertsPage]
+	GetAlert          *Op[AlertRequest, AlertView]
+	AlertsSummary     *Op[ProjectRequest, AlertsSummary]
+	AcknowledgeAlerts *Op[AcknowledgeAlertsRequest, AcknowledgedAlerts]
+	ListAlertRules    *Op[ListAlertRulesRequest, AlertRulesPage]
+	UpdateAlertRule   *Op[UpdateAlertRuleRequest, AlertRuleView]
+
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
@@ -415,6 +422,7 @@ func New(d Deps) *Service {
 	s.registerMarketplace()
 	s.registerSecurity()
 	s.registerConfigAudit()
+	s.registerAlerts()
 
 	s.registerResumable()
 	s.registerActivities()

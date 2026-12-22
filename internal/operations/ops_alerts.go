@@ -1,0 +1,387 @@
+package operations
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Alerts and alert rules (#467). internal/alerts opens and resolves the
+// alerts; these read them, acknowledge them and turn rules on and off.
+// Every one of them covers only the kinds whose source the caller may
+// read (alerts.Kind.Reads): an alert about a login says who logged in.
+
+// MaxAcknowledge is how many alerts one request may acknowledge.
+const MaxAcknowledge = 200
+
+// ListAlertsRequest lists a project's alerts, the last seen first.
+type ListAlertsRequest struct {
+	Project  string `json:"project" jsonschema:"Project id."`
+	State    string `json:"state,omitempty" jsonschema:"Only these states, separated by commas: open, acknowledged, resolved. Default: all."`
+	Severity string `json:"severity,omitempty" jsonschema:"Only these severities, separated by commas: critical, high, medium, low, info."`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline."`
+	HostID   string `json:"host_id,omitempty" jsonschema:"Only alerts about this host."`
+	RuleID   string `json:"rule_id,omitempty" jsonschema:"Only alerts of this rule."`
+	// SeenFromMs and SeenBeforeMs bound when an alert was last seen.
+	SeenFromMs   int64 `json:"seen_from_ms,omitempty" jsonschema:"Only alerts last seen at this time or later, in Unix milliseconds."`
+	SeenBeforeMs int64 `json:"seen_before_ms,omitempty" jsonschema:"Only alerts last seen before this time, in Unix milliseconds."`
+	ListPage
+}
+
+func (r *ListAlertsRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// AlertView is an alert as the API shows it. Times are Unix
+// milliseconds, absent when unset.
+type AlertView struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"project_id"`
+	RuleID    string `json:"rule_id"`
+	// RuleName and Hostname are the names when the alert opened.
+	RuleName string `json:"rule_name"`
+	Kind     string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	HostID   string `json:"host_id"`
+	Hostname string `json:"hostname"`
+	// State is open until someone acknowledges the alert or what it is
+	// about ends (resolved).
+	State    string `json:"state" enums:"open,acknowledged,resolved"`
+	Severity string `json:"severity" enums:"critical,high,medium,low,info"`
+	Title    string `json:"title"`
+	Detail   string `json:"detail,omitempty"`
+	// Count is how often it happened.
+	Count              int64  `json:"count"`
+	OpenedAtMs         int64  `json:"opened_at_ms"`
+	LastSeenAtMs       int64  `json:"last_seen_at_ms"`
+	AcknowledgedAtMs   int64  `json:"acknowledged_at_ms,omitempty"`
+	AcknowledgedBy     string `json:"acknowledged_by,omitempty"`
+	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
+	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
+	ResolvedReason     string `json:"resolved_reason,omitempty"`
+}
+
+// AlertsPage is one page of alerts.
+type AlertsPage struct {
+	Alerts     []AlertView `json:"alerts"`
+	NextCursor string      `json:"next_cursor,omitempty"`
+}
+
+// AlertRequest names an alert of a project.
+type AlertRequest struct {
+	Project string `json:"project" jsonschema:"Project id."`
+	ID      string `json:"id" jsonschema:"Alert id."`
+}
+
+func (r *AlertRequest) scope() Scope {
+	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectAlert, ID: r.ID}}
+}
+
+// AlertsSummary counts a project's open alerts.
+type AlertsSummary struct {
+	Open int `json:"open"`
+	// BySeverity has only the severities that occur.
+	BySeverity map[string]int `json:"by_severity"`
+}
+
+// AcknowledgeAlertsRequest acknowledges alerts by id. Those that are not
+// open stay as they are.
+type AcknowledgeAlertsRequest struct {
+	Project string
+	IDs     []string
+}
+
+func (r *AcknowledgeAlertsRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// AcknowledgedAlerts is how many alerts were open and no longer are.
+type AcknowledgedAlerts struct {
+	Acknowledged int64 `json:"acknowledged"`
+}
+
+// ListAlertRulesRequest lists a project's rules, the built-in ones first.
+type ListAlertRulesRequest struct {
+	Project string `json:"project" jsonschema:"Project id."`
+	ListPage
+}
+
+func (r *ListAlertRulesRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// AlertRuleView is an alert rule as the API shows it.
+type AlertRuleView struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"project_id"`
+	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline"`
+	// Builtin rules cannot be deleted.
+	Builtin bool   `json:"builtin"`
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
+	// ActiveFromMs: what happened before does not open an alert.
+	ActiveFromMs int64 `json:"active_from_ms"`
+	// Severity of the rule's alerts; those of finding_new have the
+	// severity of their finding.
+	Severity string             `json:"severity" enums:"critical,high,medium,low,info"`
+	Params   alerts.Params      `json:"params"`
+	Scope    storage.AlertScope `json:"scope"`
+	// CooldownSec: what comes back this soon after its alert finished
+	// opens the same alert again.
+	CooldownSec   int64  `json:"cooldown_sec"`
+	UpdatedAtMs   int64  `json:"updated_at_ms"`
+	UpdatedBy     string `json:"updated_by,omitempty"`
+	UpdatedByName string `json:"updated_by_name,omitempty"`
+	// LastAlertAtMs is when its latest alert was last seen; absent
+	// without one.
+	LastAlertAtMs int64 `json:"last_alert_at_ms,omitempty"`
+}
+
+// AlertRulesPage is one page of rules.
+type AlertRulesPage struct {
+	Rules      []AlertRuleView `json:"rules"`
+	NextCursor string          `json:"next_cursor,omitempty"`
+}
+
+// UpdateAlertRuleRequest changes a rule. Absent fields stay.
+type UpdateAlertRuleRequest struct {
+	Project string
+	ID      string
+	// Enabled turns the rule on, for what happens from now on, or off,
+	// which resolves its active alerts.
+	Enabled *bool
+}
+
+func (r *UpdateAlertRuleRequest) scope() Scope {
+	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectAlertRule, ID: r.ID}}
+}
+
+func (s *Service) registerAlerts() {
+	audit := func(action string) *AuditSpec {
+		return &AuditSpec{Category: storage.CategoryAdmin, Action: action, Target: TargetProject}
+	}
+	reads := func(action string) *AuditSpec {
+		return &AuditSpec{Category: storage.CategoryProject, Action: action, Reads: true}
+	}
+	s.ListAlerts = define(s, Spec{Name: "list_alerts", Action: authz.HostsRead, Audit: reads("alert.list")}, s.listAlerts)
+	s.GetAlert = define(s, Spec{Name: "get_alert", Action: authz.HostsRead, Audit: reads("alert.get")}, s.getAlert)
+	s.AlertsSummary = define(s, Spec{Name: "alerts_summary", Action: authz.HostsRead}, s.alertsSummary)
+	s.AcknowledgeAlerts = define(s, Spec{
+		Name: "acknowledge_alerts", Action: authz.AlertsAck, SideEffect: Additive, Audit: audit("alert.acknowledge"),
+	}, s.acknowledgeAlerts)
+	s.ListAlertRules = define(s, Spec{Name: "list_alert_rules", Action: authz.HostsRead, Audit: reads("alert_rule.list")}, s.listAlertRules)
+	s.UpdateAlertRule = define(s, Spec{
+		Name: "update_alert_rule", Action: authz.AlertsManage, SideEffect: Destructive, Audit: audit("alert_rule.update"),
+	}, s.updateAlertRule)
+}
+
+// visibleAlertKinds lists the kinds of rules (of only, when set) whose
+// source the caller may read in the call's project.
+func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string) ([]string, error) {
+	var kinds []string
+	for _, k := range alerts.Kinds {
+		if len(only) > 0 && !slices.Contains(only, k.Name) {
+			continue
+		}
+		err := s.mayInProject(ctx, c.Caller, k.Reads, c.Resource.ProjectID)
+		var denied *authz.Denied
+		switch {
+		case err == nil:
+			kinds = append(kinds, k.Name)
+		case !errors.As(err, &denied):
+			return nil, fromAuthz(err)
+		}
+	}
+	return kinds, nil
+}
+
+// alertKindVisible is the error of a call about an object of a kind the
+// caller may not see: there is none.
+func (s *Service) alertKindVisible(ctx context.Context, c *Call, kind, object string) error {
+	kinds, err := s.visibleAlertKinds(ctx, c, kind)
+	if err == nil && len(kinds) == 0 {
+		return Errorf(KindNotFound, "%s not found", object)
+	}
+	return err
+}
+
+// oneOf splits a comma-separated filter and checks its terms.
+func oneOf(name, list string, allowed []string) ([]string, error) {
+	if list == "" {
+		return nil, nil
+	}
+	terms := strings.Split(list, ",")
+	for _, term := range terms {
+		if !slices.Contains(allowed, term) {
+			return nil, Errorf(KindInvalidArgument, "%s %q is not one of %s", name, term, strings.Join(allowed, ", "))
+		}
+	}
+	return terms, nil
+}
+
+var alertSeverities = []string{
+	storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo,
+}
+
+func alertKindNames() []string {
+	out := make([]string, len(alerts.Kinds))
+	for i, k := range alerts.Kinds {
+		out[i] = k.Name
+	}
+	return out
+}
+
+func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsRequest) (*AlertsPage, error) {
+	page, err := req.page()
+	if err != nil {
+		return nil, err
+	}
+	f := storage.AlertFilter{
+		ProjectID: c.Resource.ProjectID, HostID: req.HostID, RuleID: req.RuleID,
+		SeenFrom: req.SeenFromMs, SeenBefore: req.SeenBeforeMs, PageOpts: page,
+	}
+	if f.States, err = oneOf("state", req.State, storage.AlertStates); err != nil {
+		return nil, err
+	}
+	if f.Severities, err = oneOf("severity", req.Severity, alertSeverities); err != nil {
+		return nil, err
+	}
+	kinds, err := oneOf("kind", req.Kind, alertKindNames())
+	if err != nil {
+		return nil, err
+	}
+	if f.Kinds, err = s.visibleAlertKinds(ctx, c, kinds...); err != nil {
+		return nil, err
+	}
+	rows, next, err := s.db.Alerts().List(ctx, f)
+	if err != nil {
+		return nil, listError("list alerts", err)
+	}
+	names := map[string]string{}
+	out := &AlertsPage{Alerts: make([]AlertView, len(rows)), NextCursor: next}
+	for i, a := range rows {
+		out.Alerts[i] = s.alertView(ctx, a, names)
+	}
+	return out, nil
+}
+
+// alertView projects a. names caches usernames by id.
+func (s *Service) alertView(ctx context.Context, a *storage.Alert, names map[string]string) AlertView {
+	v := AlertView{
+		ID: a.ID, ProjectID: a.ProjectID, RuleID: a.RuleID, RuleName: a.RuleName, Kind: a.Kind,
+		HostID: a.HostID, Hostname: a.Hostname, State: a.State, Severity: a.Severity, Title: a.Title, Detail: a.Detail,
+		Count: a.Count, OpenedAtMs: a.OpenedAt, LastSeenAtMs: a.LastSeenAt,
+		AcknowledgedAtMs: a.AcknowledgedAt, AcknowledgedBy: a.AcknowledgedBy, ResolvedReason: a.ResolvedReason,
+		AcknowledgedByName: s.username(ctx, a.AcknowledgedBy, names),
+	}
+	if a.State == storage.AlertResolved {
+		v.ResolvedAtMs = a.FinishedAt
+	}
+	return v
+}
+
+func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*AlertView, error) {
+	a := c.Object.(*storage.Alert)
+	if err := s.alertKindVisible(ctx, c, a.Kind, ObjectAlert); err != nil {
+		return nil, err
+	}
+	v := s.alertView(ctx, a, map[string]string{})
+	return &v, nil
+}
+
+func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest) (*AlertsSummary, error) {
+	kinds, err := s.visibleAlertKinds(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	out := &AlertsSummary{}
+	if out.BySeverity, err = s.db.Alerts().OpenBySeverity(ctx, c.Resource.ProjectID, kinds); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "count alerts", Err: err}
+	}
+	for _, n := range out.BySeverity {
+		out.Open += n
+	}
+	return out, nil
+}
+
+func (s *Service) acknowledgeAlerts(ctx context.Context, c *Call, req *AcknowledgeAlertsRequest) (*AcknowledgedAlerts, error) {
+	ids := distinct(req.IDs, func(id string) string { return id })
+	if len(ids) == 0 || len(ids) > MaxAcknowledge {
+		return nil, Errorf(KindInvalidArgument, "ids must name 1 to %d alerts", MaxAcknowledge)
+	}
+	c.setMeta("alert_ids", ids)
+	kinds, err := s.visibleAlertKinds(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.db.Alerts().Acknowledge(ctx, c.Resource.ProjectID, kinds, ids, c.Caller.UserID, s.now())
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, Errorf(KindNotFound, "alert not found: nothing was acknowledged, because an id names no alert of this project")
+	}
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "acknowledge alerts", Err: err}
+	}
+	c.setMeta("acknowledged", n)
+	return &AcknowledgedAlerts{Acknowledged: n}, nil
+}
+
+func (s *Service) listAlertRules(ctx context.Context, c *Call, req *ListAlertRulesRequest) (*AlertRulesPage, error) {
+	page, err := req.page()
+	if err != nil {
+		return nil, err
+	}
+	kinds, err := s.visibleAlertKinds(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	// The engine does this too, but a new project should not look as if
+	// it had no rules until then.
+	if err := s.db.Alerts().EnsureBuiltinRules(ctx, c.Resource.ProjectID, alerts.BuiltinRules(), s.now()); err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "create the built-in alert rules", Err: err}
+	}
+	rows, next, err := s.db.Alerts().RulesPage(ctx, c.Resource.ProjectID, kinds, page)
+	if err != nil {
+		return nil, listError("list alert rules", err)
+	}
+	names := map[string]string{}
+	out := &AlertRulesPage{Rules: make([]AlertRuleView, len(rows)), NextCursor: next}
+	for i, r := range rows {
+		v, err := s.alertRuleView(ctx, r, names)
+		if err != nil {
+			return nil, err
+		}
+		out.Rules[i] = *v
+	}
+	return out, nil
+}
+
+func (s *Service) alertRuleView(ctx context.Context, r *storage.AlertRule, names map[string]string) (*AlertRuleView, error) {
+	params, err := alerts.RuleParams(r)
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "read alert rule", Err: err}
+	}
+	return &AlertRuleView{
+		ID: r.ID, ProjectID: r.ProjectID, Kind: r.Kind, Builtin: r.Builtin, Name: r.Name, Enabled: r.Enabled,
+		ActiveFromMs: r.ActiveFrom, Severity: r.Severity, Params: params, Scope: r.Scope, CooldownSec: r.CooldownSec,
+		UpdatedAtMs: r.UpdatedAt, UpdatedBy: r.UpdatedBy, UpdatedByName: s.username(ctx, r.UpdatedBy, names),
+		LastAlertAtMs: r.LastAlertAt,
+	}, nil
+}
+
+func (s *Service) updateAlertRule(ctx context.Context, c *Call, req *UpdateAlertRuleRequest) (*AlertRuleView, error) {
+	r := c.Object.(*storage.AlertRule)
+	if err := s.alertKindVisible(ctx, c, r.Kind, ObjectAlertRule); err != nil {
+		return nil, err
+	}
+	c.setTarget("alert_rule", r.ID, r.Name)
+	if req.Enabled == nil {
+		return nil, Errorf(KindInvalidArgument, "nothing to change")
+	}
+	c.setMeta("enabled", *req.Enabled)
+	_, err := s.db.Alerts().SetRuleEnabled(ctx, r.ID, *req.Enabled, c.Caller.UserID, s.now())
+	if err != nil {
+		return nil, &Error{Kind: KindInternal, Msg: "update alert rule", Err: err}
+	}
+	if r, err = s.db.Alerts().Rule(ctx, r.ID); err != nil {
+		return nil, lookupError(err, ObjectAlertRule, "read alert rule")
+	}
+	return s.alertRuleView(ctx, r, map[string]string{})
+}

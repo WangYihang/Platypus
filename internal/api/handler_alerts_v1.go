@@ -1,0 +1,218 @@
+package api
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// AlertAcknowledgeRequest is the body of an acknowledgement.
+type AlertAcknowledgeRequest struct {
+	// IDs are 1 to 200 alert ids.
+	IDs []string `json:"ids"`
+}
+
+// AlertRuleUpdateRequest is the body of a change of a rule; absent
+// fields stay as they are.
+type AlertRuleUpdateRequest struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// RegisterV1AlertRoutes mounts the alerts and alert rules (#467). The
+// routes only authenticate; the operations authorize.
+func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC) {
+	ops := operations.New(operations.Deps{DB: db})
+	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
+	g.GET("/alerts", listAlerts(ops))
+	g.GET("/alerts/summary", alertsSummary(ops))
+	g.POST("/alerts/acknowledge", acknowledgeAlerts(ops))
+	g.GET("/alerts/:id", getAlert(ops))
+	g.GET("/alert_rules", listAlertRules(ops))
+	g.PATCH("/alert_rules/:id", updateAlertRule(ops))
+}
+
+// queryMs reads an optional time in Unix milliseconds.
+func queryMs(c *gin.Context, name string) (int64, error) {
+	s := c.Query(name)
+	if s == "" {
+		return 0, nil
+	}
+	ms, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || ms < 0 {
+		return 0, operations.Errorf(operations.KindInvalidArgument, "%s must be a time in Unix milliseconds", name)
+	}
+	return ms, nil
+}
+
+// listAlerts lists a project's alerts.
+//
+// @Summary     List alerts
+// @Description The last seen first. Alerts on SSH keys are listed for callers with
+// @Description inventory:read, those on logins for callers with inventory:history; others
+// @Description are left out.
+// @Tags        alerts
+// @Produce     json
+// @Param       pid            path  string true  "Project ID"
+// @Param       state          query string false "only these states, separated by commas: open, acknowledged, resolved"
+// @Param       severity       query string false "only these severities, separated by commas: critical, high, medium, low, info"
+// @Param       kind           query string false "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline"
+// @Param       host_id        query string false "only alerts about this host"
+// @Param       rule_id        query string false "only alerts of this rule"
+// @Param       seen_from_ms   query int    false "last seen at this time or later, Unix milliseconds"
+// @Param       seen_before_ms query int    false "last seen before this time, Unix milliseconds"
+// @Param       limit          query int    false "page size (default 50, max 200)"
+// @Param       cursor         query string false "next_cursor of the previous page"
+// @Success     200 {object} operations.AlertsPage
+// @Failure     400 {object} map[string]string "bad filter, limit or cursor"
+// @Failure     403 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alerts [get]
+func listAlerts(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		from, err := queryMs(c, "seen_from_ms")
+		if err != nil {
+			writeOpJSONError(c, err)
+			return
+		}
+		before, err := queryMs(c, "seen_before_ms")
+		if err != nil {
+			writeOpJSONError(c, err)
+			return
+		}
+		res, err := ops.ListAlerts.Do(c.Request.Context(), restCaller(c), &operations.ListAlertsRequest{
+			Project: c.Param("pid"), State: c.Query("state"), Severity: c.Query("severity"), Kind: c.Query("kind"),
+			HostID: c.Query("host_id"), RuleID: c.Query("rule_id"), SeenFromMs: from, SeenBeforeMs: before, ListPage: listPage(c),
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// getAlert returns one alert.
+//
+// @Summary     Get an alert
+// @Tags        alerts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       id  path string true "Alert ID"
+// @Success     200 {object} operations.AlertView
+// @Failure     403 {object} map[string]string
+// @Failure     404 {object} map[string]string "no such alert, or one of a kind the caller may not read"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alerts/{id} [get]
+func getAlert(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.GetAlert.Do(c.Request.Context(), restCaller(c), &operations.AlertRequest{Project: c.Param("pid"), ID: c.Param("id")})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// alertsSummary counts a project's open alerts.
+//
+// @Summary     Count open alerts
+// @Description By severity, over the kinds the caller may read.
+// @Tags        alerts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} operations.AlertsSummary
+// @Failure     403 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alerts/summary [get]
+func alertsSummary(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.AlertsSummary.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// acknowledgeAlerts acknowledges alerts.
+//
+// @Summary     Acknowledge alerts
+// @Description Needs alerts:ack. All or none: an id that names no alert of the project, or
+// @Description one of a kind the caller may not read, is a 404. Alerts that are not open
+// @Description stay as they are and are not counted. Acknowledging finishes an alert about
+// @Description something that happened (an SSH key, a login); one about a finding or an
+// @Description offline host stays acknowledged until that ends.
+// @Tags        alerts
+// @Accept      json
+// @Produce     json
+// @Param       pid  path string                  true "Project ID"
+// @Param       body body AlertAcknowledgeRequest true "1 to 200 alert ids"
+// @Success     200 {object} operations.AcknowledgedAlerts
+// @Failure     400 {object} map[string]string
+// @Failure     403 {object} map[string]string
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alerts/acknowledge [post]
+func acknowledgeAlerts(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body AlertAcknowledgeRequest
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			return
+		}
+		res, err := ops.AcknowledgeAlerts.Do(c.Request.Context(), restCaller(c), &operations.AcknowledgeAlertsRequest{
+			Project: c.Param("pid"), IDs: body.IDs,
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// listAlertRules lists a project's alert rules.
+//
+// @Summary     List alert rules
+// @Description The built-in rules first, one per kind, then the others by age. Rules on
+// @Description SSH keys are listed for callers with inventory:read, those on logins for
+// @Description callers with inventory:history.
+// @Tags        alerts
+// @Produce     json
+// @Param       pid    path  string true  "Project ID"
+// @Param       limit  query int    false "page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} operations.AlertRulesPage
+// @Failure     400 {object} map[string]string
+// @Failure     403 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alert_rules [get]
+func listAlertRules(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.ListAlertRules.Do(c.Request.Context(), restCaller(c), &operations.ListAlertRulesRequest{
+			Project: c.Param("pid"), ListPage: listPage(c),
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// updateAlertRule turns a rule on or off.
+//
+// @Summary     Change an alert rule
+// @Description Needs alerts:manage. Turning a rule on never reports what happened before;
+// @Description turning it off resolves its active alerts.
+// @Tags        alerts
+// @Accept      json
+// @Produce     json
+// @Param       pid  path string                 true "Project ID"
+// @Param       id   path string                 true "Alert rule ID"
+// @Param       body body AlertRuleUpdateRequest true "What to change"
+// @Success     200 {object} operations.AlertRuleView
+// @Failure     400 {object} map[string]string
+// @Failure     403 {object} map[string]string
+// @Failure     404 {object} map[string]string
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/alert_rules/{id} [patch]
+func updateAlertRule(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body AlertRuleUpdateRequest
+		if err := c.ShouldBindJSON(&body); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body: " + err.Error()})
+			return
+		}
+		res, err := ops.UpdateAlertRule.Do(c.Request.Context(), restCaller(c), &operations.UpdateAlertRuleRequest{
+			Project: c.Param("pid"), ID: c.Param("id"), Enabled: body.Enabled,
+		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}

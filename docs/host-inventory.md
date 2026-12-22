@@ -14,17 +14,17 @@ latest snapshot and lists the processes and files it covers; pick one
 to see its variables, and search across names, values, command lines
 and paths:
 
-![Environment view](screenshots/24-host-environment.png)
+![Environment view of a host: the snapshot summary, the list of processes, and one of them open with its variables](screenshots/host-environment.png)
 
 **Command history** (under *Logs & plugins*) lists the recorded commands newest first, with the user,
 shell and the history file each came from; the search matches
 commands, paths and users:
 
-![Command history view](screenshots/25-host-history.png)
+![Command history view of a host: commands with user, shell, time and source file](screenshots/host-history.png)
 
 Before the first collection each view says so and offers *Collect now*
-([Environment](screenshots/26-host-environment-empty.png),
-[Command history](screenshots/27-host-history-empty.png)).
+([Environment](screenshots/host-environment-empty.png),
+[Command history](screenshots/host-history-empty.png)).
 
 A third kind, the [SSH audit](#ssh-audit), covers the host's sshd
 configuration and SSH keys; a fourth, the [login timeline](#login-timeline),
@@ -36,8 +36,13 @@ runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
 and the timeline itself, filtered by user, source, address, kind, result and
 time. **Autostart** shows the findings, every entry with its file, user,
-trigger and command, and what was not read. A value your role or the policy hides is labelled *Hidden*. Searching
-keys and logins across hosts is in the API and the MCP tools only.
+trigger and command, and what was not read. A value your role or the policy
+hides is labelled *Hidden*. SSH keys and logins can be
+[searched across hosts](#fleet-search-and-export).
+
+![SSH view of a host: what could not be read, two findings, and the effective sshd settings with their value for root](screenshots/host-ssh.png)
+
+![Logins view of a host: counts and last logins, the logs and times not covered, and the timeline of logins, sudo and failed attempts](screenshots/host-logins.png)
 
 The inventory routinely contains credentials, so access is split into separate
 permissions and every view is audited (#460). How the two collector

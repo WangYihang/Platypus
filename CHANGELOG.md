@@ -7,6 +7,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (alerts) Alert rules, first part (#467): the server opens an alert when
+  a host gets a new SSH key, when a login succeeds after many failed ones
+  from the same address, and when a new critical or high security finding
+  appears. Two more rules, many failed logins and host offline, are off.
+  **Every project gets these rules with the upgrade.** What a host has
+  then is only a baseline: it opens no alerts, and neither do the
+  findings of new checks after a later upgrade. For now over REST
+  (`/api/v1/projects/:pid/alerts` and `/alert_rules`) and MCP
+  (`list_alerts`, `get_alert`, `list_alert_rules`). New permissions:
+  `alerts:ack` (operators) and `alerts:manage` (admins). Alerts are kept
+  forever unless `alerts.retention_days` is set. The migration builds an
+  index on the login events, which takes longer on a large timeline. See
+  [alerts](docs/alerts.md).
+
 - (ui) The host list is one table (#530); the card view and its
   preference are gone. It searches, filters (status, tags, OS, agent
   version, machine type) and sorts on the server, keeps all of that in
@@ -515,7 +529,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   MCP tools: `get_host_autostart`, `list_host_autostart`, and
   `refresh_host_autostart` with `--mcp-allow-actions`; over MCP commands
   need `--mcp-allow-secret-values` too. Activity:
-  `inventory.autostart.view`, `.list`, `.refresh`. Migration 000073.
+  `inventory.autostart.view`, `.list`, `.refresh`. Migration 000074.
   **The collector `com.platypus.sys-autostart-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation,
   once its signed bundle is in the server. **It is not yet**, so nothing
@@ -543,7 +557,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `list_host_container_images`, and `refresh_host_containers` with
   `--mcp-allow-actions`; over MCP commands need
   `--mcp-allow-secret-values` too. Activity: `inventory.containers.view`,
-  `.list`, `.images`, `.refresh`. Migration 000074.
+  `.list`, `.images`, `.refresh`. Migration 000075.
   **The collector `com.platypus.sys-containers-linux` becomes a mandatory
   system plugin**, installed on every Linux host without a confirmation,
   once its signed bundle is in the server. **It is not yet**, so nothing

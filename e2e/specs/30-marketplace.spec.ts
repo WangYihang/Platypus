@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 // /marketplace — global tab shipped alongside the C8/B2 plugin
 // runtime + marketplace catalog work. Catalog is empty in CI (no
@@ -36,11 +36,6 @@ test.describe("marketplace", () => {
         // Empty + filtered → the no-match state, which can be cleared.
         await expect(page.getByText(/No plugins match/i)).toBeVisible();
         await expect(page.getByRole("button", { name: /Clear/i })).toBeVisible();
-
-        await page.screenshot({
-            path: shotPath("30-marketplace-empty.png"),
-            fullPage: false,
-        });
     });
 
     test("Refresh button reports HTTP error when index unreachable", async ({ page }) => {

@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("project shell", () => {
     test("the header has the brand, the switchers, six tabs and the user menu", async ({ page }) => {
@@ -28,6 +28,5 @@ test.describe("project shell", () => {
             "Inventory",
             "Settings",
         ]);
-        await page.screenshot({ path: shotPath("03-sidebar.png"), fullPage: false });
     });
 });

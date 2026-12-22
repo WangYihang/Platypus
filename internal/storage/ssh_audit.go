@@ -283,3 +283,40 @@ func scanSSHKey(row rowScanner) (*SSHKey, error) {
 	}
 	return &k, nil
 }
+
+// AuthorizedKey is a key an account of a host accepts.
+type AuthorizedKey struct {
+	User        string
+	KeyType     string
+	Fingerprint string
+}
+
+// AuthorizedKeys returns the keys the host's accounts accept.
+func (r *SSHAuditRepo) AuthorizedKeys(ctx context.Context, hostID string) ([]AuthorizedKey, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT username, key_type, fingerprint FROM host_ssh_keys
+		WHERE host_id = ? AND kind = '`+SSHKeyAuthorized+`' ORDER BY seq`, hostID)
+	if err != nil {
+		return nil, fmt.Errorf("host_ssh_keys: authorized: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []AuthorizedKey
+	for rows.Next() {
+		var k AuthorizedKey
+		if err := rows.Scan(&k.User, &k.KeyType, &k.Fingerprint); err != nil {
+			return nil, err
+		}
+		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+// ContentHash identifies the content of the host's audit, its keys
+// included; ErrNotFound before the first collection.
+func (r *SSHAuditRepo) ContentHash(ctx context.Context, hostID string) (string, error) {
+	var hash string
+	err := r.db.QueryRowContext(ctx, `SELECT content_hash FROM host_ssh_audits WHERE host_id = ?`, hostID).Scan(&hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return hash, err
+}

@@ -13,7 +13,8 @@ import { expect, test } from "../fixtures/test";
 // test machine is the same host, so tasks with many hosts are made up.
 
 const TASKS = "/projects/default/activity/tasks";
-const hostRows = (page: Page) => page.getByTestId("task-hosts-table").locator("tbody tr");
+const hostRows = (page: Page) =>
+    page.getByTestId("task-hosts-table").locator("tbody tr:not([data-testid$='-skeleton'])");
 const counts = (page: Page) => page.getByTestId("task-progress").getByTestId("task-counts");
 
 test.describe("on a real host", () => {

@@ -17,7 +17,7 @@ roles apply, and every call is recorded in the activity log.
 | Tool | What it does | Permission |
 |------|--------------|------------|
 | `list_projects` | Projects you can access. | signed in |
-| `list_hosts` | Hosts of one project or all of yours, with their tags; filter by online state, text or tags (`tags`: `key` or `key=value`, all must match, see [hosts](hosts.md#filtering-the-host-list-by-tag)); paginated. | `hosts:read` |
+| `list_hosts` | Hosts of one project or all of yours, with their tags; filter by online state, text or tags (`tags`: `key` or `key=value`, all must match, see [hosts](hosts.md#filtering-by-tag)); paginated. | `hosts:read` |
 | `get_host` | One host: OS, platform, architecture, agent version, online, last seen. | `hosts:read` |
 | `list_processes` | Processes on a host, busiest first (at most 500). | `hosts:read` |
 | `fs_list` | A directory on a host, paginated (at most 1000 entries a page). | `files:read` |
@@ -43,12 +43,18 @@ roles apply, and every call is recorded in the activity log.
 | `list_host_container_images` | The images on a host with tags, size and how many containers use them, filter by `runtime`, `use` and `query`; paginated the same way. | `inventory:read` |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, `hosts_behind` and how many of those are online; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
+| `list_alerts` | A project's [alerts](alerts.md), the last seen first, filter by `state`, `severity`, `kind`, `host_id`, `rule_id`, `seen_from_ms` and `seen_before_ms`; paginated, 50 a page, at most 200. | `hosts:read`; alerts on SSH keys also `inventory:read`, on logins `inventory:history` |
+| `get_alert` | One alert by id. | as above |
+| `list_alert_rules` | A project's alert rules: kind, parameters, hosts, on or off, when each last opened an alert; paginated, 50 a page, at most 200. | as above |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_ssh_audit` | Collects the SSH audit now; answers with the number of accounts, keys and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_auth_events` | Reads what is new in the host's login logs now; answers with the number of new events, `coverage` and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_containers` | Collects containers and images now; answers with their numbers, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_autostart` | Collects autostart now; answers with the number of entries and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+
+The alert tools only read: acknowledging and changing rules is for
+people, in the web UI or over the REST API.
 
 The plugin tools only read: installing, upgrading and trusting a
 publisher are not offered over MCP. Use the web UI or the REST API.

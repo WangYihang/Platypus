@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin, shotPath } from "../fixtures/auth";
+import { loginAsAdmin } from "../fixtures/auth";
 
 test.describe("host view", () => {
     test("click row lands on Info tab with header and the sidebar", async ({
@@ -31,10 +31,5 @@ test.describe("host view", () => {
                 .getByTestId("shell-content-frame")
                 .getByRole("button", { name: "Open terminal", exact: true }),
         ).toBeVisible();
-
-        await page.screenshot({
-            path: shotPath("15-host-info.png"),
-            fullPage: false,
-        });
     });
 });

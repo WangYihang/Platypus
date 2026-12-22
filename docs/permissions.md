@@ -29,7 +29,7 @@ history ([host inventory](host-inventory.md#permissions)).
 | Permission | Allows | viewer | operator | admin |
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
-| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run) | ✓ | ✓ | ✓ |
+| `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read) | ✓ | ✓ | ✓ |
 | `files:read` | List, read and download files on hosts | ✓ | ✓ | ✓ |
 | `activity:read` | Read the project's activity log | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
@@ -44,6 +44,8 @@ history ([host inventory](host-inventory.md#permissions)).
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
+| `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
+| `alerts:manage` | Change alert rules | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags** | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
@@ -77,5 +79,6 @@ and admin hold them) but no operation checks them; enrollment needs
   read, cancel and retry them: [bulk tasks](hosts.md#bulk-tasks).
 - The `inventory:*` permissions, the inventory policy and redaction:
   [host inventory](host-inventory.md#permissions).
+- Alerts and their rules: [alerts](alerts.md#permissions).
 - Plugin installs: [plugins/USERS.md](plugins/USERS.md).
 - Token scopes over MCP: [MCP](mcp.md#creating-a-token).
