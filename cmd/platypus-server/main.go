@@ -44,6 +44,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/ingress"
+	"github.com/WangYihang/Platypus/internal/inspections"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/llm"
@@ -701,6 +702,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	alertEngine.OnChange = alertsChanged
 	alertEngine.UsageEvery = settingsReg.MetricsInterval
 	cl.elector.Add("alerts", alertEngine.Run)
+	inspectionsChanged := api.InspectionsNotifier(notifyHub)
+	inspectionRunner := inspections.NewRunner(db, log.L)
+	inspectionRunner.OnChange = inspectionsChanged
+	cl.elector.Add("inspections", inspectionRunner.Run)
+	api.RegisterV1InspectionRoutes(rest, db, rbac, inspectionsChanged)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
 	api.RegisterV1EnrollmentPresetRoutes(rest, enrollPresetsH, rbac)

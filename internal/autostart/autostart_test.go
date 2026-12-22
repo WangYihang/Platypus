@@ -61,7 +61,7 @@ func TestRules_CoverTheCollector(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^pub const [A-Z_]+: &str = "([a-z_]+)";`).FindAllStringSubmatch(string(src), -1) {
 		flags = append(flags, m[1])
 	}
-	known := rules.Flags()
+	known := Flags()
 	slices.Sort(flags)
 	slices.Sort(known)
 	if !slices.Equal(flags, known) {

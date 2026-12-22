@@ -197,6 +197,13 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID
+	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
+	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
+	o["inspections/:id"] = inspection.ID
+	run, err := s.db.Inspections().StartRun(ctx, inspection, s.root.ID, now)
+	must(t, err)
+	must(t, s.db.Inspections().FinishRun(ctx, run, "", now))
+	o["inspection_runs/:id"] = run.ID
 
 	sum := sha256.Sum256([]byte("secret"))
 	must(t, s.db.EnrollmentTokens().Create(ctx, &storage.EnrollmentToken{
