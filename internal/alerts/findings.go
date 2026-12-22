@@ -28,12 +28,12 @@ type currentFinding struct {
 
 // diffFindings raises the findings that are new or got worse since old
 // and resolves those that are gone, or no longer as severe as a rule
-// wants. from says where they come from.
-func (in *input) diffFindings(old severities, now map[string]currentFinding, from string, out *storage.AlertChanges) {
+// wants. kind is that of the rules, from says where the findings come from.
+func (in *input) diffFindings(kind string, old severities, now map[string]currentFinding, from string, out *storage.AlertChanges) {
 	if in.first {
 		return
 	}
-	for _, r := range in.of(storage.AlertFindingNew) {
+	for _, r := range in.of(kind) {
 		for id, f := range now {
 			if f.known || !r.wants(f.severity) || storage.CompareSeverity(f.severity, old[id]) <= 0 {
 				continue
@@ -49,7 +49,7 @@ func (in *input) diffFindings(old severities, now map[string]currentFinding, fro
 	}
 	// A rule that no longer covers the host still ends its alerts.
 	for _, r := range in.all {
-		if r.Kind == storage.AlertFindingNew {
+		if r.Kind == kind {
 			out.Resolve = append(out.Resolve, in.endedFindings(r, old, now)...)
 		}
 	}
@@ -124,7 +124,7 @@ func (e *Engine) securityScan(ctx context.Context, in *input, base *scanBaseline
 		delete(ran, storage.SSHConfigCheckID)
 		delete(failed, storage.SSHConfigCheckID)
 	}
-	in.diffFindings(old, base.next(ran, failed, findings), "the security scan", out)
+	in.diffFindings(storage.AlertFindingNew, old, base.next(ran, failed, findings), "the security scan", out)
 	return nil
 }
 
@@ -227,7 +227,7 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 	}
 	base.Hash = hash
 	base.Findings = in.auditFindings(base.Findings, findings, auditDiff{
-		from: "the SSH audit", otherRules: was.RulesVersion != base.RulesVersion,
+		rule: storage.AlertFindingNew, from: "the SSH audit", otherRules: was.RulesVersion != base.RulesVersion,
 		unsure: was.Incomplete, hidden: func(string) bool { return base.Incomplete },
 	}, out)
 	return nil
@@ -235,7 +235,8 @@ func (e *Engine) sshAudit(ctx context.Context, in *input, base *sshBaseline, out
 
 // auditDiff is what matters for comparing the findings of two audits.
 type auditDiff struct {
-	from string
+	// rule is the kind of the rules on these findings.
+	rule, from string
 	// otherRules judged the last one.
 	otherRules bool
 	// unsure: the last one may have left out what is new in this one.
@@ -258,7 +259,7 @@ func (in *input) auditFindings(old severities, findings []*storage.AuditFinding,
 			now[id] = currentFinding{severity: was, known: true}
 		}
 	}
-	in.diffFindings(old, now, d.from, out)
+	in.diffFindings(d.rule, old, now, d.from, out)
 	next := severities{}
 	for id, f := range now {
 		next[id] = f.severity
@@ -308,6 +309,14 @@ func lacks(all, names []string) bool {
 	return slices.ContainsFunc(names, func(n string) bool { return !slices.Contains(all, n) })
 }
 
+// kindRule is the kind of the rules on the findings of an inventory kind.
+func kindRule(kind string) string {
+	if storage.IsHealthKind(kind) {
+		return storage.AlertHostHealth
+	}
+	return storage.AlertFindingNew
+}
+
 // kindFindings evaluates the findings of an inventory kind.
 func (e *Engine) kindFindings(kind string) func(context.Context, *input, *kindBaseline, *storage.AlertChanges) error {
 	return func(ctx context.Context, in *input, base *kindBaseline, out *storage.AlertChanges) error {
@@ -327,6 +336,7 @@ func (e *Engine) kindFindings(kind string) func(context.Context, *input, *kindBa
 		was, wasOther := base.silent()
 		silent, other := head.silent()
 		next := in.auditFindings(base.Findings, findings, auditDiff{
+			rule:       kindRule(kind),
 			from:       "the collection of " + strings.ReplaceAll(kind, "_", " "),
 			otherRules: head.RulesVersion != base.RulesVersion || base.OwnersMissing && !head.OwnersMissing,
 			unsure:     wasOther || lacks(silent, was),
