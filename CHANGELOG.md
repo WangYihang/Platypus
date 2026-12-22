@@ -459,6 +459,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   topology. A Mac reads **macOS**, not Darwin. The marks and their
   licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+- (ui, api, mcp) The host list and the host page show each online host's
+  latency, the round trip between the server and the agent (`latency_ms`).
+  The server pings the agents on the links they have, with the heartbeat
+  every 20 seconds; agents need no upgrade. The list is at most about two
+  minutes behind. Migration 000077 adds the column `hosts.latency_ms`.
+  See [latency](docs/hosts.md#latency).
+
 - (ui, api, mcp) Compare 2 to 10 hosts side by side (#473): tick them in
   the host list and press **Compare**, or open *Inventory → Compare*.
   Facts, tags, environment, processes, sshd settings, packages, services

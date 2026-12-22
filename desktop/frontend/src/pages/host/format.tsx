@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Host } from "@/lib/api";
+import { hostOnline } from "@/lib/time";
 
 // Shared formatters for the Host detail surface (Info tab + cards).
 // Local to pages/host/* because the table view (Fleet) renders the
@@ -20,6 +21,13 @@ export function formatBytes(n?: number): string {
         i++;
     }
     return `${v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)} ${units[i]}`;
+}
+
+// latencyText is the round trip to an online host's agent, "42 ms", or
+// undefined where there is none to show.
+export function latencyText(host: Host): string | undefined {
+    if (host.latency_ms === undefined || !hostOnline(host)) return undefined;
+    return host.latency_ms === 0 ? "<1 ms" : `${host.latency_ms} ms`;
 }
 
 export function renderUptime(secs?: number, bootUnix?: number): ReactNode {

@@ -145,6 +145,23 @@ describe("<HostsView>", () => {
         expect(lookupIpInfo).not.toHaveBeenCalled();
     });
 
+    it("shows the latency of the hosts that are online", async () => {
+        vi.mocked(listHostPage).mockResolvedValue({
+            items: [
+                host("far", { latency_ms: 142 }),
+                host("near", { latency_ms: 0 }),
+                host("new"),
+                host("gone", { online: false, latency_ms: 12 }),
+            ],
+            total: 4,
+        });
+        show();
+        await screen.findByRole("link", { name: "far" });
+        const column = screen.getAllByRole("columnheader").findIndex((h) => h.textContent === "Latency");
+        const shown = screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[column].textContent);
+        expect(shown).toEqual(["142 ms", "<1 ms", "—", "—"]);
+    });
+
     it("keeps the columns someone chose before", async () => {
         writePreference("ui.tables.columns", { hosts: { primary_ip: true, agent: false } });
         show();

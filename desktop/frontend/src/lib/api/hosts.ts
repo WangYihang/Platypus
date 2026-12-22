@@ -17,6 +17,9 @@ export interface Host {
     // window when the list was made). Prefer it via hostOnline(): a 304 from the list
     // keeps last_seen_at as it was while the host stays online.
     online?: boolean;
+    // Round trip between the server and the agent. Absent while the host
+    // is offline or not measured yet; in the list up to two minutes old.
+    latency_ms?: number;
 
     // Rich agent-reported system info. All fields optional — older
     // agents or minimal hosts may leave most of them unset.

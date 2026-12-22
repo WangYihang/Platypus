@@ -9,7 +9,7 @@ import { hostName } from "@/lib/hostName";
 import { publicAddress } from "@/lib/ipinfo";
 import { osName } from "@/lib/os";
 import { hostOnline, hostState } from "@/lib/time";
-import { formatBytes } from "@/pages/host/format";
+import { formatBytes, latencyText } from "@/pages/host/format";
 import { MACHINE_TYPES } from "@/pages/host/pills";
 
 import AgentUpgradeBadge from "./AgentUpgradeBadge";
@@ -84,6 +84,16 @@ export function hostColumns({
             phone: "beside",
             cell: (h) => <HostStatus host={h} />,
             filter: { options: statusOptions(values?.status) },
+        },
+        {
+            id: "latency",
+            header: "Latency",
+            phone: "right",
+            className: secondary,
+            cell: (h) => {
+                const latency = latencyText(h);
+                return latency ? <span className="whitespace-nowrap max-md:mr-3">{latency}</span> : nothing;
+            },
         },
         {
             id: "tag",

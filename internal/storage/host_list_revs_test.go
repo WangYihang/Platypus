@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// Every hosts column but last_seen_at must be in the UPDATE OF list of
+// Every hosts column but the heartbeat's (last_seen_at, latency_ms) must be in the UPDATE OF list of
 // host_list_rev_host_update, or a change to it would not move the
 // revision and the fleet would keep answering 304.
 func TestHostListRevs_UpdateTriggerCoversEveryColumn(t *testing.T) {
@@ -20,14 +20,14 @@ func TestHostListRevs_UpdateTriggerCoversEveryColumn(t *testing.T) {
 	listed := triggerUpdateColumns(t, db, "host_list_rev_host_update")
 	var want []string
 	if !onPostgres() {
-		want = queryStrings(t, db, `SELECT name FROM pragma_table_info('hosts') WHERE name != 'last_seen_at' ORDER BY name`)
+		want = queryStrings(t, db, `SELECT name FROM pragma_table_info('hosts') WHERE name NOT IN ('last_seen_at', 'latency_ms') ORDER BY name`)
 	} else {
 		want = queryStrings(t, db, `SELECT column_name FROM information_schema.columns
-			WHERE table_schema = current_schema() AND table_name = 'hosts' AND column_name != 'last_seen_at'
+			WHERE table_schema = current_schema() AND table_name = 'hosts' AND column_name NOT IN ('last_seen_at', 'latency_ms')
 			ORDER BY column_name`)
 	}
 	if strings.Join(listed, ",") != strings.Join(want, ",") {
-		t.Fatalf("trigger columns\n got  %v\n want %v (all hosts columns but last_seen_at)", listed, want)
+		t.Fatalf("trigger columns\n got  %v\n want %v (all hosts columns but the heartbeat's)", listed, want)
 	}
 }
 
@@ -122,7 +122,7 @@ func TestHostListRevs_BumpsOnChangesNotHeartbeats(t *testing.T) {
 		}
 		return err
 	})
-	step("heartbeat", false, func() error { return hosts.TouchLastSeen(ctx, "a1", time.Now().UTC()) })
+	step("heartbeat", false, func() error { return hosts.TouchLastSeen(ctx, "a1", time.Now().UTC(), nil) })
 	step("approve", true, func() error { return hosts.Approve(ctx, hostID, "u1", "", time.Now().UTC()) })
 	step("reconnect with new version", true, func() error {
 		ident.BuildVersion = "v2.0.1"

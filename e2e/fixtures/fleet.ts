@@ -38,6 +38,7 @@ function hosts(): FakeHost[] {
         os: "linux",
         arch: "amd64",
         platform_family: "debian",
+        latency_ms: 12,
         timezone: "Europe/Berlin",
         cpu_model: "AMD EPYC 9354P",
         current_user: "root",
@@ -92,6 +93,7 @@ function hosts(): FakeHost[] {
             primary_ip: "198.51.100.20",
             egress_ip: "198.51.100.1",
             online: false,
+            latency_ms: undefined,
             last_seen_at: iso(2 * HOUR),
             tags: [{ key: "env", value: "prod" }, { key: "role", value: "cache" }],
         },
@@ -110,6 +112,7 @@ function hosts(): FakeHost[] {
             egress_ip: "203.0.113.33",
             approval_status: "pending",
             online: false,
+            latency_ms: undefined,
             first_seen_at: iso(12 * 60),
             last_seen_at: iso(12 * 60),
         },
@@ -125,6 +128,7 @@ function hosts(): FakeHost[] {
             primary_ip: "203.0.113.51",
             egress_ip: "10.8.0.51",
             egress_ip_info: { ip: "10.8.0.51", version: 4, is_private: true },
+            latency_ms: 0,
         },
     ];
 }
