@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	// previewSpan is how far back the preview of the login kinds goes.
+	// previewSpan is how far back the preview of what happened goes.
 	previewSpan = 7 * 24 * time.Hour
 	// previewExamples are shown at most.
 	previewExamples = 20
@@ -22,7 +22,7 @@ var previewEvents = 200_000
 // counted depends on the kind: see Found.
 type Preview struct {
 	// Found counts the alerts a login rule would have opened since
-	// FromMs, the hosts that are offline that long now, what is above
+	// FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
 	// the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
 	// two are the baseline: only later ones open alerts.
 	Found int `json:"found"`
@@ -32,7 +32,7 @@ type Preview struct {
 	HostsInScope int `json:"hosts_in_scope"`
 	// Examples are up to 20 of them; none for SSH keys.
 	Examples []PreviewExample `json:"examples"`
-	// FromMs is set for the login kinds.
+	// FromMs is set for the login kinds and oom_kill.
 	FromMs int64 `json:"from_ms,omitempty"`
 	// Truncated: there was too much to read, and only HostsChecked hosts
 	// were looked at in full.
@@ -84,6 +84,8 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		if usageEvery > 0 {
 			err = previewUsage(ctx, usageReader{db: db, now: now, every: usageEvery}, r, out)
 		}
+	case storage.AlertOomKill:
+		err = previewOom(ctx, db, r, now, out)
 	default:
 		err = previewLogins(ctx, db, r, now, out)
 	}

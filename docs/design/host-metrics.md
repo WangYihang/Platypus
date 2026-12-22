@@ -110,7 +110,7 @@ row's header and the host id, once in the row and once in the key.
 
 # Pressure (#450)
 
-**Status: recorded and on the page; alerts follow.** Which hosts are short of CPU, memory or disk, and which
+**Status: built.** Which hosts are short of CPU, memory or disk, and which
 service causes it. Linux only. It is Go code of the agent, on the stream, tables and page
 above: no plugin, no new permission, no new collection.
 
@@ -149,21 +149,24 @@ above: no plugin, no new permission, no new collection.
 | | SQLite / PostgreSQL |
 |---|---|
 | Three values, six columns in both tables | +11 to 20 / +10 bytes a row: 15 to 29 / 15 KB per host and day |
-| `top` in the minutes, empty unless busy | about 220 bytes a busy minute; 0.3 MB a day for a host that is always busy |
+| `services` in the minutes, empty unless busy | about 220 bytes a busy minute; 0.3 MB a day for a host that is always busy |
 | `host_oom_kills` | about 250 bytes each; the newest 500 of a host are kept, at most 20 are taken a minute |
 
 For 1,000 hosts that is 0.1 to 0.2 GB more for 7 days, before busy minutes. Hours keep the pressure,
-not `top`. The switches and retention are those of the metrics.
+not `services`. The switches and retention are those of the metrics.
 
 ## Alerts and page
 
-- `usage_high` gets the metric **memory pressure**, suggested at 20 % for 5
-  minutes. **None for CPU and disk pressure:** one container held to 0.2 CPUs put an idle host at 80 % CPU
+- `usage_high` gets the metric **memory pressure**, suggested at 10 % for 5
+  minutes. A database with room for its data stayed at 0 %. With too little it was at 23, 20,
+  12 and 11 % the less it had, and at 5 % with a quarter of what it needed, when it waited for
+  the disk (55 %) instead: 20 % would miss most of that. **None for CPU and disk pressure:** one container held to 0.2 CPUs put an idle host at 80 % CPU
   pressure, and a single program writing put it at 27 % disk pressure.
 - New kind **`oom_kill`**, "Out of memory": one alert per host and service, with
-  a count, so a container that restarts for ever is one alert. It resolves after 24 hours
+  a count. In containers it is one per program, since Kubernetes makes a new container at each restart. It resolves after 24 hours
   without another. With no log it is one per host.
-- **Usage view:** a chart *Pressure* with three lines; kills as marks on the
+- A kill the server hears of after more than 24 hours, or from before the host was added, opens no alert.
+- **Usage view:** a chart *Waiting for* with three lines; kills as marks on the
   memory chart and as a list below it; the top services in the tooltip of a busy
   minute (up to 48 hours). `host_metrics` returns all of it, in REST and MCP.
 
