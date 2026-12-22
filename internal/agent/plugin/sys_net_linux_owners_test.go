@@ -37,7 +37,7 @@ func TestSysNetLinux_Scope(t *testing.T) {
 		t.Errorf("capabilities = %v; want fs.read, and log, which all have", got)
 	}
 	want := []string{
-		"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/pro?", "/proc/*/fd", "/proc/*/fd/*",
+		"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/sys/net/ipv4/ip_local_port_range", "/pro?", "/proc/*/fd", "/proc/*/fd/*",
 		"/proc/*/status", "/proc/*/cmdline", "/proc/*/exe", "/proc/*/cgroup", "/etc/passwd",
 	}
 	if got := m.Capabilities.FSRead.Paths; !slices.Equal(got, want) {
@@ -95,6 +95,9 @@ func TestSysNetLinux_FindsThisProcess(t *testing.T) {
 			continue
 		}
 		l := got.Items[at]
+		if l.ClientPort != (l.Protocol == "udp") {
+			t.Errorf("%s: client port = %v; the kernel chose the port", name, l.ClientPort)
+		}
 		if l.Processes != 1 || len(l.Owners) != 1 {
 			t.Errorf("%s: %+v; want this process", name, l)
 			continue

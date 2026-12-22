@@ -30,6 +30,11 @@ struct Listener {
     local_port: u16,
     /// Who made the socket. Known even when the process is not.
     user: String,
+    /// A process has this UDP port from the range that the kernel gives to
+    /// clients: most likely not a service. Kernel sockets such as those of
+    /// WireGuard have no process.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    client_port: bool,
     /// How many processes have it.
     processes: usize,
     owners: Vec<Process>,
@@ -100,6 +105,10 @@ fn listeners(host: &dyn Host, req: &Request) -> Result<Response, HostError> {
     let wanted: HashSet<u64> = shown.iter().flat_map(|(_, (_, i))| i).copied().collect();
     let found = Owners::find(host, &wanted);
     let mut procs = Processes::new(host);
+    let client_ports = sockets::client_ports(host);
+    let is_client = |proto: &str, port| {
+        proto.starts_with("udp") && client_ports.as_ref().is_some_and(|r| r.contains(&port))
+    };
     let listeners = shown
         .into_iter()
         .map(|((local_port, proto, local_addr), (uid, inodes))| {
@@ -109,6 +118,7 @@ fn listeners(host: &dyn Host, req: &Request) -> Result<Response, HostError> {
                 local_addr,
                 local_port,
                 user: procs.user(uid),
+                client_port: is_client(proto, local_port) && !pids.is_empty(),
                 processes: pids.len(),
                 owners: procs.owners(&pids),
             }
@@ -192,6 +202,7 @@ mod tests {
         let parts: Vec<&str> = path.split('/').skip(1).collect();
         match parts[..] {
             ["proc"] | ["etc", "passwd"] | ["proc", _, "fd"] | ["proc", _, "fd", _] => true,
+            ["proc", "sys", "net", "ipv4", "ip_local_port_range"] => true,
             ["proc", "net", table] => ["tcp", "tcp6", "udp", "udp6"].contains(&table),
             ["proc", _, file] => ["status", "cmdline", "exe", "cgroup"].contains(&file),
             _ => false,
@@ -215,12 +226,15 @@ mod tests {
             // Another socket on the same port, and one with a peer.
             line("00000000:0044", "00000000:0000", "07", 50),
             line("00000000:0045", "0100007F:0035", "01", 80),
+            line("00000000:9C40", "00000000:0000", "07", 50),
+            line("00000000:9C41", "00000000:0000", "07", 7),
         ]
         .concat();
         FakeHost::new(in_scope)
             .file("/etc/passwd", "www-data:x:33:33::/var/www:/bin/sh\n")
             .file("/proc/net/tcp", &format!("{HEADER}{tcp}"))
             .file("/proc/net/udp", &format!("{HEADER}{udp}"))
+            .file("/proc/sys/net/ipv4/ip_local_port_range", "32768\t60999\n")
             .process(1, 0, "systemd", &[50])
             .process(100, 1, "nginx", &[80])
             .process(101, 100, "nginx", &[80])
@@ -246,12 +260,16 @@ mod tests {
             ("udp", 68, 5, "nginx,sshd"),
             ("tcp", 80, 3, "nginx"),
             ("tcp", 8080, 0, ""),
+            ("udp", 40000, 2, "sshd"),
+            ("udp", 40001, 0, ""),
         ];
         assert_eq!(short, want.map(|(p, n, c, o)| (p, n, c, o.to_string())));
         assert_eq!(list[3].user, "www-data");
+        let clients = list.iter().filter(|l| l.client_port);
+        assert_eq!(clients.map(|l| l.local_port).collect::<Vec<_>>(), [40000]);
         assert_eq!(
             (got.total_count, got.has_more, got.unreadable_processes),
-            (4, false, 1)
+            (6, false, 1)
         );
     }
 
@@ -301,7 +319,7 @@ mod tests {
                 first.total_count,
                 first.has_more
             ),
-            (3, 4, true)
+            (3, 6, true)
         );
         let last = ask(3, 3);
         assert_eq!(
