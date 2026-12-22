@@ -20,6 +20,7 @@ import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
+import { useHostContext } from "../../HostContext";
 import { formatMode, formatModeOctal } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { Unread } from "../shared/AuditFindings";
@@ -157,7 +158,12 @@ function LiveViews() {
 
 const linkClass = "underline underline-offset-2 hover:text-text-primary";
 
+const useMayOpen = () => useHostContext().access.can("files:read");
+
 function FileLink({ path, children }: { path: string; children?: ReactNode }) {
+    if (!useMayOpen()) {
+        return <span className="font-mono wrap-anywhere">{children ?? path}</span>;
+    }
     return (
         <Link
             to={`../files?file=${encodeURIComponent(path)}`}
@@ -173,6 +179,7 @@ function FileLink({ path, children }: { path: string; children?: ReactNode }) {
 // Details are what a row has no room for. The text of a script is not
 // collected, so its file is a click away.
 function Details({ entry: e }: { entry: AutostartEntry }) {
+    const mayOpen = useMayOpen();
     const flagged = (e.flags ?? []).filter((f) => f.lines?.length);
     const owner = e.uid === undefined ? "Not reported" : `${e.uid}:${e.gid ?? "?"}`;
     const live = liveView(e);
@@ -191,7 +198,7 @@ function Details({ entry: e }: { entry: AutostartEntry }) {
                             ))}
                         </ul>
                     ) : (
-                        "The text stays on the host. Open the file to see it."
+                        mayOpen ? "The text stays on the host. Open the file to see it." : "The text stays on the host."
                     ),
                 },
                 ...(e.truncated ? [{ label: "Cut", value: "The commands were too long or too many to collect in full." }] : []),

@@ -80,7 +80,7 @@ const (
 )
 
 // allScopes is the canonical full set, ordered to match the role
-// hierarchy: read scopes first (viewer), then write/exec (operator).
+// hierarchy: read scopes first, then write/exec (operator).
 // AllScopes returns a defensive copy so callers can't mutate it.
 var allScopes = []string{
 	ScopeHostsRead,
@@ -105,7 +105,6 @@ func AllScopes() []string {
 // stricter principal that needs only to observe state.
 var readScopes = []string{
 	ScopeHostsRead,
-	ScopeFilesRead,
 	ScopeProjectsRead,
 	ScopeActivityRead,
 }

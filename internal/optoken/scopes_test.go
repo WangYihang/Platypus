@@ -153,8 +153,8 @@ func TestScopesFromRole(t *testing.T) {
 		},
 		{
 			role:         user.RoleViewer,
-			mustHave:     []string{optoken.ScopeHostsRead, optoken.ScopeFilesRead, optoken.ScopeProjectsRead, optoken.ScopeActivityRead},
-			mustNotHave:  []string{optoken.ScopeHostsExec, optoken.ScopeFilesWrite, optoken.ScopeRPCInvoke},
+			mustHave:     []string{optoken.ScopeHostsRead, optoken.ScopeProjectsRead, optoken.ScopeActivityRead},
+			mustNotHave:  []string{optoken.ScopeFilesRead, optoken.ScopeHostsExec, optoken.ScopeFilesWrite, optoken.ScopeRPCInvoke},
 			wantNonEmpty: true,
 		},
 		{

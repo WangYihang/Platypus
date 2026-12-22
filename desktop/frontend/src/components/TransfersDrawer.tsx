@@ -26,6 +26,8 @@ import { Badge } from "@/components/ui/badge";
 // transfers drawer, so the Files toolbar and the status bar can both open
 // it.
 interface TransfersDrawerContextValue {
+    // Whether the caller may see transfers.
+    allowed: boolean;
     open: boolean;
     setOpen: (v: boolean) => void;
     rows: TransferItem[];
@@ -34,7 +36,15 @@ interface TransfersDrawerContextValue {
 
 const TransfersDrawerContext = createContext<TransfersDrawerContextValue | null>(null);
 
-export function TransfersDrawerProvider({ projectID, children }: { projectID?: string; children: ReactNode }) {
+export function TransfersDrawerProvider({
+    projectID,
+    allowed = true,
+    children,
+}: {
+    projectID?: string;
+    allowed?: boolean;
+    children: ReactNode;
+}) {
     const [open, setOpen] = useState(false);
     const [rows, setRows] = useState<TransferItem[]>([]);
     const [sessionToken, setSessionToken] = useState<string | null>(
@@ -53,8 +63,8 @@ export function TransfersDrawerProvider({ projectID, children }: { projectID?: s
     const everywhere = getSession()?.user.role === "admin";
     const scope = everywhere ? "" : projectID;
     const store = useMemo(
-        () => (sessionToken && scope !== undefined ? createTransfersStore({ projectId: scope || undefined }) : null),
-        [sessionToken, scope],
+        () => (allowed && sessionToken && scope !== undefined ? createTransfersStore({ projectId: scope || undefined }) : null),
+        [allowed, sessionToken, scope],
     );
 
     useEffect(() => {
@@ -83,8 +93,8 @@ export function TransfersDrawerProvider({ projectID, children }: { projectID?: s
     const activeCount = rows.filter((r) => r.status === "running" || r.status === "pending").length;
 
     const value = useMemo<TransfersDrawerContextValue>(
-        () => ({ open, setOpen, rows, activeCount }),
-        [open, rows, activeCount],
+        () => ({ allowed, open: open && allowed, setOpen, rows, activeCount }),
+        [allowed, open, rows, activeCount],
     );
     return (
         <TransfersDrawerContext.Provider value={value}>
@@ -99,7 +109,7 @@ export function useTransfersDrawer(): TransfersDrawerContextValue {
         // Outside the provider (login screens, the projects landing
         // route) the drawer is meaningless. Returning a no-op shape
         // lets the button render conditionally without throwing.
-        return { open: false, setOpen: () => {}, rows: [], activeCount: 0 };
+        return { allowed: true, open: false, setOpen: () => {}, rows: [], activeCount: 0 };
     }
     return ctx;
 }
@@ -148,8 +158,9 @@ function useTransferRate(rows: TransferItem[], active: boolean): number | null {
 // TransfersButton opens the drawer from the status bar. It counts what
 // runs, with its speed.
 export function TransfersButton() {
-    const { rows, activeCount, open, setOpen } = useTransfersDrawer();
+    const { allowed, rows, activeCount, open, setOpen } = useTransfersDrawer();
     const rate = useTransferRate(rows, activeCount > 0);
+    if (!allowed) return null;
     return (
         <Button
             variant="ghost"

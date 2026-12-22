@@ -1,3 +1,5 @@
+import type { Access, Permission } from "@/lib/permissions";
+
 // The views of one host: what the sidebar, the command palette and the URL
 // know about them. plugins/registry.tsx has the component of each.
 
@@ -22,6 +24,8 @@ export interface HostView {
     // Read from the agent each time, so there is nothing to show while the
     // host is offline. The other views show what the server stored.
     live?: boolean;
+    // Without this permission the view is not offered.
+    needs?: Permission;
     // The view says itself what a missing plugin means; the others make
     // way for the install guide.
     explainsMissing?: boolean;
@@ -38,7 +42,14 @@ export const HOST_VIEWS = [
     { key: "info", title: "Info", group: "Overview", plugins: sys("info"), explainsMissing: true },
     { key: "reports", title: "Reports", group: "Overview", plugins: [] },
 
-    { key: "files", title: "Files", group: "Files & processes", plugins: sys("files-read", "files-write"), live: true },
+    {
+        key: "files",
+        title: "Files",
+        group: "Files & processes",
+        plugins: sys("files-read", "files-write"),
+        live: true,
+        needs: "files:read",
+    },
     {
         key: "processes",
         title: "Processes",
@@ -151,8 +162,9 @@ export function viewPlugins(view: HostView, os: string): readonly string[] | und
     return os === "" ? Object.values(byOS)[0] : byOS[os];
 }
 
-export function hostViews(os: string): HostView[] {
-    return VIEWS.filter((v) => viewPlugins(v, os));
+// hostViews are the views that a host's OS has and the caller may open.
+export function hostViews(os: string, { can }: Pick<Access, "can">): HostView[] {
+    return VIEWS.filter((v) => viewPlugins(v, os) && (!v.needs || can(v.needs)));
 }
 
 // missingPlugins are the ones a view lacks on this host. Nothing is missing
@@ -162,12 +174,12 @@ export function missingPlugins(view: HostView, os: string, installed: ReadonlySe
     return installed ? (viewPlugins(view, os) ?? []).filter((id) => !installed.has(id)) : [];
 }
 
-const needs = (view: HostView, pluginID: string) =>
+const uses = (view: HostView, pluginID: string) =>
     (Array.isArray(view.plugins) ? [view.plugins] : Object.values(view.plugins)).some((ids) => ids.includes(pluginID));
 
 // viewsNeedingPlugin says what stops working without a plugin (#463).
 export function viewsNeedingPlugin(pluginID: string): string[] {
-    return VIEWS.filter((v) => needs(v, pluginID)).map((v) => v.title);
+    return VIEWS.filter((v) => uses(v, pluginID)).map((v) => v.title);
 }
 
 // Most views used to be addressed by their plugin.
@@ -179,5 +191,5 @@ export function findView(segment: string): { view?: HostView; moved: boolean } {
     const view = VIEWS.find((v) => v.key === segment);
     if (view || !segment.startsWith(OLD_PREFIX)) return { view, moved: false };
     const pluginID = segment.slice(OLD_PREFIX.length);
-    return { view: VIEWS.find((v) => needs(v, pluginID)), moved: true };
+    return { view: VIEWS.find((v) => uses(v, pluginID)), moved: true };
 }

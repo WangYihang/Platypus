@@ -7,6 +7,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (server) **Reading files on hosts now needs the role operator** (#570). The
+  upgrade takes `files:read` from the built-in viewer role, so a viewer no
+  longer lists, previews or downloads files, or sees transfers: not in the
+  web UI, the API or MCP, and not with a token. Host details, alerts and
+  reports stay. Roles you made and tokens are not changed: a custom role
+  that names `files:read` still gives it, and a token that names it works
+  only as far as its owner's role allows. To undo it, give `files:read`
+  back to viewer under *Admin → Access control*. See
+  [reading files](docs/permissions.md#reading-files).
+
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
   opening. **A second agent started with the same data directory now exits

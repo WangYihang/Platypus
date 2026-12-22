@@ -70,6 +70,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
     const sidebar = (
         <HostSidebar
             os={os}
+            access={access}
             active={shown}
             href={(key) => hostHref(project.slug, hostID, key)}
             installed={installed}
@@ -123,6 +124,12 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
                             <StateView state="empty" title="Nothing here yet" description="Approve the host first." />
+                        ) : shown.needs && !access.can(shown.needs) ? (
+                            access.known ? (
+                                <StateView state="denied" what={shown.title} need={access.need(shown.needs)} />
+                            ) : (
+                                <StateView state="loading" error={access.error} onRetry={access.refetch} />
+                            )
                         ) : (
                             <Views active={shown} host={host} projectID={projectID} />
                         )}

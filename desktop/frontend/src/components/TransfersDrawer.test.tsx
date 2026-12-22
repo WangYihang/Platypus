@@ -91,6 +91,15 @@ describe("<TransfersButton>", () => {
         expect(await screen.findByRole("button", { name: "Transfers" })).toBeInTheDocument();
     });
 
+    it("is not there for who may not read files", () => {
+        render(
+            <TransfersDrawerProvider allowed={false}>
+                <TransfersButton />
+            </TransfersDrawerProvider>,
+        );
+        expect(screen.queryByRole("button")).toBeNull();
+    });
+
     it("counts what runs", async () => {
         fakeStore.rows = [
             { id: "ft-1", status: "running", bytes_transferred: 5 },

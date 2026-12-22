@@ -77,7 +77,7 @@ func TestFileOperationsRoleMatrix(t *testing.T) {
 	f.seedTransfer(t, "ft-A", "A")
 	all := append(slices.Clone(fileReadOps), fileWriteOps...)
 	want := map[string][]string{
-		"viewer":       fileReadOps,
+		"viewer":       nil,
 		"operator":     all,
 		"admin":        all,
 		"global-admin": all,
@@ -166,9 +166,9 @@ func TestTransferOwnership(t *testing.T) {
 	}
 
 	// Lists: a project's rows only; the global list is for admins.
-	res, err := f.svc.ListTransfers.Do(ctx, f.callers["viewer"], &ListTransfersRequest{Project: "A"})
+	res, err := f.svc.ListTransfers.Do(ctx, f.callers["operator"], &ListTransfersRequest{Project: "A"})
 	if err != nil || len(res.Transfers) != 1 || res.Transfers[0].ID != "ft-A" {
-		t.Fatalf("viewer lists A: %+v %v", res, err)
+		t.Fatalf("operator lists A: %+v %v", res, err)
 	}
 	for _, role := range []string{"viewer", "operator", "admin"} {
 		_, err := f.svc.ListAllTransfers.Do(ctx, f.callers[role], &ListAllTransfersRequest{})
