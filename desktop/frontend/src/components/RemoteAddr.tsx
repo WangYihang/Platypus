@@ -61,7 +61,8 @@ interface Props {
     // sites like InfoTab.public_ip where there's no enclosing list
     // payload.
     fetchInfo?: boolean;
-    /** Puts the place and ISP on a line of their own, for a table. */
+    /** One line for the address, one for the place and ISP, each cut where
+     *  it is too long: for a table. */
     stacked?: boolean;
 }
 
@@ -124,13 +125,13 @@ export default function RemoteAddr({ addr, info, fetchInfo, stacked }: Props) {
                 stacked && "md:max-w-60",
             )}
         >
-            <span className={cn("inline-flex min-w-0 items-center gap-1.5", stacked && "whitespace-normal")}>
+            <span className={"inline-flex max-w-full min-w-0 items-center gap-1.5"}>
                 {flag && (
                     <span aria-hidden style={{ fontSize: font.size.base }}>
                         {flag}
                     </span>
                 )}
-                <span className="min-w-0 wrap-anywhere">
+                <span className={cn("min-w-0", stacked ? "truncate" : "wrap-anywhere")}>
                     <Mono>{addr}</Mono>
                 </span>
             </span>

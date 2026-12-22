@@ -86,6 +86,11 @@ test.describe("the host table", () => {
         // It only has a private address.
         await expect(row("ad-ams-01")).not.toContainText("10.8.0.51");
         await expect(row("cache-fra-01")).not.toContainText(" ms");
+        // Two lines keep clear of the borders; one line is as high as ever.
+        const height = async (name: string) => (await row(name).boundingBox())!.height;
+        const lines = (await row("web-fra-01").getByText("192.0.2.11").locator("xpath=ancestor::td/*").boundingBox())!.height;
+        expect((await height("web-fra-01")) - lines).toBeGreaterThanOrEqual(6);
+        expect(Math.round(await height("ad-ams-01"))).toBe(40);
         // The columns fit: the table is no scroller.
         const box = table(page).locator("table");
         expect(await box.evaluate((t) => t.offsetWidth <= t.parentElement!.clientWidth)).toBe(true);
