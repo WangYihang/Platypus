@@ -18,10 +18,11 @@ import DataTableToolbar from "@/components/DataTableToolbar";
 import InlineError from "@/components/InlineError";
 import LoadMoreButton from "@/components/LoadMoreButton";
 import StateView from "@/components/StateView";
+import StickyTableHeader from "@/components/StickyTableHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
 import { usePreference } from "@/lib/preferences";
 import type { CompleteRows, PagedList } from "@/lib/queries/paged";
@@ -561,7 +562,7 @@ function WideTable<T>(props: ListProps<T>) {
                 containerClassName={overflows ? "max-h-[80dvh] overflow-auto" : "overflow-visible"}
                 aria-busy={loading}
             >
-                <TableHeader className="sticky top-0 z-10 bg-background">
+                <StickyTableHeader>
                     <TableRow className="hover:bg-transparent">
                         {selection && (
                             <TableHead className={cn("h-9 w-10", pad)}>
@@ -577,7 +578,7 @@ function WideTable<T>(props: ListProps<T>) {
                             <HeaderCell key={c.id} column={c} state={state} className={cn("h-9 text-xs", pad)} />
                         ))}
                     </TableRow>
-                </TableHeader>
+                </StickyTableHeader>
                 <TableBody>
                     {loading && <SkeletonRows id={id} columns={width} />}
                     {rows.map((row) => (

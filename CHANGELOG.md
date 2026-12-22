@@ -295,6 +295,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (ui) A table's header now stays at the top of the page while its rows
+  scroll. It hung below the top, with rows showing above it, on the views
+  of a host and, by a few pixels, on every other page; in the file browser
+  it scrolled away.
 - (ui) The host's **Packages** view says when its list is cut: it shows
   the first 5 000 packages, and looked complete on a host with more. The
   search then asks the host.
