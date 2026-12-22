@@ -114,10 +114,14 @@ inventory status and in the *Collect now* response (#512). Formats:
 | everything else | one command per line, no time |
 
 Each entry records the user, the shell (the file's format), the file,
-its position in the file and line number, the time when the file has
-one, and the command. The server keeps it as a new row only when that
-file position holds a command it has not stored before, so collecting
-again adds new entries without duplicating old ones.
+its place in the file and line number, the time when the file has
+one, and the command. The server compares the order of a file's commands
+with what it has stored: what a shell drops from the start of its file at
+its size limit stays stored, what goes on is not stored again, and a
+command entered twice is two rows (`entry_index` counts from the first
+collection). When commands are removed elsewhere, as with bash's
+`erasedups`, one without a time that is entered again is not told from
+the one before.
 
 Collection limits, per collection: 4 096 processes, 2 048 files,
 16 MiB of environment data and 128 pages each for processes and files
