@@ -479,10 +479,8 @@ refreshes its timestamps.
    - a system plugin: `scripts/task plugins:stage` builds every crate
      under `examples/plugins/system/`, signs them with the system key
      (`scripts/.system-signing.secret`) and stages them under
-     `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`;
-     commit the staged files. A collector that was mandatory before its
-     bundle was there has an exception in
-     `TestMandatorySystemPlugins_Bundled`
-     (`internal/api/plugin_sync_test.go`), which fails once it is
-     staged: remove it, and add the id to
-     `TestReconcileSystemPlugins_PrebuiltEmbed`.
+     `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`.
+     [SIGNING.md](SIGNING.md) has the steps. Until then hosts go without a
+     new collector; add its id to the two lists in
+     `TestReconcileSystemPlugins_PrebuiltEmbed`
+     (`internal/api/plugin_sync_test.go`).
