@@ -807,7 +807,8 @@ fingerprint, or by a part of the comment) and logins. Each opens on its
 first page, newest first where there is a time. A list or a host chosen
 narrows it down at once; what is typed, dates and *Exact* apply when
 **Search** is pressed. Each search is audited, the one on opening
-included, and nothing searches again by itself. What was typed is not
+included, and nothing searches again by itself; the refresh button in the
+top bar repeats the search and is audited like it. What was typed is not
 kept in the URL, as it may be a secret.
 
 | Route (`/api/v1/projects/{pid}/inventory/…`) | Permission | Filters |

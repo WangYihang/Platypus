@@ -68,7 +68,7 @@ function renderBrowser() {
     return render(
         <QueryClientProvider client={qc}>
             <TooltipProvider>
-                <FileBrowser projectID="default" sessionHash="h1" host={null} />
+                <FileBrowser active projectID="default" sessionHash="h1" host={null} />
             </TooltipProvider>
         </QueryClientProvider>,
     );

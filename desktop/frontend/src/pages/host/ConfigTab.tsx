@@ -153,8 +153,6 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
 
             <MetaStrip
                 dataUpdatedAt={auditQuery.dataUpdatedAt}
-                isFetching={auditQuery.isFetching}
-                onRefresh={() => void auditQuery.refetch()}
                 intervalMs={effectiveMs}
                 onIntervalChange={chooseInterval}
             />

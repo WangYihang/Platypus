@@ -56,8 +56,6 @@ export default function InstallPanel() {
     return (
         <>
             <Toolbar
-                onRefresh={refresh}
-                refreshing={page.isFetching}
                 actions={
                     !isForbidden(page.error) && (
                         <Button size="sm" onClick={() => setIssueOpen(true)}>

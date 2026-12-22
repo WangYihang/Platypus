@@ -73,7 +73,6 @@ export default function AdminUsers() {
     const {
         data: users,
         error,
-        isFetching: loading,
         refetch,
     } = useQuery({
         queryKey: qk.adminUsers(),
@@ -155,8 +154,6 @@ export default function AdminUsers() {
                     rows={users}
                     error={error}
                     refetch={refetch}
-                    refreshing={loading}
-                    refreshable
                     rowID={(u) => u.id}
                     search="Search users"
                     toolbar={<RoleHelpIcon />}

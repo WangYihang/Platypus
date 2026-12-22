@@ -1,5 +1,5 @@
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import Disclosure from "@/components/Disclosure";
@@ -48,7 +48,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
         refetchInterval: HOST_POLL_MS,
     });
     const host = hostQuery.data;
-    const { sessions, sysInfo, refresh, refreshing } = useHostData(projectID, hostID, !!host && hostOnline(host));
+    const { sessions, sysInfo } = useHostData(projectID, hostID, !!host && hostOnline(host));
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
     const live = !!host?.agent_id && hostOnline(host);
@@ -118,7 +118,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
                             </Disclosure>
                         </div>
                         <Banner host={host} live={live} canDecide={hasRole(role, "admin")} />
-                        <HostHeader host={host} role={role} live={live} refreshing={refreshing} onRefresh={refresh} />
+                        <HostHeader host={host} role={role} live={live} />
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         ) : pending && shown.key !== "info" ? (
@@ -151,7 +151,6 @@ function useScrollPerView(view: string) {
 
 // useHostData is what the views share.
 function useHostData(projectID: string, hostID: string, online: boolean) {
-    const queryClient = useQueryClient();
     const sessions = useQuery({
         queryKey: qk.hostSessions(projectID, hostID),
         queryFn: () => listHostSessions(projectID, hostID),
@@ -162,17 +161,7 @@ function useHostData(projectID: string, hostID: string, online: boolean) {
         queryFn: () => getHostSysInfo(projectID, hostID),
         enabled: online,
     });
-    const reload = useCallback(() => {
-        for (const queryKey of [
-            qk.host(projectID, hostID),
-            qk.hostSessions(projectID, hostID),
-            qk.hostSysInfo(projectID, hostID),
-            qk.hosts(projectID),
-        ]) {
-            void queryClient.invalidateQueries({ queryKey });
-        }
-    }, [queryClient, projectID, hostID]);
-    return { sessions: sessions.data ?? [], sysInfo, refresh: reload, refreshing: sysInfo.isFetching };
+    return { sessions: sessions.data ?? [], sysInfo };
 }
 
 // Banner says what is unusual about the host: it waits for approval, or it

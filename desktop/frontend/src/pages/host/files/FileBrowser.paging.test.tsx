@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import RefreshButton from "@/components/RefreshButton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 // Paged directory listings. With browse snapshots (#414) the browser
@@ -97,7 +98,8 @@ function renderBrowser(file?: string) {
     return render(
         <QueryClientProvider client={qc}>
             <TooltipProvider>
-                <FileBrowser projectID="default" sessionHash="h1" host={null} file={file} />
+                <RefreshButton />
+                <FileBrowser active projectID="default" sessionHash="h1" host={null} file={file} />
             </TooltipProvider>
         </QueryClientProvider>,
     );
@@ -203,13 +205,14 @@ describe("FileBrowser with browse snapshots", () => {
 
     it("drops the snapshot on Refresh so the agent reads the directory again", async () => {
         ListDirBrowse.mockImplementation(snapshotDir(3));
-        const { findByText, getByTestId } = renderBrowser();
+        const { findByText, getByRole } = renderBrowser();
         await findByText("f0000");
         const calls = ListDirBrowse.mock.calls.length;
 
-        fireEvent.click(getByTestId("files-snapshot-refresh"));
+        fireEvent.click(getByRole("button", { name: "Refresh" }));
         await waitFor(() => expect(ListDirBrowse.mock.calls.length).toBeGreaterThan(calls));
         expect(lastOpts().snapshot).toBe("");
+        expect(ListDirBrowse.mock.calls.length).toBe(calls + 1);
     });
 
     it("pages a directory too large to snapshot in filesystem order, and says so", async () => {

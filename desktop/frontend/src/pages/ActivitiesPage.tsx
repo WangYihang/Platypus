@@ -84,7 +84,6 @@ export default function ActivitiesPage() {
                 rowID={(it) => String(it.id)}
                 detail={(it) => <ActivityDetail item={it} />}
                 search={t("search.placeholder")}
-                refreshable
                 toolbar={(["jsonl", "csv"] as const).map((format) => (
                     <Button
                         key={format}

@@ -102,8 +102,6 @@ describe("<MetaStrip>", () => {
         render(
             <MetaStrip
                 dataUpdatedAt={Date.now()}
-                isFetching={false}
-                onRefresh={() => {}}
                 intervalMs={7000}
                 onIntervalChange={() => {}}
             />,
@@ -114,27 +112,11 @@ describe("<MetaStrip>", () => {
         expect(select).toHaveTextContent("7s");
     });
 
-    it("disables the refresh button while fetching", () => {
-        render(
-            <MetaStrip
-                dataUpdatedAt={0}
-                isFetching={true}
-                onRefresh={() => {}}
-                intervalMs={0}
-                onIntervalChange={() => {}}
-            />,
-        );
-        const btn = screen.getByRole("button", { name: /refresh now/i });
-        expect(btn).toBeDisabled();
-    });
-
     it("emits onIntervalChange with the chosen number when the operator picks", async () => {
         let picked: number | null = null;
         render(
             <MetaStrip
                 dataUpdatedAt={Date.now()}
-                isFetching={false}
-                onRefresh={() => {}}
                 intervalMs={0}
                 onIntervalChange={(ms) => {
                     picked = ms;

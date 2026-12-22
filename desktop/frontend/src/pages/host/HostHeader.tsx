@@ -1,4 +1,4 @@
-import { Archive, Info, MoreHorizontal, RotateCw, TerminalSquare } from "lucide-react";
+import { Archive, Info, MoreHorizontal, TerminalSquare } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,13 +32,11 @@ interface Props {
     host: Host;
     role?: Role;
     live: boolean;
-    refreshing: boolean;
-    onRefresh: () => void;
 }
 
 // HostHeader is the heading of a host's page: what it is, how it is doing,
 // its tags, and what can be done with it.
-export default function HostHeader({ host, role, live, refreshing, onRefresh }: Props) {
+export default function HostHeader({ host, role, live }: Props) {
     const state = hostState(host);
     const pending = host.approval_status === "pending";
     return (
@@ -77,13 +75,13 @@ export default function HostHeader({ host, role, live, refreshing, onRefresh }: 
                     Your role is viewer, so you can look but not change anything.
                 </p>
             ) : (
-                <Actions host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+                <Actions host={host} role={role} live={live} />
             )}
         </div>
     );
 }
 
-function Actions({ host, role, live, refreshing, onRefresh }: Props) {
+function Actions({ host, role, live }: Props) {
     const { openShell } = useTerminals();
     const why = whyNoTerminal(host, role);
     const open = (shell?: string) => openShell({ projectID: host.project_id, host, shell });
@@ -105,12 +103,13 @@ function Actions({ host, role, live, refreshing, onRefresh }: Props) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            <MoreMenu host={host} role={role} live={live} refreshing={refreshing} onRefresh={onRefresh} />
+            {hasRole(role, "admin") && <MoreMenu host={host} />}
         </div>
     );
 }
 
-function MoreMenu({ host, role, live, refreshing, onRefresh }: Props) {
+// MoreMenu has what only an admin may do.
+function MoreMenu({ host }: { host: Host }) {
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -134,21 +133,15 @@ function MoreMenu({ host, role, live, refreshing, onRefresh }: Props) {
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button size="icon-sm" variant="outline" aria-label="More actions" loading={refreshing}>
+                    <Button size="icon-sm" variant="outline" aria-label="More actions">
                         <MoreHorizontal />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
-                    <DropdownMenuItem disabled={!live} onSelect={onRefresh}>
-                        <RotateCw />
-                        Refresh now
+                    <DropdownMenuItem onSelect={() => setArchiving(true)}>
+                        <Archive />
+                        Archive host…
                     </DropdownMenuItem>
-                    {hasRole(role, "admin") && (
-                        <DropdownMenuItem onSelect={() => setArchiving(true)}>
-                            <Archive />
-                            Archive host…
-                        </DropdownMenuItem>
-                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
             <ConfirmDialog

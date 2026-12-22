@@ -81,7 +81,6 @@ function Findings() {
                 rowID={(f) => f.id}
                 detail={(f) => <FindingDetail finding={f} />}
                 search={t("filter.search")}
-                refreshable
                 empty={
                     <StateView
                         state="empty"

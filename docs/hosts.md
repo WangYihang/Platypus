@@ -208,6 +208,23 @@ The page reads these besides the upgrade summaries, all with `hosts:read`:
 | `GET security-findings/summary` | Critical and high findings, the hosts and categories they are in, and how many hosts have been scanned. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
 
+## Refreshing a page
+
+Pages follow what the server announces, such as a host that goes offline,
+and read most of the rest again every few seconds to a minute. The refresh
+button in the top bar, left of your initials, loads everything the open
+page shows again at once; its tooltip says how old the page is. Filters,
+the scroll position, ticked rows, unsaved input and terminals stay.
+
+- On a host's live views, such as *Services*, *Files* and *Processes*, it
+  asks the host again.
+- On [*Inventory*](host-inventory.md#fleet-search-and-export) it repeats
+  the search, which is audited like any other.
+- Data the server stores, such as the environment or a security scan, is
+  only read again. **Collect now** and **Re-run all** make the host report
+  anew, and **Sync index** on *Marketplace* fetches the plugin index from
+  its source.
+
 ## Bulk actions
 
 Tick hosts in the host list and a bar offers **Run command…**,

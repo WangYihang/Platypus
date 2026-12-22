@@ -55,8 +55,6 @@ export default function PATPanel() {
     return (
         <>
             <Toolbar
-                onRefresh={refresh}
-                refreshing={page.isFetching}
                 actions={
                     !isForbidden(page.error) && (
                         <Button size="sm" onClick={() => setIssueOpen(true)}>

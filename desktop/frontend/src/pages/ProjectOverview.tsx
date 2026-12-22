@@ -1,13 +1,12 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { CloudDownload } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import DataList from "@/components/DataList";
 import InlineError from "@/components/InlineError";
 import Mono from "@/components/Mono";
 import PageShell from "@/components/PageShell";
-import RefreshButton from "@/components/RefreshButton";
 import RelativeTime from "@/components/RelativeTime";
 import Section from "@/components/Section";
 import StatusDot from "@/components/StatusDot";
@@ -42,14 +41,13 @@ const POLL_MS = 30_000;
 // server over the whole project.
 export default function ProjectOverview({ project }: { project: Project }) {
     const { slug } = project;
-    const { sources, stats, info, refresh, refreshing } = useOverview(project.id);
+    const { sources, stats, info } = useOverview(project.id);
 
     return (
         <PageShell
             title={project.name}
             actions={
                 <>
-                    <RefreshButton iconOnly loading={refreshing} onClick={refresh} />
                     {hasRole(sources.role.role, "admin") && (
                         <Button asChild size="sm">
                             <Link to={hostsHref(slug, { enroll: "1" })}>
@@ -113,7 +111,6 @@ export default function ProjectOverview({ project }: { project: Project }) {
 // failure leaves the rest. What only an admin may read is asked for only
 // by an admin.
 function useOverview(projectID: string) {
-    const qc = useQueryClient();
     const role = useProjectRoleQuery(projectID);
     const isAdmin = hasRole(role.role, "admin");
     const hosts = useQuery({
@@ -140,24 +137,7 @@ function useOverview(projectID: string) {
     });
     const info = useQuery({ queryKey: qk.serverInfo(), queryFn: getServerInfo });
 
-    const [refreshing, setRefreshing] = useState(false);
-    async function refresh() {
-        setRefreshing(true);
-        const keys = [
-            qk.members(projectID),
-            qk.hostSummary(projectID),
-            qk.findingsSummary(projectID),
-            qk.alertsSummary(projectID),
-            qk.agentUpgradeSummary(projectID),
-            qk.pluginUpdates(projectID),
-            qk.sessionStats(projectID),
-            qk.serverInfo(),
-        ];
-        await Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
-        setRefreshing(false);
-    }
-
-    return { sources: { role, hosts, findings, alerts, agents, plugins }, stats, info, refresh, refreshing };
+    return { sources: { role, hosts, findings, alerts, agents, plugins }, stats, info };
 }
 
 // Loaded is a part of the page once its source has answered, and says so

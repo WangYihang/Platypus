@@ -279,6 +279,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Compose guides say to bind `--replica-listen` to a private
   interface.
 
+### Changed
+
+- (ui) A refresh button in the top bar, on every page: it loads all that
+  the page shows again, says how old it is, and keeps filters, scroll
+  position, selection, unsaved input and terminals. On *Inventory* it
+  repeats the search, which is audited. It replaces the refresh buttons
+  of the lists, the overview, the host's menu, its live views and its
+  file browser (F5 still works there). The marketplace's button, which
+  fetches the index from its source, is now called **Sync index**. See
+  [refreshing a page](docs/hosts.md#refreshing-a-page).
+
 ### Fixed
 
 - (hosts) A host is offline as soon as its agent's last link closes, not

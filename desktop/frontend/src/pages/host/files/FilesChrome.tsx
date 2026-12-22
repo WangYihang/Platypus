@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import type { SortingState } from "@tanstack/react-table";
 
-import RefreshButton from "../../../components/RefreshButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -55,8 +54,6 @@ interface Props {
     onBack: () => void;
     onForward: () => void;
     onCd: (path: string) => void;
-    onRefresh: () => void;
-    refreshLoading: boolean;
     statusText: string;
     quickPaths: ReturnType<typeof quickPathsForHost>;
     viewMode: "list" | "grid";
@@ -117,8 +114,6 @@ export default function FilesChrome({
     onBack,
     onForward,
     onCd,
-    onRefresh,
-    refreshLoading,
     statusText,
     quickPaths,
     viewMode,
@@ -246,15 +241,6 @@ export default function FilesChrome({
                 >
                     <ChevronUp className="size-3.5" />
                 </Button>
-                <RefreshButton
-                    variant="ghost"
-                    iconOnly
-                    loading={refreshLoading}
-                    onClick={onRefresh}
-                    aria-label="Refresh"
-                    title="Refresh (F5)"
-                    data-testid="files-refresh"
-                />
 
                 {pathInputOpen ? (
                     <form
