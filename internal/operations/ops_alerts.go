@@ -66,11 +66,21 @@ type AlertView struct {
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
 	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
 	ResolvedReason     string `json:"resolved_reason,omitempty"`
+	// Collecting is set while the alert has its host collected every hour.
+	Collecting *AlertCollecting `json:"collecting,omitempty"`
 	// Deliveries are what channels were told about it, or will be: the last
 	// 50, the latest first. DeliveriesTotal counts all. A list of alerts
 	// leaves them out.
 	Deliveries      []AlertDeliveryView `json:"deliveries,omitempty"`
 	DeliveriesTotal int                 `json:"deliveries_total,omitempty"`
+}
+
+// AlertCollecting says what is collected every hour on the host of an open
+// alert login_after_failures, while the host is online.
+type AlertCollecting struct {
+	// Kinds are inventory kinds, without those the policy turns off.
+	Kinds   []string `json:"kinds"`
+	UntilMs int64    `json:"until_ms"`
 }
 
 // maxAlertDeliveries is how many deliveries come with an alert.
@@ -441,6 +451,9 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	for i, a := range rows {
 		out.Alerts[i] = s.alertView(ctx, a, names)
 	}
+	if err := s.addCollecting(ctx, out.Alerts); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -464,7 +477,11 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 	if err := s.alertKindVisible(ctx, c, a.Kind, ObjectAlert); err != nil {
 		return nil, err
 	}
-	v := s.alertView(ctx, a, map[string]string{})
+	views := []AlertView{s.alertView(ctx, a, map[string]string{})}
+	if err := s.addCollecting(ctx, views); err != nil {
+		return nil, err
+	}
+	v := &views[0]
 	rows, total, err := s.db.Alerts().AlertDeliveries(ctx, a.ID, maxAlertDeliveries)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list deliveries", Err: err}
@@ -473,7 +490,42 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
 	}
 	v.DeliveriesTotal = total
-	return &v, nil
+	return v, nil
+}
+
+// addCollecting says for which of the alerts the host is collected every
+// hour.
+func (s *Service) addCollecting(ctx context.Context, views []AlertView) error {
+	starts := func(v AlertView) bool {
+		return v.Kind == storage.AlertLoginAfterFailures && v.State == storage.AlertOpen
+	}
+	if !slices.ContainsFunc(views, starts) {
+		return nil
+	}
+	sooner, err := inventory.LoadSooner(ctx, s.db, s.now())
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "load what is collected sooner", Err: err}
+	}
+	policies, err := s.db.InventoryPolicies().All(ctx)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "load inventory policies", Err: err}
+	}
+	schedule := settings.New(s.db, nil)
+	for i := range views {
+		v := &views[i]
+		until := sooner.Until(v.HostID)
+		if !starts(*v) || until.IsZero() {
+			continue
+		}
+		policy := policies.Effective(v.ProjectID, v.HostID)
+		kinds := slices.DeleteFunc(slices.Clone(inventory.SoonerKinds), func(kind string) bool {
+			return !policy.AutoCollects(kind) || inventory.Interval(schedule, kind) == 0
+		})
+		if len(kinds) > 0 {
+			v.Collecting = &AlertCollecting{Kinds: kinds, UntilMs: until.UnixMilli()}
+		}
+	}
+	return nil
 }
 
 func (s *Service) alertsSummary(ctx context.Context, c *Call, _ *ProjectRequest) (*AlertsSummary, error) {

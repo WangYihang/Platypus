@@ -1,9 +1,9 @@
 # Automatic responses (#469)
 
-**Status: proposal, nothing is built.** Recommendation: **no runbooks.** Build
-one fixed behaviour instead: after a suspicious login the server **collects
-that host sooner**. Everything else is done by a person, or by the owner's own
-automation, for which the alert webhook and the API are enough today.
+**Status: decided and built.** There are **no runbooks.** One fixed behaviour
+takes their place: after a suspicious login the server [collects that host
+sooner](../alerts.md#collected-sooner). Everything else is done by a person, or
+by the owner's own automation with the [webhook and the API](../alert-webhook.md).
 
 ## What exists
 
@@ -51,17 +51,16 @@ decides about the risk in their own system.
   under that user.
 - What it lacks: it needs a program that runs somewhere and that the server can
   reach. Too much effort only to collect again, and the reason for the version
-  below. **A worked example is missing in the docs** (receive, check the
-  signature, collect, answer). That is one page and helps more than an engine.
+  below. [Act on alerts with a webhook](../alert-webhook.md) is a worked example.
 
-## Smallest useful version: collect sooner
+## What was built: collect sooner
 
 The first thing anyone wants to know after a suspicious login is what changed.
-Autostart and containers are collected once a day, so the answer can be a day
+Autostart and containers were collected once a day, so the answer can be a day
 old; the login itself is known after an hour at most.
 
 **While a `login_after_failures` alert is open and not acknowledged, for 24
-hours at most, its host has autostart, containers and command history collected
+hours at most after the last such login, its host has autostart, containers and command history collected
 at once and then every hour.**
 
 - **It is a rule of the scheduler, not an action.** Every minute the scheduler
@@ -78,12 +77,13 @@ at once and then every hour.**
   of 0, or the rule itself with its scope of hosts.
 - **Loops:** impossible. A collection can open an alert about a finding, and
   that kind of alert collects nothing.
-- **Storms:** each kind and host at most once an hour, however many alerts there
-  are. The four places for daily collections stay the limit. If each took 5
-  seconds, a guess to be measured first, that is 2,880 an hour, or 960 hosts.
-  Hosts that do not answer use up two minutes each, so then it is only 40. So:
-  at most 100 hosts at a time are collected sooner, the newest alerts first. The
-  others keep their normal turn, and the log says how many.
+- **Storms:** a new login collects at once again, but 5 minutes after the last
+  collection at the earliest, however many logins there are. At most 100 hosts
+  at a time are collected sooner, the newest logins first. The others keep their
+  normal turn, and their alerts name nothing that is collected sooner.
+- **Others do not wait:** these collections have two places of their own beside
+  the four for daily ones. In the four, a hundred hosts that do not answer, two
+  minutes for each kind, would have held up everybody for two and a half hours.
 - **Not for `ssh_key_added`.** New keys usually come from a rollout to the
   whole fleet at once: the largest storm for the least reason.
 - **Visible:** the status line of a kind says "Last collected 3 minutes ago
@@ -95,13 +95,30 @@ collected since the login" is over after minutes. It is of use without it too:
 [Changes](../host-inventory.md#changes) shows the same, and new findings open
 their alerts within the hour rather than the day.
 
-**Size:** about 100 lines of Go (one query, the due time in one place for
-scheduler and status, a new trigger `alert`), 5 of TypeScript, 200 of tests
-and two paragraphs of docs. No API, no form, no setting.
+The alert itself says which kinds are collected every hour, and until when.
 
-**Tests:** due at once and then hourly; ends when acknowledged, after 24 hours
-or with the rule off; policy off and interval 0 win; 101 hosts; a failed
-collection keeps its growing pause; the finding it brings starts nothing.
+### Measured
+
+`scripts/task perf -- -sooner 100 sqlite 200`: 100 hosts are due for their three
+daily collections, first alone, then at the same moment as 100 others have a
+suspicious login. Simulated agents with 1,500 commands of history each, 4 cores
+for everything. From the first to the last collection:
+
+| | SQLite | PostgreSQL |
+|---|---|---|
+| 100 hosts due, alone | 7 s | 7 s |
+| The same hosts, beside 100 with a login | 12 s | 11 s |
+| The 100 hosts with a login | 13 s | 13 s |
+
+No collection failed. With four places in place of two (SQLite) the hosts with a
+login were not done sooner, and the others took 13 s.
+Both wait up to a minute for the scheduler to look.
+
+Simulated agents answer at once, so one real agent was measured too, on a host
+made large: autostart with 400 services took 0.6 s, containers without a runtime
+0.01 s, command history 7 s at the most the server stores (50,000 commands),
+nearly all of the time. 100 such hosts would take 6 to 7 minutes of each hour
+(calculated). A host with many containers was not measured.
 
 ## If a configurable response is wanted later
 
@@ -116,19 +133,12 @@ tasks and schedules:
 - Limits per rule and per host, a pause after a failure, and what a response
   causes never starts another.
 
-## Is it worth building now?
+## Why no more than this
 
 - **Runbooks: no.** What is safe is one thing, and what is not safe should not
   start by itself. An engine with a form, a history, dry runs and limits, for a
   list with one entry, is a bad trade.
 - **Collect sooner: yes.** Small, no new risk, and it makes alerts, changes and
-  #474 better. After #453, which is done, nothing blocks it.
-- **The docs page for webhooks: yes**, before anything else.
-
-## Decisions for the owner
-
-1. **Close #469** with "collect sooner" and the docs page? Recommended: yes.
-2. **Command history as well?** Recommended: yes. It follows the policy, and the
-   permission to read it stays `inventory:history`.
-3. **On for everybody**, as the rule is on by default? Recommended: yes. It
-   reads nothing that is not read daily.
+  #474 better. Command history is part of it: it follows the policy, and the
+  permission to read it stays `inventory:history`. It is on for everybody, as
+  the rule is: it reads nothing that is not read daily.
