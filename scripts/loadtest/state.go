@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // the "pgx" driver
@@ -176,7 +177,15 @@ func (c config) copyTo(ctx context.Context, to place, st *state) error {
 		return err
 	}
 	defer func() { _ = dst.Close() }()
+	restore, err := dropIndexes(ctx, dst)
+	if err != nil {
+		return err
+	}
 	if _, err := storage.CopySQLiteToPostgres(ctx, src, dst, storage.CopyOptions{}); err != nil {
+		return err
+	}
+	say("building the indexes")
+	if err := restore(); err != nil {
 		return err
 	}
 	// Autovacuum gets to it within minutes on a real server.
@@ -296,6 +305,33 @@ func writeHistory(ctx context.Context, p place, st *state) error {
 	}
 	st.Tables, err = tableSizes(ctx, db, dbSQLite)
 	return err
+}
+
+// dropIndexes removes the indexes that no constraint needs, and returns
+// what builds them again: much quicker than adding row by row.
+func dropIndexes(ctx context.Context, db *storage.DB) (restore func() error, err error) {
+	rows, err := db.QueryContext(ctx, `SELECT format('DROP INDEX %I', c.relname), pg_get_indexdef(i.indexrelid) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+		WHERE c.relnamespace = 'public'::regnamespace AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conindid = i.indexrelid)`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var drop, create []string
+	for rows.Next() {
+		var d, c string
+		if err := rows.Scan(&d, &c); err != nil {
+			return nil, err
+		}
+		drop, create = append(drop, d), append(create, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	exec := func(statements []string) error {
+		_, err := db.ExecContext(ctx, strings.Join(statements, ";\n"))
+		return err
+	}
+	return func() error { return exec(create) }, exec(drop)
 }
 
 func readAll(path string) error {
