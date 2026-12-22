@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PROJECT_NAV, activePage, allPages, isHostID, sameSectionHref } from "./nav";
+import { PROJECT_NAV, activePage, allPages, isHostID, sameSectionHref, subTabs } from "./nav";
 
 describe("navigation", () => {
     it("has the seven project tabs", () => {
@@ -17,10 +17,13 @@ describe("navigation", () => {
 
     it("finds the active tab and sub-tab", () => {
         const hosts = PROJECT_NAV.find((p) => p.path === "hosts")!;
-        const sub = (path: string) => activePage(hosts.children!, path)?.label;
+        const sub = (path: string) => activePage(subTabs(hosts), path)?.label;
+        expect(subTabs(hosts).map((p) => p.label)).toEqual(["Hosts", "Enrollment", "Archived"]);
         expect(sub("hosts")).toBe("Hosts");
         expect(sub("hosts/h1/info")).toBe("Hosts");
-        expect(sub("hosts/topology")).toBe("Topology");
+        // A view of the hosts, not a sub-tab.
+        expect(sub("hosts/topology")).toBe("Hosts");
+        expect(sub("hosts/archived")).toBe("Archived");
         expect(sub("hosts/enrollment/tokens")).toBe("Enrollment");
         expect(activePage(PROJECT_NAV, "hosts-x")).toBeUndefined();
     });
@@ -29,11 +32,12 @@ describe("navigation", () => {
         const to = (path: string) => sameSectionHref("b", path);
         expect(to("/projects/a/hosts/h1/files")).toBe("/projects/b/hosts");
         expect(to("/projects/a/hosts/enrollment/tokens")).toBe("/projects/b/hosts/enrollment/tokens");
+        expect(to("/projects/a/hosts/topology")).toBe("/projects/b/hosts/topology");
         expect(to("/projects/a/settings/members")).toBe("/projects/b/settings/members");
         expect(to("/projects")).toBe("/projects/b/overview");
     });
 
-    it("tells hosts from the sub-tabs beside them", () => {
+    it("tells hosts from the pages beside them", () => {
         expect(["topology", "archived", "enrollment", "", undefined].some(isHostID)).toBe(false);
         expect(isHostID("8f0c")).toBe(true);
     });

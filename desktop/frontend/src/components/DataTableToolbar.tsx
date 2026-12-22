@@ -43,6 +43,7 @@ interface Props {
     phone: boolean;
     /** The columns and the row height are not worth a choice. */
     fixed: boolean;
+    leading?: ReactNode;
     search?: string;
     columns: readonly ToolbarColumn[];
     visibility: Visibility;
@@ -63,6 +64,7 @@ export default function DataTableToolbar(props: Props) {
     return (
         <>
             <Toolbar
+                leading={props.leading}
                 search={props.search ? { value: state.text, onChange: state.setText, placeholder: props.search } : undefined}
                 count={!phone && count}
                 onRefresh={props.onRefresh}

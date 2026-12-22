@@ -28,6 +28,8 @@ import { palette } from "@/layout/theme";
 import { cssValue } from "@/lib/cssValue";
 import type { LinkRate } from "../../pages/hooks/useTopology";
 
+const FIT_PADDING = 30;
+
 // One-shot registration. Cytoscape throws if you register the same
 // layout extension twice, so guard with a module-level flag.
 let fcoseRegistered = false;
@@ -189,6 +191,8 @@ export default function MeshGraph(props: MeshGraphProps) {
         cyRef.current = cy;
         runLayout(cy);
         lastIdHashRef.current = currentHash;
+        // The box fills the page, which may still change around it.
+        cy.on("resize", () => cy.fit(undefined, FIT_PADDING));
 
         cy.on("tap", 'node[type="machine"]', (evt) => {
             props.onSelectMachine?.(evt.target.data("hostId"));
@@ -259,7 +263,7 @@ function runLayout(cy: Core) {
         nodeRepulsion: 4000,
         idealEdgeLength: 80,
         nodeSeparation: 50,
-        padding: 30,
+        padding: FIT_PADDING,
         randomize: false,
         fit: true,
     } as cytoscape.LayoutOptions);

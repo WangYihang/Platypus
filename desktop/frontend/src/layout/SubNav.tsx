@@ -8,7 +8,7 @@ import { usePendingHostCount } from "@/lib/queries/hosts";
 import { hasRole } from "@/lib/roles";
 import { useProjectRole } from "@/lib/useProjectRole";
 
-import { GLOBAL_NAV, type NavPage, PROJECT_NAV, activePage, allPages, pathInProject, projectHref } from "./nav";
+import { GLOBAL_NAV, type NavPage, PROJECT_NAV, activePage, allPages, pathInProject, projectHref, subTabs } from "./nav";
 import { useShell } from "./ProjectShell";
 import { useProjectSlug } from "./useRouteHost";
 
@@ -58,7 +58,7 @@ export function useNavScope() {
 export default function SubNav({ of }: { of: string }) {
     const { pages, path, role, href } = useNavScope();
     const page = allPages(pages).find((p) => p.path === of);
-    const tabs = (page?.children ?? []).filter((t) => hasRole(role, t.minRole));
+    const tabs = subTabs(page).filter((t) => hasRole(role, t.minRole));
     const active = activePage(tabs, path);
     return (
         <nav aria-label={`${page?.label} pages`} className={segmentList}>

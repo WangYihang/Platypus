@@ -6816,7 +6816,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Every place a key is in over the project's hosts that are not archived,\nby fingerprint or comment, as of each host's last collection. Option\nvalues are masked as in the per-host list.",
+                "description": "Every place a key is in over the project's hosts that are not archived,\nby fingerprint or comment, or without either every key, as of each\nhost's last collection. Option values are masked as in the per-host list.",
                 "produces": [
                     "application/json"
                 ],
@@ -6834,7 +6834,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Exact SHA256 fingerprint; this or comment is required",
+                        "description": "Exact SHA256 fingerprint",
                         "name": "fingerprint",
                         "in": "query"
                     },
@@ -6871,7 +6871,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "no fingerprint or comment, or invalid kind, limit or cursor",
+                        "description": "invalid kind, limit or cursor",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
