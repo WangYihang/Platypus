@@ -23,6 +23,9 @@
 #
 # Files listed in .lint-grandfathered (the history before these rules) skip
 # checks 2 and 3. SQL line comments are ignored by checks 2 and 3.
+#
+# With pipefail, never pipe into a reader that stops early (head, grep -q):
+# the writer dies of SIGPIPE and a match reads as a miss.
 set -euo pipefail
 
 dir="${1:-$(cd "$(dirname "$0")" && pwd)}"
@@ -66,7 +69,7 @@ done
 # Numbering: contiguous shared versions; overrides need a shared file.
 if [ "${#shared[@]}" -gt 0 ]; then
 	versions="$(printf '%s\n' "${!shared[@]}" | sort -n)"
-	expect="$(printf '%s\n' "$versions" | head -n1)"
+	expect="${versions%%$'\n'*}"
 	for v in $versions; do
 		[ "$v" -ne "$expect" ] && err "version $(printf '%06d' "$expect") is missing (next is ${shared[$v]})"
 		expect=$((v + 1))
@@ -83,7 +86,7 @@ for f in "$dir"/*.sql; do
 	v=$((10#${BASH_REMATCH[1]}))
 	stripped="$(sed 's/--.*//' "$f")"
 	if ! grep -qF -- '-- platypus:contract' "$f" &&
-		printf '%s' "$stripped" | grep -qiE "$destructive"; then
+		grep -qiE "$destructive" <<<"$stripped"; then
 		err "$base contains a destructive statement (DROP TABLE/COLUMN or RENAME)."
 		echo "  Rolling upgrades forbid this (#438): make the migration additive, or, only" >&2
 		echo "  when the old version is gone, mark it a contract step with a line:" >&2
@@ -91,7 +94,8 @@ for f in "$dir"/*.sql; do
 		echo "  (requires= names the oldest server version that may run on the result; see docs/upgrading.md)" >&2
 	fi
 	if [[ "$base" != *.postgres.sql ]] && [ "$v" -gt "$baseline" ] && [ -z "${override[$v]:-}" ]; then
-		hit="$(printf '%s' "$stripped" | grep -oiE "$sqlite_only" | head -n1 || true)"
+		hit="$(grep -oiE -m1 "$sqlite_only" <<<"$stripped" || true)"
+		hit="${hit%%$'\n'*}"
 		if [ -n "$hit" ]; then
 			err "$base uses SQLite-only SQL ('$hit'). Write portable SQL, or add"
 			echo "  a $(printf '%06d' "$v")_<name>.postgres.sql override with the PostgreSQL body (#423)." >&2
