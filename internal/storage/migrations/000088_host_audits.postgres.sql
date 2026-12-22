@@ -1,4 +1,4 @@
--- PostgreSQL body of 000085_host_audits.sql (BIGINT columns, trigger
+-- PostgreSQL body of 000088_host_audits.sql (BIGINT columns, trigger
 -- function of the baseline); the tables are described there.
 
 ALTER TABLE inventory_policies ADD COLUMN collect_credential_files BIGINT NOT NULL DEFAULT 1;

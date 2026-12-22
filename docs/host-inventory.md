@@ -693,6 +693,8 @@ process behind each port with its user, systemd service and container
 (#447). It is read from the host each time and not stored, so there is no
 policy switch and nothing to see while the host is offline.
 
+![Network view of a host: each open port with its process, user, service and container](screenshots/host-network.png)
+
 - One row per protocol, address and port. Of processes that share a socket,
   those whose parent does not have it are listed, at most 5: the master of
   nginx, not its workers. `processes` counts all.

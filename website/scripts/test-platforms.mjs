@@ -93,7 +93,9 @@ class Server {
     }
 
     async call(method, route, body) {
-        const r = await this.raw(method, route, body);
+        let r;
+        // Several hosts at once are more calls than the server lets one user make.
+        while ((r = await this.raw(method, route, body)).status === 429) await sleep(1000 * (Number(r.headers.get("Retry-After")) || 1));
         const text = await r.text();
         if (!r.ok) throw new Error(`${method} ${route.split("?")[0]}: ${r.status} ${text.slice(0, 200)}`);
         try { return JSON.parse(text); } catch { return text; }
@@ -205,7 +207,8 @@ async function testTarget(s, target) {
         const host = await until("the host", 60, async () =>
             (await s.call("GET", `${s.project}/hosts?q=${name}`)).hosts?.find((h) => h.agent_id));
         const agent = `${s.project}/agents/${host.agent_id}`;
-        const want = systemPlugins().filter((p) => !p.os.length || p.os.includes("linux")).map((p) => p.id);
+        const all = systemPlugins().filter((p) => !p.os.length || p.os.includes("linux"));
+        const want = all.filter((p) => !p.platforms.optional).map((p) => p.id);
         await check("core.link", () => until("the plugins to be installed", 180, async () => {
             const list = await s.call("GET", `${agent}/plugins`);
             const have = JSON.stringify(list);
@@ -216,6 +219,9 @@ async function testTarget(s, target) {
             if (p.platforms.needs?.includes("systemd")) results[p.id] = { result: "skip", detail: "a container runs no systemd", version: p.version };
             else {
                 await check(p.id, async () => {
+                    if (p.platforms.optional) await s.call("POST", `${agent}/plugins/install_system`, {
+                        plugin_id: p.id, version: p.version, granted_capabilities: Object.keys(p.manifest.capabilities ?? {}),
+                    });
                     const details = [];
                     for (const probe of [p.platforms.probe].flat()) details.push(await plugin(s, host.agent_id, p.id, probe, sh));
                     return details.filter(Boolean).join(", ");
@@ -223,6 +229,12 @@ async function testTarget(s, target) {
                 results[p.id].version = p.version;
             }
         }
+        // Last, since the first record takes up to two minutes.
+        await check("core.usage", () => until("a record of the usage", 180, async () => {
+            const { points } = await s.call("GET", `${s.project}/hosts/${host.id}/metrics`);
+            const last = points.at(-1);
+            return last?.cpu && last.memory && `${last.memory.avg.toFixed(0)} % memory`;
+        }));
         return { release, image: digest, results };
     } finally {
         if (process.env.KEEP) console.log(`  kept container ${name}`);

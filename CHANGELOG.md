@@ -337,6 +337,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
+  before an upgrade, and the new features with links to their guides. The
+  pictures in the docs show the current web UI (#493).
 - (plugins) The signature of a plugin covers `plugin.yaml` too, so nobody can
   change its permissions, id or version after signing: the CLI, the server
   and the agent refuse such a plugin (`manifest_changed`) (#568).
