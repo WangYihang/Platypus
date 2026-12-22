@@ -518,12 +518,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
-- (build) `task vulns` looks for known vulnerabilities in the Go, npm and
-  Rust dependencies (osv-scanner and govulncheck); a workflow runs it
-  every week. It found css-what in the website's build
-  (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), now
-  8.1.0: only the build used it, on this repository's own files (#558).
-
 - (ui) Give a user access to chosen projects from one place (#563), see
   [permissions](docs/permissions.md#give-someone-one-project). *New user*
   takes projects and the role in each, *Users* shows and changes them

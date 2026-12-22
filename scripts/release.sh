@@ -10,7 +10,7 @@
 # Publish:
 #   1. checks: clean tree, HEAD tagged VERSION, release key present and
 #      matching the committed scripts/release-signing.pub
-#   2. goreleaser: static binaries, checksums.txt and agent-manifest.json
+#   2. goreleaser: static binaries, the SBOM, checksums.txt and agent-manifest.json
 #      signed with the release key, GitHub Release (pre-release for -rc.N)
 #   3. verifies the signed assets in dist/
 #   4. multi-arch images ghcr.io/wangyihang/platypus-{server,agent}:VERSION
@@ -115,6 +115,10 @@ RELEASE_PUBKEY_B64="$(tr -d '\n' <"$PUB_FILE")"
 # Pin the tag goreleaser uses: other tags in the clone (e.g. archive/*)
 # are not valid versions and must not be picked by `git describe`.
 export GORELEASER_CURRENT_TAG="$VERSION"
+# Build with the Go of go.mod's toolchain line, not a newer one installed
+# here, so that the same tag gives the same binaries anywhere.
+GOTOOLCHAIN="$(sed -n 's/^toolchain //p' go.mod)"
+export GOTOOLCHAIN
 export PLATYPUS_VERSION="$VERSION" RELEASE_PUBKEY_B64 RELEASE_SIGNING_KEY
 
 step "goreleaser $VERSION"

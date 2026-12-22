@@ -99,6 +99,33 @@ func TestDesktopGoModEffectiveToolchainFloor(t *testing.T) {
 	}
 }
 
+// TestDockerfileGoMatchesToolchain: the golang image sets
+// GOTOOLCHAIN=local, so the release images are built with the Go of its
+// tag whatever go.mod asks for.
+func TestDockerfileGoMatchesToolchain(t *testing.T) {
+	root := repoRoot(t)
+	read := func(name string) string {
+		body, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	tc := regexp.MustCompile(`(?m)^toolchain go(\S+)$`).FindStringSubmatch(read("go.mod"))
+	if tc == nil {
+		t.Fatal("go.mod has no toolchain line")
+	}
+	images := regexp.MustCompile(`(?m)^FROM .*\bgolang:([^@\s]+)`).FindAllStringSubmatch(read("Dockerfile"), -1)
+	if len(images) == 0 {
+		t.Fatal("the Dockerfile uses no golang image")
+	}
+	for _, m := range images {
+		if m[1] != tc[1] {
+			t.Errorf("the Dockerfile builds with golang:%s, go.mod names toolchain go%s", m[1], tc[1])
+		}
+	}
+}
+
 // TestFrontendPostcssOverride locks the pnpm.overrides entry that
 // forces postcss >= 8.5.10 transitively, regardless of what
 // `geist > next > postcss` happens to resolve to. Without the
