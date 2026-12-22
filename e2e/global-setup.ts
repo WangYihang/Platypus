@@ -23,6 +23,7 @@ import {
     backendURL,
     makeTmpdir,
 } from "./fixtures/env";
+import { spawnBackend } from "./fixtures/backend";
 import { bootstrapAdmin, createProject, listProjects, waitForBackend } from "./fixtures/api";
 
 // globalSetup is the once-per-run bootstrapper. It:
@@ -38,7 +39,6 @@ import { bootstrapAdmin, createProject, listProjects, waitForBackend } from "./f
 //
 // Outputs (via process.env) consumed by the rest of the run:
 //   PLATYPUS_E2E_TMPDIR   temp dir holding config + db; teardown removes it
-//   PLATYPUS_E2E_PID      backend PID; teardown SIGKILLs
 //   PLATYPUS_E2E_PROJECTS JSON of seeded projects { slug, id }
 //   PLATYPUS_E2E_ADMIN_TOKEN a fresh JWT access token for spec-side API calls
 //   PLATYPUS_E2E_BASELINE_HOST_ID  host row of the baseline agent
@@ -81,32 +81,7 @@ export default async function globalSetup() {
     // agents enrolled later can look it up via the same convention.
     writeFileSync(path.join(tmpdir, MESH_PSK_FILENAME), MESH_PSK, "utf8");
 
-    // Server config switched to env / flag inputs in ec0af4d (kong;
-    // YAML and viper retired). The full surface lives in
-    // internal/utils/config/config.go; we set the three required
-    // bootstrap inputs and leave the rest at defaults:
-    //
-    //   PLATYPUS_EXTERNAL_ADDR — agent-facing; drives TLS cert SAN
-    //   PLATYPUS_LISTEN        — bind address (defaults to 0.0.0.0:port,
-    //                             but we pin it to 127.0.0.1 so the e2e
-    //                             box doesn't expose the port to the LAN)
-    //   PLATYPUS_DATA_DIR      — persistent state root (db, recordings,
-    //                             ca.kek, mesh.psk, bootstrap.secret …)
-    //   PLATYPUS_DEV           — opts into the on-disk KEK fallback so
-    //                             we don't have to mint and feed a real
-    //                             one into PLATYPUS_CA_KEK
-    const backend = spawn(SERVER_BINARY, [], {
-        cwd: tmpdir,
-        stdio: ["ignore", "pipe", "pipe"],
-        env: {
-            ...process.env,
-            PLATYPUS_EXTERNAL_ADDR: `${BACKEND_HOST}:${BACKEND_PORT}`,
-            PLATYPUS_LISTEN: `${BACKEND_HOST}:${BACKEND_PORT}`,
-            PLATYPUS_DATA_DIR: tmpdir,
-            PLATYPUS_DEV: "1",
-        },
-    });
-    process.env.PLATYPUS_E2E_PID = String(backend.pid);
+    const backend = spawnBackend(tmpdir, "pipe");
 
     // Safety net: if globalSetup or any spec throws and Node exits before
     // globalTeardown runs, still SIGKILL the backend. Stdin is "ignore"
