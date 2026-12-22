@@ -554,9 +554,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   need `--mcp-allow-secret-values` too. Activity:
   `inventory.autostart.view`, `.list`, `.refresh`. Migration 000074.
   **The collector `com.platypus.sys-autostart-linux` becomes a mandatory
-  system plugin**, installed on every Linux host without a confirmation,
-  once its signed bundle is in the server. **It is not yet**, so nothing
-  is collected until then. Its only capability is `fs.read`, on the files
+  system plugin**, installed on every Linux host without a confirmation.
+  Its only capability is `fs.read`, on the files
   listed in `examples/plugins/system/sys-autostart-linux/plugin.yaml`:
   accounts and the homes' own modes, cron and at, systemd units, init
   scripts, sudoers, and the startup files of every home by name (such as
@@ -582,9 +581,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `--mcp-allow-secret-values` too. Activity: `inventory.containers.view`,
   `.list`, `.images`, `.refresh`. Migration 000076.
   **The collector `com.platypus.sys-containers-linux` becomes a mandatory
-  system plugin**, installed on every Linux host without a confirmation,
-  once its signed bundle is in the server. **It is not yet**, so nothing
-  is collected until then. Its capabilities are `exec` and a narrow `fs.read`,
+  system plugin**, installed on every Linux host without a confirmation.
+  Its capabilities are `exec` and a narrow `fs.read`,
   and **it may run `docker`, `podman` and `crictl`**. It runs them only to
   read, with arguments that are constants in its code, followed at most by
   checked IDs. It does not start a stopped Docker, which merely connecting
@@ -593,11 +591,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   or is in the `docker` group, so the capability is worth as much
   ([details](docs/host-inventory.md#what-the-collector-may-run)).
 - (plugins) `sys-ssh-audit-linux` 1.0.1 shares how it runs a command with
-  the containers collector and behaves as before; the server has 1.0.0
-  until the next staging. (#446)
+  the containers collector and behaves as before. (#446)
 - (plugins) `sys-cron-linux` 1.0.5 shares its crontab parser with the
-  autostart collector, so the two cannot disagree about a line; the
-  server has 1.0.4 until the next staging. (#443)
+  autostart collector, so the two cannot disagree about a line. (#443)
 - (ui) *Files* opens at a file with `?file=<path>` in the URL: in its
   directory, selected, with the preview open. (#443)
 - (ui) SSH and Logins views on the host page. (#444, #445) **SSH** shows

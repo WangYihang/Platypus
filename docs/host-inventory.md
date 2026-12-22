@@ -367,9 +367,8 @@ Without the collector on the host, everything behaves as for the
 ## Autostart
 
 `com.platypus.sys-autostart-linux` (#443) collects what starts by itself
-on a Linux host, and what sudo allows, as the kind `autostart`. **Its
-signed bundle is not in the server yet**, so nothing collects it until
-then and the view says the plugin is missing.
+on a Linux host, and what sudo allows, as the kind `autostart`. It is
+installed on every Linux host.
 
 | Kind | Read from |
 |---|---|
@@ -448,9 +447,8 @@ Without the collector on the host, everything behaves as for the
 ## Containers
 
 `com.platypus.sys-containers-linux` (#446) collects the containers and
-images on a Linux host as the kind `containers`. **Its signed bundle is
-not in the server yet**, so nothing collects it until then and the view
-says the plugin is missing.
+images on a Linux host as the kind `containers`. It is
+installed on every Linux host.
 
 | Runtime | Asked with | Tested with |
 |---|---|---|
