@@ -32,7 +32,7 @@ func TestPresets(t *testing.T) {
 func TestPermissions(t *testing.T) {
 	ops := testOps(t)
 	gates := map[string]string{
-		"hosts:exec": "--mcp-allow-exec", "inventory:refresh": actionsGate, "rpc:invoke": actionsGate, "inventory:secrets": secretsGate,
+		"hosts:exec": "--mcp-allow-exec", "inventory:refresh": actionsGate, "rpc:invoke": actionsGate, "inventory:secrets": valuesGate,
 	}
 	on := map[string]bool{"hosts:exec": true}
 	seen := map[string]bool{}

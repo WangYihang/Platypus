@@ -51,7 +51,7 @@ export default function PermissionMatrix({ label = "Permissions", permissions, s
                                     {p.description && (
                                         <span className="block text-xs text-text-muted">{p.description}</span>
                                     )}
-                                    {p.blocked && <span className="block text-xs text-warning">{p.blocked}</span>}
+                                    {p.blocked && <span className="block text-xs text-text-secondary">{p.blocked}</span>}
                                 </span>
                             </CheckboxLabel>
                         ))}

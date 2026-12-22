@@ -1,7 +1,6 @@
 # Connecting AI agents in the web UI (#550)
 
-**Status: proposed** (2026-12-22). The pages exist with made-up data; the
-server side is not built. For users: [AI agents (MCP)](../mcp.md).
+**Status: accepted and built** (2026-12-22). For users: [AI agents (MCP)](../mcp.md).
 
 MCP (Model Context Protocol) is how an AI agent such as Claude Code calls
 tools of another program. Platypus has it already; what is missing is a way
@@ -45,6 +44,8 @@ to connect without reading the docs.
   the server does not offer, or that comes down to the preset before it, is
   shown and cannot be chosen, with the reason.
 * `rpc:invoke`, `inventory:refresh` and `inventory:secrets` are in no preset.
+* Process command lines can hold secrets, and `hosts:read` shows them; the
+  card says so.
 * A test lists the permissions of each preset, so that a new tool with a new
   permission is a decision and not an accident.
 * A token lasts 90 days by default; the date is shown.
@@ -60,7 +61,8 @@ One new column, `auth_tokens.mcp_client`:
 | `claude-code/2.1.355` | The client that last connected over MCP |
 
 The MCP server writes it when a client connects or lists the tools, only if
-it changed; tool calls write nothing. So a token made by hand and used over
+it changed; tool calls write nothing. Older clients name themselves only when
+they connect, so a later request without a name does not replace it. So a token made by hand and used over
 MCP appears too, and "connected" means MCP and not just any use. Tokens in use
 today appear the next time their client starts.
 
@@ -76,19 +78,22 @@ stops at the first connection or after 10 minutes.
 * `POST /api/v1/account/pat` takes `mcp: true`; list and get return
   `mcp_client`.
 * The activity lists take `token=<id>`, which the event page shows as a filter
-  that can be removed.
+  that can be removed. The link adds the user's own events without a project,
+  as calls such as `list_projects` name none.
 
 ## The secret
 
 * It is in the page's memory only. It is in no address, storage or log, and
   leaving the page loses it.
-* **No command has the token in it.** Claude Code's command asks for it
-  without showing it. For the others it goes into an environment variable,
-  one for each client, which their configuration names.
-* It does end up in a file of the user: Claude Code's settings (mode 600) or
-  the shell's start file (made private by the command).
-* "Another client" shows JSON with the token, as there is no common form for
-  a variable.
+* **No command has the token in it.** Claude Code's and Codex's commands ask
+  for it without showing it.
+* It does end up in a file of the user: Claude Code's settings (mode 600), the
+  file the shell reads on start for Codex, or the JSON file of Cursor and VS
+  Code. For the last two an environment variable was too fragile, as an app
+  opened from the desktop does not see it. The commands close each file to
+  others, and the page says never to put it into a repository.
+* The start file is zsh's, or bash's, which is another one on macOS. fish has
+  commands of its own.
 
 ## Address and certificate
 
@@ -103,10 +108,10 @@ Formats read on 2026-12-22.
 
 | Client | Token | Tried here |
 |---|---|---|
-| [Claude Code](https://code.claude.com/docs/en/mcp) | asked for, kept in its settings | Yes, 2.1.355 in bash: connects, also with `NODE_EXTRA_CA_CERTS`; without it, refuses the certificate |
-| [Codex](https://developers.openai.com/codex/mcp) | `bearer_token_env_var` | Yes, 0.179.0: lists the tools with `CODEX_CA_CERTIFICATE`; without it, refuses |
-| [Cursor](https://cursor.com/docs/context/mcp), named Grok Build since November 2026 | `${env:NAME}` | No: desktop app |
-| [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) | `${NAME}` in `~/.copilot/mcp-config.json` | In part: Copilot CLI 1.0.129 reads the file; connecting needs an account |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | asked for, kept in its settings | Yes, 2.1.355: the shown commands in bash, zsh and fish, with the certificate variable |
+| [Codex](https://developers.openai.com/codex/mcp) | `bearer_token_env_var` | Yes, 0.179.0: the same |
+| [Cursor](https://cursor.com/docs/context/mcp), named Grok Build since November 2026 | in `~/.cursor/mcp.json` | No: desktop app |
+| [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) | in `~/.copilot/mcp-config.json`; its docs recommend a variable | In part: Copilot CLI 1.0.129 reads the file; connecting needs an account |
 | [Claude app](https://support.claude.com/en/articles/11175166) | "API key" of a custom connector | No: needs an account and a public server |
 | Another client | JSON with the header | Not one client |
 
@@ -115,8 +120,8 @@ Formats read on 2026-12-22.
 * The Claude app no longer needs OAuth, but Anthropic's servers connect, not
   the user's computer. So it needs port 443, the internet and a trusted
   certificate, and Anthropic keeps the token. It cannot be chosen otherwise.
-* The Windows commands and the certificate variable for Cursor and VS Code
-  are not tried.
+* The commands on Windows and macOS, and the certificate variable for Cursor
+  and VS Code, are not tried.
 
 ## Not here
 
@@ -126,7 +131,9 @@ server's settings, two servers in one client (both would be named
 
 ## Decisions
 
-| # | Question | Recommendation |
+All as recommended.
+
+| # | Question | Decision |
 |---|---|---|
 | 1 | Default access | Hosts only, without files |
 | 2 | One new column, `mcp_client` | Yes |

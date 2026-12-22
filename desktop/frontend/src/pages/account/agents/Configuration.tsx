@@ -46,7 +46,7 @@ export default function Configuration({ client, server, issued, info }: Props) {
     return (
         <div ref={top} className="grid gap-8">
             {/* Stays in view while the steps scroll under it. */}
-            <div className="sticky top-0 z-10 bg-background">
+            <div className="sticky -top-1 z-10 bg-background pt-1">
                 <ConnectionStatus tokenID={issued.token_id} />
             </div>
             <Section title="The token">
@@ -119,7 +119,7 @@ function CertificateStep({ client, pem, shell }: { client: AIClient; pem: string
                 Clients do not trust this server's certificate by themselves. Best is a trusted one, which whoever runs
                 the server can install. Until then,{" "}
                 {variable
-                    ? "download it to your home folder and run this, so that this client trusts it. The rest of the system does not."
+                    ? `download it to your home folder and run this, so that this client${variable.startsWith("NODE_") ? " and other Node.js programs trust" : " trusts"} it.`
                     : "download it and add it as the client's documentation says."}
             </span>
             <Button asChild size="sm" variant="outline" className="w-fit">

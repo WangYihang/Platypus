@@ -60,7 +60,7 @@ const START_FILE =
 
 const SAVE_TOKEN: Record<Shell, (variable: string) => string> = {
     posix: (v) => `${START_FILE}; printf '\\nexport ${v}=%s\\n' "$t" >> $f; chmod go= $f`,
-    fish: (v) => `set -Ux ${v} $t`,
+    fish: (v) => `set -Ux ${v} $t; chmod go= ~/.config/fish/fish_variables`,
     powershell: (v) => `[Environment]::SetEnvironmentVariable('${v}', $t, 'User')`,
 };
 

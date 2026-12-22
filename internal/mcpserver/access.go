@@ -50,7 +50,7 @@ func Permissions(ops *operations.Service, opts Options) []Permission {
 		}
 	}
 	return append(out, Permission{
-		Slug: string(authz.InventorySecrets), Setting: secretsGate, On: opts.AllowSecretValues,
+		Slug: string(authz.InventorySecrets), Setting: valuesGate, On: opts.AllowSecretValues,
 	})
 }
 
