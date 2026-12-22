@@ -14,6 +14,7 @@ vi.mock("@/lib/useAccess", async () => {
 vi.mock("@/lib/auth", async (orig) => ({
     ...(await orig<typeof import("@/lib/auth")>()),
     authJSON: api.authJSON,
+    authJSONRevalidated: api.authJSON,
     getSessionUser: () => ({ id: "me", role: "viewer" }),
 }));
 

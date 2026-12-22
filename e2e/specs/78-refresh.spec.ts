@@ -29,13 +29,15 @@ test("every page has it once, also on a phone", async ({ page }) => {
         `${P}/hosts`,
         `${P}/hosts/host-web/services`,
         `${P}/activity/sessions`,
+        `${P}/alerts/channels`,
+        `${P}/settings/members`,
         `${P}/inventory?kind=logins`,
     ]) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(page).toHaveURL((url) => url.pathname.startsWith(path.split("?")[0]));
         for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 900 });
-            await page.goto(path);
-            await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-            await expect(page).toHaveURL((url) => url.pathname.startsWith(path.split("?")[0]));
             await expect(refresh(page)).toHaveCount(1);
             await expect(refresh(page)).toBeInViewport({ ratio: 1 });
         }
