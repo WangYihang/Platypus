@@ -95,7 +95,7 @@ function CheckResult({ check, listed }: { check?: PackageFileCheck; listed: numb
             <span className={text}>
                 <span title={checked.toLocaleString()}>Checked {fromNow(checked)}</span>
                 {check.changed_total > listed && ` · the first ${listed} are listed`}
-                {check.not_read > 0 && ` · ${check.not_read} could not be read, so nobody knows about them`}
+                {check.not_read > 0 && ` · ${check.not_read} could not be read`}
             </span>
         </div>
     );
