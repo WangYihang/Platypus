@@ -35,9 +35,9 @@ commands on every host, so treat it like a jump host.
 
 ## TLS
 
-Agents check the server by a pinned key inside the connection
-([agent link security](agent-link.md)), whatever the certificate. Browsers
-and the install command depend on the certificate. Either:
+Agents recognise the server by a pinned key inside the connection
+([agent link security](agent-link.md)), but like browsers and the install
+command they also need a valid certificate around it. Either:
 
 - **A reverse proxy or Ingress** with a public certificate: Compose has a
   [proxy profile](deploy-compose.md#reverse-proxy-profile), Kubernetes an
@@ -45,9 +45,18 @@ and the install command depend on the certificate. Either:
   private, and name the proxy in `PLATYPUS_TRUSTED_PROXIES`, and only it:
   the sign-in throttle and the activity log take the client's address from
   its headers.
+- **Your own certificate**: put `cert.pem` (with its chain) and `key.pem`
+  (0600, readable by the server's user) in the data directory. It must name
+  the host of `--external-addr`. The server never changes these files, and
+  takes over renewed ones within a minute. If the certificate comes from a
+  private CA, renew it from the same CA: agents trust the one that was in
+  use when they were installed.
 - **The server's own certificate** (the default) is not known to browsers.
   Compare the SHA-256 fingerprint your browser shows with the log line
-  `ingress_tls_cert_fingerprint` before you accept it.
+  `ingress_tls_cert_fingerprint` before you accept it. It lasts 30 days and
+  the server renews it 10 days before the end, so browsers ask again about
+  every 20 days. Agents, install commands and the CLI's `--ca` trust the
+  project CA that signs it, and notice nothing.
 
 Do not use the install commands that skip TLS verification outside a
 network you trust.

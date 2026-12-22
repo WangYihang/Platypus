@@ -1019,23 +1019,25 @@ func certCoversHosts(certPath string, wants []string) bool {
 }
 
 // persistAutoIssuedLeaf writes the freshly-minted leaf to disk so the
-// next startup reuses it. Best-effort: if the data dir is read-only we
-// log and carry on with the in-memory copy, accepting the regression
-// to "new fingerprint every restart" rather than aborting startup.
+// next startup reuses it, each file replaced as a whole and the key
+// first. Best-effort: if the data dir is read-only we log and carry on
+// with the in-memory copy. A pair that does not match, after a crash in
+// between, is replaced by the next start.
 func persistAutoIssuedLeaf(certPath, keyPath, certPEM, keyPEM string) {
-	// The cert is public; the key below is 0600.
-	if err := os.WriteFile(certPath, []byte(certPEM), 0o644); err != nil { //nolint:gosec // G306: X.509 cert is public
-		log.L.Warn("ingress_tls_persist_cert_failed",
-			"path", certPath, "error", err.Error())
-		return
-	}
-	if err := os.WriteFile(keyPath, []byte(keyPEM), 0o600); err != nil {
-		log.L.Warn("ingress_tls_persist_key_failed",
-			"path", keyPath, "error", err.Error())
-		// Roll back the cert too so we don't end up with a half-pair on
-		// disk that the next startup would mistake for a complete one.
-		_ = os.Remove(certPath)
-		return
+	for _, f := range []struct {
+		path, body string
+		mode       os.FileMode
+	}{{keyPath, keyPEM, 0o600}, {certPath, certPEM, 0o644}} { // the cert is public
+		tmp := f.path + ".tmp"
+		err := os.WriteFile(tmp, []byte(f.body), f.mode)
+		if err == nil {
+			err = os.Rename(tmp, f.path)
+		}
+		if err != nil {
+			_ = os.Remove(tmp)
+			log.L.Warn("ingress_tls_persist_failed", "path", f.path, "error", err.Error())
+			return
+		}
 	}
 	log.L.Info("ingress_tls_cert_persisted",
 		"cert_path", certPath, "key_path", keyPath)
@@ -1044,18 +1046,11 @@ func persistAutoIssuedLeaf(certPath, keyPath, certPEM, keyPEM string) {
 // logIngressCertFingerprint emits a one-line SHA-256 fingerprint of
 // the active leaf so operators can cross-check it against the
 // "thumbprint" their browser shows on the cert warning page.
-func logIngressCertFingerprint(tlsCfg *tls.Config) {
-	if tlsCfg == nil || len(tlsCfg.Certificates) == 0 {
-		return
-	}
-	leaf := tlsCfg.Certificates[0]
-	if len(leaf.Certificate) == 0 {
-		return
-	}
+func logIngressCertFingerprint(leaf *tls.Certificate, source string) {
 	sum := sha256.Sum256(leaf.Certificate[0])
 	parsed, _ := x509.ParseCertificate(leaf.Certificate[0])
 	fields := []any{
-		"sha256", fmt.Sprintf("%X", sum),
+		"sha256", fmt.Sprintf("%X", sum), "source", source,
 	}
 	if parsed != nil {
 		fields = append(fields,
