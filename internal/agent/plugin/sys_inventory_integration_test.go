@@ -364,10 +364,13 @@ func collectAllEnvPages(t *testing.T, reg *plugin.Registry, pluginID string) (ma
 		if pg.Done {
 			return procs, notes, pages
 		}
+		if string(pg.Continuation) == "null" {
+			pg.Continuation = nil // the page ended between two processes
+		}
 		if pg.NextAfterPID <= afterPID && pg.Continuation == nil && cont == nil {
 			t.Fatalf("pagination did not advance: after=%d next=%d", afterPID, pg.NextAfterPID)
 		}
-		if string(pg.Continuation) == string(cont) {
+		if cont != nil && string(pg.Continuation) == string(cont) {
 			t.Fatalf("continuation did not move: %s", cont)
 		}
 		afterPID, cont = pg.NextAfterPID, pg.Continuation
