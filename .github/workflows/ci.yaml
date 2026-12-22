@@ -33,6 +33,10 @@ jobs:
       - name: Build
         run: go build ./cmd/...
 
+      # The tests of terminal transfers run the real sz and rz.
+      - name: Install lrzsz
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lrzsz
+
       - name: Test
         run: go test -race -count=1 -timeout=300s -coverprofile=coverage.out ./...
 

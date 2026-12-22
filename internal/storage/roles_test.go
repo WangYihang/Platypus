@@ -66,7 +66,7 @@ func TestRoles_Get_PopulatesPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get viewer: %v", err)
 	}
-	want := []string{"hosts:read", "files:read", "projects:read", "activity:read", "inventory:read", "activity:export", "recordings:read"}
+	want := []string{"hosts:read", "projects:read", "activity:read", "inventory:read", "activity:export", "recordings:read"}
 	if !equalSetsStr(r.Permissions, want) {
 		t.Errorf("viewer permissions = %v, want %v", r.Permissions, want)
 	}
@@ -87,6 +87,8 @@ func TestRoles_HasPermission(t *testing.T) {
 	}{
 		{"viewer", "hosts:read", true},
 		{"viewer", "hosts:exec", false},
+		{"viewer", "files:read", false},
+		{"operator", "files:read", true},
 		{"operator", "hosts:exec", true},
 		{"admin", "admin:roles", true},
 		{"viewer", "admin:roles", false},

@@ -43,7 +43,7 @@ func TestMigration_RBAC_BuiltinRoles(t *testing.T) {
 
 	cases := map[string][]string{
 		"viewer": {
-			"hosts:read", "files:read", "projects:read", "activity:read",
+			"hosts:read", "projects:read", "activity:read",
 			"inventory:read", "activity:export",
 			"recordings:read",
 		},

@@ -56,7 +56,7 @@ function Graph({
     projectID,
     pageScrolls,
     snapshot,
-    topology: { linkRates, machineHistory },
+    topology: { linkRates },
 }: Required<Props> & { snapshot: TopologySnapshot; topology: TopologyState }) {
     const [selectedMachine, setSelectedMachine] = useState<string | null>(null);
     const [selectedLink, setSelectedLink] = useState<string | null>(null);
@@ -81,7 +81,6 @@ function Graph({
             </div>
             <MachineDetailPanel
                 machine={machine}
-                series={machine ? machineHistory.get(machine.host_id) : undefined}
                 liveSessions={machine?.sessions ?? []}
                 onClose={() => setSelectedMachine(null)}
             />

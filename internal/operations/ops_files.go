@@ -57,7 +57,7 @@ type FileEntry struct {
 	Name          string    `json:"name"`
 	Type          string    `json:"type" jsonschema:"file, dir, symlink or other."`
 	Size          int64     `json:"size"`
-	Mode          string    `json:"mode" jsonschema:"Unix mode, e.g. -rw-r--r--."`
+	Mode          string    `json:"mode,omitempty" jsonschema:"Unix mode, e.g. -rw-r--r--. Absent when the host did not report permissions."`
 	ModTime       time.Time `json:"mod_time"`
 	SymlinkTarget string    `json:"symlink_target,omitempty"`
 }
@@ -194,8 +194,35 @@ func listDirReplyError(req *v2pb.ListDirRequest, needsSnapshot bool, ld *v2pb.Li
 	return nil
 }
 
+// ModeKnown reports whether the permission bits of e.Mode are real.
+// Hosts that never set mode_known (before #566) either sent the real
+// bits or none at all.
+func ModeKnown(e *v2pb.FileEntry) bool {
+	return e.GetModeKnown() || e.GetMode()&0o7777 != 0
+}
+
+// GoFileMode converts FileEntry.mode. sys-files-read sends st_mode;
+// agents older than it sent os.FileMode, whose type bits do not overlap
+// with those and are kept.
+func GoFileMode(mode uint32) os.FileMode {
+	const typeMask, typeDir, typeLink = 0o170000, 0o040000, 0o120000
+	out := os.FileMode(mode &^ uint32(typeMask|0o7000))
+	switch mode & typeMask {
+	case typeDir:
+		out |= os.ModeDir
+	case typeLink:
+		out |= os.ModeSymlink
+	}
+	for bit, special := range map[uint32]os.FileMode{0o4000: os.ModeSetuid, 0o2000: os.ModeSetgid, 0o1000: os.ModeSticky} {
+		if mode&bit != 0 {
+			out |= special
+		}
+	}
+	return out
+}
+
 func fileEntry(e *v2pb.FileEntry) FileEntry {
-	mode := os.FileMode(e.GetMode())
+	mode := GoFileMode(e.GetMode())
 	typ := "other"
 	switch {
 	case mode.IsDir():
@@ -205,10 +232,14 @@ func fileEntry(e *v2pb.FileEntry) FileEntry {
 	case mode.IsRegular():
 		typ = "file"
 	}
-	return FileEntry{
-		Name: e.GetName(), Type: typ, Size: e.GetSize(), Mode: mode.String(),
+	out := FileEntry{
+		Name: e.GetName(), Type: typ, Size: e.GetSize(),
 		ModTime: time.Unix(0, e.GetMtimeUnixNano()).UTC(), SymlinkTarget: e.GetSymlinkTarget(),
 	}
+	if ModeKnown(e) {
+		out.Mode = mode.String()
+	}
+	return out
 }
 
 func (s *Service) fsRead(ctx context.Context, c *Call, req *FsReadRequest) (*FsReadResult, error) {

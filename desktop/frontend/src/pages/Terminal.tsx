@@ -15,6 +15,7 @@ import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";
 import { terminalClosedMessage } from "../lib/terminalClose";
 import { useTerminals } from "../terminal/terminals";
+import { useTransfers } from "../terminal/useTransfers";
 
 interface Props {
     projectID: string;
@@ -106,6 +107,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
     useEffect(() => {
         onShellStartedRef.current = onShellStarted;
     }, [onShellStarted]);
+    const { panel, onMessage: onTransfer, stop: stopTransfer } = useTransfers(() => xtermRef.current?.focus());
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -232,13 +234,16 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 EventsOn(`terminal:shell:${id}`, (started: string) => {
                     onShellStartedRef.current?.(started);
                 });
+                EventsOn(`terminal:transfer:${id}`, onTransfer);
                 EventsOn(`terminal:closed:${id}`, (reason?: string) => {
+                    stopTransfer();
                     xterm.write(terminalClosedMessage(reason));
                     onCloseRef.current?.(reason);
                 });
                 cleanupFns.push(() => {
                     EventsOff(`terminal:output:${id}`);
                     EventsOff(`terminal:shell:${id}`);
+                    EventsOff(`terminal:transfer:${id}`);
                     EventsOff(`terminal:closed:${id}`);
                 });
 
@@ -277,7 +282,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
             }
             xterm.dispose();
         };
-    }, [projectID, sessionHash, shellId, shell]);
+    }, [projectID, sessionHash, shellId, shell, onTransfer, stopTransfer]);
 
     // After the setup above, so a new terminal takes the keyboard too.
     useEffect(() => {
@@ -285,9 +290,12 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
     }, [focus]);
 
     return (
-        <div
-            ref={containerRef}
-            style={{ height: "100%", width: "100%", background: palette.main }}
-        />
+        <div className="relative size-full">
+            <div
+                ref={containerRef}
+                style={{ height: "100%", width: "100%", background: palette.main }}
+            />
+            {panel}
+        </div>
     );
 }

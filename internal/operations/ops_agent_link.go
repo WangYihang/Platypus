@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -34,6 +35,9 @@ type AgentLinkDeps struct {
 	// Logs serves the agents' log forwarding streams. Nil refuses
 	// them, and agents stop forwarding on that link.
 	Logs *logingest.Hub
+	// Metrics takes in the agents' usage samples (#553). Nil refuses
+	// them, and agents measure nothing on that link.
+	Metrics *hostmetrics.Hub
 	// OnConnect runs with the agent id once its link is registered
 	// (the resumable runner's wake, #432).
 	OnConnect func(agentID string)
@@ -319,14 +323,17 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 	}
 }
 
-// dispatchStream serves a stream the agent opened: log forwarding and
-// certificate renewal. Anything else is rejected so the agent knows
+// dispatchStream serves a stream the agent opened: log forwarding, usage
+// samples and certificate renewal. Anything else is rejected so the agent knows
 // this build does not understand it.
 func (l *AgentLink) dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
 	defer func() { _ = stream.Close() }()
 	switch hdr.GetType() {
 	case v2pb.StreamType_STREAM_TYPE_LOG_FORWARD:
 		l.serveLogStream(ctx, stream)
+		return
+	case v2pb.StreamType_STREAM_TYPE_HOST_METRICS:
+		l.serveMetricsStream(ctx, stream)
 		return
 	case v2pb.StreamType_STREAM_TYPE_CERT_RENEW:
 		l.serveCertRenew(ctx, stream)
@@ -352,6 +359,19 @@ func (l *AgentLink) serveLogStream(ctx context.Context, stream io.ReadWriter) {
 	labels, level := l.logStreamContext(ctx)
 	if err := hub.Serve(ctx, stream, labels, level); err != nil && ctx.Err() == nil {
 		log.L.Debug("link.log_stream_ended", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID, "error", err.Error())
+	}
+}
+
+// serveMetricsStream takes in the agent's usage samples until the stream
+// or the link ends.
+func (l *AgentLink) serveMetricsStream(ctx context.Context, stream io.ReadWriter) {
+	hub := l.s.agentLinks.Metrics
+	if hub == nil {
+		_ = hostmetrics.Reject(stream, "unsupported_type", "usage is not recorded on this server")
+		return
+	}
+	if err := hub.Serve(ctx, stream, l.agent.ProjectID, l.agent.AgentID); err != nil && ctx.Err() == nil {
+		log.L.Debug("link.metrics_stream_ended", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID, "error", err.Error())
 	}
 }
 

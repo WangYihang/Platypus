@@ -2,7 +2,9 @@ package operations
 
 import (
 	"context"
+	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -77,7 +79,7 @@ func TestFileOperationsRoleMatrix(t *testing.T) {
 	f.seedTransfer(t, "ft-A", "A")
 	all := append(slices.Clone(fileReadOps), fileWriteOps...)
 	want := map[string][]string{
-		"viewer":       fileReadOps,
+		"viewer":       nil,
 		"operator":     all,
 		"admin":        all,
 		"global-admin": all,
@@ -166,9 +168,9 @@ func TestTransferOwnership(t *testing.T) {
 	}
 
 	// Lists: a project's rows only; the global list is for admins.
-	res, err := f.svc.ListTransfers.Do(ctx, f.callers["viewer"], &ListTransfersRequest{Project: "A"})
+	res, err := f.svc.ListTransfers.Do(ctx, f.callers["operator"], &ListTransfersRequest{Project: "A"})
 	if err != nil || len(res.Transfers) != 1 || res.Transfers[0].ID != "ft-A" {
-		t.Fatalf("viewer lists A: %+v %v", res, err)
+		t.Fatalf("operator lists A: %+v %v", res, err)
 	}
 	for _, role := range []string{"viewer", "operator", "admin"} {
 		_, err := f.svc.ListAllTransfers.Do(ctx, f.callers[role], &ListAllTransfersRequest{})
@@ -221,6 +223,15 @@ func TestRefusedOnlyBeforeRun(t *testing.T) {
 	})
 	if KindOf(err) != apierror.CodeInvalidArgument || Refused(err) {
 		t.Fatalf("bad mode: %v (refused %v), want an invalid argument from the run", err, Refused(err))
+	}
+	// The agent cannot set these bits; no caller is told it did (#566).
+	for _, mode := range []uint64{0o4755, 0o2755, 0o1777, 0o100644, 0o755 | uint64(os.ModeSetuid)} {
+		_, err := f.svc.FsChmod.Do(context.Background(), f.callers["operator"], &FsChmodRequest{
+			HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}, Path: "/x", Mode: strconv.FormatUint(mode, 10),
+		})
+		if KindOf(err) != apierror.CodeInvalidArgument {
+			t.Errorf("mode %o: %v, want an invalid argument", mode, err)
+		}
 	}
 	if _, err := f.svc.FsStat.Do(context.Background(), nil, &FsStatRequest{}); !Refused(err) || KindOf(err) != apierror.CodeUnauthenticated {
 		t.Fatalf("no caller: %v", err)

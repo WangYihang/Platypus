@@ -21,18 +21,8 @@ type MeshLinkStat struct {
 	RTTNs     *int64
 }
 
-// MachineStat is one row in the machine_stats time-series table.
-type MachineStat struct {
-	At         time.Time
-	HostID     string
-	ProjectID  string
-	CPUPercent *float64
-	MemPercent *float64
-}
-
-// MeshStatsRepo is the storage handle for both topology time-series
-// tables. They share access patterns (point-in-time insert, range
-// query, GC-by-age) so they live together.
+// MeshStatsRepo is the storage handle for the link statistics of the
+// topology.
 type MeshStatsRepo struct{ db *sql.DB }
 
 // MeshStats exposes the repo. Matches the other `db.Xxx()` helpers.
@@ -84,49 +74,6 @@ func (r *MeshStatsRepo) InsertLinkStats(ctx context.Context, rows []MeshLinkStat
 	return nil
 }
 
-// InsertMachineStats writes a batch of machine samples.
-func (r *MeshStatsRepo) InsertMachineStats(ctx context.Context, rows []MachineStat) error {
-	if len(rows) == 0 {
-		return nil
-	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	rollback := true
-	defer func() {
-		if rollback {
-			_ = tx.Rollback()
-		}
-	}()
-	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO machine_stats
-		  (ts, host_id, project_id, cpu_percent, mem_percent)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT DO NOTHING`)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = stmt.Close() }()
-	for _, row := range rows {
-		var cpu, mem interface{}
-		if row.CPUPercent != nil {
-			cpu = *row.CPUPercent
-		}
-		if row.MemPercent != nil {
-			mem = *row.MemPercent
-		}
-		if _, err := stmt.ExecContext(ctx, row.At.UTC(), row.HostID, row.ProjectID, cpu, mem); err != nil {
-			return err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	rollback = false
-	return nil
-}
-
 // LinkHistoryOpts narrows ListLinkHistory. MaxPoints, when > 0, asks
 // the repo to downsample the result server-side so the frontend
 // always receives a bounded number of points: evenly spaced rows,
@@ -153,32 +100,6 @@ func (r *MeshStatsRepo) ListLinkHistory(ctx context.Context, projectID, nodeA, n
 			if rtt.Valid {
 				v := rtt.Int64
 				s.RTTNs = &v
-			}
-			return s, err
-		})
-}
-
-// MachineHistoryOpts narrows ListMachineHistory, same shape as
-// LinkHistoryOpts.
-type MachineHistoryOpts = LinkHistoryOpts
-
-// ListMachineHistory returns CPU/memory samples for a single host in
-// the given window, oldest first.
-func (r *MeshStatsRepo) ListMachineHistory(ctx context.Context, hostID string, opts MachineHistoryOpts) ([]MachineStat, error) {
-	from := `FROM machine_stats WHERE host_id = ? AND ts >= ? AND ts <= ?`
-	args := []any{hostID, opts.Since.UTC(), opts.Until.UTC()}
-	return sampleRows(ctx, r.db, `SELECT ts, host_id, project_id, cpu_percent, mem_percent `,
-		from, args, opts.MaxPoints, func(row rowScanner) (MachineStat, error) {
-			var s MachineStat
-			var cpu, mem sql.NullFloat64
-			err := row.Scan(&s.At, &s.HostID, &s.ProjectID, &cpu, &mem)
-			if cpu.Valid {
-				v := cpu.Float64
-				s.CPUPercent = &v
-			}
-			if mem.Valid {
-				v := mem.Float64
-				s.MemPercent = &v
 			}
 			return s, err
 		})
@@ -238,21 +159,13 @@ func sampler(n, max int) func(i int) bool {
 	}
 }
 
-// GCOlderThan deletes rows from both tables older than cutoff.
-// Returns the total row count removed across both tables.
+// GCOlderThan deletes the rows older than cutoff and returns how many.
 func (r *MeshStatsRepo) GCOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	c := cutoff.UTC()
-	a, err := r.db.ExecContext(ctx, `DELETE FROM mesh_link_stats WHERE ts < ?`, c)
+	res, err := r.db.ExecContext(ctx, `DELETE FROM mesh_link_stats WHERE ts < ?`, cutoff.UTC())
 	if err != nil {
 		return 0, err
 	}
-	na, _ := a.RowsAffected()
-	b, err := r.db.ExecContext(ctx, `DELETE FROM machine_stats WHERE ts < ?`, c)
-	if err != nil {
-		return na, err
-	}
-	nb, _ := b.RowsAffected()
-	return na + nb, nil
+	return res.RowsAffected()
 }
 
 func canonicalPair(a, b string) (string, string) {

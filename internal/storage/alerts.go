@@ -22,6 +22,7 @@ const (
 	AlertFindingNew         = "finding_new"
 	AlertLoginFailures      = "login_failures"
 	AlertHostOffline        = "host_offline"
+	AlertUsageHigh          = "usage_high"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
@@ -850,6 +851,25 @@ func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom 
 		return nil, fmt.Errorf("alerts: returned hosts: %w", err)
 	}
 	return scanStrings(rows)
+}
+
+// ActiveSubjects returns the subjects of the active alerts of a rule, by
+// host.
+func (r *AlertsRepo) ActiveSubjects(ctx context.Context, ruleID string) (map[string][]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT host_id, active_key FROM alerts WHERE rule_id = ? AND active_key IS NOT NULL`, ruleID)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: active subjects: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string][]string{}
+	for rows.Next() {
+		var host, subject string
+		if err := rows.Scan(&host, &subject); err != nil {
+			return nil, err
+		}
+		out[host] = append(out[host], subject)
+	}
+	return out, rows.Err()
 }
 
 // ResolveGone resolves the active alerts of hosts that were archived or

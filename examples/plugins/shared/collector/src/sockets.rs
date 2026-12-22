@@ -18,10 +18,13 @@
 //! Ports are big-endian hex (network byte order, no flipping).
 
 use crate::host::{Host, HostError};
+use std::ops::RangeInclusive;
 
 type Table = (&'static str, &'static str);
 pub const TCP: [Table; 2] = [("tcp", "/proc/net/tcp"), ("tcp6", "/proc/net/tcp6")];
 pub const UDP: [Table; 2] = [("udp", "/proc/net/udp"), ("udp6", "/proc/net/udp6")];
+
+const CLIENT_PORTS: &str = "/proc/sys/net/ipv4/ip_local_port_range";
 
 #[derive(Default, Debug, PartialEq)]
 pub struct Row {
@@ -60,6 +63,14 @@ pub fn read(host: &dyn Host, tables: &[Table]) -> Result<Vec<Row>, HostError> {
         }
     }
     Ok(out)
+}
+
+/// client_ports are the ports the kernel gives to sockets that did not ask
+/// for one: as a rule those of clients.
+pub fn client_ports(host: &dyn Host) -> Option<RangeInclusive<u16>> {
+    let text = host.read_text(CLIENT_PORTS).ok()?;
+    let mut ends = text.split_whitespace().map(str::parse);
+    Some(ends.next()?.ok()?..=ends.next()?.ok()?)
 }
 
 /// parse leaves out the header and lines it does not understand.
@@ -267,6 +278,9 @@ mod tests {
             got,
             [("tcp", true), ("tcp", false), ("udp", true), ("udp", false)]
         );
+        assert_eq!(client_ports(&host), None);
+        let host = host.file(CLIENT_PORTS, "32768\t60999\n");
+        assert_eq!(client_ports(&host), Some(32768..=60999));
         let host = host.error("/proc/net/tcp6", HostError::PermissionDenied);
         assert_eq!(read(&host, &TCP), Err(HostError::PermissionDenied));
     }

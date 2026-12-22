@@ -70,6 +70,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
     const sidebar = (
         <HostSidebar
             os={os}
+            access={access}
             active={shown}
             href={(key) => hostHref(project.slug, hostID, key)}
             installed={installed}

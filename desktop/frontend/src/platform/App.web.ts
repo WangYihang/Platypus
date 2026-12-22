@@ -11,6 +11,7 @@
 // server only spoke the legacy single-secret /auth/token flow).
 
 import { authFetch, authJSON, getSession } from "../lib/auth";
+import type { SendTransfer } from "../terminal/transfer";
 import { emitEvent } from "./runtime.web";
 
 // ---------- HTTP helpers ------------------------------------------------
@@ -314,7 +315,8 @@ export async function UploadFile(
 export interface FileEntryDTO {
     name: string;
     size: number;
-    mode: number;
+    // Permission bits (0o7777), null when the host did not report them.
+    mode: number | null;
     modTimeUnix: number;
     isDir: boolean;
     isSymlink: boolean;
@@ -337,6 +339,8 @@ export interface ListDirResult {
 export interface V2FileEntry {
     name: string;
     mode: number;
+    // False or absent with no permission bit set: permissions unknown.
+    mode_known?: boolean;
     size: number;
     mtime_unix_nano: number;
     symlink_target?: string;
@@ -380,10 +384,11 @@ function modeIsSymlink(mode: number): boolean {
 
 export function adaptEntry(e: V2FileEntry): FileEntryDTO {
     const mode = e.mode ?? 0;
+    const permissions = mode & 0o7777;
     return {
         name: e.name,
         size: e.size ?? 0,
-        mode,
+        mode: e.mode_known || permissions !== 0 ? permissions : null,
         modTimeUnix: e.mtime_unix_nano ?? 0,
         isDir: modeIsDir(mode),
         isSymlink: modeIsSymlink(mode),
@@ -740,7 +745,8 @@ export async function UploadBrowserFile(
 // uses subprotocol "tty" and binary frames shaped [opcode byte][payload...]:
 //   '0' = INPUT (c→s) / OUTPUT & STDERR (s→c)
 //   '1' = RESIZE {columns,rows}  (c→s; also required as the FIRST frame)
-//   '2'/'3' = pause/resume (ignored, legacy zmodem)
+//   '2' = TRANSFER: JSON about an rz or sz (see terminal/transfer.ts)
+//   '3' = FILE DATA of such a transfer
 //   '4' = SHELL (s→c): the shell that started, sent once before output
 //
 // An optional ?shell=<command> picks the shell (#485/#500); without it
@@ -760,6 +766,8 @@ export async function UploadBrowserFile(
 
 const OP_INPUT = 0x30; // '0'
 const OP_RESIZE = 0x31; // '1'
+const OP_TRANSFER = 0x32; // '2'
+const OP_FILE_DATA = 0x33; // '3'
 const OP_SHELL = 0x34; // '4'
 
 interface Term {
@@ -798,6 +806,14 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
     const term: Term = { ws, closed: false };
     terminals.set(termID, term);
 
+    // Bytes are file data, anything else a message about the transfer.
+    const sendTransfer: SendTransfer = (message) => {
+        if (term.closed) return;
+        const isData = message instanceof Uint8Array;
+        const payload = isData ? message : new TextEncoder().encode(JSON.stringify(message));
+        sendFrame(term, isData ? OP_FILE_DATA : OP_TRANSFER, payload);
+    };
+
     ws.addEventListener("message", (ev) => {
         if (!(ev.data instanceof ArrayBuffer)) return;
         const buf = new Uint8Array(ev.data);
@@ -811,6 +827,12 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
                 break;
             case OP_SHELL:
                 emitEvent(`terminal:shell:${termID}`, new TextDecoder().decode(payload));
+                break;
+            case OP_TRANSFER:
+                emitEvent(`terminal:transfer:${termID}`, JSON.parse(new TextDecoder().decode(payload)), sendTransfer);
+                break;
+            case OP_FILE_DATA:
+                emitEvent(`terminal:transfer:${termID}`, payload, sendTransfer);
                 break;
             // Other opcodes (title, prefs) aren't emitted by the v2 handler.
         }
@@ -841,23 +863,23 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
     return termID;
 }
 
+function sendFrame(t: Term, op: number, payload: ArrayLike<number>) {
+    const frame = new Uint8Array(1 + payload.length);
+    frame[0] = op;
+    frame.set(payload, 1);
+    t.ws.send(frame);
+}
+
 export async function SendTerminalInput(termID: string, data: number[]): Promise<void> {
     const t = terminals.get(termID);
     if (!t || t.closed) return;
-    const frame = new Uint8Array(1 + data.length);
-    frame[0] = OP_INPUT;
-    frame.set(data, 1);
-    t.ws.send(frame);
+    sendFrame(t, OP_INPUT, data);
 }
 
 export async function ResizeTerminal(termID: string, cols: number, rows: number): Promise<void> {
     const t = terminals.get(termID);
     if (!t || t.closed) return;
-    const payload = new TextEncoder().encode(JSON.stringify({ Columns: cols, Rows: rows }));
-    const frame = new Uint8Array(1 + payload.length);
-    frame[0] = OP_RESIZE;
-    frame.set(payload, 1);
-    t.ws.send(frame);
+    sendFrame(t, OP_RESIZE, new TextEncoder().encode(JSON.stringify({ Columns: cols, Rows: rows })));
 }
 
 export async function CloseTerminal(termID: string): Promise<void> {
