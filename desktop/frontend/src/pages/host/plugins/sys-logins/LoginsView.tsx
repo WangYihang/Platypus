@@ -3,12 +3,12 @@ import { LogIn } from "lucide-react";
 
 import DataList from "@/components/DataList";
 import DataTable, { type ServerColumn } from "@/components/DataTable";
+import DayField from "@/components/DayField";
 import InlineError from "@/components/InlineError";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import Toolbar from "@/components/Toolbar";
 import { Alert } from "@/components/ui/alert";
-import { Input } from "@/components/ui/input";
 import {
     type AuthCoverage,
     type AuthEvent,
@@ -268,13 +268,10 @@ function Timeline({ projectID, hostID, active }: { projectID: string; hostID: st
         { enabled: active, keepPrevious: true },
     );
     const day = (id: "since" | "until", label: string) => (
-        <Input
-            aria-label={label}
-            title={`${label}, in UTC`}
-            type="date"
+        <DayField
+            label={label}
             value={state.filters[id][0] ?? ""}
-            onChange={(e) => state.setFilter(id, e.target.value ? [e.target.value] : [])}
-            className="h-8 w-36"
+            onChange={(v) => state.setFilter(id, v ? [v] : [])}
         />
     );
     return (

@@ -42,7 +42,7 @@ export default function Toolbar({ search, children, count, onRefresh, refreshing
             <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {count && <span className="mr-2 text-sm text-text-secondary tabular-nums">{count}</span>}
                 {onRefresh && (
-                    <RefreshButton loading={refreshing} aria-label={refreshLabel} onClick={() => void onRefresh()} />
+                    <RefreshButton shrinks loading={refreshing} aria-label={refreshLabel} onClick={() => void onRefresh()} />
                 )}
                 {actions}
             </div>

@@ -1,4 +1,5 @@
 import type { ServerColumn } from "@/components/DataTable";
+import DayField from "@/components/DayField";
 import Mono from "@/components/Mono";
 import {
     type HistoryMatch,
@@ -79,8 +80,8 @@ export default function HistorySearch() {
                     <SearchField label="Command contains" className="w-60" value={d.q} onChange={(q) => change({ q })} />
                     <SearchField label="User" className="w-28" value={d.user} onChange={(user) => change({ user })} />
                     <SearchField label="Shell" className="w-24" value={d.shell} onChange={(shell) => change({ shell })} />
-                    <SearchField label="Since" type="date" value={d.since} onChange={(since) => change({ since })} />
-                    <SearchField label="Until" type="date" value={d.until} onChange={(until) => change({ until })} />
+                    <DayField label="Since" value={d.since} onChange={(since) => change({ since })} />
+                    <DayField label="Until" value={d.until} onChange={(until) => change({ until })} />
                     <HostField value={d.hosts} onChange={(hosts) => change({ hosts })} />
                 </>
             )}

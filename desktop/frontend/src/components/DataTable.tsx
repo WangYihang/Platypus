@@ -780,24 +780,28 @@ function StackedRows<T>(props: ListProps<T>) {
 
 function StackedRow<T>({ row, columns, rowHref, detail, opened }: ListProps<T> & { row: T; opened: boolean }) {
     const at = (place: BaseColumn<T>["phone"] | "primary") =>
-        columns
-            .filter((c) => (c.primary ? "primary" : c.phone) === place)
-            .map((c) => <Cell key={c.id} column={c} row={row} rowHref={rowHref} />);
-    const below = at("below");
+        columns.filter((c) => (c.primary ? "primary" : c.phone) === place);
+    const cell = (c: Column<T>) => <Cell column={c} row={row} rowHref={rowHref} />;
+    const inline = (c: Column<T>) => (
+        <span key={c.id} className={c.className}>
+            {cell(c)}
+        </span>
+    );
     return (
-        <div className="grid min-w-0 flex-1 gap-1">
-            {(
-                [
-                    ["primary", "beside"],
-                    ["left", "right"],
-                ] as const
-            ).map(([left, right]) => (
-                <div key={left} className="flex min-w-0 items-center justify-between gap-3">
-                    <div className="min-w-0 truncate text-text-secondary">{at(left)}</div>
-                    <div className="shrink-0">{at(right)}</div>
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1">
+            <div className="flex min-w-0 items-center justify-between gap-3">
+                <div className="min-w-0 truncate">{at("primary").map(inline)}</div>
+                <div className="shrink-0">{at("beside").map(inline)}</div>
+            </div>
+            <div className="flex min-w-0 items-center justify-between gap-3">
+                <div className="min-w-0 truncate text-text-secondary">{at("left").map(inline)}</div>
+                <div className="shrink-0">{at("right").map(inline)}</div>
+            </div>
+            {at("below").map((c) => (
+                <div key={c.id} className={cn(c.className, "min-w-0 wrap-anywhere empty:hidden")}>
+                    {cell(c)}
                 </div>
             ))}
-            {below.length > 0 && <div className="empty:hidden">{below}</div>}
             {detail && opened && <div className="cursor-auto py-2">{detail(row)}</div>}
         </div>
     );

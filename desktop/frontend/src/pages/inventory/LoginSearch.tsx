@@ -1,4 +1,5 @@
 import type { ServerColumn } from "@/components/DataTable";
+import DayField from "@/components/DayField";
 import OptionSelect from "@/components/OptionSelect";
 import {
     type AuthEventMatch,
@@ -83,8 +84,8 @@ export default function LoginSearch() {
                         {select("kind", "Kind", "All kinds", KIND_OPTIONS)}
                         {select("result", "Result", "Any result", RESULT_OPTIONS)}
                         {select("source", "Log", "All logs", SOURCE_OPTIONS)}
-                        <SearchField label="Since" type="date" value={d.since} onChange={(since) => change({ since })} />
-                        <SearchField label="Until" type="date" value={d.until} onChange={(until) => change({ until })} />
+                        <DayField label="Since" value={d.since} onChange={(since) => change({ since })} />
+                        <DayField label="Until" value={d.until} onChange={(until) => change({ until })} />
                         <HostField value={d.hosts} onChange={(hosts) => change({ hosts })} />
                     </>
                 );

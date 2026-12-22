@@ -11,7 +11,7 @@ interface Props<V extends string> {
 // renders the view itself.
 export default function ViewTabs<V extends string>({ value, onChange, options, ...rest }: Props<V>) {
     return (
-        <Tabs value={value} onValueChange={(v) => onChange(v as V)}>
+        <Tabs className="max-w-full" value={value} onValueChange={(v) => onChange(v as V)}>
             <TabsList className="h-8" {...rest}>
                 {options.map((o) => (
                     <TabsTrigger key={o.value} value={o.value}>

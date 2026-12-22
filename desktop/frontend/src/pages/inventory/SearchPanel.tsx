@@ -131,16 +131,14 @@ const hostColumn = <R extends OnHost>(slug: string, view: string): ServerColumn<
     cell: (r) => <HostLink project={slug} id={r.host_id} name={r.hostname} view={view} />,
 });
 
-/** SearchField is a text or date field of a search form. */
+/** SearchField is a text field of a search form. */
 export function SearchField({
     label,
-    type = "text",
     className = "w-36",
     value,
     onChange,
 }: {
     label: string;
-    type?: "text" | "date";
     className?: string;
     value: string;
     onChange: (value: string) => void;
@@ -149,8 +147,6 @@ export function SearchField({
         <Input
             aria-label={label}
             placeholder={label}
-            title={type === "date" ? `${label}, in UTC` : undefined}
-            type={type}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             className={`h-8 ${className}`}
