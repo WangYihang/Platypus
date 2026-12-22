@@ -74,6 +74,10 @@ const (
 	// so a plugin reports the owner as unknown rather than requiring
 	// this flag.
 	FeatureFSStatOwner = "fs_stat_owner"
+	// FeatureTCPConnect: the agent opens TCP connections for port
+	// forwarding (STREAM_TYPE_TCP_CONNECT, #491). Agents without it, or
+	// started with --no-forwarding, reject the stream type.
+	FeatureTCPConnect = "tcp_connect"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

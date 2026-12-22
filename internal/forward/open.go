@@ -1,0 +1,49 @@
+package forward
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/WangYihang/Platypus/internal/link"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
+
+// Opener opens a stream to an agent; *link.Session implements it.
+type Opener interface {
+	OpenContext(ctx context.Context, t v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
+}
+
+// Open is the server's side: it has the agent connect to host and port
+// under g. The connection and the wait for it end with ctx, so ctx is the
+// place for whatever may take the access away. address is what the agent
+// dialed. An error may be a *Refusal.
+func Open(ctx context.Context, agent Opener, host string, port uint16, g Grant, correlationID string) (conn *Conn, address string, err error) {
+	req := &v2pb.TcpConnectRequest{Host: host, Port: uint32(port), Named: g.Named, ThisHost: g.ThisHost}
+	for _, n := range g.Networks {
+		req.Networks = append(req.Networks, n.String())
+	}
+	meta, err := proto.Marshal(req)
+	if err != nil {
+		return nil, "", err
+	}
+	stream, err := agent.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_TCP_CONNECT, meta, correlationID)
+	if err != nil {
+		return nil, "", err
+	}
+	conn = NewConn(stream)
+	conn.release = context.AfterFunc(ctx, func() { _ = NewConn(stream).Close() })
+	var resp v2pb.TcpConnectResponse
+	if err := link.ReadFrame(stream, &resp); err != nil {
+		conn.Abort()
+		return nil, "", errors.Join(ctx.Err(), fmt.Errorf("the agent did not answer: %w", err))
+	}
+	if resp.RejectCode != "" {
+		_ = conn.Close()
+		return nil, "", &Refusal{resp.RejectCode, resp.RejectMessage}
+	}
+	return conn, resp.Address, nil
+}

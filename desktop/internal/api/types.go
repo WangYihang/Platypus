@@ -20,13 +20,6 @@ type Session struct {
 	GroupDispatch     bool              `json:"group_dispatch"`
 }
 
-// TunnelInfo mirrors what the server's GET /api/v1/sessions/:id/tunnels
-// returns: each entry has a type (pull|push|socks5) and an address.
-type TunnelInfo struct {
-	Type    string `json:"type"`
-	Address string `json:"address"`
-}
-
 // DispatchResult is one row of POST /api/v1/sessions/dispatch's response.
 type DispatchResult struct {
 	SessionHash string `json:"session_hash"`

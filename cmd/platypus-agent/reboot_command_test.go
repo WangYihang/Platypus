@@ -136,3 +136,13 @@ func TestPersistRebootCommandNoEnvIsNoop(t *testing.T) {
 		t.Fatalf("reboot-command should not exist without bootstrap env, err=%v", err)
 	}
 }
+
+// A host that refuses forwarding must still do so after a reboot.
+func TestRebootCommandKeepsNoForwarding(t *testing.T) {
+	for _, off := range []bool{true, false} {
+		cmd, err := rebootCommand("/opt/platypus-agent", &options.Options{NoForwarding: off})
+		if err != nil || strings.Contains(cmd, " --no-forwarding") != off {
+			t.Errorf("NoForwarding %v: %q, %v", off, cmd, err)
+		}
+	}
+}

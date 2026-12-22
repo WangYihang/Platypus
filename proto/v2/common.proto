@@ -119,6 +119,12 @@ enum StreamType {
   // handler answers StreamReject, which decodes as a CertRenewResponse
   // carrying reject_code "unsupported_type".
   STREAM_TYPE_CERT_RENEW = 13;
+
+  // server->agent. One TCP connection from the agent to a target in its
+  // network, for port forwarding (connect.proto, #491). Metadata:
+  // TcpConnectRequest. An agent that has it announces the feature
+  // "tcp_connect". 14 and 15 are taken by other work.
+  STREAM_TYPE_TCP_CONNECT = 16;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

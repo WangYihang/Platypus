@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/ipranges"
 )
 
 // AllowFlag is the server flag that lets alert channels of projects reach
@@ -30,7 +32,7 @@ const (
 // the address at which Azure serves its virtual machines. Cloud metadata
 // (169.254.169.254, 100.100.100.200) is in the link-local and the CGNAT
 // range.
-var refused = prefixes(
+var refused = ipranges.Parse(
 	"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
 	"192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15",
 	"198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4", "168.63.129.16/32",
@@ -41,27 +43,8 @@ var (
 	// assignments with Teredo, documentation, and 6to4, which hides an
 	// IPv4 address.
 	publicV6  = netip.MustParsePrefix("2000::/3")
-	refusedV6 = prefixes("2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20")
-	// nat64 addresses stand for the IPv4 address in their last 4 bytes.
-	nat64 = netip.MustParsePrefix("64:ff9b::/96")
+	refusedV6 = ipranges.Parse("2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20")
 )
-
-func prefixes(list ...string) []netip.Prefix {
-	out := make([]netip.Prefix, len(list))
-	for i, s := range list {
-		out[i] = netip.MustParsePrefix(s)
-	}
-	return out
-}
-
-func contains(ranges []netip.Prefix, ip netip.Addr) bool {
-	for _, p := range ranges {
-		if p.Contains(ip) {
-			return true
-		}
-	}
-	return false
-}
 
 // ParseAllowed reads the values of AllowFlag: IP addresses and ranges.
 func ParseAllowed(list []string) ([]netip.Prefix, error) {
@@ -108,17 +91,16 @@ func NewWebhookClient(allowed []netip.Prefix) *WebhookClient {
 func (w *WebhookClient) permits(ip netip.Addr, plain bool) bool {
 	ip = ip.Unmap().WithZone("")
 	switch {
-	case contains(w.allowed, ip):
+	case ipranges.Contain(w.allowed, ip):
 		return true
 	case plain:
 		return false
 	case ip.Is4():
-		return !contains(refused, ip)
-	case nat64.Contains(ip):
-		b := ip.As16()
-		return w.permits(netip.AddrFrom4([4]byte(b[12:])), plain)
+		return !ipranges.Contain(refused, ip)
+	case ipranges.NAT64.Contains(ip):
+		return w.permits(ipranges.Plain(ip), plain)
 	}
-	return publicV6.Contains(ip) && !contains(refusedV6, ip)
+	return publicV6.Contains(ip) && !ipranges.Contain(refusedV6, ip)
 }
 
 // SendError is why an address was not accepted or a message not

@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/androiddns"
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/mesh"
@@ -125,6 +127,8 @@ func main() {
 	if node := tryStartMesh(ctx, logger, identityDir, meshPeers, meshProjectID, opts); node != nil {
 		agent.AttachMesh(state, node)
 	}
+
+	tcpConnect := forwarding(opts)
 
 	// The plugin runtime is now load-bearing: every RPC handler and
 	// every stream type the agent serves dispatches through a system
@@ -295,6 +299,7 @@ func main() {
 			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
+			TCPConnect:   tcpConnect,
 			OnDrain: func(within time.Duration, reason string) {
 				logger.Info("server is draining; reconnecting after a random delay",
 					slog.String("reason", reason), slog.Duration("within", within))
@@ -747,4 +752,14 @@ func printUsage(err error) {
 		fmt.Fprintln(os.Stderr)
 		fmt.Fprintln(os.Stderr, "Error:", err.Error())
 	}
+}
+
+// forwarding returns the handler of port forwarding. With --no-forwarding
+// there is none, and the agent does not announce it.
+func forwarding(opts *options.Options) func(context.Context, io.ReadWriteCloser, []byte) error {
+	if opts.NoForwarding {
+		pluginrt.DisableForwarding()
+		return nil
+	}
+	return new(forward.Connector).Serve
 }

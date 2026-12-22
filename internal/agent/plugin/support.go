@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 	"sort"
+	"sync/atomic"
 
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -25,12 +26,18 @@ func HostFunctionNames() []string {
 	return out
 }
 
+// noForwarding: the agent runs with --no-forwarding.
+var noForwarding atomic.Bool
+
+// DisableForwarding stops announcing FeatureTCPConnect.
+func DisableForwarding() { noForwarding.Store(true) }
+
 // SupportedFeatures returns the protocol feature flags this agent
 // build implements (see plugincompat.Feature*). Add a flag here when a
 // change that is not a host function needs the server to know which
 // agents have it.
 func SupportedFeatures() []string {
-	return []string{
+	features := []string{
 		// The typed-RPC bridge round-trips ConfigAuditRequest /
 		// ConfigAuditResponse through protojson with this build's
 		// generated code, which knows their `continuation` fields.
@@ -53,6 +60,10 @@ func SupportedFeatures() []string {
 		// (internal/agent/plugin/host_fs_owner_unix.go).
 		plugincompat.FeatureFSStatOwner,
 	}
+	if !noForwarding.Load() {
+		features = append(features, plugincompat.FeatureTCPConnect)
+	}
+	return features
 }
 
 // Advertisement is what this agent reports to the server on enroll and

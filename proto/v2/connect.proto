@@ -1,0 +1,40 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// Port forwarding over STREAM_TYPE_TCP_CONNECT (common.proto, #491). The
+// agent answers the header with one TcpConnectResponse. If it connected,
+// each side then sends pieces: a big-endian u32 length and that many
+// bytes. Length 0 says that the side has no more to send, like the FIN of
+// TCP; the other side may go on. A stream that closes without it was cut.
+
+// TcpConnectRequest is the StreamHeader.metadata: a TCP target, and what
+// the project allows for it. The server has matched ports and names; the
+// agent resolves the name and judges the address it is about to dial.
+message TcpConnectRequest {
+  // A DNS name or an IP address.
+  string host = 1;
+  uint32 port = 2;
+  // Networks (CIDR) the project allows for this port.
+  repeated string networks = 3;
+  // The project allows this name, whatever network it leads to.
+  bool named = 4;
+  // The project allows the host itself for this port: loopback and the
+  // addresses of its own interfaces.
+  bool this_host = 5;
+  // Time to resolve and connect. 0: the agent's default.
+  uint32 timeout_ms = 6;
+}
+
+// TcpConnectResponse is the agent's one answer. Fields 1 and 2 mirror
+// StreamReject, so that the answer of an agent without a handler reads
+// as a refusal ("unsupported_type").
+message TcpConnectResponse {
+  // Empty on success. Otherwise "unsupported_type", "malformed_metadata",
+  // "resource_exhausted", "not_allowed", "unresolved",
+  // "connection_refused", "unreachable" or "timeout".
+  string reject_code = 1;
+  string reject_message = 2;
+  // The address that was dialed, with the port.
+  string address = 3;
+}

@@ -1,7 +1,8 @@
 # Port forwarding and a SOCKS proxy through an agent (#491)
 
-**Status: proposed.** Nothing is built; numbers are proposals. The owner's
-decisions are at the end. An operator reaches a service in a host's network
+**Status: proposed.** Only step 1 is built, the agent's side
+(`internal/forward`); nothing in the server uses it yet. Numbers are
+proposals. The owner's decisions are at the end. An operator reaches a service in a host's network
 from their own machine:
 
 ```
@@ -11,9 +12,7 @@ platypus-cli forward -D 1080 --project web --host app-1
 
 ## What is there today
 
-- Tunnels of v1 are gone. Left are the activity category `tunnel` and two
-  calls of the desktop app (`desktop/internal/app/tunnels.go`) to routes
-  that no longer exist; step 1 removes them.
+- Tunnels of v1 are gone. Left is the activity category `tunnel`.
 - `docs/plugins/STREAMING_ABI.md` describes a plugin `sys-tunnel-pull` and
   its stream type. Neither is in the tree; the host functions
   `host_net_dial` and `host_net_relay` are, and no system plugin uses them.
@@ -61,7 +60,9 @@ a list of client addresses.
    ends, everything in it ends.
 3. Each stream starts with the target. The server checks it, opens
    `STREAM_TYPE_TCP_CONNECT` to the agent, passes on the answer, then copies
-   bytes. Each side can finish sending on its own, as TCP allows.
+   bytes. Each side can finish sending on its own, as TCP allows. It says
+   so with a mark in the stream: a stream that closes without one was cut,
+   and the other side sees an error instead of the end of a file.
 
 With a personal access token (`PLATYPUS_TOKEN`) the CLI makes both calls.
 Without one, the web UI makes the first and shows the code; the CLI asks
@@ -98,18 +99,34 @@ The agent resolves names, as only it sees the host's DNS. It then checks
 the **address** it is about to dial, so a name cannot lead past the list:
 
 1. **Always refused, whatever the list says:** link-local and cloud
-   metadata (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`,
-   `fd20:ce::254`, `100.100.100.200`, `168.63.129.16`), multicast and
-   broadcast. Metadata services hand out the machine's cloud credentials.
+   metadata (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::/32`,
+   `fd20:ce::254`, `100.100.100.200`, `168.63.129.16`, `192.0.0.192`),
+   multicast, broadcast and reserved ranges. Metadata services hand out the
+   machine's cloud credentials.
 2. **The host itself** (loopback, `0.0.0.0`, `::`, and every address of its
    own interfaces) only with a `host` entry. Databases and admin pages that
    trust loopback have no other protection.
 3. Anything else needs a CIDR entry with the address, or a name entry for
    the name that was asked for.
 
-IPv4 written as IPv6 (mapped, NAT64) counts as IPv4. The server checks what
-it can and sends the rules with each request; the agent decides. It shares
-the address code with `internal/notify/webhook.go`, which has the same task.
+It looks a name up once and dials the address it judged, never the name.
+IPv4 written as IPv6 (mapped, or NAT64 under `64:ff9b::/96`) counts as IPv4.
+Other forms that carry an IPv4 address (6to4, Teredo, `64:ff9b:1::/48`,
+`::a.b.c.d`) are always refused. A zone (`%eth0`) is refused in a target and
+ignored in an answer of DNS. If the agent cannot read the addresses of its
+own interfaces, as on newer Android, it refuses every target. A connection
+whose two ends have the same address reached the host itself and is reset,
+even if no interface has that address.
+
+The server checks what it can and sends the rules with each request; the
+agent decides. The ranges are in `internal/ipranges`, together with those of
+`internal/notify/webhook.go`.
+
+**Not covered:** ways back to the host that it cannot see. If a router or
+load balancer in front of it forwards a public address to it, that address
+looks like any other machine; so does a NAT64 prefix of the network's own,
+and a proxy among the targets. A list with narrow entries is the protection:
+an entry such as `0.0.0.0/0:443` opens these ways too.
 
 ## SOCKS
 
@@ -136,10 +153,31 @@ Tunnel counts and the last three times are server settings. A refusal names
 the limit. Tunnels are counted over all replicas, connections per host on
 each replica.
 
-Each stream has a window of 256 KiB per hop, so one connection moves at
-most 256 KiB per round trip: about 5 MB/s at 50 ms. A slow reader holds up
-only its own stream. A busy tunnel shares the agent's connection with its
-terminals; step 1 measures that before the limits are fixed.
+Each stream has a window of 256 KiB per hop. A slow reader holds up only its
+own stream. But all streams of an agent share one connection, and a terminal
+waits behind what the others have under way. Measured over a real link
+(Noise, WebSocket, yamux) on a simulated line with a round trip of 40 ms:
+the time a key press takes to come back, and what the busy connections move
+together.
+
+| Busy connections | 10 Mbit/s | 100 Mbit/s |
+|---|---|---|
+| none | 41 ms | 41 ms |
+| 1 | 85 ms (95 %: 190 ms), 1.2 MB/s | 41 ms, 2.8 MB/s |
+| 4 | 470 ms, 1.25 MB/s | 48 ms, 11 MB/s |
+| 16 | **1.9 s**, 1.25 MB/s | 170 ms, 12.5 MB/s |
+
+Both directions are alike, within 15 %. The delay is the number of busy
+connections times 256 KiB, divided by the speed of the line, so the 128
+allowed per tunnel could cost a terminal many seconds on a slow line.
+A limit on connections does not solve this: a browser opens many, and few
+are busy. **Proposal for step 2:** the connections of a link share a budget
+of bytes under way, 512 KiB, for which the receiver confirms what it has
+taken. A terminal then waits at most as with two busy connections. The price
+is that all of them together move at most 512 KiB per round trip.
+
+Again: `go test -run '^$' -bench 'BesideForward|BenchmarkLine' -benchtime 30x
+./internal/forward` (4 minutes).
 
 ## Ending at once
 
@@ -172,7 +210,10 @@ closes its listeners and prints the reason. Goal: within 1 s on one server,
   first connection, completed at the end with connections and bytes each
   way. If it cannot be written, the connection is refused. A tunnel has at
   most 1000 targets.
-- A refused target is a `denied` row, once per tunnel and target.
+- A refused target is a `denied` row, once per tunnel and target, for the
+  first 20 targets of a tunnel. The rest is counted in one more row, written
+  at the first of them and completed when the tunnel closes: a scan leaves
+  21 rows and its size.
 - `tunnel.close`: duration, bytes, and why.
 
 No content is stored. After a crash of the server the bytes are missing,
