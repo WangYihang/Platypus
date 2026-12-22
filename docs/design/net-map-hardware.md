@@ -116,7 +116,7 @@ read the same files.
 
 | Only live or taken from elsewhere | Why |
 |---|---|
-| Kernel errors | log lines are not copied to the server; read with `sys-journald-linux`, as in Logs |
+| Kernel errors | log lines are not copied to the server; read with `sys-journald-linux`, as in Logs. From 1.1.0 it returns the kernel's alone (`kernel: true`); before, the browser filters them |
 | Past boots and shutdowns | the login timeline (#445) stores them already |
 | Mounts, space, temperature, load | Disks and Mounts show them live, or they are metrics |
 
@@ -174,7 +174,9 @@ says so when the host's machine type is container.
 | low | `oom_kills`, `reboot_pending`, `module_unsigned` |
 
 They show in this view only, not in Security findings: most are not about
-security, and a guest cannot fix what its hypervisor does not pass on.
+security, and a guest cannot fix what its hypervisor does not pass on. An
+alert rule of its own, `host_health`, opens alerts for them; it is off by
+default.
 
 ### SMART: left out
 
@@ -185,8 +187,8 @@ degraded RAID are what files give.
 ### Server, UI and limits
 
 - The items go into `host_audits` and `host_audit_items`, which #478 brings,
-  with its collecting and listing. Only the switch `collect_hardware` needs a
-  migration.
+  with its collecting and listing. Migration 000089 adds the switch
+  `collect_hardware` and makes the kind a source of alerts.
 - `GET hosts/{hid}/hardware`, `…/hardware/items` (by type),
   `POST …/hardware/refresh`, and MCP tools for the same.
 - View **Hardware** (System): findings, facts, memory modules, and tables of
