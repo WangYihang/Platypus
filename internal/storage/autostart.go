@@ -96,7 +96,7 @@ func (r *AutostartRepo) Get(ctx context.Context, hostID string) (*HostSnapshot, 
 // Save replaces the host's snapshot, entries and findings. The
 // snapshot's content hash must cover the entries.
 func (r *AutostartRepo) Save(ctx context.Context, snap *HostSnapshot, entries []*AutostartEntry, findings []*AuditFinding) error {
-	return saveAudit(ctx, r.db, autostartTable, InventoryKindAutostart, snap, findings, func(tx *sql.Tx) error {
+	return saveAudit(ctx, r.db, snapshotStore{table: autostartTable}, InventoryKindAutostart, snap, findings, func(tx *sql.Tx) error {
 		rows, err := autostartRows(snap.HostID, entries)
 		if err != nil {
 			return err

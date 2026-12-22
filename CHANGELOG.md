@@ -619,6 +619,128 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (inventory) Network security: what can be reached on a Linux host, what
+  filters it, who answers its DNS questions, and its TLS certificates
+  (#477). You see which services other hosts may reach although they often
+  have no login, whether the firewall closes the rest over IPv4 and IPv6, and
+  which certificates are about to expire, without a scan of the network. The
+  new inventory kind `network_security` is collected on connect,
+  on schedule and on demand; the policy's `collect.network_security`
+  switches the automatic collection (on by default, and left as it is by a
+  client that does not send it). **The host looks nothing up and connects to
+  nothing.** Of a file with a certificate only the first certificate leaves
+  the host, never a private key; the server keeps its subject, names, issuer,
+  validity, key type and signature. Findings
+  ([rules](docs/host-inventory.md#network-security)) appear in the Security
+  findings as `network_security.<rule>`, and new ones of high severity open
+  alerts under the rule *New security finding*. The host page has a
+  **Network security** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/network-security`, `GET .../items`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`). MCP
+  tools: `get_host_network_security`, `list_host_network_security`, and
+  `refresh_host_network_security` with `--mcp-allow-actions`. Activity:
+  `inventory.network_security.view`, `.list`, `.refresh`. Migration 000085.
+  **The collector `com.platypus.sys-net-security-linux` becomes a mandatory
+  system plugin**, installed on every Linux host without a confirmation. Its
+  signed bundle is not in the server yet; until then the view says that the
+  plugin is missing. Its only capability is `fs.read`:
+  - sockets and the programs that have them: `/proc/net/tcp`,
+    `/proc/net/tcp6`, `/proc/net/udp`, `/proc/net/udp6`,
+    `/proc/net/if_inet6`, `/pro?`, `/proc/*/fd`, `/proc/*/fd/*`,
+    `/proc/*/status`, `/proc/*/cgroup`, `/etc/passwd` (user names);
+  - the resolver: `/etc/resolv.conf`, `/run/systemd/resolve/resolv.conf`,
+    `/run/systemd/resolve/stub-resolv.conf`,
+    `/run/NetworkManager/resolv.conf`,
+    `/run/NetworkManager/no-stub-resolv.conf`,
+    `/run/resolvconf/resolv.conf`, `/run/netconfig/resolv.conf`,
+    `/etc/systemd/resolved.conf`, `/etc/systemd/resolved.conf.d`;
+  - certificates: `/etc/?sl`, `/etc/ssl/*.pem`, `/etc/ssl/*.crt`,
+    `/etc/ssl/*.cer`, `/etc/ssl/cert?`, `/etc/ssl/certs/*.pem`,
+    `/etc/ssl/certs/*.crt`, `/etc/ssl/certs/*.cer`, `/etc/pki/tls/cert?`,
+    `/etc/pki/tls/certs/*.pem`, `/etc/pki/tls/certs/*.crt`,
+    `/etc/pki/tls/certs/*.cer`, `/etc/nginx/ss?`, `/etc/nginx/ssl/*.pem`,
+    `/etc/nginx/ssl/*.crt`, `/etc/nginx/ssl/*.cer`, `/etc/nginx/cert?`,
+    `/etc/nginx/certs/*.pem`, `/etc/nginx/certs/*.crt`,
+    `/etc/nginx/certs/*.cer`, `/etc/apache2/ss?`,
+    `/etc/apache2/ssl/*.pem`, `/etc/apache2/ssl/*.crt`,
+    `/etc/apache2/ssl/*.cer`, `/etc/httpd/ss?`, `/etc/httpd/ssl/*.pem`,
+    `/etc/httpd/ssl/*.crt`, `/etc/httpd/ssl/*.cer`, `/etc/haproxy/cert?`,
+    `/etc/haproxy/certs/*.pem`, `/etc/haproxy/certs/*.crt`,
+    `/etc/haproxy/certs/*.cer`, `/etc/kubernetes/pk?`,
+    `/etc/kubernetes/pki/*.crt`, `/etc/kubernetes/pki/etc?`,
+    `/etc/kubernetes/pki/etcd/*.crt`, `/etc/letsencrypt/liv?`,
+    `/etc/letsencrypt/archive/*/cert*.pem`.
+
+  A `?` at the end stands for that directory without what is below it. A
+  `.pem` file may hold a private key as well, so this scope would allow
+  reading one; the collector does not report it.
+- (plugins) `sys-firewall-linux` 1.0.3 has a second method, `firewall_state`:
+  per address family, whether what no rule allows is dropped on its way in.
+  It runs the commands it ran before. Its signed bundle is not in the server
+  yet, which has 1.0.2; until then the state of the firewall is not known.
+  (#477)
+- (inventory) Credential files: who can get at the files that tools keep
+  credentials in, on a Linux host (#478). You see which keys, tokens and
+  passwords other users of a host could read or replace, and can close them
+  before someone does. The new inventory kind
+  `credential_files` stores path, kind, owner, mode, size and age of cloud,
+  cluster, registry, Git, database, GPG, mail, TLS and VPN credentials and
+  `.env` files on connect, on schedule and on demand; the policy's
+  `collect.credential_files` switches the automatic collection (on by
+  default, and left as it is by a client that does not send it). **No
+  credential file is opened**: nothing of the content is collected, not
+  even a hash. Findings ([rules](docs/host-inventory.md#credential-files))
+  appear in the Security findings as `credential_files.<rule>`. The host
+  page has a **Credential files** view under *Security & network*. Routes:
+  `GET /api/v1/projects/:pid/hosts/:hid/credential-files`, `GET .../files`
+  (`inventory:read`, paged) and `POST .../refresh` (`inventory:refresh`).
+  MCP tools: `get_host_credential_files`, `list_host_credential_files`, and
+  `refresh_host_credential_files` with `--mcp-allow-actions`. Activity:
+  `inventory.credential_files.view`, `.list`, `.refresh`. New ones of high severity open alerts
+  under the rule *New security finding*. Migration 000085.
+  **The collector `com.platypus.sys-credential-files-linux` becomes a
+  mandatory system plugin**, installed on every Linux host without a
+  confirmation. Its signed bundle is not in the server yet; until then the
+  view says that the plugin is missing. Its only capability is `fs.read`:
+  - `/etc/passwd`, the only file it opens;
+  - names and modes in `/home`, `/root`, `/srv`, `/opt` and `/var/www`,
+    without what is below (`/hom?`, `/home/*`, `/roo?`, `/sr?`, `/op?`,
+    `/var/ww?`);
+  - in homes, wherever they are, `.aws/credentials`,
+    `.azure/accessTokens.json`, `.azure/msal_token_cache.json`,
+    `.azure/service_principal_entries.json`,
+    `.config/gcloud/application_default_credentials.json`,
+    `.config/gcloud/credentials.db`, `.config/gcloud/access_tokens.db`,
+    `.aliyun/config.json`, `.config/doctl/config.yaml`, `.s3cfg`,
+    `.config/rclone/rclone.conf`, `.boto`, `.kube/config`, `.vault-token`,
+    `.terraform.d/credentials.tfrc.json`, `.terraformrc`,
+    `.config/containers/auth.json`, `.pypirc`, `.cargo/credentials`,
+    `.cargo/credentials.toml`, `.gem/credentials`, `.composer/auth.json`,
+    `.config/composer/auth.json`, `.docker/config.json`, `.npmrc`,
+    `.m2/settings.xml`, `.gradle/gradle.properties`, `.git-credentials`,
+    `.config/git/credentials`, `.netrc`, `.config/gh/hosts.yml`,
+    `.config/glab-cli/config.yml`, `.pgpass`, `.mylogin.cnf`, `.my.cnf`,
+    `.gnupg/private-keys-v1.d/*.key`, `.gnupg/secring.gpg`, `.msmtprc`,
+    and the directories on the way to them;
+  - `.env` and `.env.{local,prod,production,staging,dev,development,test}`
+    wherever they are (`/**/.env`);
+  - of the system `/etc/kubernetes/*.conf`, `/etc/kubernetes/pki/*.key`,
+    `/etc/kubernetes/pki/etcd/*.key`, `/etc/rancher/k3s/k3s.yaml`,
+    `/var/lib/kubelet/config.json`, `/etc/mysql/debian.cnf`,
+    `/etc/postfix/sasl_passwd`, `/etc/postfix/sasl_passwd.db`,
+    `/etc/exim4/passwd.client`, `/etc/ssl/private/*`,
+    `/etc/pki/tls/private/*`, `/etc/letsencrypt/archive/*/privkey*.pem`,
+    `/etc/wireguard/*.conf`, `/etc/openvpn/*.key`,
+    `/etc/openvpn/client/*.key`, `/etc/openvpn/server/*.key`,
+    `/etc/krb5.keytab`, `/etc/NetworkManager/system-connections/*`,
+    `/etc/ipsec.secrets`, `/etc/ppp/chap-secrets`, `/etc/ppp/pap-secrets`,
+    and the directories on the way.
+
+  The agent has no capability for owner and mode alone, so this scope would
+  allow reading these files; the collector never asks for it.
+- (plugins) `sys-autostart-linux` 1.0.1 shares how it pages and reads with
+  the credential file collector and behaves as before. Its signed bundle is
+  not in the server yet, which has 1.0.0. (#478)
 - (alerts) A sixth kind of rule, *High usage* (`usage_high`), opens an alert
   when a disk, the memory or the CPU of a host is at a limit for some
   minutes, and resolves it when that is over (#553). The built-in one, disks

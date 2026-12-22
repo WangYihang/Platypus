@@ -65,6 +65,8 @@ groups:
       - { id: ssh-audit, title: Audit SSH settings and keys }
       - { id: logins, title: Follow logins and sudo }
       - { id: autostart, title: See what starts by itself }
+      - { id: credential-files, title: See who can read credential files }
+      - { id: network-security, title: See what can be reached and which certificates expire }
       - { id: environment, title: Collect environment variables }
       - { id: history, title: Collect command history }
       - { id: file-caps, title: Find files with extra capabilities }

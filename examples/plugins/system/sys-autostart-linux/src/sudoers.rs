@@ -1,8 +1,8 @@
 //! /etc/sudoers and what it includes: who may run what as whom.
 
 use crate::entry::Entry;
+use crate::entry::Source;
 use crate::flags;
-use crate::source::Source;
 use collector::host::Stat;
 use collector::text::LineSet;
 
@@ -425,7 +425,7 @@ impl Rule {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entry::{too_large, Item};
+    use crate::entry::Item;
     use collector::fake::FakeHost;
     use collector::page::Page;
 
@@ -539,7 +539,7 @@ mod tests {
             .file("/etc/sudoers.d/a", "Defaults targetpw\nALL ALL=(ALL) ALL\n")
             .file("/etc/sudoers.d/a.old", "old ALL=ALL\n")
             .stat_as("/etc/sudoers.d/a", |st| st.mode = 0o446);
-        let page = Page::new(&host, 0, 0, too_large);
+        let page = Page::new(&host, 0, 0, Clone::clone);
         let mut src = Source::new(&page);
         collect(&mut src, "/etc/sudoers");
         let got = format!("{:?}", src.items);

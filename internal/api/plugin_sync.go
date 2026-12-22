@@ -57,6 +57,8 @@ var mandatorySystemPlugins = []string{
 	SysSSHAuditPluginID,
 	SysAutostartPluginID,
 	SysContainersPluginID,
+	SysCredentialFilesPluginID,
+	SysNetSecurityPluginID,
 	SysLoginsPluginID,
 	SysHomeProofPluginID,
 	SysCronRebootPluginID,

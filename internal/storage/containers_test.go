@@ -18,7 +18,7 @@ func TestContainers(t *testing.T) {
 		{Runtime: "docker", ID: "aaa", Name: "web", Image: "nginx:1", State: "running", Command: "nginx --TOKEN=x", ContainerDetails: storage.ContainerDetails{
 			Privileged: true, Ports: []storage.ContainerPort{{HostPort: 80, ContainerPort: 80, Protocol: "tcp"}},
 			Labels: []storage.ContainerLabel{{Name: "com.docker.compose.project", Value: &project}, {Name: "token"}},
-			Flags:  []storage.ContainerFlag{{Flag: "privileged", Severity: "high"}, {Flag: "host_pid", Severity: "medium"}},
+			Flags:  []storage.AuditFlag{{Flag: "privileged", Severity: "high"}, {Flag: "host_pid", Severity: "medium"}},
 		}},
 		{Runtime: "podman", ID: "bbb", Name: "job_1", Image: "alpine", State: "exited"},
 		{Runtime: "cri", ID: "ccc", Name: "dns", Pod: "kube-system/core", Image: "coredns", State: "running"},

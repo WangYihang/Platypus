@@ -119,7 +119,7 @@ func Evaluate(runtimes []Runtime, containers []*storage.Container) []*storage.Au
 		}
 	}
 	for _, c := range containers {
-		c.Flags = []storage.ContainerFlag{}
+		c.Flags = []storage.AuditFlag{}
 		for _, h := range judge(c) {
 			severity, note := h.severity, ""
 			if Asleep(c.State) {
@@ -158,7 +158,7 @@ func setFlag(c *storage.Container, flag, severity string) {
 			return
 		}
 	}
-	c.Flags = append(c.Flags, storage.ContainerFlag{Flag: flag, Severity: severity})
+	c.Flags = append(c.Flags, storage.AuditFlag{Flag: flag, Severity: severity})
 }
 
 func judge(c *storage.Container) []hit {
