@@ -186,6 +186,26 @@ func TestEnrollV2_HappyPath(t *testing.T) {
 	}
 }
 
+// An enrollment that fails after the token was accepted does not use it up:
+// the host can try again with the install command it has.
+func TestEnrollV2_FailureKeepsTheToken(t *testing.T) {
+	r, pat, _, key := enrollV2TestSetupKey(t)
+	good, _ := generateEd25519CSR(t)
+	enroll := func(csr []byte) int {
+		w, _ := postSealedEnroll(t, r, key.Public, "platypus.test", &v2pb.EnrollRequest{Pat: pat, CsrPem: csr, Hostname: "h"})
+		return w.Code
+	}
+	if code := enroll([]byte("not a request")); code != http.StatusInternalServerError {
+		t.Fatalf("broken request = %d", code)
+	}
+	if code := enroll(good); code != http.StatusOK {
+		t.Errorf("second try with the same token = %d; want 200", code)
+	}
+	if code := enroll(good); code != http.StatusUnauthorized {
+		t.Errorf("after the enrollment the single-use token = %d; want 401", code)
+	}
+}
+
 // A plaintext (unsealed) protobuf body is refused without touching
 // the PAT.
 func TestEnrollV2_PlaintextBodyRefused(t *testing.T) {

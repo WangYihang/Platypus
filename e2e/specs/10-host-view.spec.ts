@@ -18,7 +18,7 @@ test.describe("host view", () => {
         await expect(row).toBeVisible({ timeout: 10_000 });
         await row.click();
         await expect(page).toHaveURL(/\/projects\/default\/hosts\/[^/]+\/info$/);
-        for (const key of ["info", "files", "processes", "sessions"]) {
+        for (const key of ["info", "files", "processes", "timeline"]) {
             await expect(page.getByTestId(`host-view-${key}`)).toBeVisible();
         }
         // "Open terminal" button lives in the page header actions

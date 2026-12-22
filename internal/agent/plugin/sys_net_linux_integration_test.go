@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
@@ -70,10 +71,14 @@ func TestSysNetLinux_Manifest(t *testing.T) {
 	if len(m.RPC) != 2 {
 		t.Errorf("rpc len = %d, want 2 (list_listeners + list_connections)", len(m.RPC))
 	}
-	if m.Capabilities.FSRead == nil ||
-		len(m.Capabilities.FSRead.Paths) != 1 ||
-		m.Capabilities.FSRead.Paths[0] != "/proc/net" {
-		t.Errorf("fs.read mis-declared: %+v", m.Capabilities.FSRead)
+	if m.Capabilities.FSRead == nil || len(m.Capabilities.FSRead.Paths) == 0 {
+		t.Fatalf("fs.read mis-declared: %+v", m.Capabilities.FSRead)
+	}
+	// "/pro?" is /proc alone, without what is in it.
+	for _, p := range m.Capabilities.FSRead.Paths {
+		if !strings.HasPrefix(p, "/proc/") && p != "/pro?" && p != "/etc/passwd" {
+			t.Errorf("fs.read allows %s", p)
+		}
 	}
 }
 

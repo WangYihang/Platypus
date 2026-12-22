@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 
 import { qk } from "../../lib/queryKeys";
+import { useLiveQueries } from "../../lib/queries/live";
 import { getActiveServerId } from "../../lib/servers";
 import {
-    type HostsChangedPayload,
     NotifyEvent,
     connectionState,
     onConnectionStateChange,
-    onNotify,
 } from "../../lib/notify";
 
 // How often the host list polls (#435). Changes are pushed over /notify
@@ -17,30 +16,24 @@ import {
 export const FLEET_POLL_PUSHED_MS = 30_000;
 export const FLEET_POLL_UNPUSHED_MS = 15_000;
 
+const reloadHosts = (client: QueryClient, projectID: string) =>
+    Promise.all(
+        [
+            qk.hosts(projectID),
+            qk.pendingHosts(projectID),
+            qk.hostsOf(projectID),
+            qk.hostSessionsOf(projectID),
+            qk.sessionStats(projectID),
+            qk.agentUpgradeSummary(projectID),
+            qk.topology(projectID),
+        ].map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
+
 // useLiveHosts reads all that tells whether a project's hosts are online
 // again when the server says that one changed. The shell calls it, once
 // for every page.
 export function useLiveHosts(projectID: string | undefined): void {
-    const queryClient = useQueryClient();
-    useEffect(
-        () =>
-            onNotify(NotifyEvent.HostsChanged, (data) => {
-                const id = (data as HostsChangedPayload | null)?.project_id;
-                if (!id || id !== projectID) return;
-                for (const queryKey of [
-                    qk.hosts(id),
-                    qk.pendingHosts(id),
-                    qk.hostsOf(id),
-                    qk.hostSessionsOf(id),
-                    qk.sessionStats(id),
-                    qk.agentUpgradeSummary(id),
-                    qk.topology(id),
-                ]) {
-                    void queryClient.invalidateQueries({ queryKey });
-                }
-            }),
-        [projectID, queryClient],
-    );
+    useLiveQueries(NotifyEvent.HostsChanged, projectID, reloadHosts);
 }
 
 // useFleetPollMs is the interval to poll host lists at: longer while the

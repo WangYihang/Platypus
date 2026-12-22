@@ -25,6 +25,7 @@ const RULES = [
     ["usage_high", "High usage", "medium", false, { metric: "disk", limit_percent: 90, high_min: 15 }, undefined],
     ["host_health", "Host health", "high", false, { min_severity: "high" }, undefined],
     ["oom_kill", "Out of memory", "medium", true, {}, 40 * MIN],
+    ["item_new", "New on a host", "medium", false, { items: ["entry", "container", "port"] }, undefined],
 ] as const;
 
 function rules() {

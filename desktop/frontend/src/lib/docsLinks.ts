@@ -3,3 +3,4 @@
 const DOCS = "https://github.com/WangYihang/Platypus/blob/main/docs";
 export const MCP_DOCS_URL = `${DOCS}/mcp.md`;
 export const MARKETPLACE_DOCS_URL = `${DOCS}/plugins/USERS.md#setting-up-a-marketplace`;
+export const RC1_AGENTS_DOCS_URL = `${DOCS}/upgrading.md#agents-of-v200-rc1`;

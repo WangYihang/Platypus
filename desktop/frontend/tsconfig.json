@@ -16,9 +16,7 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"],
-      "@wails/go/app/App": ["./src/platform/App.web"],
-      "@wails/runtime/runtime": ["./src/platform/runtime.web"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src"],

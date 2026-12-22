@@ -3,11 +3,12 @@
 Alert rules watch the data the server collects and open an alert when
 something new and worth a look happens. They are under *Alerts* in the
 web UI, whose tab counts the open ones, and there are a REST API and MCP
-tools ([below](#api)).
+tools ([below](#api)). A row opens the details, with a link to
+[what happened on the host around that time](host-timeline.md#on-the-host-page).
 
 ## Rules
 
-Every project has eight built-in rules:
+Every project has nine built-in rules:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -19,11 +20,12 @@ Every project has eight built-in rules:
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
 | Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high problem that was not there before, such as a RAID without a disk or failing memory | the finding's | no |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
+| New on a host (`item_new`) | a collection finds an [autostart entry, container or port](host-inventory.md#changes) that is new there | medium | no |
 
-Four are off because hosts reachable from the internet see failed
+Five are off because hosts reachable from the internet see failed
 logins all day, laptops and nightly shutdowns go offline every day, how
-full a disk may be differs between hosts, and `host_health` is about
-hardware, not security.
+full a disk may be differs between hosts, `host_health` is about hardware,
+not security, and every deployment brings something new.
 
 `usage_high` watches each disk, the memory or the CPU of a host, or how much
 of the time something waited for memory (`memory_pressure`, Linux), as
@@ -44,6 +46,12 @@ one alert, which names the last one. It ends after 24 hours without
 another. When the agent may not read the kernel's log, there is one per host.
 A kill opens no alert when the server hears of it more than 24 hours later, or
 when it was before the host was added.
+
+`item_new` can tell of new programs too, which every update brings. What a
+host had when it was first collected is not new. More than 10 of a kind in one
+collection are one alert. The alert names what is new; before and after are in
+the host's [Changes](host-inventory.md#changes). It does not end by itself:
+acknowledge it.
 
 ### Change and add rules
 

@@ -54,8 +54,8 @@ func (s *Service) registerAgents() {
 }
 
 // enrollAgent issues the agent's certificate from its CSR and records
-// its host. The token is spent already: a failure here needs a new
-// one, and a retry gets a new agent id.
+// its host. The token is used already; the caller gives it back when
+// this fails, and a retry gets a new agent id.
 func (s *Service) enrollAgent(ctx context.Context, c *Call, req *EnrollAgentRequest) (*Enrolled, error) {
 	svc, err := s.needPKI()
 	if err != nil {

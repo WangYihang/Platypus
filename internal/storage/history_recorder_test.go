@@ -3,6 +3,8 @@ package storage_test
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -209,5 +211,56 @@ func TestHistoryRecorder_DamagedZsh(t *testing.T) {
 				t.Fatalf("stored %q\nwant   %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestHistoryRecorder_WritesWhatChanged: entries that are the same are only
+// marked as seen; whatever differs is still written, also the hash of a
+// corrected text, by which the entry is found the next time.
+func TestHistoryRecorder_WritesWhatChanged(t *testing.T) {
+	db := newTestDB(t)
+	h := seedHostForInventoryTest(t, db, seedProject(t, db, "p", "P", seedUser(t, db, "a", user.RoleAdmin)), "alpha")
+	const damaged, good = "echo \u00c3\ufffd", "echo Ä"
+	read := func(now int64, entries ...storage.CommandHistoryEntry) map[string]storage.CommandHistoryEntry {
+		t.Helper()
+		rec := db.CommandHistory().Recorder(h.ID, h.ProjectID, now)
+		for i := range entries {
+			entries[i].Shell, entries[i].SourcePath = "zsh", historyPath
+			if err := rec.Add(t.Context(), []*storage.CommandHistoryEntry{&entries[i]}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := rec.Close(t.Context(), true); err != nil {
+			t.Fatal(err)
+		}
+		page, err := db.CommandHistory().List(t.Context(), h.ID, storage.CommandHistoryFilter{})
+		if err != nil || page.Total != 3 {
+			t.Fatalf("%d entries, %v; want 3", page.Total, err)
+		}
+		out := map[string]storage.CommandHistoryEntry{}
+		for _, e := range page.Entries {
+			out[e.Command] = e
+		}
+		return out
+	}
+	entry := func(command, user string, line int64) storage.CommandHistoryEntry {
+		return storage.CommandHistoryEntry{Command: command, Username: user, LineNo: line}
+	}
+	first := read(1, entry("a", "root", 11), entry(damaged, "root", 12), entry("c", "root", 13))
+	second := read(2, entry("a", "root", 1), entry(good, "root", 2), entry("c", "eve", 3))
+
+	want := first["a"]
+	want.LastSeenAtUnix, want.LineNo = 2, 1
+	if second["a"] != want {
+		t.Errorf("the same entry: %+v\nwant %+v", second["a"], want)
+	}
+	want = first[damaged]
+	sum := sha256.Sum256([]byte(good))
+	want.LastSeenAtUnix, want.LineNo, want.Command, want.CommandHash = 2, 2, good, hex.EncodeToString(sum[:])
+	if second[good] != want {
+		t.Errorf("the corrected entry: %+v\nwant %+v", second[good], want)
+	}
+	if e := second["c"]; e.Username != "eve" || e.ID != first["c"].ID || e.LastSeenAtUnix != 2 {
+		t.Errorf("another user: %+v", e)
 	}
 }

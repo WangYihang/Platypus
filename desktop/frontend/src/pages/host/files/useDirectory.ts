@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ListDirBrowse, ListDirPage } from "@wails/go/app/App";
-import type { BrowsePage, BrowseSort, FileEntryDTO } from "@wails/go/app/App";
+import { ListDirBrowse, ListDirPage } from "@/platform/App.web";
+import type { BrowsePage, BrowseSort, FileEntryDTO } from "@/platform/App.web";
 import { useOnValueChange } from "../../../lib/useOnValueChange";
 import { useBeforeRefresh } from "@/lib/refreshPage";
 import { usePreference } from "../../../lib/preferences";

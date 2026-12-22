@@ -13,7 +13,7 @@
 //
 //	GET /                     → dist/index.html or stub.html (no-cache)
 //	GET /favicon.ico          → dist/favicon.ico
-//	GET /assets/*filepath     → dist/assets/...    (immutable, 1y cache)
+//	GET /assets/*filepath     → dist/assets/...    (immutable, 1y cache, gzip)
 //	NoRoute                   → JSON 404 under /api/, /swagger/, etc.;
 //	                            otherwise try a real top-level file
 //	                            (manifest.webmanifest, robots.txt) and
@@ -22,16 +22,20 @@
 package webui
 
 import (
+	"bytes"
+	"compress/gzip"
 	"embed"
 	"io/fs"
 	"mime"
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/httpgzip"
 )
 
 //go:embed all:dist
@@ -50,7 +54,8 @@ var stubHTML []byte
 var apiPrefixes = []string{
 	"/api/",
 	"/swagger/",
-	"/v1/manifest/",
+	"/v1/",          // manifests and agent binaries: an agent must never get a page
+	"/.well-known/", // MCP clients look for JSON here
 	"/notify",
 	"/ws/",
 	"/install/",
@@ -79,7 +84,7 @@ func RegisterRoutes(engine *gin.Engine) {
 	// immutable cache is safe — a new build produces new hashes and
 	// the index.html (which references them, served with no-cache)
 	// updates the manifest in lockstep.
-	engine.GET("/assets/*filepath", func(c *gin.Context) {
+	engine.Match([]string{http.MethodGet, http.MethodHead}, "/assets/*filepath", func(c *gin.Context) {
 		c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		serveFile(c, sub, "assets"+c.Param("filepath"))
 	})
@@ -130,8 +135,11 @@ func spaIndex(sub fs.FS) gin.HandlerFunc {
 }
 
 func serveFile(c *gin.Context, sub fs.FS, p string) {
-	data, err := fs.ReadFile(sub, strings.TrimPrefix(p, "/"))
+	p = strings.TrimPrefix(p, "/")
+	data, err := fs.ReadFile(sub, p)
 	if err != nil {
+		// A file of another version of the server, which may come back.
+		c.Header("Cache-Control", "no-store")
 		c.Status(http.StatusNotFound)
 		return
 	}
@@ -139,5 +147,33 @@ func serveFile(c *gin.Context, sub fs.FS, p string) {
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
+	if compressible[path.Ext(p)] {
+		c.Header("Vary", "Accept-Encoding")
+		if httpgzip.Accepted(c.GetHeader("Accept-Encoding")) {
+			c.Header("Content-Encoding", "gzip")
+			data = compressed(p, data)
+		}
+	}
 	c.Data(http.StatusOK, ct, data)
+}
+
+// compressible are the files of the bundle that shrink. Fonts and images
+// are compressed already.
+var compressible = map[string]bool{".js": true, ".mjs": true, ".css": true, ".json": true, ".svg": true}
+
+// gzipped holds a func() []byte per embedded file, which compresses it the
+// first time someone asks for it: the files never change while the server
+// runs, and together take a third of their size in memory.
+var gzipped sync.Map
+
+func compressed(p string, data []byte) []byte {
+	once, _ := gzipped.LoadOrStore(p, sync.OnceValue(func() []byte {
+		var buf bytes.Buffer
+		// Only an unknown level or a failing writer is an error.
+		zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+		_, _ = zw.Write(data)
+		_ = zw.Close()
+		return buf.Bytes()
+	}))
+	return once.(func() []byte)()
 }

@@ -3,7 +3,6 @@
 package main
 
 import (
-	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,21 +69,18 @@ func envWithout(env []string, key string) []string {
 	return out
 }
 
-// upgradeExitFn is what the upgrade runner calls once a new binary is
-// installed at bin. A supervised agent (systemd and the like) exits
-// with EX_TEMPFAIL and is restarted by its supervisor. A detached
-// agent has no supervisor, so it re-executes the new binary in place
-// (same pid and session); exiting would leave it offline until the
-// next reboot.
-func upgradeExitFn(logger *slog.Logger, opts *options.Options, bin string) func(int) {
-	if !opts.Detach || bin == "" {
-		return os.Exit
-	}
-	return func(code int) {
-		env := append(envWithout(os.Environ(), daemonChildEnv), daemonChildEnv+"=1")
-		err := syscall.Exec(bin, reexecArgs(bin, os.Args[1:]), env) //nolint:gosec // G204: our own freshly verified binary
-		logger.Error("re-exec of the upgraded agent failed; exiting", slog.String("error", err.Error()))
-		os.Exit(code)
+// restartFn is how the upgrade runner starts the new binary at bin: in
+// place of this process, with the same pid, session and terminal. That is
+// right for every way an agent is started. A supervisor and a container
+// see no exit, and an agent in the background or in a terminal, which
+// nobody would start again, stays up.
+func restartFn(opts *options.Options, bin string) func() error {
+	return func() error {
+		env := envWithout(os.Environ(), daemonChildEnv)
+		if opts.Detach {
+			env = append(env, daemonChildEnv+"=1")
+		}
+		return syscall.Exec(bin, reexecArgs(bin, os.Args[1:]), env) //nolint:gosec // G204: our own freshly verified binary
 	}
 }
 

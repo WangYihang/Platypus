@@ -1,4 +1,5 @@
 import { absoluteTimestamp, fromNowPrecise } from "@/lib/time";
+import { useTick } from "@/lib/useTick";
 
 // RelativeTime shows a two-unit relative time ("1d 23h ago") with the
 // full local + UTC timestamp on hover (#494). Pass `online` for a host
@@ -14,6 +15,7 @@ export default function RelativeTime({
     online?: boolean;
     className?: string;
 }) {
+    useTick();
     const text = online ? "just now" : fromNowPrecise(value);
     const title = absoluteTimestamp(value);
     let iso: string | undefined;

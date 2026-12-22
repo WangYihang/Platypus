@@ -202,6 +202,20 @@ func (f *fleet) settled(ctx context.Context, progress func(online, collected int
 	}
 }
 
+// calm waits, for most at most, until the server asks the agents for next to
+// nothing: what it collects after the first round would count as rest.
+func (f *fleet) calm(ctx context.Context, most time.Duration) {
+	const every = 5 * time.Second
+	little := int64(200 * len(f.identities)) // at rest a third of it
+	for begin, before := time.Now(), f.traffic.bytes.Load(); time.Since(begin) < most && pause(ctx, every); {
+		now := f.traffic.bytes.Load()
+		if now-before < little {
+			return
+		}
+		before = now
+	}
+}
+
 // onlineAfter is when the given share of the agents was online.
 func (f *fleet) onlineAfter(share float64) time.Duration {
 	f.mu.Lock()

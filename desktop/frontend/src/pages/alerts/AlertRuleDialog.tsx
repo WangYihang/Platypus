@@ -12,6 +12,7 @@ import OptionSelect from "@/components/OptionSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+    type AlertItem,
     type AlertKind,
     type AlertRule,
     type AlertRuleParams,
@@ -23,7 +24,7 @@ import {
 import { useAlertChannels } from "@/lib/queries/alerts";
 
 import AlertRulePreview from "./AlertRulePreview";
-import { ALERT_KINDS, kindOf, METRICS, SEVERITIES, severityOfFinding } from "./kinds";
+import { ALERT_KINDS, kindOf, METRICS, NEW_ITEMS, SEVERITIES, severityOfFinding } from "./kinds";
 
 type Draft = Pick<AlertRule, "kind" | "name" | "severity" | "params" | "scope" | "channels">;
 
@@ -50,7 +51,10 @@ export default function AlertRuleDialog({
     const [draft, setDraft] = useState<Draft>(() => rule ?? newDraft("host_offline"));
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
     const { kind, name, severity, params, scope, channels } = draft;
-    const incomplete = !name.trim() || Object.keys(kindOf(kind)?.params ?? {}).some((p) => !params[p as keyof AlertRuleParams]);
+    const incomplete = !name.trim() || Object.keys(kindOf(kind)?.params ?? {}).some((p) => {
+        const value = params[p as keyof AlertRuleParams];
+        return Array.isArray(value) ? value.length === 0 : !value;
+    });
     const ownSeverity = !severityOfFinding(kind);
 
     async function save() {
@@ -154,10 +158,29 @@ function Params({ params, onChange }: { params: AlertRuleParams; onChange: (chan
                     ))}
                 </div>
             )}
+            {params.items && <ItemFields items={params.items} onChange={(items) => onChange({ items })} />}
             {"min_severity" in params && (
                 <SeverityField label="Findings from this severity" value={params.min_severity} onChange={(s) => onChange({ min_severity: s })} />
             )}
         </>
+    );
+}
+
+function ItemFields({ items, onChange }: { items: AlertItem[]; onChange: (items: AlertItem[]) => void }) {
+    return (
+        <fieldset className="grid gap-2 text-sm">
+            <legend className="mb-1.5 font-medium">New</legend>
+            {(Object.keys(NEW_ITEMS) as AlertItem[]).map((item) => (
+                <CheckboxLabel
+                    key={item}
+                    checked={items.includes(item)}
+                    onChange={(on) => onChange(on ? [...items, item] : items.filter((i) => i !== item))}
+                >
+                    {NEW_ITEMS[item]}
+                </CheckboxLabel>
+            ))}
+            {items.includes("program") && <p className="text-text-secondary">Updates and deployments bring new programs.</p>}
+        </fieldset>
     );
 }
 

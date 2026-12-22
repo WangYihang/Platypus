@@ -9,6 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // installSysInfo wires the staged sys-info wasm into a fresh
@@ -91,6 +92,22 @@ func TestSysInfo_Hostname(t *testing.T) {
 	}
 	if resp.GetHostname() != want {
 		t.Errorf("hostname = %q; want %q", resp.GetHostname(), want)
+	}
+}
+
+// The server learns the agent's version after an upgrade from this reply
+// alone, so it is there without the plugin's help, and without the plugin.
+func TestSysInfo_NamesTheAgentsBuild(t *testing.T) {
+	empty, err := plugin.New(plugin.Options{Paths: plugin.NewPaths(t.TempDir())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { empty.Close(context.Background()) })
+	for name, reg := range map[string]*plugin.Registry{"with the plugin": installSysInfo(t), "without": empty} {
+		resp := bridge.SysInfo(reg)(context.Background(), &v2pb.SysInfoRequest{})
+		if resp.GetBuildVersion() != version.Version || resp.GetBuildCommit() != version.Commit || resp.GetProtocolVersion() == 0 {
+			t.Errorf("%s: build %q %q, protocol %d", name, resp.GetBuildVersion(), resp.GetBuildCommit(), resp.GetProtocolVersion())
+		}
 	}
 }
 

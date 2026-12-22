@@ -257,12 +257,13 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.oomKills)
 	case storage.HasFindings(src.Source):
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.kindFindings(src.Source))
-	case src.Source == storage.AlertSourceEnv: // it has no rules
+	case itemsOnly(src.Source):
 	default:
 		return nil // of a newer release
 	}
 	if err == nil {
 		err = e.itemChanges(ctx, src, &changes)
+		in.newItems(&changes)
 	}
 	if errors.Is(err, errNoData) {
 		return e.db.Alerts().CommitSource(ctx, src, nil, storage.AlertChanges{}, in.now)

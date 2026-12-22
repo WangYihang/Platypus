@@ -59,7 +59,7 @@ type Options struct {
 
 	// --- Required / commonly set --------------------------------------
 
-	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: <this host's primary IP>:9443 (localhost:9443 when there is no route), logged at startup; set it explicitly for anything but a first try."`
+	ExternalAddr string `name:"external-addr" env:"PLATYPUS_EXTERNAL_ADDR" placeholder:"HOST:PORT" help:"Address agents reach (drives TLS cert SAN). For deployments behind NAT or DNS this differs from --listen. Empty: this host's primary IP (localhost when there is no route) and port 9443, or the host and port of --listen, logged at startup; set it explicitly for anything but a first try."`
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" default:"./data" placeholder:"PATH" help:"Persistent state root: SQLite DB, recordings, release artifacts, optional TLS cert."`
 
@@ -69,7 +69,7 @@ type Options struct {
 
 	DatabaseURLFile string `name:"database-url-file" env:"PLATYPUS_DATABASE_URL_FILE" placeholder:"PATH" help:"Read --database-url from this file (trailing newline trimmed), for a Docker/Kubernetes secret that holds the Postgres password inside the URL. Mutually exclusive with --database-url."`
 
-	DatabaseMaxConnections int `name:"database-max-connections" env:"PLATYPUS_DATABASE_MAX_CONNECTIONS" default:"30" placeholder:"N" help:"Most connections this server opens to PostgreSQL; further queries wait for a free one. All replicas together must stay below max_connections of the database (100 by default), also while a rolling update runs one more. Not used with SQLite."`
+	DatabaseMaxConnections int `name:"database-max-connections" env:"PLATYPUS_DATABASE_MAX_CONNECTIONS" default:"30" placeholder:"N" help:"Most connections this server opens to the database; further queries wait for a free one. With PostgreSQL, all replicas together must stay below its max_connections (100 by default), also while a rolling update runs one more."`
 
 	// --- Network ------------------------------------------------------
 

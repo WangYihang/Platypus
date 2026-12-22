@@ -69,6 +69,15 @@ test("host info", async ({ page }) => {
     await shoot(page, "host-info", page.getByText("/var is the fullest mount"), page.getByText("Drain it there"));
 });
 
+test("host timeline", async ({ page }) => {
+    // Room from the first row to the open one.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 1300 });
+    await page.goto(`${HOST}/timeline?failed=1`);
+    const view = page.getByTestId("host-view-body-timeline");
+    await view.getByText("19 failed logins").click();
+    await shoot(page, "host-timeline", view.getByText("root and 2 more"));
+});
+
 test("host usage", async ({ page }) => {
     await page.goto(`${HOST}/usage`);
     await shoot(page, "host-usage", page.getByRole("figure", { name: /^Disks/ }), page.getByText(/^Less full: \/home/));

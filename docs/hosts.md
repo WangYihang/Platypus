@@ -23,7 +23,8 @@ control* to let it label hosts without also approving or archiving them
 (`hosts:manage`).
 
 **Report** makes [one document about the host](host-report.md) to hand over
-or print, and **Reports** has those made before.
+or print, and **Reports** has those made before. **Timeline** has
+[what happened on the host](host-timeline.md), by day.
 
 Rules:
 
@@ -369,6 +370,12 @@ the wheel, or with two fingers. When no host has a known place, the card
 says why and offers the topology. A project without hosts does not have
 the card.
 
+With more than 50 hosts the topology draws one dot for each: green while
+its agent is connected, its border by the CPU load. The dots first show in
+rings around the server and move once the browser has arranged them by their
+links; a line below says so meanwhile. More than 1,500 hosts stay in rings,
+those with the fewest links between them and the server innermost.
+
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
 | Route (`/api/v1/projects/{pid}/…`) | |
@@ -595,7 +602,8 @@ task changes, about once a second at most; read the task again then.
 ### Upgrade agents
 
 The dialog upgrades the ticked agents to the latest published build;
-offline agents are skipped and reported. Over REST:
+offline agents are skipped and reported. Agents of v2.0.0-rc.1
+[need another way](upgrading.md#agents-of-v200-rc1). Over REST:
 
 ```sh
 curl -X POST -H "$H" "$API/agent_upgrades" \
