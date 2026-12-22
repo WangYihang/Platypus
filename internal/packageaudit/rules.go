@@ -75,14 +75,8 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 	}, Severity: low, Confidence: sure},
 )
 
-// Flags lists the rules.
-func Flags() []string {
-	out := make([]string, len(rules.Rules))
-	for i, r := range rules.Rules {
-		out[i] = r.ID
-	}
-	return out
-}
+// Flags lists the flags that have a rule.
+func Flags() []string { return rules.Flags() }
 
 const day = 24 * time.Hour
 
