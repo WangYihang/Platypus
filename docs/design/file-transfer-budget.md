@@ -1,40 +1,43 @@
-# File transfers and terminals on one link
+# A budget for what an agent link has under way
 
-**Status: proposed.** Measured with a prototype; no code is in the tree.
+All streams of an agent's connection wait in one queue. Without a limit, a
+file transfer fills it, and a key press in a terminal waits behind: 0.25 s
+beside one download at 10 Mbit/s, 0.8 s beside four.
 
-Nothing limits what a transfer has under way on an agent's connection. Can the
-budget of [port forwarding](port-forwarding.md) carry transfers too? **Yes, in
-one place and without a new protocol.**
+**How.** Each side limits what all its streams together have under way
+(`internal/link/budget.go`). The limit follows the line: it grows until the
+queue is 50 ms long, and shrinks when it is longer. Data goes in pieces of
+16 KiB. After each one the sender asks on a small stream of its own
+(`STREAM_TYPE_LINK_ARRIVALS`) whether it arrived. The answer is the clock of
+the other side, so that only the way there counts: with round trips, a
+download would slow down an upload.
 
-**How.** `link.Session` wraps the streams of file reads, writes, archives and
-uploads, and of forwarded connections. A write goes in pieces of 16 KiB
-through one budget for each link and direction. After a piece the sender
-sends a yamux ping. It waits in the same queue, so its answer says that the
-piece has arrived. Every agent answers pings: uploads improve with the server
-alone, downloads when the agent is new. Port forwarding then needs no "arrived".
+- **All streams**, not only files: also terminals, commands and streams that
+  another replica opens. 4 KiB of each may go outside the budget, so a key
+  press never waits for its turn.
+- **A slow reader** holds up its own stream only.
+- **Larger window.** With a budget, each stream may have 2 MiB under way
+  instead of 256 KiB, which makes a single transfer over a distance faster.
+- **Other versions.** Both sides say in the handshake that they have a budget.
+  If one does not, everything is as before.
+- **No answer** for 10 s: the budget is off for 30 s, then tried again.
 
-Key press in a terminal (median) and speed of all transfers, on a simulated
-line, in chunks of 256 KiB as in the file handlers (one upload: as a download):
+Key press (median) and speed of all transfers together. Real server, agent and
+file plugins on a simulated line, before and with the budget:
 
-| Line, round trip | Transfers | Today | Budget | Budget, window 2 MiB |
-|---|---|---|---|---|
-| 10 Mbit/s, 40 ms | 1 download | 231 ms, 1.06 MB/s | 112 ms, 1.22 MB/s | 111 ms, 1.24 MB/s |
-| | 4 downloads | 819 ms, 1.25 MB/s | 110 ms, 1.19 MB/s | 123 ms, 1.22 MB/s |
-| | 4 uploads | 819 ms, 1.25 MB/s | 98 ms, 1.24 MB/s | 111 ms, 1.20 MB/s |
-| 100 Mbit/s, 40 ms | 1 download | 41 ms, 4.2 MB/s | 42 ms, 4.0 MB/s | 90 ms, **12.4 MB/s** |
-| 100 Mbit/s, 200 ms | 1 download | 201 ms, 1.18 MB/s | 201 ms, **0.8-0.9 MB/s** | 201 ms, **5.1 MB/s** |
-| | 8 downloads | 201 ms, 9.4 MB/s | 203 ms, 9.5 MB/s | 251 ms, 12.4 MB/s |
+| Line, round trip | Transfers | Before | Budget |
+|---|---|---|---|
+| 10 Mbit/s, 40 ms | 1 download | 247 ms, 0.97 MB/s | 98 ms, 1.21 MB/s |
+| | 4 downloads | 823 ms, 1.3 MB/s | 86 ms, 1.23 MB/s |
+| | 4 uploads | 400 ms, 1.28 MB/s | 86 ms, 1.22 MB/s |
+| | 1 archive | 195 ms, 0.92 MB/s | 99 ms, 1.22 MB/s |
+| | 1 download, 1 upload | 247 ms, 0.96 and 0.81 MB/s | 194 ms, 1.13 and 1.09 MB/s |
+| 100 Mbit/s, 40 ms | 1 download | 57 ms, 3.3 MB/s | 86 ms, 11.9 MB/s |
+| | 1 upload | 42 ms, 2.7 MB/s | 53 ms, 7.6 MB/s |
+| 100 Mbit/s, 200 ms | 1 download | 202 ms, 1.1 MB/s | 202 ms, 5.0 MB/s |
+| | 1 upload | 202 ms, 1.0 MB/s | 202 ms, 5.1 MB/s |
+| | 8 downloads | 218 ms, 4.4 MB/s | 252 ms, 12.3 MB/s |
 
-**On a fast, distant line** the budget alone makes one download about a
-quarter slower. What holds it back there is the window of 256 KiB per stream.
-With the budget the window may grow, and one download becomes 4 times as fast
-as today. Without it a larger window does harm: 0.9 s beside one download at
-10 Mbit/s. So a side may offer 2 MiB only to a peer that has the budget.
-
-**Costs.** About 80 lines and tests, and the budget moves to `internal/link`.
-Up to 2 MiB of memory for each transfer whose reader is slow. Streams share
-equally: beside 16 busy connections one download gets a tenth of the line.
-
-**Recommendation:** budget and window together, not the budget alone.
-**Not measured:** the real file plugins and disks, archives, a line with
-losses, two replicas (the one that holds the link must read the stream's type).
+**Memory.** What a slow reader has not read waits in the memory of the side
+that receives: up to 4 MiB for each transfer, before 0.5 MiB. That is 80 MiB
+for 20 downloads that nobody reads, on the server; for uploads, on the agent.

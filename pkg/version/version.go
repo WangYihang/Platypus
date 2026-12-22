@@ -19,6 +19,8 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
+
+	"golang.org/x/mod/semver"
 )
 
 // DevVersion is the version reported by builds that were not given
@@ -101,6 +103,41 @@ func devVersion(rev string, dirty bool) string {
 // which there is no GitHub Release to fetch artifacts from.
 func IsDev(v string) bool {
 	return v == "" || strings.HasPrefix(v, DevVersion)
+}
+
+// Canonical returns v as the "vMAJOR.MINOR.PATCH[-pre][+build]" that
+// package semver understands; the "v" may be missing (0.0.0-dev, as local
+// agent releases are named). It is "" when v is not a version.
+func Canonical(v string) string {
+	v = strings.TrimSpace(v)
+	if v != "" && !strings.HasPrefix(v, "v") {
+		v = "v" + v
+	}
+	if !semver.IsValid(v) {
+		return ""
+	}
+	return v
+}
+
+// Compare orders versions by semantic versioning: 1.9.0 < 1.10.0, and
+// 2.0.0-rc.1 < 2.0.0-rc.2 < 2.0.0; build metadata does not count. What is
+// not a version sorts before every one, and two such as strings. It is
+// the one order for the server, the agents and the plugins.
+func Compare(a, b string) int {
+	va, vb := Canonical(a), Canonical(b)
+	if va == "" && vb == "" {
+		return strings.Compare(a, b)
+	}
+	return semver.Compare(va, vb)
+}
+
+// OlderRelease reports whether v is a release from before current. Dev
+// builds and what is not a version have no place in that order: false.
+func OlderRelease(v, current string) bool {
+	if Canonical(v) == "" || strings.Contains(semver.Prerelease(Canonical(v)), "dev") {
+		return false
+	}
+	return Compare(v, current) < 0
 }
 
 // IsPrerelease reports whether v carries a pre-release suffix

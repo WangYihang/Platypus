@@ -15,6 +15,7 @@ const AGENT_HINTS: Record<string, string> = {
     publisher_key_conflict:
         "This agent already trusts a different public key under the same key id. Sign with that key, or generate a new key (a new key id) with platypus-cli plugin keygen.",
     publisher_key_invalid: "The public key file is not a minisign public key.",
+    manifest_changed: "plugin.yaml changed after the plugin was signed. The author has to sign it again.",
     manifest_invalid: "The agent rejected plugin.yaml.",
     manifest_id_mismatch: "plugin.yaml names a different plugin id.",
     manifest_version_mismatch: "plugin.yaml names a different version.",

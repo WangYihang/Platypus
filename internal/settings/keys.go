@@ -33,6 +33,7 @@ const (
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
+	KeyMeshEnabled                = "mesh.enabled"
 	KeyMeshDiscoveryLAN           = "mesh.discovery_lan"
 	KeyMeshDiscoveryIntervalSec   = "mesh.discovery_interval_seconds"
 	KeyAuditRetentionDays         = "audit.retention_days"
@@ -45,6 +46,8 @@ const (
 	KeyInventoryHistoryMaxEntriesPerHost = "inventory.history_max_entries_per_host"
 	KeyInventoryAuthEventsRetentionDays  = "inventory.auth_events_retention_days"
 	KeyInventoryAuthEventsMaxPerHost     = "inventory.auth_events_max_per_host"
+	KeyInventoryChangesRetentionDays     = "inventory.changes_retention_days"
+	KeyInventoryChangesMaxPerHost        = "inventory.changes_max_per_host"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	KeyInventoryAccessIntervalHours      = "inventory.access_interval_hours"
 	// Plugin publisher trust (#475).
@@ -58,17 +61,30 @@ const (
 	KeyAlertRetentionDays = "alerts.retention_days"
 	// Host report retention (#471).
 	KeyReportRetentionDays = "reports.retention_days"
+	// KeyInspectionRetentionDays bounds how long the runs of inspections are
+	// kept (#470).
+	KeyInspectionRetentionDays = "inspections.retention_days"
+	// Uploads in parts (#565).
+	KeyUploadKeepDays  = "uploads.keep_days"
+	KeyUploadMaxSizeMB = "uploads.max_size_mb"
+	// Resource usage of hosts over time (#553).
+	KeyMetricsIntervalMinutes      = "metrics.interval_minutes"
+	KeyMetricsMinutesRetentionDays = "metrics.minutes_retention_days"
+	KeyMetricsHoursRetentionDays   = "metrics.hours_retention_days"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
 // match (or be sensible replacements for) the historical YAML
 // defaults so behaviour is unchanged when no override is present.
 const (
-	DefaultAccessTokenTTL       = 15 * time.Minute
-	DefaultRefreshTokenTTL      = 14 * 24 * time.Hour
-	DefaultPATDefaultTTL        = time.Hour
-	DefaultDistributorChannel   = "stable"
-	DefaultPresignedTTL         = 5 * time.Minute
+	DefaultAccessTokenTTL     = 15 * time.Minute
+	DefaultRefreshTokenTTL    = 14 * 24 * time.Hour
+	DefaultPATDefaultTTL      = time.Hour
+	DefaultDistributorChannel = "stable"
+	DefaultPresignedTTL       = 5 * time.Minute
+	// Off in a new deployment (#569). Migration 000085 wrote "on" for
+	// the deployments that existed before the setting.
+	DefaultMeshEnabled          = false
 	DefaultMeshDiscoveryLAN     = true
 	DefaultMeshDiscoveryIntSecs = 30
 	// 0 = keep forever. Default is conservative: don't silently
@@ -94,6 +110,18 @@ const (
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0
+
+	// DefaultInspectionRetentionDays keeps the runs of inspections forever.
+	DefaultInspectionRetentionDays = 0
+	// An upload that does not go on is given up after this many days.
+	DefaultUploadKeepDays = 7
+	// Only the free space of the host limits an upload. 0 = no limit.
+	DefaultUploadMaxSizeMB = 0
+	// Usage is measured each minute. Minutes are condensed into hours,
+	// and only the hours are kept until an admin sets a limit.
+	DefaultMetricsIntervalMinutes      = 1
+	DefaultMetricsMinutesRetentionDays = 7
+	DefaultMetricsHoursRetentionDays   = 0
 	// Command history entries not seen on their host for this many
 	// days are pruned by the inventory GC (#465). 0 = keep forever.
 	DefaultInventoryHistoryRetentionDays = 180
@@ -104,6 +132,9 @@ const (
 	// admin sets a limit.
 	DefaultInventoryAuthEventsRetentionDays = 0
 	DefaultInventoryAuthEventsMaxPerHost    = 0
+	// Changes between collections (#453) are pruned as command history is.
+	DefaultInventoryChangesRetentionDays = 180
+	DefaultInventoryChangesMaxPerHost    = 20000
 	// Connected hosts are re-collected this often (#461). 0 turns
 	// scheduled collection off.
 	DefaultInventoryScheduleIntervalHours = 24

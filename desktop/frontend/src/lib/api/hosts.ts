@@ -1,6 +1,6 @@
 import { statusOf } from "../apiError";
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
-import type { InventoryKind } from "../inventoryKinds";
+import type { InventoryKind, PolicyKind } from "../inventoryKinds";
 import { fetchRest, MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
 
 export interface Host {
@@ -20,6 +20,9 @@ export interface Host {
     // Round trip between the server and the agent. Absent while the host
     // is offline or not measured yet; in the list up to two minutes old.
     latency_ms?: number;
+    // What the host used in the last minute recorded, in percent. Absent
+    // while the host is offline or its usage is not recorded.
+    usage?: { at: number; cpu?: number; memory?: number; disk?: number; disk_mount?: string };
     // Two running agents share this host's identity and have kept cutting
     // each other's link in the last minutes. Single host only.
     duplicate_agent?: boolean;
@@ -624,7 +627,7 @@ export interface InventoryPolicy {
     updated_by?: string;
     default_redact_patterns: string[];
     /** Automatic (connect-time and scheduled) collection per kind (#461). Older servers omit it. */
-    collect?: Partial<Record<InventoryKind, boolean>>;
+    collect?: Partial<Record<PolicyKind, boolean>>;
     /** The older spelling of collect.environment / collect.command_history. */
     collect_env?: boolean;
     collect_history?: boolean;
@@ -635,7 +638,7 @@ export interface InventoryPolicyUpdate {
     redact_patterns?: string[];
     /** Drop this level's policy (a host falls back to its project's). */
     inherit?: boolean;
-    collect?: Partial<Record<InventoryKind, boolean>>;
+    collect?: Partial<Record<PolicyKind, boolean>>;
     /** Sent too, for servers that predate `collect`. */
     collect_env?: boolean;
     collect_history?: boolean;
@@ -674,7 +677,7 @@ export interface InventoryKindStatus {
     last_attempt_unix: number;
     last_success_unix: number;
     last_error?: string;
-    last_trigger?: "connect" | "manual" | "schedule";
+    last_trigger?: "connect" | "manual" | "schedule" | "alert";
     consecutive_failures: number;
     /** What the last successful collection could not read, e.g. a home it was denied (#512). */
     warnings?: string[];
@@ -903,8 +906,8 @@ export interface AgentUpgradeRequest {
 // runs the install, then returns the terminal phase + any error.
 //
 // status:
-//   "exited"      — agent reached PHASE_EXITING; supervisor will
-//                   restart it under the new binary
+//   "exited"      — agent reached PHASE_EXITING and restarts as
+//                   the new binary
 //   "failed"      — agent reported PHASE_FAILED (see error_code /
 //                   error_message for the kind)
 //   "in_progress" — server timed out waiting for terminal frame
@@ -1141,4 +1144,71 @@ export async function listProjectFindings(
     const url = `/api/v1/projects/${pid}/security-findings${qs ? "?" + qs : ""}`;
     const { findings, ...page } = await authJSON<Omit<ProjectFindingsPage, "items"> & { findings: SecurityFinding[] }>(url);
     return { items: findings, ...page };
+}
+
+// --- Usage over time (#553) ---------------------------------------
+
+export interface MetricsValue {
+    avg: number;
+    max: number;
+}
+
+/** One step. What the host did not report is absent. */
+export interface HostMetricsPoint {
+    /** Unix time the step begins at. */
+    at: number;
+    cpu?: MetricsValue;
+    memory?: MetricsValue;
+    swap?: MetricsValue;
+    load?: MetricsValue;
+    receive?: MetricsValue;
+    transmit?: MetricsValue;
+    /** Percent used at most, by mount point. */
+    disks?: Record<string, number>;
+    /** Percent of the time in which something waited. Linux only. */
+    cpu_pressure?: MetricsValue;
+    memory_pressure?: MetricsValue;
+    io_pressure?: MetricsValue;
+    /** What used most, when the host was busy. */
+    services?: ServiceUsage[];
+}
+
+export interface ServiceUsage {
+    /** A systemd unit, a container's short id or a program. */
+    name: string;
+    container?: boolean;
+    cpu: number;
+    memory: number;
+}
+
+/** A process the kernel ended because memory ran out. */
+export interface OomKill {
+    at: number;
+    /** Absent when only the number is known. */
+    process?: string;
+    pid?: number;
+    memory_bytes?: number;
+    service?: string;
+    container?: boolean;
+    /** The service reached its own limit, not the host. */
+    service_limit?: boolean;
+    count: number;
+}
+
+export interface HostMetrics {
+    since: number;
+    until: number;
+    /** Points further apart have a gap between them. */
+    step_seconds: number;
+    /** The agent can measure usage. */
+    supported: boolean;
+    /** Recording is on for this host. */
+    recording: boolean;
+    points: HostMetricsPoint[];
+    oom_kills: OomKill[];
+}
+
+export async function getHostMetrics(pid: string, hid: string, seconds: number): Promise<HostMetrics> {
+    const until = Math.floor(Date.now() / 1000);
+    return authJSON<HostMetrics>(`/api/v1/projects/${pid}/hosts/${hid}/metrics?since=${until - seconds}&until=${until}`);
 }

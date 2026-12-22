@@ -414,6 +414,34 @@ export class SessionExpiredError extends Error {
 export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
     const id = getActiveServerId();
     if (!id) throw new Error("not logged in");
+    const r = await send(id, path, init);
+
+    // Cross-server race guard: if the user switched while the fetch
+    // was in flight, reject so the caller doesn't merge a stale
+    // response into the new server's state.
+    const active = getActiveServerId();
+    if (active !== id) {
+        throw new StaleServerResponseError(id, active);
+    }
+    return refuseErrors(r);
+}
+
+/** authFetch on this server, whichever is active: for work that goes on
+ *  after the user switched to another. */
+export async function authFetchOn(serverId: string, path: string, init: RequestInit = {}): Promise<Response> {
+    return refuseErrors(await send(serverId, path, init));
+}
+
+async function refuseErrors(r: Response): Promise<Response> {
+    // 304 only answers a request that sent If-None-Match; the caller
+    // that sent it handles it (see authJSONRevalidated).
+    if (!r.ok && r.status !== 304) {
+        throw new ApiError(r.status, await r.text());
+    }
+    return r;
+}
+
+async function send(id: string, path: string, init: RequestInit): Promise<Response> {
     let session = sessions.get(id);
     if (!session) {
         // Cold path: try the persisted token before failing.
@@ -435,20 +463,6 @@ export async function authFetch(path: string, init: RequestInit = {}): Promise<R
         // /login cleanly.
         forgetServer(id);
         throw new SessionExpiredError(id);
-    }
-
-    // Cross-server race guard: if the user switched while the fetch
-    // was in flight, reject so the caller doesn't merge a stale
-    // response into the new server's state.
-    const active = getActiveServerId();
-    if (active !== id) {
-        throw new StaleServerResponseError(id, active);
-    }
-
-    // 304 only answers a request that sent If-None-Match; the caller
-    // that sent it handles it (see authJSONRevalidated).
-    if (!r.ok && r.status !== 304) {
-        throw new ApiError(r.status, await r.text());
     }
     return r;
 }

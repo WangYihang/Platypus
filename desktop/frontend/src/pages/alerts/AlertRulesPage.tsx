@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
-import Mono from "@/components/Mono";
+import { ScopeText } from "@/components/HostScope";
 import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
@@ -25,7 +25,7 @@ import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertRuleDialog from "./AlertRuleDialog";
-import { kindOf } from "./kinds";
+import { kindOf, severityOfFinding } from "./kinds";
 
 // What is open over the page; a rule of null is a new one.
 type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delete"; rule: AlertRule };
@@ -113,8 +113,8 @@ function Freshness({ every }: { every: number }) {
                     {every > 0
                         ? `Logins and the SSH audit are collected every ${every === 3600 ? "hour" : formatSeconds(every)}, so an alert on them can be that late.`
                         : "Scheduled collection is off: logins and the SSH audit are only collected when an agent connects or someone asks."}{" "}
-                    Autostart and containers are collected less often, once a day by default. A full security scan runs only when
-                    someone starts it.
+                    Autostart, containers, credential files, network security and Git repositories are collected less often, once a day by
+                    default. A full security scan runs only when someone starts it.
                 </li>
                 <li>
                     A security finding is one per host and problem: a second container that runs privileged opens no further alert.
@@ -169,12 +169,12 @@ function ruleColumns(
                 </span>
             ),
         },
-        { id: "scope", header: "Hosts", phone: "left", className: secondary, cell: (r) => <Scope {...r.scope} /> },
+        { id: "scope", header: "Hosts", phone: "left", className: secondary, cell: (r) => <ScopeText {...r.scope} /> },
         {
             id: "severity",
             header: "Severity",
             cell: (r) =>
-                r.kind === "finding_new" ? (
+                severityOfFinding(r.kind) ? (
                     <span className={secondary}>The finding’s</span>
                 ) : (
                     <Badge tone={severityTone(r.severity)}>{r.severity}</Badge>
@@ -237,19 +237,4 @@ function ruleColumns(
               ]
             : []),
     ];
-}
-
-function Scope({ tag, not_tag }: AlertRule["scope"]) {
-    if (!tag && !not_tag) return "All hosts";
-    return (
-        <>
-            {tag ? <Mono>{tag}</Mono> : "All"}
-            {not_tag && (
-                <>
-                    {" "}
-                    except <Mono>{not_tag}</Mono>
-                </>
-            )}
-        </>
-    );
 }

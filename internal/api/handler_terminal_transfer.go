@@ -380,10 +380,13 @@ func (b *terminalBridge) fromBrowser(op byte, payload []byte) {
 		}
 		return
 	}
+	// The newest answer counts: one that was not taken yet is to another
+	// question. Only this goroutine sends, so there is room after it.
 	select {
-	case t.answers <- m:
+	case <-t.answers:
 	default:
 	}
+	t.answers <- m
 }
 
 // terminalTransfer is one run of sz or rz.
@@ -727,7 +730,7 @@ type transferRow struct {
 func (t *terminalTransfer) begin(direction, name string, size int64) *transferRow {
 	r := &transferRow{t: t, name: name, savedAt: time.Now(), ft: &storage.FileTransfer{
 		ID: t.deps.IDGenerator(), ProjectID: t.host.Project, HostID: t.hostID, UserID: t.caller.UserID,
-		Direction: direction, Kind: storage.TransferKindFile, PathsJSON: pathsJSONOne(name),
+		Direction: direction, Kind: storage.TransferKindFile, PathsJSON: operations.TransferPath(name),
 		Status: storage.TransferStatusRunning, TotalBytes: max(size, 0), StartedAt: time.Now().UTC(),
 	}}
 	if err := t.deps.Recorder.Create(t.ctx, r.ft); err != nil {

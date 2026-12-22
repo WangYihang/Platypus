@@ -1,4 +1,4 @@
-// resign_system_plugins re-signs every staged plugin .wasm under
+// resign_system_plugins re-signs every staged plugin under
 // internal/server/sysplugins/embedded/system-plugins/<id>/<ver>/
 // with the current scripts/.system-signing.secret. Unlike
 // stage_system_plugins it does NOT rebuild wasm bytes — it just
@@ -17,11 +17,9 @@
 package main
 
 import (
-	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
@@ -31,8 +29,6 @@ const (
 	stagedRoot = "internal/server/sysplugins/embedded/system-plugins"
 	secretPath = "scripts/.system-signing.secret"
 )
-
-var keyIDRe = regexp.MustCompile(`(?m)^(\s*key_id:\s*)\S+`)
 
 func main() {
 	if err := run(); err != nil {
@@ -50,7 +46,6 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("decode secret: %w", err)
 	}
-	keyID := fmt.Sprintf("%016X", binary.LittleEndian.Uint64(sk.KeyID[:]))
 
 	walked := 0
 	signed := 0
@@ -68,37 +63,29 @@ func run() error {
 			fmt.Fprintf(os.Stderr, "  skip %s: %v\n", path, rdErr)
 			return nil
 		}
-		// Derive the trusted comment from the directory layout:
-		// sysplugins/<id>/<ver>/<entry>.wasm.minisig.
-		rel, _ := filepath.Rel(stagedRoot, wasmPath)
-		parts := strings.Split(rel, string(filepath.Separator))
-		comment := "platypus plugin signature"
-		if len(parts) >= 2 {
-			comment = fmt.Sprintf("%s@%s", parts[0], parts[1])
-			// Patch the sibling plugin.yaml's signature.key_id so
-			// audit views render a coherent (manifest, sig) pair.
-			yamlPath := filepath.Join(filepath.Dir(wasmPath), "plugin.yaml")
-			if raw, yErr := os.ReadFile(yamlPath); yErr == nil {
-				patched := keyIDRe.ReplaceAllString(string(raw), "${1}"+keyID)
-				if patched != string(raw) {
-					_ = os.WriteFile(yamlPath, []byte(patched), 0o644)
-				}
-			}
+		yamlPath := filepath.Join(filepath.Dir(wasmPath), "plugin.yaml")
+		raw, err := os.ReadFile(yamlPath)
+		if err != nil {
+			return err
 		}
-		sig, sErr := plugin.Sign(sk, wasmBytes, comment)
-		if sErr != nil {
-			return fmt.Errorf("sign %s: %w", wasmPath, sErr)
+		manifest := plugin.SetKeyID(raw, sk.PublicKey())
+		sig, err := plugin.SignPackage(sk, manifest, wasmBytes)
+		if err != nil {
+			return fmt.Errorf("sign %s: %w", wasmPath, err)
 		}
-		if wErr := os.WriteFile(path, []byte(plugin.EncodeSignature(sig)), 0o644); wErr != nil {
-			return wErr
+		if err := os.WriteFile(yamlPath, manifest, 0o644); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, sig, 0o644); err != nil {
+			return err
 		}
 		signed++
-		fmt.Printf("  resigned %s\n", rel)
+		fmt.Printf("  resigned %s\n", wasmPath)
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	fmt.Printf("resigned %d / %d minisig files (key %s)\n", signed, walked, keyID)
+	fmt.Printf("resigned %d / %d minisig files (key %s)\n", signed, walked, plugin.HumanKeyID(sk.PublicKey()))
 	return nil
 }

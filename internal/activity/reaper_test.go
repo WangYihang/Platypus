@@ -20,6 +20,8 @@ type fakeRetention struct {
 	bulk     int
 	alerts   int
 	reports  int
+
+	inspections int
 }
 
 func (f fakeRetention) AuditRetentionDays() int         { return f.audit }
@@ -28,6 +30,7 @@ func (f fakeRetention) ClosedSessionRetentionDays() int { return f.sessions }
 func (f fakeRetention) BulkTaskRetentionDays() int      { return f.bulk }
 func (f fakeRetention) AlertRetentionDays() int         { return f.alerts }
 func (f fakeRetention) ReportRetentionDays() int        { return f.reports }
+func (f fakeRetention) InspectionRetentionDays() int    { return f.inspections }
 
 // TestReaper_SweepPrunesFinishedJobs proves the existing retention
 // reaper also prunes finished resumable jobs per the setting (#432),

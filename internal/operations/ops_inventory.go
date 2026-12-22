@@ -142,8 +142,16 @@ func (s *Service) registerInventory() {
 	s.registerAuthEvents()
 	s.registerAutostart()
 	s.registerContainers()
+	s.registerCredentialFiles()
+	s.registerNetworkSecurity()
+	s.registerPackageAudit()
+	s.registerHardware()
+	s.registerDeveloperTools()
+	s.registerInventoryChanges()
+	s.registerGitRepositories()
 	s.registerInventoryCompare()
 	s.registerHostReport()
+	s.registerTimeline()
 }
 
 // canSeeValues reports whether the caller may see inventory values on
@@ -336,12 +344,8 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	}
 	cut := 0
 	for i, e := range page.Entries {
-		e.Command = red.Command(e.Command)
-		out.Entries[i] = HistoryEntry{CommandHistoryEntry: e}
-		if bounded {
-			out.Entries[i].Command, out.Entries[i].Truncated = clipText(e.Command, MaxHistoryCommandBytes)
-			cut += boolInt(out.Entries[i].Truncated)
-		}
+		out.Entries[i] = historyEntryFor(c, red, e)
+		cut += boolInt(out.Entries[i].Truncated)
 	}
 	if bounded {
 		out.NextCursor = nextCursor(start, len(page.Entries), page.Total)
@@ -349,6 +353,16 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	out.Redaction, out.MaskedValues = historyRedaction(red), red.Masked()
 	setViewMeta(c, out.Redaction, out.MaskedValues, len(out.Entries), cut)
 	return out, nil
+}
+
+// historyEntryFor is e as the call may see it, masked by red.
+func historyEntryFor(c *Call, red *inventory.Redactor, e storage.CommandHistoryEntry) HistoryEntry {
+	v := HistoryEntry{CommandHistoryEntry: e}
+	v.Command = red.Command(e.Command)
+	if c.Caller.Origin.bounded() {
+		v.Command, v.Truncated = clipText(v.Command, MaxHistoryCommandBytes)
+	}
+	return v
 }
 
 // historyRedactor masks commands under the host's policy alone: a
@@ -411,8 +425,11 @@ type SetInventoryPolicyRequest struct {
 	Inherit bool `json:"inherit,omitempty"`
 	// Collect switches automatic (connect-time and scheduled)
 	// collection per inventory kind ("environment", "command_history",
-	// "ssh_audit", "auth_events", "autostart", "containers"). An omitted kind is on for
-	// the first two (#461) and left as it is for the others, which older
+	// "ssh_audit", "auth_events", "autostart", "containers",
+	// "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
+	// "git_repositories") and of resource usage
+	// ("metrics", #553). An omitted kind is on for the first two (#461)
+	// and left as it is for the others, which older
 	// clients do not know.
 	Collect map[string]bool `json:"collect,omitempty"`
 	// CollectEnv / CollectHistory are the older spelling of
@@ -427,13 +444,14 @@ type SetInventoryPolicyRequest struct {
 // before the change, nil for the default.
 func (r *SetInventoryPolicyRequest) skipKinds(current *storage.InventoryPolicy) (map[string]bool, error) {
 	legacy := map[string]*bool{storage.InventoryKindEnv: r.CollectEnv, storage.InventoryKindHistory: r.CollectHistory}
+	kinds := storage.InventoryPolicyKinds()
 	for kind := range r.Collect {
-		if !slices.Contains(inventory.Kinds, kind) {
+		if !slices.Contains(kinds, kind) {
 			return nil, Errorf(apierror.CodeInvalidArgument, "collect: unknown inventory kind %q", kind)
 		}
 	}
 	skip := map[string]bool{}
-	for _, kind := range inventory.Kinds {
+	for _, kind := range kinds {
 		on, ok := r.Collect[kind]
 		if !ok {
 			set, known := legacy[kind]
@@ -511,8 +529,8 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 			v.RedactPatterns = p.RedactPatterns
 		}
 	}
-	v.Collect = make(map[string]bool, len(inventory.Kinds))
-	for _, kind := range inventory.Kinds {
+	v.Collect = map[string]bool{}
+	for _, kind := range storage.InventoryPolicyKinds() {
 		v.Collect[kind] = p == nil || !p.Skip[kind]
 	}
 	v.CollectEnv, v.CollectHistory = v.Collect[storage.InventoryKindEnv], v.Collect[storage.InventoryKindHistory]

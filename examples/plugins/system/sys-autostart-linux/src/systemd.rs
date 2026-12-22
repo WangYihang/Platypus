@@ -2,8 +2,8 @@
 //! commands they run with their drop-ins applied.
 
 use crate::entry::Entry;
+use crate::entry::Source;
 use crate::flags;
-use crate::source::Source;
 use collector::accounts::Account;
 use collector::host::DirEntry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -593,7 +593,7 @@ mod tests {
     const LIB: &str = "/usr/lib/systemd/system";
 
     fn collected(host: &FakeHost, manager: &Manager) -> (BTreeMap<String, Entry>, Vec<Item>) {
-        let page = Page::new(host, 0, 0, crate::entry::too_large);
+        let page = Page::new(host, 0, 0, Clone::clone);
         let mut src = Source::new(&page);
         collect(&mut src, manager);
         let mut entries = BTreeMap::new();

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -34,6 +35,12 @@ type Engine struct {
 	// OnChange, when set, is told after a round which projects' alerts
 	// changed. Set it before Run.
 	OnChange func(projectID string)
+	// UsageEvery, when set, is how often the usage of hosts is recorded, 0
+	// for never; else it is once a minute. Set it before Run.
+	UsageEvery func() time.Duration
+	// ItemKey, when set, is for recording what changed in the inventory.
+	// Set it before Run.
+	ItemKey changes.Key
 
 	db     *storage.DB
 	logger *slog.Logger
@@ -68,6 +75,7 @@ func (e *Engine) Run(ctx context.Context) {
 			e.report(ctx, "timer", e.Timer(ctx))
 		}
 		e.report(ctx, "poll", e.Poll(ctx))
+		e.report(ctx, "hosts", e.Hosts(ctx))
 		select {
 		case <-ctx.Done():
 			return
@@ -206,6 +214,20 @@ func subject(hostID, key string) string {
 	return hostID + " " + key
 }
 
+// input is host with the rules that count for it. The baseline moves
+// whatever they are: turning one on later must not report what is old by
+// then.
+func (e *Engine) input(ctx context.Context, host *storage.Host, rules []rule) (*input, error) {
+	in := &input{host: host, now: e.now()}
+	if host.ArchivedAt != nil {
+		return in, nil
+	}
+	var err error
+	in.all = rules
+	in.rules, err = e.inScope(ctx, host, rules)
+	return in, err
+}
+
 func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []rule) error {
 	host, err := e.db.Hosts().GetByID(ctx, src.HostID)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -218,14 +240,9 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 	if err != nil {
 		return err
 	}
-	in := &input{host: host, now: e.now()}
-	// The baseline moves whatever the rules are: turning one on later
-	// must not report what is old by then.
-	if host.ArchivedAt == nil {
-		in.all = rules
-		if in.rules, err = e.inScope(ctx, host, rules); err != nil {
-			return err
-		}
+	in, err := e.input(ctx, host, rules)
+	if err != nil {
+		return err
 	}
 	var changes storage.AlertChanges
 	var updated any
@@ -236,10 +253,16 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.securityScan)
 	case src.Source == storage.AlertSourceAuthEvents:
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.logins)
+	case src.Source == storage.AlertSourceOomKills:
+		updated, err = evaluateWith(ctx, e, in, old, &changes, e.oomKills)
 	case storage.HasFindings(src.Source):
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.kindFindings(src.Source))
+	case src.Source == storage.AlertSourceEnv: // it has no rules
 	default:
 		return nil // of a newer release
+	}
+	if err == nil {
+		err = e.itemChanges(ctx, src, &changes)
 	}
 	if errors.Is(err, errNoData) {
 		return e.db.Alerts().CommitSource(ctx, src, nil, storage.AlertChanges{}, in.now)
@@ -247,15 +270,20 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(updated)
+	baseline, err := newBaseline(updated, old)
 	if err != nil {
 		return err
 	}
-	var baseline *string
-	if s := string(raw); s != old {
-		baseline = &s
-	}
 	return e.noteChange(src.ProjectID, changes, e.db.Alerts().CommitSource(ctx, src, baseline, changes, in.now))
+}
+
+// newBaseline is what to store for updated, nil when it is old.
+func newBaseline(updated any, old string) (*string, error) {
+	raw, err := json.Marshal(updated)
+	if s := string(raw); err == nil && s != old {
+		return &s, nil
+	}
+	return nil, err
 }
 
 // noteChange passes err on, and without one remembers that changes were
@@ -304,8 +332,8 @@ func (e *Engine) inScope(ctx context.Context, host *storage.Host, rules []rule) 
 }
 
 // Timer does what no write of a source starts: the built-in rules of new
-// projects, hosts that went offline or came back, and the alerts of
-// archived hosts.
+// projects, hosts that went offline or came back, usage above a limit,
+// memory that did not run out again, and the alerts of archived hosts.
 func (e *Engine) Timer(ctx context.Context) error {
 	repo := e.db.Alerts()
 	if err := repo.EnsureBuiltinRules(ctx, "", BuiltinRules(), e.now()); err != nil {
@@ -324,10 +352,16 @@ func (e *Engine) Timer(ctx context.Context) error {
 	}
 	for _, rules := range byProject {
 		for _, r := range rules {
-			if r.Kind != storage.AlertHostOffline {
-				continue
+			var err error
+			switch r.Kind {
+			case storage.AlertHostOffline:
+				err = errors.Join(e.returned(ctx, r), e.offline(ctx, r))
+			case storage.AlertUsageHigh:
+				err = e.usage(ctx, r)
+			case storage.AlertOomKill:
+				err = e.oomOver(ctx, r)
 			}
-			if err := errors.Join(e.returned(ctx, r), e.offline(ctx, r)); err != nil {
+			if err != nil {
 				return err
 			}
 		}

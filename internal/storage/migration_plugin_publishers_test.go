@@ -10,13 +10,18 @@ import (
 // plugin_publishers and seeds plugins.allow_unknown_publishers (#475).
 const pluginPublishersMigration = "000068"
 
-// allowUnknownSeed opens a database at the release before the
-// migration, lets seed fill it, migrates it and returns the
-// plugins.allow_unknown_publishers row, if any.
 func allowUnknownSeed(t *testing.T, seed func(*DB)) (*AdminSetting, error) {
 	t.Helper()
+	return settingAfterMigration(t, pluginPublishersMigration, "plugins.allow_unknown_publishers", seed)
+}
+
+// settingAfterMigration opens a database at the release before the
+// migration, lets seed fill it, migrates it and returns the row of the
+// setting, if any.
+func settingAfterMigration(t *testing.T, migration, key string, seed func(*DB)) (*AdminSetting, error) {
+	t.Helper()
 	url := rollingURL(t)
-	old, err := openURLWith(url, migrationsBefore(t, pluginPublishersMigration))
+	old, err := openURLWith(url, migrationsBefore(t, migration))
 	if err != nil {
 		t.Fatalf("open pre-migration database: %v", err)
 	}
@@ -27,7 +32,7 @@ func allowUnknownSeed(t *testing.T, seed func(*DB)) (*AdminSetting, error) {
 		t.Fatalf("open migrated database: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	return db.AdminSettings().Get(context.Background(), "plugins.allow_unknown_publishers")
+	return db.AdminSettings().Get(context.Background(), key)
 }
 
 // A fresh database gets no row: the setting's default, false, refuses

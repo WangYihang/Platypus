@@ -279,7 +279,7 @@ export default function FileBrowser({
         const name = basename(src);
         setTransfersDrawerOpen(true);
         try {
-            await UploadFile(projectID, sessionHash, joinPath(dir.path, name), src);
+            if ((await UploadFile(projectID, sessionHash, joinPath(dir.path, name), src)) === false) return;
             toast.success(`Uploaded ${name}`);
             dir.reload();
         } catch (err) {
@@ -348,7 +348,7 @@ export default function FileBrowser({
             return;
         }
         try {
-            await WriteFile(projectID, sessionHash, joinPath(dir.path, name), [], false);
+            await WriteFile(projectID, sessionHash, joinPath(dir.path, name), new Uint8Array());
             toast.success(`Created ${name}`);
             dir.reload();
         } catch (err) {

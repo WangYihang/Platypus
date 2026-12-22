@@ -7,6 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -26,6 +27,10 @@ type HostFilesRequest struct {
 	// Path is the file the request reads, when it names one: a
 	// grant bound to one path (a preview URL) covers only that path.
 	Path string `json:"-"`
+	// GoesOn: a further request of an upload in parts. The client sends
+	// it until the host is back, so an offline agent writes no activity
+	// row.
+	GoesOn bool `json:"-"`
 }
 
 func (r *HostFilesRequest) scope() Scope { return Scope{Host: &r.HostTarget, Path: r.Path} }
@@ -37,6 +42,11 @@ type HostFiles struct {
 	Host    *storage.Host
 	allowed map[v2pb.StreamType]bool
 	sess    *link.Session
+	// StopsOnClose: closing a file or archive stream makes the agent stop
+	// sending at once.
+	StopsOnClose bool
+	// What CheckWrite goes by; set by fs_upload only.
+	canAppend, anySize bool
 }
 
 // streamTypes are the agent streams each file action may open.
@@ -46,7 +56,10 @@ var streamTypes = map[authz.Action][]v2pb.StreamType{
 		v2pb.StreamType_STREAM_TYPE_FILE_SCAN,
 		v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE,
 	},
-	authz.FilesWrite: {v2pb.StreamType_STREAM_TYPE_FILE_WRITE},
+	authz.FilesWrite: {
+		v2pb.StreamType_STREAM_TYPE_FILE_WRITE,
+		v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD,
+	},
 }
 
 // Open opens an agent stream of type typ on the handle's host. A type
@@ -92,7 +105,7 @@ func (s *Service) registerFileStreams() {
 	s.FsUpload = define(s, Spec{
 		Name: "fs_upload", Action: authz.FilesWrite, SideEffect: Destructive,
 		Audit: transferAudit("upload.file"),
-	}, s.hostFiles)
+	}, s.uploadFiles)
 	s.FsPreviewToken = define(s, Spec{
 		Name: "fs_preview_token", Action: authz.FilesRead,
 	}, s.hostGrant)
@@ -100,7 +113,7 @@ func (s *Service) registerFileStreams() {
 
 // hostFiles returns the handle for the call's host, whose agent must
 // be connected.
-func (s *Service) hostFiles(_ context.Context, c *Call, _ *HostFilesRequest) (*HostFiles, error) {
+func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (*HostFiles, error) {
 	agentID, err := needAgent(c)
 	if err != nil {
 		return nil, err
@@ -110,13 +123,19 @@ func (s *Service) hostFiles(_ context.Context, c *Call, _ *HostFilesRequest) (*H
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
+		if req.GoesOn {
+			c.skipAudit()
+		}
 		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	allowed := map[v2pb.StreamType]bool{}
 	for _, t := range streamTypes[c.Spec.Action] {
 		allowed[t] = true
 	}
-	return &HostFiles{Host: c.Host, allowed: allowed, sess: sess}, nil
+	return &HostFiles{
+		Host: c.Host, allowed: allowed, sess: sess,
+		StopsOnClose: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureFileReadStops),
+	}, nil
 }
 
 func (s *Service) hostGrant(_ context.Context, c *Call, _ *HostFilesRequest) (*HostGrant, error) {

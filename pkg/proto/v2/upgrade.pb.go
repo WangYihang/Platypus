@@ -30,7 +30,7 @@ const (
 	UpgradeProgress_PHASE_DOWNLOAD       UpgradeProgress_Phase = 3
 	UpgradeProgress_PHASE_VERIFY_SHA256  UpgradeProgress_Phase = 4
 	UpgradeProgress_PHASE_INSTALL        UpgradeProgress_Phase = 5 // atomic rename, .bak created
-	UpgradeProgress_PHASE_EXITING        UpgradeProgress_Phase = 6 // terminal: agent will os.Exit(75)
+	UpgradeProgress_PHASE_EXITING        UpgradeProgress_Phase = 6 // terminal: agent restarts as the new binary
 	UpgradeProgress_PHASE_FAILED         UpgradeProgress_Phase = 7 // terminal: error populated
 )
 

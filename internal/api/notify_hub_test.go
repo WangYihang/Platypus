@@ -158,7 +158,7 @@ func (e *notifyEnv) advance() {
 
 func (e *notifyEnv) addMember(p *storage.Project, u *user.User) {
 	e.t.Helper()
-	if err := e.db.Projects().AddMember(context.Background(), p.ID, u.ID, user.RoleViewer); err != nil {
+	if err := e.db.Projects().AddMember(context.Background(), p.ID, u.ID, user.RoleOperator); err != nil {
 		e.t.Fatal(err)
 	}
 }

@@ -40,6 +40,11 @@ both backends.
 - Write transactions are serialised database-wide with an advisory lock,
   exactly as SQLite serialises writers, so every code path behaves the same
   on both backends; reads run concurrently.
+- A server opens at most 30 connections (`--database-max-connections`);
+  queries beyond that wait for a free one. All replicas together, and one
+  more during a rolling update, must stay below `max_connections` of the
+  database (100 by default). Each replica of a cluster keeps one more
+  connection for events between replicas.
 - Timestamps are stored with microsecond precision (SQLite keeps what Go
   produces).
 - Activity search has the same semantics on both backends: case- and

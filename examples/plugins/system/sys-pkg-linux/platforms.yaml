@@ -1,10 +1,7 @@
 # See docs/design/website.md for the format.
 feature: packages
-reads: The package manager of the host, one of apt, dnf, yum, zypper or pacman.
+reads: The package manager of the host, one of apt, dnf, yum, zypper, pacman or apk. It never refreshes the package lists.
 limits:
-  - on: [suse]
-    text: The list of installed packages stays empty. The plugin asks zypper for a table without versions, which it cannot read.
-  - on: [alpine]
-    status: unsupported
-    text: The package manager of Alpine, apk, is not read.
+  - on: [linux]
+    text: dnf 5 tells what can be updated only when the agent runs as root. For another user it would first copy all package lists.
 probe: { method: list_installed, expect: packages }

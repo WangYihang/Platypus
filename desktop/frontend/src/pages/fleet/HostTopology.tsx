@@ -34,13 +34,13 @@ interface Props {
 export default function HostTopology({ projectID, pageScrolls = false }: Props) {
     const topology = useTopology(projectID);
     const { snapshot, error, refetch } = topology;
-    if (!snapshot) return <StateView state="loading" what="the mesh" error={error} onRetry={refetch} />;
+    if (!snapshot) return <StateView state="loading" what="the topology" error={error} onRetry={refetch} />;
     if (!snapshot.machines?.length && !snapshot.mesh_nodes?.length) {
         return (
             <StateView
                 state="empty"
-                title="No mesh topology yet"
-                description="Agents and the links between them appear here as the mesh comes up. The host list has every enrolled host."
+                title="No hosts in the topology yet"
+                description="Hosts appear here once they are enrolled."
             />
         );
     }
@@ -56,7 +56,7 @@ function Graph({
     projectID,
     pageScrolls,
     snapshot,
-    topology: { linkRates, machineHistory },
+    topology: { linkRates },
 }: Required<Props> & { snapshot: TopologySnapshot; topology: TopologyState }) {
     const [selectedMachine, setSelectedMachine] = useState<string | null>(null);
     const [selectedLink, setSelectedLink] = useState<string | null>(null);
@@ -81,7 +81,6 @@ function Graph({
             </div>
             <MachineDetailPanel
                 machine={machine}
-                series={machine ? machineHistory.get(machine.host_id) : undefined}
                 liveSessions={machine?.sessions ?? []}
                 onClose={() => setSelectedMachine(null)}
             />

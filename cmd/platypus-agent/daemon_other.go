@@ -4,8 +4,6 @@ package main
 
 import (
 	"errors"
-	"log/slog"
-	"os"
 
 	"github.com/WangYihang/Platypus/pkg/options"
 )
@@ -20,7 +18,6 @@ func spawnDetached(_ string) (int, error) {
 	return 0, errors.New("detach is only supported on Unix platforms")
 }
 
-// upgradeExitFn: no in-place re-exec off Unix; exit for the supervisor.
-func upgradeExitFn(_ *slog.Logger, _ *options.Options, _ string) func(int) {
-	return os.Exit
-}
+// restartFn: a process cannot replace itself off Unix, and nothing that
+// the install command sets up would start the new one.
+func restartFn(_ *options.Options, _ string) func() error { return nil }

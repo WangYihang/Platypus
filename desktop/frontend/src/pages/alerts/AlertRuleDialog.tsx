@@ -1,10 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
+import { ScopeFields } from "@/components/HostScope";
 import InlineError from "@/components/InlineError";
 import NumberInput from "@/components/NumberInput";
 import OptionSelect from "@/components/OptionSelect";
@@ -14,17 +15,15 @@ import {
     type AlertKind,
     type AlertRule,
     type AlertRuleParams,
-    type AlertRuleScope,
     type Severity,
     createAlertRule,
     previewAlertRule,
     updateAlertRule,
 } from "@/lib/api";
 import { useAlertChannels } from "@/lib/queries/alerts";
-import { useHostFilters } from "@/lib/queries/hosts";
 
 import AlertRulePreview from "./AlertRulePreview";
-import { ALERT_KINDS, SEVERITIES, kindOf } from "./kinds";
+import { ALERT_KINDS, kindOf, METRICS, SEVERITIES, severityOfFinding } from "./kinds";
 
 type Draft = Pick<AlertRule, "kind" | "name" | "severity" | "params" | "scope" | "channels">;
 
@@ -52,8 +51,7 @@ export default function AlertRuleDialog({
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
     const { kind, name, severity, params, scope, channels } = draft;
     const incomplete = !name.trim() || Object.keys(kindOf(kind)?.params ?? {}).some((p) => !params[p as keyof AlertRuleParams]);
-    // Its alerts have the severity of their finding.
-    const ownSeverity = kind !== "finding_new";
+    const ownSeverity = !severityOfFinding(kind);
 
     async function save() {
         const fields = { name: name.trim(), params, scope, channel_ids: channels.map((w) => w.id), ...(ownSeverity && { severity }) };
@@ -92,7 +90,12 @@ export default function AlertRuleDialog({
             {ownSeverity && (
                 <SeverityField label="Severity of its alerts" value={severity} onChange={(s) => set({ severity: s })} />
             )}
-            <ScopeFields projectID={projectID} scope={scope} onChange={(s) => set({ scope: { ...scope, ...s } })} />
+            <ScopeFields
+                projectID={projectID}
+                scope={scope}
+                except={{ example: "alerts=off", hint: "For hosts that should stay quiet." }}
+                onChange={(s) => set({ scope: { ...scope, ...s } })}
+            />
             <ChannelFields projectID={projectID} chosen={channels} onChange={(w) => set({ channels: w })} />
             <Preview projectID={projectID} draft={draft} disabled={incomplete} />
         </FormDialog>
@@ -111,13 +114,30 @@ const NUMBERS = [
     { key: "failures", label: "Failed logins, at least", min: 1, max: 10_000 },
     { key: "window_min", label: "Within minutes", min: 1, max: 1440 },
     { key: "offline_min", label: "Not seen for minutes", min: 2, max: 43_200 },
+    { key: "limit_percent", label: "At least %", min: 5, max: 100 },
+    { key: "high_min", label: "For minutes", min: 1, max: 1440 },
 ] as const;
+
+const METRIC_OPTIONS = Object.entries(METRICS).map(([value, { label }]) => ({ value, label }));
 
 // Params are the limits this kind of rule has.
 function Params({ params, onChange }: { params: AlertRuleParams; onChange: (change: AlertRuleParams) => void }) {
     const numbers = NUMBERS.filter((n) => n.key in params);
     return (
         <>
+            {params.metric && (
+                <Field label="Usage of">
+                    <OptionSelect
+                        aria-label="Usage of"
+                        value={params.metric}
+                        onChange={(m) => {
+                            const metric = m as keyof typeof METRICS;
+                            onChange({ metric, ...METRICS[metric].limits });
+                        }}
+                        options={METRIC_OPTIONS}
+                    />
+                </Field>
+            )}
             {numbers.length > 0 && (
                 <div className="grid gap-4 sm:grid-cols-2">
                     {numbers.map(({ key, label, min, max }) => (
@@ -138,31 +158,6 @@ function Params({ params, onChange }: { params: AlertRuleParams; onChange: (chan
                 <SeverityField label="Findings from this severity" value={params.min_severity} onChange={(s) => onChange({ min_severity: s })} />
             )}
         </>
-    );
-}
-
-// ScopeFields say which hosts a rule covers. A tag need not exist yet.
-function ScopeFields({
-    projectID,
-    scope,
-    onChange,
-}: {
-    projectID: string;
-    scope: AlertRuleScope;
-    onChange: (change: AlertRuleScope) => void;
-}) {
-    const list = useId();
-    const { data } = useHostFilters(projectID);
-    return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Only hosts with the tag" hint="A key, or key=value. Empty: all hosts.">
-                <Input list={list} className="font-mono" placeholder="env=prod" value={scope.tag ?? ""} onChange={(e) => onChange({ tag: e.target.value })} />
-            </Field>
-            <Field label="Except hosts with the tag" hint="For hosts that should stay quiet.">
-                <Input list={list} className="font-mono" placeholder="alerts=off" value={scope.not_tag ?? ""} onChange={(e) => onChange({ not_tag: e.target.value })} />
-            </Field>
-            <datalist id={list}>{data?.tag.map((t) => <option key={t.value} value={t.value} />)}</datalist>
-        </div>
     );
 }
 

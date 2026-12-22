@@ -8,7 +8,7 @@
 // without a serverId follows the active pointer.
 
 import {
-    authFetch,
+    authFetchOn,
     getSession,
     listLiveSessionIds,
     onActiveChange,
@@ -16,6 +16,7 @@ import {
 } from "./auth";
 import { getActiveServerId, getServer, onServersChange } from "./servers";
 import type { RemoteIpInfo } from "./api";
+import { wait, waitFor } from "./retryWait";
 
 type Listener = (data: unknown) => void;
 type AnyListener = (ev: { serverId: string; data: unknown }) => void;
@@ -33,6 +34,9 @@ interface Connection {
     connecting: Promise<void> | null;
     listeners: Map<string, Set<Listener>>;
     state: ConnectionState;
+    /** Failures in a row, and whether the next try is waited for. */
+    failures: number;
+    waiting: boolean;
 }
 
 const pool = new Map<string, Connection>();
@@ -94,6 +98,8 @@ function getOrCreateConnection(serverId: string): Connection {
         connecting: null,
         listeners: new Map(),
         state: "idle",
+        failures: 0,
+        waiting: false,
     };
     pool.set(serverId, c);
     return c;
@@ -101,8 +107,8 @@ function getOrCreateConnection(serverId: string): Connection {
 
 // Mint a one-shot WS ticket via the authenticated REST path; the
 // server rejects /notify upgrades without one.
-async function issueTicket(): Promise<string> {
-    const r = await authFetch("/api/v1/ws/ticket", { method: "POST" });
+async function issueTicket(serverId: string): Promise<string> {
+    const r = await authFetchOn(serverId, "/api/v1/ws/ticket", { method: "POST" });
     const j = (await r.json()) as { ticket: string };
     return j.ticket;
 }
@@ -125,29 +131,9 @@ async function connect(conn: Connection): Promise<void> {
 
     setState(conn, "connecting");
     conn.connecting = (async () => {
-        // The ticket endpoint is auth-gated; authFetch picks the
-        // active server, so we temporarily flip active for the
-        // ticket call. In practice callers only open a non-active
-        // connection via onNotifyAny, which is fine here because
-        // we're inside its first-tick setup.
-        const prevActive = getActiveServerId();
         let ticket: string;
         try {
-            const wasActive = prevActive === conn.serverId;
-            if (!wasActive) {
-                // Fetch via raw REST with this server's token, not
-                // via authFetch — flipping the active pointer would
-                // cascade unrelated re-renders.
-                const r = await fetch(profile.url + "/api/v1/ws/ticket", {
-                    method: "POST",
-                    headers: { Authorization: "Bearer " + session.sessionToken },
-                });
-                if (!r.ok) throw new Error(`ticket: ${r.status}`);
-                const j = (await r.json()) as { ticket: string };
-                ticket = j.ticket;
-            } else {
-                ticket = await issueTicket();
-            }
+            ticket = await issueTicket(conn.serverId);
         } catch (err) {
             setState(conn, "errored");
             conn.connecting = null;
@@ -172,6 +158,7 @@ async function connect(conn: Connection): Promise<void> {
             throw err;
         }
 
+        conn.failures = 0;
         setState(conn, "connected");
 
         ws.addEventListener("message", (e) => {
@@ -213,9 +200,11 @@ async function connect(conn: Connection): Promise<void> {
         });
 
         ws.addEventListener("close", () => {
+            if (conn.socket !== ws) return; // disconnect closed it
             conn.socket = null;
             conn.connecting = null;
             setState(conn, "closed");
+            void reconnect(conn);
         });
     })();
 
@@ -346,7 +335,19 @@ async function connectIfPossible(serverId: string): Promise<void> {
     } catch {
         // Errors surface via setState("errored"); swallow here so
         // the subscription itself never rejects.
+        void reconnect(conn);
     }
+}
+
+// reconnect tries again later, until the server answers or is no longer
+// signed in to. What changed in between was not pushed: see
+// onConnectionStateChange.
+async function reconnect(conn: Connection): Promise<void> {
+    if (conn.waiting) return;
+    conn.waiting = true;
+    await wait(waitFor(++conn.failures));
+    conn.waiting = false;
+    if (pool.get(conn.serverId) === conn) await connectIfPossible(conn.serverId);
 }
 
 function poolableServerIds(): string[] {
@@ -413,7 +414,6 @@ export const NotifyEvent = {
     TopologyLinkUp: "topology.link_up",
     TopologyLinkDown: "topology.link_down",
     TopologyLinkStats: "topology.link_stats",
-    TopologyMachineStats: "topology.machine_stats",
     TopologyNodeJoined: "topology.node_joined",
     TopologyNodeLeft: "topology.node_left",
     FileTransferUpdated: "file_transfer_updated",
@@ -430,6 +430,9 @@ export const NotifyEvent = {
     // A project's alerts or alert rules changed; data is
     // AlertsChangedPayload.
     AlertsChanged: "alerts_changed",
+    // An inspection changed, or a run of one began or ended; data is
+    // InspectionsChangedPayload.
+    InspectionsChanged: "inspections_changed",
 } as const;
 
 export interface BulkTaskUpdatedPayload {
@@ -439,6 +442,10 @@ export interface BulkTaskUpdatedPayload {
 }
 
 export interface AlertsChangedPayload {
+    project_id: string;
+}
+
+export interface InspectionsChangedPayload {
     project_id: string;
 }
 
@@ -507,23 +514,6 @@ export interface TopologyLinkStatsPayload {
     project_id: string;
     tick_at: string;
     links: TopologyLinkStatsEntry[];
-}
-
-export interface TopologyMachineStatsPayload {
-    project_id: string;
-    host_id: string;
-    cpu_percent: number;
-    mem_percent: number;
-    sampled_at: number;
-    sys_info?: {
-        kernel_version?: string;
-        os_distribution?: string;
-        cpu_percent?: number;
-        mem_percent?: number;
-        mem_total_bytes?: number;
-        mem_used_bytes?: number;
-        uptime_seconds?: number;
-    };
 }
 
 export interface TopologyNodeEventPayload {

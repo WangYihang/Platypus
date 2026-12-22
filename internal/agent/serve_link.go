@@ -74,9 +74,8 @@ type PluginStreamDispatcher func(ctx context.Context, t v2pb.StreamType, stream 
 
 // UpgradeHandler processes one STREAM_TYPE_AGENT_UPGRADE stream.
 // Terminal: when the install phase succeeds the handler emits a final
-// PHASE_EXITING progress frame and then deliberately terminates the
-// process so the supervisor restarts it under the new binary; the
-// handler therefore never returns from a successful upgrade. Errors
+// PHASE_EXITING progress frame and then replaces the process by the
+// new binary; the handler therefore never returns from a successful upgrade. Errors
 // are reported on-stream as PHASE_FAILED frames and surface here as
 // non-nil returns for the dispatch loop to log.
 //

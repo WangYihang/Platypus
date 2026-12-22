@@ -111,6 +111,13 @@ impl<'a, T: Serialize> Page<'a, T> {
         Ok(listed)
     }
 
+    /// read_text reads a whole file, whatever its size says.
+    pub fn read_text(&self, path: &str) -> Result<String, HostError> {
+        let text = self.host.read_text(path);
+        self.charge(text.as_ref().map_or(0, String::len));
+        text
+    }
+
     pub fn readlink(&self, path: &str) -> Result<String, HostError> {
         self.charge(0);
         self.host.readlink(path)

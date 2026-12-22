@@ -19,7 +19,8 @@ setup needs PostgreSQL and S3 object storage
 Whatever the deployment:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
-   new one.
+   new one; coming from v2.0.0-rc.1, start with
+   [what is new](whats-new.md#before-you-upgrade).
 2. Back up the database and the KEK
    ([Compose](deploy-compose.md#backup-and-restore),
    [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
@@ -243,3 +244,33 @@ replica does not see the batches of a new one and may upgrade the same
 agent twice. Agents enrolled with v2.0.0-rc.1 cannot renew
 their 30-day certificates: upgrade them before those expire
 ([agent link](agent-link.md#agents-enrolled-by-v200-rc1)).
+
+### Which agents the server offers
+
+The first of these that exists:
+
+1. `releases/` in the bucket, with S3 [object storage](object-storage.md);
+2. `releases/` in the data directory;
+3. the agents in the container image;
+4. those of a full build;
+5. the GitHub release of the server's version.
+
+The image has the agents for Linux, macOS and Windows on amd64 and arm64.
+Those for other platforms come from the GitHub release of the same version
+the first time one is needed, checked against its signature. Without access
+to it (`--release-url off`, no internet) such a host is refused as an
+unsupported platform, and **Enroll agent** says why.
+
+The first two are for agents that you publish yourself, and they outlive an
+upgrade. When the agents there are of a release before the server's, the
+server takes the next source and logs `agent_releases_outdated` with the place
+and both versions. After an upgrade from v2.0.0-rc.1 with Compose that is
+expected: its image put its agents into the data volume. To end the warning,
+delete them:
+
+```bash
+docker run --rm -v platypus_platypus_data:/data alpine:3.22 rm -r /data/releases
+```
+
+Agents that you built with `task release:dev`, and a manifest that the server
+cannot read (`agent_releases_unreadable`), are never passed over.

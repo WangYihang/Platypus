@@ -50,3 +50,49 @@ func TestIsDevAndPrerelease(t *testing.T) {
 		t.Error("IsPrerelease misclassifies")
 	}
 }
+
+func TestOlderRelease(t *testing.T) {
+	for _, tc := range []struct {
+		v, current string
+		want       bool
+	}{
+		{"v2.0.0-rc.1", "v2.0.0-rc.2", true},
+		{"v2.0.0-rc.9", "v2.0.0-rc.10", true},
+		{"v2.0.0-rc.2", "v2.0.0", true},
+		{"1.9.0", "v2.0.0", true},
+		{"v2.0.0", "v2.0.0", false},
+		{"v2.0.0+build", "v2.0.0", false},
+		{"v2.0.1", "v2.0.0", false},
+		{"0.0.0-dev", "v2.0.0", false},
+		{"v2.0.0", "v0.0.0-dev+abc", false},
+		{"", "v2.0.0", false},
+		{"nightly", "v2.0.0", false},
+		{"v2.0.0", "", false},
+	} {
+		if got := OlderRelease(tc.v, tc.current); got != tc.want {
+			t.Errorf("OlderRelease(%q, %q) = %v; want %v", tc.v, tc.current, got, tc.want)
+		}
+	}
+}
+
+func TestCompare(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"1.10.0", "1.9.0", 1},
+		{"1.9.0", "1.10.0", -1},
+		{"v1.2.3", "1.2.3", 0},
+		{"v2.0.0-rc.1", "v2.0.0-rc.2", -1},
+		{"v2.0.0-rc.10", "v2.0.0-rc.9", 1},
+		{"2.0.0", "2.0.0-rc.1", 1},
+		{"1.6.0+abc", "1.6.0", 0},
+		{"1.0.0", "garbage", 1},
+		{"garbage", "1.0.0", -1},
+		{"a", "b", -1},
+	} {
+		if got := Compare(tc.a, tc.b); got != tc.want {
+			t.Errorf("Compare(%q, %q) = %d; want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}

@@ -11,18 +11,23 @@ import { listProjects, postJSON } from "./api";
 
 // loginAsAdmin drives the login UI (NOT the API) so the post-login
 // state is authentic. Lands on /projects on success.
-export async function loginAsAdmin(page: Page): Promise<void> {
+export async function loginAsAdmin(page: Page, server = backendURL): Promise<void> {
     await page.goto(`${baseURL}/login`);
-    await fillLogin(page);
+    await fillLogin(page, ADMIN_USERNAME, ADMIN_PASSWORD, server);
     await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });
 }
 
 // fillLogin logs in on the login page that is open, wherever that leads.
-export async function fillLogin(page: Page, username = ADMIN_USERNAME, password = ADMIN_PASSWORD): Promise<void> {
+export async function fillLogin(
+    page: Page,
+    username = ADMIN_USERNAME,
+    password = ADMIN_PASSWORD,
+    server = backendURL,
+): Promise<void> {
     // Make sure we're on the Log-in tab (default), then fill via labels —
     // antd Input.Password's nested wrapper makes positional input lookups
     // brittle, but the antd Form labels are stable.
-    await page.getByLabel("Server URL", { exact: true }).fill(backendURL);
+    await page.getByLabel("Server URL", { exact: true }).fill(server);
     await page.getByLabel("Username", { exact: true }).fill(username);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Log in", exact: true }).click();

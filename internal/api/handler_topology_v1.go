@@ -210,10 +210,6 @@ func topologyMachineOf(host *storage.Host, live []*storage.Session) topologyMach
 		Sessions:    []topologySession{},
 	}
 	// Cache the cheap-to-derive sysinfo fields off the host row.
-	// Live CPU/mem land via /notify topology.machine_stats and the
-	// frontend's reducer stamps them onto the snapshot in place. We
-	// populate the slow-changing identity fields here so the panel has
-	// something to render before the first stats event lands.
 	if host.PlatformVersion != "" || host.Platform != "" || host.KernelVersion != "" {
 		machine.SysInfo = &topologySysInfo{
 			KernelVersion:   host.KernelVersion,
@@ -249,14 +245,6 @@ type linkHistoryPoint struct {
 	MsgsIn   int64     `json:"msgs_in"`
 	MsgsOut  int64     `json:"msgs_out"`
 	RTTNs    *int64    `json:"rtt_ns,omitempty"`
-}
-
-// machineHistoryPoint is the JSON shape for a single row returned by
-// GetMachineHistory.
-type machineHistoryPoint struct {
-	At         time.Time `json:"at"`
-	CPUPercent *float64  `json:"cpu_percent,omitempty"`
-	MemPercent *float64  `json:"mem_percent,omitempty"`
 }
 
 // GetLinkHistory handles
@@ -305,47 +293,6 @@ func (h *TopologyHandler) GetLinkHistory(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"points": out})
 }
 
-// GetMachineHistory handles
-// GET /api/v1/projects/:pid/topology/machines/:hid/stats?since=&until=&max=
-// The host must be in :pid (404 otherwise). since, until and max as
-// for GetLinkHistory.
-//
-// @Summary     Get the load of a host over time
-// @Description Needs hosts:read.
-// @ID          machine_history
-// @Tags        topology
-// @Produce     json
-// @Param       pid path string true "Project ID"
-// @Param       hid path string true "Host ID"
-// @Param       since query string false "From this time (RFC3339; default an hour ago)"
-// @Param       until query string false "Until this time (RFC3339; default now)"
-// @Param       max query int false "At most this many points, evenly spaced (default 500, max 2000)"
-// @Success     200 {object} object{points=[]machineHistoryPoint}
-// @Failure     403 {object} deniedJSON "missing hosts:read"
-// @Failure     404 {object} errorJSON "no such project or host"
-// @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/topology/machines/{hid}/stats [get]
-func (h *TopologyHandler) GetMachineHistory(c *gin.Context) {
-	if h.ops == nil {
-		c.JSON(http.StatusOK, gin.H{"points": []machineHistoryPoint{}})
-		return
-	}
-	res, err := h.ops.MachineHistory.Do(c.Request.Context(), restCaller(c), &operations.MachineHistoryRequest{
-		HostTarget: restHostTarget(c), Opts: parseHistoryOpts(c),
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	out := make([]machineHistoryPoint, 0, len(res.Points))
-	for _, r := range res.Points {
-		out = append(out, machineHistoryPoint{
-			At: r.At, CPUPercent: r.CPUPercent, MemPercent: r.MemPercent,
-		})
-	}
-	c.JSON(http.StatusOK, gin.H{"points": out})
-}
-
 func parseHistoryOpts(c *gin.Context) storage.LinkHistoryOpts {
 	now := time.Now().UTC()
 	since := now.Add(-1 * time.Hour)
@@ -378,6 +325,5 @@ func RegisterV1TopologyRoutes(engine *gin.Engine, h *TopologyHandler, rbac *RBAC
 	{
 		grp.GET("", h.Get)
 		grp.GET("/links/:a/:b/stats", h.GetLinkHistory)
-		grp.GET("/machines/:hid/stats", h.GetMachineHistory)
 	}
 }

@@ -11,8 +11,13 @@ in [host inventory](../host-inventory.md).
 `examples/plugins/shared/collector` is a library crate for the Linux
 collectors: the file calls behind a trait with a fake for tests, the
 accounts of `/etc/passwd` and `/home`, text cleaning, a page with its
-budgets, and the crontab line format. `sys-ssh-audit-linux`,
-`sys-cron-linux`, `sys-autostart-linux` and `sys-containers-linux` use it.
+budgets, a cursor over named sources, a file source that keeps warnings,
+the crontab line format, and the socket tables of `/proc/net` with the
+processes that have each socket. `sys-ssh-audit-linux`, `sys-cron-linux`,
+`sys-autostart-linux`, `sys-containers-linux`,
+`sys-credential-files-linux`, `sys-net-security-linux`,
+`sys-pkg-audit-linux`, `sys-net-linux`,
+`sys-hardware-linux`, `sys-devtools-linux` and `sys-git-repos-linux` use it.
 
 ## The limits a page must fit
 
@@ -474,10 +479,8 @@ refreshes its timestamps.
    - a system plugin: `scripts/task plugins:stage` builds every crate
      under `examples/plugins/system/`, signs them with the system key
      (`scripts/.system-signing.secret`) and stages them under
-     `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`;
-     commit the staged files. A collector that was mandatory before its
-     bundle was there has an exception in
-     `TestMandatorySystemPlugins_Bundled`
-     (`internal/api/plugin_sync_test.go`), which fails once it is
-     staged: remove it, and add the id to
-     `TestReconcileSystemPlugins_PrebuiltEmbed`.
+     `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`.
+     [SIGNING.md](SIGNING.md) has the steps. Until then hosts go without a
+     new collector; add its id to the two lists in
+     `TestReconcileSystemPlugins_PrebuiltEmbed`
+     (`internal/api/plugin_sync_test.go`).

@@ -74,11 +74,18 @@ var allDescriptors = []descriptorMeta{
 		Description: "How long S3 presigned download links stay valid, in seconds. Inert on the built-in filesystem store, which streams artifact bytes directly; applies once an object-store backend is configured.",
 	},
 	{
+		Key:         KeyMeshEnabled,
+		Type:        typeBool,
+		Section:     "mesh",
+		Label:       "Run the mesh",
+		Description: "Run the server's node of the mesh, a network between the server and the agents beside their own links. Hosts do not need it: every agent connects to the server directly, and agents do not join the mesh yet. Takes effect when the server restarts; the agents need no restart.",
+	},
+	{
 		Key:         KeyMeshDiscoveryLAN,
 		Type:        typeBool,
 		Section:     "mesh",
 		Label:       "LAN discovery (mDNS)",
-		Description: "Broadcast mesh presence via mDNS for auto-discovery on the local network.",
+		Description: "While the mesh runs: announce the server via mDNS and look for other members on the local network.",
 	},
 	{
 		Key:         KeyMeshDiscoveryIntervalSec,
@@ -158,6 +165,20 @@ var allDescriptors = []descriptorMeta{
 		Description: "Keep at most this many login events per host; the oldest are deleted first. 0 = no cap.",
 	},
 	{
+		Key:         KeyInventoryChangesRetentionDays,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Change retention (days)",
+		Description: "Delete what changed between collections after this many days. 0 = keep forever.",
+	},
+	{
+		Key:         KeyInventoryChangesMaxPerHost,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Change cap per host",
+		Description: "Keep at most this many changes per host; the oldest are deleted first. 0 = no cap.",
+	},
+	{
 		Key:         KeyInventoryScheduleIntervalHours,
 		Type:        typeInt,
 		Section:     "inventory",
@@ -205,6 +226,48 @@ var allDescriptors = []descriptorMeta{
 		Section:     "reports",
 		Label:       "Host report retention (days)",
 		Description: "Delete reports on hosts made more than this many days ago. Checked hourly. 0 (the default) = keep forever.",
+	},
+	{
+		Key:         KeyInspectionRetentionDays,
+		Type:        typeInt,
+		Section:     "inspections",
+		Label:       "Inspection run retention (days)",
+		Description: "Delete runs of inspections, with their results, that ended more than this many days ago. Checked hourly. 0 (the default) = keep forever. A run stores one row per host and one more per check that did not pass: a daily run on 1,000 hosts with two such checks each adds about 1.1 million rows a year.",
+	},
+	{
+		Key:         KeyUploadKeepDays,
+		Type:        typeInt,
+		Section:     "uploads",
+		Label:       "Unfinished upload retention (days)",
+		Description: "Give up an upload, and delete its data on the host, after this many days without progress: 1 to 90. For uploads started from now on.",
+	},
+	{
+		Key:         KeyUploadMaxSizeMB,
+		Type:        typeInt,
+		Section:     "uploads",
+		Label:       "Largest upload (MB)",
+		Description: "Refuse to upload larger files to a host. 0 (the default) = only the host's free space limits them.",
+	},
+	{
+		Key:         KeyMetricsIntervalMinutes,
+		Type:        typeInt,
+		Section:     "metrics",
+		Label:       "Interval (minutes)",
+		Description: "Record the CPU, memory, disk and network usage of each host this often, 60 at most. 0 = record nothing.",
+	},
+	{
+		Key:         KeyMetricsMinutesRetentionDays,
+		Type:        typeInt,
+		Section:     "metrics",
+		Label:       "Detailed usage retention (days)",
+		Description: "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
+	},
+	{
+		Key:         KeyMetricsHoursRetentionDays,
+		Type:        typeInt,
+		Section:     "metrics",
+		Label:       "Hourly usage retention (days)",
+		Description: "Delete hourly usage older than this many days. 0 = keep forever.",
 	},
 }
 
@@ -260,17 +323,26 @@ var intDefaults = map[string]int{
 	KeyInventoryHistoryMaxEntriesPerHost: DefaultInventoryHistoryMaxEntriesPerHost,
 	KeyInventoryAuthEventsRetentionDays:  DefaultInventoryAuthEventsRetentionDays,
 	KeyInventoryAuthEventsMaxPerHost:     DefaultInventoryAuthEventsMaxPerHost,
+	KeyInventoryChangesRetentionDays:     DefaultInventoryChangesRetentionDays,
+	KeyInventoryChangesMaxPerHost:        DefaultInventoryChangesMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyInventoryAccessIntervalHours:      DefaultInventoryAccessIntervalHours,
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
 	KeyReportRetentionDays:               DefaultReportRetentionDays,
+	KeyInspectionRetentionDays:           DefaultInspectionRetentionDays,
+	KeyUploadKeepDays:                    DefaultUploadKeepDays,
+	KeyUploadMaxSizeMB:                   DefaultUploadMaxSizeMB,
+	KeyMetricsIntervalMinutes:            DefaultMetricsIntervalMinutes,
+	KeyMetricsMinutesRetentionDays:       DefaultMetricsMinutesRetentionDays,
+	KeyMetricsHoursRetentionDays:         DefaultMetricsHoursRetentionDays,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean
 // settings, described generically.
 var boolDefaults = map[string]bool{
+	KeyMeshEnabled:                   DefaultMeshEnabled,
 	KeyMeshDiscoveryLAN:              DefaultMeshDiscoveryLAN,
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,

@@ -134,52 +134,76 @@ type hostListRow struct {
 }
 
 func readServices(ctx context.Context, call listCall) (*HostList, error) {
-	return readPagedList(ctx, call, "list_units", func(r hostListRow) HostListItem {
-		status, _ := r.Status.(string)
-		load := r.Load
-		if load == "loaded" {
-			load = ""
-		}
-		parts := slices.DeleteFunc([]string{load, r.Active, r.Sub, status, r.StartType}, func(s string) bool { return s == "" })
-		return HostListItem{Name: r.Name + r.Label, Value: strings.Join(parts, ", ")}
-	})
-}
-
-func readListeners(ctx context.Context, call listCall) (*HostList, error) {
-	return readPagedList(ctx, call, "list_listeners", func(r hostListRow) HostListItem {
-		return HostListItem{Name: fmt.Sprintf("%d/%s", r.LocalPort, r.Proto), Order: r.LocalPort, Value: r.LocalAddr}
-	})
-}
-
-func readPagedList(ctx context.Context, call listCall, method string, item func(hostListRow) HostListItem) (*HostList, error) {
 	out := &HostList{Items: []HostListItem{}}
-	for range listMaxPages {
-		var r struct {
-			Units      []hostListRow `json:"units"`
-			Listeners  []hostListRow `json:"listeners"`
-			TotalCount int           `json:"totalCount"`
-			HasMore    bool          `json:"hasMore"`
-			Error      string        `json:"error"`
+	total, err := readPaged(ctx, call, "list_units", func(r *pagedReply[hostListRow]) {
+		for _, u := range r.Units {
+			out.Items = append(out.Items, serviceItem(u))
 		}
-		if err := call(ctx, method, map[string]int{"offset": len(out.Items), "limit": listPageItems}, &r); err != nil {
-			return nil, err
+	})
+	out.Total = total
+	return out, err
+}
+
+func serviceItem(r hostListRow) HostListItem {
+	status, _ := r.Status.(string)
+	load := r.Load
+	if load == "loaded" {
+		load = ""
+	}
+	parts := slices.DeleteFunc([]string{load, r.Active, r.Sub, status, r.StartType}, func(s string) bool { return s == "" })
+	return HostListItem{Name: r.Name + r.Label, Value: strings.Join(parts, ", ")}
+}
+
+// readListeners leaves UDP out: the sockets of clients come and go, and an
+// older plugin does not return any.
+func readListeners(ctx context.Context, call listCall) (*HostList, error) {
+	out := &HostList{Items: []HostListItem{}}
+	total, err := readPaged(ctx, call, "list_listeners", func(r *pagedReply[hostListRow]) {
+		for _, l := range r.Listeners {
+			if !strings.HasPrefix(l.Proto, protocolUDP) {
+				out.Items = append(out.Items, HostListItem{Name: fmt.Sprintf("%d/%s", l.LocalPort, l.Proto), Order: l.LocalPort, Value: l.LocalAddr})
+			}
+		}
+	})
+	out.Total = total
+	return out, err
+}
+
+// pagedReply is a page of a plugin that pages by offset. Which list it has
+// depends on the plugin.
+type pagedReply[T any] struct {
+	Units      []T    `json:"units"`
+	Listeners  []T    `json:"listeners"`
+	TotalCount int    `json:"totalCount"`
+	HasMore    bool   `json:"hasMore"`
+	Error      string `json:"error"`
+
+	listenersNote
+}
+
+// readPaged gives each page to add. It returns how many rows the host has
+// when those are not all, else 0.
+func readPaged[T any](ctx context.Context, call listCall, method string, add func(*pagedReply[T])) (total int, err error) {
+	read := 0
+	for range listMaxPages {
+		var r pagedReply[T]
+		if err := call(ctx, method, map[string]int{"offset": read, "limit": listPageItems}, &r); err != nil {
+			return 0, err
 		}
 		if r.Error != "" {
-			return nil, errors.New(r.Error)
+			return 0, errors.New(r.Error)
 		}
-		rows := slices.Concat(r.Units, r.Listeners)
-		for _, row := range rows {
-			out.Items = append(out.Items, item(row))
-		}
+		add(&r)
+		rows := len(r.Units) + len(r.Listeners)
+		read += rows
 		if !r.HasMore {
 			// All of it, even if it shrank between two pages.
-			out.Total = 0
-			return out, nil
+			return 0, nil
 		}
-		out.Total = r.TotalCount
-		if len(rows) == 0 {
-			return out, nil
+		total = r.TotalCount
+		if rows == 0 {
+			break
 		}
 	}
-	return out, nil
+	return total, nil
 }

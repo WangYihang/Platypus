@@ -1,6 +1,10 @@
 import type { Page, Route } from "@playwright/test";
 
+import { hostChanges } from "./changes";
 import { fakeCompare } from "./compare";
+import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
+import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
+import { hostListeners } from "./listeners";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
 // offline, waiting for approval) with complete data. The real baseline agent
@@ -18,7 +22,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -74,6 +78,7 @@ function hosts(): FakeHost[] {
             public_ipv6: "2001:db8:42::11",
             security_severity_counts: { critical: 0, high: 2, medium: 1, low: 0, info: 4 },
             tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "shop" }],
+            usage: { at: now() - 60, cpu: 23.4, memory: 58.2, disk: 88, disk_mount: "/var" },
         },
         {
             ...base,
@@ -131,6 +136,51 @@ function hosts(): FakeHost[] {
             latency_ms: 0,
         },
     ];
+}
+
+// What uses most while the host is busy.
+const SERVICES = [
+    { name: "postgresql.service", cpu: 41.3, memory: 38.2 },
+    { name: "5fd0a1c3b2e4", container: true, cpu: 22.8, memory: 12.5 },
+    { name: "nginx.service", cpu: 6.1, memory: 0.9 },
+    { name: "rsync", cpu: 3.4, memory: 0.2 },
+];
+
+// usage is a day's rhythm with a busy hour, a file system that fills up,
+// and two hours without the agent.
+function usage(params: URLSearchParams, host: FakeHost) {
+    const [since, until] = ["since", "until"].map((k) => Number(params.get(k)));
+    const step = [60, 300, HOUR, 2 * HOUR].find((s) => (until - since) / s < 500)!;
+    const wave = (at: number, seconds: number) => (1 + Math.sin((at / seconds) * 2 * Math.PI)) / 2;
+    const value = (avg: number, peak = 1.4) => ({ avg, max: avg * peak });
+    const recorded = host.os === "linux";
+    const points = [];
+    for (let at = Math.ceil(since / step) * step; recorded && at < until; at += step) {
+        const ago = until - at;
+        if (ago > 9 * HOUR && ago < 11 * HOUR) continue;
+        const busy = 0.6 * wave(at, DAY) + 0.4 * wave(at, 5000) * wave(at, 1700);
+        points.push({
+            at,
+            cpu: value(8 + 45 * busy, 1.6),
+            memory: value(52 + 14 * busy, 1.05),
+            swap: value(3 + 2 * wave(at, DAY), 1),
+            load: value(0.4 + 5 * busy),
+            receive: value(4e5 + 6e6 * busy, 1.8),
+            transmit: value(2e5 + 2.5e6 * busy, 2),
+            disks: { "/": 41.2, "/var": Math.max(40, 88 - ago / 40_000), "/boot": 22.4, "/srv/data": 63 + 2 * wave(at, DAY), "/home": 12.6 },
+            cpu_pressure: value(1 + 30 * Math.max(0, busy - 0.5), 2.2),
+            memory_pressure: value(24 * Math.max(0, busy - 0.62), 3),
+            io_pressure: value(2 + 9 * wave(at, 7000), 1.8),
+            services: busy > 0.6 && until - since <= 2 * DAY ? SERVICES : undefined,
+        });
+    }
+    const oom_kills = recorded
+        ? [
+              { at: until - 40 * 60, process: "node", pid: 41873, memory_bytes: 511 * 1024 ** 2, service: "5fd0a1c3b2e4", container: true, service_limit: true, count: 1 },
+              { at: until - 7 * HOUR, process: "postgres", pid: 1182, memory_bytes: 3.4 * 1024 ** 3, service: "postgresql.service", count: 1 },
+          ].filter((k) => k.at >= since)
+        : [];
+    return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points, oom_kills };
 }
 
 // More hosts like the first, node-001 up, for lists longer than a page.
@@ -413,6 +463,186 @@ function authSummary(hidden: boolean) {
     };
 }
 
+function credentialFiles() {
+    const finding = (flag: string, severity: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `credential_files.${flag}`, severity, confidence: "high", title, evidence, remediation,
+    });
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: false,
+        items_total: 7,
+        types: { cloud: 2, git: 1, database: 1, tls_key: 1, registry: 1, env_file: 1 },
+        users: ["ada", "deploy", "root"],
+        counts: { empty_files: 2 },
+        warnings: [{ code: "permission_denied", path: "/home/ada/.gnupg", message: "permission denied" }],
+        policy_mode: "full",
+        findings: [
+            finding("readable_by_everyone", "high", "Any user can read a credential file", "/home/ada/.aws/credentials (mode 0644)", "Close it with `chmod 600`, or give it to the one group that needs it."),
+            finding("owned_by_other", "high", "Another user owns a credential file in a home", "/home/deploy/.git-credentials (owner ada)", "Set the owner with `chown`, and find out how the file got there."),
+            finding("readable_by_group", "medium", "A group can read a credential file", "/srv/shop/.env (group 1005, mode 0640)", "Check who is in the group, or close the file with `chmod g-r`."),
+            finding("protected_by_directory_only", "low", "Only a closed directory protects a credential file", "/root/.pgpass (mode 0644)", "Close the file too, with `chmod 600`."),
+        ],
+    };
+}
+
+function credentialFileList(params: URLSearchParams) {
+    const file = (kind: string, user: string, path: string, mode: number, days: number, over: object = {}) => ({
+        kind, user, path, certain: true, owner: user || "root", uid: 1000, gid: 1000, mode, size: 412, mtime_unix: now() - days * DAY, flags: [], ...over,
+    });
+    const all = [
+        file("cloud", "ada", "/home/ada/.aws/credentials", 0o644, 512, { flags: [{ flag: "readable_by_everyone", severity: "high" }] }),
+        file("cloud", "ada", "/home/ada/.config/gcloud/credentials.db", 0o600, 40, { closed_by: "/home/ada/.config/gcloud" }),
+        file("registry", "ada", "/home/ada/.docker/config.json", 0o600, 91, { certain: false }),
+        file("git", "deploy", "/home/deploy/.git-credentials", 0o600, 3, { owner: "ada", flags: [{ flag: "owned_by_other", severity: "high" }] }),
+        file("database", "root", "/root/.pgpass", 0o644, 230, { uid: 0, gid: 0, closed_by: "/root", flags: [{ flag: "protected_by_directory_only", severity: "low" }] }),
+        file("tls_key", "", "/etc/ssl/private/ssl-cert-snakeoil.key", 0o640, 800, { uid: 0, gid: 110, closed_by: "/etc/ssl/private" }),
+        file("env_file", "", "/srv/shop/.env", 0o640, 18, { certain: false, owner: "deploy", uid: 1001, gid: 1005, flags: [{ flag: "readable_by_group", severity: "medium" }] }),
+    ];
+    const q = params.get("q") ?? "";
+    const types = params.getAll("type");
+    const [user, flag] = [params.get("user"), params.get("flag")];
+    const files = all.filter((f) =>
+        `${f.path} ${f.user}`.includes(q) && (!types.length || types.includes(f.kind)) && (!user || f.user === user) &&
+        (!flag || f.flags.some((x: { flag: string }) => x.flag === flag)) && (!params.has("flagged") || f.flags.length > 0));
+    return { items: files, total: files.length };
+}
+
+function networkSecurity() {
+    const finding = (flag: string, severity: string, confidence: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `network_security.${flag}`, severity, confidence, title, evidence, remediation,
+    });
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: false,
+        items_total: 18,
+        types: { firewall: 2, listener: 7, resolver: 3, resolver_file: 1, setting: 2, certificate: 3 },
+        users: [],
+        counts: { trusted_authorities: 146 },
+        warnings: [{ code: "not_a_certificate", path: "/etc/ssl/old.pem", message: "the certificate in it cannot be read" }],
+        policy_mode: "full",
+        findings: [
+            finding("data_service_exposed", "high", "medium", "A service that often has no login can be reached from other hosts", "tcp 0.0.0.0:6379, the port of Redis, open in docker-proxy as root", "Check whether it asks for a login. Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall."),
+            finding("ipv6_not_filtered", "medium", "medium", "The firewall filters IPv4 but not IPv6", "ipv6: nftables, 0 rules", "Set the same rules for IPv6, or turn IPv6 off."),
+            finding("certificate_expired", "medium", "high", "A certificate has expired", "/etc/nginx/ssl/intranet.pem, CN=intranet.example.com, expires 2026-01-02, RSA 2048, SHA256-RSA", "Renew it and reload the service, or delete the file if it is not used."),
+            finding("database_exposed", "low", "medium", "A database can be reached from other hosts", "tcp 10.0.0.5:5432, the port of PostgreSQL, open in postgres as postgres", "Let it listen on 127.0.0.1 if only this host uses it, or allow only the hosts that need it in the firewall."),
+            finding("resolver_unknown", "low", "high", "The host asks a public DNS server that is not a well-known one", "203.0.113.53 in /etc/resolv.conf:3", "Check who runs it."),
+        ],
+    };
+}
+
+function networkSecurityItems(params: URLSearchParams) {
+    const flags = (flag?: string, severity = "medium") => (flag ? [{ flag, severity }] : []);
+    const listener = (port: number, address: string, scope: string, program: string, service: string, flag?: string, severity?: string, proto = "tcp") => ({
+        type: "listener", listener: { proto, address, port, scope, programs: program ? [{ name: program, user: program === "nginx" || program === "postgres" ? program : "root", unit: `${program}.service` }] : [], service: service || undefined }, flags: flags(flag, severity),
+    });
+    const certificate = (path: string, names: string[], issuer: string, days: number, over: object = {}, flag?: string, severity?: string) => ({
+        type: "certificate", flags: flags(flag, severity),
+        certificate: {
+            path, subject: `CN=${names[0]}`, issuer, names, names_total: names.length, not_before_unix: now() + (days - 90) * DAY, not_after_unix: now() + days * DAY,
+            key: "ECDSA P-256", signature: "ECDSA-SHA384", self_signed: false, ca: false, more: 1, ...over,
+        },
+    });
+    const resolver = (address: string, line: number, scope: string, operator?: string) => ({ type: "resolver", resolver: { address, scope, operator, path: "/etc/resolv.conf", line }, flags: [] });
+    const setting = (name: string, value: string, path: string) => ({ type: "setting", setting: { name, value, path, line: 4 }, flags: [] });
+    const all: { type: string; flags: { flag: string }[] }[] = [
+        { type: "firewall", firewall: { family: "ipv4", state: "default_deny", backend: "nftables", rules: 14 }, flags: [] } as never,
+        { type: "firewall", firewall: { family: "ipv6", state: "open", backend: "nftables", rules: 0 }, flags: flags("ipv6_not_filtered") } as never,
+        listener(22, "0.0.0.0", "all", "sshd", "SSH"),
+        listener(443, "::", "all", "nginx", "HTTPS", undefined, undefined, "tcp6"),
+        listener(6379, "0.0.0.0", "all", "docker-proxy", "Redis", "data_service_exposed", "high"),
+        listener(51820, "0.0.0.0", "all", "", "WireGuard", undefined, undefined, "udp"),
+        listener(5432, "10.0.0.5", "private", "postgres", "PostgreSQL", "database_exposed", "low"),
+        listener(53, "127.0.0.53", "loopback", "systemd-resolve", "DNS", undefined, undefined, "udp"),
+        listener(9000, "127.0.0.1", "loopback", "php-fpm", ""),
+        resolver("10.0.0.2", 1, "private"), resolver("1.1.1.1", 2, "public", "Cloudflare"), resolver("203.0.113.53", 3, "public"),
+        { type: "resolver_file", resolver_file: { path: "/etc/resolv.conf", mode: 0o644, uid: 0 }, flags: [] } as never,
+        setting("search", "example.com", "/etc/resolv.conf"), setting("DNSSEC", "no", "/etc/systemd/resolved.conf"),
+        certificate("/etc/nginx/ssl/intranet.pem", ["intranet.example.com"], "CN=Example Internal CA,O=Example", -40, { key: "RSA 2048", signature: "SHA256-RSA" }, "certificate_expired"),
+        certificate("/etc/letsencrypt/live/example.com/cert.pem", ["example.com", "www.example.com", "shop.example.com"], "CN=E7,O=Let's Encrypt,C=US", 61),
+        certificate("/etc/ssl/certs/ssl-cert-snakeoil.pem", ["web"], "CN=web", 2900, { self_signed: true, key: "RSA 2048", signature: "SHA256-RSA", more: 0 }),
+    ];
+    const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
+    const items = all.filter((i) =>
+        JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) &&
+        (!flag || i.flags.some((x) => x.flag === flag)) && (!params.has("flagged") || i.flags.length > 0));
+    return { items, total: items.length };
+}
+
+/** The answer of a check of the files, and what it adds to the audit. */
+const fileCheck = () => ({ manager: "apt", checked_at_unix: now() - 60, changed_total: 2, not_read: 1 });
+
+function packageAudit(checked = false) {
+    const finding = (flag: string, severity: string, confidence: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `package_audit.${flag}`, severity, confidence, title, evidence, remediation,
+    });
+    return {
+        host_id: "host-web",
+        collected: true,
+        collected_at_unix: now() - 2 * HOUR,
+        incomplete: false,
+        items_total: 14,
+        types: { updates: 1, automatic_updates: 1, restart: 1, update: 5, repository: 3, key: 3, ...(checked && { file_check: 1, changed_file: 2 }) },
+        users: [],
+        counts: {},
+        warnings: [],
+        policy_mode: "full",
+        findings: [
+            finding("repository_not_signed", "medium", "high", "Packages of a repository are installed without a check of who made them", "packages.example.com stable in /etc/apt/sources.list.d/example.list:1, trusted=yes, https://packages.example.com/apt", "Add the key of the repository and turn the check on again: remove the setting that the evidence names."),
+            finding("security_updates_pending", "medium", "high", "Security updates are not installed", "pending updates that fix a security flaw: 2 of 5, not marked: 1", "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`."),
+            finding("restart_needed", "medium", "medium", "The host needs a restart to finish an update", "A newer kernel is installed than the one that runs, running 6.1.0-28-amd64, newest installed 6.1.0-31-amd64", "Restart the host when it suits."),
+            finding("lists_outdated", "low", "high", "The host has not looked for updates for a long time", "last refreshed 2026-01-02", "Refresh the lists with `apt update` and find out why it does not happen by itself."),
+            finding("repository_over_http", "low", "high", "Packages are fetched over plain HTTP", "deb.debian.org bookworm in /etc/apt/sources.list:1, http://deb.debian.org/debian", "Use https:// in the address if the server offers it."),
+        ],
+    };
+}
+
+/** What the host's package manager says: with apt, or with pacman, which does
+ *  not mark security updates. */
+type Packages = "apt" | "pacman";
+
+function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", checked = false) {
+    const flags = (flag?: string, severity = "medium") => (flag ? [{ flag, severity }] : []);
+    const update = (name: string, installed: string, available: string, repository: string, security: string, flag?: string) => ({
+        type: "update", update: { name, arch: "amd64", installed, available, repository, security }, flags: flags(flag),
+    });
+    const repository = (name: string, url: string, line: number, path: string, over: object = {}, flag?: string, severity?: string) => ({
+        type: "repository", flags: flags(flag, severity),
+        repository: { manager: "apt", name, urls: [url], urls_total: 1, plain_http: url.startsWith("http:"), enabled: true, signed: "yes", keys: [], login: false, path, line, ...over },
+    });
+    const key = (name: string, fingerprint: string, path: string, all: boolean) => ({ type: "key", key: { manager: "apt", name, fingerprint, path, all_repositories: all }, flags: [] });
+    const refreshed_unix = now() - 9 * DAY;
+    const numbers = manager === "apt"
+        ? { manager, total: 5, listed: 5, security: "partly_known", security_total: 2, not_marked: 1, refreshed_unix }
+        : { manager, total: 5, listed: 5, security: "not_known", security_reason: "this package manager does not mark security updates", refreshed_unix };
+    const all: { type: string; flags: { flag: string }[] }[] = [
+        { type: "updates", updates: numbers, flags: flags("lists_outdated", "low") } as never,
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "apt-daily.timer", value: "enabled" }] }, flags: [] } as never,
+        { type: "restart", restart: { state: "needed", reason: "A newer kernel is installed than the one that runs.", running: "6.1.0-28-amd64", newest: "6.1.0-31-amd64" }, flags: flags("restart_needed") } as never,
+        update("libssl3", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
+        update("openssl", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
+        update("base-files", "12.4+deb12u8", "12.4+deb12u9", "stable", "no"),
+        update("example-agent", "4.1.0", "4.2.0", "packages.example.com", "not_marked"),
+        update("tzdata", "2024a-0+deb12u1", "2025a-0+deb12u1", "stable-updates", "no"),
+        repository("packages.example.com stable", "https://packages.example.com/apt", 1, "/etc/apt/sources.list.d/example.list", { signed: "no", setting: "trusted=yes", login: true }, "repository_not_signed"),
+        repository("deb.debian.org bookworm", "http://deb.debian.org/debian", 1, "/etc/apt/sources.list", {}, "repository_over_http", "low"),
+        repository("security.debian.org bookworm-security", "https://security.debian.org/debian-security", 2, "/etc/apt/sources.list"),
+        key("Debian Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-automatic.asc", true),
+        key("Debian Security Archive Automatic Signing Key (12/bookworm) <ftpmaster@debian.org>", "05AB90340C0C5E797F44A8C8254CF3B5AEC0A8F0", "/etc/apt/trusted.gpg.d/debian-archive-bookworm-security-automatic.asc", true),
+        key("Example Packages <packages@example.com>", "0123456789ABCDEF0123456789ABCDEF01234567", "/etc/apt/keyrings/example.gpg", false),
+        ...(checked ? [{ type: "file_check", file_check: fileCheck(), flags: flags("files_changed") }] : []),
+        ...(checked ? ["/usr/bin/tar", "/usr/lib/x86_64-linux-gnu/libz.so.1.2.13"] : []).map((path) => ({ type: "changed_file", changed_file: { path }, flags: flags("files_changed") })),
+    ];
+    const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
+    const items = all.filter((i) =>
+        JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) &&
+        (!flag || i.flags.some((x) => x.flag === flag)) && (!params.has("flagged") || i.flags.length > 0));
+    return { items, total: items.length };
+}
+
 function containers() {
     return {
         host_id: "host-web",
@@ -563,6 +793,9 @@ function authEvents(params: URLSearchParams, hidden: boolean) {
         { id: "e4", kind: "login_failed", success: false, user: "root", remote_ip: "203.0.113.200", method: "password", count: 5, ts_us: at(HOUR + 60), sources: ["journal"] },
         { id: "e5", kind: "login", success: true, user: "deploy", remote_ip: "198.51.100.77", method: "publickey", ts_us: at(5 * HOUR), sources: ["journal", "wtmp"], session: { ended_us: at(4 * HOUR), seconds: HOUR, end: "logout" } },
         { id: "e6", kind: "boot", ts_us: at(41 * DAY), sources: ["wtmp"] },
+        { id: "e7", kind: "boot", ts_us: at(60 * DAY), sources: ["wtmp"] },
+        { id: "e8", kind: "shutdown", ts_us: at(60 * DAY + 90), sources: ["wtmp"] },
+        { id: "e9", kind: "boot", ts_us: at(103 * DAY), sources: ["wtmp"] },
     ];
     const [kind, user, result] = ["kind", "user", "result"].map((k) => params.get(k));
     const events = all.filter(
@@ -580,6 +813,8 @@ export interface FleetOptions {
     role?: "viewer" | "operator" | "admin";
     // The SSH and login collectors are not on the host.
     noCollectors?: boolean;
+    /** The package manager of host-web. */
+    packages?: Packages;
     // Nothing has been collected yet.
     empty?: boolean;
     // How many approved hosts there are besides the four.
@@ -593,6 +828,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false } = options;
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
+    let filesChecked = false;
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
         route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -624,6 +860,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("auth_events", sys("logins-linux")[0], noCollectors),
                 kind("autostart", sys("autostart-linux")[0], noCollectors),
                 kind("containers", sys("containers-linux")[0], noCollectors),
+                kind("credential_files", sys("credential-files-linux")[0], noCollectors),
+                kind("network_security", sys("net-security-linux")[0], noCollectors),
+                kind("package_audit", sys("pkg-audit-linux")[0], noCollectors),
+                kind("hardware", sys("hardware-linux")[0], noCollectors),
+                kind("developer_tools", sys("devtools-linux")[0], noCollectors),
+                kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
             ],
         };
     };
@@ -669,6 +911,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                     tags: host.tags ?? [],
                     can_edit: role === "admin",
                 });
+            case "/metrics":
+                return reply(route, usage(url.searchParams, host));
             case "/control-proof":
                 return reply(route, {
                     token: "pp-3f8a-61cd-e072",
@@ -699,6 +943,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             }
             case "/auth-events/refresh":
                 return reply(route, { new_events: 4, coverage: coverage() });
+            case "/listeners":
+                return reply(route, hostListeners(url));
             case "/autostart":
                 return reply(route, nothing ? { ...autostart(), collected: false, incomplete: false, entries_total: 0 } : autostart());
             case "/autostart/entries":
@@ -711,6 +957,47 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, containerImages(url.searchParams));
             case "/containers/refresh":
                 return reply(route, { containers: 4, images: 3, findings: { critical: 1, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/credential-files":
+                return reply(route, nothing ? { ...credentialFiles(), collected: false, incomplete: false, items_total: 0 } : credentialFiles());
+            case "/credential-files/files":
+                return reply(route, credentialFileList(url.searchParams));
+            case "/credential-files/refresh":
+                return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
+            case "/package-audit":
+                return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit(filesChecked));
+            case "/package-audit/items":
+                return reply(route, packageAuditItems(url.searchParams, options.packages, filesChecked));
+            case "/package-audit/check-files":
+                filesChecked = true;
+                return reply(route, fileCheck());
+            case "/package-audit/refresh":
+                return reply(route, { items: 14, findings: { critical: 0, high: 0, medium: 4, low: 1, info: 0 } });
+            case "/network-security":
+                return reply(route, nothing ? { ...networkSecurity(), collected: false, incomplete: false, items_total: 0 } : networkSecurity());
+            case "/network-security/items":
+                return reply(route, networkSecurityItems(url.searchParams));
+            case "/network-security/refresh":
+                return reply(route, { items: 18, findings: { critical: 0, high: 1, medium: 2, low: 2, info: 0 } });
+            case "/hardware":
+                return reply(route, nothing ? { ...hardware(), collected: false, incomplete: false, items_total: 0 } : hardware());
+            case "/hardware/items":
+                return reply(route, hardwareItems(url.searchParams, hidden));
+            case "/hardware/refresh":
+                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
+            case "/changes":
+                return reply(route, hostChanges(url.searchParams, hidden, nothing));
+            case "/developer-tools":
+                return reply(route, { ...developerTools(), collected: !nothing });
+            case "/developer-tools/items":
+                return reply(route, toolList(url.searchParams));
+            case "/developer-tools/refresh":
+                return reply(route, { items: 9, findings: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } });
+            case "/git-repositories":
+                return reply(route, { ...gitRepositories(), collected: !nothing });
+            case "/git-repositories/items":
+                return reply(route, repositoryList(url.searchParams));
+            case "/git-repositories/refresh":
+                return reply(route, { items: 5, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
             default:
@@ -720,15 +1007,20 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
 
     await page.route(/\/api\/v1\/projects\/[^/]+\/(hosts|agents)(\/|\?|$)/, async (route) => {
         const url = new URL(route.request().url());
-        // A plugin asked over the agent link: nothing to report.
-        if (url.pathname.endsWith("/agents/bulk/plugin_call")) return reply(route, { results: [{ ok: true }] });
+        // A plugin asked over the agent link: only the journal has something to report.
+        if (url.pathname.endsWith("/agents/bulk/plugin_call")) {
+            const call = route.request().postDataJSON() as { plugin_id: string; payload: string };
+            if (!call.plugin_id.endsWith("sys-journald-linux")) return reply(route, { results: [{ ok: true }] });
+            const answer = kernelLog(JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery);
+            return reply(route, { results: [{ ok: true, payload: Buffer.from(JSON.stringify(answer)).toString("base64") }] });
+        }
         const [, scope, id, rest = ""] = url.pathname.match(/\/(hosts|agents)(?:\/([^/]+)(\/.*)?)?$/) ?? [];
         if (route.request().method() !== "GET") calls.push(`${route.request().method()} ${url.pathname.replace(/.*\/projects\/[^/]+/, "")}`);
         const pending = fleet.filter((h) => h.approval_status === "pending");
         if (scope === "agents") {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
-                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers/.test(p)) : INSTALLED;
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware|devtools|git-repos/.test(p)) : INSTALLED;
                 return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();

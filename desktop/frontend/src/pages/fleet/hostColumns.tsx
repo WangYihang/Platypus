@@ -3,6 +3,7 @@ import Mono from "@/components/Mono";
 import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import RemoteAddr from "@/components/RemoteAddr";
+import UsageBar from "@/components/UsageBar";
 import { Badge } from "@/components/ui/badge";
 import type { AgentUpgradeSummary, Host, HostFacet, HostFilterValues } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
@@ -59,6 +60,31 @@ function HostStatus({ host }: { host: Host }) {
             {host.approval_status === "rejected" ? STATUS.rejected : label}
         </Badge>
     );
+}
+
+type Usage = NonNullable<Host["usage"]>;
+
+// usageColumn is a column of what the hosts use now, in percent.
+function usageColumn(
+    id: string,
+    header: string,
+    percent: (u: Usage) => number | undefined,
+    title?: (u: Usage) => string | undefined,
+): ServerColumn<Host> {
+    return {
+        id,
+        header,
+        hidden: true,
+        cell: ({ usage }) => {
+            const value = usage && percent(usage);
+            if (value === undefined) return nothing;
+            return (
+                <span title={title?.(usage!)}>
+                    <UsageBar value={value} label={header} />
+                </span>
+            );
+        },
+    };
 }
 
 // hostColumns are the columns of the host table. Those the server can
@@ -154,6 +180,9 @@ export function hostColumns({
             className: secondary,
             cell: (h) => formatBytes(h.mem_total_bytes),
         },
+        usageColumn("cpu_used", "CPU used", (u) => u.cpu),
+        usageColumn("memory_used", "Memory used", (u) => u.memory),
+        usageColumn("disk_used", "Fullest disk", (u) => u.disk, (u) => u.disk_mount),
         { id: "egress_ip", header: "Egress IP", hidden: true, className: secondary, cell: (h) => mono(h.egress_ip) },
         { id: "machine_id", header: "Machine ID", hidden: true, className: secondary, cell: (h) => mono(h.machine_id) },
         {

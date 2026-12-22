@@ -25,6 +25,13 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
+// StampBuild writes this agent's build into resp. It is on every reply,
+// because the server learns from it that an upgrade took place.
+func StampBuild(resp *v2pb.SysInfoResponse) {
+	resp.BuildVersion, resp.BuildCommit, resp.BuildDate = version.Version, version.Commit, version.Date
+	resp.ProtocolVersion = link.ProtocolVersion
+}
+
 // CollectSysInfo gathers a rich snapshot of the agent host: OS /
 // kernel / platform, hardware totals, live CPU / memory / disk,
 // network interfaces, logged-in users, etc. All gopsutil calls are
@@ -47,14 +54,8 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 		// understands Interfaces.
 		NetworkInterfaces: map[string]string{}, //nolint:staticcheck // SA1019: wire compat with older servers
 		SampledAtUnix:     time.Now().Unix(),
-		// Build identity travels on every refresh so server-side host
-		// rows stay accurate after a self-upgrade swap. Sourced from
-		// pkg/version (ldflags-injected at release time).
-		BuildVersion:    version.Version,
-		BuildCommit:     version.Commit,
-		BuildDate:       version.Date,
-		ProtocolVersion: link.ProtocolVersion,
 	}
+	StampBuild(resp)
 
 	if hn, err := os.Hostname(); err == nil {
 		resp.Hostname = hn
@@ -166,21 +167,42 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 }
 
 // collectDisks fills both the aggregate (disk_total / disk_used) and
-// per-partition detail. We only consider "real" partitions — gopsutil
-// returns every mount, including docker overlays and tmpfs; those
-// inflate totals and clutter the UI so we filter by fstype.
+// per-partition detail.
 func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
+	for _, d := range fileSystems(ctx, func(string) bool { return false }) {
+		resp.DiskTotal += d.usage.Total
+		resp.DiskUsed += d.usage.Used
+		resp.Disks = append(resp.Disks, &v2pb.DiskPartition{
+			Device:     d.part.Device,
+			Mountpoint: d.part.Mountpoint,
+			Fstype:     d.usage.Fstype,
+			TotalBytes: d.usage.Total,
+			UsedBytes:  d.usage.Used,
+		})
+	}
+}
+
+type fileSystem struct {
+	part  diskinfo.PartitionStat
+	usage *diskinfo.UsageStat
+}
+
+// fileSystems lists the "real" file systems, each once, without those
+// whose type skip matches. gopsutil returns every mount, including docker
+// overlays and tmpfs; those inflate totals and clutter the UI so we filter
+// by fstype.
+func fileSystems(ctx context.Context, skip func(fstype string) bool) []fileSystem {
 	// all=true is required for containerized agents: gopsutil's
 	// filtered mode hides the container's overlay root mount.
 	parts, err := diskinfo.PartitionsWithContext(ctx, true)
 	if err != nil {
-		return
+		return nil
 	}
 	overlayRoot := hasOverlayRoot(parts)
 	seen := map[string]bool{}
-	var totalAll, usedAll uint64
+	var out []fileSystem
 	for _, p := range parts {
-		if !includePartition(p, overlayRoot) {
+		if skip(p.Fstype) || !includePartition(p, overlayRoot) {
 			continue
 		}
 		key := p.Device
@@ -195,18 +217,9 @@ func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
 		if err != nil || usage == nil {
 			continue
 		}
-		totalAll += usage.Total
-		usedAll += usage.Used
-		resp.Disks = append(resp.Disks, &v2pb.DiskPartition{
-			Device:     p.Device,
-			Mountpoint: p.Mountpoint,
-			Fstype:     usage.Fstype,
-			TotalBytes: usage.Total,
-			UsedBytes:  usage.Used,
-		})
+		out = append(out, fileSystem{part: p, usage: usage})
 	}
-	resp.DiskTotal = totalAll
-	resp.DiskUsed = usedAll
+	return out
 }
 
 func hasOverlayRoot(parts []diskinfo.PartitionStat) bool {

@@ -119,6 +119,12 @@ func (r *Registry) DistributorPresignedTTL() time.Duration {
 	})
 }
 
+// MeshEnabled reports whether the server runs its mesh node (#569). It is
+// read once, when the server starts.
+func (r *Registry) MeshEnabled() bool {
+	return r.getBool(KeyMeshEnabled, func() bool { return boolDefaults[KeyMeshEnabled] })
+}
+
 // MeshDiscoveryLAN controls whether the mesh mDNS broadcaster runs.
 // Defaults to on; admin can disable via DB override.
 func (r *Registry) MeshDiscoveryLAN() bool {
@@ -174,10 +180,46 @@ func (r *Registry) AlertRetentionDays() int {
 	return r.intSetting(KeyAlertRetentionDays)
 }
 
+// InspectionRetentionDays is the number of days the runs of inspections are
+// kept before the reaper deletes them; 0 keeps them forever.
+func (r *Registry) InspectionRetentionDays() int {
+	return r.intSetting(KeyInspectionRetentionDays)
+}
+
 // ReportRetentionDays is the number of days host reports are kept before
 // the retention reaper deletes them (#471). 0 = keep forever.
 func (r *Registry) ReportRetentionDays() int {
 	return r.intSetting(KeyReportRetentionDays)
+}
+
+// UploadKeep is how long an upload in parts is kept without progress
+// (#565), within what agents accept.
+func (r *Registry) UploadKeep() time.Duration {
+	return time.Duration(min(max(r.intSetting(KeyUploadKeepDays), 1), 90)) * 24 * time.Hour
+}
+
+// UploadMaxBytes is the largest file that may be uploaded in parts
+// (#565). 0 = no limit.
+func (r *Registry) UploadMaxBytes() int64 {
+	return int64(max(r.intSetting(KeyUploadMaxSizeMB), 0)) * 1_000_000
+}
+
+// MetricsInterval is how often a host's resource usage is recorded
+// (#553), an hour at most: the hours are made of it. 0 = never.
+func (r *Registry) MetricsInterval() time.Duration {
+	return min(max(time.Duration(r.intSetting(KeyMetricsIntervalMinutes)), 0), 60) * time.Minute
+}
+
+// MetricsMinutesRetentionDays is how long a host's usage per minute is
+// kept once it is condensed into hours. 0 = keep forever.
+func (r *Registry) MetricsMinutesRetentionDays() int {
+	return r.intSetting(KeyMetricsMinutesRetentionDays)
+}
+
+// MetricsHoursRetentionDays is how long a host's usage per hour is kept.
+// 0 = keep forever.
+func (r *Registry) MetricsHoursRetentionDays() int {
+	return r.intSetting(KeyMetricsHoursRetentionDays)
 }
 
 // InventoryHistoryRetentionDays bounds how long a command history
@@ -203,6 +245,17 @@ func (r *Registry) InventoryAuthEventsRetentionDays() int {
 // (#445). 0 = no cap.
 func (r *Registry) InventoryAuthEventsMaxPerHost() int {
 	return r.intSetting(KeyInventoryAuthEventsMaxPerHost)
+}
+
+// InventoryChangesRetentionDays bounds how long changes between collections
+// are kept (#453). 0 = keep forever.
+func (r *Registry) InventoryChangesRetentionDays() int {
+	return r.intSetting(KeyInventoryChangesRetentionDays)
+}
+
+// InventoryChangesMaxPerHost caps them per host. 0 = no cap.
+func (r *Registry) InventoryChangesMaxPerHost() int {
+	return r.intSetting(KeyInventoryChangesMaxPerHost)
 }
 
 // InventoryScheduleInterval is how often connected hosts' inventory

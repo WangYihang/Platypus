@@ -180,8 +180,8 @@ measured yet, has none.
 
 It is the time on the agent's own link, all the way to the agent and
 back: a reverse proxy, CDN, VPN or other relay in between is part of it
-(and never answers in the agent's place), while an
-[agent mesh](configuration.md) is not, as every agent has a link of its
+(and never answers in the agent's place), while the
+[mesh](agent-link.md#the-mesh) is not, as every agent has a link of its
 own to the server. With several server replicas it is measured from the
 one the agent is linked to.
 
@@ -189,6 +189,97 @@ The host page is at most about 35 seconds behind. The host list answers
 polls with 304 while nothing but latencies changed, and in full every 2
 minutes, so that a latency there is at most that much older; it cannot be
 sorted by latency.
+
+### Usage
+
+Agents measure what their host uses and send it once a minute: CPU, memory,
+swap, load (not on Windows), how full each file system is, and network
+traffic. The server keeps the average and the maximum of each minute for 7
+days, and then those of each hour for ever.
+
+![Usage of a host over 24 hours: CPU, memory, load and network traffic, with a gap where the agent was off](screenshots/host-usage.png)
+
+The host page shows it under *Usage*, for the last hour, 24 hours, 7 days or
+30 days: the line is the average, the shade reaches up to the maximum, and
+where nothing was recorded the line is broken. The four fullest file systems
+are drawn, the others named with their last value. The host list has the
+columns *CPU used*, *Memory used* and *Fullest disk* (under *Columns*, hidden at
+first) with the last minute recorded, up to two minutes late; they are empty
+while a host is offline or its last record is older than 3 minutes. Deleting a
+host deletes its records; an archived host keeps them.
+
+`GET /api/v1/projects/{pid}/hosts/{hid}/metrics` (`hosts:read`; `since` and
+`until` in Unix seconds, an hour by default) and the
+[MCP](mcp.md) tool `host_metrics` return it, oldest first, as at most `max`
+points (500, up to 2,000) of `step_seconds` each. More than 48 hours come
+from the hours. A value the host could not report is absent, not zero, and
+so is a point for a time in which nothing was recorded: the agent was off, or
+offline for more than 10 minutes. After a shorter break it sends what it held.
+
+| Setting (Admin → Settings → metrics) | Default | |
+|---|---|---|
+| `metrics.interval_minutes` | 1 | Minutes between two records, 60 at most. `0` records nothing. |
+| `metrics.minutes_retention_days` | 7 | After this many days only the hours are left. `0` keeps every minute. |
+| `metrics.hours_retention_days` | 0 | Days the hours are kept. `0` keeps them for ever. |
+
+A project or a host can be left out: *Usage* under the project's *Settings →
+Data collection*, or `"collect": {"metrics": false}` in the
+[policy](host-inventory.md#policy). Changes reach the agents within a minute.
+
+On Linux the records also say what was short, and why:
+
+- **Pressure** (`cpu_pressure`, `memory_pressure`, `io_pressure`) is the share
+  of the time in which at least one program had to wait for a processor, for
+  memory or for a disk. A high value does not mean a full host: a single
+  container at its own CPU limit is enough. It needs Linux 4.20 and is switched
+  off in some distributions, such as RHEL, until the host starts with the kernel
+  option `psi=1`; the values are absent then.
+- **Services** (`services`) are the up to ten that used most CPU or memory,
+  recorded only for minutes in which CPU or memory was at 90 % or CPU or memory
+  pressure at 20 %, and returned for ranges of up to 48 hours. A service is a
+  systemd unit, a container (the first 12 characters of its id) or, outside of
+  both, a program. Command lines are never sent.
+- **Processes ended for lack of memory** (`oom_kills`): the process, its
+  memory and service, and whether the service reached its own limit or the host
+  ran out. The agent finds them in the kernel's log, of which nothing else
+  leaves the host. When it does not run as root, or runs in a container, only their number is
+  known. The newest 500 of a host are kept, as long as the hours.
+
+The page draws the pressure as *Waiting for*, marks the ended processes in the
+memory chart and lists the last ten. The readings of a busy minute in the CPU
+and memory charts name the services.
+
+An [alert rule](alerts.md#rules) can watch disks, memory or CPU.
+
+What the values are:
+
+- **CPU** is of all processors together; waiting for a disk is not in it.
+  **Memory** is what is not available to programs; the ZFS cache counts as
+  used.
+- **Disks** are the 16 largest file systems, as `df` shows them. Network file
+  systems are left out: one whose server is gone would block the agent.
+- **Network** is the sum of the physical network cards, so bridges and VPNs do
+  not count twice. A host without any has no value.
+- **In a container** the kernel shows the CPU, memory and load of the whole
+  machine; limits of the container are not taken into account.
+
+What it costs, without services, which add about 220 bytes to a busy minute:
+
+| Hosts | Rows a second | 7 days of minutes (SQLite / PostgreSQL) | Hours, per year |
+|---|---|---|---|
+| 100 | 1.7 | 0.13 / 0.31 GB | 0.11 / 0.27 GB |
+| 1,000 | 17 | 1.3 / 3.1 GB | 1.1 / 2.7 GB |
+| 5,000 | 83 | 6.6 / 16 GB | 5.7 / 14 GB |
+
+The server writes every 10 seconds: with 5,000 hosts, all of them busy, 830 rows
+in about 34 ms on SQLite and 43 ms on PostgreSQL, while 99 % of the other writes
+of the server take under 1.3 ms (0.6 ms on SQLite, 0.2 ms without the recording). Putting an hour of 5,000 hosts
+together takes 2 and 6 seconds, in the background. An agent uses about 1 ms of
+processor time a minute and sends about 110 bytes, before encryption; all
+its traffic, heartbeats and encryption included, was 3.3 KB a minute.
+
+An agent that does not know this keeps working and has no history until it is
+[upgraded](#upgrade-agents).
 
 ### Filtering by tag
 
@@ -224,6 +315,8 @@ their number, in a ring that is green for the share of them that is
 online and grey for the rest. Places too close together share a marker
 until you zoom in. A marker, or a place in the list beside the map,
 opens the hosts there.
+
+![The hosts on a map, with the number of hosts at each place, and the list of the places beside it](screenshots/hosts-map.png)
 
 A place comes from the host's public address
 and the ip2region database, so it is approximate: usually the city in

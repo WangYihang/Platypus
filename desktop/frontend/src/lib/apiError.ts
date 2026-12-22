@@ -5,6 +5,7 @@
 // Kept out of lib/auth and lib/api, which tests mock.
 
 import type { ScopeChange } from "./api/agents/plugins";
+import type { UploadStatus, UploadTarget } from "./upload-parts";
 
 /** The body of an error, as far as the UI reads it. */
 interface ErrorBody {
@@ -21,6 +22,12 @@ interface ErrorBody {
     key_id?: string;
     /** scope_change_needs_approval */
     scope_change?: ScopeChange;
+    /** not_found, when the server has no such route: it may be older. */
+    path?: string;
+    /** upload_position: where the upload is. */
+    upload?: UploadStatus;
+    /** already_exists of an upload: the file that is there. */
+    target?: UploadTarget;
 }
 
 export class ApiError extends Error {

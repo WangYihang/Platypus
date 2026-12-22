@@ -14,6 +14,8 @@ UI, stay in a history, and can be sent to a webhook.
 * [Alerts](#alerts)
 * [Evaluation](#evaluation)
 * [Webhooks](#webhooks)
+* [Host events and a proxy](#host-events-and-a-proxy)
+* [Other events](#other-events)
 * [Permissions, audit, API](#permissions-audit-api)
 * [Tables](#tables)
 * [Load](#load)
@@ -35,7 +37,7 @@ UI, stay in a history, and can be sent to a webhook.
 
 ## First version, and what waits
 
-**In:** five kinds of rule, a rule editor with a preview, the Alerts tab,
+**In:** seven kinds of rule, a rule editor with a preview, the Alerts tab,
 acknowledging, history, webhooks (generic JSON, Slack-compatible, Feishu)
 with retry, read-only MCP tools.
 
@@ -64,11 +66,14 @@ are.
 | `finding_new` | A finding of at least severity S appears, or an existing one becomes more severe | S (high) | the finding's | **yes** |
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
+| `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
+| `host_health` | `finding_new` for the findings about health (kind `hardware`), which that rule leaves out | S (high) | the finding's | no |
+| `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
 
-- **Why two are off.** A host with SSH open to the internet sees failed
+- **Why three are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops
   and nightly shutdowns do the same to `host_offline`, and the Overview
-  already lists offline hosts.
+  already lists offline hosts. `host_health` is not about security.
 - **One alert per host for a failure burst**, naming the five busiest
   addresses. One per address would let a botnet open thousands.
 - **Built-in rules** are one row per kind and project. They can be edited
@@ -93,7 +98,7 @@ for the other two.
 | `acknowledged` | A person has seen it: who and when is stored |
 | `resolved` | The condition ended by itself, or the rule was turned off or the host archived. The reason is stored |
 
-- **Conditions** (`host_offline`, `finding_new`) resolve by themselves when
+- **Conditions** (`host_offline`, `finding_new`, `host_health`) resolve by themselves when
   the host returns or a later result no longer has the finding.
   Acknowledging one keeps it quiet until then. If a finding gets more
   severe, the alert opens again.
@@ -247,8 +252,172 @@ request leaves from the server's network. So:
   `--alert-channel-allow 10.0.5.0/24`, which also permits plain HTTP there.
   A project admin cannot.
 - `HTTPS_PROXY` is not used, because behind a proxy the server no longer
-  sees the address it connects to. A server that reaches the internet only
-  through a proxy cannot send webhooks in the first version.
+  sees the address it connects to. See
+  [Host events and a proxy](#host-events-and-a-proxy).
+
+## Host events and a proxy
+
+**Host events.** A channel has a switch *Host online and offline*, off by
+default. A rule still decides about alerts, so a channel gets alerts, host
+events, or both.
+
+- *Noticing.* The leader compares every 10 s who is online (seen in the last
+  60 s, as in the host list) with a new table `host_presence`, the state that
+  was last told. One transaction updates the state, if it is still the one
+  that was read, and writes a notice for each channel with the switch on. So
+  a restart or a second leader neither repeats nor loses a change. After a
+  start, "offline" waits 5 minutes for the agents, as `host_offline` does.
+- *Sending.* The notices join the channel's next message, next to alerts:
+  same spacing, attempts, failure display and limit of 50 listed with the
+  total. A message says name, time and link. One that arrives late also says
+  what the host is by then, so an old "offline" cannot mislead.
+- *Flapping.* A host has one waiting notice per channel, with its latest
+  state. After two notices within 10 minutes the next waits for 10 minutes.
+- *Failures.* Host events have no alert to show them on, so the channel gets
+  a list of its messages with state, reason and *Send again*.
+- *The server-wide Feishu bot* (`--feishu-webhook`) stays the code it is, with
+  its templates, its leader job and `HTTPS_PROXY`. It reports all projects
+  and is not a channel. **Nothing is sent twice after an upgrade, because no
+  channel has the switch on.** Later, a project that turns it on for a
+  channel with the same URL as the bot is refused with that reason; two bots
+  in one group cannot be recognised, so the form says when the server has
+  such a bot.
+
+**Proxy.** `--alert-channel-proxy` (or its `-file`), for the operator only:
+`socks5://proxy:1080` for every kind, `telegram=socks5://...` for one. Without
+it channels connect directly, as now, and `HTTPS_PROXY` is still not used:
+whoever has it set would otherwise lose the address check unnoticed.
+
+A proxy resolves the name itself, so the server cannot check the address.
+It decides by name instead, for each request, in this order:
+
+| The receiver | With a proxy |
+|---|---|
+| Is a fixed host of the channel's kind, such as `hooks.slack.com` | Through the proxy, `https` and port 443 only |
+| Is a host name in `--alert-channel-allow` (new: it takes names too) | Through the proxy, `https` only. The operator vouches for the name |
+| Resolves only to addresses in `--alert-channel-allow` | Direct, and the dialler accepts only those addresses |
+| Anything else, so every own JSON receiver not named by the operator | Refused, with the flag in the reason |
+
+There is no fallback: when the proxy fails, the message is tried again.
+
+An internal address stays out of reach even if the proxy resolves a fixed
+name wrongly: the certificate has to be valid for that name. Redirects are not
+followed. The proxy's address and password are in no error, log or answer.
+
+**Fixed names are not resolved before the request.** Where a proxy is needed,
+public names often do not resolve, or resolve to false addresses because the
+service is blocked, and that check would refuse Telegram exactly there. It
+would add nothing to the certificate. A proxy that opens TLS with an
+authority the server trusts sees everything; the docs say so.
+
+**Tables** (one migration): `alert_channels.host_events`; `host_presence`
+(host_id, online, changed_at), which the first round after the upgrade fills
+while no channel has the switch on; `host_notices` (channel_id, host_id,
+hostname, online, at, noted_at, due_at, delivery_id).
+
+## Email
+
+**The operator sets the server**, with flags of its own: `--smtp-address`
+(host and port), `--smtp-tls` (`starttls`, the default, `implicit`, or
+`none`), `--smtp-username`, `--smtp-password` or `--smtp-password-file`, and
+`--smtp-from`. Certificates are always checked. With `starttls` a server that
+does not offer it is an error, never a reason to go on without. `none` is for
+a relay on the same machine or network and is refused together with an
+account. The server is reached directly: not through
+`--alert-channel-proxy`, and also at an internal address.
+
+**A project admin sets recipients only**: at most 10 addresses, without
+display names. Without an SMTP server the kind is listed as not available,
+with the reason, and a channel from before says the same as its failure.
+
+**One mail** goes to all recipients of a channel, who see each other. It has
+plain text and simple HTML with the same content and says at its end which
+channel of which project it comes from. Headers are encoded, and an address
+with a line break or a second address in it is refused, so that a name from a
+host adds neither a header nor a recipient. When the server refuses some
+recipients, the others get the mail and the channel shows who did not; it is
+not sent again, as the others would get it twice.
+
+**Limits.** A channel sends a mail at most every 5 minutes, which also
+groups the alerts: the first is told at once, what follows within 5 minutes
+comes in the next one. A project may send 200 mails an hour
+(`--smtp-hourly-limit`), where a mail to 5 people counts as 5 and a test
+counts too. It is counted in the database, so that neither a restart, a
+second server nor a new channel starts it afresh. At the limit a channel
+waits and shows since when; its alerts are collected, no attempt is used up,
+and the next mail says that it is late. A test is refused with the time to
+wait.
+
+**Threads.** A mail that tells that alerts are over refers to the mails that
+told of them (`References`, `In-Reply-To`). Programs that follow these
+headers show them as one thread. Gmail asks for the same subject as well, and
+the subject says what happened, so there they stay apart.
+
+## Other events
+
+A channel can also be told of these (#549), each chosen on its own and all
+off until then:
+
+| Event | When | Fields besides the common ones |
+|---|---|---|
+| `host.pending` | An enrolled host waits for approval | host; `conflict` when it looks like a host that exists |
+| `host.approved` | A host becomes approved, by a person or by its token | host; `automatic` |
+| `bulk_task.ended` | The last host of a bulk task is done, or the task was cancelled | task id, kind, `result` (`succeeded`, `partial`, `failed`, `cancelled`), hosts by state |
+| `terminal.opened` | Someone opens a terminal on a connected host, also when no shell starts then | host |
+| `plugin.installed`, `plugin.upgraded` | A host confirms the plugin a person sent to it | host, plugin id, version, `from_version` |
+| `enrollment_token.created` | An enrollment token or install command is created | its id, `type` |
+| `inspection.ended` | A run of an inspection ended (#470) | inspection id, run id, name, `result`, counts of hosts and changes |
+
+- *Common fields:* `id`, `event`, `at`, `actor` (type, id, name) and `url`.
+- *Never in an event:* commands, output, the shell, tokens, reasons and
+  descriptions people typed, a caller's address. A user name with an `@` is
+  left out, as it may be an e-mail address; the id stays.
+- *Refused and failed calls* are no events. The activity log has them.
+- *A bulk install* is one `bulk_task.ended`, not one event per host. The
+  plugins that the server itself keeps on every host are no events either.
+- *Personal access tokens* belong to a user, not to a project, so no
+  project's channel is told of them.
+
+**Where they come from.** The activity log has a row for all but the two host
+events, written once per occurrence by the one server that handled it. The
+notices are written in the transaction that inserts the row, for the enabled
+channels of the row's project that chose the event. So nothing polls, no
+operation has a new call, and several servers do not repeat an event. When
+the notices cannot be written, the row is stored without them and the server
+logs it: the log must not depend on a channel.
+
+Reading the log later by its id would miss rows, as PostgreSQL may commit a
+lower id after a higher one. The log has one gap that the events share: rows
+wait in memory, usually for milliseconds, and a server that crashes loses
+them.
+
+"Waits for approval" has no row, and approving an approved host again has
+one. So the host events are written where the state changes, in the
+transaction that inserts or approves the host.
+
+**Sending.** Events join the channel's next message, with the same spacing,
+signature, attempts, address checks and *Send again*. A message has up to 50
+events, and **the next ones follow in the next message, so none is left
+out**: 100 hosts approved at once are two messages, 30 seconds apart. An
+event keeps its `id` in every attempt, so a receiver drops repeats by it.
+
+**The JSON** gets `events` and `version: 1`. The top `event` is `events` when a
+message has nothing else. Fields can be added at any time, which receivers
+have to ignore; a field that goes away or changes its meaning raises
+`version`.
+
+**Chat, push and email may choose them too.** The text counts them by kind and
+lists them as far as it has room, for example "12 hosts approved". A limit to
+the JSON webhook would be a rule more, and an opened terminal is worth a
+message to people.
+
+**Who may choose.** `alerts:manage`, as for the rest of a channel, and also the
+permission to read the source: `activity:read`, for tokens `hosts:enroll`.
+Otherwise a role without the activity log could have it sent to itself.
+
+**Tables** (one migration): `alert_channels.events`, the names of the events,
+and `event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
+`data` is the JSON of the fields as they were when it happened.
 
 ## Permissions, audit, API
 
@@ -376,7 +545,7 @@ examples.
 |---|---|
 | Login kinds | The last 7 days. It reads at most 200,000 events and says so when it stops there |
 | `host_offline` | Hosts that are offline that long now |
-| `finding_new` | Findings of that severity now. It says that only later ones would alert |
+| `finding_new`, `host_health` | Findings of that severity now. It says that only later ones would alert |
 | `ssh_key_added` | The number of keys and hosts in scope. Older states are not stored, so the past cannot be replayed, and it says so |
 
 For 5,000 hosts with more login records than it reads, a preview takes
@@ -392,7 +561,7 @@ collected, so nobody takes a daily check for live monitoring.
 
 ## After an upgrade
 
-- Every project gets the five built-in rules, three of them on.
+- Every project gets the seven built-in rules, three of them on.
 - The first evaluation of each host records its baseline and opens nothing.
 - No webhook exists, so nothing is sent.
 - While old and new replicas run together, alerts wait until a new one leads.

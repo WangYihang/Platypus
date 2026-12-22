@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/inventory"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -49,6 +50,16 @@ func installSourceInventoryPluginCaps(
 	t *testing.T, crate, pluginID, entry string, caps []plugin.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
+	reg, paths := newInventoryRegistry(t)
+	addSourceInventoryPlugin(t, reg, paths, crate, pluginID, entry, caps)
+	return reg
+}
+
+// addSourceInventoryPlugin installs one more, for a kind that asks two.
+func addSourceInventoryPlugin(
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, crate, pluginID, entry string, caps []plugin.CapabilityID,
+) {
+	t.Helper()
 	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", crate)
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
@@ -66,15 +77,33 @@ func installSourceInventoryPluginCaps(
 	if m == nil {
 		t.Fatal("no version in plugin.yaml")
 	}
-	return installInventoryPluginBytes(t, pluginID, string(m[1]), entry, wasm, manifest, caps)
+	addInventoryPluginBytes(t, reg, paths, pluginID, string(m[1]), entry, wasm, manifest, caps)
 }
 
 func installInventoryPluginBytes(
 	t *testing.T, pluginID, version, entry string, wasm, manifestBytes []byte, caps []plugin.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
-	pluginRoot := t.TempDir()
-	paths := plugin.NewPaths(pluginRoot)
+	reg, paths := newInventoryRegistry(t)
+	addInventoryPluginBytes(t, reg, paths, pluginID, version, entry, wasm, manifestBytes, caps)
+	return reg
+}
+
+func newInventoryRegistry(t *testing.T) (*plugin.Registry, plugin.Paths) {
+	t.Helper()
+	paths := plugin.NewPaths(t.TempDir())
+	reg, err := plugin.New(plugin.Options{Paths: paths})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { reg.Close(context.Background()) })
+	return reg, paths
+}
+
+func addInventoryPluginBytes(
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, pluginID, version, entry string, wasm, manifestBytes []byte, caps []plugin.CapabilityID,
+) {
+	t.Helper()
 	sk, pk, err := plugin.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
@@ -91,12 +120,6 @@ func installInventoryPluginBytes(
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := plugin.New(plugin.Options{Paths: paths})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { reg.Close(context.Background()) })
-
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            pluginID,
 		Version:             version,
@@ -109,7 +132,6 @@ func installInventoryPluginBytes(
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	return reg
 }
 
 func invokePluginJSON(t *testing.T, reg *plugin.Registry, pluginID, method string, req any, out any) {
@@ -419,15 +441,13 @@ func startSleeperEnv(t *testing.T, env []string, args ...string) *exec.Cmd {
 	return cmd
 }
 
-// TestSysCommandHistoryLinux_SourceManifestInstallsAndCollects: the
-// source manifest, with its history-name globs (#512), passes install
-// validation, and a whole collection finishes with errors as a list.
-func TestSysCommandHistoryLinux_SourceManifestInstallsAndCollects(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("sys-command-history-linux reads Linux homes; linux-only")
-	}
-	const pluginID = "com.platypus.sys-command-history-linux"
-	reg := installSourceInventoryPlugin(t, "sys-command-history-linux", pluginID, "sys_command_history_linux.wasm")
+// TestSysCommandHistory_SourceInstallsAndCollects: the source manifest of
+// this system passes install validation (the Linux one has globs, #512), and
+// a whole collection finishes with errors as a list.
+func TestSysCommandHistory_SourceInstallsAndCollects(t *testing.T) {
+	pluginID := inventory.HistoryPluginFor(runtime.GOOS)
+	crate := strings.TrimPrefix(pluginID, "com.platypus.")
+	reg := installSourceInventoryPlugin(t, crate, pluginID, strings.ReplaceAll(crate, "-", "_")+".wasm")
 	cursor := ""
 	for pages := 0; pages < 200; pages++ {
 		var pg struct {
@@ -441,8 +461,8 @@ func TestSysCommandHistoryLinux_SourceManifestInstallsAndCollects(t *testing.T) 
 			t.Fatal("errors missing from the page")
 		}
 		for _, e := range pg.Errors {
-			if strings.HasPrefix(e, "/etc/passwd") {
-				t.Fatalf("/etc/passwd not readable under the new scope: %s", e)
+			if strings.HasPrefix(e, "/etc/passwd") || strings.HasPrefix(e, "/Users:") || strings.HasPrefix(e, `C:\Users:`) {
+				t.Fatalf("homes not found: %s", e)
 			}
 		}
 		if pg.Done {
@@ -454,4 +474,46 @@ func TestSysCommandHistoryLinux_SourceManifestInstallsAndCollects(t *testing.T) 
 		cursor = pg.NextCursor
 	}
 	t.Fatal("collection did not finish in 200 pages")
+}
+
+// TestSysEnv_SourceFindsTheEnvironment: the collectors of macOS and Windows
+// see a process with its environment and the files or the registry. The one
+// of Linux has tests of its own above.
+func TestSysEnv_SourceFindsTheEnvironment(t *testing.T) {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		t.Skip("needs macOS or Windows")
+	}
+	pluginID := inventory.EnvPluginFor(runtime.GOOS)
+	crate := strings.TrimPrefix(pluginID, "com.platypus.")
+	reg := installSourceInventoryPluginCaps(t, crate, pluginID, strings.ReplaceAll(crate, "-", "_")+".wasm",
+		[]plugin.CapabilityID{"fs.read", "exec"})
+	afterPID, withEnv := 0, 0
+	for done := false; !done; {
+		var pg struct {
+			Processes    []inventory.EnvProcess `json:"processes"`
+			NextAfterPID int                    `json:"next_after_pid"`
+			Done         bool                   `json:"done"`
+			Errors       []string               `json:"errors"`
+		}
+		invokePluginJSON(t, reg, pluginID, "collect_env", map[string]any{"after_pid": afterPID}, &pg)
+		if len(pg.Errors) > 0 || (!pg.Done && pg.NextAfterPID <= afterPID) {
+			t.Fatalf("after pid %d: next %d, errors %q", afterPID, pg.NextAfterPID, pg.Errors)
+		}
+		for _, p := range pg.Processes {
+			if len(p.Environment) > 0 {
+				withEnv++
+			}
+		}
+		afterPID, done = pg.NextAfterPID, pg.Done
+	}
+	if withEnv == 0 {
+		t.Error("no process with an environment")
+	}
+	var files struct {
+		Files []inventory.EnvFile `json:"files"`
+	}
+	invokePluginJSON(t, reg, pluginID, "collect_env_files", map[string]any{}, &files)
+	if len(files.Files) == 0 {
+		t.Error("no files or registry with variables")
+	}
 }

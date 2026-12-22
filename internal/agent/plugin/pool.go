@@ -28,8 +28,7 @@ import (
 // instances × resources.max_memory_mb stays within poolMemoryBudgetMB:
 // wazero's memory limit is per instance, so a plugin's linear memory
 // never exceeds max(max_memory_mb, poolMemoryBudgetMB). Instances are
-// created lazily, so an idle plugin holds at most the one its first
-// call made.
+// created lazily, and a plugin nobody uses is unloaded (pool_idle.go).
 //
 // Per-instance state. Every instance has its own pluginCtx (see
 // pluginCtx.forInstance) for the state a host function keeps for the
@@ -122,6 +121,8 @@ type instancePool struct {
 	closed    bool
 	drained   chan struct{} // closed once closed and nothing is in use
 	drainDone bool
+	idleAfter time.Duration // see pool_idle.go
+	idleTimer *time.Timer   // nil: never unload
 
 	waitCounts []uint64 // per PoolWaitBuckets bound, not cumulative
 	waitCount  uint64
@@ -166,6 +167,9 @@ func (p *instancePool) acquire(ctx context.Context) (*instance, error) {
 		return nil, errPoolClosed
 	}
 	p.inUse++
+	if p.idleTimer != nil {
+		p.idleTimer.Stop()
+	}
 	if n := len(p.idle); n > 0 {
 		inst := p.idle[n-1]
 		p.idle = p.idle[:n-1]
@@ -228,6 +232,7 @@ func (p *instancePool) do(ctx context.Context, fn func(*instance) error) error {
 }
 
 func (p *instancePool) checkDrainedLocked() {
+	p.idleClockLocked()
 	if p.closed && p.inUse == 0 && !p.drainDone {
 		p.drainDone = true
 		close(p.drained)

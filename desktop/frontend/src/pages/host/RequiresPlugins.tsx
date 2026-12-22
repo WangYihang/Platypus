@@ -17,7 +17,7 @@ import { useHostContext } from "./HostContext";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PluginItem from "./PluginItem";
-import { type HostView, missingPlugins } from "./views";
+import { type HostView, guidesInstall, missingPlugins, viewLimits } from "./views";
 
 interface Props {
     projectID: string;
@@ -27,13 +27,20 @@ interface Props {
 }
 
 // RequiresPlugins stands in front of a view: it shows the view when the host
-// can serve it, else why it cannot. A view of stored data stays when the
+// can serve it and the caller may open it, else why not. A view of stored data stays when the
 // host is offline; one that needs a plugin the host lacks makes way for the
 // guide that installs it.
 export default function RequiresPlugins({ projectID, agentID, view, children }: Props) {
-    const { host, live, installed } = useHostContext();
+    const { host, live, installed, access } = useHostContext();
     const missing = missingPlugins(view, host.os ?? "", installed);
 
+    if (view.needs && !access.can(view.needs)) {
+        return access.known ? (
+            <StateView state="denied" what={view.title} need={access.need(view.needs)} />
+        ) : (
+            <StateView state="loading" error={access.error} onRetry={access.refetch} />
+        );
+    }
     if (view.live && !live) {
         return (
             <StateView
@@ -43,10 +50,16 @@ export default function RequiresPlugins({ projectID, agentID, view, children }: 
             />
         );
     }
-    if (live && missing.length > 0 && !view.explainsMissing) {
+    if (live && missing.length > 0 && guidesInstall(view, host.os ?? "")) {
         return <InstallGuide projectID={projectID} agentID={agentID} missingIDs={missing} />;
     }
-    return <>{children}</>;
+    const limits = viewLimits(view, host.os ?? "");
+    return (
+        <>
+            {limits && <p className="mb-3 text-xs text-muted-foreground">{limits}</p>}
+            {children}
+        </>
+    );
 }
 
 // InstallGuide is the panel rendered in place of the tab body when

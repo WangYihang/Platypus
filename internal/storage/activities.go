@@ -3,11 +3,8 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"encoding/base64"
 	"errors"
-	"fmt"
-	"strconv"
-	"strings"
+	"log/slog"
 	"time"
 )
 
@@ -115,9 +112,44 @@ func (r *ActivityRepo) RecordWithin(ctx context.Context, e *Activity, window tim
 		return false, err
 	}
 	if window <= 0 || !coalescible(e) {
-		return false, insertActivity(ctx, r.db, e, "")
+		return false, r.recordWithEvent(ctx, e)
 	}
 	return r.recordCoalesced(ctx, e, window)
+}
+
+// recordWithEvent inserts e and, in the same transaction, tells channels of
+// the event it stands for. The row must not depend on them: when they
+// cannot be told, it is stored alone.
+func (r *ActivityRepo) recordWithEvent(ctx context.Context, e *Activity) error {
+	if event, _, _ := activityEvent(e); event == "" {
+		return insertActivity(ctx, r.db, e, "")
+	}
+	err := inTx(ctx, r.db, func(tx *sql.Tx) error {
+		if err := insertActivity(ctx, tx, e, ""); err != nil {
+			return err
+		}
+		return noteActivityEvent(ctx, tx, e)
+	})
+	if err == nil {
+		return nil
+	}
+	slog.WarnContext(ctx, "channels not told of an event", slog.String("action", e.Action), slog.String("error", err.Error()))
+	// The time of ctx may be used up.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	return insertActivity(ctx, r.db, e, "")
+}
+
+func inTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // normalizeActivity fills defaults and rejects rows missing required
@@ -214,6 +246,10 @@ type ActivityFilter struct {
 	GlobalActor string
 	Categories  []string
 	Actions     []string
+	// NotActions leaves these actions out.
+	NotActions []string
+	// Unrepeated leaves out reads that may share a row (coalescibleActions).
+	Unrepeated bool
 	// ActorTypes narrows by the originating principal class:
 	// "user"/"api_token" → human-driven, "agent" → link lifecycle
 	// emitted by an agent, "system" → server-side background work,
@@ -268,12 +304,13 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 	// returned; WHERE (at, id) < (cursor.at, cursor.id) in the reverse
 	// ordering is "strictly older than cursor".
 	if f.Cursor != "" {
-		cursorAt, cursorID, err := decodeActivityCursor(f.Cursor)
+		cursorAt, cursorID, err := activityPlace(f.Cursor)
 		if err != nil {
-			return nil, "", fmt.Errorf("invalid cursor: %w", err)
+			return nil, "", err
 		}
-		where = append(where, `(at < ? OR (at = ? AND id < ?))`)
-		args = append(args, cursorAt, cursorAt, cursorID)
+		// The implied leading comparison lets an index seek, as in afterKeyID.
+		where = append(where, `at <= ? AND (at < ? OR (at = ? AND id < ?))`)
+		args = append(args, cursorAt, cursorAt, cursorAt, cursorID)
 	}
 
 	q = appendWhere(q, where)
@@ -301,7 +338,7 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 	var cursor string
 	if len(out) > limit {
 		last := out[limit-1]
-		cursor = encodeActivityCursor(last.At, last.ID)
+		cursor = encodeCursor(last.key()...)
 		out = out[:limit]
 	}
 	return out, cursor, nil
@@ -395,12 +432,19 @@ func scanActivity(row rowScanner) (*Activity, error) {
 	return &a, nil
 }
 
-// encodeActivityCursor packs (at, id) into a URL-safe opaque string so
-// clients never need to parse the format. Downstream code treats the
-// cursor as opaque.
-func encodeActivityCursor(at time.Time, id int64) string {
-	raw := fmt.Sprintf("%d|%d", at.UTC().UnixNano(), id)
-	return base64.RawURLEncoding.EncodeToString([]byte(raw))
+func (a *Activity) key() []string { return []string{timeKey(a.At), intKey(a.ID)} }
+
+// activityPlace is the key in a cursor.
+func activityPlace(cursor string) (at time.Time, id int64, err error) {
+	key, err := decodeCursor(cursor, 2)
+	if err != nil {
+		return at, 0, err
+	}
+	if at, err = keyTime(key[0]); err != nil {
+		return at, 0, err
+	}
+	id, err = keyInt(key[1])
+	return at, id, err
 }
 
 // appendWhere glues optional predicates onto a base query. Kept tiny
@@ -418,24 +462,4 @@ func appendWhere(q string, clauses []string) string {
 		out += c
 	}
 	return out
-}
-
-func decodeActivityCursor(s string) (time.Time, int64, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(s)
-	if err != nil {
-		return time.Time{}, 0, err
-	}
-	parts := strings.SplitN(string(raw), "|", 2)
-	if len(parts) != 2 {
-		return time.Time{}, 0, errors.New("cursor format")
-	}
-	ns, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		return time.Time{}, 0, err
-	}
-	id, err := strconv.ParseInt(parts[1], 10, 64)
-	if err != nil {
-		return time.Time{}, 0, err
-	}
-	return time.Unix(0, ns).UTC(), id, nil
 }

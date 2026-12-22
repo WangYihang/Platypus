@@ -22,8 +22,9 @@ import { type TableState, useTableState } from "@/lib/useTableState";
 
 import { formatModeDetail } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
-import AuditFindings, { Unread } from "../shared/AuditFindings";
+import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
+import FileLink, { linkClass, useMayOpen } from "../shared/FileLink";
 import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { ShowFlagged, flagLabel, flagQuery } from "../shared/flags";
@@ -59,11 +60,6 @@ export default function AutostartView({ projectID, hostID, active }: PluginUIPro
                 queryKey={key}
                 collect={() => refreshHostAutostart(projectID, hostID)}
                 collected={(res) => `${res.entries} entries`}
-                notes={
-                    audit.owners_missing
-                        ? ["The agent is too old to say who owns a file, so files of another user are not found. Upgrade it."]
-                        : []
-                }
             />
             {audit.collected ? (
                 <>
@@ -155,24 +151,10 @@ function LiveViews() {
     );
 }
 
-const linkClass = "underline underline-offset-2 hover:text-text-primary";
-
-function FileLink({ path, children }: { path: string; children?: ReactNode }) {
-    return (
-        <Link
-            to={`../files?file=${encodeURIComponent(path)}`}
-            relative="path"
-            title="Open in Files"
-            className={`font-mono wrap-anywhere ${linkClass}`}
-        >
-            {children ?? path}
-        </Link>
-    );
-}
-
 // Details are what a row has no room for. The text of a script is not
 // collected, so its file is a click away.
 function Details({ entry: e }: { entry: AutostartEntry }) {
+    const mayOpen = useMayOpen();
     const flagged = (e.flags ?? []).filter((f) => f.lines?.length);
     const owner = e.uid === undefined ? "Not reported" : `${e.uid}:${e.gid ?? "?"}`;
     const live = liveView(e);
@@ -191,7 +173,7 @@ function Details({ entry: e }: { entry: AutostartEntry }) {
                             ))}
                         </ul>
                     ) : (
-                        "The text stays on the host. Open the file to see it."
+                        mayOpen ? "The text stays on the host. Open the file to see it." : "The text stays on the host."
                     ),
                 },
                 ...(e.truncated ? [{ label: "Cut", value: "The commands were too long or too many to collect in full." }] : []),
@@ -258,27 +240,17 @@ const COUNTS: Record<string, string> = {
 // Coverage says what the entries do not show, so that an absence is not
 // taken for an answer.
 function Coverage({ audit }: { audit: HostAutostart }) {
-    const counts = Object.entries(audit.counts).filter(([, n]) => n > 0);
     return (
-        <Section title="Coverage">
-            <div className="grid gap-3">
-                <p className="text-text-secondary">
-                    Looked at: cron, at, systemd, init scripts, shell startup files, SSH rc files, desktop autostart and
-                    sudoers. Not looked at: PAM, udev rules, kernel modules, ld.so.preload, inittab, transient systemd
-                    units, and the hooks of package managers, network managers and git.
-                </p>
-                {counts.length > 0 && (
-                    <p className="text-text-secondary">
-                        Not listed: {counts.map(([k, v]) => `${v} ${COUNTS[k] ?? k.replaceAll("_", " ")}`).join(", ")}.
-                    </p>
-                )}
-                <Unread
-                    warnings={audit.warnings}
-                    one="file or line"
-                    many="files and lines"
-                    none="Every file that was looked at could be read."
-                />
-            </div>
-        </Section>
+        <AuditCoverage
+            audit={audit}
+            counts={COUNTS}
+            one="file or line"
+            many="files and lines"
+            none="Every file that was looked at could be read."
+        >
+            Looked at: cron, at, systemd, init scripts, shell startup files, SSH rc files, desktop autostart and sudoers.
+            Not looked at: PAM, udev rules, kernel modules, inittab, transient systemd units, and the hooks of
+            package managers, network managers and git.
+        </AuditCoverage>
     );
 }

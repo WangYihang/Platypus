@@ -4,6 +4,7 @@ import { expect, test } from "../fixtures/test";
 import { fillLogin, loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL, baseURL } from "../fixtures/env";
 import { fakeAlerts } from "../fixtures/alerts";
+import { fakeInspections } from "../fixtures/inspections";
 import { fakeFleet } from "../fixtures/fleet";
 
 // Navigation (#529): seven tabs, their sub-tabs, old addresses, roles.
@@ -203,6 +204,7 @@ test.describe("on a phone", () => {
         test.setTimeout(120_000);
         await fakeFleet(page);
         await fakeAlerts(page);
+        await fakeInspections(page);
         await loginAsAdmin(page);
         for (const path of [
             "/overview",
@@ -215,6 +217,9 @@ test.describe("on a phone", () => {
             "/alerts/channels",
             "/activity/sessions",
             "/security",
+            "/security/inspections",
+            "/security/inspections/i1",
+            "/security/inspections/runs/r3",
             "/inventory",
             "/inventory/compare",
             "/inventory/compare?section=environment&host=host-web&host=host-cache&host=host-ad",

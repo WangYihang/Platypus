@@ -273,13 +273,17 @@ func writeCSV(c *gin.Context, rows [][]string) {
 	w := csv.NewWriter(c.Writer)
 	for i, row := range rows {
 		if i > 0 {
-			for j := range row {
-				row[j] = csvSafe(row[j])
-			}
+			csvSafeRow(row)
 		}
 		_ = w.Write(row)
 	}
 	w.Flush()
+}
+
+func csvSafeRow(row []string) {
+	for i := range row {
+		row[i] = csvSafe(row[i])
+	}
 }
 
 func csvSafe(s string) string {

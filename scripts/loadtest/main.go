@@ -1,0 +1,190 @@
+// Command loadtest measures a server with a fleet of simulated agents and
+// a year of data (#560). `scripts/task perf` builds and runs it;
+// docs/performance.md says what the numbers mean.
+//
+//	loadtest [flags] sqlite|postgres HOSTS
+//	loadtest [flags] agent
+//
+// It is a development tool: no release has it.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/log"
+)
+
+const (
+	dbSQLite   = "sqlite"
+	dbPostgres = "postgres"
+	modeAgent  = "agent"
+	yearDays   = 365
+)
+
+type config struct {
+	database string
+	hosts    int
+	hang     int
+	sooner   int
+	server   string
+	dir      string
+	postgres string
+	compare  string
+	quiet    time.Duration
+	work     time.Duration
+	agent    string
+	image    string
+	prepare  bool
+}
+
+func numCPU() int { return runtime.NumCPU() }
+
+// size is what depends on the number of hosts: how many people work, how
+// many days the data covers, and the targets of docs/design/performance.md.
+type size struct {
+	people, days       int
+	page, search       [2]float64
+	live, key          float64
+	online             float64
+	memoryMB, quietCPU float64
+	databaseGB         float64
+}
+
+func sizeFor(hosts int) size {
+	switch {
+	case hosts <= 100:
+		return size{3, yearDays, [2]float64{50, 150}, [2]float64{300, 1000}, 50, 30, 60, 256, 0.05, 1}
+	case hosts <= 1000:
+		return size{10, yearDays, [2]float64{100, 300}, [2]float64{1000, 2000}, 50, 30, 60, 1024, 0.25, 10}
+	}
+	return size{25, yearDays / 5, [2]float64{100, 300}, [2]float64{1000, 3000}, 100, 50, 120, 2048, 1, 50}
+}
+
+func main() {
+	var c config
+	flag.StringVar(&c.server, "server", "build/perf/platypus-server", "server binary to measure")
+	flag.StringVar(&c.dir, "dir", "build/perf", "where data and results are kept")
+	flag.StringVar(&c.postgres, "postgres", os.Getenv("PLATYPUS_PERF_POSTGRES_URL"), "PostgreSQL server; databases named perf_… are created on it")
+	flag.StringVar(&c.compare, "compare", "", "JSON file of an earlier run to show beside this one")
+	flag.DurationVar(&c.quiet, "quiet", time.Minute, "how long to measure with nobody working")
+	flag.DurationVar(&c.work, "work", 90*time.Second, "how long people work")
+	flag.StringVar(&c.agent, "agent", "build/perf/platypus-agent", "agent binary to measure, built without cgo")
+	flag.StringVar(&c.image, "image", "postgres:17", "container image the agent runs in; any Linux")
+	flag.IntVar(&c.hang, "hang", 0, "how many hosts connect but answer nothing the server asks; only the restart is measured")
+	flag.IntVar(&c.sooner, "sooner", 0, "how many hosts have a suspicious login at once, and are collected sooner; only that is measured")
+	flag.BoolVar(&c.prepare, "prepare", false, "only make the data")
+	flag.Parse()
+	if err := c.parse(flag.Args()); err != nil {
+		fmt.Fprintln(os.Stderr, "loadtest:", err)
+		os.Exit(2)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := run(ctx, c); err != nil {
+		fmt.Fprintln(os.Stderr, "loadtest:", err)
+		stop()
+		os.Exit(1)
+	}
+}
+
+// parse reads what to measure.
+func (c *config) parse(args []string) error {
+	if len(args) == 1 && args[0] == modeAgent {
+		c.database = modeAgent
+		return nil
+	}
+	if len(args) != 2 || args[0] != dbSQLite && args[0] != dbPostgres {
+		return errors.New("what to measure is missing: sqlite or postgres and a number of hosts, or agent")
+	}
+	hosts, err := strconv.Atoi(args[1])
+	if err != nil || hosts < 1 {
+		return fmt.Errorf("%q is not a number of hosts", args[1])
+	}
+	if c.hang < 0 || c.hang > hosts/2 {
+		return fmt.Errorf("-hang %d: at most half of the hosts", c.hang)
+	}
+	if c.sooner < 0 || c.sooner > hosts/2 {
+		return fmt.Errorf("-sooner %d: at most half of the hosts", c.sooner)
+	}
+	if args[0] == dbPostgres && c.postgres == "" {
+		return errors.New("postgres needs -postgres or PLATYPUS_PERF_POSTGRES_URL")
+	}
+	c.database, c.hosts = args[0], hosts
+	return nil
+}
+
+func run(ctx context.Context, c config) error {
+	if err := os.Setenv("PLATYPUS_CA_KEK", masterKey); err != nil {
+		return err
+	}
+	// The agents would log every call.
+	log.SetLevel("error")
+	var old *result
+	if c.compare != "" {
+		var err error
+		if old, err = readResult(c.compare); err != nil {
+			return err
+		}
+	}
+	if c.prepare {
+		_, err := prepare(ctx, c)
+		return err
+	}
+	name, measure := fmt.Sprintf("%s-%d", c.database, c.hosts), measureServer
+	if c.database == modeAgent {
+		name, measure = modeAgent, measureAgent
+	}
+	out := filepath.Join(c.dir, "results", name+"-"+time.Now().Format("20060102-150405"))
+	if err := os.MkdirAll(out, 0o750); err != nil {
+		return err
+	}
+	res := &result{Started: time.Now().UTC(), Commit: commit(), Database: c.database, Hosts: c.hosts, Machine: machine()}
+	if err := measure(ctx, c, out, res); err != nil {
+		return fmt.Errorf("%w (logs are in %s)", err, out)
+	}
+	if err := res.save(filepath.Join(out, "result.json")); err != nil {
+		return err
+	}
+	table, err := os.Create(filepath.Join(out, "result.md"))
+	if err != nil {
+		return err
+	}
+	if err := res.write(table, old); err != nil {
+		_ = table.Close()
+		return err
+	}
+	if err := table.Close(); err != nil {
+		return err
+	}
+	fmt.Println()
+	if err := res.write(os.Stdout, old); err != nil {
+		return err
+	}
+	fmt.Printf("\nTable, JSON and profiles: %s\n", out)
+	return nil
+}
+
+// commit is what the working tree is at.
+func commit() string {
+	out, err := exec.Command("git", "describe", "--always", "--dirty", "--exclude=*").Output()
+	if err != nil {
+		return "unknown"
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// say tells whoever waits how far it is.
+func say(format string, args ...any) {
+	fmt.Printf("%s  %s\n", time.Now().Format(time.TimeOnly), fmt.Sprintf(format, args...))
+}

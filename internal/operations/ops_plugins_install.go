@@ -55,6 +55,9 @@ type PluginBuild struct {
 	// the agent's own load, which reports it in more detail.
 	Requirements    plugincompat.Requirements
 	RequirementsErr error
+	// verified: verifyBuild passed. A bulk task checks its build once,
+	// not for every host.
+	verified bool
 }
 
 // PluginInstallOutcome is an install's progression; the last entry is

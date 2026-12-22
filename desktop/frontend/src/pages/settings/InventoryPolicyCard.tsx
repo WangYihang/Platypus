@@ -12,7 +12,7 @@ import {
     setInventoryPolicy,
 } from "../../lib/api";
 import { humanizeError } from "../../lib/humanizeError";
-import { INVENTORY_KINDS, type InventoryKind } from "../../lib/inventoryKinds";
+import { POLICY_KINDS, type PolicyKind } from "../../lib/inventoryKinds";
 import InlineError from "@/components/InlineError";
 import Field from "@/components/Field";
 import OptionSelect from "@/components/OptionSelect";
@@ -38,7 +38,7 @@ const MODES: Array<{ value: InventoryPolicyMode; label: string; note: string }> 
     },
 ];
 
-type CollectSwitches = Partial<Record<InventoryKind, boolean>>;
+type CollectSwitches = Partial<Record<PolicyKind, boolean>>;
 
 // collectSwitches reads the policy's switches. Only the kinds the server
 // names are offered: it refuses one it does not know. A server without
@@ -166,10 +166,10 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
                 {mode !== "disabled" && (
                     <fieldset className="grid gap-1">
                         <legend className="mb-1 text-xs text-text-muted">
-                            Collect automatically, when an agent connects and on the server&apos;s schedule.
+                            Collect automatically, when an agent connects and on the server&apos;s schedule, and record usage all the time.
                             &ldquo;Collect now&rdquo; on a host works either way.
                         </legend>
-                        {INVENTORY_KINDS.filter(({ kind }) => kind in collect).map(({ kind, label }) => (
+                        {POLICY_KINDS.filter(({ kind }) => kind in collect).map(({ kind, label }) => (
                             <CheckboxLabel
                                 key={kind}
                                 checked={collect[kind] ?? true}

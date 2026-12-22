@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/utils/secretfile"
 )
 
@@ -50,6 +51,16 @@ func (o *Options) Resolve() error {
 		return err
 	}
 	o.FeishuWebhookSecret = feishuSecret
+	channelProxy, err := secretfile.Resolve(notify.ProxyFlag, o.AlertChannelProxy, o.AlertChannelProxyFile)
+	if err != nil {
+		return err
+	}
+	o.AlertChannelProxy = channelProxy
+	smtpPassword, err := secretfile.Resolve("--smtp-password", o.SMTPPassword, o.SMTPPasswordFile)
+	if err != nil {
+		return err
+	}
+	o.SMTPPassword = smtpPassword
 	pw, err := secretfile.Resolve("--pyroscope-password", o.PyroscopePassword, o.PyroscopePasswordFile)
 	if err != nil {
 		return err

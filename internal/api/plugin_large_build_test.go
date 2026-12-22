@@ -36,22 +36,9 @@ func (s registrySession) Open(_ v2pb.StreamType, metadata []byte, _ string) (io.
 // frame (#534).
 func TestPluginSyncLargeBuild(t *testing.T) {
 	const id = "com.platypus.sys-large"
-	sk, pk, err := agentplugin.GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
-	wasm := wasmtest.Pad(wasmtest.Module(), 3<<20)
-	sig, err := agentplugin.Sign(sk, wasm, agentplugin.DefaultTrustedComment("plugin.wasm"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	root := t.TempDir()
 	stageBundle(t, root, id, "1.0.0", nil)
-	for name, data := range map[string][]byte{"plugin.wasm": wasm, "plugin.wasm.minisig": []byte(agentplugin.EncodeSignature(sig))} {
-		if err := os.WriteFile(filepath.Join(root, id, "1.0.0", name), data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	stageWasm(t, root, id, "1.0.0", wasmtest.Pad(wasmtest.Module(), 3<<20))
 	reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir())})
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +48,7 @@ func TestPluginSyncLargeBuild(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	err = installOneViaMgmt(ctx, registrySession{reg}, "ag", systemPluginInfo{ID: id, Version: "1.0.0"},
-		storage.PluginSpec{PluginID: id}, []byte(agentplugin.EncodePublicKey(pk, "")), os.DirFS(root))
+		storage.PluginSpec{PluginID: id}, []byte(bundlePublisher(t).Pubkey), os.DirFS(root))
 	if err != nil {
 		t.Fatal(err)
 	}

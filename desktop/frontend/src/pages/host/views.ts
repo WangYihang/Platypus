@@ -1,3 +1,5 @@
+import type { Access, Permission } from "@/lib/permissions";
+
 // The views of one host: what the sidebar, the command palette and the URL
 // know about them. plugins/registry.tsx has the component of each.
 
@@ -22,9 +24,16 @@ export interface HostView {
     // Read from the agent each time, so there is nothing to show while the
     // host is offline. The other views show what the server stored.
     live?: boolean;
+    // Without this permission the view is not offered.
+    needs?: Permission;
     // The view says itself what a missing plugin means; the others make
     // way for the install guide.
     explainsMissing?: boolean;
+    // OSes whose plugins are not installed by default: there the install
+    // guide comes anyway.
+    optionalOn?: readonly HostOS[];
+    // What is not to be expected on an OS, shown above the view.
+    limits?: Partial<Record<HostOS, string>>;
 }
 
 const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
@@ -36,9 +45,18 @@ const onEachOS = (name: string) => ({
 
 export const HOST_VIEWS = [
     { key: "info", title: "Info", group: "Overview", plugins: sys("info"), explainsMissing: true },
+    { key: "usage", title: "Usage", group: "Overview", plugins: [] },
     { key: "reports", title: "Reports", group: "Overview", plugins: [] },
+    { key: "changes", title: "Changes", group: "Overview", plugins: [] },
 
-    { key: "files", title: "Files", group: "Files & processes", plugins: sys("files-read", "files-write"), live: true },
+    {
+        key: "files",
+        title: "Files",
+        group: "Files & processes",
+        plugins: sys("files-read", "files-write"),
+        live: true,
+        needs: "files:read",
+    },
     {
         key: "processes",
         title: "Processes",
@@ -61,6 +79,13 @@ export const HOST_VIEWS = [
     },
     { key: "packages", title: "Packages", group: "System", plugins: onEachOS("pkg"), live: true },
     {
+        key: "package-audit",
+        title: "Updates & trust",
+        group: "System",
+        plugins: { linux: sys("pkg-audit-linux") },
+        explainsMissing: true,
+    },
+    {
         // On macOS launchd runs them: see Services.
         key: "tasks",
         title: "Scheduled tasks",
@@ -79,11 +104,37 @@ export const HOST_VIEWS = [
         explainsMissing: true,
     },
     {
+        key: "hardware",
+        title: "Hardware",
+        group: "System",
+        plugins: { linux: sys("hardware-linux") },
+        explainsMissing: true,
+    },
+    {
+        key: "developer-tools",
+        title: "Developer tools",
+        group: "System",
+        plugins: { linux: sys("devtools-linux") },
+        explainsMissing: true,
+    },
+    {
+        key: "repositories",
+        title: "Repositories",
+        group: "System",
+        plugins: { linux: sys("git-repos-linux") },
+        explainsMissing: true,
+    },
+    {
         key: "environment",
         title: "Environment",
         group: "System",
-        plugins: { linux: sys("env-linux") },
+        plugins: onEachOS("env"),
         explainsMissing: true,
+        optionalOn: ["darwin", "windows"],
+        limits: {
+            darwin: "macOS hides the environment of the programs it protects, and does not say where a value with spaces ends.",
+            windows: "Windows shows the environment of the machine, of users who are logged in and of the agent, not of other processes.",
+        },
     },
 
     { key: "security", title: "Findings", group: "Security & network", plugins: sys("security") },
@@ -106,6 +157,20 @@ export const HOST_VIEWS = [
         title: "Autostart",
         group: "Security & network",
         plugins: { linux: sys("autostart-linux") },
+        explainsMissing: true,
+    },
+    {
+        key: "credential-files",
+        title: "Credential files",
+        group: "Security & network",
+        plugins: { linux: sys("credential-files-linux") },
+        explainsMissing: true,
+    },
+    {
+        key: "network-security",
+        title: "Network security",
+        group: "Security & network",
+        plugins: { linux: sys("net-security-linux") },
         explainsMissing: true,
     },
     { key: "network", title: "Network", group: "Security & network", plugins: onEachOS("net"), live: true },
@@ -131,8 +196,12 @@ export const HOST_VIEWS = [
         key: "history",
         title: "Command history",
         group: "Logs & plugins",
-        plugins: { linux: sys("command-history-linux") },
+        plugins: onEachOS("command-history"),
         explainsMissing: true,
+        optionalOn: ["darwin", "windows"],
+        limits: {
+            windows: "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token.",
+        },
     },
     { key: "plugins", title: "Plugins", group: "Logs & plugins", plugins: [], live: true },
 ] as const satisfies readonly HostView[];
@@ -151,8 +220,9 @@ export function viewPlugins(view: HostView, os: string): readonly string[] | und
     return os === "" ? Object.values(byOS)[0] : byOS[os];
 }
 
-export function hostViews(os: string): HostView[] {
-    return VIEWS.filter((v) => viewPlugins(v, os));
+// hostViews are the views that a host's OS has and the caller may open.
+export function hostViews(os: string, { can }: Pick<Access, "can">): HostView[] {
+    return VIEWS.filter((v) => viewPlugins(v, os) && (!v.needs || can(v.needs)));
 }
 
 // missingPlugins are the ones a view lacks on this host. Nothing is missing
@@ -162,12 +232,12 @@ export function missingPlugins(view: HostView, os: string, installed: ReadonlySe
     return installed ? (viewPlugins(view, os) ?? []).filter((id) => !installed.has(id)) : [];
 }
 
-const needs = (view: HostView, pluginID: string) =>
+const uses = (view: HostView, pluginID: string) =>
     (Array.isArray(view.plugins) ? [view.plugins] : Object.values(view.plugins)).some((ids) => ids.includes(pluginID));
 
 // viewsNeedingPlugin says what stops working without a plugin (#463).
 export function viewsNeedingPlugin(pluginID: string): string[] {
-    return VIEWS.filter((v) => needs(v, pluginID)).map((v) => v.title);
+    return VIEWS.filter((v) => uses(v, pluginID)).map((v) => v.title);
 }
 
 // Most views used to be addressed by their plugin.
@@ -179,5 +249,11 @@ export function findView(segment: string): { view?: HostView; moved: boolean } {
     const view = VIEWS.find((v) => v.key === segment);
     if (view || !segment.startsWith(OLD_PREFIX)) return { view, moved: false };
     const pluginID = segment.slice(OLD_PREFIX.length);
-    return { view: VIEWS.find((v) => needs(v, pluginID)), moved: true };
+    return { view: VIEWS.find((v) => uses(v, pluginID)), moved: true };
 }
+
+// guidesInstall says whether the install guide stands in for a view whose
+// plugins are missing.
+export const guidesInstall = (view: HostView, os: string) => !view.explainsMissing || !!view.optionalOn?.includes(os as HostOS);
+
+export const viewLimits = (view: HostView, os: string) => view.limits?.[os as HostOS];

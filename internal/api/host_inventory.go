@@ -14,12 +14,18 @@ import (
 // history, the SSH audit and login events. Reconciled onto every Linux
 // host (mandatory list) and invoked automatically after each agent connect.
 const (
-	SysEnvPluginID            = inventory.EnvPluginID
-	SysCommandHistoryPluginID = inventory.HistoryPluginID
-	SysSSHAuditPluginID       = inventory.SSHAuditPluginID
-	SysLoginsPluginID         = inventory.AuthEventsPluginID
-	SysAutostartPluginID      = inventory.AutostartPluginID
-	SysContainersPluginID     = inventory.ContainersPluginID
+	SysEnvPluginID             = inventory.EnvPluginID
+	SysCommandHistoryPluginID  = inventory.HistoryPluginID
+	SysSSHAuditPluginID        = inventory.SSHAuditPluginID
+	SysLoginsPluginID          = inventory.AuthEventsPluginID
+	SysAutostartPluginID       = inventory.AutostartPluginID
+	SysContainersPluginID      = inventory.ContainersPluginID
+	SysCredentialFilesPluginID = inventory.CredentialFilesPluginID
+	SysNetSecurityPluginID     = inventory.NetworkSecurityPluginID
+	SysPkgAuditPluginID        = inventory.PackageAuditPluginID
+	SysHardwarePluginID        = inventory.HardwarePluginID
+	SysDevtoolsPluginID        = inventory.DeveloperToolsPluginID
+	SysGitReposPluginID        = inventory.GitRepositoriesPluginID
 )
 
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
@@ -324,11 +330,21 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	g.GET("/hosts/:hid/inventory/policy", h.GetHostInventoryPolicy)
 	g.PUT("/hosts/:hid/inventory/policy", h.PutHostInventoryPolicy)
 	g.GET("/hosts/:hid/inventory/status", h.GetInventoryStatus)
+	g.GET("/hosts/:hid/metrics", h.GetHostMetrics)
 	registerHostReportRoutes(g, h)
 	registerInventorySearchRoutes(g, h)
 	registerInventoryCompareRoutes(g, h)
 	registerSSHAuditRoutes(g, h)
 	registerAutostartRoutes(g, h)
 	registerContainersRoutes(g, h)
+	registerCredentialFilesRoutes(g, h)
+	registerNetworkSecurityRoutes(g, h)
+	registerPackageAuditRoutes(g, h)
+	g.GET("/hosts/:hid/listeners", h.ListHostListeners)
+	registerHardwareRoutes(g, h)
+	registerDeveloperToolsRoutes(g, h)
+	registerInventoryChangesRoutes(g, h)
+	g.GET("/hosts/:hid/timeline", h.ListHostTimeline)
+	registerGitRepositoriesRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }
