@@ -114,17 +114,17 @@ describe("ReportDialog", () => {
     it("refreshes a section from the host and reads its age again", async () => {
         await open();
         vi.mocked(readHostLists).mockResolvedValue({ hosts: [{ host_id: "h1" }] });
-        click("Refresh Packages");
+        click("Collect Packages now");
         await waitFor(() => expect(getHostReportContents).toHaveBeenCalledTimes(2));
         expect(readHostLists).toHaveBeenCalledWith("p1", "packages", ["h1"]);
-        click("Refresh SSH");
+        click("Collect SSH now");
         await waitFor(() => expect(refreshHostSSHAudit).toHaveBeenCalledWith("p1", "h1", "ssh"));
-        expect(screen.queryByRole("button", { name: "Refresh Alerts" })).toBeNull();
-        expect(screen.queryByRole("button", { name: "Refresh Logins" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Collect Alerts now" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Collect Logins now" })).toBeNull();
     });
 
     it("offers no refresh for a host that cannot be asked", async () => {
         await open(false);
-        expect(screen.queryByRole("button", { name: /^Refresh/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /^Collect/ })).toBeNull();
     });
 });
