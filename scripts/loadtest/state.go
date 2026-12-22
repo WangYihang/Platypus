@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -288,7 +289,22 @@ func writeHistory(ctx context.Context, p place, st *state) error {
 	if err := g.write(ctx); err != nil {
 		return err
 	}
+	// The sizes come from every page, in no order. That takes most of an
+	// hour from a disk, and little once the file is in memory.
+	if err := readAll(filepath.Join(p.data(), "platypus.db")); err != nil {
+		return err
+	}
 	st.Tables, err = tableSizes(ctx, db, dbSQLite)
+	return err
+}
+
+func readAll(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	_, err = io.Copy(io.Discard, f)
 	return err
 }
 
