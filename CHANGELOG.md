@@ -295,6 +295,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server) The location of an IP address reads the current ip2region
+  database again. Its fields had moved, so the province showed the city,
+  the city showed the ISP, and the ISP showed the country code, in the web
+  UI, the API and the notifications. Databases in the older layouts still
+  work. The API has the ISO code as `country_code`.
 - (ui) A table's header now stays at the top of the page while its rows
   scroll. It hung below the top, with rows showing above it, on the views
   of a host and, by a few pixels, on every other page; in the file browser
