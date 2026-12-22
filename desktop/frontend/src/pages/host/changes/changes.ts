@@ -1,7 +1,4 @@
-import dayjs from "dayjs";
-
 import type { ChangeKind, ChangeType, InventoryChange } from "@/lib/api";
-import { clockTime } from "@/lib/time";
 
 import type { HostViewKey } from "../views";
 
@@ -45,30 +42,4 @@ const NO_SEARCH: readonly ChangeKind[] = ["hardware", "network_security", "packa
 export function viewOf({ kind, place }: Pick<InventoryChange, "kind" | "place">): string {
     const search = place && !NO_SEARCH.includes(kind) ? `?q=${encodeURIComponent(place)}` : "";
     return VIEW[kind] + search;
-}
-
-/** When it happened, as far as that is known. */
-export function happened({ after_at_unix: after, seen_at_unix: seen }: Pick<InventoryChange, "after_at_unix" | "seen_at_unix">, now = new Date()) {
-    const to = clockTime(seen * 1000, now);
-    if (!after) return `Seen ${to}, may be older`;
-    const [from, until] = [dayjs(after * 1000), dayjs(seen * 1000)];
-    if (!from.isSame(until, "day")) return `Between ${clockTime(after * 1000, now)} and ${to}`;
-    const day = until.isSame(now, "day") ? "today" : `on ${until.format(until.isSame(now, "year") ? "D MMM" : "D MMM YYYY")}`;
-    return `Between ${from.format("HH:mm")} and ${until.format("HH:mm")} ${day}`;
-}
-
-/** Since when changes are recorded, and of what nothing was collected. */
-export function recordedSince(since: Partial<Record<ChangeKind, number>>): string {
-    const kinds = Object.keys(KIND_LABEL) as ChangeKind[];
-    const days = new Map<string, ChangeKind[]>();
-    for (const k of kinds.filter((k) => since[k]).sort((a, b) => since[a]! - since[b]!)) {
-        const day = dayjs(since[k]! * 1000).format("D MMM YYYY");
-        days.set(day, [...(days.get(day) ?? []), k]);
-    }
-    const names = (of: ChangeKind[]) => of.map((k) => KIND_LABEL[k]).join(", ");
-    const missing = kinds.filter((k) => !since[k]);
-    return [
-        ...[...days].map(([day, of]) => `Recorded since ${day}: ${names(of)}.`),
-        ...(missing.length > 0 ? [`Not collected: ${names(missing)}.`] : []),
-    ].join(" ");
 }

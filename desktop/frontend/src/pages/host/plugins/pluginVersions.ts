@@ -2,7 +2,7 @@
 
 /** Compares two plugin versions as semver (1.10.0 > 1.9.0; a
  *  pre-release sorts before its release): <0, 0 or >0. A leading "v"
- *  is ignored. Matches operations.CompareVersions closely enough for
+ *  is ignored. Matches version.Compare closely enough for
  *  display; the server decides. */
 export function compareVersions(a: string, b: string): number {
     const parse = (v: string) => {

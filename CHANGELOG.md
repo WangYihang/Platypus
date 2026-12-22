@@ -357,7 +357,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
   AI agents (`list_host_timeline`): changes, logins, commands, connections,
   alerts and what people did through Platypus, by time, each with its own
-  permission and masking (#468). The page of the host follows. The upgrade
+  permission and masking (#468). On the page of the host, **Timeline** has
+  taken the places of *Changes* and *Sessions*; old links still work. The upgrade
   builds four indexes, a few seconds per million rows. A *load more* of the
   activity log that was open during the upgrade fails once.
 - (inventory) **After a suspicious login the server collects that host
@@ -430,6 +431,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
+- (server) The web UI is sent compressed, so the first visit takes about half
+  the time on a slow line (#562). A proxy that did this can go on doing so.
 - (agent) The agent needs far less memory (#562): it unloads a plugin that
   nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
   you set it). The first use after that takes about 0.1 s longer. A plugin
@@ -445,6 +448,41 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (server, agent) **An agent can upgrade itself.** It never could: it asked
+  for its new binary by a path that the server did not have, and the server
+  answered with the web UI, so every upgrade failed (`sha256_mismatch`).
+  The server now also takes the path that agents of v2.0.0-rc.1 ask for, and
+  a new agent asks in a way that older servers know. Unknown paths below
+  `/v1/` are a 404 in JSON, and an agent that gets a web page or a wrong
+  number of bytes says so (`artifact_not_a_binary`, `size_mismatch`). A
+  download that takes more than 10 seconds is no longer cut when the
+  binaries come from S3 or, the first time, from GitHub.
+- (server) **After an upgrade with Docker Compose the server offered the old
+  agent**: no upgrade for the hosts, and the old agent for new ones. The
+  image had its agents in the data directory, which Docker copies into the
+  volume once. They are outside of it now, and agents in the data directory
+  or the bucket are passed over when they are of a release before the
+  server's (`agent_releases_outdated` in the log). See
+  [which agents the server offers](docs/upgrading.md#which-agents-the-server-offers).
+- (server) A server in a container offered agents for six platforms only.
+  The others come from the GitHub release of its version now.
+- (agent, server) **A host kept showing the version it was enrolled with**
+  after its agent was upgraded, and stayed in the list of outdated ones: the
+  agent did not name its version when the server asked. It does now, also
+  while its plugins are not running.
+- (server) An agent of `v2.0.0-rc.1` counted as up to date when the server
+  offered `v2.0.0-rc.2`. Server, agent and plugins compare versions in the
+  same way now.
+- (agent) **An upgrade could take a host offline**: an agent started by
+  hand in a terminal, or as a container, ended after it had replaced its
+  binary, and nothing started the new one. Every agent goes on as the new
+  binary by itself now, and keeps the old one if the new one does not run on
+  the host. On Windows, where it cannot, the upgrade is refused. See
+  [self-upgrade](docs/agent-link.md#reboot-persistence-and-self-upgrade).
+- (agent) An enrolled agent started without `--server` tried to reach a
+  server without a name for ever, although its help says that it needs none.
+  It remembers the server it was connected to now, and says so if it knows
+  none.
 - (inventory) A masked policy also masks secrets in PowerShell commands, and
   in `--env NAME=value`.
 - (inventory) Letters beyond ASCII in zsh history were damaged. Stored
@@ -756,10 +794,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) Changes: what appeared, went or changed on a host between two
   collections of its inventory: programs and variables, ports, autostart,
   containers, SSH, hardware, credential files, developer tools, Git
-  repositories and package sources (#453), with before and after, in the new
-  **Changes** view of the host page. The first collection after the upgrade is
-  what later ones are compared with. Over REST `GET hosts/{hid}/changes` and
-  `GET inventory/changes` for a project, over MCP `list_host_changes` and
+  repositories and package sources (#453), with before and after, in the
+  timeline of the host page. The first collection after the upgrade is what
+  later ones are compared with. Over REST `GET hosts/{hid}/changes` and `GET
+  inventory/changes` for a project, over MCP `list_host_changes` and
   `list_inventory_changes`, all with `inventory:read`; commands and serial
   numbers are masked as in their own views, and of a variable is recorded that
   its value changed, never the value. Changes are kept for 180 days and at

@@ -129,19 +129,27 @@ func allIn(name string, got, allowed []string) error {
 	return nil
 }
 
-// apply checks r and adds it to f.
-func (r *InventoryChangeFilter) apply(f *storage.InventoryChangeFilter) error {
+// checkChangeFilter is an error if a value is none a change can have.
+func checkChangeFilter(kinds, types, severities []string) error {
 	for _, list := range []struct {
 		name         string
 		got, allowed []string
 	}{
-		{"kind", r.Kinds, changes.Kinds()},
-		{"change", r.Changes, storage.ChangeTypes},
-		{"severity", r.Severities, severityNames},
+		{"kind", kinds, changes.Kinds()},
+		{"change", types, storage.ChangeTypes},
+		{"severity", severities, severityNames},
 	} {
 		if err := allIn(list.name, list.got, list.allowed); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// apply checks r and adds it to f.
+func (r *InventoryChangeFilter) apply(f *storage.InventoryChangeFilter) error {
+	if err := checkChangeFilter(r.Kinds, r.Changes, r.Severities); err != nil {
+		return err
 	}
 	if r.SinceUnix < 0 || r.UntilUnix < 0 {
 		return Errorf(apierror.CodeInvalidArgument, "times are Unix seconds")

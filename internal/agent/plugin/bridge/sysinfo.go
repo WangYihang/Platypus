@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -23,22 +24,20 @@ func SysInfo(reg *plugin.Registry) func(ctx context.Context, req *v2pb.SysInfoRe
 		r := reg.Invoke(ctx, &v2pb.PluginCallRequest{
 			PluginId: sysInfoPluginID, Method: "sys_info",
 		})
-		// agent_support rides on every reply, failed ones included:
-		// the server reads it to decide which plugin versions it may
-		// push, and "sys-info not installed yet" is one of the states
-		// that decision has to fix.
+		out := &v2pb.SysInfoResponse{}
 		if r.GetError() != "" {
-			return &v2pb.SysInfoResponse{Error: r.GetError(), AgentSupport: plugin.AdvertisementProto()}
+			out.Error = r.GetError()
+		} else if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), out); err != nil {
+			out = &v2pb.SysInfoResponse{Error: fmt.Sprintf("bridge: unmarshal protojson: %v", err)}
 		}
-		var out v2pb.SysInfoResponse
-		if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), &out); err != nil {
-			return &v2pb.SysInfoResponse{
-				Error:        fmt.Sprintf("bridge: unmarshal protojson: %v", err),
-				AgentSupport: plugin.AdvertisementProto(),
-			}
-		}
-		// Set by the agent, never taken from the plugin's payload.
+		// What the agent itself is, on every reply, failed ones
+		// included, and never taken from the plugin's payload. The
+		// server reads agent_support to decide which plugin versions it
+		// may push ("sys-info not installed yet" is one of the states
+		// that decision has to fix), and the build to know the agent's
+		// version after an upgrade.
 		out.AgentSupport = plugin.AdvertisementProto()
-		return &out
+		agent.StampBuild(out)
+		return out
 	}
 }

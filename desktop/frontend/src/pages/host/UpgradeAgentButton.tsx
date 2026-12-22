@@ -55,7 +55,7 @@ export function UpgradeAgentButton({
                 open={open}
                 onOpenChange={setOpen}
                 title={isCurrent ? `Reinstall agent ${latestVersion}?` : `Upgrade agent to ${latestVersion}?`}
-                description={`The host's agent will fetch the signed manifest, verify the Ed25519 signature, atomically replace its binary, and exit with code 75 so the supervisor restarts it under the new build. ${
+                description={`The agent downloads the new version, checks its signature, replaces itself and restarts. The host is offline for a few seconds. ${
                     currentVersion ? `Currently running ${currentVersion}.` : "Current build version unknown."
                 }`}
                 confirmLabel={isCurrent ? "Reinstall" : "Upgrade"}

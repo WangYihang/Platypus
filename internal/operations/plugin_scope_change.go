@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/mod/semver"
-
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -226,31 +224,4 @@ func findPlugin(list []*v2pb.PluginInfo, id string) *v2pb.PluginInfo {
 		}
 	}
 	return nil
-}
-
-// CompareVersions orders plugin versions by semantic versioning
-// (1.10.0 after 1.9.0); a "v" prefix is optional. A version that is
-// not semver sorts before every valid one, and two such versions
-// compare as strings.
-func CompareVersions(a, b string) int {
-	va, vb := semverOf(a), semverOf(b)
-	switch {
-	case va != "" && vb != "":
-		return semver.Compare(va, vb)
-	case va != "":
-		return 1
-	case vb != "":
-		return -1
-	}
-	return strings.Compare(a, b)
-}
-
-func semverOf(v string) string {
-	if !strings.HasPrefix(v, "v") {
-		v = "v" + v
-	}
-	if !semver.IsValid(v) {
-		return ""
-	}
-	return v
 }

@@ -92,7 +92,7 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
     },
     item_new: {
         label: "New on a host",
-        view: "changes",
+        view: "timeline",
         when: (p) =>
             `A collection finds a new ${new Intl.ListFormat("en", { type: "disjunction" }).format((p.items ?? []).map((i) => NEW_ITEMS[i].toLowerCase()))} on a host. More than 10 of a kind at once open one alert.`,
         params: { items: ["entry", "container", "port"] },

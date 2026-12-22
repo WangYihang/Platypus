@@ -3,7 +3,8 @@
 Alert rules watch the data the server collects and open an alert when
 something new and worth a look happens. They are under *Alerts* in the
 web UI, whose tab counts the open ones, and there are a REST API and MCP
-tools ([below](#api)).
+tools ([below](#api)). A row opens the details, with a link to
+[what happened on the host around that time](host-timeline.md#on-the-host-page).
 
 ## Rules
 

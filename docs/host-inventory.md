@@ -1040,15 +1040,16 @@ repositories, 500 in one home, 20 remotes of one repository.
 
 ## Changes
 
-**Changes** on the host page lists what appeared, went or changed between
-two collections of [autostart](#autostart), [containers](#containers), the
+The source *Changes* of the [timeline](host-timeline.md) on the host page lists
+what appeared, went or changed between two collections of
+[autostart](#autostart), [containers](#containers), the
 [environment](#what-is-collected), the [SSH audit](#ssh-audit),
 [credential files](#credential-files), [network security](#network-security),
 [hardware](#hardware), [developer tools](#developer-tools),
 [Git repositories](#git-repositories) and the
 [package manager's sources](#updates-and-package-trust), the last seen first
-(#453). Not recorded are the command history and logins, which have a time of
-their own, and pending updates.
+(#453). Pending updates are not recorded; logins and the command history are
+sources of the timeline of their own.
 
 | Area | Item | A change of |
 |---|---|---|
@@ -1069,13 +1070,13 @@ their own, and pending updates.
 | SSH | `sshd` setting, by keyword and `Match` block | value |
 
 - **When** is a range: after the collection before, and before the one that
-  saw it. "May be older" marks an item in a place that could not be read
-  before. **Who** made a change is not known; *User* is whose item it is.
+  saw it. For an item in a place that could not be read before, when
+  it happened is not known. **Who** made a change is not known; *Owner* is whose item it is.
 - **The first collection** of a kind is what later ones are compared with, so
-  it brings no changes. The note below the list says since when each area is
-  recorded. A new version of the plugin that collects it, a new server version that
-  reads it in another way, or another [KEK](configuration.md) leaves out one
-  comparison.
+  it brings no changes. The note below the list says since when changes are
+  recorded, and of which area nothing was collected. A new version of the plugin
+  that collects it, a new server version that reads it in another way, or another
+  [KEK](configuration.md) leaves out one comparison.
 - **Not read is not gone.** What could not be read keeps its last known state:
   a runtime that does not answer removes no containers.
 - **Programs, ports and kernel modules come and go.** One is *removed* after two collections without it.
