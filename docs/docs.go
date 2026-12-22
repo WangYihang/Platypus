@@ -12638,6 +12638,649 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/inspection_runs/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Also names the checks and hosts that the run before had and this one has not.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "Get a run of an inspection",
+                "operationId": "get_inspection_run",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Run ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunDetail"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such run",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inspection_runs/{id}/results": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One per host and check, by the name of the host. unknown means that the stored\ndata does not say. change compares with the run before. Checks whose source the\ncaller may not read are left out (hidden_checks).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "List the results of a run",
+                "operationId": "list_inspection_results",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Run ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these results, separated by commas: failed, warning, unknown, passed, not_applicable",
+                        "name": "result",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these checks, separated by commas",
+                        "name": "check",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these changes, separated by commas: newly_failed, still_failing, fixed, no_longer_known, first",
+                        "name": "change",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only hosts whose name contains this",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionResultsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "bad filter, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such run",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inspection_runs/{id}/results/export": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "All that match, as CSV. X-Hidden-Checks says how many checks are left out,\nbecause the caller may not read their source. An entry of the activity log.\nRate limited.",
+                "produces": [
+                    "text/csv",
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "Export the results of a run",
+                "operationId": "export_inspection_results",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Run ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these results, separated by commas: failed, warning, unknown, passed, not_applicable",
+                        "name": "result",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these checks, separated by commas",
+                        "name": "check",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only these changes, separated by commas: newly_failed, still_failing, fixed, no_longer_known, first",
+                        "name": "change",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only hosts whose name contains this",
+                        "name": "q",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "bad filter",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such run",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inspections": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The oldest first, each with its latest run. A run leaves out the checks whose\nsource the caller may not read (hidden_checks).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "List inspections",
+                "operationId": "list_inspections",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "bad limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,\ncredential_files, exposed_services, certificates, allowed_ports and disk. Each\ntakes max_age_hours (48): older data does not count as passed. Those on findings\ntake severity (medium), allowed_ports takes ports, disk takes percent (90).\nNeeds alerts:manage, and for each check the permission to read its source.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "Create an inspection",
+                "operationId": "create_inspection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "name and checks are required",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionView"
+                        }
+                    },
+                    "400": {
+                        "description": "bad name, check, parameter or scope",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the project has as many as it may",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inspections/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Its runs and their results are deleted too. Needs alerts:manage.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "Delete an inspection",
+                "operationId": "delete_inspection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inspection ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedInspection"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such inspection",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Absent fields stay; checks and scope are replaced as a whole. Earlier runs keep\nthe checks and hosts they had. Needs alerts:manage.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "Change an inspection",
+                "operationId": "update_inspection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inspection ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "what to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionView"
+                        }
+                    },
+                    "400": {
+                        "description": "bad name, check, parameter or scope, or nothing to change",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such inspection",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inspections/{id}/run": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Judges the data stored for the hosts in scope, also of offline ones; nothing is\ncollected and no host is asked. The answer is the run, which goes on by itself.\nNeeds hosts:scan.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "Run an inspection",
+                "operationId": "run_inspection",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inspection ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunView"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such inspection",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "it is running already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/inspections/{id}/runs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The latest first, with the number of hosts by result for each check.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inspections"
+                ],
+                "summary": "List the runs of an inspection",
+                "operationId": "list_inspection_runs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Inspection ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "bad limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such inspection",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/install-artifacts": {
             "get": {
                 "security": [
@@ -19106,6 +19749,14 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.DeletedInspection": {
+            "type": "object",
+            "properties": {
+                "deleted": {
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.DispatchReply": {
             "type": "object",
             "properties": {
@@ -20576,6 +21227,384 @@ const docTemplate = `{
                     }
                 },
                 "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionFields": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionCheck"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionResultView": {
+            "type": "object",
+            "properties": {
+                "change": {
+                    "type": "string",
+                    "enum": [
+                        "newly_failed",
+                        "still_failing",
+                        "fixed",
+                        "no_longer_known",
+                        "first"
+                    ]
+                },
+                "check": {
+                    "type": "string"
+                },
+                "collected_at_ms": {
+                    "description": "CollectedAtMs is when the data was collected; absent when it never\nwas.",
+                    "type": "integer"
+                },
+                "findings": {
+                    "description": "Findings are the first of FindingsTotal, the worst first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionFinding"
+                    }
+                },
+                "findings_total": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "description": "Hostname is what the host was called then.",
+                    "type": "string"
+                },
+                "previous": {
+                    "description": "Previous is the result of the run before; absent when that had not\nthis check or host.",
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason says why it is not known, or why there may be more.",
+                    "type": "string"
+                },
+                "result": {
+                    "type": "string",
+                    "enum": [
+                        "passed",
+                        "failed",
+                        "warning",
+                        "unknown",
+                        "not_applicable"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionResultsPage": {
+            "type": "object",
+            "properties": {
+                "hidden_checks": {
+                    "type": "integer"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionResultView"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionRunCheck": {
+            "type": "object",
+            "properties": {
+                "check": {
+                    "type": "string"
+                },
+                "counts": {
+                    "description": "Counts is absent while the run is not finished.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunCounts"
+                        }
+                    ]
+                },
+                "max_age_hours": {
+                    "description": "MaxAgeHours: older data says nothing.",
+                    "type": "integer"
+                },
+                "percent": {
+                    "description": "Percent at which a disk is too full.",
+                    "type": "integer"
+                },
+                "ports": {
+                    "description": "Ports that may be reachable: 22, 8000-8100 or 53/udp.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "severity": {
+                    "description": "Severity from which on a finding fails; those below are a warning.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionRunCounts": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer"
+                },
+                "fixed": {
+                    "type": "integer"
+                },
+                "newly_failed": {
+                    "type": "integer"
+                },
+                "not_applicable": {
+                    "type": "integer"
+                },
+                "passed": {
+                    "type": "integer"
+                },
+                "unknown": {
+                    "type": "integer"
+                },
+                "warning": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionRunDetail": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunCheck"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "gone_checks": {
+                    "description": "GoneChecks were in the run before.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "gone_hosts": {
+                    "description": "GoneHosts are the first names of the GoneHostsTotal hosts that were in\nthe run before.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "gone_hosts_total": {
+                    "type": "integer"
+                },
+                "hidden_checks": {
+                    "description": "HiddenChecks are left out, because the caller may not read what they\njudge.",
+                    "type": "integer"
+                },
+                "hosts": {
+                    "description": "Hosts it has looked at, so far while it runs.",
+                    "type": "integer"
+                },
+                "hosts_failed": {
+                    "description": "HostsFailed have at least one check that failed. Absent while it\nruns, and when some checks are hidden.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "inspection_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name, Checks and Scope are the inspection's as they were.",
+                    "type": "string"
+                },
+                "previous_run_id": {
+                    "description": "PreviousRunID is the run it is compared with, absent without one.",
+                    "type": "string"
+                },
+                "previous_started_at_ms": {
+                    "type": "integer"
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "started_by": {
+                    "type": "string"
+                },
+                "started_by_name": {
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is failed when the run was given up; Error then says why, and\nonly some of the hosts have results.",
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "finished",
+                        "failed"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionRunView": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunCheck"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "hidden_checks": {
+                    "description": "HiddenChecks are left out, because the caller may not read what they\njudge.",
+                    "type": "integer"
+                },
+                "hosts": {
+                    "description": "Hosts it has looked at, so far while it runs.",
+                    "type": "integer"
+                },
+                "hosts_failed": {
+                    "description": "HostsFailed have at least one check that failed. Absent while it\nruns, and when some checks are hidden.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "inspection_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name, Checks and Scope are the inspection's as they were.",
+                    "type": "string"
+                },
+                "previous_run_id": {
+                    "description": "PreviousRunID is the run it is compared with, absent without one.",
+                    "type": "string"
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "started_by": {
+                    "type": "string"
+                },
+                "started_by_name": {
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is failed when the run was given up; Error then says why, and\nonly some of the hosts have results.",
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "finished",
+                        "failed"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionRunsPage": {
+            "type": "object",
+            "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
+                "runs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunView"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionView": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionCheck"
+                    }
+                },
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_run": {
+                    "description": "LastRun is absent before the first.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionRunView"
+                        }
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "updated_at_ms": {
+                    "type": "integer"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "updated_by_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.InspectionsPage": {
+            "type": "object",
+            "properties": {
+                "inspections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.InspectionView"
+                    }
+                },
+                "next_cursor": {
                     "type": "string"
                 }
             }
@@ -23409,6 +24438,54 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "last_seen_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.InspectionCheck": {
+            "type": "object",
+            "properties": {
+                "check": {
+                    "type": "string"
+                },
+                "max_age_hours": {
+                    "description": "MaxAgeHours: older data says nothing.",
+                    "type": "integer"
+                },
+                "percent": {
+                    "description": "Percent at which a disk is too full.",
+                    "type": "integer"
+                },
+                "ports": {
+                    "description": "Ports that may be reachable: 22, 8000-8100 or 53/udp.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "severity": {
+                    "description": "Severity from which on a finding fails; those below are a warning.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.InspectionFinding": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string"
+                },
+                "title": {
                     "type": "string"
                 }
             }

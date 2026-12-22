@@ -60,6 +60,7 @@ func TestToolTable(t *testing.T) {
 		"list_auth_events", "get_auth_events_summary", "search_auth_events", "refresh_auth_events",
 		"list_plugins", "plugin_updates", "host_metrics",
 		"list_alerts", "get_alert", "list_alert_rules",
+		"list_inspections", "list_inspection_runs", "list_inspection_results",
 	} {
 		if !seen[want] {
 			t.Errorf("tool %s missing", want)
@@ -71,6 +72,7 @@ func TestToolTable(t *testing.T) {
 		"list_plugin_publishers", "trust_plugin_publisher", "untrust_plugin_publisher",
 		"acknowledge_alerts", "update_alert_rule", "create_alert_rule", "delete_alert_rule", "preview_alert_rule",
 		"list_alert_channels", "create_alert_channel", "update_alert_channel", "delete_alert_channel", "test_alert_channel", "retry_alert_delivery",
+		"create_inspection", "update_inspection", "delete_inspection", "run_inspection", "export_inspection_results",
 	} {
 		if seen[never] {
 			t.Errorf("tool %s must not be exposed", never)

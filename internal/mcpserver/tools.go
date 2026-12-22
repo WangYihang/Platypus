@@ -92,7 +92,7 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, slices.Concat(inventoryTools(ops), pluginTools(ops), alertTools(ops))...)
+	}, slices.Concat(inventoryTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
 }
 
 // pluginTools are the read-only plugin tools (#475): what a host has
@@ -157,6 +157,28 @@ func alertTools(ops *operations.Service) []Tool {
 					}
 				}
 				return fmt.Sprintf("%d alert rules, %d on%s", len(r.Rules), on, more(r.NextCursor))
+			}),
+	}
+}
+
+// inspectionTools read inspections and what their runs found (#470).
+// Changing and running them is for people.
+func inspectionTools(ops *operations.Service) []Tool {
+	return []Tool{
+		toolFor(ops.ListInspections,
+			"List a project's inspections, sets of checks for some of its hosts, with the checks, their parameters and the latest run of each. Paginated: pass next_cursor back as cursor.",
+			func(_ *operations.ListInspectionsRequest, r *operations.InspectionsPage) string {
+				return fmt.Sprintf("%d inspections%s", len(r.Inspections), more(r.NextCursor))
+			}),
+		toolFor(ops.ListInspectionRuns,
+			"List the runs of an inspection, the latest first, with the number of hosts by result for each check, and how many failed newly or were fixed since the run before. unknown means that the stored data does not say, so it is not passed. Paginated: pass next_cursor back as cursor.",
+			func(_ *operations.ListInspectionRunsRequest, r *operations.InspectionRunsPage) string {
+				return fmt.Sprintf("%d runs%s", len(r.Runs), more(r.NextCursor))
+			}),
+		toolFor(ops.ListInspectionResults,
+			"List what a run of an inspection found, by host and check: the result, the first findings, when the data was collected and how it differs from the run before. Filter by result=failed or change=newly_failed for what needs work. A run judges stored data and asks no host. hidden_checks counts the checks you may not read. Paginated: pass next_cursor back as cursor."+untrusted,
+			func(_ *operations.InspectionResultsRequest, r *operations.InspectionResultsPage) string {
+				return fmt.Sprintf("%d results%s", len(r.Results), more(r.NextCursor))
 			}),
 	}
 }

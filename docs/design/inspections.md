@@ -1,6 +1,8 @@
 # Scheduled inspections (#470)
 
-**Status: proposed.** An inspection is a named set of checks for some hosts,
+**Status: approved; storage, checks and API are built, the schedule, the
+channel event and the pages follow.** For users:
+[inspections](../inspections.md). An inspection is a named set of checks for some hosts,
 on a schedule. Each run stores a result per host and check, to compare with
 the run before.
 
@@ -29,7 +31,7 @@ A check reads stored data and has a parameter or two. Its result is one of:
 | `passed` | The data is fresh and complete, and nothing was found |
 | `failed` | A finding of the group at or above the severity (default medium), or the limit is passed |
 | `warning` | Only findings below that severity |
-| `unknown` | Never collected, older than the check allows (default 48 h), incomplete, collection switched off, plugin missing, host offline for longer. With the reason, never counted as passed. What was found nevertheless still fails |
+| `unknown` | Never collected, older than the check allows (default 48 h) or incomplete, whether because collection is switched off, the plugin is missing or the host is offline. With the reason, never counted as passed. What was found nevertheless still fails |
 | `not_applicable` | The kind does not exist for the host's system |
 
 | Check | Fails on | Parameters |
@@ -41,7 +43,7 @@ A check reads stored data and has a parameter or two. Its result is one of:
 | Exposed services | findings on services and firewall | severity |
 | Certificates | expired or expiring | severity |
 | Allowed ports | a listener reachable from outside whose port is not in the list | ports |
-| Disk | a mount at or above P % on average in the last hour | P (90) |
+| Disk | a mount at or above P % in the newest minute stored | P (90) |
 
 A check names its findings by group in Go; a test fails when a new rule is in
 no group. A result keeps up to 5 findings (id, severity, title) and the total,
@@ -68,14 +70,24 @@ view has it, under that view's permission.
   hosts that have no result. One run per inspection at a time.
 - The run stores the checks and scope as they were, so later edits do not
   change old results.
-- At most 20 inspections in a project. How long 5,000 hosts take is measured
-  in the first step.
+- At most 20 inspections in a project.
+
+Measured on 4 cores with every kind of data on each host, all 11 checks, two
+of them failing and three a warning on every host, compared with a run before
+(`go test ./internal/inspections -run '^$' -bench . -benchtime 1x`):
+
+| | SQLite, 1,000 | 5,000 hosts | PostgreSQL, 1,000 | 5,000 hosts |
+|---|---|---|---|---|
+| A run | 0.24 s | 1.4 s | 0.43 s | 2.3 s |
+| First page of results | 1 ms | 2 ms | 26 ms | 120 ms |
+| A filter that nothing matches | 27 ms | 200 ms | 32 ms | 140 ms |
+| Deleting a run | 10 ms | 100 ms | 5 ms | 30 ms |
 
 ## Storage (one migration)
 
 `inspections` (name, checks, scope, schedule, on or off), `inspection_runs`
 (definition as it was, times, counts, who started it), `inspection_hosts`
-(run, host, name, counts) and `inspection_results` (run, host, check, result,
+(run, host, name, times of its data) and `inspection_results` (run, host, check, result,
 reason, findings). **Only results other than `passed` have a row**; passed is
 a host of the run without a row. 1,000 hosts daily, two rows each: about 1.1
 million rows a year with the hosts. `inspections.retention_days`, default 0.

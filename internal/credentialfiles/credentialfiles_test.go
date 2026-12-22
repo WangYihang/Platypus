@@ -73,7 +73,7 @@ func TestRules_CoverTheCollector(t *testing.T) {
 		pattern string
 		known   []string
 	}{
-		"access.rs": {`(?m)^pub const [A-Z_]+: &str = "([a-z_]+)";`, rules.Flags()},
+		"access.rs": {`(?m)^pub const [A-Z_]+: &str = "([a-z_]+)";`, Flags()},
 		"places.rs": {`(?s)place\(\s*"([a-z_]+)"`, Kinds},
 	} {
 		src, err := os.ReadFile("../../examples/plugins/system/sys-credential-files-linux/src/" + file)

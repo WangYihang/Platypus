@@ -59,6 +59,9 @@ const (
 	KeyAlertRetentionDays = "alerts.retention_days"
 	// Host report retention (#471).
 	KeyReportRetentionDays = "reports.retention_days"
+	// KeyInspectionRetentionDays bounds how long the runs of inspections are
+	// kept (#470).
+	KeyInspectionRetentionDays = "inspections.retention_days"
 	// Uploads in parts (#565).
 	KeyUploadKeepDays  = "uploads.keep_days"
 	KeyUploadMaxSizeMB = "uploads.max_size_mb"
@@ -105,6 +108,9 @@ const (
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0
+
+	// DefaultInspectionRetentionDays keeps the runs of inspections forever.
+	DefaultInspectionRetentionDays = 0
 	// An upload that does not go on is given up after this many days.
 	DefaultUploadKeepDays = 7
 	// Only the free space of the host limits an upload. 0 = no limit.

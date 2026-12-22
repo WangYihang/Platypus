@@ -52,6 +52,9 @@ roles apply, and every call is recorded in the activity log.
 | `list_alerts` | A project's [alerts](alerts.md), the last seen first, filter by `state`, `severity`, `kind`, `host_id`, `rule_id`, `seen_from_ms` and `seen_before_ms`; paginated, 50 a page, at most 200. | `hosts:read`; alerts on SSH keys also `inventory:read`, on logins `inventory:history` |
 | `get_alert` | One alert by id. | as above |
 | `list_alert_rules` | A project's alert rules: kind, parameters, hosts, on or off, when each last opened an alert; paginated, 50 a page, at most 200. | as above |
+| `list_inspections` | A project's [inspections](inspections.md) with their checks and last run; paginated, 50 a page, at most 200. | `hosts:read` |
+| `list_inspection_runs` | The runs of an inspection, the latest first: hosts by result for each check, newly failed and fixed; paginated, 50 a page, at most 200. | `hosts:read`; the check on allowed ports also `inventory:read` |
+| `list_inspection_results` | What a run found by host and check, filter by `result`, `check`, `change`, `host_id` and `q`; paginated, 50 a page, at most 200. | as above |
 | `refresh_host_environment` | Collects the environment now; answers with the same summary as `get_host_environment_summary`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_command_history` | Collects the command history now; answers with the number of entries recorded and `warnings`, what it could not read. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_ssh_audit` | Collects the SSH audit now; answers with the number of accounts, keys and findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
@@ -63,8 +66,9 @@ roles apply, and every call is recorded in the activity log.
 | `list_host_listeners` | What a host [listens on](host-inventory.md#network) now, TCP and UDP, with the processes behind each port, their user, systemd service and container, filter by `port` and `exposure`; at most 200. Commands masked under the host's policy and cut at 256 bytes. Rate limited. The host must be online. **Only with `--mcp-allow-actions`.** | `rpc:invoke` (names of containers: `inventory:read` too) |
 | `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
 
-The alert tools only read: acknowledging and changing rules is for
-people, in the web UI or over the REST API.
+The alert and inspection tools only read: acknowledging, changing rules and
+inspections, and starting a run is for people, in the web UI or over the REST
+API.
 
 The plugin tools only read: installing, upgrading and trusting a
 publisher are not offered over MCP. Use the web UI or the REST API.

@@ -214,6 +214,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete reports on hosts made more than this many days ago. Checked hourly. 0 (the default) = keep forever.",
 	},
 	{
+		Key:         KeyInspectionRetentionDays,
+		Type:        typeInt,
+		Section:     "inspections",
+		Label:       "Inspection run retention (days)",
+		Description: "Delete runs of inspections, with their results, that ended more than this many days ago. Checked hourly. 0 (the default) = keep forever. A run stores one row per host and one more per check that did not pass: a daily run on 1,000 hosts with two such checks each adds about 1.1 million rows a year.",
+	},
+	{
 		Key:         KeyUploadKeepDays,
 		Type:        typeInt,
 		Section:     "uploads",
@@ -308,6 +315,7 @@ var intDefaults = map[string]int{
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
 	KeyReportRetentionDays:               DefaultReportRetentionDays,
+	KeyInspectionRetentionDays:           DefaultInspectionRetentionDays,
 	KeyUploadKeepDays:                    DefaultUploadKeepDays,
 	KeyUploadMaxSizeMB:                   DefaultUploadMaxSizeMB,
 	KeyMetricsIntervalMinutes:            DefaultMetricsIntervalMinutes,

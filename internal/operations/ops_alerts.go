@@ -196,10 +196,11 @@ type AlertRuleFields struct {
 // apply checks the fields and sets them on r, a rule of kind k.
 func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 	if f.Name != nil {
-		r.Name = strings.TrimSpace(*f.Name)
-		if r.Name == "" || utf8.RuneCountInString(r.Name) > maxAlertRuleName || strings.ContainsFunc(r.Name, unicode.IsControl) {
-			return Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+		name, err := checkName(*f.Name)
+		if err != nil {
+			return err
 		}
+		r.Name = name
 	}
 	if f.Enabled != nil {
 		r.Enabled = *f.Enabled
@@ -228,6 +229,16 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 		*f.ChannelIDs = distinct(*f.ChannelIDs, func(id string) string { return id })
 	}
 	return nil
+}
+
+// checkName returns the name of a rule or an inspection without the blanks
+// around it.
+func checkName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxAlertRuleName || strings.ContainsFunc(name, unicode.IsControl) {
+		return "", Errorf(apierror.CodeInvalidArgument, "name must be 1 to %d characters on one line", maxAlertRuleName)
+	}
+	return name, nil
 }
 
 func checkAlertSeverity(k *alerts.Kind, severity string) error {
@@ -343,16 +354,28 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 		if len(only) > 0 && !slices.Contains(only, k.Name) {
 			continue
 		}
-		err := s.mayInProject(ctx, c.Caller, k.Reads, c.Resource.ProjectID)
-		var denied *authz.Denied
-		switch {
-		case err == nil:
+		ok, err := s.mayRead(ctx, c, k.Reads)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			kinds = append(kinds, k.Name)
-		case !errors.As(err, &denied):
-			return nil, fromAuthz(err)
 		}
 	}
 	return kinds, nil
+}
+
+// mayRead says whether the caller holds action in the call's project.
+func (s *Service) mayRead(ctx context.Context, c *Call, action authz.Action) (bool, error) {
+	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
+	var denied *authz.Denied
+	if errors.As(err, &denied) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fromAuthz(err)
+	}
+	return true, nil
 }
 
 // alertKindVisible is the error of a call about an object of a kind the
