@@ -150,7 +150,7 @@ func TestAlertChannels(t *testing.T) {
 	if v := update(AlertChannelFields{Name: ptr("On call")}); !v.HostEvents {
 		t.Fatalf("renaming turned host events off: %+v", v)
 	}
-	if v := update(AlertChannelFields{Events: &[]string{storage.EventTerminalOpened, storage.EventEnrollmentTokenCreated}}); len(v.Events) != 2 {
+	if v := update(AlertChannelFields{Events: &[]string{storage.EventTerminalOpened, storage.EventInspectionEnded}}); len(v.Events) != 2 {
 		t.Fatalf("events %+v", v)
 	}
 	if v := update(AlertChannelFields{Name: ptr("On call")}); len(v.Events) != 2 {

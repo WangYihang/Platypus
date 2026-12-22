@@ -14083,7 +14083,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,\ncredential_files, exposed_services, certificates, allowed_ports and disk. Each\ntakes max_age_hours (48): older data does not count as passed. Those on findings\ntake severity (medium), allowed_ports takes ports, disk takes percent (90).\nNeeds alerts:manage, and for each check the permission to read its source.",
+                "description": "The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,\ncredential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates and package_sources. Each\ntakes max_age_hours (48): older data does not count as passed. Those on findings\ntake severity (medium), allowed_ports takes ports, disk takes percent (90).\nNeeds alerts:manage, and for each check the permission to read its source.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20130,7 +20130,8 @@ const docTemplate = `{
                             "terminal.opened",
                             "plugin.installed",
                             "plugin.upgraded",
-                            "enrollment_token.created"
+                            "enrollment_token.created",
+                            "inspection.ended"
                         ]
                     }
                 },
@@ -20183,7 +20184,8 @@ const docTemplate = `{
                             "terminal.opened",
                             "plugin.installed",
                             "plugin.upgraded",
-                            "enrollment_token.created"
+                            "enrollment_token.created",
+                            "inspection.ended"
                         ]
                     }
                 },
@@ -23428,6 +23430,17 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "only_new_failures": {
+                    "type": "boolean"
+                },
+                "schedule": {
+                    "description": "Schedule is {} to run it only by hand.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule"
+                        }
+                    ]
+                },
                 "scope": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
                 }
@@ -23643,6 +23656,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "started_by": {
+                    "description": "StartedBy is absent when the schedule did.",
                     "type": "string"
                 },
                 "started_by_name": {
@@ -23707,6 +23721,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "started_by": {
+                    "description": "StartedBy is absent when the schedule did.",
                     "type": "string"
                 },
                 "started_by_name": {
@@ -23763,8 +23778,23 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "next_run_at_ms": {
+                    "type": "integer"
+                },
+                "only_new_failures": {
+                    "description": "OnlyNewFailures: channels hear only of runs in which something fails\nthat did not fail before.",
+                    "type": "boolean"
+                },
                 "project_id": {
                     "type": "string"
+                },
+                "schedule": {
+                    "description": "Schedule and NextRunAtMs are absent when it runs only by hand.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule"
+                        }
+                    ]
                 },
                 "scope": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
@@ -27198,6 +27228,39 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_storage.InspectionSchedule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "description": "At is a time of the day, such as 03:00, in TimeZone.",
+                    "type": "string"
+                },
+                "every": {
+                    "type": "string",
+                    "enum": [
+                        "day",
+                        "week"
+                    ]
+                },
+                "time_zone": {
+                    "description": "TimeZone is a name of the IANA database, such as Europe/Berlin.",
+                    "type": "string"
+                },
+                "weekday": {
+                    "description": "Weekday is for every week.",
+                    "type": "string",
+                    "enum": [
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday",
+                        "sunday"
+                    ]
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_storage.PluginSpec": {
             "type": "object",
             "properties": {
@@ -27779,7 +27842,8 @@ const docTemplate = `{
                             "terminal.opened",
                             "plugin.installed",
                             "plugin.upgraded",
-                            "enrollment_token.created"
+                            "enrollment_token.created",
+                            "inspection.ended"
                         ]
                     }
                 },

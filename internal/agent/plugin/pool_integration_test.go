@@ -77,7 +77,8 @@ func waitInUse(t *testing.T, reg *plugin.Registry, n int) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		if st, _ := poolOf(reg, filesReadID); st.InUse >= n {
+		// In use counts from before the instance is made.
+		if st, _ := poolOf(reg, filesReadID); st.InUse >= n && st.Instances >= n {
 			return
 		}
 		if time.Now().After(deadline) {

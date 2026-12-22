@@ -155,6 +155,16 @@ export const qk = {
     alert: (projectId: string, id: string) =>
         ["alerts", projectId, "alert", id] as const,
 
+    // The prefix of all about a project's inspections and their runs.
+    inspections: (projectId: string) =>
+        ["inspections", projectId] as const,
+    inspectionRuns: (projectId: string, id: string) =>
+        ["inspections", projectId, "runs", id] as const,
+    inspectionRun: (projectId: string, runId: string) =>
+        ["inspections", projectId, "run", runId] as const,
+    inspectionResults: (projectId: string, runId: string, query: object) =>
+        ["inspections", projectId, "run", runId, "results", query] as const,
+
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, query: object) =>
         ["activities", projectId, query] as const,

@@ -366,6 +366,7 @@ off until then:
 | `terminal.opened` | Someone opens a terminal on a connected host, also when no shell starts then | host |
 | `plugin.installed`, `plugin.upgraded` | A host confirms the plugin a person sent to it | host, plugin id, version, `from_version` |
 | `enrollment_token.created` | An enrollment token or install command is created | its id, `type` |
+| `inspection.ended` | A run of an inspection ended (#470) | inspection id, run id, name, `result`, counts of hosts and changes |
 
 - *Common fields:* `id`, `event`, `at`, `actor` (type, id, name) and `url`.
 - *Never in an event:* commands, output, the shell, tokens, reasons and

@@ -59,6 +59,9 @@ func (l *loaded) initRuntime(granted map[CapabilityID]bool, opts LoadOptions) {
 		maxKVValueSize:  opts.MaxKVValueBytes,
 	}
 	l.pool = newInstancePool(poolSize(l.manifest), l.newInstance, l.closeCompiled)
+	if l.manifest.Resources.MaxInstances != 1 {
+		l.pool.unloadWhenIdle(opts.IdleUnload)
+	}
 }
 
 // compiledPlugin returns the plugin's compiled module, compiling it on
@@ -222,6 +225,8 @@ type LoadOptions struct {
 	MaxKVValueBytes  int64
 	LogBufferLines   int
 	Now              func() time.Time
+	// IdleUnload is how long a plugin stays loaded without a call.
+	IdleUnload time.Duration
 }
 
 func (o *LoadOptions) fillDefaults() {
@@ -233,6 +238,9 @@ func (o *LoadOptions) fillDefaults() {
 	}
 	if o.LogBufferLines <= 0 {
 		o.LogBufferLines = 256
+	}
+	if o.IdleUnload <= 0 {
+		o.IdleUnload = idleUnloadAfter
 	}
 	if o.Now == nil {
 		o.Now = time.Now

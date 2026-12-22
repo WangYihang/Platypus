@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -25,17 +26,21 @@ type judge struct {
 
 // needs is the data that the checks of the run read.
 func (j *judge) needs() storage.InspectionNeeds {
-	var n storage.InspectionNeeds
+	n := storage.InspectionNeeds{Items: map[string]string{}}
 	for _, p := range j.run.Checks {
 		c := CheckOf(p.Check)
+		if c == nil {
+			continue
+		}
+		if c.items != "" {
+			n.Items[c.Kind] = c.items
+		}
 		switch {
-		case c == nil:
 		case c.Kind == storage.PolicyKindMetrics:
 			n.UsageSince = j.now.Add(-maxAge(p))
 		case !slices.Contains(n.Kinds, c.Kind):
 			n.Kinds = append(n.Kinds, c.Kind)
 		}
-		n.Listeners = n.Listeners || p.Check == AllowedPorts
 	}
 	return n
 }
@@ -97,6 +102,9 @@ func (j *judge) check(c *Check, p storage.InspectionCheck, h *storage.InspectedH
 		return unknown(p.Check, neverCollected(h.Kinds[c.Kind], metrics, p)+off)
 	}
 	doubt := j.doubt(h.Kinds[c.Kind], p, at, off)
+	if doubt == "" && c.ID == Updates {
+		doubt = updatesDoubt(h.Items[c.Kind])
+	}
 	found, fails, err := c.find(p, h)
 	if err != nil {
 		return unknown(p.Check, err.Error())
@@ -139,12 +147,33 @@ func (j *judge) doubt(k *storage.InspectedKind, p storage.InspectionCheck, at in
 	return ""
 }
 
+// updatesDoubt says why no finding about security updates does not mean that
+// there are none, "" when it does.
+func updatesDoubt(items []json.RawMessage) string {
+	if len(items) == 0 {
+		return "The numbers of updates are missing."
+	}
+	var it packageaudit.Item
+	if err := json.Unmarshal(items[0], &it); err != nil || it.Updates == nil {
+		return "The stored numbers of updates cannot be read."
+	}
+	switch u := it.Updates; {
+	case u.SecurityTotal == nil:
+		return strings.TrimSuffix("It is not known which updates fix a security flaw: "+cmp.Or(u.SecurityReason, u.Unknown), ": ")
+	case u.NotMarked > 0:
+		return fmt.Sprintf("Of %d pending updates it is not known whether they fix a security flaw.", u.NotMarked)
+	case u.RefreshedUnix == 0:
+		return "It is not known when the host last looked for updates."
+	}
+	return ""
+}
+
 // find returns what the check is about on h, the worst first, and whether
 // that is enough to fail.
 func (c *Check) find(p storage.InspectionCheck, h *storage.InspectedHost) (found []storage.InspectionFinding, fails bool, err error) {
 	switch c.ID {
 	case AllowedPorts:
-		found, err = otherPorts(p, h.Listeners)
+		found, err = otherPorts(p, h.Items[c.Kind])
 		return found, len(found) > 0, err
 	case Disk:
 		found = fullDisks(p, h.Usage.Disks)

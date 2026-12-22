@@ -41,7 +41,7 @@ type AlertChannelView struct {
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool `json:"host_events"`
 	// Events are the other events it is told of.
-	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created"`
+	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 	// Settings are the names of the settings that are stored. Their values
 	// are never returned.
 	Settings []string `json:"settings"`
@@ -137,7 +137,7 @@ type AlertChannelFields struct {
 	// Events are the other events the channel is told of, [] for none. To
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
-	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created"`
+	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. telegram has bot_token, chat_id and
@@ -366,8 +366,11 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 			return Errorf(apierror.CodeInvalidArgument, "events: no such event; there are %s", strings.Join(storage.ChannelEvents, ", "))
 		}
 		needs := authz.ActivityRead
-		if event == storage.EventEnrollmentTokenCreated {
+		switch event {
+		case storage.EventEnrollmentTokenCreated:
 			needs = authz.HostsEnroll
+		case storage.EventInspectionEnded: // it counts the results of every check
+			needs = authz.InventoryRead
 		}
 		ok, err := s.authz.Can(ctx, &c.Caller.Principal, needs, c.Resource)
 		if err != nil {

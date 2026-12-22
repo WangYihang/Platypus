@@ -1113,6 +1113,7 @@ definitions:
           - plugin.installed
           - plugin.upgraded
           - enrollment_token.created
+          - inspection.ended
           type: string
         type: array
       host_events:
@@ -1157,6 +1158,7 @@ definitions:
           - plugin.installed
           - plugin.upgraded
           - enrollment_token.created
+          - inspection.ended
           type: string
         type: array
       host_events:
@@ -3557,6 +3559,12 @@ definitions:
         type: array
       name:
         type: string
+      only_new_failures:
+        type: boolean
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule'
+        description: Schedule is {} to run it only by hand.
       scope:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
     type: object
@@ -3718,6 +3726,7 @@ definitions:
       started_at_ms:
         type: integer
       started_by:
+        description: StartedBy is absent when the schedule did.
         type: string
       started_by_name:
         type: string
@@ -3770,6 +3779,7 @@ definitions:
       started_at_ms:
         type: integer
       started_by:
+        description: StartedBy is absent when the schedule did.
         type: string
       started_by_name:
         type: string
@@ -3808,8 +3818,19 @@ definitions:
         description: LastRun is absent before the first.
       name:
         type: string
+      next_run_at_ms:
+        type: integer
+      only_new_failures:
+        description: |-
+          OnlyNewFailures: channels hear only of runs in which something fails
+          that did not fail before.
+        type: boolean
       project_id:
         type: string
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule'
+        description: Schedule and NextRunAtMs are absent when it runs only by hand.
       scope:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
       updated_at_ms:
@@ -6281,6 +6302,31 @@ definitions:
       title:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_storage.InspectionSchedule:
+    properties:
+      at:
+        description: At is a time of the day, such as 03:00, in TimeZone.
+        type: string
+      every:
+        enum:
+        - day
+        - week
+        type: string
+      time_zone:
+        description: TimeZone is a name of the IANA database, such as Europe/Berlin.
+        type: string
+      weekday:
+        description: Weekday is for every week.
+        enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+        - saturday
+        - sunday
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_storage.PluginSpec:
     properties:
       config_overrides:
@@ -6739,6 +6785,7 @@ definitions:
           - plugin.installed
           - plugin.upgraded
           - enrollment_token.created
+          - inspection.ended
           type: string
         type: array
       host_events:
@@ -19300,7 +19347,7 @@ paths:
       - application/json
       description: |-
         The checks are ssh_logins, ssh_keys, ssh_server, sudo, persistence, containers,
-        credential_files, exposed_services, certificates, allowed_ports and disk. Each
+        credential_files, exposed_services, certificates, allowed_ports, disk, hardware, updates and package_sources. Each
         takes max_age_hours (48): older data does not count as passed. Those on findings
         take severity (medium), allowed_ports takes ports, disk takes percent (90).
         Needs alerts:manage, and for each check the permission to read its source.

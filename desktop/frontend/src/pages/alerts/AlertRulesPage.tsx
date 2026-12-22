@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
-import Mono from "@/components/Mono";
+import { ScopeText } from "@/components/HostScope";
 import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
@@ -169,7 +169,7 @@ function ruleColumns(
                 </span>
             ),
         },
-        { id: "scope", header: "Hosts", phone: "left", className: secondary, cell: (r) => <Scope {...r.scope} /> },
+        { id: "scope", header: "Hosts", phone: "left", className: secondary, cell: (r) => <ScopeText {...r.scope} /> },
         {
             id: "severity",
             header: "Severity",
@@ -237,19 +237,4 @@ function ruleColumns(
               ]
             : []),
     ];
-}
-
-function Scope({ tag, not_tag }: AlertRule["scope"]) {
-    if (!tag && !not_tag) return "All hosts";
-    return (
-        <>
-            {tag ? <Mono>{tag}</Mono> : "All"}
-            {not_tag && (
-                <>
-                    {" "}
-                    except <Mono>{not_tag}</Mono>
-                </>
-            )}
-        </>
-    );
 }

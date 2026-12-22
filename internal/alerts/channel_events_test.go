@@ -274,3 +274,70 @@ func TestEventsInText(t *testing.T) {
 		t.Fatalf("text %s", body.Text)
 	}
 }
+
+func TestInspectionEnded(t *testing.T) {
+	r := newReceiver(newWorld(t, 1))
+	r.tell(r.ch(ChannelJSON, ""), storage.EventInspectionEnded)
+	repo := r.db.Inspections()
+	i := &storage.Inspection{ProjectID: r.host.ProjectID, Name: "Baseline", Checks: []storage.InspectionCheck{{Check: "sudo"}, {Check: "disk"}}}
+	r.must(repo.Create(r.Context(), i, 20, "u-scale", r.now))
+	ends := func(by, problem, sudo string) []request {
+		t.Helper()
+		r.now = r.now.Add(time.Minute)
+		run, err := repo.StartRun(r.Context(), i, by, r.now)
+		r.must(err)
+		r.must(repo.AddHosts(r.Context(), run.ID, []storage.InspectionHost{{
+			HostID: r.host.ID, Hostname: "secret-host", Results: []storage.InspectionResult{{Check: "sudo", Result: sudo}},
+		}}))
+		r.must(repo.FinishRun(r.Context(), run, problem, r.now))
+		// Another server that also came to the end tells nobody.
+		r.must(repo.FinishRun(r.Context(), run, problem, r.now))
+		return r.sent(0)
+	}
+	const passed, failed = storage.InspectionPassed, storage.InspectionFailed
+
+	got := ends("", "", passed)
+	if len(got) != 1 || len(got[0].body.Events) != 1 {
+		t.Fatalf("first run: %+v", got)
+	}
+	e := got[0].body.Events[0]
+	if e.Actor.Type != "system" || e.Inspection.ID != i.ID || e.Inspection.Result != "finished" || e.Inspection.Hosts != 1 || e.Inspection.HostsFailed != 0 ||
+		!strings.HasSuffix(e.URL, "/security/inspections/runs/"+e.Inspection.RunID) {
+		t.Errorf("first run: %+v %+v", e, e.Inspection)
+	}
+	got = ends("u-scale", "", failed)
+	if len(got) != 1 || got[0].body.Events[0].Actor.ID != "u-scale" || got[0].body.Events[0].Inspection.NewlyFailed != 1 ||
+		strings.Contains(string(got[0].raw), "secret-host") {
+		t.Errorf("newly failed: %s", got[0].raw)
+	}
+	e = got[0].body.Events[0]
+	want := "[inspection ended] Baseline: 1 of 1 hosts failed, 1 check newly failed, by scale, "
+	if line := eventLine(storage.ChannelEvent{Event: e.Event, EventData: e.EventData}); !strings.HasPrefix(line, want) {
+		t.Errorf("%s, want %s", line, want)
+	}
+
+	i.OnlyNewFailures = true
+	r.must(repo.Update(r.Context(), i, "u-scale", r.now))
+	for _, c := range []struct {
+		name, problem, sudo string
+		want                int
+	}{
+		{"still failing", "", failed, 0},
+		{"fixed", "", passed, 0},
+		{"failing again", "", failed, 1},
+		{"given up", "SECRET", failed, 1},
+	} {
+		got := ends("", c.problem, c.sudo)
+		if len(got) != c.want {
+			t.Errorf("%s: %d messages, want %d", c.name, len(got), c.want)
+		}
+		if c.problem != "" && (got[0].body.Events[0].Inspection.Result != "failed" || strings.Contains(string(got[0].raw), "SECRET")) {
+			t.Errorf("%s: %s", c.name, got[0].raw)
+		}
+	}
+	// What a host or check that is new fails is news as well.
+	r.exec(`DELETE FROM inspection_runs`)
+	if got := ends("", "", failed); len(got) != 1 {
+		t.Errorf("failed in the first run: %d messages", len(got))
+	}
+}

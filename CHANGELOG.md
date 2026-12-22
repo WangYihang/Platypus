@@ -380,8 +380,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   per host and check and compares it with the run before. It judges data the
   server has already, so it also covers offline hosts; what the data does not
   say is `unknown`, not passed. Runs are kept forever unless
-  `inspections.retention_days` is set. A schedule and pages in the web UI
-  follow. Migration 000095. See [inspections](docs/inspections.md).
+  `inspections.retention_days` is set. **Security → Inspections** sets them
+  up, runs them and shows for each run which hosts failed which check and what
+  changed since the run before, with all results as CSV. They can run every
+  day or once a week, at a time in the time zone you choose; runs missed while
+  the server was down are made up by one. Notification channels can be told
+  when one ends, or only when something newly fails. The checks include
+  hardware, pending security updates and where packages come from. Migrations
+  000095 and 000098. See [inspections](docs/inspections.md).
 - (alerts) Alert channels can also be told of other events (#549): a host
   waits for approval or is approved, a bulk task ends, a terminal is opened,
   a plugin is installed or upgraded, an enrollment token is created. Each is
@@ -399,6 +405,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (plugins) The list of upgradable packages no longer makes dnf go online, and
   says how old the package lists are (#451).
+- (agent) The agent needs far less memory (#562): it unloads a plugin that
+  nobody used for 5 minutes and collects garbage earlier (`GOGC` 50, unless
+  you set it). The first use after that takes about 0.1 s longer. A plugin
+  with `max_instances: 1` stays loaded.
 - (ui) A refresh button in the top bar, on every page: it loads all that
   the page shows again, says how old it is, and keeps filters, scroll
   position, selection, unsaved input and terminals. On *Inventory* it
