@@ -40,10 +40,7 @@ func (p testPublisher) capsManifest(version, caps string) []byte {
 
 // upBuild is p's build of upPlugin@version.
 func (p testPublisher) upBuild(version, caps string) *PluginBuild {
-	return &PluginBuild{
-		PluginID: upPlugin, Version: version, PublisherPubkey: []byte(p.file),
-		Manifest: p.capsManifest(version, caps), Wasm: []byte("w"), Signature: []byte("s"),
-	}
+	return p.sign(upPlugin, version, p.capsManifest(version, caps), []byte("w"))
 }
 
 // installedAs is what an agent reports for p's upPlugin@version with

@@ -128,8 +128,12 @@ build_and_sign_plugin() {
     fi
     local wasm
     wasm=$(ls -1 "$target_dir"/wasm32-unknown-unknown/release/*.wasm)
-    /tmp/platypus-cli plugin sign --force \
+    # The signature covers plugin.yaml too: sign, and later ship, a copy
+    # that names the dev key.
+    cp "$plugin_dir/plugin.yaml" "$(dirname "$wasm")/plugin.yaml"
+    /tmp/platypus-cli plugin sign --force --set-key-id \
         --key "$PLUGIN_KEY_SECRET" \
+        --manifest "$(dirname "$wasm")/plugin.yaml" \
         --wasm "$wasm" >&2 || return 1
     echo "$wasm"
 }
@@ -147,7 +151,7 @@ for plugin_dir in examples/plugins/*/; do
     ver=$(awk '/^version:/ {print $2; exit}' "$plugin_dir/plugin.yaml")
     out="$MARKETPLACE_OUT/plugins/$pid/$ver"
     mkdir -p "$out"
-    cp "$plugin_dir/plugin.yaml" "$out/"
+    cp "$(dirname "$wasm")/plugin.yaml" "$out/"
     cp "$wasm" "$out/"
     cp "$wasm.minisig" "$out/"
 done
@@ -182,7 +186,7 @@ for plugin_dir in examples/plugins/system/*/; do
     ver=$(awk '/^version:/ {print $2; exit}' "$plugin_dir/plugin.yaml")
     out="$SYSTEM_OUT/$pid/$ver"
     mkdir -p "$out"
-    cp "$plugin_dir/plugin.yaml" "$out/"
+    cp "$(dirname "$wasm")/plugin.yaml" "$out/"
     cp "$wasm" "$out/"
     cp "$wasm.minisig" "$out/"
 done

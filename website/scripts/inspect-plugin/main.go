@@ -39,20 +39,20 @@ func inspect(pubFile, dir string) (answer, error) {
 		return a, err
 	}
 	a = answer{ID: m.ID, Version: m.Version, Name: m.Name, Author: m.Author.Name, OS: m.Runtime.OSTargets, Capabilities: m.CapabilityScopes()}
-	pk, keyID, err := agentplugin.LoadPublicKey(pubFile)
+	pk, _, err := agentplugin.LoadPublicKey(pubFile)
 	if err != nil {
 		return a, err
-	}
-	if !agentplugin.KeyIDMatches(m.Signature.KeyID, pk) {
-		return a, fmt.Errorf("the manifest names the key %q, the publisher's is %s", m.Signature.KeyID, keyID)
 	}
 	// ParseManifest refuses names with a path.
-	wasmFile := filepath.Join(dir, m.Runtime.Entry)
-	if err := agentplugin.VerifyWasmFile(pk, wasmFile, filepath.Join(dir, m.Signature.SigFile)); err != nil {
+	wasm, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry)) //nolint:gosec // G304: see above
+	if err != nil {
 		return a, err
 	}
-	wasm, err := os.ReadFile(wasmFile) //nolint:gosec // G304: see above
+	sig, err := os.ReadFile(filepath.Join(dir, m.Signature.SigFile)) //nolint:gosec // G304: see above
 	if err != nil {
+		return a, err
+	}
+	if _, err := agentplugin.VerifyPackage(pk, raw, wasm, sig); err != nil {
 		return a, err
 	}
 	imports, err := plugincompat.ParseImports(wasm)

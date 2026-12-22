@@ -239,7 +239,7 @@ func printSummary(dir string, ctx templateContext, written []string) {
 	fmt.Printf("  cp target/wasm32-unknown-unknown/release/%s.wasm %s\n", ctx.CrateName, ctx.EntryWasm)
 	fmt.Println("  platypus-cli plugin keygen --out-secret ~/.platypus/publisher.secret \\")
 	fmt.Println("                              --out-public ~/.platypus/publisher.pub")
-	fmt.Printf("  platypus-cli plugin sign --key ~/.platypus/publisher.secret --wasm %s\n", ctx.EntryWasm)
+	fmt.Printf("  platypus-cli plugin sign --key ~/.platypus/publisher.secret --set-key-id --manifest plugin.yaml --wasm %s\n", ctx.EntryWasm)
 	fmt.Println("  platypus-cli plugin validate-manifest plugin.yaml")
 	fmt.Println()
 	fmt.Println("See docs/plugins/AUTHORS.md for the deeper guide.")

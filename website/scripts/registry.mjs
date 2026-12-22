@@ -120,7 +120,11 @@ async function fetchPackage(entry, v, { root, get }) {
     mkdirSync(dir, { recursive: true });
     for (const [name, bytes] of files) writeFileSync(path.join(dir, name), bytes);
     const bundle = readBundle(dir);
-    try { return { ...bundle, checked: verify(bundle, pubFile(root, entry.id)) }; } catch (e) { rmSync(dir, { recursive: true, force: true }); throw e; }
+    try {
+        const checked = verify(bundle, pubFile(root, entry.id));
+        if (!checked.manifestSigned) throw new Error("the signature does not cover plugin.yaml: sign again with platypus-cli plugin sign --manifest");
+        return { ...bundle, checked };
+    } catch (e) { rmSync(dir, { recursive: true, force: true }); throw e; }
 }
 
 export const pubFile = (root, id) => path.join(root, `${id}.pub`);

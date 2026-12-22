@@ -56,10 +56,15 @@ export function keyIDs(publicKey) {
     return [Buffer.from(id).reverse(), id].map((b) => b.toString("hex").toUpperCase());
 }
 
+// coversManifest tells whether the signature of a verified bundle is for
+// plugin.yaml too, or made the old way, over the wasm only.
+export const coversManifest = ({ dir, manifest }) => readFileSync(path.join(dir, manifest.signature.sig_file), "utf8").split("\n")[2].startsWith("trusted comment: platypus-plugin:");
+
 // verify checks one bundle the way a server and an agent do: the wasm has the
-// publisher's minisign signature, and the manifest names that key. It throws
-// on the first thing wrong and returns what the index needs. The signature does
-// not cover plugin.yaml (docs/plugins/SECURITY.md), so its sha256 is returned too.
+// publisher's minisign signature, whose trusted comment has the sha256 of
+// plugin.yaml, and the manifest names that key (VerifyPackage in
+// internal/agent/plugin/package.go). It throws on the first thing wrong and
+// returns what the index needs.
 export function verify({ dir, id, version, manifest }, pubFile) {
     const fail = (why) => { throw new Error(`${id} ${version}: ${why}`); };
     const pubText = readFileSync(pubFile, "utf8");
@@ -80,9 +85,13 @@ export function verify({ dir, id, version, manifest }, pubFile) {
     const comment = Buffer.from(sigText.split("\n")[2].replace(/^trusted comment: /, ""));
     if (!edVerify(null, Buffer.concat([sig.subarray(10), comment]), key, line(sigText, 3))) fail("the trusted comment was changed");
     const sha256 = (b) => createHash("sha256").update(b).digest("hex");
+    const manifestSHA256 = sha256(readFileSync(path.join(dir, "plugin.yaml")));
+    const manifestSigned = coversManifest({ dir, manifest });
+    if (manifestSigned && comment.toString() !== `platypus-plugin:1 ${id}@${version} manifest-sha256:${manifestSHA256}`) fail("the signature is for another plugin.yaml");
     return {
+        manifestSigned,
         keyID: ids[0], wasmName, sigName: manifest.signature.sig_file ?? `${wasmName}.minisig`,
-        wasmSHA256: sha256(wasm), manifestSHA256: sha256(readFileSync(path.join(dir, "plugin.yaml"))),
+        wasmSHA256: sha256(wasm), manifestSHA256,
         pubkeyB64: Buffer.from(pubText).toString("base64"),
     };
 }

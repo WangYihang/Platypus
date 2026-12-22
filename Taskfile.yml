@@ -317,6 +317,7 @@ tasks:
       scripts/stage_system_plugins, which signs them with the system key at
       scripts/.system-signing.secret and stages them under
       internal/server/sysplugins/embedded/system-plugins/. Commit the result.
+      It stops when the key is not there; `-- --new-key` makes one.
     vars:
       CRATES:
         sh: ls -d examples/plugins/system/*/Cargo.toml
@@ -327,7 +328,7 @@ tasks:
       - for: { var: CRATES }
         task: _plugin:wasm
         vars: { CRATE: '{{dir .ITEM}}' }
-      - '{{.GO}} run ./scripts/stage_system_plugins'
+      - '{{.GO}} run ./scripts/stage_system_plugins {{.CLI_ARGS}}'
 
   image:
     desc: 'Docker images; IMAGE_TAG=…, IMAGE_PUSH=1  [-- server agent publisher]'
@@ -855,7 +856,9 @@ tasks:
       - |
         wasm=$(ls -1 target/wasm32-unknown-unknown/release/*.wasm)
         [ "$(echo "$wasm" | wc -l)" -eq 1 ] || { echo "expected exactly 1 .wasm under {{.CRATE}}"; exit 1; }
-        "{{.ROOT_DIR}}/{{.BUILD_DIR}}/platypus-cli" plugin sign --force --key "$PLATYPUS_PUBLISHER_KEY" --wasm "$wasm"
+        cp plugin.yaml "$(dirname "$wasm")/plugin.yaml"
+        "{{.ROOT_DIR}}/{{.BUILD_DIR}}/platypus-cli" plugin sign --force --set-key-id --key "$PLATYPUS_PUBLISHER_KEY" \
+          --manifest "$(dirname "$wasm")/plugin.yaml" --wasm "$wasm"
 
   # dev
 
