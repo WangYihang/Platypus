@@ -250,7 +250,7 @@ const TAINT_LETTERS: Record<string, string> = {
 };
 
 function ModuleDetails({ module: m }: { module: KernelModule }) {
-    const marks = [...(m.taints ?? "")].flatMap((c) => TAINT_LETTERS[c] ?? []).join(", ");
+    const marks = (m.taints ?? "").split("").flatMap((c) => TAINT_LETTERS[c] ?? []).join(", ");
     return (
         <DataList
             items={[

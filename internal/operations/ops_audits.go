@@ -9,6 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
@@ -80,6 +81,10 @@ type HostCredentialFiles = AuditItems[credentialfiles.File]
 
 // HostNetworkSecurity is one page of what makes up a host's network security.
 type HostNetworkSecurity = AuditItems[networksecurity.Item]
+
+// HostHardwareItems is one page of a host's hardware (#449). It is here
+// because swag resolves T by the imports of this file.
+type HostHardwareItems = AuditItems[hardware.Part]
 
 // AuditRefreshed sums up a collection.
 type AuditRefreshed struct {
@@ -173,10 +178,8 @@ func listAuditItems[T any](
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range req.Types {
-			if !slices.Contains(types, t) {
-				return nil, Errorf(apierror.CodeInvalidArgument, "unknown type; use %s", strings.Join(types, ", "))
-			}
+		if slices.ContainsFunc(req.Types, func(t string) bool { return !slices.Contains(types, t) }) {
+			return nil, Errorf(apierror.CodeInvalidArgument, "unknown type; use %s", strings.Join(types, ", "))
 		}
 		setSearchMeta(c, map[string]string{
 			"types": strings.Join(req.Types, ","), "user": req.User, "flag": req.Flag, "query": req.Query,
@@ -199,16 +202,22 @@ func listAuditItems[T any](
 		if out.ValueRedaction, err = maskPrivate(ctx, s, c, out.Items); err != nil {
 			return nil, err
 		}
-		if c.Caller.Origin.bounded() {
-			cut := &InventoryCut{Rows: map[string]int{}}
-			for _, it := range out.Items {
-				cut.text(MaxInventoryTextBytes, texts(it)...)
-			}
-			out.Cut = cut.orNil()
-		}
+		out.Cut = cutItems(c, out.Items, texts)
 		c.setMeta("returned", len(out.Items))
 		return out, nil
 	}
+}
+
+// cutItems cuts the texts of items for bounded origins.
+func cutItems[T any](c *Call, items []*T, texts func(*T) []*string) *InventoryCut {
+	if !c.Caller.Origin.bounded() {
+		return nil
+	}
+	cut := &InventoryCut{Rows: map[string]int{}}
+	for _, it := range items {
+		cut.text(MaxInventoryTextBytes, texts(it)...)
+	}
+	return cut.orNil()
 }
 
 // decodeItems reads stored items.
