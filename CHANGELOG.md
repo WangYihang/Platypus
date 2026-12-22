@@ -351,6 +351,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (files) An upload can be continued after the page was reloaded: choose the
+  file again, and only what is missing is sent (#565). Uploads can be paused,
+  and the transfers list says what each one waits for. See
+  [transfers](docs/transfers.md).
+- (inventory) The **Environment** and **Command history** views for macOS and
+  Windows hosts (#462). Their collectors are installed from the view and have
+  not been tried on real hosts yet.
 - (inventory) **Updates & trust** on the page of a Linux host shows how many
   updates and security updates it misses, how old that answer is, whether it
   updates by itself or needs a restart, its package repositories, and the keys
@@ -403,6 +410,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) Letters beyond ASCII in zsh history were damaged. Stored
+  commands are corrected at the next collection, with
+  `sys-command-history-linux` 1.1.1 (#462).
+- (inventory) The macOS environment collector asked `ps` the wrong way for the
+  variables of processes. The Windows history has PowerShell commands over
+  several lines as one entry and no longer lists profile scripts (#462).
+- (api) `GET .../fs/stat` answers 404 for a path that does not exist, no
+  longer 502.
 - (terminal) Keys typed just before a file-transfer header appears in the
   output are no longer lost (#488).
 - (ui) **Live updates stopped after a lost connection** until the page was
@@ -678,8 +693,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   connection, while a host is away and after a restart of the server (#565).
   They are sent in parts that the host checks, and the file appears under its
   name only when it is whole. The button and drag and drop ask before they
-  replace a file. After a reload of the page an upload cannot be continued
-  yet. Needs an updated agent; with an older one a file is sent as before.
+  replace a file. Needs an updated agent; with an older one a file is sent as
+  before.
   Migration 000089.
 - (security) The security scan notices processes and kernel modules that are
   missing from one of the kernel's lists, and mounts that cover a process.
@@ -701,6 +716,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `host_metrics` return it. It needs an updated agent, and one that runs as
   root to name the ended processes; only fields of those records leave the
   host. This adds about 0.1 GB for 1,000 hosts in 7 days.
+- (inventory) Changes: what appeared, went or changed on a host between two
+  collections of autostart, containers and the SSH audit (#453), with before
+  and after, in the new **Changes** view of the host page. The first
+  collection after the upgrade is what later ones are compared with. Over
+  REST `GET hosts/{hid}/changes` and `GET inventory/changes` for a project,
+  over MCP `list_host_changes` and `list_inventory_changes`, all with
+  `inventory:read`; commands are masked as in their own views. Changes are
+  kept for 180 days and at most 20,000 per host
+  (`inventory.changes_retention_days`, `inventory.changes_max_per_host`).
+  See [changes](docs/host-inventory.md#changes).
 - (inventory) Hardware: what a Linux host is made of, its kernel modules, and
   whether hardware and kernel are in order (#449). The new plugin
   `sys-hardware-linux` starts no program; it reads the processor with its

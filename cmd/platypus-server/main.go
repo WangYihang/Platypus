@@ -39,6 +39,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
@@ -546,6 +547,16 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 }
 
+// changesKey is the key for what is known of the inventory (#453); without
+// one no changes are recorded.
+func changesKey() changes.Key {
+	key, err := changes.NewKey()
+	if err != nil {
+		log.L.Warn("inventory_changes_off", "error", err.Error())
+	}
+	return key
+}
+
 func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
@@ -701,6 +712,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
 	alertEngine.UsageEvery = settingsReg.MetricsInterval
+	alertEngine.ItemKey = changesKey()
 	cl.elector.Add("alerts", alertEngine.Run)
 	inspectionsChanged := api.InspectionsNotifier(notifyHub)
 	inspectionRunner := inspections.NewRunner(db, log.L)
