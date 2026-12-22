@@ -8,9 +8,9 @@
 |---|---|---|
 | Every operation error has one of 12 kinds, each with a name and a status | `internal/operations/errors.go` | The names become the general codes |
 | MCP tools already answer `<kind>: <text>` | `mcpserver/server.go` | REST and MCP share one vocabulary |
-| Six 409 answers have a `code` already, some with extra fields; the web UI and `platypus-cli` read them | `writePluginError`, `writeResumableError` | They keep their names, fields and place |
+| Five codes exist already, all on 409, some with extra fields; the web UI and `platypus-cli` read them | `writePluginError`, `writeResumableError` | They keep their names, fields and place |
 | `offline` and `not_found` are both 404 | `HTTPStatus` | The web UI compares the text `agent not connected`; a code replaces that |
-| About 80 places write `gin.H{"error": …}` by hand, and about 45 answer files, RPC and bulk routes as plain text | `internal/api`, `internal/core` | Two shapes today, one afterwards |
+| About 80 places write `gin.H{"error": …}` by hand, and about 40 answer files, RPC and bulk routes as plain text | `internal/api`, `internal/core` | Two shapes today, one afterwards |
 | `unsupported` and `unavailable` are both used for "not configured on this server" | `ops_*.go` | A client cannot tell whether waiting helps |
 | `Retry-After` is sent in one place, to agents | `handler_agent_link_v2.go` | Both rate limits can send it too |
 
@@ -68,7 +68,7 @@ bulk task have codes of their own and are not part of this list.
 ## The places that write errors
 
 * One function, `writeError(c, err)`, writes every error: code, status, extra
-  fields (from the cause) and `Retry-After`. The seven writers of today go.
+  fields (from the cause) and `Retry-After`. The ten writers of today go.
 * A handler that refuses input itself calls `writeError(c, Errorf(CodeInvalidArgument, …))`.
 * The plain-text answers become JSON. So do a panic (empty body today) and an
   unknown path under `/api/`. `HEAD` has no body, as HTTP demands.
