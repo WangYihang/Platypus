@@ -38,7 +38,8 @@ before:
     # is published next to the binaries: the ip2region databases and the
     # bill of materials.
     - scripts/task build -- ts
-    - scripts/task data -- v6
+    # Not over the placeholders of an offline snapshot (scripts/release.sh).
+    - sh -c '[ -n "$GEO_PLACEHOLDERS" ] || scripts/task data -- v6'
     - scripts/sbom.sh build/release/sbom.cdx.json
 
 builds:
