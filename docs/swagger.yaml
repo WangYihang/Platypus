@@ -74,7 +74,26 @@ definitions:
       window_min:
         type: integer
     type: object
-  github_com_WangYihang_Platypus_internal_autostart.Warning:
+  github_com_WangYihang_Platypus_internal_containers.Runtime:
+    properties:
+      message:
+        description: |-
+          Message says why it could not be asked, or, with StatusOK, what it
+          does not tell.
+        type: string
+      open_api:
+        description: OpenAPI is where the Docker API listens without client certificates.
+        items:
+          type: string
+        type: array
+      runtime:
+        type: string
+      status:
+        type: string
+      version:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_hostaudit.Warning:
     properties:
       code:
         type: string
@@ -906,6 +925,40 @@ definitions:
       values_hidden_by_mcp:
         type: boolean
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      containers:
+        type: integer
+      findings:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+      host_id:
+        type: string
+      images:
+        type: integer
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      warnings:
+        description: |-
+          Warnings: what the collection could not read or left out, as in
+          the collection status.
+        items:
+          type: string
+        type: array
+    type: object
   github_com_WangYihang_Platypus_internal_operations.DeleteHostTagResult:
     properties:
       removed:
@@ -1183,7 +1236,7 @@ definitions:
         type: array
       warnings:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_autostart.Warning'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostaudit.Warning'
         type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostAutostartEntries:
@@ -1226,6 +1279,125 @@ definitions:
         type: integer
       values_hidden_by_mcp:
         type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostContainerImages:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      images:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerImage'
+        type: array
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      next_cursor:
+        type: string
+      total:
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostContainerList:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      commands_searched:
+        description: 'CommandsSearched: the query looked into the commands too.'
+        type: boolean
+      containers:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Container'
+        type: array
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostContainers:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      containers_total:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      findings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryFinding'
+        type: array
+      host_id:
+        type: string
+      images_total:
+        type: integer
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      policy_mode:
+        type: string
+      project_id:
+        type: string
+      runtimes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_containers.Runtime'
+        type: array
+      states:
+        additionalProperties:
+          type: integer
+        type: object
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostaudit.Warning'
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult:
     properties:
@@ -2004,7 +2176,7 @@ definitions:
         description: |-
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
-          "ssh_audit", "auth_events", "autostart"). An omitted kind is on for
+          "ssh_audit", "auth_events", "autostart", "containers"). An omitted kind is on for
           the first two (#461) and left as it is for the others, which older
           clients do not know.
         type: object
@@ -2581,6 +2753,150 @@ definitions:
           type: integer
         type: array
       severity:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.Container:
+    properties:
+      cap_add:
+        items:
+          type: string
+        type: array
+      cap_drop:
+        items:
+          type: string
+        type: array
+      command:
+        type: string
+      created:
+        type: string
+      devices:
+        items:
+          type: string
+        type: array
+      finished:
+        type: string
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerFlag'
+        type: array
+      host_namespaces:
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      image:
+        type: string
+      image_id:
+        type: string
+      labels:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerLabel'
+        type: array
+      mounts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerMount'
+        type: array
+      name:
+        type: string
+      networks:
+        items:
+          type: string
+        type: array
+      pod:
+        description: Pod is namespace/name of its Kubernetes pod.
+        type: string
+      ports:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.ContainerPort'
+        type: array
+      privileged:
+        type: boolean
+      read_only_rootfs:
+        type: boolean
+      restart:
+        type: string
+      runtime:
+        type: string
+      security:
+        items:
+          type: string
+        type: array
+      seq:
+        description: 'Seq orders a host''s containers: running ones first, by name.'
+        type: integer
+      started:
+        type: string
+      state:
+        type: string
+      truncated:
+        description: 'Truncated: the collector cut a text or a list.'
+        type: boolean
+      user:
+        description: User is empty for the image's default.
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.ContainerFlag:
+    properties:
+      flag:
+        type: string
+      severity:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.ContainerImage:
+    properties:
+      containers:
+        description: Containers is how many of the host's containers use it.
+        type: integer
+      created:
+        type: string
+      digests:
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      runtime:
+        type: string
+      seq:
+        type: integer
+      size:
+        type: integer
+      tags:
+        description: Tags is empty for a dangling image.
+        items:
+          type: string
+        type: array
+      truncated:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.ContainerLabel:
+    properties:
+      name:
+        type: string
+      value:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.ContainerMount:
+    properties:
+      destination:
+        type: string
+      kind:
+        type: string
+      source:
+        type: string
+      writable:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.ContainerPort:
+    properties:
+      container_port:
+        type: integer
+      host_ip:
+        type: string
+      host_port:
+        type: integer
+      protocol:
         type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.FindingsCategory:
@@ -6468,6 +6784,245 @@ paths:
       security:
       - BearerAuth: []
       summary: Collect the host command history now
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers:
+    get:
+      description: |-
+        What the last collection of the host's containers and images covers: each
+        runtime (Docker, Podman, CRI) with the reason when it is missing, stopped or
+        refuses the agent's user, the number of containers by state, the findings and
+        what could not be read. incomplete and incomplete_reasons say what is missing.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostContainers'
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host container inventory
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/images:
+    get:
+      description: |-
+        One page of the host's images by tag, those without one last, with size,
+        digests and how many containers of the host use them.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: docker | podman | cri
+        in: query
+        name: runtime
+        type: string
+      - description: used | unused | dangling
+        in: query
+        name: use
+        type: string
+      - description: Substring of a tag or the ID
+        in: query
+        name: q
+        type: string
+      - description: Images per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostContainerImages'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host container images
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/list:
+    get:
+      description: |-
+        One page of the host's containers, running ones first, with ports, mounts,
+        networks, restart policy, labels, what weakens their isolation, and flags for
+        the rules that apply. Environment variables are not collected, and labels come
+        without their values but for a few. Commands are masked unless the caller holds
+        inventory:secrets.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: docker | podman | cri
+        in: query
+        name: runtime
+        type: string
+      - description: Exact state, e.g. running or exited
+        in: query
+        name: state
+        type: string
+      - description: Only containers with this flag, e.g. privileged
+        in: query
+        name: flag
+        type: string
+      - description: Only containers with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: Substring of the name, pod, image or ID, and of the command if
+          it is not masked
+        in: query
+        name: q
+        type: string
+      - description: Containers per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostContainerList'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: missing inventory:read
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Host containers
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/refresh:
+    post:
+      description: |-
+        Asks the container runtimes on the host, stores the result and answers with
+        the number of containers and images, the number of findings by severity and
+        what could not be read. Rate limited.
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Collect the host's containers now
       tags:
       - inventory
   /api/v1/projects/{pid}/hosts/{hid}/env:

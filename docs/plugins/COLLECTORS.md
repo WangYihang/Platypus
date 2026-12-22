@@ -12,7 +12,7 @@ in [host inventory](../host-inventory.md).
 collectors: the file calls behind a trait with a fake for tests, the
 accounts of `/etc/passwd` and `/home`, text cleaning, a page with its
 budgets, and the crontab line format. `sys-ssh-audit-linux`,
-`sys-cron-linux` and `sys-autostart-linux` use it.
+`sys-cron-linux`, `sys-autostart-linux` and `sys-containers-linux` use it.
 
 ## The limits a page must fit
 

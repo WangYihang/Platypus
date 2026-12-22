@@ -1,17 +1,12 @@
 import { type ReactNode, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Power } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import DataList from "@/components/DataList";
 import DataTable from "@/components/DataTable";
-import Disclosure from "@/components/Disclosure";
-import InlineError from "@/components/InlineError";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
-import Toolbar from "@/components/Toolbar";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
     type AutostartEntry,
     type AutostartPage,
@@ -27,12 +22,12 @@ import { type TableState, useTableState } from "@/lib/useTableState";
 
 import { formatMode, formatModeOctal } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
-import AuditFindings, { NotCovered } from "../shared/AuditFindings";
-import CollectNow from "../shared/CollectNow";
-import CollectionStatus from "../shared/CollectionStatus";
+import AuditFindings, { Unread } from "../shared/AuditFindings";
+import AuditHead from "../shared/AuditHead";
 import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
-import { ANY_FLAG, COMMAND_HIDDEN, FLAGS, at, autostartColumns, flagLabel } from "./autostartColumns";
+import { ShowFlagged, flagLabel, flagQuery } from "../shared/flags";
+import { FLAG_LABEL, at, autostartColumns } from "./autostartColumns";
 
 const FILTERS = ["kind", "user", "flags", "scope"] as const;
 type Filters = TableState<(typeof FILTERS)[number]>;
@@ -41,7 +36,6 @@ type Filters = TableState<(typeof FILTERS)[number]>;
 // and of what sudo allows (#443). Services and Scheduled tasks are the live
 // lists.
 export default function AutostartView({ projectID, hostID, active }: PluginUIProps) {
-    const queryClient = useQueryClient();
     const key = qk.hostAutostart(projectID, hostID);
     const query = useQuery({ queryKey: key, queryFn: () => getHostAutostart(projectID, hostID), enabled: active });
     const state = useTableState(FILTERS);
@@ -55,50 +49,29 @@ export default function AutostartView({ projectID, hostID, active }: PluginUIPro
     };
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
-            <div className="grid gap-3">
-                <Toolbar
-                    actions={
-                        <CollectNow
-                            projectID={projectID}
-                            hostID={hostID}
-                            collect={() => refreshHostAutostart(projectID, hostID)}
-                            done={(res) => {
-                                void queryClient.invalidateQueries({ queryKey: key });
-                                const found = Object.values(res.findings).reduce((a, b) => a + b, 0);
-                                return `Collected ${res.entries} entries, ${found} findings`;
-                            }}
-                        />
-                    }
-                >
-                    <CollectionStatus
-                        projectID={projectID}
-                        hostID={hostID}
-                        kind="autostart"
-                        active={active}
-                        // Listed below, all of them.
-                        hideWarnings={audit.collected}
-                    />
-                </Toolbar>
-                <InlineError error={query.error} onRetry={query.refetch} />
-                <RedactionNotice policyMode={audit.policy_mode} />
-                <NotCovered notes={notCovered(audit)} />
-            </div>
+            <AuditHead
+                projectID={projectID}
+                hostID={hostID}
+                active={active}
+                kind="autostart"
+                audit={audit}
+                query={query}
+                queryKey={key}
+                collect={() => refreshHostAutostart(projectID, hostID)}
+                collected={(res) => `${res.entries} entries`}
+                notes={
+                    audit.owners_missing
+                        ? ["The agent is too old to say who owns a file, so files of another user are not found. Upgrade it."]
+                        : []
+                }
+            />
             {audit.collected ? (
                 <>
                     <AuditFindings
                         audit={audit}
-                        more={(f) => {
-                            const flag = f.check_id.replace(/^autostart\./, "");
-                            // A flag this version does not know has no filter.
-                            if (!FLAGS.has(flag)) return null;
-                            return (
-                                <div>
-                                    <Button size="sm" variant="outline" onClick={() => showEntries(flag)}>
-                                        Show the entries
-                                    </Button>
-                                </div>
-                            );
-                        }}
+                        more={(finding) => (
+                            <ShowFlagged finding={finding} labels={FLAG_LABEL} what="entries" show={showEntries} />
+                        )}
                     />
                     <Entries projectID={projectID} hostID={hostID} active={active} audit={audit} state={state} />
                     <Coverage audit={audit} />
@@ -115,14 +88,6 @@ export default function AutostartView({ projectID, hostID, active }: PluginUIPro
     );
 }
 
-function notCovered(audit: HostAutostart): string[] {
-    const notes = [...(audit.incomplete_reasons ?? [])];
-    if (audit.owners_missing) {
-        notes.push("The agent is too old to say who owns a file, so files of another user are not found. Upgrade it.");
-    }
-    return notes;
-}
-
 function Entries({
     projectID,
     hostID,
@@ -131,14 +96,12 @@ function Entries({
     state,
 }: Pick<PluginUIProps, "projectID" | "hostID" | "active"> & { audit: HostAutostart; state: Filters }) {
     const { kind, user, flags, scope } = state.filters;
-    const any = flags[0] === ANY_FLAG;
     const filter = {
         q: state.q.trim(),
         kind,
         user: user[0],
         scope: scope[0],
-        flagged: any,
-        flag: any ? undefined : flags[0],
+        ...flagQuery(flags),
     };
     const entries = usePagedList<AutostartEntry, AutostartPage>(
         // Below the head's key, so collecting reloads both.
@@ -223,7 +186,7 @@ function Details({ entry: e }: { entry: AutostartEntry }) {
                             {e.commands.map((c, i) => (
                                 <li key={i} className="text-xs">
                                     {c.directive && <span className="text-text-secondary">{c.directive} </span>}
-                                    <HiddenValue value={c.command} why={COMMAND_HIDDEN} />
+                                    <HiddenValue value={c.command} />
                                 </li>
                             ))}
                         </ul>
@@ -250,7 +213,7 @@ function Details({ entry: e }: { entry: AutostartEntry }) {
                       ]
                     : []),
                 ...flagged.map((f) => ({
-                    label: flagLabel(f.flag),
+                    label: flagLabel(FLAG_LABEL, f.flag),
                     value: `${f.count === 1 ? "Line" : "Lines"} ${f.lines!.join(", ")}${more(f)}`,
                 })),
                 { label: "Owner (uid:gid)", value: owner },
@@ -296,7 +259,6 @@ const COUNTS: Record<string, string> = {
 // taken for an answer.
 function Coverage({ audit }: { audit: HostAutostart }) {
     const counts = Object.entries(audit.counts).filter(([, n]) => n > 0);
-    const n = audit.warnings.length;
     return (
         <Section title="Coverage">
             <div className="grid gap-3">
@@ -310,22 +272,12 @@ function Coverage({ audit }: { audit: HostAutostart }) {
                         Not listed: {counts.map(([k, v]) => `${v} ${COUNTS[k] ?? k.replaceAll("_", " ")}`).join(", ")}.
                     </p>
                 )}
-                {n === 0 ? (
-                    <Alert>Every file that was looked at could be read.</Alert>
-                ) : (
-                    <Disclosure
-                        summary={`${n} ${n === 1 ? "file or line" : "files and lines"} could not be read or understood`}
-                    >
-                        <ul className="grid list-disc gap-1 pl-4">
-                            {audit.warnings.map((w, i) => (
-                                <li key={i} className="wrap-anywhere">
-                                    {w.path && <span className="font-mono">{at(w)}: </span>}
-                                    {w.message}
-                                </li>
-                            ))}
-                        </ul>
-                    </Disclosure>
-                )}
+                <Unread
+                    warnings={audit.warnings}
+                    one="file or line"
+                    many="files and lines"
+                    none="Every file that was looked at could be read."
+                />
             </div>
         </Section>
     );

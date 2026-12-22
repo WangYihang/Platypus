@@ -561,6 +561,40 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   accounts and the homes' own modes, cron and at, systemd units, init
   scripts, sudoers, and the startup files of every home by name (such as
   `/**/.bashrc`). It runs no command.
+- (inventory) Containers: the containers and images on a Linux host
+  (#446). The new inventory kind `containers` stores what Docker, Podman
+  and, through `crictl`, containerd and CRI-O report, with ports, mounts,
+  networks and what weakens the isolation, on connect, on schedule and on
+  demand; the policy's `collect.containers` switches the automatic
+  collection (on by default, and left as it is by a client that does not
+  send it). A runtime that is not installed, stopped or refuses the
+  agent's user is reported with the reason. Environment variables are
+  dropped on the host, names too, and so are the values of most labels.
+  Commands are masked without `inventory:secrets`. Findings
+  ([rules](docs/host-inventory.md#containers)) appear in the Security
+  findings as `containers.<rule>`. The host page has a **Containers** view
+  under *System*. Routes: `GET /api/v1/projects/:pid/hosts/:hid/containers`,
+  `GET .../list`, `GET .../images` (`inventory:read`, the lists paged) and
+  `POST .../refresh` (`inventory:refresh`). MCP tools:
+  `get_host_containers`, `list_host_containers`,
+  `list_host_container_images`, and `refresh_host_containers` with
+  `--mcp-allow-actions`; over MCP commands need
+  `--mcp-allow-secret-values` too. Activity: `inventory.containers.view`,
+  `.list`, `.images`, `.refresh`. Migration 000076.
+  **The collector `com.platypus.sys-containers-linux` becomes a mandatory
+  system plugin**, installed on every Linux host without a confirmation,
+  once its signed bundle is in the server. **It is not yet**, so nothing
+  is collected until then. Its capabilities are `exec` and a narrow `fs.read`,
+  and **it may run `docker`, `podman` and `crictl`**. It runs them only to
+  read, with arguments that are constants in its code, followed at most by
+  checked IDs. It does not start a stopped Docker, which merely connecting
+  to it can do: it reads Docker's PID file and that process's name first. The agent, however, checks the command and not its arguments:
+  whoever controls a runtime is root on the host if the agent runs as root
+  or is in the `docker` group, so the capability is worth as much
+  ([details](docs/host-inventory.md#what-the-collector-may-run)).
+- (plugins) `sys-ssh-audit-linux` 1.0.1 shares how it runs a command with
+  the containers collector and behaves as before; the server has 1.0.0
+  until the next staging. (#446)
 - (plugins) `sys-cron-linux` 1.0.5 shares its crontab parser with the
   autostart collector, so the two cannot disagree about a line; the
   server has 1.0.4 until the next staging. (#443)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/autostart"
+	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
@@ -59,6 +60,17 @@ func RefreshAutostart(
 	audit, err := CollectAutostart(ctx, svc, db, host)
 	warnings := autostartStatusWarnings(audit)
 	recordAttempt(db, host, storage.InventoryKindAutostart, trigger, err, warnings)
+	return audit, warnings, err
+}
+
+// RefreshContainers collects the host's containers and images and records
+// the attempt, with the notes it also returns (#446).
+func RefreshContainers(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, trigger string,
+) (*containers.Audit, []string, error) {
+	audit, err := CollectContainers(ctx, svc, db, host)
+	warnings := containersStatusWarnings(audit)
+	recordAttempt(db, host, storage.InventoryKindContainers, trigger, err, warnings)
 	return audit, warnings, err
 }
 

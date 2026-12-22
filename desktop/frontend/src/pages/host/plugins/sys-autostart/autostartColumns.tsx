@@ -1,11 +1,9 @@
-import type { FilterOption, ServerColumn } from "@/components/DataTable";
+import type { ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { AutostartEntry, AutostartKind } from "@/lib/api";
-import { severityTone } from "@/lib/severity";
 
 import HiddenValue from "../shared/HiddenValue";
-
-export const COMMAND_HIDDEN = "This may hold a secret. Seeing it needs inventory:secrets";
+import { filterOptions, flagsColumn } from "../shared/flags";
 
 export const KIND_LABEL: Record<AutostartKind, string> = {
     cron: "cron",
@@ -31,7 +29,7 @@ const TRIGGER_LABEL: Record<string, string> = {
 };
 
 // The flags of the collector, in the order of internal/autostart/rules.go.
-const FLAG_LABEL: Record<string, string> = {
+export const FLAG_LABEL: Record<string, string> = {
     reverse_shell: "Reverse shell",
     writable_by_everyone: "Anyone can write",
     owned_by_other: "Owned by another user",
@@ -49,15 +47,7 @@ const FLAG_LABEL: Record<string, string> = {
     sudo_negated_command: "Forbids single commands",
 };
 
-export const FLAGS: ReadonlySet<string> = new Set(Object.keys(FLAG_LABEL));
-export const flagLabel = (flag: string) => FLAG_LABEL[flag] ?? flag.replaceAll("_", " ");
 const triggerLabel = (trigger: string) => TRIGGER_LABEL[trigger] ?? trigger;
-
-/** The value of the flag filter that stands for any flag. */
-export const ANY_FLAG = "any";
-
-const options = (labels: Record<string, string>): FilterOption[] =>
-    Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 export const at = (e: Pick<AutostartEntry, "path" | "line">) => (e.line ? `${e.path}:${e.line}` : e.path);
 
@@ -83,7 +73,7 @@ export function autostartColumns(users: readonly string[]): ServerColumn<Autosta
             header: "Kind",
             phone: "left",
             className: secondary,
-            filter: { options: options(KIND_LABEL) },
+            filter: { options: filterOptions(KIND_LABEL) },
             cell: (e) => KIND_LABEL[e.kind] ?? e.kind,
         },
         {
@@ -121,29 +111,7 @@ export function autostartColumns(users: readonly string[]): ServerColumn<Autosta
             className: `min-w-48 text-xs whitespace-normal ${secondary}`,
             cell: (e) => <Command entry={e} />,
         },
-        {
-            id: "flags",
-            header: "Flags",
-            phone: "below",
-            className: "whitespace-normal",
-            filter: {
-                chip: "Flag",
-                single: true,
-                options: [{ value: ANY_FLAG, label: "Any flag" }, ...options(FLAG_LABEL)],
-            },
-            cell: (e) =>
-                e.flags?.length ? (
-                    <div className="flex flex-wrap gap-1">
-                        {e.flags.map((f) => (
-                            <Badge key={f.flag} tone={severityTone(f.severity)}>
-                                {flagLabel(f.flag)}
-                            </Badge>
-                        ))}
-                    </div>
-                ) : (
-                    <span className="text-text-muted">None</span>
-                ),
-        },
+        flagsColumn<AutostartEntry>(FLAG_LABEL),
         {
             id: "scope",
             header: "Scope",
@@ -167,7 +135,7 @@ function Command({ entry: { commands } }: { entry: AutostartEntry }) {
     return (
         <>
             <div className="line-clamp-3" title={commands[0].directive}>
-                <HiddenValue value={commands[0].command} why={COMMAND_HIDDEN} />
+                <HiddenValue value={commands[0].command} />
             </div>
             {commands.length > 1 && <span className="text-text-muted">and {commands.length - 1} more</span>}
         </>

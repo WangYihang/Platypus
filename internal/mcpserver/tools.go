@@ -26,8 +26,8 @@ const maskedCommands = " Commands in the sshd configuration and the values of ke
 // hiddenNames is what the login tools hide and cut.
 var hiddenNames = fmt.Sprintf(" A user name typed in a failed login that is no account may be a password: it reads [redacted] (user_hidden), and the user filter does not find it, unless the server runs with --mcp-allow-secret-values and you hold inventory:secrets. Names are cut at %d bytes and commands at %d (truncated).", operations.MaxAuthNameBytes, operations.MaxAuthTextBytes)
 
-// maskedAutostart is masked for the autostart entries.
-const maskedAutostart = " Commands are masked ([redacted]) unless the server runs with --mcp-allow-secret-values and you hold inventory:secrets; redaction and values_hidden_by_mcp say which rule applied."
+// maskedStarts is masked for the autostart entries and the containers.
+const maskedStarts = " Commands are masked ([redacted]) unless the server runs with --mcp-allow-secret-values and you hold inventory:secrets; redaction and values_hidden_by_mcp say which rule applied."
 
 // actionsGate is the flag that enables the inventory refresh tools.
 const actionsGate = "--mcp-allow-actions"
@@ -153,7 +153,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("note of %d bytes, %d tags", len(r.Note.Note), len(r.Tags))
 			}),
 		toolFor(ops.GetInventoryStatus,
-			"Show whether a host's environment, command history, SSH audit, login events and autostart entries are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
+			"Show whether a host's environment, command history, SSH audit, login events, autostart entries and containers are collected: per kind, automatic collection on or off, last attempt, last success, last error and next scheduled run, and any collector held back because the agent is too old or missing on the host.",
 			func(_ *operations.InventoryStatusRequest, r *operations.InventoryStatusResult) string {
 				return fmt.Sprintf("inventory status of %s: policy %s, %d kinds", r.HostID, r.PolicyMode, len(r.Kinds))
 			}),
@@ -254,7 +254,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 					r.HostID, r.CollectedAtUnix, r.EntriesTotal, len(r.Findings), len(r.Warnings), partial(r.InventoryHead))
 			}),
 		toolFor(ops.ListHostAutostart,
-			fmt.Sprintf("List what starts by itself on a host and its sudoers rules, optionally by kind, scope, user, flag or substring: user it runs as, file and line, trigger, schedule, commands, owner, mode and time of the file, and flags with the suspicious lines. Startup files and scripts come without their text. Paginated: pass next_cursor back as cursor. Lists are cut at %d rows and texts at %d bytes; cut says what is left out.", operations.MaxAutostartEntryRows, operations.MaxInventoryTextBytes)+maskedAutostart+untrusted,
+			fmt.Sprintf("List what starts by itself on a host and its sudoers rules, optionally by kind, scope, user, flag or substring: user it runs as, file and line, trigger, schedule, commands, owner, mode and time of the file, and flags with the suspicious lines. Startup files and scripts come without their text. Paginated: pass next_cursor back as cursor. Lists are cut at %d rows and texts at %d bytes; cut says what is left out.", operations.MaxAutostartEntryRows, operations.MaxInventoryTextBytes)+maskedStarts+untrusted,
 			func(_ *operations.AutostartListRequest, r *operations.HostAutostartEntries) string {
 				return fmt.Sprintf("%d of %d entries on %s%s, redaction %s%s", len(r.Entries), r.Total, r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
 			}),
@@ -262,6 +262,31 @@ func inventoryTools(ops *operations.Service) []Tool {
 			"Collect what starts by itself on a host now and store it; answers with the number of entries, findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
 			func(_ *operations.RefreshRequest, r *operations.AutostartRefreshed) string {
 				return fmt.Sprintf("collected: %d autostart entries%s", r.Entries, partial(r.InventoryHead))
+			}),
+			actionsGate, actionsEnabled),
+		toolFor(ops.GetHostContainers,
+			"Show what the last collection of a host's containers and images covers: each runtime (docker, podman, cri) with the reason when it is missing, stopped or refuses the agent's user, containers by state, findings with severity, confidence and evidence, and what could not be read. incomplete and incomplete_reasons say what is missing: do not read it as no containers. Use list_host_containers and list_host_container_images for the items."+untrusted,
+			func(_ *operations.HostContainersRequest, r *operations.HostContainers) string {
+				if !r.Collected {
+					return "no container inventory collected for " + r.HostID
+				}
+				return fmt.Sprintf("containers of %s at %d: %d containers, %d images, %d findings%s",
+					r.HostID, r.CollectedAtUnix, r.ContainersTotal, r.ImagesTotal, len(r.Findings), partial(r.InventoryHead))
+			}),
+		toolFor(ops.ListHostContainers,
+			fmt.Sprintf("List the containers on a host, running ones first, optionally by runtime, state, flag or substring: image, state, times, command, ports, mounts, networks, restart policy, labels, capabilities, host namespaces, and flags for risky settings. Environment variables are not collected; labels come without values but for a few. Paginated: pass next_cursor back as cursor. Lists are cut at %d rows and commands at %d bytes; cut says what is left out.", operations.MaxContainerRows, operations.MaxInventoryTextBytes)+maskedStarts+untrusted,
+			func(_ *operations.ContainerListRequest, r *operations.HostContainerList) string {
+				return fmt.Sprintf("%d of %d containers on %s%s, redaction %s%s", len(r.Containers), r.Total, r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
+			}),
+		toolFor(ops.ListHostContainerImages,
+			"List the container images on a host with tags, digests, size in bytes and how many of its containers use them, optionally by runtime, use (used, unused, dangling) or substring. Paginated: pass next_cursor back as cursor."+untrusted,
+			func(_ *operations.ContainerImageListRequest, r *operations.HostContainerImages) string {
+				return fmt.Sprintf("%d of %d images on %s%s%s", len(r.Images), r.Total, r.HostID, partial(r.InventoryHead), more(r.NextCursor))
+			}),
+		withGate(toolFor(ops.RefreshHostContainers,
+			"Ask a host's container runtimes for their containers and images now and store them; answers with their number, findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
+			func(_ *operations.RefreshRequest, r *operations.ContainersRefreshed) string {
+				return fmt.Sprintf("collected: %d containers, %d images%s", r.Containers, r.Images, partial(r.InventoryHead))
 			}),
 			actionsGate, actionsEnabled),
 		withGate(toolMapped(ops.RefreshHostEnvironment,

@@ -25,7 +25,7 @@ import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
 import HiddenValue from "../shared/HiddenValue";
 import { RedactionNotice } from "../shared/InventoryNotice";
-import { COMMAND_HIDDEN, SSH_KEY_COLUMNS, keyType, sshKeyID } from "./sshKeyColumns";
+import { SSH_KEY_COLUMNS, keyType, sshKeyID } from "./sshKeyColumns";
 
 // SSHView is the stored SSH audit of the host (#444): what is wrong with the
 // sshd setup, what is in effect, and which keys identify the host and log in.
@@ -144,7 +144,7 @@ const SETTINGS: readonly CompleteColumn<Setting>[] = [
         phone: "below",
         className: "whitespace-normal text-text-secondary",
         search: (s) => s.value,
-        cell: (s) => <HiddenValue value={s.value} why={COMMAND_HIDDEN} />,
+        cell: (s) => <HiddenValue value={s.value} />,
     },
     {
         id: "origin",
@@ -163,7 +163,7 @@ const WITH_ROOT: readonly CompleteColumn<Setting>[] = [
         header: "For root",
         className: "whitespace-normal text-text-secondary",
         search: (s) => s.root,
-        cell: (s) => (s.root === undefined ? "Same" : <HiddenValue value={s.root} why={COMMAND_HIDDEN} />),
+        cell: (s) => (s.root === undefined ? "Same" : <HiddenValue value={s.root} />),
     },
     SETTINGS[2],
 ];

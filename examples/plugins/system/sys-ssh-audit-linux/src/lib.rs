@@ -32,25 +32,14 @@ mod fake_host;
 mod wasm_host {
     use crate::host::{ExecOutput, Host, HostError};
     use crate::{config, users};
-    use collector::wasm::{call, Envelope, WasmHost};
+    use collector::wasm::{exec, WasmHost};
     use extism_pdk::*;
-    use serde_json::json;
-
-    #[host_fn("platypus")]
-    extern "ExtismHost" {
-        fn host_exec(req: String) -> Json<Envelope>;
-    }
 
     impl Host for WasmHost {
         fn exec(&self, command: &str, args: &[String]) -> Result<ExecOutput, HostError> {
-            let req = json!({
-                "command": command,
-                "args": args,
-                "env": {"LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"},
-                "timeout_ms": 5000,
-                "max_output_bytes": 1 << 20,
-            });
-            call(host_exec, req.to_string())
+            const ENV: [(&str, &str); 2] =
+                [("LC_ALL", "C"), ("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")];
+            exec(command, args, &ENV, 5000, 1 << 20)
         }
     }
 

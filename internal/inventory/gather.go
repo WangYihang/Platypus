@@ -1,0 +1,182 @@
+package inventory
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// gatherLimits bound one collection. Whatever they leave out is named in
+// Coverage.IncompleteReasons.
+type gatherLimits struct {
+	warnings int
+	// bytes bounds the items as the collector sent them.
+	bytes int
+	pages int
+	// budget is when no further page is asked for, which leaves the last
+	// one its time under Timeout.
+	budget time.Duration
+}
+
+var defaultGatherLimits = gatherLimits{warnings: 2000, bytes: 32 << 20, pages: 400, budget: 75 * time.Second}
+
+const gatherPageMaxItems = 1000
+
+// gathered is what the pages of a collector had.
+type gathered struct {
+	cover  *hostaudit.Coverage
+	limits gatherLimits
+	// what the items are called in the reasons.
+	what string
+	// add takes an item that is no warning, by its "item". last names the
+	// last one kept, for a collection that stops early.
+	add  func(item string, raw json.RawMessage) error
+	last string
+	// seen are the items so far: what changes between two pages may come
+	// again.
+	seen  map[string]bool
+	bytes int
+	// dropped counts what a limit left out, by reason.
+	dropped map[string]int
+}
+
+type gatherPage struct {
+	Items      []json.RawMessage `json:"items"`
+	NextCursor string            `json:"next_cursor"`
+	Done       bool              `json:"done"`
+	Truncated  bool              `json:"truncated"`
+}
+
+func (g *gathered) addPage(pg *gatherPage) error {
+	if pg.Truncated {
+		g.dropped["the collector left out "+g.what+" that do not fit a page, see the warnings"] = 0
+	}
+	for _, raw := range pg.Items {
+		if g.seen[string(raw)] {
+			continue
+		}
+		g.seen[string(raw)] = true
+		if err := g.addItem(raw); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (g *gathered) addItem(raw json.RawMessage) error {
+	var head struct {
+		Item string `json:"item"`
+	}
+	if err := json.Unmarshal(raw, &head); err != nil {
+		return err
+	}
+	if head.Item != "warning" {
+		return g.add(head.Item, raw)
+	}
+	if len(g.cover.Warnings) >= g.limits.warnings {
+		g.drop(fmt.Sprintf("warnings left out, over %d", g.limits.warnings))
+		return nil
+	}
+	return appendItem(raw, &g.cover.Warnings)
+}
+
+// drop counts one that reason left out.
+func (g *gathered) drop(reason string) { g.dropped[reason]++ }
+
+// unknown notes an item of a newer collector.
+func (g *gathered) unknown(item string) {
+	g.dropped["the collector returned "+item+" items, which this server does not know"] = 0
+}
+
+// fits says whether an item is within the bytes, and counts it.
+func (g *gathered) fits(raw json.RawMessage) bool {
+	if g.bytes+len(raw) > g.limits.bytes {
+		g.drop(fmt.Sprintf("%s left out, over %d MiB on the host", g.what, g.limits.bytes>>20))
+		return false
+	}
+	g.bytes += len(raw)
+	return true
+}
+
+// keep adds an item to a list that has at most limit, and says whether it
+// did. what the list has is for the reason.
+func keep[T any](g *gathered, raw json.RawMessage, to *[]*T, limit int, what string) (bool, error) {
+	if len(*to) >= limit {
+		g.drop(fmt.Sprintf("%s left out, over %d on the host", what, limit))
+		return false, nil
+	}
+	if !g.fits(raw) {
+		return false, nil
+	}
+	return true, appendItem(raw, to)
+}
+
+// gather asks the plugin's method for all pages. each, if not nil, gets
+// every answer as it is.
+func (g *gathered) gather(
+	ctx context.Context, svc *core.AgentLinkService, agentID, pluginID, method string, each func(json.RawMessage) error,
+) error {
+	g.seen, g.dropped = map[string]bool{}, map[string]int{}
+	stopped, err := walkPages("", g.limits.pages, g.limits.budget, func(cursor string) (string, bool, error) {
+		var raw json.RawMessage
+		req := map[string]any{"cursor": cursor, "max_items": gatherPageMaxItems, "max_bytes": pageMaxBytes}
+		if err := CallPluginJSON(ctx, svc, agentID, pluginID, method, req, &raw); err != nil {
+			return "", false, err
+		}
+		var pg gatherPage
+		err := json.Unmarshal(raw, &pg)
+		if err == nil {
+			err = g.addPage(&pg)
+		}
+		if err == nil && each != nil {
+			err = each(raw)
+		}
+		if err != nil {
+			return "", false, fmt.Errorf("decode %s: %w", method, err)
+		}
+		return pg.NextCursor, pg.Done, nil
+	})
+	if err != nil {
+		return err
+	}
+	g.sumUp(stopped)
+	return nil
+}
+
+// sumUp says what is missing: what comes after the last page, if the
+// collection stopped, and what the limits left out.
+func (g *gathered) sumUp(stopped string) {
+	if stopped != "" {
+		after := "before the first of them"
+		if g.last != "" {
+			after = "after " + g.last
+		}
+		g.cover.Missing(fmt.Sprintf("%s: the %s that come %s are missing", stopped, g.what, after))
+	}
+	for _, reason := range slices.Sorted(maps.Keys(g.dropped)) {
+		if n := g.dropped[reason]; n > 0 {
+			reason = fmt.Sprintf("%d %s", n, reason)
+		}
+		g.cover.Missing(reason)
+	}
+}
+
+// auditSnapshot is the row of a collection's head. undated is the same
+// audit without its time: the content hash must not depend on it.
+func auditSnapshot(host *storage.Host, collectedAt int64, audit, undated any) (*storage.HostSnapshot, error) {
+	payload, err := json.Marshal(audit)
+	if err != nil {
+		return nil, fmt.Errorf("marshal audit: %w", err)
+	}
+	return &storage.HostSnapshot{
+		HostID: host.ID, ProjectID: host.ProjectID, CollectedAtUnix: collectedAt, UpdatedAtUnix: time.Now().UTC().Unix(),
+		Payload: payload, ContentHash: contentHash(undated),
+	}, nil
+}

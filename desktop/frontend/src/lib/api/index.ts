@@ -29,4 +29,5 @@ export * from "./inventory_views";
 export * from "./inventory_compare";
 export * from "./ssh_audit";
 export * from "./autostart";
+export * from "./containers";
 export * from "./auth_events";
