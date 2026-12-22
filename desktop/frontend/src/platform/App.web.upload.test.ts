@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const authFetch = vi.fn();
 vi.mock("../lib/auth", () => ({
-    authFetch: (path: string, init: RequestInit) => authFetch(path, init),
+    authFetchOn: (_server: string, path: string, init: RequestInit) => authFetch(path, init),
     authJSON: vi.fn(),
     getSession: () => ({ serverURL: "http://x", sessionToken: "t" }),
 }));
+
+vi.mock("../lib/servers", () => ({ getActiveServerId: () => "s" }));
 
 import { PickFileToUpload, UploadFile, WriteFile } from "./App.web";
 
@@ -40,10 +42,11 @@ describe("UploadFile", () => {
         // The file browser names the remote file by the token's basename.
         expect(token.split("/").pop()).toBe("big.bin");
 
-        authFetch.mockResolvedValueOnce(reply(SIZE));
-        await UploadFile("p", "a", "/tmp/big.bin", token);
-        expect(authFetch).toHaveBeenCalledTimes(1);
-        const { url, init } = request();
+        authFetch.mockRejectedValueOnce(new Error("no such file")).mockResolvedValueOnce(reply(SIZE));
+        expect(await UploadFile("p", "a", "/tmp/big.bin", token)).toBe(true);
+        expect(authFetch).toHaveBeenCalledTimes(2);
+        expect(request().url.pathname).toBe("/api/v1/projects/p/agents/a/fs/stat");
+        const { url, init } = request(1);
         expect(url.pathname).toBe("/api/v1/projects/p/agents/a/fs/upload");
         expect(url.searchParams.get("path")).toBe("/tmp/big.bin");
         expect(url.searchParams.has("append")).toBe(false);
@@ -57,9 +60,9 @@ describe("WriteFile", () => {
         await WriteFile("p", "a", "/tmp/f", new Uint8Array(SIZE));
         expect(authFetch).toHaveBeenCalledTimes(1);
         const { url, init } = request();
-        expect(url.pathname).toBe("/api/v1/projects/p/agents/a/fs/write");
+        expect(url.pathname).toBe("/api/v1/projects/p/agents/a/fs/upload");
         expect(url.searchParams.has("append")).toBe(false);
-        expect((init.body as Uint8Array).length).toBe(SIZE);
+        expect((init.body as File).size).toBe(SIZE);
     });
 
     it("fails when the host wrote less", async () => {

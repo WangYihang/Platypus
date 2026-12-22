@@ -30,6 +30,7 @@ const (
 	uploadBeat      = 5 * time.Second // sign of life of a finish
 	uploadStale     = 3 * uploadBeat
 	uploadSweep     = time.Hour
+	uploadTick      = 500 * time.Millisecond // between two events of a part
 	uploadExpired   = "expired: nothing was sent for too long"
 	uploadLostParts = "the host no longer has the data that was sent"
 )
@@ -300,7 +301,8 @@ func (m *FileUploads) Part(ctx context.Context, files *HostFiles, userID string,
 	if err != nil {
 		return nil, uploadDBError(err)
 	}
-	sum, err := sendUploadPart(ctx, files, uploadPart{id: p.ID, offset: p.Offset, size: size, digest: p.Digest}, body)
+	sum, err := sendUploadPart(ctx, files, uploadPart{id: p.ID, offset: p.Offset, size: size, digest: p.Digest,
+		progress: m.partProgress(ft, u)}, body)
 	// What the host has counts, also when the client is gone.
 	ctx = context.WithoutCancel(ctx)
 	if err != nil {
@@ -320,6 +322,19 @@ func (m *FileUploads) Part(ctx context.Context, files *HostFiles, userID string,
 	}
 	m.changed(ft, u)
 	return uploadStatus(ft, u), nil
+}
+
+// partProgress shows how much of a part was sent. Only its end counts: a
+// break takes the shown bytes back to where the part began.
+func (m *FileUploads) partProgress(ft *storage.FileTransfer, u *storage.FileUpload) func(sent int64) {
+	shown, last := clone(ft), m.now()
+	return func(sent int64) {
+		if now := m.now(); now.Sub(last) >= uploadTick {
+			last = now
+			shown.BytesTransferred, shown.WireBytes = u.Received+sent, u.Received+sent
+			m.changed(shown, u)
+		}
+	}
 }
 
 func wrongPosition(ft *storage.FileTransfer, u *storage.FileUpload) error {
