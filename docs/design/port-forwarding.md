@@ -192,9 +192,10 @@ together.
   line it is about a quarter slower. A fixed budget of 512 KiB would hold
   all connections together to 2.6 MB/s at 200 ms.
 - **File transfers have no budget.** Beside one download a key press takes
-  85 ms at 10 Mbit/s, beside four 820 ms, with or without forwarding. With 16
+  230 ms at 10 Mbit/s, beside four 820 ms, with or without forwarding. With 16
   connections and a download it takes 215 ms, and the connections give way
-  to the download (0.14 against 1.1 MB/s).
+  to the download (0.14 against 1.1 MB/s). See
+  [file-transfer-budget.md](file-transfer-budget.md).
 - Below about 5 Mbit/s two pieces of 16 KiB, the least that is under way,
   take longer than the 50 ms.
 
