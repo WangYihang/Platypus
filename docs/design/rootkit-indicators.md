@@ -84,8 +84,17 @@ own kernel was also started in QEMU, with 68 to 105 modules loaded.
 - **Weakness of this place.** The scan runs only when someone starts it, so its
   three checks do not watch. Only `ld.so.preload` is collected every day.
 
+## Checked after building
+
+The built plugins in the agent's runtime, on the same seven distributions: no
+finding on the image as it is, with server packages, or in 200 scans each while
+processes started all the time. On their seven kernels: none at rest, while a
+module was loaded and unloaded over and over, or (without Alpine) as a user
+under `hidepid=2`. A covered process, a changed SUID bit, a library in
+`ld.so.preload` and a wrong `/proc/modules` were found.
+
 ## Not verified
 
-No real rootkit was run, so how many the comparisons catch is unknown; hidden
-process and hidden module will be tested with made-up `/proc` and `/sys`.
+No real rootkit was run, so how many the comparisons catch is unknown. A hidden
+process was only tested with a made-up `/proc`.
 Not measured: desktops, months of use, third-party drivers, monitoring agents.
