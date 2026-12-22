@@ -174,8 +174,8 @@ func TestErrorsHaveOneShape(t *testing.T) {
 			if op, ok := spec[route.Method+" "+param.ReplaceAllString(route.Path, "{$1}")]; ok && c.token == "" && (status == http.StatusUnauthorized) != (len(op.Security) > 0) {
 				t.Errorf("%s %s answers %d without a token; its description says otherwise (@Security)", route.Method, route.Path, status)
 			}
-			// 401 is described once, for all; the alerts follow after #467.
-			if op, ok := spec[route.Method+" "+param.ReplaceAllString(route.Path, "{$1}")]; ok && status != http.StatusUnauthorized && !strings.Contains(route.Path, "/alert") {
+			// 401 is described once, for all.
+			if op, ok := spec[route.Method+" "+param.ReplaceAllString(route.Path, "{$1}")]; ok && status != http.StatusUnauthorized {
 				if _, ok := op.Responses[strconv.Itoa(status)]; !ok {
 					undescribed[fmt.Sprintf("%s %s answers %d (%s), which its description lacks", route.Method, route.Path, status, body)] = true
 				}

@@ -223,6 +223,18 @@ type permissionAccess struct {
 // Access handles GET /api/v1/account/access?project=<id>: every
 // permission and whether the caller may use it, on the server and in the
 // project. A UI offers what is held; each request is checked again.
+//
+// @Summary     Say what you may do
+// @Description Every permission, and whether the caller holds it on the server or in the
+// @Description project. A project the caller is not in answers like one that does not
+// @Description exist: nothing in it is held.
+// @ID          get_access
+// @Tags        account
+// @Produce     json
+// @Param       project query string false "Project ID; only the server without it"
+// @Success     200 {object} object{permissions=[]permissionAccess}
+// @Security    BearerAuth
+// @Router      /api/v1/account/access [get]
 func (h *AccountPATHandler) Access(c *gin.Context) {
 	res, err := h.ops.GetAccess.Do(c.Request.Context(), restCaller(c), &operations.AccessRequest{Project: c.Query("project")})
 	if err != nil {

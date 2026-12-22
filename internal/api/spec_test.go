@@ -45,18 +45,6 @@ var internalRoutes = map[string]string{
 	"POST /api/v1/auth/refresh":            "always 410: tells old clients that it is gone",
 }
 
-// undocumented are the routes that are still to be described (#546). It
-// may only shrink.
-var undocumented = []string{
-	"POST /api/v1/projects",
-	"POST /api/v1/projects/:pid/members",
-	"GET /api/v1/projects/:pid",
-	"GET /api/v1/projects/:pid/members",
-	"PATCH /api/v1/projects/:pid",
-	"DELETE /api/v1/projects/:pid",
-	"DELETE /api/v1/projects/:pid/members/:uid",
-}
-
 const terminalPath = "/api/v1/projects/:pid/agents/:agent_id/terminal/ws"
 
 // mountServer mounts every route the server has.
@@ -88,6 +76,7 @@ var ownNames = map[string]string{
 	"inspect_plugin":             "no operation",
 	"install_marketplace_plugin": "install_plugin with a build of the marketplace",
 	"install_system_plugin":      "install_plugin with a build of the server",
+	"update_project":             "no operation of its own: each setting has one",
 	"lookup_ip":                  "no operation",
 	"fs_write":                   "fs_upload without a transfer entry",
 	"list_host_transfers":        "list_transfers of a host",
@@ -151,15 +140,14 @@ func TestSpec_HasEveryRoute(t *testing.T) {
 		mounted[key] = true
 		_, internal := internalRoutes[key]
 		_, inSpec := documented[param.ReplaceAllString(key, "{$1}")]
-		pending := slices.Contains(undocumented, key)
 		switch {
-		case (internal || pending) && inSpec:
-			t.Errorf("%s is documented: take it out of internalRoutes or undocumented", key)
-		case !internal && !pending && !inSpec:
+		case internal && inSpec:
+			t.Errorf("%s is documented: take it out of internalRoutes", key)
+		case !internal && !inSpec:
 			t.Errorf("%s is not documented: annotate its handler and run `task gen -- swagger`, or give a reason in internalRoutes", key)
 		}
 	}
-	for _, key := range slices.Concat(slices.Collect(maps.Keys(internalRoutes)), undocumented) {
+	for key := range internalRoutes {
 		if !mounted[key] {
 			t.Errorf("the server does not have %s", key)
 		}
@@ -178,7 +166,6 @@ func TestSpec_Operations(t *testing.T) {
 	for route, op := range specOperations(t) {
 		_, own := ownNames[op.ID]
 		switch {
-		case op.ID == "" && strings.Contains(route, "/alert"): // once #467 is merged
 		case op.ID == "":
 			t.Errorf("%s has no operationId: add @ID", route)
 		case used[op.ID] != "":

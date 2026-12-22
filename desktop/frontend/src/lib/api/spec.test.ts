@@ -17,7 +17,6 @@ const exceptions: Record<string, string> = {
     AuditCoverage: agentJSON,
     MarketplaceRefreshStatus: "described as any: it can also be the text never_synced",
     BulkTaskRequest: "the request of a task as the server stores it: one of several",
-    ProjectMember: "described after #563",
 };
 
 /** Arguments of functions and query parameters are not types of the API. */

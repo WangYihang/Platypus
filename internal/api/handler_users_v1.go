@@ -74,11 +74,12 @@ func toUserBody(u *user.User) userBody {
 // List handles GET /users.
 //
 // @Summary     List users
-// @Description Needs admin:users.
+// @Description With their roles in the projects the caller can see; other_projects counts
+// @Description the others. Needs admin:users.
 // @ID          list_users
 // @Tags        users
 // @Produce     json
-// @Success     200 {object} object{users=[]userBody}
+// @Success     200 {object} object{users=[]userListing}
 // @Failure     403 {object} deniedJSON "missing admin:users"
 // @Security    BearerAuth
 // @Router      /api/v1/users [get]
@@ -102,8 +103,9 @@ func (h *UsersHandler) List(c *gin.Context) {
 // Create handles POST /users.
 //
 // @Summary     Create a user
-// @Description role is the role on the server, not in a project. The caller must hold
-// @Description every permission of it. Needs admin:users.
+// @Description role is the role on the server. projects gives roles in projects in the same
+// @Description step, and needs projects:settings in each. The caller must hold every
+// @Description permission of the roles. Needs admin:users.
 // @ID          create_user
 // @Tags        users
 // @Accept      json
@@ -219,6 +221,16 @@ func (h *UsersHandler) Delete(c *gin.Context) {
 
 // ListRoles handles GET /users/roles: the global roles, each with
 // whether the caller may give it. admin:users.
+//
+// @Summary     List the roles a user can have on the server
+// @Description assignable says whether the caller may give the role. Needs admin:users.
+// @ID          list_global_roles
+// @Tags        users
+// @Produce     json
+// @Success     200 {object} object{roles=[]roleChoice}
+// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Security    BearerAuth
+// @Router      /api/v1/users/roles [get]
 func (h *UsersHandler) ListRoles(c *gin.Context) {
 	res, err := h.ops.ListGlobalRoles.Do(c.Request.Context(), restCaller(c), &operations.ListUsersRequest{})
 	writeRoleChoices(c, res, err)

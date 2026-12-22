@@ -18,6 +18,7 @@ type AlertChannelCreateRequest struct {
 //
 // @Summary     List alert channels
 // @Description Needs alerts:manage. The oldest first, without the values of the settings.
+// @ID          list_alert_channels
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -26,6 +27,7 @@ type AlertChannelCreateRequest struct {
 // @Success     200 {object} operations.AlertChannelsPage
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "missing alerts:manage"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_channels [get]
 func listAlertChannels(ops *operations.Service) gin.HandlerFunc {
@@ -44,6 +46,7 @@ func listAlertChannels(ops *operations.Service) gin.HandlerFunc {
 // @Description settings of the kind are required; it starts on. The settings are stored encrypted and never
 // @Description returned. A URL must be https:// and lead to a public address, or to one that the
 // @Description server's operator allowed with --alert-channel-allow. A project may have 20.
+// @ID          create_alert_channel
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
@@ -52,6 +55,7 @@ func listAlertChannels(ops *operations.Service) gin.HandlerFunc {
 // @Success     201 {object} operations.AlertChannelView
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "missing alerts:manage"
+// @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} errorJSON "the project has as many channels as it may have"
 // @Failure     503 {object} errorJSON "no key to encrypt with"
 // @Security    BearerAuth
@@ -75,6 +79,7 @@ func createAlertChannel(ops *operations.Service) gin.HandlerFunc {
 // @Summary     Change an alert channel
 // @Description Needs alerts:manage. Absent fields and settings stay; an empty setting is removed. Turning a
 // @Description channel off gives up the messages that were not sent yet.
+// @ID          update_alert_channel
 // @Tags        alerts
 // @Accept      json
 // @Produce     json
@@ -84,8 +89,9 @@ func createAlertChannel(ops *operations.Service) gin.HandlerFunc {
 // @Success     200 {object} operations.AlertChannelView
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "missing alerts:manage"
-// @Failure     404 {object} errorJSON
+// @Failure     404 {object} errorJSON "no such channel"
 // @Failure     409 {object} errorJSON "the stored settings cannot be read: send all of them"
+// @Failure     503 {object} errorJSON "no key to encrypt with"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_channels/{id} [patch]
 func updateAlertChannel(ops *operations.Service) gin.HandlerFunc {
@@ -106,13 +112,14 @@ func updateAlertChannel(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Delete an alert channel
 // @Description Needs alerts:manage. Its messages are deleted too, also those not sent yet.
+// @ID          delete_alert_channel
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Channel ID"
 // @Success     200 {object} operations.DeletedAlertChannel
 // @Failure     403 {object} deniedJSON "missing alerts:manage"
-// @Failure     404 {object} errorJSON
+// @Failure     404 {object} errorJSON "no such channel"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_channels/{id} [delete]
 func deleteAlertChannel(ops *operations.Service) gin.HandlerFunc {
@@ -129,13 +136,14 @@ func deleteAlertChannel(ops *operations.Service) gin.HandlerFunc {
 // @Summary     Test an alert channel
 // @Description Needs alerts:manage. Sends one message without alerts and waits for the answer, at most
 // @Description 10 seconds. A message that did not arrive is a 200 with ok false and the reason.
+// @ID          test_alert_channel
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Channel ID"
 // @Success     200 {object} operations.AlertChannelTest
 // @Failure     403 {object} deniedJSON "missing alerts:manage"
-// @Failure     404 {object} errorJSON
+// @Failure     404 {object} errorJSON "no such channel"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_channels/{id}/test [post]
 func testAlertChannel(ops *operations.Service) gin.HandlerFunc {
@@ -152,13 +160,14 @@ func testAlertChannel(ops *operations.Service) gin.HandlerFunc {
 // @Summary     Send a failed alert message again
 // @Description Needs alerts:manage. The ids are in the deliveries of an alert. The message goes out
 // @Description within seconds, with all its attempts.
+// @ID          retry_alert_delivery
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "Delivery ID"
 // @Success     200 {object} operations.RetriedAlertDelivery
 // @Failure     403 {object} deniedJSON "missing alerts:manage"
-// @Failure     404 {object} errorJSON
+// @Failure     404 {object} errorJSON "no such delivery"
 // @Failure     409 {object} errorJSON "it has not failed, or its channel is off"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/alert_deliveries/{id}/retry [post]
