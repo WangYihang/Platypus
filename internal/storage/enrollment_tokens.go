@@ -287,6 +287,13 @@ func (r *EnrollmentTokenRepo) TryConsume(ctx context.Context, tokenID string, se
 	return p, EnrollmentOutcomeSuccess, nil
 }
 
+// GiveBack takes back one use that TryConsume counted, for an enrollment
+// that then failed.
+func (r *EnrollmentTokenRepo) GiveBack(ctx context.Context, tokenID string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE enrollment_tokens SET uses = uses - 1 WHERE token_id = ? AND uses > 0`, tokenID)
+	return err
+}
+
 // Revoke marks a token revoked. Idempotent — revoking twice is a no-op.
 func (r *EnrollmentTokenRepo) Revoke(ctx context.Context, tokenID, byUser, reason string, at time.Time) error {
 	res, err := r.db.ExecContext(ctx, `
