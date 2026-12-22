@@ -1015,8 +1015,13 @@ repositories, 500 in one home, 20 remotes of one repository.
 
 **Changes** on the host page lists what appeared, went or changed between
 two collections of [autostart](#autostart), [containers](#containers), the
-[environment](#what-is-collected) and the [SSH audit](#ssh-audit), the last seen
-first (#453). Other kinds are not recorded yet.
+[environment](#what-is-collected), the [SSH audit](#ssh-audit),
+[credential files](#credential-files), [network security](#network-security),
+[hardware](#hardware), [developer tools](#developer-tools),
+[Git repositories](#git-repositories) and the
+[package manager's sources](#updates-and-package-trust), the last seen first
+(#453). Not recorded are the command history and logins, which have a time of
+their own, and pending updates.
 
 | Area | Item | A change of |
 |---|---|---|
@@ -1025,6 +1030,14 @@ first (#453). Other kinds are not recorded yet.
 | Environment | program, by executable and user; of an interpreter also by the script, module or class it runs | working directory |
 | Environment | file that sets variables, by path | |
 | Environment | variable of a program or file, by name | value: only **that** it changed |
+| Network security | port that is listened on, by protocol, address and number | programs, who reaches the address |
+| Network security | firewall, by address family; DNS server; file and setting of the resolver; certificate | state; mode, owner, value; subject, issuer, names, end, key |
+| Hardware | processor, memory, memory slot, machine, PCI and USB device, disk, kernel module | model, size, firmware, driver, state, serial number |
+| Hardware | kernel | version, command line, installed kernels |
+| Credential files | file, by path | mode, owner |
+| Developer tools | tool, by path | version, default |
+| Repositories | Git repository, by path | remotes, branch, commit, traits, mode, owner |
+| Updates & trust | package repository; key the package manager trusts | URLs, enabled, signed, keys; whether it counts for all repositories |
 | SSH | key that may log in, by user and fingerprint | comment, options |
 | SSH | `sshd` setting, by keyword and `Match` block | value |
 
@@ -1038,11 +1051,17 @@ first (#453). Other kinds are not recorded yet.
   comparison.
 - **Not read is not gone.** What could not be read keeps its last known state:
   a runtime that does not answer removes no containers.
-- **Programs come and go.** One is *removed* after two collections without it.
+- **Programs, ports and kernel modules come and go.** One is *removed* after two collections without it.
   When it is back within 30 days it is not new, and it is not called removed
   again until it stayed for 30 days. A variable of a program is treated alike.
 - A new program or file is one change, whatever variables it has. The command
   line shown with it is that of one of its processes.
+- A port from 32768 on may have been given out by the system, with another
+  number after each start. It is told by its program, and a UDP one without a
+  known program is left out.
+- A disk or USB device is told by its serial number, a digest of which is kept,
+  so a disk with another name is the same disk. Memory and disk sizes are
+  rounded to half a GiB.
 - Several processes of a program are one item. While they differ in a variable
   or in the working directory, that is not compared. Neither is the working
   directory of what was started from a terminal.
@@ -1062,7 +1081,7 @@ first (#453). Other kinds are not recorded yet.
 - A collection brings at most 200 changes per type of item, the worst first,
   and one row with the number of the rest. A text is kept up to 1 KiB.
 
-Commands, key options and settings that run commands are masked as in their
+Commands, key options, serial numbers and settings that run commands are masked as in their
 own views (`inventory:secrets`, [policy](#policy)); the search looks at
 title, path and user only. The server keeps the last known state of each area
 beside the changes. Of a longer text it has a digest made with a key

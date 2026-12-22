@@ -17,11 +17,16 @@ describe("changes", () => {
     it("lead to the view that has the item", () => {
         expect(viewOf({ kind: "autostart", place: "/etc/cron.d/a b" })).toBe("autostart?q=%2Fetc%2Fcron.d%2Fa%20b");
         expect(viewOf({ kind: "ssh_audit", place: "/etc/ssh/sshd_config" })).toBe("ssh");
+        expect(viewOf({ kind: "network_security", place: "22" })).toBe("network-security");
         expect(viewOf({ kind: "containers" })).toBe("containers");
     });
 
     it("say since when they are recorded", () => {
-        expect(recordedSince({ autostart: unix(2026, 4, 1, 8, 0) })).toBe("Recorded: Autostart since 1 May 2026. Not collected yet: Containers, Environment, SSH.");
-        expect(recordedSince({})).toBe("Not collected yet: Autostart, Containers, Environment, SSH.");
+        const day = unix(2026, 4, 1, 8, 0);
+        const rest = "Credential files, Developer tools, Repositories, Hardware, Network security, Updates & trust";
+        expect(recordedSince({ environment: unix(2026, 4, 2, 8, 0), ssh_audit: day, autostart: day })).toBe(
+            `Recorded since 1 May 2026: Autostart, SSH. Recorded since 2 May 2026: Environment. Not collected: Containers, ${rest}.`,
+        );
+        expect(recordedSince({})).toMatch(/^Not collected: Autostart, Containers, .*, SSH\.$/);
     });
 });

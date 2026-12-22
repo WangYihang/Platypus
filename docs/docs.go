@@ -9162,7 +9162,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "What appeared, went or changed in the host's autostart, containers, environment and SSH audit\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
+                "description": "What appeared, went or changed in the host's inventory\nbetween two collections, the last seen first. It happened between after_at_unix\nand seen_at_unix; who did it is not known. The first collection of a kind is what\nlater ones are compared with (since_unix). Commands are masked without\ninventory:secrets. Needs inventory:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -23698,7 +23698,13 @@ const docTemplate = `{
                     "enum": [
                         "autostart",
                         "containers",
+                        "credential_files",
+                        "developer_tools",
                         "environment",
+                        "git_repositories",
+                        "hardware",
+                        "network_security",
+                        "package_audit",
                         "ssh_audit"
                     ]
                 },

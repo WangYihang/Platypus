@@ -1,6 +1,6 @@
 # Inventory changes (#453)
 
-**Status: steps 1 and 2 of 4 are built** (autostart, containers, SSH audit, environment); it is
+**Status: steps 1 to 3 of 4 are built**; it is
 described in [Changes](../host-inventory.md#changes). What appeared, went or changed on a host
 since the last collection, as rows the host's timeline (#468) can read.
 
@@ -43,7 +43,7 @@ it could not read. Comparing, limits and storing are shared (`internal/changes`)
 | | sshd setting | match block, keyword | value |
 | `autostart` | entry | kind, path, name, user | command, schedule, enabled, owner, mode |
 | `containers` | container | runtime, pod or name | image, command, flags |
-| `listeners` (step 3) | port | protocol, address, port | process |
+| `network_security` | port | protocol, address, port; from 32768 on the program | programs, reach |
 | #449, #478, #448/#452 | disk, module, credential file, firewall rule set, tool, repository | as in their lists | per kind |
 
 **Never compared:** PIDs, times, container ids and state, sizes, line numbers,
@@ -110,7 +110,8 @@ Table `host_inventory_changes`, by host and by project; deleted with the host.
 
 1. Table, engine, `autostart`, `containers`, `ssh_audit`, API, view.
 2. `environment`: programs and variables, with noise and load measured.
-3. `listeners` as a scheduled kind (plugin of #447), then #449, #478, #448/#452.
+3. Ports, from `network_security` (#477), which has them already, so there is no
+   kind of their own; then #449, #478, #448/#452 and the sources of #451.
 4. The alert rule. #468 can start after step 1.
 
 ## Decisions for the owner

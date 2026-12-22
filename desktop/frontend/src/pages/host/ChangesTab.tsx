@@ -117,7 +117,7 @@ export default function ChangesTab({ projectID, hostID, active }: Pick<PluginUIP
     const limited = page.first?.limited?.map((k) => KIND_LABEL[k]).join(", ");
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-            <RedactionNotice redaction={page.first?.redaction} masked={page.first?.masked_values} hidden="Commands are hidden" />
+            <RedactionNotice redaction={page.first?.redaction} masked={page.first?.masked_values} hidden="Commands and serial numbers are hidden" />
             <DataTable<InventoryChange>
                 mode="server"
                 id="host-changes"
@@ -139,7 +139,7 @@ export default function ChangesTab({ projectID, hostID, active }: Pick<PluginUIP
                         state="empty"
                         icon={<GitCompareArrows />}
                         title="No changes yet"
-                        description="Each collection of autostart, containers, the environment and SSH is compared with the one before. The first has nothing to be compared with."
+                        description="Each collection of the inventory is compared with the one before. The first has nothing to be compared with."
                     />
                 }
             />
