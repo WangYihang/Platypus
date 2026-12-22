@@ -214,6 +214,20 @@ func subject(hostID, key string) string {
 	return hostID + " " + key
 }
 
+// input is host with the rules that count for it. The baseline moves
+// whatever they are: turning one on later must not report what is old by
+// then.
+func (e *Engine) input(ctx context.Context, host *storage.Host, rules []rule) (*input, error) {
+	in := &input{host: host, now: e.now()}
+	if host.ArchivedAt != nil {
+		return in, nil
+	}
+	var err error
+	in.all = rules
+	in.rules, err = e.inScope(ctx, host, rules)
+	return in, err
+}
+
 func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []rule) error {
 	host, err := e.db.Hosts().GetByID(ctx, src.HostID)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -226,14 +240,9 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 	if err != nil {
 		return err
 	}
-	in := &input{host: host, now: e.now()}
-	// The baseline moves whatever the rules are: turning one on later
-	// must not report what is old by then.
-	if host.ArchivedAt == nil {
-		in.all = rules
-		if in.rules, err = e.inScope(ctx, host, rules); err != nil {
-			return err
-		}
+	in, err := e.input(ctx, host, rules)
+	if err != nil {
+		return err
 	}
 	var changes storage.AlertChanges
 	var updated any
@@ -248,6 +257,7 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.oomKills)
 	case storage.HasFindings(src.Source):
 		updated, err = evaluateWith(ctx, e, in, old, &changes, e.kindFindings(src.Source))
+	case src.Source == storage.AlertSourceEnv: // it has no rules
 	default:
 		return nil // of a newer release
 	}
