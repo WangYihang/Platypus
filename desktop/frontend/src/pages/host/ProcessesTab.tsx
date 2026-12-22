@@ -10,7 +10,7 @@ import { sortOf, useTableState } from "@/lib/useTableState";
 
 import { formatBytes } from "./format";
 import type { PluginUIProps } from "./plugins/registry";
-import { field } from "./plugins/shared/field";
+import { field } from "@/components/tableField";
 import LiveTable, { type LiveRows } from "./plugins/shared/LiveTable";
 import { MetaStrip, useRefreshInterval } from "./plugins/shared/MetaStrip";
 

@@ -24,7 +24,7 @@ import { useTableState } from "@/lib/useTableState";
 import type { PluginUIProps } from "../registry";
 import CollectNow from "../shared/CollectNow";
 import CollectionStatus from "../shared/CollectionStatus";
-import { field } from "../shared/field";
+import { field } from "@/components/tableField";
 import { RedactionNotice } from "../shared/InventoryNotice";
 
 type View = "processes" | "files";

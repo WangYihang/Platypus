@@ -9,7 +9,7 @@ import type { CompleteColumn } from "@/components/DataTable";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
 import { pickOption } from "@/testing/dialogs";
 
-import { field } from "./field";
+import { field } from "@/components/tableField";
 import PluginTable, { MAX_ROWS, type PluginAnswer } from "./PluginTable";
 import type { RowAction } from "./RowActions";
 

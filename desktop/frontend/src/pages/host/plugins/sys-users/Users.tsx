@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import ViewTabs from "@/components/ViewTabs";
 
 import type { PluginUIProps } from "../registry";
-import { field } from "../shared/field";
+import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 
 interface User {

@@ -8,7 +8,7 @@ import type { SessionRow } from "@/lib/api";
 import { useTableState } from "@/lib/useTableState";
 
 import { useHostContext } from "./HostContext";
-import { field } from "./plugins/shared/field";
+import { field } from "@/components/tableField";
 
 const secondary = "text-text-secondary";
 

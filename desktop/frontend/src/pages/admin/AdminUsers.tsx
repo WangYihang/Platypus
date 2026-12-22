@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,27 +6,18 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import Card from "@/components/Card";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
+import { field } from "@/components/tableField";
 import FormDialog from "@/components/FormDialog";
-import InlineError from "@/components/InlineError";
 import OptionSelect from "@/components/OptionSelect";
 import PageShell from "@/components/PageShell";
-import RefreshButton from "@/components/RefreshButton";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
 import {
     type UserRow,
     createUser,
@@ -37,6 +28,7 @@ import {
 } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { useTableState } from "@/lib/useTableState";
 
 // Fallback role list used before the dynamic /admin/roles fetch
 // resolves, and as the dropdown contents on a network failure. Always
@@ -44,6 +36,9 @@ import { qk } from "@/lib/queryKeys";
 // Select. A custom role added via /admin/access-control surfaces in
 // the dropdown on the next page mount.
 const DEFAULT_ROLES = ["admin", "operator", "viewer"] as const;
+
+const FILTERS = ["role"] as const;
+const BY_NAME = { id: "username", desc: false };
 
 const createUserSchema = z.object({
     username: z.string().min(1, "username is required"),
@@ -94,16 +89,16 @@ export default function AdminUsers() {
         queryKey: qk.adminRoles(),
         queryFn: () => listRBACRoles({ isGlobal: true }),
     });
-    const roleOptions = roleOptionsData ?? [];
-
     function invalidateUsers() {
         return queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
     }
 
-    const roleSlugs =
-        roleOptions.length > 0
-            ? roleOptions.map((r) => r.slug)
-            : (DEFAULT_ROLES as readonly string[]);
+    const roleSlugs = useMemo(
+        (): readonly string[] => (roleOptionsData?.length ? roleOptionsData.map((r) => r.slug) : DEFAULT_ROLES),
+        [roleOptionsData],
+    );
+    const columns = useMemo(() => userColumns(roleSlugs, setPwOpen, setPendingDelete), [roleSlugs]);
+    const state = useTableState(FILTERS, BY_NAME);
 
     async function handleCreate(v: CreateUserValues) {
         await createUser(v.username, v.password, v.role);
@@ -118,16 +113,6 @@ export default function AdminUsers() {
         await deleteUser(pendingDelete.id);
         toast.success(`Deleted ${pendingDelete.username}`);
         void invalidateUsers();
-    }
-
-    async function handleRoleChange(u: UserRow, role: string) {
-        try {
-            await updateUser(u.id, { role });
-            toast.success(`Updated ${u.username} role`);
-            void invalidateUsers();
-        } catch (e) {
-            toast.error(`role: ${humanizeError(e)}`);
-        }
     }
 
     async function handlePasswordReset(v: ResetPasswordValues) {
@@ -153,79 +138,32 @@ export default function AdminUsers() {
                     )
                 }
                 actions={
-                    <>
-                        <RefreshButton loading={loading} onClick={() => void refetch()} />
-                        {users && (
-                            <Button size="sm" onClick={() => setCreateOpen(true)}>
-                                <Plus />
-                                New user
-                            </Button>
-                        )}
-                    </>
+                    users && (
+                        <Button size="sm" onClick={() => setCreateOpen(true)}>
+                            <Plus />
+                            New user
+                        </Button>
+                    )
                 }
             >
-                {users && <InlineError error={error} onRetry={refetch} />}
-                {!users ? (
-                    <StateView state="loading" what="users" error={error} onRetry={refetch} />
-                ) : users.length === 0 ? (
-                    <StateView
-                        state="empty"
-                        title="No users"
-                        description="Create the first user via New user."
-                    />
-                ) : (
-                    <Card flush>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Username</TableHead>
-                                    <TableHead className="w-[180px]">
-                                        Role
-                                        <RoleHelpIcon />
-                                    </TableHead>
-                                    <TableHead className="w-[260px] text-right" />
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {users.map((u) => (
-                                    <TableRow key={u.id}>
-                                        <TableCell className="font-medium">{u.username}</TableCell>
-                                        <TableCell>
-                                            <OptionSelect
-                                                size="sm"
-                                                className="min-w-[130px]"
-                                                aria-label={`Role of ${u.username}`}
-                                                value={u.role}
-                                                options={roleSlugs}
-                                                onChange={(v) => void handleRoleChange(u, v)}
-                                            />
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex justify-end gap-1">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => setPwOpen(u.id)}
-                                                >
-                                                    Reset password
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="text-danger hover:text-danger"
-                                                    onClick={() => setPendingDelete(u)}
-                                                >
-                                                    <Trash2 />
-                                                    Delete
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </Card>
-                )}
+                <DataTable<UserRow>
+                    mode="complete"
+                    id="users"
+                    noun="user"
+                    state={state}
+                    columns={columns}
+                    rows={users}
+                    error={error}
+                    refetch={refetch}
+                    refreshing={loading}
+                    refreshable
+                    rowID={(u) => u.id}
+                    search="Search users"
+                    toolbar={<RoleHelpIcon />}
+                    empty={
+                        <StateView state="empty" title="No users" description="Create the first user via New user." />
+                    }
+                />
             </PageShell>
 
             <Form {...createForm}>
@@ -284,5 +222,54 @@ export default function AdminUsers() {
                 onConfirm={confirmDelete}
             />
         </>
+    );
+}
+
+const userColumns = (
+    roles: readonly string[],
+    resetPassword: (userID: string) => void,
+    remove: (user: UserRow) => void,
+): CompleteColumn<UserRow>[] => [
+    field("username", "Username", { primary: true }),
+    field("role", "Role", { filter: true, phone: "beside", cell: (u) => <UserRole user={u} roles={roles} /> }),
+    {
+        id: "actions",
+        header: "Actions",
+        actions: true,
+        phone: "below",
+        cell: (u) => (
+            <div className="flex justify-end gap-1 max-md:justify-start">
+                <Button variant="ghost" size="sm" onClick={() => resetPassword(u.id)}>
+                    Reset password
+                </Button>
+                <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => remove(u)}>
+                    <Trash2 />
+                    Delete
+                </Button>
+            </div>
+        ),
+    },
+];
+
+function UserRole({ user, roles }: { user: UserRow; roles: readonly string[] }) {
+    const queryClient = useQueryClient();
+    const change = async (role: string) => {
+        try {
+            await updateUser(user.id, { role });
+            toast.success(`Updated ${user.username} role`);
+            void queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
+        } catch (e) {
+            toast.error(`role: ${humanizeError(e)}`);
+        }
+    };
+    return (
+        <OptionSelect
+            size="sm"
+            className="min-w-32"
+            aria-label={`Role of ${user.username}`}
+            value={user.role}
+            options={roles}
+            onChange={(v) => void change(v)}
+        />
     );
 }

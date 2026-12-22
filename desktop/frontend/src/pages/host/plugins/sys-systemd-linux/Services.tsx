@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
 
 import type { PluginUIProps } from "../registry";
-import { field } from "../shared/field";
+import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import type { RowAction } from "../shared/RowActions";
 

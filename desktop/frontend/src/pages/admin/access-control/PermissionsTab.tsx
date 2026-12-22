@@ -1,62 +1,40 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import Card from "../../../components/Card";
-import Mono from "../../../components/Mono";
-import { font, palette } from "../../../layout/theme";
-import { type RBACPermission, listRBACPermissions } from "../../../lib/api";
-import { qk } from "../../../lib/queryKeys";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
-
+import DataTable, { type CompleteColumn } from "@/components/DataTable";
+import { field } from "@/components/tableField";
 import StateView from "@/components/StateView";
+import { type RBACPermission, listRBACPermissions } from "@/lib/api";
+import { qk } from "@/lib/queryKeys";
+import { useTableState } from "@/lib/useTableState";
+
+const COLUMNS: readonly CompleteColumn<RBACPermission>[] = [
+    field("slug", "Permission", { primary: true, mono: true }),
+    field("resource", "Resource", { filter: true, phone: "beside" }),
+    field("description", "Description", { phone: "below", className: "whitespace-normal" }),
+];
+
+const FILTERS = ["resource"] as const;
+const BY_NAME = { id: "slug", desc: false };
 
 export default function PermissionsTab() {
-    const { data: rows = null, error, refetch } = useQuery({
+    const { data, error, refetch } = useQuery({
         queryKey: qk.adminPermissions(),
         queryFn: () => listRBACPermissions(),
     });
-
-    const grouped = useMemo(() => {
-        if (!rows) return null;
-        const m = new Map<string, RBACPermission[]>();
-        for (const p of rows) {
-            const list = m.get(p.resource) ?? [];
-            list.push(p);
-            m.set(p.resource, list);
-        }
-        return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-    }, [rows]);
-
-    if (rows === null) {
-        return (
-            <Card>
-                <StateView state="loading" what="permissions" error={error} onRetry={refetch} />
-            </Card>
-        );
-    }
-
+    const state = useTableState(FILTERS, BY_NAME);
     return (
-        <div className="space-y-4">
-            {grouped?.map(([resource, perms]) => (
-                <Card key={resource} header={resource} flush>
-                    <Table>
-                        <TableBody>
-                            {perms.map((p) => (
-                                <TableRow key={p.slug}>
-                                    <TableCell className="w-[220px]">
-                                        <Mono>{p.slug}</Mono>
-                                    </TableCell>
-                                    <TableCell>
-                                        <span style={{ color: palette.textSecondary, fontSize: font.size.sm }}>
-                                            {p.description}
-                                        </span>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </Card>
-            ))}
-        </div>
+        <DataTable<RBACPermission>
+            mode="complete"
+            id="permissions"
+            noun="permission"
+            state={state}
+            columns={COLUMNS}
+            rows={data}
+            error={error}
+            refetch={refetch}
+            rowID={(p) => p.slug}
+            search="Search permissions"
+            empty={<StateView state="empty" title="No permissions" />}
+        />
     );
 }

@@ -1,7 +1,7 @@
 import type { CompleteColumn } from "@/components/DataTable";
 
 import type { PluginUIProps } from "../registry";
-import { field } from "../shared/field";
+import { field } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 
 interface CronJob {

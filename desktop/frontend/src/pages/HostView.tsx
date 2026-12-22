@@ -217,7 +217,7 @@ function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecid
             >
                 <strong className="font-medium text-text-primary">This host is waiting for approval.</strong> Its agent
                 can’t open links until {canDecide ? "you approve" : "an admin approves"} it.
-                <PendingConflict host={host} style={{ marginTop: 4 }} />
+                <PendingConflict host={host} className="mt-1" />
             </Alert>
         );
     }

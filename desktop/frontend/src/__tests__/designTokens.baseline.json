@@ -46,8 +46,7 @@
     "rawTable": {
         "components/ui/table.tsx": 1,
         "pages/fleet/bulk/BulkExecDialog.tsx": 1,
-        "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
-        "pages/marketplace/PluginDetailPage.tsx": 1
+        "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1
     },
     "tokenMaths": {}
 }
