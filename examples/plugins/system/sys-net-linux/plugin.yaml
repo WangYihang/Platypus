@@ -48,6 +48,7 @@ capabilities:
       - /proc/net/tcp6
       - /proc/net/udp
       - /proc/net/udp6
+      - /proc/sys/net/ipv4/ip_local_port_range
       # Which process has a socket, and what it is. Not its environment.
       - /pro?
       - /proc/*/fd

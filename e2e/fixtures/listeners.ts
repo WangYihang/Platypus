@@ -38,6 +38,10 @@ export function hostListeners(url: URL) {
         listener(8000, "tcp", "0.0.0.0", "deploy", 1, [
             { ...owner(48113, "python3", "deploy", "/usr/bin/python3.12", "python3 -m http.server 8000", { unit: "session-41.scope" }), ppid: 48090 },
         ]),
+        {
+            ...listener(43817, "udp", "0.0.0.0", "_chrony", 1, [owner(701, "chronyd", "_chrony", "/usr/sbin/chronyd", "/usr/sbin/chronyd -F 1", { unit: "chrony.service" })]),
+            client_port: true,
+        },
         listener(51820, "udp", "0.0.0.0", "root", 0, []),
     ];
     const port = Number(url.searchParams.get("port"));

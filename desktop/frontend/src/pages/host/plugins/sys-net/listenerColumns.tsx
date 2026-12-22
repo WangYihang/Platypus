@@ -37,10 +37,12 @@ function ToView({ view, name }: { view: string; name: string }) {
 
 const lines = (cells: ReactNode[]) => (cells.length ? <div className="grid justify-items-start gap-1">{cells}</div> : "—");
 
+const protocolLabel = (l: Listener) => l.protocol.toUpperCase() + (l.client_port ? " client" : "");
+
 /** Where a host listens: all that is known without owners. */
 export const ADDRESS_COLUMNS: readonly CompleteColumn<Listener>[] = [
     field("port", "Port", { primary: true, mono: true }),
-    field("protocol", "Protocol", { filter: true, phone: "beside", text: (l) => l.protocol.toUpperCase() }),
+    field("protocol", "Protocol", { filter: true, phone: "beside", text: protocolLabel }),
     field("address", "Address", { mono: true, phone: "left" }),
     field("exposure", "Reachable on", { filter: true, phone: "right", text: (l) => EXPOSURE_LABEL[l.exposure] ?? l.exposure }),
 ];

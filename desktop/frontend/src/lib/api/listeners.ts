@@ -28,6 +28,8 @@ export interface Listener {
     exposure: Exposure;
     // Who made the socket.
     user?: string;
+    // A UDP port that the kernel gave: most likely a client's.
+    client_port?: boolean;
     // How many processes have it; owners are at most 5 of them.
     processes: number;
     owners: ListenerOwner[];

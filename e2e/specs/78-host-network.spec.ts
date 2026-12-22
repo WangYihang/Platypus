@@ -11,11 +11,12 @@ test("Network says who listens, and leads to the service and the container", asy
     const view = page.getByTestId("host-view-body-network");
     const rows = view.getByTestId("listeners-table").locator("tbody tr");
 
-    await expect(rows).toHaveCount(8);
+    await expect(rows).toHaveCount(9);
     await expect(rows.nth(3)).toContainText("80");
     await expect(rows.nth(3)).toContainText("nginx 1204");
     await expect(rows.nth(6)).toContainText("Login session");
-    await expect(rows.nth(7)).toContainText("Not found");
+    await expect(rows.nth(7)).toContainText("UDP client");
+    await expect(rows.nth(8)).toContainText("Not found");
 
     await rows.nth(3).getByText("All addresses").click();
     await expect(view.getByText("8 more processes have this port open.")).toBeVisible();
@@ -24,7 +25,7 @@ test("Network says who listens, and leads to the service and the container", asy
     await view.getByRole("button", { name: "Reachable on", exact: true }).first().click();
     await page.getByRole("menuitemcheckbox", { name: "All addresses" }).click();
     await page.keyboard.press("Escape");
-    await expect(rows).toHaveCount(6);
+    await expect(rows).toHaveCount(7);
     await view.getByRole("button", { name: "Clear all" }).click();
 
     await view.getByPlaceholder(/^Search port/).fill("shop-db");

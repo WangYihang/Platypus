@@ -62,7 +62,8 @@ The answer also has `owners_supported` (false with an old plugin),
 processes, and the view says so instead of showing "no owner".
 
 A UDP socket counts as listening when it has no peer, as in `ss -lu`. That
-includes the short-lived ones of clients.
+includes the short-lived ones of clients. A port in the kernel's range for
+clients (`ip_local_port_range`) that a process has is marked `client_port`.
 
 **Unit** is the innermost `.service` or `.scope` in the cgroup path. **Container** is the
 64-digit ID in it (Docker, Podman, containerd, CRI-O). The port of a

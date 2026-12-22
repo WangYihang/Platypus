@@ -40,6 +40,7 @@ const LISTENERS = [
     }),
     listener({ port: 8000, owners: [{ pid: 9, ppid: 8, name: "python3", user: "ann", unit: "session-3.scope" }] }),
     listener({ port: 9000, protocol: "udp", processes: 0 }),
+    listener({ port: 40123, protocol: "udp", client_port: true, owners: [{ pid: 12, ppid: 1, name: "chronyd", user: "root" }] }),
 ];
 
 const answer = (a: Partial<HostListeners> = {}): HostListeners => ({
@@ -89,6 +90,8 @@ it("shows the process, service and container behind a port", async () => {
     expect(session.getByText("Login session")).toBeTruthy();
     expect(session.queryByRole("link")).toBeNull();
     expect(within(await row("9000")).getByText("Not found")).toBeTruthy();
+    expect(within(await row("9000")).getByText("UDP")).toBeTruthy();
+    expect(within(await row("40123")).getByText("UDP client")).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
 });
 

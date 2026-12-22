@@ -567,7 +567,10 @@ policy switch and nothing to see while the host is offline.
 - **Reachable on** says what the socket is bound to. The firewall is not
   considered.
 - A UDP socket is listed when it has no peer, as `ss -lu` does. That includes
-  the short-lived ones of clients.
+  the short-lived ones of clients: **UDP client** (`client_port`) marks a port
+  from the range that the kernel gives out
+  (`/proc/sys/net/ipv4/ip_local_port_range`) when a process has it. A service
+  set to a port in that range is marked too.
 - **Login session** instead of a service: someone started it by hand.
 - The port that Docker publishes belongs to `docker-proxy`; the container is
   found by its port in the last [container collection](#containers).

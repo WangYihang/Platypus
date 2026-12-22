@@ -35,7 +35,8 @@ type Listener struct {
 	Port     int    `json:"port"`
 	Exposure string `json:"exposure" jsonschema:"loopback, any (all addresses) or address (one that is not loopback). The firewall is not considered."`
 	// User made the socket; known even when no process was found.
-	User string `json:"user,omitempty" jsonschema:"The user that made the socket."`
+	User       string `json:"user,omitempty" jsonschema:"The user that made the socket."`
+	ClientPort bool   `json:"client_port,omitempty" jsonschema:"A UDP port from the range that the kernel gives to clients: most likely not a service."`
 	// Processes is how many have the socket, 0 when none was found.
 	Processes int             `json:"processes" jsonschema:"How many processes have the socket; 0 when none was found."`
 	Owners    []ListenerOwner `json:"owners" jsonschema:"At most 5 of them: those whose parent does not have the socket too."`
@@ -75,12 +76,13 @@ type Listeners struct {
 // listenerRow is a listener as the plugins return it. Those of macOS and
 // Windows, and sys-net-linux before 1.1.0, have the first three fields.
 type listenerRow struct {
-	Proto     string `json:"proto"`
-	LocalAddr string `json:"localAddr"`
-	LocalPort int    `json:"localPort"`
-	User      string `json:"user"`
-	Processes int    `json:"processes"`
-	Owners    []struct {
+	Proto      string `json:"proto"`
+	LocalAddr  string `json:"localAddr"`
+	LocalPort  int    `json:"localPort"`
+	User       string `json:"user"`
+	ClientPort bool   `json:"clientPort"`
+	Processes  int    `json:"processes"`
+	Owners     []struct {
 		PID           int      `json:"pid"`
 		PPID          int      `json:"ppid"`
 		Name          string   `json:"name"`
@@ -131,7 +133,7 @@ func ReadListeners(ctx context.Context, svc *core.AgentLinkService, host *storag
 func (r *listenerRow) listener() *Listener {
 	l := &Listener{
 		Protocol: protocolTCP, Family: "ipv4", Port: r.LocalPort,
-		User: r.User, Processes: r.Processes, Owners: make([]ListenerOwner, len(r.Owners)),
+		User: r.User, ClientPort: r.ClientPort, Processes: r.Processes, Owners: make([]ListenerOwner, len(r.Owners)),
 	}
 	if strings.HasPrefix(r.Proto, protocolUDP) {
 		l.Protocol = protocolUDP
