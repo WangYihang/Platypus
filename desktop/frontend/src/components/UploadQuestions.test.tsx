@@ -43,7 +43,7 @@ it("asks before the page is left while an upload runs, and only then", async () 
 it("says once on a phone that a locked one stops the upload", async () => {
     const info = vi.spyOn(toast, "info");
     const real = window.matchMedia;
-    vi.spyOn(window, "matchMedia").mockImplementation((q) => ({ ...real(q), matches: q === "(pointer: coarse)" }));
+    vi.spyOn(window, "matchMedia").mockImplementation((q) => Object.assign(real(q), { matches: q === "(pointer: coarse)" }));
     render(<UploadQuestions />);
     for (let i = 0; i < 2; i++) await act(() => asSender("t", async () => {
         await new Promise((r) => setTimeout(r, 5));

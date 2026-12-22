@@ -430,6 +430,9 @@ export const NotifyEvent = {
     // A project's alerts or alert rules changed; data is
     // AlertsChangedPayload.
     AlertsChanged: "alerts_changed",
+    // An inspection changed, or a run of one began or ended; data is
+    // InspectionsChangedPayload.
+    InspectionsChanged: "inspections_changed",
 } as const;
 
 export interface BulkTaskUpdatedPayload {
@@ -439,6 +442,10 @@ export interface BulkTaskUpdatedPayload {
 }
 
 export interface AlertsChangedPayload {
+    project_id: string;
+}
+
+export interface InspectionsChangedPayload {
     project_id: string;
 }
 

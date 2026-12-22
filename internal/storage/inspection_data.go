@@ -16,8 +16,8 @@ type InspectedHost struct {
 	Kinds map[string]*InspectedKind
 	// Findings by inventory kind.
 	Findings map[string][]InspectionFinding
-	// Listeners are the items of network_security of that type.
-	Listeners []json.RawMessage
+	// Items of host_audit_items by their type.
+	Items map[string][]json.RawMessage
 	// Usage is the newest record since the time asked for, nil without one.
 	Usage *HostUsage
 }
@@ -36,8 +36,9 @@ type InspectedKind struct {
 
 // InspectionNeeds says what InspectedHosts reads.
 type InspectionNeeds struct {
-	Kinds     []string
-	Listeners bool
+	Kinds []string
+	// Items are the types of host_audit_items to read, with their kind.
+	Items map[string]string
 	// UsageSince is zero when usage is not needed.
 	UsageSince time.Time
 }
@@ -55,7 +56,7 @@ func (r *InspectionsRepo) InspectedHosts(ctx context.Context, projectID string, 
 	defer func() { _ = rows.Close() }()
 	var hosts []*InspectedHost
 	for rows.Next() {
-		h := &InspectedHost{Kinds: map[string]*InspectedKind{}, Findings: map[string][]InspectionFinding{}}
+		h := &InspectedHost{Kinds: map[string]*InspectedKind{}, Findings: map[string][]InspectionFinding{}, Items: map[string][]json.RawMessage{}}
 		if err := rows.Scan(&h.ID, &h.Hostname, &h.OS); err != nil {
 			return nil, err
 		}
@@ -85,9 +86,9 @@ func (r *InspectionsRepo) fill(ctx context.Context, hosts []*InspectedHost, need
 			return fmt.Errorf("inspections: findings of %s: %w", kind, err)
 		}
 	}
-	if need.Listeners {
-		if err := r.fillListeners(ctx, ids, byID); err != nil {
-			return fmt.Errorf("inspections: listeners: %w", err)
+	for itemType, kind := range need.Items {
+		if err := r.fillItems(ctx, kind, itemType, ids, byID); err != nil {
+			return fmt.Errorf("inspections: items of %s: %w", kind, err)
 		}
 	}
 	if need.UsageSince.IsZero() {
@@ -185,13 +186,13 @@ func (r *InspectionsRepo) fillFindings(ctx context.Context, kind string, ids []s
 	})
 }
 
-func (r *InspectionsRepo) fillListeners(ctx context.Context, ids []string, byID map[string]*InspectedHost) error {
-	return r.eachRow(ctx, `SELECT host_id, details FROM host_audit_items WHERE kind = '`+InventoryKindNetworkSecurity+`' AND type = 'listener' AND host_id IN (%s) ORDER BY host_id, seq`,
-		nil, ids, func(row rowScanner) error {
+func (r *InspectionsRepo) fillItems(ctx context.Context, kind, itemType string, ids []string, byID map[string]*InspectedHost) error {
+	return r.eachRow(ctx, `SELECT host_id, details FROM host_audit_items WHERE kind = ? AND type = ? AND host_id IN (%s) ORDER BY host_id, seq`,
+		[]any{kind, itemType}, ids, func(row rowScanner) error {
 			var id, details string
 			err := row.Scan(&id, &details)
 			if err == nil {
-				byID[id].Listeners = append(byID[id].Listeners, json.RawMessage(details))
+				byID[id].Items[itemType] = append(byID[id].Items[itemType], json.RawMessage(details))
 			}
 			return err
 		})

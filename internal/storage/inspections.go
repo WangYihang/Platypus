@@ -60,6 +60,23 @@ type InspectionCheck struct {
 	Percent int `json:"percent,omitempty"`
 }
 
+// How often an inspection runs by itself.
+const (
+	EveryDay  = "day"
+	EveryWeek = "week"
+)
+
+// InspectionSchedule says when an inspection runs by itself; empty: never.
+type InspectionSchedule struct {
+	Every string `json:"every,omitempty" enums:"day,week"`
+	// Weekday is for every week.
+	Weekday string `json:"weekday,omitempty" enums:"monday,tuesday,wednesday,thursday,friday,saturday,sunday"`
+	// At is a time of the day, such as 03:00, in TimeZone.
+	At string `json:"at,omitempty"`
+	// TimeZone is a name of the IANA database, such as Europe/Berlin.
+	TimeZone string `json:"time_zone,omitempty"`
+}
+
 // Inspection is a row of inspections. Times are Unix milliseconds.
 type Inspection struct {
 	ID        string
@@ -67,10 +84,16 @@ type Inspection struct {
 	Name      string
 	Checks    []InspectionCheck
 	Scope     AlertScope
-	CreatedBy string
-	CreatedAt int64
-	UpdatedBy string
-	UpdatedAt int64
+	Schedule  InspectionSchedule
+	// NextRunAt is 0 without a schedule.
+	NextRunAt int64
+	// OnlyNewFailures: channels hear only of runs in which something fails
+	// that did not fail before.
+	OnlyNewFailures bool
+	CreatedBy       string
+	CreatedAt       int64
+	UpdatedBy       string
+	UpdatedAt       int64
 }
 
 // InspectionCounts are the hosts by the result of one check. The rest
@@ -81,8 +104,9 @@ type InspectionCounts struct {
 	Unknown       int `json:"unknown,omitempty"`
 	NotApplicable int `json:"not_applicable,omitempty"`
 	// NewlyFailed and Fixed are against the run before.
-	NewlyFailed int `json:"newly_failed,omitempty"`
-	Fixed       int `json:"fixed,omitempty"`
+	NewlyFailed  int `json:"newly_failed,omitempty"`
+	StillFailing int `json:"still_failing,omitempty"`
+	Fixed        int `json:"fixed,omitempty"`
 }
 
 // InspectionRun is a row of inspection_runs.
@@ -94,8 +118,9 @@ type InspectionRun struct {
 	Checks       []InspectionCheck
 	Scope        AlertScope
 	PreviousID   string
-	StartedBy    string
-	StartedAt    int64
+	// StartedBy is "" when the schedule did.
+	StartedBy string
+	StartedAt int64
 	// FinishedAt is 0 while it runs. Error says why it was given up.
 	FinishedAt int64
 	Error      string
@@ -137,15 +162,19 @@ type InspectionsRepo struct{ db *sql.DB }
 
 func (db *DB) Inspections() *InspectionsRepo { return &InspectionsRepo{db: db.DB} }
 
-const inspectionCols = `id, project_id, name, checks, scope, created_by, created_at, updated_by, updated_at`
+const inspectionCols = `id, project_id, name, checks, scope, schedule, next_run_at, only_new_failures, created_by, created_at, updated_by, updated_at`
 
 func scanInspection(s rowScanner) (*Inspection, error) {
 	i := &Inspection{}
-	var checks, scope string
-	if err := s.Scan(&i.ID, &i.ProjectID, &i.Name, &checks, &scope, &i.CreatedBy, &i.CreatedAt, &i.UpdatedBy, &i.UpdatedAt); err != nil {
+	var checks, scope, schedule string
+	if err := s.Scan(&i.ID, &i.ProjectID, &i.Name, &checks, &scope, &schedule, &i.NextRunAt, &i.OnlyNewFailures, &i.CreatedBy, &i.CreatedAt, &i.UpdatedBy, &i.UpdatedAt); err != nil {
 		return nil, err
 	}
-	return i, errors.Join(json.Unmarshal([]byte(checks), &i.Checks), json.Unmarshal([]byte(scope), &i.Scope))
+	err := errors.Join(json.Unmarshal([]byte(checks), &i.Checks), json.Unmarshal([]byte(scope), &i.Scope))
+	if schedule != "" {
+		err = errors.Join(err, json.Unmarshal([]byte(schedule), &i.Schedule))
+	}
+	return i, err
 }
 
 // definition is the checks and the scope as they are stored.
@@ -158,9 +187,22 @@ func definition(checks []InspectionCheck, scope AlertScope) (string, string, err
 	return string(c), string(s), err
 }
 
+// column is the schedule as it is stored.
+func (s InspectionSchedule) column() (string, error) {
+	if s == (InspectionSchedule{}) {
+		return "", nil
+	}
+	raw, err := json.Marshal(s)
+	return string(raw), err
+}
+
 // Create stores a new inspection, unless the project has limit of them.
 func (r *InspectionsRepo) Create(ctx context.Context, i *Inspection, limit int, by string, now time.Time) error {
 	checks, scope, err := definition(i.Checks, i.Scope)
+	if err != nil {
+		return err
+	}
+	schedule, err := i.Schedule.column()
 	if err != nil {
 		return err
 	}
@@ -170,8 +212,8 @@ func (r *InspectionsRepo) Create(ctx context.Context, i *Inspection, limit int, 
 	}
 	i.ID, i.CreatedBy, i.UpdatedBy, i.CreatedAt, i.UpdatedAt = id.String(), by, by, now.UnixMilli(), now.UnixMilli()
 	res, err := r.db.ExecContext(ctx, `INSERT INTO inspections (`+inspectionCols+`)
-		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inspections WHERE project_id = ?) < ?`,
-		i.ID, i.ProjectID, i.Name, checks, scope, by, i.CreatedAt, by, i.UpdatedAt, i.ProjectID, limit)
+		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inspections WHERE project_id = ?) < ?`,
+		i.ID, i.ProjectID, i.Name, checks, scope, schedule, i.NextRunAt, boolInt(i.OnlyNewFailures), by, i.CreatedAt, by, i.UpdatedAt, i.ProjectID, limit)
 	if err != nil {
 		return fmt.Errorf("inspections: create: %w", err)
 	}
@@ -181,15 +223,23 @@ func (r *InspectionsRepo) Create(ctx context.Context, i *Inspection, limit int, 
 	return nil
 }
 
-// Update stores what a user may change of i. Runs keep what they had.
+// Update stores what a user may change of i. Runs keep what they had, and
+// the next run its time unless the schedule changes: the leader may have
+// moved it since i was read.
 func (r *InspectionsRepo) Update(ctx context.Context, i *Inspection, by string, now time.Time) error {
 	checks, scope, err := definition(i.Checks, i.Scope)
 	if err != nil {
 		return err
 	}
+	schedule, err := i.Schedule.column()
+	if err != nil {
+		return err
+	}
 	i.UpdatedBy, i.UpdatedAt = by, now.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `UPDATE inspections SET name = ?, checks = ?, scope = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-		i.Name, checks, scope, by, i.UpdatedAt, i.ID)
+	res, err := r.db.ExecContext(ctx, `UPDATE inspections SET name = ?, checks = ?, scope = ?,
+		next_run_at = CASE WHEN schedule = ? THEN next_run_at ELSE CAST(? AS BIGINT) END, schedule = ?, only_new_failures = ?,
+		updated_by = ?, updated_at = ? WHERE id = ?`,
+		i.Name, checks, scope, schedule, i.NextRunAt, schedule, boolInt(i.OnlyNewFailures), by, i.UpdatedAt, i.ID)
 	if err != nil {
 		return fmt.Errorf("inspections: update: %w", err)
 	}

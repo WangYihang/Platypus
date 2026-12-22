@@ -832,7 +832,8 @@ hosts and 26 seconds on one with 838 packages.
 - **No change is no proof**: whoever is root can change the package database
   too. Files that no package installed are not looked at.
 
-It needs `sys-pkg-linux` 1.2.0 or later.
+It needs `sys-pkg-linux` 1.2.0 or later. An [inspection](inspections.md#checks)
+can judge the last check with `changed_files`.
 
 **Not covered**: what was published after the lists were refreshed; known
 vulnerabilities (CVE) by version; services that still run an old library;

@@ -45,6 +45,9 @@ test("a host of another OS has only the views that apply", async ({ page }) => {
     await page.goto(`${H}/host-ad/info`);
     const nav = page.getByRole("navigation", { name: "Host views" });
     await expect(nav.getByRole("link", { name: /^Services/ })).toBeVisible();
+    for (const name of [/^Environment/, /^Command history/]) {
+        await expect(nav.getByRole("link", { name })).toBeVisible();
+    }
     for (const name of ["SSH", "Logins", "File capabilities"]) {
         await expect(nav.getByRole("link", { name })).toHaveCount(0);
     }

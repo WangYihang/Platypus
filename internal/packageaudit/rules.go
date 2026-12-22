@@ -82,6 +82,9 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 	}, Severity: medium, Confidence: likely},
 )
 
+// Flags lists the flags that have a rule.
+func Flags() []string { return rules.Flags() }
+
 const day = 24 * time.Hour
 
 func (it *Item) judge(now time.Time) []storage.AuditFlag {

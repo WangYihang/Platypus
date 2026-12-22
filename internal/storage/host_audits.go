@@ -65,7 +65,8 @@ type AuditSave struct {
 }
 
 // Rebuild saves what build makes of what is stored: the host's snapshot, nil
-// before the first, and its items of types. No other save comes in between.
+// before the first, and its items of types. No other save comes in between:
+// BEGIN takes the write lock on both databases (pgdriver.go).
 func (r *HostAuditsRepo) Rebuild(
 	ctx context.Context, hostID string, types []string, build func(*HostSnapshot, []*AuditItem) (*AuditSave, error),
 ) error {

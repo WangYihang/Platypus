@@ -373,7 +373,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   that differ from what their package installed (#476). It reads every installed
   file, so it runs only when someone asks. What it finds is a medium finding,
   `package_audit.files_changed`, which stays until a check finds nothing. New
-  route: `POST hosts/{hid}/package-audit/check-files`. See
+  route: `POST hosts/{hid}/package-audit/check-files`. Inspections can judge
+  the last check (`changed_files`). See
   [changed programs and libraries](docs/host-inventory.md#changed-programs-and-libraries).
 - (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
   before an upgrade, and the new features with links to their guides. The
@@ -386,8 +387,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   per host and check and compares it with the run before. It judges data the
   server has already, so it also covers offline hosts; what the data does not
   say is `unknown`, not passed. Runs are kept forever unless
-  `inspections.retention_days` is set. A schedule and pages in the web UI
-  follow. Migration 000095. See [inspections](docs/inspections.md).
+  `inspections.retention_days` is set. **Security → Inspections** sets them
+  up, runs them and shows for each run which hosts failed which check and what
+  changed since the run before, with all results as CSV. They can run every
+  day or once a week, at a time in the time zone you choose; runs missed while
+  the server was down are made up by one. Notification channels can be told
+  when one ends, or only when something newly fails. The checks include
+  hardware, pending security updates and where packages come from. Migrations
+  000095 and 000098. See [inspections](docs/inspections.md).
 - (alerts) Alert channels can also be told of other events (#549): a host
   waits for approval or is approved, a bulk task ends, a terminal is opened,
   a plugin is installed or upgraded, an enrollment token is created. Each is

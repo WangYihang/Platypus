@@ -1,8 +1,6 @@
 # Scheduled inspections (#470)
 
-**Status: approved; storage, checks and API are built, the schedule, the
-channel event and the pages follow.** For users:
-[inspections](../inspections.md). An inspection is a named set of checks for some hosts,
+**Status: built.** For users: [inspections](../inspections.md). An inspection is a named set of checks for some hosts,
 on a schedule. Each run stores a result per host and check, to compare with
 the run before.
 
@@ -44,15 +42,16 @@ A check reads stored data and has a parameter or two. Its result is one of:
 | Certificates | expired or expiring | severity |
 | Allowed ports | a listener reachable from outside whose port is not in the list | ports |
 | Disk | a mount at or above P % in the newest minute stored | P (90) |
+| Hardware | findings on hardware and kernel (#449) | severity |
+| Updates | pending security updates, old package lists, a needed restart (#451). Unknown when it is not known which updates fix a security flaw | severity |
+| Package sources | repositories that are not signed, or that others can change (#451) | severity |
 
 A check names its findings by group in Go; a test fails when a new rule is in
-no group. A result keeps up to 5 findings (id, severity, title) and the total,
-and the time of the data. **Evidence is not copied**: the link to the host's
+no group, or a new kind of findings has no check. A result keeps up to 5
+findings (id, severity, title) and the total, and the time of the data. **Evidence is not copied**: the link to the host's
 view has it, under that view's permission.
 
 **Not in the first version, though the issue names them:**
-- **Package updates.** No collector knows them: the package list has what is
-  installed and is only read on request. Needs a collector of its own.
 - **Persistence drift.** Only the last collection is stored, so a new cron job
   that no rule objects to is not seen. Recommended as the next step.
 - **Kernel settings, SUID files.** Only the security scan has them, and it
@@ -61,9 +60,9 @@ view has it, under that view's permission.
 ## Running
 
 - **Schedule:** daily or weekly at a time in a time zone, or by hand only.
-  The leader looks every minute, and moving `next_run_at` in the transaction
+  The leader looks every 2 seconds, and moving `next_run_at` in the transaction
   that creates the run lets one server win. After an outage one run is made
-  up for, not all.
+  up for, not all. A run that is still going stands for the one that is due.
 - **A run** takes the hosts in its scope at the start, approved and not
   archived, and evaluates 100 at a time in a transaction each. It reads only
   the database, also for offline hosts. After a restart it continues with the
@@ -72,7 +71,7 @@ view has it, under that view's permission.
   change old results.
 - At most 20 inspections in a project.
 
-Measured on 4 cores with every kind of data on each host, all 11 checks, two
+Measured on 4 cores with every kind of data on each host, the first 11 checks, two
 of them failing and three a warning on every host, compared with a run before
 (`go test ./internal/inspections -run '^$' -bench . -benchtime 1x`):
 
@@ -85,7 +84,7 @@ of them failing and three a warning on every host, compared with a run before
 
 ## Storage (one migration)
 
-`inspections` (name, checks, scope, schedule, on or off), `inspection_runs`
+`inspections` (name, checks, scope, schedule or none), `inspection_runs`
 (definition as it was, times, counts, who started it), `inspection_hosts`
 (run, host, name, times of its data) and `inspection_results` (run, host, check, result,
 reason, findings). **Only results other than `passed` have a row**; passed is
@@ -106,7 +105,8 @@ longer known*. Hosts and checks that only one run has are named.
   (`inventory:read`); the page says how many are left out. Running by hand:
   `hosts:scan`. Changing: see decision 2. All in the activity log.
 - Channels get the event `inspection.ended` with counts, no host names;
-  optionally only when something newly failed.
+  the inspection can leave out runs in which nothing fails that did not fail
+  before. A host or check that is new counts as such.
 - **UI:** *Security → Inspections*: the list, a run with counts, changes and
   table, and one form. A template "Baseline" fills in all checks but Allowed
   ports; nothing is on by itself.
@@ -119,4 +119,5 @@ longer known*. Hosts and checks that only one run has are named.
    for rules, rather than a new permission.
 3. **Exceptions** (this host may allow root login)? Recommended: not yet; an
    excluded tag does it. An exception needs a reason and an end date.
-4. **Package updates:** an issue of its own? Recommended: yes.
+4. **Package updates:** an issue of its own? Recommended: yes. Done: #451 collects
+   them, and two checks judge them.

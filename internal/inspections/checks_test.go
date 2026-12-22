@@ -8,7 +8,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -26,6 +28,29 @@ var restRules = map[string]string{
 		"writable_by_group",
 	ExposedServices: "cleartext_service_exposed data_service_exposed database_exposed firewall_allows_the_rest ipv6_not_filtered no_firewall " +
 		"resolver_file_writable resolver_unknown",
+	Hardware: "cpu_vulnerable crash_dump disk_offline kernel_oops machine_check memory_corrected memory_uncorrected module_unsigned oom_kills raid_degraded " +
+		"reboot_pending",
+	PackageSources: "repository_not_signed repository_over_http repository_writable",
+}
+
+// leftOut are the kinds of data with findings that no check is about, and
+// why.
+var leftOut = map[string]string{
+	storage.InventoryKindGitRepositories: "came after the checks were agreed on (#448)",
+}
+
+// A new kind of data with findings fails this until it has a check, or is
+// left out with a reason.
+func TestEveryKindHasACheck(t *testing.T) {
+	for _, kind := range storage.InventoryPolicyKinds() {
+		if kind != storage.InventoryKindSSHAudit && !storage.HasFindings(kind) {
+			continue
+		}
+		has := slices.ContainsFunc(Checks, func(c Check) bool { return c.Kind == kind && c.onFindings() })
+		if has == (leftOut[kind] != "") {
+			t.Errorf("%s: has a check: %v; left out because: %q", kind, has, leftOut[kind])
+		}
+	}
 }
 
 func TestEveryRuleHasACheck(t *testing.T) {
@@ -33,7 +58,7 @@ func TestEveryRuleHasACheck(t *testing.T) {
 	for _, r := range sshaudit.Rules {
 		ssh = append(ssh, r.ID)
 	}
-	seen := map[string]bool{}
+	seen, kinds := map[string]bool{}, map[string]bool{}
 	for _, src := range []struct {
 		kind, prefix string
 		rules        []string
@@ -42,8 +67,11 @@ func TestEveryRuleHasACheck(t *testing.T) {
 		{storage.InventoryKindAutostart, autostart.CheckPrefix, autostart.Flags()},
 		{storage.InventoryKindContainers, containers.CheckPrefix, append(containers.Flags(), "docker_api_without_tls")},
 		{storage.InventoryKindCredentialFiles, credentialfiles.Category + ".", credentialfiles.Flags()},
+		{storage.InventoryKindHardware, hardware.Category + ".", hardware.Flags()},
 		{storage.InventoryKindNetworkSecurity, networksecurity.Category + ".", networksecurity.Flags()},
+		{storage.InventoryKindPackageAudit, packageaudit.Category + ".", packageaudit.Flags()},
 	} {
+		kinds[src.kind] = true
 		rest := map[string][]string{}
 		for _, rule := range src.rules {
 			id := src.prefix + rule
@@ -70,6 +98,9 @@ func TestEveryRuleHasACheck(t *testing.T) {
 		}
 	}
 	for _, c := range Checks {
+		if c.onFindings() && !kinds[c.Kind] {
+			t.Errorf("%s: add the rules of %s to this test", c.ID, c.Kind)
+		}
 		for _, id := range c.rules {
 			if !seen[id] {
 				t.Errorf("%s names %s, which is no rule", c.ID, id)

@@ -4,6 +4,7 @@
 package inspections
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -30,10 +32,16 @@ const (
 	Certificates    = "certificates"
 	AllowedPorts    = "allowed_ports"
 	Disk            = "disk"
+	Hardware        = "hardware"
+	Updates         = "updates"
+	PackageSources  = "package_sources"
+	ChangedFiles    = "changed_files"
 )
 
 const (
 	defaultMaxAgeHours = 48
+	// Somebody has to ask for the check of the files each time.
+	changedFilesMaxAge = 30 * 24
 	maxMaxAgeHours     = 24 * 365
 	defaultPercent     = 90
 	maxPorts           = 100
@@ -53,6 +61,10 @@ type Check struct {
 	// a check that judges something else.
 	rules  []string
 	others bool
+	// items is the type of the kind's items that it reads, "" for none.
+	items string
+	// maxAge is the default of max_age_hours, 0 for the usual one.
+	maxAge int
 }
 
 // Checks lists them in the order they are shown.
@@ -73,8 +85,14 @@ var Checks = []Check{
 	{ID: ExposedServices, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.HostsRead, others: true},
 	{ID: Certificates, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.HostsRead, rules: prefixed(networksecurity.Category+".",
 		"certificate_expired", "certificate_expires_soon", "weak_certificate")},
-	{ID: AllowedPorts, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.InventoryRead},
+	{ID: AllowedPorts, Kind: storage.InventoryKindNetworkSecurity, Reads: authz.InventoryRead, items: networksecurity.TypeListener},
 	{ID: Disk, Kind: storage.PolicyKindMetrics, Reads: authz.HostsRead},
+	{ID: Hardware, Kind: storage.InventoryKindHardware, Reads: authz.InventoryRead, others: true},
+	{ID: Updates, Kind: storage.InventoryKindPackageAudit, Reads: authz.InventoryRead, items: packageaudit.TypeUpdates, rules: prefixed(packageaudit.Category+".",
+		"security_updates_pending", "lists_outdated", "restart_needed")},
+	{ID: PackageSources, Kind: storage.InventoryKindPackageAudit, Reads: authz.InventoryRead, others: true},
+	{ID: ChangedFiles, Kind: storage.InventoryKindPackageAudit, Reads: authz.InventoryRead, items: packageaudit.TypeFileCheck, maxAge: changedFilesMaxAge,
+		rules: prefixed(packageaudit.Category+".", "files_changed")},
 }
 
 func prefixed(prefix string, ids ...string) []string {
@@ -147,7 +165,7 @@ func (c *Check) normalize(p *storage.InspectionCheck) error {
 		return fmt.Errorf("severity %q is not one of %s", p.Severity, strings.Join(hostaudit.Severities, ", "))
 	}
 	if p.MaxAgeHours == 0 {
-		p.MaxAgeHours = defaultMaxAgeHours
+		p.MaxAgeHours = cmp.Or(c.maxAge, defaultMaxAgeHours)
 	}
 	if p.MaxAgeHours < 1 || p.MaxAgeHours > maxMaxAgeHours {
 		return fmt.Errorf("max_age_hours must be 1 to %d", maxMaxAgeHours)
