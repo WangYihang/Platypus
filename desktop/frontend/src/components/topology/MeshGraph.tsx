@@ -24,6 +24,7 @@ import {
     edgeWidthForRate,
     edgeColorForRTT,
 } from "./style";
+import ZoomButtons from "@/components/ZoomButtons";
 import { palette } from "@/layout/theme";
 import { cssValue } from "@/lib/cssValue";
 import type { LinkRate } from "../../pages/hooks/useTopology";
@@ -40,6 +41,8 @@ function ensureFcose() {
 }
 
 export interface MeshGraphProps {
+    /** What the picture shows, for who cannot see it. */
+    label: string;
     machines: TopologyMachine[];
     meshNodes: TopologyMeshNodeRef[];
     links: TopologyLink[];
@@ -241,16 +244,16 @@ export default function MeshGraph(props: MeshGraphProps) {
         }
     }, [elements, currentHash]);
 
+    const zoomBy = (factor: number) => {
+        const cy = cyRef.current;
+        cy?.zoom({ level: cy.zoom() * factor, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+    };
+
     return (
-        <div
-            ref={containerRef}
-            style={{
-                width: "100%",
-                height: "100%",
-                minHeight: 400,
-                background: "transparent",
-            }}
-        />
+        <>
+            <div ref={containerRef} role="img" aria-label={props.label} className="size-full" />
+            <ZoomButtons all="Show all" onZoom={zoomBy} onAll={() => cyRef.current?.fit(undefined, FIT_PADDING)} />
+        </>
     );
 }
 

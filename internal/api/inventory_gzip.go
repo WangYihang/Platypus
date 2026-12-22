@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
 // inventoryGzipMin: smaller bodies are not worth compressing.
@@ -18,7 +20,7 @@ const inventoryGzipMin = 4 << 10
 func writeInventoryJSON(c *gin.Context, v any) {
 	body, err := json.Marshal(v)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "encode response: " + err.Error()})
+		writeCode(c, apierror.CodeInternal, "encode response: %s", err)
 		return
 	}
 	writeInventoryBody(c, "application/json; charset=utf-8", body)

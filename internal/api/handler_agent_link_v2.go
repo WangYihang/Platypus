@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net/http"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -185,7 +185,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	linkStart := time.Now()
 	if h.draining != nil && h.draining() {
 		c.Header("Retry-After", "1")
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "server replica is draining; reconnect"})
+		writeCode(c, apierror.CodeUnavailable, "server replica is draining; reconnect")
 		return
 	}
 	peer, err := link.Accept(c.Writer, c.Request, link.ServerConfig{Keys: h.keys, AllowHost: h.allowHost})

@@ -20,27 +20,28 @@ test.describe("humanizeError mapping", () => {
 
         const out = await page.evaluate(async () => {
             const m = await import("/src/lib/humanizeError.ts");
+            const { ApiError } = await import("/src/lib/apiError.ts");
             const cases: Array<{ name: string; err: unknown }> = [
-                { name: "401", err: new Error('401: {"error":"unauthorized"}') },
-                { name: "403", err: new Error('403: {"error":"insufficient role"}') },
-                { name: "404", err: new Error("404: not found") },
+                { name: "401", err: new ApiError(401, '{"error":"unauthorized"}') },
+                { name: "403", err: new ApiError(403, '{"error":"insufficient role"}') },
+                { name: "404", err: new ApiError(404, "not found") },
                 {
                     name: "409",
-                    err: new Error('409: {"error":"slug already taken"}'),
+                    err: new ApiError(409, '{"error":"slug already taken"}'),
                 },
                 {
                     name: "409-no-body",
-                    err: new Error("409: "),
+                    err: new ApiError(409),
                 },
-                { name: "429", err: new Error("429: rate limited") },
-                { name: "503", err: new Error("503: upstream timeout") },
+                { name: "429", err: new ApiError(429, "rate limited") },
+                { name: "503", err: new ApiError(503, "upstream timeout") },
                 {
                     name: "418",
-                    err: new Error('418: {"error":"i am a teapot"}'),
+                    err: new ApiError(418, '{"error":"i am a teapot"}'),
                 },
                 {
                     name: "418-no-body",
-                    err: new Error("418: "),
+                    err: new ApiError(418),
                 },
                 {
                     name: "network-fetch",

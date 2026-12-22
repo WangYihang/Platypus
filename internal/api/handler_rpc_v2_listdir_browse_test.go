@@ -133,7 +133,7 @@ func TestRPCv2_ListDir_BrowseAgainstOldAgent(t *testing.T) {
 		{"path": {"/d"}, "browse": {"1"}, "fs_order": {"1"}},
 	} {
 		status, _, raw := getBrowse(t, env, q)
-		if status != http.StatusNotImplemented || !strings.HasPrefix(raw, listDirCannotBrowsePrefix) {
+		if status != http.StatusNotImplemented || !strings.Contains(raw, `"error":"`+listDirCannotBrowsePrefix) {
 			t.Fatalf("%v: status %d body %q, want 501 %s", q, status, raw, listDirCannotBrowsePrefix)
 		}
 	}

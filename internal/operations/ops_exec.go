@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -55,7 +56,7 @@ func (s *Service) registerExec() {
 
 func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecResult, error) {
 	if req.Command == "" {
-		return nil, Errorf(KindInvalidArgument, "command required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "command required")
 	}
 	// Args go in truncated form so a "rg foo /" with thousands of
 	// paths does not bloat the activity row; full args land in the

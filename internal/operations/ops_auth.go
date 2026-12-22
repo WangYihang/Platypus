@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -30,6 +31,8 @@ const SessionHardTTL = 30 * 24 * time.Hour
 // LoginThrottle is the per-(ip, username) failed-login throttle.
 type LoginThrottle interface {
 	Allow(ip, username string) bool
+	// RetryAfter is how long until Allow would let them try again.
+	RetryAfter(ip, username string) time.Duration
 	Record(ip, username string, success bool)
 }
 
@@ -129,7 +132,7 @@ func (s *Service) registerAuth() {
 func (s *Service) authInfo(ctx context.Context, _ *Call, _ *AuthInfoRequest) (*AuthInfo, error) {
 	n, err := s.db.Users().Count(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count users", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
 	}
 	return &AuthInfo{Product: "platypus", AdminBootstrapped: n > 0}, nil
 }
@@ -140,19 +143,19 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 	c.setMeta("username", req.Username)
 	n, err := s.db.Users().Count(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "count users", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
 	}
 	if n > 0 {
 		c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
-		return nil, Errorf(KindConflict, "already bootstrapped")
+		return nil, Errorf(apierror.CodeConflict, "already bootstrapped")
 	}
 	if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(s.bootstrapSecret)) != 1 {
 		c.setOutcome(storage.OutcomeDenied, "invalid secret")
-		return nil, Errorf(KindUnauthenticated, "invalid secret")
+		return nil, Errorf(apierror.CodeUnauthenticated, "invalid secret")
 	}
 	hashed, err := user.HashPassword(req.Password)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	u := &user.User{
 		ID: uuid.NewString(), Username: req.Username, PasswordHash: hashed,
@@ -163,9 +166,9 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 	if err := s.db.Users().CreateFirst(ctx, u); err != nil {
 		if errors.Is(err, storage.ErrUsersExist) {
 			c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
-			return nil, Errorf(KindConflict, "already bootstrapped")
+			return nil, Errorf(apierror.CodeConflict, "already bootstrapped")
 		}
-		return nil, &Error{Kind: KindInternal, Msg: "create user", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create user", Err: err}
 	}
 	c.setActorUser(u.ID)
 	c.setTarget("user", u.ID, u.Username)
@@ -186,14 +189,18 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 // once: the unknown-user path compares against it so its CPU cost
 // matches a wrong password's. Empty if hashing failed (the OS RNG is
 // gone), which only costs the timing flatness.
-var loginDummyHash = sync.OnceValue(func() string {
+var loginDummyHash = sync.OnceValue(newLoginDummyHash)
+
+func newLoginDummyHash() string {
 	h, _ := user.HashPassword("platypus-login-timing-flat-dummy-do-not-use")
 	return h
-})
+}
 
 // errInvalidCredentials is every refused login's answer, whatever was
 // wrong, so the answer does not tell which.
-func errInvalidCredentials() error { return Errorf(KindUnauthenticated, "invalid credentials") }
+func errInvalidCredentials() error {
+	return Errorf(apierror.CodeUnauthenticated, "invalid credentials")
+}
 
 // login checks a password and signs the user in. Failed attempts are
 // throttled per (ip, username): once over budget, attempts are refused
@@ -205,7 +212,9 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		c.setAction("user.login_blocked")
 		c.setMeta("client_ip", ip)
 		c.setOutcome(storage.OutcomeDenied, "rate limit exceeded")
-		return nil, Errorf(KindRateLimited, "too many login attempts — wait a moment and try again")
+		err := Errorf(apierror.CodeRateLimited, "too many login attempts — wait a moment and try again")
+		err.RetryAfter = s.loginThrottle.RetryAfter(ip, req.Username)
+		return nil, err
 	}
 	u, err := s.db.Users().GetByUsername(ctx, req.Username)
 	if errors.Is(err, storage.ErrNotFound) {
@@ -218,7 +227,7 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		return nil, errInvalidCredentials()
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup user", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup user", Err: err}
 	}
 	if !user.VerifyPassword(u.PasswordHash, req.Password) {
 		c.setTarget("user", u.ID, u.Username)
@@ -251,7 +260,7 @@ func (s *Service) loginFailed(c *Call, username, reason, msg string) {
 func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*NewSession, error) {
 	id, _, hash, plaintext, err := optoken.Generate(optoken.UserSessionPrefix)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "generate session", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate session", Err: err}
 	}
 	now := time.Now().UTC()
 	sess := &storage.UserSession{
@@ -259,7 +268,7 @@ func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*New
 		CreatedAt: now, ExpiresAt: now.Add(SessionHardTTL), IdleExpiresAt: now.Add(authn.SessionIdleWindow),
 	}
 	if err := s.db.AuthTokens().CreateSession(ctx, sess); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "persist session", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist session", Err: err}
 	}
 	return &NewSession{Token: plaintext, Session: sess, User: u}, nil
 }
@@ -290,21 +299,21 @@ func (s *Service) tokenRevoked(tokenID string) {
 // how many of each were revoked.
 func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswordRequest) (*Done, error) {
 	if req.NewPassword == "" {
-		return nil, Errorf(KindInvalidArgument, "new_password must not be empty")
+		return nil, Errorf(apierror.CodeInvalidArgument, "new_password must not be empty")
 	}
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
 	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
 	if err != nil || !user.VerifyPassword(u.PasswordHash, req.OldPassword) {
-		// Not KindUnauthenticated: the caller is signed in, and clients
+		// Not apierror.CodeUnauthenticated: the caller is signed in, and clients
 		// read a 401 as a lost session.
-		return nil, Errorf(KindForbidden, "current password is incorrect")
+		return nil, Errorf(apierror.CodeForbidden, "current password is incorrect")
 	}
 	hashed, err := user.HashPassword(req.NewPassword)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	if err := s.db.Users().UpdatePasswordHash(ctx, u.ID, hashed); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "update password", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "update password", Err: err}
 	}
 	now := time.Now().UTC()
 	sessions, _ := s.db.AuthTokens().ListSessionsForUser(ctx, u.ID)
@@ -325,7 +334,7 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 	}
 	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, u.ID, u.ID, "password change", now)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "revoke tokens", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke tokens", Err: err}
 	}
 	for _, id := range pats {
 		s.tokenRevoked(id)
@@ -337,7 +346,7 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 func (s *Service) listAuthSessions(ctx context.Context, c *Call, _ *AuthRequest) (*AuthSessions, error) {
 	sessions, err := s.db.AuthTokens().ListSessionsForUser(ctx, c.Caller.UserID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list sessions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list sessions", Err: err}
 	}
 	return &AuthSessions{Sessions: sessions, Current: c.Caller.TokenID}, nil
 }

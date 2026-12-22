@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getHostAnnotations } from "@/lib/api";
-import { deniedPermission } from "@/lib/deniedPermission";
+import { deniedPermission } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 

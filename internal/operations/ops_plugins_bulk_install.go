@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -54,7 +55,7 @@ var bulkOutcomes = []string{
 
 // CodePluginNotInstalled is the code of a failed upgrade on an agent
 // that does not have the plugin.
-const CodePluginNotInstalled = "plugin_not_installed"
+const CodePluginNotInstalled = string(apierror.CodePluginNotInstalled)
 
 // BulkInstallPluginRequest installs one plugin build on every agent.
 // Resolve fetches the build once the call is authorized, as for
@@ -155,7 +156,7 @@ func (p *pushPlan) checkRequested() error {
 	}
 	m, err := plugin.ParseManifest(p.build.Manifest)
 	if err != nil {
-		return Errorf(KindInvalidArgument, "manifest: %v", err)
+		return Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
 	}
 	_, err = upgradeGrants(nil, p.requested, m)
 	return err
@@ -182,11 +183,11 @@ func (s *Service) checkBulkPush(c *Call, req *bulkPush) error {
 	}
 	switch {
 	case req.resolve == nil:
-		return Errorf(KindInvalidArgument, "no plugin build to install")
+		return Errorf(apierror.CodeInvalidArgument, "no plugin build to install")
 	case req.approval.Confirm && req.approval.Digest == "":
-		return Errorf(KindInvalidArgument, "confirm_scope_change in a bulk call needs scope_digest: the digest of the one scope change it approves")
+		return Errorf(apierror.CodeInvalidArgument, "confirm_scope_change in a bulk call needs scope_digest: the digest of the one scope change it approves")
 	case s.links == nil:
-		return Errorf(KindUnsupported, "agent links not configured")
+		return Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	return nil
 }
@@ -236,11 +237,11 @@ func (s *Service) bulkPush(ctx context.Context, c *Call, req *bulkPush) (*BulkIn
 	// the caller goes away.
 	ctx = context.WithoutCancel(ctx)
 	if err := s.bulk.wait(ctx, t.ID); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "wait for bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "wait for bulk task", Err: err}
 	}
 	rows, err := s.db.BulkTasks().Hosts(ctx, t.ID, storage.BulkHostFilter{})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
 	}
 	counts := map[string]int{}
 	out.Replies = make([]BulkInstallReply, len(rows))
@@ -264,10 +265,10 @@ func (s *Service) installOnHost(ctx context.Context, h *storage.Host, actor stri
 		r.FromVersion, r.ScopeChange = hp.was.GetVersion(), hp.change
 	}
 	switch {
-	case KindOf(err) == KindOffline:
+	case KindOf(err) == apierror.CodeOffline:
 		r.Status, r.Error = BulkInstallOffline, "agent not connected"
 		return r
-	case KindOf(err) == KindNotFound && p.upgrade:
+	case KindOf(err) == apierror.CodeNotFound && p.upgrade:
 		r.Status, r.Code, r.Error = BulkInstallFailed, CodePluginNotInstalled, err.Error()
 		return r
 	case err != nil:
@@ -306,9 +307,9 @@ func (s *Service) installOnHost(ctx context.Context, h *storage.Host, actor stri
 func pushFailure(err error) (status, msg string) {
 	var unsent *link.NotSentError
 	switch {
-	case KindOf(err) == KindOffline:
+	case KindOf(err) == apierror.CodeOffline:
 		return BulkInstallOffline, "agent not connected"
-	case KindOf(err) == KindUpstream && !errors.As(err, &unsent) && !errors.Is(err, errBuildCutShort):
+	case KindOf(err) == apierror.CodeUpstream && !errors.As(err, &unsent) && !errors.Is(err, errBuildCutShort):
 		return BulkInstallUnknown, err.Error()
 	}
 	return BulkInstallFailed, err.Error()

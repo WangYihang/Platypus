@@ -154,11 +154,10 @@ export async function revokeInstallArtifact(
     reason?: string,
 ): Promise<void> {
     const q = reason ? `?reason=${encodeURIComponent(reason)}` : "";
-    const r = await authFetch(
+    await authFetch(
         `/api/v1/projects/${pid}/install-artifacts/${downloadID}${q}`,
         { method: "DELETE" },
     );
-    if (!r.ok && r.status !== 404) throw new Error(`${r.status}: ${await r.text()}`);
 }
 
 // One (os, arch) pair the active channel's manifest pins. The Issue

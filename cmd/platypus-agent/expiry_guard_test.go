@@ -60,7 +60,8 @@ func enrollTestIdentity(t *testing.T, root string, notAfter time.Time) ed25519.P
 
 func newTestGuard(t *testing.T) (*expiryGuard, string) {
 	root := t.TempDir()
-	return newExpiryGuard(root, slog.New(slog.NewTextHandler(io.Discard, nil)), "server:443"), root
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	return newExpiryGuard(root, logger, "server:443", newInstanceLock(logger, root)), root
 }
 
 // reenrollErr is what BootstrapV2 returns when re-enrolling an expired

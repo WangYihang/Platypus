@@ -5,7 +5,7 @@
 //	go run ./scripts/release_tool check    [-secret PATH] [-pub PATH]
 //	go run ./scripts/release_tool sign-release -secret PATH -checksums dist/checksums.txt -version vX.Y.Z
 //	go run ./scripts/release_tool sign-manifest -secret PATH -manifest PATH
-//	go run ./scripts/release_tool verify   [-pub PATH] -dir dist [-extra internal/ipinfo/data]
+//	go run ./scripts/release_tool verify   [-pub PATH] -dir dist [-extra internal/ipinfo/data,build/release]
 //
 // keygen mints the dedicated Ed25519 release key: the secret (PKCS#8
 // PEM, mode 0600, gitignored) and the public key (base64 of the 32 raw
@@ -33,6 +33,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 )
 
 const (
@@ -59,7 +60,7 @@ func run(args []string) error {
 	version := fs.String("version", "", "release version (vX.Y.Z[-pre])")
 	channel := fs.String("channel", "stable", "channel named in the agent manifest")
 	dir := fs.String("dir", "dist", "directory holding the release assets")
-	extra := fs.String("extra", "internal/ipinfo/data", "directory holding release extra files (verify)")
+	extra := fs.String("extra", "internal/ipinfo/data,build/release", "comma-separated directories holding release extra files (verify)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -73,7 +74,7 @@ func run(args []string) error {
 	case "sign-manifest":
 		return signManifest(*secret, *manifestPath)
 	case "verify":
-		return verifyRelease(*pub, *dir, os.Stdout, *extra)
+		return verifyRelease(*pub, *dir, os.Stdout, strings.Split(*extra, ",")...)
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }

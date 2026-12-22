@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -116,7 +117,7 @@ func (s *Service) registerRoles() {
 func (s *Service) listPermissions(ctx context.Context, _ *Call, _ *ListPermissionsRequest) (*Permissions, error) {
 	perms, err := s.db.Permissions().List(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list permissions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list permissions", Err: err}
 	}
 	return &Permissions{Permissions: perms}, nil
 }
@@ -124,7 +125,7 @@ func (s *Service) listPermissions(ctx context.Context, _ *Call, _ *ListPermissio
 func (s *Service) listRoles(ctx context.Context, _ *Call, req *ListRolesRequest) (*Roles, error) {
 	roles, err := s.db.Roles().List(ctx, req.Filter)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list roles", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list roles", Err: err}
 	}
 	return &Roles{Roles: roles}, nil
 }
@@ -132,10 +133,10 @@ func (s *Service) listRoles(ctx context.Context, _ *Call, req *ListRolesRequest)
 func (s *Service) loadRole(ctx context.Context, slug string) (*storage.Role, error) {
 	role, err := s.db.Roles().Get(ctx, slug)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "role not found")
+		return nil, Errorf(apierror.CodeNotFound, "role not found")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "get role", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "get role", Err: err}
 	}
 	return role, nil
 }
@@ -156,7 +157,7 @@ func (s *Service) validatePermissions(ctx context.Context, perms []string) error
 	}
 	all, err := s.db.Permissions().List(ctx)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "permission catalogue lookup", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "permission catalogue lookup", Err: err}
 	}
 	known := map[string]bool{}
 	for _, p := range all {
@@ -164,7 +165,7 @@ func (s *Service) validatePermissions(ctx context.Context, perms []string) error
 	}
 	for _, p := range perms {
 		if !known[p] {
-			return Errorf(KindInvalidArgument, "unknown permission: %s", p)
+			return Errorf(apierror.CodeInvalidArgument, "unknown permission: %s", p)
 		}
 	}
 	return nil
@@ -175,11 +176,11 @@ func validateNewRole(req *CreateRoleRequest) error {
 	req.Name = strings.TrimSpace(req.Name)
 	switch {
 	case req.Slug == "":
-		return Errorf(KindInvalidArgument, "slug required")
+		return Errorf(apierror.CodeInvalidArgument, "slug required")
 	case req.Name == "":
-		return Errorf(KindInvalidArgument, "name required")
+		return Errorf(apierror.CodeInvalidArgument, "name required")
 	case !req.IsGlobal && !req.IsProject:
-		return Errorf(KindInvalidArgument, "role must be global or project (or both)")
+		return Errorf(apierror.CodeInvalidArgument, "role must be global or project (or both)")
 	}
 	return nil
 }
@@ -199,9 +200,9 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 	c.setTarget("role", role.Slug, role.Slug)
 	if err := s.db.Roles().Create(ctx, role, req.Permissions); err != nil {
 		if storage.IsUniqueViolation(err) {
-			return nil, Errorf(KindConflict, "role with this slug already exists")
+			return nil, Errorf(apierror.CodeAlreadyExists, "role with this slug already exists")
 		}
-		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
 	}
 	c.setMeta("name", role.Name)
 	c.setMeta("is_global", role.IsGlobal)
@@ -216,7 +217,7 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
 	if req.Name != nil {
 		if role.IsBuiltin {
-			return Errorf(KindInvalidArgument, "builtin role name cannot be changed")
+			return Errorf(apierror.CodeInvalidArgument, "builtin role name cannot be changed")
 		}
 		role.Name = strings.TrimSpace(*req.Name)
 	}
@@ -224,7 +225,7 @@ func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
 		role.Description = *req.Description
 	}
 	if (req.IsGlobal != nil || req.IsProject != nil) && role.IsBuiltin {
-		return Errorf(KindInvalidArgument, "builtin role slot affinity cannot be changed")
+		return Errorf(apierror.CodeInvalidArgument, "builtin role slot affinity cannot be changed")
 	}
 	if req.IsGlobal != nil {
 		role.IsGlobal = *req.IsGlobal
@@ -233,7 +234,7 @@ func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
 		role.IsProject = *req.IsProject
 	}
 	if !role.IsGlobal && !role.IsProject {
-		return Errorf(KindInvalidArgument, "role must remain global or project")
+		return Errorf(apierror.CodeInvalidArgument, "role must remain global or project")
 	}
 	return nil
 }
@@ -257,9 +258,9 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 	if err := s.db.Roles().Update(ctx, role, perms); err != nil {
 		// The admin-protect trigger surfaces as a generic SQL error.
 		if strings.Contains(err.Error(), "admin role cannot lose admin:*") {
-			return nil, Errorf(KindInvalidArgument, "admin role cannot have its admin:* permissions removed")
+			return nil, Errorf(apierror.CodeInvalidArgument, "admin role cannot have its admin:* permissions removed")
 		}
-		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
 	}
 	if s.hooks.RoleChanged != nil {
 		s.hooks.RoleChanged(req.Slug)
@@ -274,13 +275,13 @@ func (s *Service) deleteRole(ctx context.Context, c *Call, req *DeleteRoleReques
 	err := s.db.Roles().Delete(ctx, req.Slug)
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
-		return nil, Errorf(KindNotFound, "role not found")
+		return nil, Errorf(apierror.CodeNotFound, "role not found")
 	case errors.Is(err, storage.ErrRoleBuiltin):
-		return nil, Errorf(KindConflict, "builtin role cannot be deleted")
+		return nil, Errorf(apierror.CodeConflict, "builtin role cannot be deleted")
 	case errors.Is(err, storage.ErrRoleInUse):
-		return nil, Errorf(KindConflict, "role still assigned to users or project members")
+		return nil, Errorf(apierror.CodeConflict, "role still assigned to users or project members")
 	case err != nil:
-		return nil, &Error{Kind: KindInternal, Msg: "delete role", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete role", Err: err}
 	}
 	return &Done{}, nil
 }

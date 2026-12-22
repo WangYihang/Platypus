@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
@@ -177,7 +178,7 @@ func (s *Service) loadSSHAudit(ctx context.Context, hostID string) (*sshaudit.Au
 		err = json.Unmarshal(snap.Payload, audit)
 	}
 	if err != nil {
-		return nil, nil, &Error{Kind: KindInternal, Msg: "load SSH audit", Err: err}
+		return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "load SSH audit", Err: err}
 	}
 	// A payload kept because nothing changed has its first time.
 	audit.CollectedAtUnix = snap.CollectedAtUnix
@@ -236,7 +237,7 @@ func (s *Service) getHostSSHAudit(ctx context.Context, c *Call, req *HostSSHAudi
 func (s *Service) sshAuditFirstPage(ctx context.Context, out *HostSSHAudit, audit *sshaudit.Audit) error {
 	findings, _, err := s.db.SSHAudits().Findings(ctx, out.HostID)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "load SSH findings", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "load SSH findings", Err: err}
 	}
 	out.Findings = inventoryFindings(findings)
 	out.Config, out.Warnings, out.Errors = &audit.Config, audit.Warnings, audit.Errors
@@ -253,7 +254,7 @@ func decodeAccountCursor(cursor string) (string, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	name, ok := strings.CutPrefix(string(raw), "account:")
 	if err != nil || !ok || name == "" {
-		return "", Errorf(KindInvalidArgument, "invalid cursor")
+		return "", Errorf(apierror.CodeInvalidArgument, "invalid cursor")
 	}
 	return name, nil
 }
@@ -368,7 +369,7 @@ func validKeyKind(kind string) error {
 	case "", storage.SSHKeyAuthorized, storage.SSHKeyHost:
 		return nil
 	}
-	return Errorf(KindInvalidArgument, "kind must be %s or %s", storage.SSHKeyAuthorized, storage.SSHKeyHost)
+	return Errorf(apierror.CodeInvalidArgument, "kind must be %s or %s", storage.SSHKeyAuthorized, storage.SSHKeyHost)
 }
 
 // sshKeyPage reads one page of keys as the caller may see them, each
@@ -490,7 +491,7 @@ func (s *Service) refreshHostSSHAudit(ctx context.Context, c *Call, _ *RefreshRe
 	}
 	findings, _, err := s.db.SSHAudits().Findings(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load SSH findings", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load SSH findings", Err: err}
 	}
 	c.setMeta("accounts", len(audit.Accounts))
 	c.setMeta("authorized_keys", audit.AuthorizedKeys)

@@ -117,7 +117,6 @@ export function SystemLogs({ pluginID, projectID, agentID, active }: PluginUIPro
             page={page}
             rowID={(e) => e.cursor ?? `${e.timestampUs} ${e.message}`}
             search="Search messages, as a pattern"
-            refreshable
             empty={<StateView state="empty" title="The log is empty" />}
         />
     );

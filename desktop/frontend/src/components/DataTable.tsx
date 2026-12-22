@@ -126,8 +126,6 @@ interface CommonProps<T> {
     notice?: ReactNode;
     /** More filters or menus, after the column filters. */
     toolbar?: ReactNode;
-    /** Shows a refresh button. */
-    refreshable?: boolean;
     /** Stands in for the table while there are no rows at all. */
     empty: ReactNode;
     /** Says it better than "No … match" that the filters leave nothing. */
@@ -144,7 +142,6 @@ interface CompleteProps<T> {
     rows: CompleteRows<T> | null | undefined;
     error?: unknown;
     refetch?: () => unknown;
-    refreshing?: boolean;
 }
 
 /** The browser has some pages; the server sorts and filters. */
@@ -228,8 +225,6 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
                     visibility={data.visibility}
                     filters={data.filters}
                     count={countLabel(noun, data, state.active)}
-                    onRefresh={props.refreshable ? data.refetch : undefined}
-                    refreshing={data.refreshing}
                 >
                     {props.toolbar}
                 </DataTableToolbar>
@@ -379,7 +374,6 @@ function useRows<T extends object>(props: DataTableProps<T>) {
             of: all?.length,
             error: props.error,
             refetch: props.refetch,
-            refreshing: props.refreshing,
             // Every row is here, so a selected row that is not is gone.
             settled: true,
             stale: false,
@@ -400,7 +394,6 @@ function useRows<T extends object>(props: DataTableProps<T>) {
         of: totalUnfiltered,
         error: page.error,
         refetch: page.refetch,
-        refreshing: page.isFetching,
         settled: !page.hasMore && !page.isPlaceholderData,
         stale: page.isPlaceholderData,
         beyond: { total, loadAll },

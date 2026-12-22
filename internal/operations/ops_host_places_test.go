@@ -47,6 +47,14 @@ func TestHostPlaces(t *testing.T) {
 	approved := storage.HostApprovalApproved
 	addHost(t, f.db, "A", "sz-1", "1.1.1.1", approved, now)
 	addHost(t, f.db, "A", "sz-2", "1.1.1.2", approved, now.Add(-time.Hour))
+	// Seen just now, but its only link is closed: offline.
+	left := addHost(t, f.db, "A", "sz-3", "1.1.1.6", approved, now)
+	if err := f.db.Sessions().Insert(ctx, &storage.Session{ID: "s1", ProjectID: "A", HostID: left.ID, ConnectedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Sessions().MarkDisconnected(ctx, "s1"); err != nil {
+		t.Fatal(err)
+	}
 	addHost(t, f.db, "A", "js", "1.1.2.1", approved, now)
 	addHost(t, f.db, "A", "jp", "9.9.9.9", approved, now)
 	addHost(t, f.db, "A", "lan", "10.0.0.1", approved, now)
@@ -68,7 +76,7 @@ func TestHostPlaces(t *testing.T) {
 	for _, p := range res.Places {
 		got[p.ID] = fmt.Sprintf("%s %d/%d", p.Precision, p.Online, p.Hosts)
 	}
-	want := map[string]string{suzhou: "city 1/2", "CN|江苏省|": "province 1/1", "JP||": "country 1/1"}
+	want := map[string]string{suzhou: "city 1/3", "CN|江苏省|": "province 1/1", "JP||": "country 1/1"}
 	if fmt.Sprint(got) != fmt.Sprint(want) || res.Places[0].ID != suzhou {
 		t.Errorf("places = %v, want %v with Suzhou first", got, want)
 	}
@@ -78,7 +86,7 @@ func TestHostPlaces(t *testing.T) {
 
 	// The host list finds the hosts of each, page by page.
 	for place, want := range map[string][]string{
-		suzhou: {"sz-1", "sz-2"}, "JP||": {"jp"}, PlaceNoAddress: {"lan", "silent"}, PlaceUnknown: {"nowhere"}, "FR||": nil,
+		suzhou: {"sz-1", "sz-2", "sz-3"}, "JP||": {"jp"}, PlaceNoAddress: {"lan", "silent"}, PlaceUnknown: {"nowhere"}, "FR||": nil,
 	} {
 		var names []string
 		req := &ListHostsRequest{Project: "A", Place: place, States: []string{"online", "offline"}, Limit: 1}
@@ -100,6 +108,12 @@ func TestHostPlaces(t *testing.T) {
 		if !slices.Equal(names, want) {
 			t.Errorf("%s: hosts %v, want %v", place, names, want)
 		}
+	}
+
+	// The list counts the same hosts online there.
+	online, err := f.svc.ListHosts.Do(ctx, viewer, &ListHostsRequest{Project: "A", Place: suzhou, States: []string{"online"}})
+	if err != nil || online.Total != 1 || online.Hosts[0].Hostname != "sz-1" {
+		t.Errorf("online in Suzhou: %+v %v, want sz-1", online, err)
 	}
 
 	// Who may not see the project's hosts may not see where they are.

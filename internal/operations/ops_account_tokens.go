@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -121,11 +122,11 @@ func patScopes(requested, held []string) ([]string, error) {
 	}
 	for _, sc := range requested {
 		if !slices.Contains(held, sc) {
-			return nil, Errorf(KindForbidden, "scope not held by caller: %s", sc)
+			return nil, Errorf(apierror.CodeForbidden, "scope not held by caller: %s", sc)
 		}
 	}
 	if len(requested) == 0 {
-		return nil, Errorf(KindInvalidArgument, "no scopes available for caller")
+		return nil, Errorf(apierror.CodeInvalidArgument, "no scopes available for caller")
 	}
 	return requested, nil
 }
@@ -137,7 +138,7 @@ func patTTL(seconds int) (time.Duration, error) {
 	case seconds == 0:
 		return DefaultPATTTL, nil
 	case ttl < MinPATTTL:
-		return 0, Errorf(KindInvalidArgument, "ttl below minimum")
+		return 0, Errorf(apierror.CodeInvalidArgument, "ttl below minimum")
 	case ttl > MaxPATTTL:
 		return MaxPATTTL, nil
 	}
@@ -146,11 +147,11 @@ func patTTL(seconds int) (time.Duration, error) {
 
 func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (*NewPAT, error) {
 	if req.Name == "" {
-		return nil, Errorf(KindInvalidArgument, "name required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "name required")
 	}
 	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup role", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
 	}
 	scopes, err := patScopes(req.Scopes, held)
 	if err != nil {
@@ -162,7 +163,7 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 	}
 	id, _, hash, plaintext, err := optoken.Generate(optoken.PATPrefix)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "generate pat", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate pat", Err: err}
 	}
 	now := time.Now().UTC()
 	pat := &storage.PAT{
@@ -179,7 +180,7 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 	c.setMeta("name", req.Name)
 	c.setMeta("scopes", scopes)
 	if err := s.db.AuthTokens().CreatePAT(ctx, pat); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "store pat", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store pat", Err: err}
 	}
 	return &NewPAT{Token: plaintext, PAT: pat}, nil
 }
@@ -187,7 +188,7 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 func (s *Service) listPATs(ctx context.Context, c *Call, req *ListPATsRequest) (*PATs, error) {
 	pats, err := s.db.AuthTokens().ListPATsForUser(ctx, c.Caller.UserID, req.IncludeRevoked)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list pats", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list pats", Err: err}
 	}
 	return &PATs{Tokens: pats}, nil
 }
@@ -202,7 +203,7 @@ func (s *Service) revokePAT(ctx context.Context, c *Call, req *PATRequest) (*Don
 	c.setTarget("user_pat", req.TokenID, req.TokenID)
 	err := s.db.AuthTokens().Revoke(ctx, req.TokenID, c.Caller.UserID, "user-revoked", time.Now().UTC())
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
-		return nil, &Error{Kind: KindInternal, Msg: "revoke pat", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke pat", Err: err}
 	}
 	s.tokenRevoked(req.TokenID)
 	return &Done{}, nil
@@ -211,11 +212,11 @@ func (s *Service) revokePAT(ctx context.Context, c *Call, req *PATRequest) (*Don
 func (s *Service) listMyPermissions(ctx context.Context, c *Call, _ *AuthRequest) (*HeldPermissions, error) {
 	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup role", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
 	}
 	catalog, err := s.db.Permissions().List(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list permissions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list permissions", Err: err}
 	}
 	return &HeldPermissions{Permissions: held, Catalog: catalog}, nil
 }
@@ -225,7 +226,7 @@ func (s *Service) listMyPermissions(ctx context.Context, c *Call, _ *AuthRequest
 func (s *Service) getAccess(ctx context.Context, c *Call, req *AccessRequest) (*Access, error) {
 	catalog, err := s.db.Permissions().List(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list permissions", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list permissions", Err: err}
 	}
 	slugs := make([]string, len(catalog))
 	for i, p := range catalog {
@@ -233,7 +234,7 @@ func (s *Service) getAccess(ctx context.Context, c *Call, req *AccessRequest) (*
 	}
 	held, err := s.authz.HeldIn(ctx, &c.Caller.Principal, req.Project, slugs)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "lookup role", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
 	}
 	out := &Access{Permissions: make([]PermissionAccess, len(catalog))}
 	for i, p := range catalog {

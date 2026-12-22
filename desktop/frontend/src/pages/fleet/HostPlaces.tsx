@@ -1,0 +1,304 @@
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { ArrowLeft, MapPinOff, X } from "lucide-react";
+
+import type { PlacedHosts } from "@/components/hostmap/cluster";
+import HostMap from "@/components/hostmap/HostMap";
+import { hostCount, placeName, placePrecision, placeRegion } from "@/components/hostmap/placeName";
+import HostLink from "@/components/HostLink";
+import LoadMoreButton from "@/components/LoadMoreButton";
+import OsName from "@/components/OsName";
+import StateView from "@/components/StateView";
+import StatusDot from "@/components/StatusDot";
+import { Button } from "@/components/ui/button";
+import type { HostCount, HostPlaces, Project } from "@/lib/api";
+import { hostName } from "@/lib/hostName";
+import { DECIDED, useHostPages, useHostPlaces } from "@/lib/queries/hosts";
+import { useShowMore } from "@/lib/queries/showMore";
+import { hostState } from "@/lib/time";
+
+import { useFleetPollMs } from "./fleetPolling";
+
+// The parts of the map of the hosts that its page (MapPanel) and the
+// Overview share; each lays them out itself.
+
+/** What the list of places shows: every place, the places of one marker, or
+ *  the hosts of one place, a real one or one of ELSEWHERE. */
+export type Shown = "all" | { places: readonly string[] } | { place: string };
+
+/** Hosts that are at no place, by the id the server lists them under. */
+const ELSEWHERE = [
+    { id: "no_address", name: "No public address", hint: "The server sees no public address of these hosts." },
+    { id: "unknown", name: "Unknown place", hint: "The location database does not know where their addresses are." },
+] as const;
+
+/** PlacesLoaded has the project's places, kept up to date, or says why there
+ *  are none. action is offered when there is no location database. */
+export function PlacesLoaded({
+    projectID,
+    action,
+    children,
+}: {
+    projectID: string;
+    action?: ReactNode;
+    children: (data: HostPlaces, pollMs: number) => ReactNode;
+}) {
+    const pollMs = useFleetPollMs();
+    const { data, error, refetch } = useHostPlaces(projectID, pollMs);
+    if (!data) return <StateView state="loading" what="the map" error={error} onRetry={refetch} />;
+    if (data.database) return children(data, pollMs);
+    return (
+        <StateView
+            state="empty"
+            icon={<MapPinOff />}
+            title="The location database is not installed"
+            description="The map finds hosts by their IP addresses, with the ip2region database. The server downloads it at its first start; without internet access, put ip2region_v4.xdb and ip2region_v6.xdb into the geo folder of its data directory and restart it."
+            action={action}
+        />
+    );
+}
+
+/** PlacesMap is the map, on which a marker opens its places in the list. */
+export function PlacesMap({
+    places,
+    shown,
+    onShow,
+    pageScrolls,
+}: {
+    places: readonly PlacedHosts[];
+    shown: Shown;
+    onShow: (shown: Shown) => void;
+    pageScrolls?: boolean;
+}) {
+    const selected = useMemo(() => {
+        if (shown === "all") return [];
+        return "place" in shown ? [shown.place] : shown.places;
+    }, [shown]);
+    return (
+        <HostMap
+            places={places}
+            selected={selected}
+            pageScrolls={pageScrolls}
+            onOpen={(opened) =>
+                onShow(opened.length === 1 ? { place: opened[0].id } : { places: opened.map((p) => p.id) })
+            }
+        />
+    );
+}
+
+/** PlacesList is the places, or the hosts of one. With onClose it was opened
+ *  by the user and can be closed. */
+export function PlacesList({
+    project,
+    data,
+    places,
+    pollMs,
+    shown,
+    onShow,
+    onClose,
+    className,
+}: {
+    project: Pick<Project, "id" | "slug">;
+    data: HostPlaces;
+    places: PlacedHosts[];
+    pollMs: number;
+    shown: Shown;
+    onShow: (shown: Shown) => void;
+    onClose?: () => void;
+    className: string;
+}) {
+    // What was pressed may be gone: the focus goes on at the new heading,
+    // which also brings it into sight on a phone.
+    const list = useRef<HTMLElement>(null);
+    const was = useRef(onClose ? null : shown);
+    useEffect(() => {
+        if (was.current !== shown) list.current?.querySelector("h2")?.focus();
+        was.current = shown;
+    }, [shown]);
+    const some = shown === "all" ? null : shown;
+    const back = some ? () => onShow("all") : undefined;
+    return (
+        <section ref={list} aria-label="Places" className={className}>
+            {some && "place" in some ? (
+                <PlaceHosts
+                    project={project}
+                    id={some.place}
+                    place={places.find((p) => p.id === some.place)}
+                    pollMs={pollMs}
+                    onBack={back}
+                    onClose={onClose}
+                />
+            ) : (
+                <PlaceList
+                    data={data}
+                    places={some ? places.filter((p) => some.places.includes(p.id)) : places}
+                    onOpen={(place) => onShow({ place })}
+                    onBack={back}
+                    onClose={onClose}
+                />
+            )}
+        </section>
+    );
+}
+
+function PlaceList({
+    data,
+    places,
+    onOpen,
+    onBack,
+    onClose,
+}: {
+    data: HostPlaces;
+    places: PlacedHosts[];
+    onOpen: (id: string) => void;
+    /** Back to all places: only those of one marker are listed. */
+    onBack?: () => void;
+    onClose?: () => void;
+}) {
+    const some = onBack !== undefined;
+    const { visible, remaining, more } = useShowMore(places, some);
+    const count = `${places.length} ${places.length === 1 ? "place" : "places"}`;
+    return (
+        <>
+            {some ? (
+                <Heading title={`${count} close together`} onBack={onBack} onClose={onClose} />
+            ) : (
+                <Heading
+                    title={count}
+                    note={places.length === 0 ? "No host has an address with a known place." : undefined}
+                    onClose={onClose}
+                />
+            )}
+            <ul>
+                {visible.map((p) => (
+                    <PlaceRow
+                        key={p.id}
+                        name={placeName(p)}
+                        detail={[placeRegion(p), placePrecision(p)].filter(Boolean).join(", ")}
+                        count={p}
+                        onOpen={() => onOpen(p.id)}
+                    />
+                ))}
+            </ul>
+            {remaining > 0 && <LoadMoreButton label="Show more" onClick={more} />}
+            {!some && (data.no_address.hosts > 0 || data.unknown.hosts > 0) && (
+                <>
+                    <h2 className="border-t border-border px-4 pt-3 pb-1 text-xs text-text-muted">Not on the map</h2>
+                    <ul>
+                        {ELSEWHERE.filter(({ id }) => data[id].hosts > 0).map(({ id, name }) => (
+                            <PlaceRow key={id} name={name} count={data[id]} onOpen={() => onOpen(id)} />
+                        ))}
+                    </ul>
+                </>
+            )}
+        </>
+    );
+}
+
+function Heading({
+    title,
+    note,
+    onBack,
+    onClose,
+}: {
+    title: string;
+    note?: string;
+    onBack?: () => void;
+    onClose?: () => void;
+}) {
+    return (
+        <div className="sticky top-0 z-10 flex items-start gap-2 border-b border-border bg-main px-4 py-3">
+            {onBack && (
+                <Button variant="ghost" size="icon-xs" aria-label="All places" title="All places" onClick={onBack}>
+                    <ArrowLeft />
+                </Button>
+            )}
+            <div className="min-w-0 flex-1">
+                <h2 tabIndex={-1} className="text-sm font-semibold break-words text-text-primary outline-none">{title}</h2>
+                {note && <p className="text-xs text-text-muted">{note}</p>}
+            </div>
+            {onClose && (
+                <Button variant="ghost" size="icon-xs" aria-label="Close places" title="Close" onClick={onClose}>
+                    <X />
+                </Button>
+            )}
+        </div>
+    );
+}
+
+function PlaceRow({
+    name,
+    detail,
+    count,
+    onOpen,
+}: {
+    name: string;
+    detail?: string;
+    count: HostCount;
+    onOpen: () => void;
+}) {
+    return (
+        <li>
+            <Button
+                variant="ghost"
+                aria-label={[name, detail, hostCount(count)].filter(Boolean).join(", ")}
+                className="h-auto w-full justify-start rounded-none px-4 py-2 text-left font-normal whitespace-normal"
+                onClick={onOpen}
+            >
+                <StatusDot tone={count.online > 0 ? "success" : "neutral"} />
+                <span className="min-w-0 flex-1">
+                    <span className="block break-words text-text-primary">{name}</span>
+                    {detail && <span className="block text-xs text-text-muted">{detail}</span>}
+                </span>
+                <span className="text-xs text-text-secondary tabular-nums">
+                    {count.online < count.hosts && `${count.online} of `}
+                    {count.hosts}
+                    {count.online < count.hosts ? " online" : ""}
+                </span>
+            </Button>
+        </li>
+    );
+}
+
+// PlaceHosts are the hosts of a place, page by page.
+function PlaceHosts({
+    project,
+    id,
+    place,
+    pollMs,
+    onBack,
+    onClose,
+}: {
+    project: Pick<Project, "id" | "slug">;
+    id: string;
+    place?: PlacedHosts;
+    pollMs: number;
+    onBack?: () => void;
+    onClose?: () => void;
+}) {
+    const page = useHostPages(project.id, { place: id, status: DECIDED, sort: "hostname" }, pollMs);
+    const elsewhere = ELSEWHERE.find((e) => e.id === id);
+    // Its last host may have left or moved while it was open.
+    const title = place ? placeName(place) : (elsewhere?.name ?? "This place");
+    const note = place
+        ? [placeRegion(place), placePrecision(place), hostCount(place)].filter(Boolean).join(", ")
+        : elsewhere?.hint;
+    return (
+        <>
+            <Heading title={title} note={note} onBack={onBack} onClose={onClose} />
+            {!page.items && <StateView state="loading" what="the hosts" error={page.error} onRetry={page.refetch} />}
+            {page.items?.length === 0 && <StateView state="empty" title="No hosts here any more" />}
+            <ul aria-label={`Hosts in ${title}`}>
+                {page.items?.map((h) => (
+                    <li key={h.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+                        <StatusDot tone={hostState(h).tone} title={hostState(h).label} />
+                        <span className="min-w-0 flex-1 break-words">
+                            <HostLink project={project.slug} id={h.id} name={hostName(h)} />
+                            <OsName host={h} className="block text-xs text-text-muted" />
+                        </span>
+                    </li>
+                ))}
+            </ul>
+            {page.hasMore && <LoadMoreButton loading={page.loadingMore} onClick={page.loadMore} />}
+        </>
+    );
+}

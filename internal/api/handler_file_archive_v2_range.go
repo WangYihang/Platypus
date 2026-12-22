@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -111,12 +112,12 @@ func serveFsReadRange(
 	if spec.kind == rangeKindSuffix {
 		size, err := peekFsReadSize(files, agentID, path)
 		if err != nil {
-			c.String(http.StatusBadGateway, "peek size: %s", err)
+			upstreamError(c, "peek size", err)
 			return
 		}
 		if size <= 0 {
 			c.Header("Content-Range", fmt.Sprintf("bytes */%d", size))
-			c.AbortWithStatus(http.StatusRequestedRangeNotSatisfiable)
+			writeCode(c, apierror.CodeRangeNotSatisfiable, "the file has %d bytes", size)
 			return
 		}
 		n := spec.n
@@ -144,25 +145,25 @@ func serveFsReadRange(
 	})
 	stream, err := files.Open(v2pb.StreamType_STREAM_TYPE_FILE_READ, meta, "fs-read-range-"+agentID)
 	if err != nil {
-		c.String(http.StatusBadGateway, "open stream: %s", err)
+		upstreamError(c, "open stream", err)
 		return
 	}
 	defer func() { _ = stream.Close() }()
 
 	var hdr v2pb.FileReadResponse
 	if err := link.ReadFrame(stream, &hdr); err != nil {
-		c.String(http.StatusBadGateway, "read header: %s", err)
+		upstreamError(c, "read header", err)
 		return
 	}
 	if hdr.Error != "" {
-		c.String(http.StatusBadGateway, "agent: %s", hdr.Error)
+		writeError(c, operations.AgentError(hdr.Error))
 		return
 	}
 
 	size := hdr.Size
 	if offset >= size {
 		c.Header("Content-Range", fmt.Sprintf("bytes */%d", size))
-		c.AbortWithStatus(http.StatusRequestedRangeNotSatisfiable)
+		writeCode(c, apierror.CodeRangeNotSatisfiable, "the file has %d bytes", size)
 		return
 	}
 

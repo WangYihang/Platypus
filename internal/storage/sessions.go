@@ -179,12 +179,10 @@ func (r *SessionRepo) MarkDisconnected(ctx context.Context, id string) error {
 }
 
 // StampOpenAuditRowsClosed stamps disconnected_at on every sessions
-// row whose disconnected_at is still NULL at server startup. It is
-// PURELY an audit-tail closer — it does NOT mean those sessions were
-// "really" live, and the result of this call should never be used as
-// a presence signal. Live presence is owned exclusively by the
-// in-memory core.AgentLinkService; the DB just records open/close
-// time windows for history.
+// row whose disconnected_at is still NULL at server startup. No link
+// is open then, so every host is offline until its agent is back
+// (hostUnlinkedSQL). Who can be called right now is still up to
+// core.AgentLinkService.
 //
 // Why this exists at all: a previous instance that exited via SIGKILL
 // or OOM kill never got to run the per-link defer that stamps

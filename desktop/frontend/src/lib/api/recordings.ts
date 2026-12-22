@@ -1,3 +1,4 @@
+import { statusOf } from "../apiError";
 import { authFetch, authJSON } from "../auth";
 
 // Mirrors handler_recordings.go. Every interactive shell opened via
@@ -96,7 +97,7 @@ export async function getRecordingDownloadURL(pid: string, id: string): Promise<
         const r = await authJSON<{ url: string }>(`/api/v1/projects/${pid}/recordings/${id}/download_url`);
         return r.url || null;
     } catch (e) {
-        if (e instanceof Error && e.message.startsWith("404:")) return null;
+        if (statusOf(e) === 404) return null;
         throw e;
     }
 }

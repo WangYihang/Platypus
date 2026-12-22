@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -78,7 +79,7 @@ func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequ
 	}
 	src := resp.GetConfigAudit()
 	if src == nil {
-		return nil, Errorf(KindUpstream, "agent returned empty audit response")
+		return nil, Errorf(apierror.CodeUpstream, "agent returned empty audit response")
 	}
 	audit, leaks := BuildConfigAuditRows(c.Resource.ProjectID, c.Host.ID, src)
 	if len(req.AuditorIDs) > 0 || len(req.Categories) > 0 {
@@ -93,7 +94,7 @@ func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequ
 	c.setMeta("leak_count", len(leaks))
 	if err := s.db.ConfigAudits().Save(ctx, audit, leaks); err != nil {
 		log.L.Warn("config_audit: persist failed", "host_id", c.Host.ID, "error", err.Error())
-		return nil, &Error{Kind: KindInternal, Msg: "persist audit", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist audit", Err: err}
 	}
 	return &ConfigAuditResult{Audit: audit, Leaks: leaks}, nil
 }
@@ -113,10 +114,10 @@ func (s *Service) getConfigAudit(ctx context.Context, c *Call, req *GetConfigAud
 		audit, leaks, err = s.db.ConfigAudits().LatestForHost(ctx, c.Host.ID)
 	}
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "host has never been audited")
+		return nil, Errorf(apierror.CodeNotFound, "host has never been audited")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load audit", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load audit", Err: err}
 	}
 	return &ConfigAuditResult{Audit: audit, Leaks: leaks}, nil
 }
@@ -124,7 +125,7 @@ func (s *Service) getConfigAudit(ctx context.Context, c *Call, req *GetConfigAud
 func (s *Service) listConfigAudits(ctx context.Context, c *Call, req *HostHistoryRequest) (*ConfigAudits, error) {
 	audits, err := s.db.ConfigAudits().ListAuditsForHost(ctx, c.Host.ID, req.Limit)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list audits", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list audits", Err: err}
 	}
 	return &ConfigAudits{Audits: audits}, nil
 }
@@ -142,7 +143,7 @@ func (s *Service) listConfigAuditors(ctx context.Context, c *Call, _ *GetHostReq
 	}
 	list := resp.GetListConfigAuditors()
 	if list == nil {
-		return nil, Errorf(KindUpstream, "agent returned empty auditors response")
+		return nil, Errorf(apierror.CodeUpstream, "agent returned empty auditors response")
 	}
 	return &ConfigAuditors{Auditors: list.GetAuditors()}, nil
 }

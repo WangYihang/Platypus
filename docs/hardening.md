@@ -1,0 +1,93 @@
+# Hardening a server
+
+What the defaults already do, and what is left to you before the server
+faces a network you do not trust. Whoever controls the server can run
+commands on every host, so treat it like a jump host.
+
+## Do these first
+
+1. **Create the first admin at once**, with a long random password. Until
+   then anyone who has the one-time secret (`bootstrap.secret` in the data
+   directory) can do it. The secret is removed once an admin exists.
+2. **Keep the KEK apart from the data**, in backups too: together they
+   decrypt every CA private key. `platypus-server install`, Compose and Helm
+   do this; a bare `platypus-server` keeps `ca.kek` in the data directory
+   and warns (`ca_kek_in_data_dir`). See
+   [the KEK](configuration.md#the-ca-key-encryption-key).
+3. **Give browsers a certificate they can check** ([below](#tls)).
+4. **Limit who reaches port 9443.** Agents and browsers share it. If all
+   your hosts are on one network or VPN, open it only there
+   (`--listen 10.0.0.5:9443`, `PLATYPUS_BIND` in Compose,
+   `networkPolicy.ingressFrom` in Helm, or a firewall).
+
+## The defaults
+
+| | Default | To do |
+|---|---|---|
+| Port 9443 | every interface, TLS 1.2 or newer | limit it as above |
+| Ops port 9464 (metrics, pprof, probes; no sign-in) | single binary: 127.0.0.1. Compose: its own network. Helm: the namespace and `networkPolicy.metricsFrom` | never publish it |
+| User | `install`: an unprivileged system user, sandboxed. Images: uid 65532, no capabilities, read-only root filesystem | do not run a bare `platypus-server` as root |
+| Files | the data directory is created 0700; keys and the one-time secret are 0600 | keep the directory's mode when you restore a backup |
+| New hosts | wait for an admin's approval | keep *Require admin approval* on |
+| LAN discovery (mDNS) | on | off in *Admin → Settings → Mesh overlay* if hosts do not need to find each other; on agents `--mesh-discovery=false` |
+| Grafana of the Compose profile | `127.0.0.1:3000`, `admin` / `admin` | set `GRAFANA_ADMIN_PASSWORD` in `.env` before the first start |
+| Outgoing | agent binaries, geo data from github.com, checked against the release key | `PLATYPUS_RELEASE_URL=off`, or a mirror |
+
+## TLS
+
+Agents recognise the server by a pinned key inside the connection
+([agent link security](agent-link.md)), but like browsers and the install
+command they also need a valid certificate around it. Either:
+
+- **A reverse proxy or Ingress** with a public certificate: Compose has a
+  [proxy profile](deploy-compose.md#reverse-proxy-profile), Kubernetes an
+  [Ingress](deploy-kubernetes.md#tls-termination). Keep the server's own port
+  private, and name the proxy in `PLATYPUS_TRUSTED_PROXIES`, and only it:
+  the sign-in throttle and the activity log take the client's address from
+  its headers.
+- **Your own certificate**: put `cert.pem` (with its chain) and `key.pem`
+  (0600, readable by the server's user) in the data directory. It must name
+  the host of `--external-addr`. The server never changes these files, and
+  takes over renewed ones within a minute. If the certificate comes from a
+  private CA, renew it from the same CA: agents trust the one that was in
+  use when they were installed.
+- **The server's own certificate** (the default) is not known to browsers.
+  Compare the SHA-256 fingerprint your browser shows with the log line
+  `ingress_tls_cert_fingerprint` before you accept it. It lasts 30 days and
+  the server renews it 10 days before the end, so browsers ask again about
+  every 20 days. Agents, install commands and the CLI's `--ca` trust the
+  project CA that signs it, and notice nothing.
+
+Do not use the install commands that skip TLS verification outside a
+network you trust.
+
+## Secrets
+
+- Give secrets as files (`*_FILE`), not as values in `.env` or on the
+  command line ([list](configuration.md#secrets-and-_file-variants)).
+- `PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN` as shown in the Compose guide never
+  expires, has no limit of uses and approves hosts by itself. Set
+  `..._TTL` and `..._MAX_USES`, or leave out `..._AUTO_APPROVE`.
+- Never use `--dev` in production.
+
+## People
+
+- Few global admins; everyone else gets a role in the projects they need.
+  A viewer can already read files on the hosts of a project
+  ([roles](permissions.md#built-in-roles)).
+- Give scripts and MCP clients a personal access token of their own, with
+  few scopes and an end date.
+- *Admin → Settings → Terminal recordings* sets which terminals are
+  recorded. Changes are in the activity log; it can be downloaded.
+
+## Stay up to date
+
+- Watch the repository's releases and
+  [security advisories](https://github.com/WangYihang/Platypus/security/advisories).
+  Only the [latest minor release](../SECURITY.md#supported-versions) gets
+  fixes.
+- Check what you download: [how](quickstart.md#1-get-the-binary). Each
+  release has a list of what is inside (`sbom.cdx.json`).
+- Back up the data and the KEK, in different places, and try a restore
+  ([Compose](deploy-compose.md#backup-and-restore),
+  [Kubernetes](deploy-kubernetes.md#backup-and-restore)).

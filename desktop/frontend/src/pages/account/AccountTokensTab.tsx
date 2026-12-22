@@ -60,8 +60,6 @@ export default function AccountTokensTab() {
                 .
             </p>
             <Toolbar
-                onRefresh={refresh}
-                refreshing={tokens.isFetching}
                 actions={
                     <Button size="sm" onClick={() => setIssueOpen(true)}>
                         <Plus className="size-3.5" />

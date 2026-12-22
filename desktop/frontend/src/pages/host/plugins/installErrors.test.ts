@@ -1,8 +1,9 @@
+import { ApiError } from "@/lib/apiError";
 import { describe, expect, it } from "vitest";
 
 import { explainBulkInstallRow, explainInstallError } from "@/pages/host/plugins/installErrors";
 
-const refusal = (body: object) => new Error(`409: ${JSON.stringify(body)}`);
+const refusal = (body: object) => new ApiError(409, JSON.stringify(body));
 
 describe("explainInstallError", () => {
     it("asks for a server admin when the publisher key is not trusted (#475)", () => {

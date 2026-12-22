@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -848,7 +849,7 @@ func TestBulkExecNeedsKey(t *testing.T) {
 	_, err := New(Deps{DB: f.db, Links: links}).BulkExec.Do(context.Background(), f.callers["operator"], &BulkExecRequest{
 		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, Command: "id",
 	})
-	if KindOf(err) != KindUnavailable || agents.count(f.hostA.AgentID) != 0 {
+	if KindOf(err) != apierror.CodeNotConfigured || agents.count(f.hostA.AgentID) != 0 {
 		t.Errorf("err = %v, run %d times", err, agents.count(f.hostA.AgentID))
 	}
 }

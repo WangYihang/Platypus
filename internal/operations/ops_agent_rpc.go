@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -111,7 +112,7 @@ func (s *Service) registerAgentRPCs() {
 func (s *Service) sysInfo(classifyUnsupported bool) RunFunc[SysInfoRequest, SysInfoResult] {
 	return func(ctx context.Context, c *Call, _ *SysInfoRequest) (*SysInfoResult, error) {
 		if s.links == nil {
-			return nil, Errorf(KindUnsupported, "live sys info not configured")
+			return nil, Errorf(apierror.CodeNotConfigured, "live sys info not configured")
 		}
 		agentID, err := needAgent(c)
 		if err != nil {
@@ -131,7 +132,7 @@ func (s *Service) sysInfo(classifyUnsupported bool) RunFunc[SysInfoRequest, SysI
 // agents, and records its selector, if any, in the activity row.
 func needAgents(c *Call, req *BulkRequest) error {
 	if len(req.Agents) == 0 {
-		return Errorf(KindInvalidArgument, "agent_ids must be non-empty")
+		return Errorf(apierror.CodeInvalidArgument, "agent_ids must be non-empty")
 	}
 	if len(req.Agents) > MaxBulkAgents {
 		return tooManyAgents(len(req.Agents))
@@ -141,7 +142,7 @@ func needAgents(c *Call, req *BulkRequest) error {
 }
 
 func tooManyAgents(n int) error {
-	return Errorf(KindInvalidArgument, "%d agents named; at most %d per bulk call", n, MaxBulkAgents)
+	return Errorf(apierror.CodeInvalidArgument, "%d agents named; at most %d per bulk call", n, MaxBulkAgents)
 }
 
 // setSelectorMeta records how the caller chose a bulk call's agents.
@@ -166,10 +167,10 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 		return nil, err
 	}
 	if req.PluginID == "" {
-		return nil, Errorf(KindInvalidArgument, "plugin_id is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "plugin_id is required")
 	}
 	if req.Method == "" {
-		return nil, Errorf(KindInvalidArgument, "method is required")
+		return nil, Errorf(apierror.CodeInvalidArgument, "method is required")
 	}
 	c.setMeta("plugin_id", req.PluginID)
 	c.setMeta("method", req.Method)
@@ -186,7 +187,7 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 // the call.
 func (s *Service) fanOut(ctx context.Context, req *BulkRequest, rpc *v2pb.RpcRequest) (*BulkResult, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	dispatch := func(dctx context.Context, agentID string, r *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
 		return core.CallAgentRPC(dctx, s.links, agentID, r)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -273,7 +274,7 @@ func (o *Op[Req, Res]) Spec() Spec { return o.spec }
 // Do runs the operation for caller through the full chain.
 func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, error) {
 	if caller == nil {
-		return nil, refuse(Errorf(KindUnauthenticated, "unauthenticated"))
+		return nil, refuse(Errorf(apierror.CodeUnauthenticated, "unauthenticated"))
 	}
 	if req == nil {
 		req = new(Req)
@@ -292,7 +293,7 @@ func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, 
 // did.
 func (o *Op[Req, Res]) Check(ctx context.Context, caller *Caller, req *Req) error {
 	if caller == nil {
-		return refuse(Errorf(KindUnauthenticated, "unauthenticated"))
+		return refuse(Errorf(apierror.CodeUnauthenticated, "unauthenticated"))
 	}
 	if req == nil {
 		req = new(Req)

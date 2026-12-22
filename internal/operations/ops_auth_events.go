@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -55,13 +56,13 @@ func (f *AuthEventFilter) storage(project string, privateNames bool) (storage.Au
 	}
 	switch {
 	case f.Kind != "" && !slices.Contains(storage.AuthEventKinds, f.Kind):
-		return out, Errorf(KindInvalidArgument, "unknown kind")
+		return out, Errorf(apierror.CodeInvalidArgument, "unknown kind")
 	case f.Source != "" && !slices.Contains(storage.AuthEventSources, f.Source):
-		return out, Errorf(KindInvalidArgument, "source must be wtmp, btmp, journal or auth_log")
+		return out, Errorf(apierror.CodeInvalidArgument, "source must be wtmp, btmp, journal or auth_log")
 	case f.Since < 0 || f.Until < 0 || f.Since > maxAuthUnix || f.Until > maxAuthUnix:
-		return out, Errorf(KindInvalidArgument, "since and until must be unix times in seconds")
+		return out, Errorf(apierror.CodeInvalidArgument, "since and until must be unix times in seconds")
 	case f.Until != 0 && f.Since > f.Until:
-		return out, Errorf(KindInvalidArgument, "since is after until")
+		return out, Errorf(apierror.CodeInvalidArgument, "since is after until")
 	}
 	switch f.Result {
 	case "":
@@ -69,7 +70,7 @@ func (f *AuthEventFilter) storage(project string, privateNames bool) (storage.Au
 		ok := f.Result == "success"
 		out.Success = &ok
 	default:
-		return out, Errorf(KindInvalidArgument, "result must be success or failure")
+		return out, Errorf(apierror.CodeInvalidArgument, "result must be success or failure")
 	}
 	out.SinceUs = f.Since * 1_000_000
 	if f.Until != 0 {
@@ -470,7 +471,7 @@ func (s *Service) searchAuthEvents(export bool) func(context.Context, *Call, *Au
 func (s *Service) authStates(ctx context.Context, hostID string) (map[string]*storage.AuthSourceState, error) {
 	states, err := s.db.AuthEvents().Sources(ctx, hostID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load login sources", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load login sources", Err: err}
 	}
 	return states, nil
 }
@@ -498,7 +499,7 @@ func authCoverage(states map[string]*storage.AuthSourceState) AuthCoverageView {
 
 func (s *Service) getAuthEventsSummary(ctx context.Context, c *Call, req *AuthEventsSummaryRequest) (*AuthEventsSummary, error) {
 	if req.Days < 0 || req.Days > maxAuthSummaryDays {
-		return nil, Errorf(KindInvalidArgument, "days must be between 1 and %d", maxAuthSummaryDays)
+		return nil, Errorf(apierror.CodeInvalidArgument, "days must be between 1 and %d", maxAuthSummaryDays)
 	}
 	days := cmp.Or(req.Days, defaultAuthSummaryDays)
 	c.setMeta("days", days)
@@ -518,7 +519,7 @@ func (s *Service) getAuthEventsSummary(ctx context.Context, c *Call, req *AuthEv
 	out.Coverage = authCoverage(states)
 	out.setSessions(states[storage.AuthSourceUtmp])
 	if err := s.fillAuthSummary(ctx, out, c.Host.ID, since.UnixMicro(), canSee); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "summarize login events", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "summarize login events", Err: err}
 	}
 	if c.Caller.Origin.bounded() {
 		out.bound()
@@ -621,7 +622,7 @@ func (s *Service) refreshAuthEvents(ctx context.Context, c *Call, _ *RefreshRequ
 func (s *Service) addKeyUse(ctx context.Context, c *Call, keys []SSHKeyView) error {
 	may, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventoryHistory, c.Resource)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
 	if !may {
 		return nil
@@ -634,7 +635,7 @@ func (s *Service) addKeyUse(ctx context.Context, c *Call, keys []SSHKeyView) err
 	}
 	uses, err := s.db.AuthEvents().LastKeyUse(ctx, c.Resource.ProjectID, pairs)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "look up key use", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "look up key use", Err: err}
 	}
 	for i := range keys {
 		if u, ok := uses[[2]string{keys[i].HostID, keys[i].Fingerprint}]; ok && keys[i].Kind == storage.SSHKeyAuthorized {

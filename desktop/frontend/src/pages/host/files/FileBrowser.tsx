@@ -79,6 +79,8 @@ interface Props extends FileRights {
     onOpenTerminal?: (command: string) => void;
     // A file to show at the start, by its path.
     file?: string;
+    // Whether it is the open view; another one does not ask the host.
+    active: boolean;
 }
 
 // shellQuote wraps a path in POSIX single-quotes so a `cd` command
@@ -89,7 +91,16 @@ function shellQuote(s: string): string {
     return "'" + s.replace(/'/g, "'\\''") + "'";
 }
 
-export default function FileBrowser({ projectID, sessionHash, host = null, onOpenTerminal, file, canWrite, canDelete }: Props) {
+export default function FileBrowser({
+    projectID,
+    sessionHash,
+    host = null,
+    onOpenTerminal,
+    file,
+    active,
+    canWrite,
+    canDelete,
+}: Props) {
     const { setOpen: setTransfersDrawerOpen } = useTransfersDrawer();
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
@@ -115,7 +126,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
     const [filter, setFilter] = useState(asked.name);
     const showHidden = asked.showHidden(hiddenPref, filter);
     const view = useListingView(sorting, foldersFirst, showHidden, filter);
-    const dir = useDirectory(projectID, sessionHash, view, asked.dir);
+    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active);
     // Increment-on-trigger signals that pop the path input or focus
     // the filter box. Using a counter rather than a boolean lets the
     // chrome subscribe via `useEffect([signal])` and re-trigger every
@@ -556,7 +567,6 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
             onDownload={handleDownloadClick}
             onDelete={change.remove}
             {...change.create}
-            onRefresh={dir.reload}
         >
             <div
                 className={cn(
@@ -635,8 +645,6 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
                     onBack={dir.back}
                     onForward={dir.forward}
                     onCd={dir.cd}
-                    onRefresh={dir.reload}
-                    refreshLoading={dir.loading}
                     statusText={statusText}
                     quickPaths={quickPaths}
                     viewMode={viewMode}
@@ -712,7 +720,7 @@ export default function FileBrowser({ projectID, sessionHash, host = null, onOpe
                 </div>
 
                 {!dir.error && (
-                    <FilePagination paging={dir.paging} onRefresh={dir.reload} refreshing={dir.loading} />
+                    <FilePagination paging={dir.paging} />
                 )}
             </div>
 

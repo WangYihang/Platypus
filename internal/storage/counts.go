@@ -37,12 +37,12 @@ func (db *DB) Counts(ctx context.Context, onlineWindow time.Duration) (Counts, e
 	rows, err := db.QueryContext(ctx, `
 		SELECT 'hosts',         COUNT(*) FROM hosts
 		UNION ALL
-		SELECT 'live_hosts',    COUNT(*) FROM hosts WHERE approval_status = ? AND last_seen_at > ?
+		SELECT 'live_hosts',    COUNT(*) FROM hosts WHERE `+hostOnlineSQL("hosts")+`
 		UNION ALL
 		SELECT 'sessions',      COUNT(*) FROM sessions
 		UNION ALL
 		SELECT 'live_sessions', COUNT(*) FROM sessions WHERE disconnected_at IS NULL
-	`, string(HostApprovalApproved), cutoff)
+	`, cutoff)
 	if err != nil {
 		return Counts{}, err
 	}

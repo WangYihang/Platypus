@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -86,7 +87,7 @@ func (s *Service) registerCertRenew() {
 func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCertRequest) (*RenewedCert, error) {
 	leaf, err := x509.ParseCertificate(req.Cert)
 	if err != nil || !leaf.SerialNumber.IsInt64() {
-		return nil, Errorf(KindInvalidArgument, "unreadable link certificate")
+		return nil, Errorf(apierror.CodeInvalidArgument, "unreadable link certificate")
 	}
 	serial := leaf.SerialNumber.Int64()
 	target := req.Project + "/" + strconv.FormatInt(serial, 10)
@@ -97,7 +98,7 @@ func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCe
 	}
 	pub, ok := leaf.PublicKey.(ed25519.PublicKey)
 	if !ok {
-		return nil, Errorf(KindInvalidArgument, "link certificate key is %T, want Ed25519", leaf.PublicKey)
+		return nil, Errorf(apierror.CodeInvalidArgument, "link certificate key is %T, want Ed25519", leaf.PublicKey)
 	}
 	basis, err := s.renewable(ctx, c, req, serial)
 	if err != nil {
@@ -106,11 +107,11 @@ func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCe
 	now := s.now()
 	notBefore, notAfter := validity(basis)
 	if !now.Before(notAfter) {
-		return nil, Errorf(KindForbidden, "certificate expired at %s", notAfter.UTC().Format(time.RFC3339))
+		return nil, Errorf(apierror.CodeForbidden, "certificate expired at %s", notAfter.UTC().Format(time.RFC3339))
 	}
 	if left, lifetime := notAfter.Sub(now), notAfter.Sub(notBefore); left > lifetime/2 {
 		c.skipAudit()
-		return nil, &Error{Kind: KindConflict, Err: errRenewTooEarly,
+		return nil, &Error{Kind: apierror.CodeConflict, Err: errRenewTooEarly,
 			Msg: fmt.Sprintf("certificate valid until %s; renew after %s", notAfter.UTC().Format(time.RFC3339),
 				notAfter.Add(-lifetime/2).UTC().Format(time.RFC3339))}
 	}
@@ -121,10 +122,10 @@ func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCe
 	switch {
 	case errors.Is(err, pki.ErrParentSuperseded): // a concurrent renewal won
 		c.skipAudit()
-		return nil, &Error{Kind: KindConflict, Err: errRenewTooEarly,
+		return nil, &Error{Kind: apierror.CodeConflict, Err: errRenewTooEarly,
 			Msg: fmt.Sprintf("certificate serial %d was just renewed", basis.Serial)}
 	case errors.Is(err, pki.ErrParentInactive):
-		return nil, Errorf(KindForbidden, "certificate serial %d is no longer active", basis.Serial)
+		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d is no longer active", basis.Serial)
 	case err != nil:
 		return nil, pkiError(err, "renew certificate")
 	}
@@ -142,24 +143,24 @@ func (s *Service) renewable(ctx context.Context, c *Call, req *RenewAgentCertReq
 	row, err := s.db.IssuedCerts().Get(ctx, req.Project, serial)
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
-		return nil, Errorf(KindForbidden, "certificate serial %d was not issued by this server", serial)
+		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d was not issued by this server", serial)
 	case err != nil:
-		return nil, &Error{Kind: KindInternal, Msg: "look up issued certificate", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "look up issued certificate", Err: err}
 	case row.AgentID != req.AgentID:
-		return nil, Errorf(KindForbidden, "certificate serial %d belongs to another agent", serial)
+		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d belongs to another agent", serial)
 	case row.RevokedAt != nil:
-		return nil, Errorf(KindForbidden, "certificate serial %d is revoked", serial)
+		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d is revoked", serial)
 	}
 	h := c.Host
 	switch {
 	case h == nil:
-		return nil, Errorf(KindForbidden, "host not recorded yet")
+		return nil, Errorf(apierror.CodeForbidden, "host not recorded yet")
 	case h.ApprovalStatus == storage.HostApprovalRejected:
-		return nil, Errorf(KindForbidden, "enrollment rejected by administrator")
+		return nil, Errorf(apierror.CodeForbidden, "enrollment rejected by administrator")
 	case h.ApprovalStatus == storage.HostApprovalPending:
-		return nil, Errorf(KindForbidden, "awaiting admin approval")
+		return nil, Errorf(apierror.CodeForbidden, "awaiting admin approval")
 	case h.ArchivedAt != nil:
-		return nil, Errorf(KindForbidden, "host archived")
+		return nil, Errorf(apierror.CodeForbidden, "host archived")
 	}
 	if row.PubKeyPEM == "" { // a row without its key names no renewals
 		return row, nil
@@ -167,9 +168,9 @@ func (s *Service) renewable(ctx context.Context, c *Call, req *RenewAgentCertReq
 	latest, err := s.db.IssuedCerts().LatestActiveForKey(ctx, req.Project, req.AgentID, row.PubKeyPEM)
 	switch {
 	case errors.Is(err, storage.ErrNotFound): // revoked since
-		return nil, Errorf(KindForbidden, "certificate serial %d is revoked", serial)
+		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d is revoked", serial)
 	case err != nil:
-		return nil, &Error{Kind: KindInternal, Msg: "look up issued certificate", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "look up issued certificate", Err: err}
 	}
 	return latest, nil
 }
@@ -192,7 +193,7 @@ func renewRejectCode(err error) string {
 	switch {
 	case errors.Is(err, errRenewTooEarly):
 		return RenewTooEarly
-	case KindOf(err) == KindUnavailable, KindOf(err) == KindInternal:
+	case KindOf(err) == apierror.CodeUnavailable, KindOf(err) == apierror.CodeNotConfigured, KindOf(err) == apierror.CodeInternal:
 		return RenewUnavailable
 	}
 	return RenewRefused

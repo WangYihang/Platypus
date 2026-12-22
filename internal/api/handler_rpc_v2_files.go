@@ -150,11 +150,46 @@ func parseListDirQuery(c *gin.Context) (listDirQuery, error) {
 }
 
 // v2RPCListDir adapts GET /fs/list to the fs_list operation.
+//
+// @Summary     List a directory
+// @Description Three ways to read a large one. Plain: pass next_cursor back as cursor;
+// @Description the order is by name. Browse, with browse, snapshot, offset, sort or q:
+// @Description the agent keeps a snapshot, and sort, q and hide_hidden apply to the whole
+// @Description directory; pass snapshot and offset for further pages. If too_large is
+// @Description true it was not sorted or filtered; continue with fs_order and offset. An
+// @Description old agent answers only the first page: paged and browse are then false,
+// @Description and complete says whether that was all. Needs files:read.
+// @ID          fs_list
+// @Tags        files
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       limit query int false "Page size"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Param       browse query bool false "Read from a snapshot"
+// @Param       snapshot query string false "snapshot of the previous page; one that has expired is made anew"
+// @Param       offset query int false "Start of the page in the snapshot"
+// @Param       sort query string false "Order in the snapshot" Enums(name, size, mtime, mode, type)
+// @Param       desc query bool false "Reverse the order"
+// @Param       dirs_first query bool false "Directories before files"
+// @Param       hide_hidden query bool false "Without names that start with a dot"
+// @Param       q query string false "Text in the name"
+// @Param       fs_order query bool false "In the order of the file system, not sorted"
+// @Success     200 {object} listDirResponseJSON
+// @Failure     400 {object} errorJSON "invalid limit, offset or sort"
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     501 {object} errorJSON "the agent is too old to page this directory"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/list [get]
 func v2RPCListDir(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		q, err := parseListDirQuery(c)
 		if err != nil {
-			c.String(http.StatusBadRequest, "%s", err)
+			badRequest(c, "%s", err)
 			return
 		}
 		res, err := ops.FsList.Do(c.Request.Context(), restCaller(c), &operations.FsListRequest{
@@ -163,7 +198,7 @@ func v2RPCListDir(ops *operations.Service) gin.HandlerFunc {
 			NeedsSnapshot: q.needsSnapshot,
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, listDirReplyBody(res.Reply))
@@ -201,6 +236,22 @@ func listDirReplyBody(ld *v2pb.ListDirResponse) listDirResponseJSON {
 }
 
 // v2RPCStat adapts GET /fs/stat to the fs_stat operation.
+//
+// @Summary     Get a file or directory entry
+// @Description Needs files:read.
+// @ID          fs_stat
+// @Tags        files
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Success     200 {object} object{entry=RestFileEntry}
+// @Failure     403 {object} deniedJSON "missing files:read"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/stat [get]
 func v2RPCStat(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.FsStat.Do(c.Request.Context(), restCaller(c), &operations.FsStatRequest{
@@ -208,7 +259,7 @@ func v2RPCStat(ops *operations.Service) gin.HandlerFunc {
 			Path:       c.Query("path"),
 		})
 		if err != nil {
-			writeRPCOpError(c, err)
+			writeError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"entry": EnrichFileEntry(res.Raw)})
@@ -216,6 +267,24 @@ func v2RPCStat(ops *operations.Service) gin.HandlerFunc {
 }
 
 // v2RPCDelete adapts DELETE /fs/remove to the fs_remove operation.
+//
+// @Summary     Delete a file or directory
+// @Description Needs files:delete.
+// @ID          fs_remove
+// @Tags        files
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       recursive query bool false "Also a directory that is not empty"
+// @Success     200
+// @Failure     403 {object} deniedJSON "missing files:delete"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/remove [delete]
 func v2RPCDelete(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		_, err := ops.FsRemove.Do(c.Request.Context(), restCaller(c), &operations.FsRemoveRequest{
@@ -228,6 +297,24 @@ func v2RPCDelete(ops *operations.Service) gin.HandlerFunc {
 }
 
 // v2RPCRename adapts POST /fs/rename to the fs_rename operation.
+//
+// @Summary     Rename or move a file or directory
+// @Description Needs files:write.
+// @ID          fs_rename
+// @Tags        files
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       from query string true "Absolute path now"
+// @Param       to query string true "Absolute path then"
+// @Success     200
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/rename [post]
 func v2RPCRename(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		_, err := ops.FsRename.Do(c.Request.Context(), restCaller(c), &operations.FsRenameRequest{
@@ -241,6 +328,25 @@ func v2RPCRename(ops *operations.Service) gin.HandlerFunc {
 
 // v2RPCMkdir adapts POST /fs/mkdir to the fs_mkdir operation. An
 // unparsable ?mode= is 0, as it always was.
+//
+// @Summary     Create a directory
+// @Description Needs files:write.
+// @ID          fs_mkdir
+// @Tags        files
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       mode query int false "Permissions as a decimal number: 493 is 0755"
+// @Param       mkdirs query bool false "Also the directories above it"
+// @Success     200
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/mkdir [post]
 func v2RPCMkdir(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		mode, _ := strconv.ParseUint(c.Query("mode"), 10, 32)
@@ -255,6 +361,25 @@ func v2RPCMkdir(ops *operations.Service) gin.HandlerFunc {
 }
 
 // v2RPCChmod adapts PATCH /fs/mode to the fs_chmod operation.
+//
+// @Summary     Change the permissions of a file
+// @Description Needs files:write.
+// @ID          fs_chmod
+// @Tags        files
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       path query string true "Absolute path on the host"
+// @Param       mode query int true "Permissions as a decimal number: 420 is 0644"
+// @Success     200
+// @Failure     400 {object} errorJSON "mode is not a number"
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
+// @Failure     504 {object} errorJSON "no answer in time"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/mode [patch]
 func v2RPCChmod(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		_, err := ops.FsChmod.Do(c.Request.Context(), restCaller(c), &operations.FsChmodRequest{
@@ -269,7 +394,7 @@ func v2RPCChmod(ops *operations.Service) gin.HandlerFunc {
 // writeRPCDone answers a mutation: 200 with no body, or its error.
 func writeRPCDone(c *gin.Context, err error) {
 	if err != nil {
-		writeRPCOpError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusOK)

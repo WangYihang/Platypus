@@ -156,7 +156,23 @@ updates:
         patterns:
           - "*"
 
+  # ---------- Base images ----------
+  # Pinned by digest in the Dockerfile.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      images-all:
+        patterns:
+          - "*"
+
   # ---------- CI ----------
+  # Pinned by commit; Dependabot moves the commit and the version comment.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

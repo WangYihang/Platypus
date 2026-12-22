@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -112,7 +113,7 @@ func (f *sessionFixture) call(name string, c *Caller, h *storage.Host) error {
 // presignOff is the answer of recording_download_url on a store that
 // cannot sign: authorized, but not available.
 func presignOff(op string, err error) bool {
-	return op == "recording_download_url" && KindOf(err) == KindNotFound && !Refused(err)
+	return op == "recording_download_url" && KindOf(err) == apierror.CodeNotFound && !Refused(err)
 }
 
 func TestSessionOperationsAuthorizationMatrix(t *testing.T) {
@@ -133,7 +134,7 @@ func TestSessionOperationsAuthorizationMatrix(t *testing.T) {
 			if got, exp := authorized(err), slices.Contains(ok, op); got != exp {
 				t.Errorf("%s %s: authorized=%v want %v (err %v)", role, op, got, exp, err)
 			}
-			if !authorized(err) && KindOf(err) != KindForbidden {
+			if !authorized(err) && KindOf(err) != apierror.CodeForbidden {
 				t.Errorf("%s %s: refusal kind %s (%v)", role, op, KindOf(err), err)
 			}
 			if authorized(err) && err != nil && !presignOff(op, err) {
@@ -233,7 +234,7 @@ func TestSessionOperationsListsStayInProject(t *testing.T) {
 func TestSessionOperationsValidateAfterAuthorization(t *testing.T) {
 	f := newSessionFixture(t)
 	ctx := context.Background()
-	for role, kind := range map[string]Kind{"non-member": KindForbidden, "viewer": KindInvalidArgument} {
+	for role, kind := range map[string]apierror.Code{"non-member": apierror.CodeForbidden, "viewer": apierror.CodeInvalidArgument} {
 		c := f.callers[role]
 		if _, err := f.svc.ListSessions.Do(ctx, c, &ListSessionsRequest{Project: "A", ListPage: ListPage{Limit: "x"}}); KindOf(err) != kind {
 			t.Errorf("%s list_sessions bad limit: %v, want %s", role, err, kind)
@@ -243,7 +244,7 @@ func TestSessionOperationsValidateAfterAuthorization(t *testing.T) {
 		}
 	}
 	title := "t"
-	for role, kind := range map[string]Kind{"viewer": KindForbidden, "operator": KindInvalidArgument} {
+	for role, kind := range map[string]apierror.Code{"viewer": apierror.CodeForbidden, "operator": apierror.CodeInvalidArgument} {
 		_, err := f.svc.Dispatch.Do(ctx, f.callers[role], &DispatchRequest{Project: "A"})
 		if KindOf(err) != kind {
 			t.Errorf("%s dispatch without a command: %v, want %s", role, err, kind)

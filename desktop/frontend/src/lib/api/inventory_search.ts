@@ -127,6 +127,5 @@ export async function exportInventoryBlob(
     p.delete("offset");
     p.set("format", format);
     const r = await authFetch(`${base(pid)}/${kind}/export?${p}`);
-    if (!r.ok) throw new Error(`${r.status}: ${await r.text()}`);
     return { blob: await r.blob(), truncated: r.headers.get("X-Inventory-Truncated") === "true" };
 }

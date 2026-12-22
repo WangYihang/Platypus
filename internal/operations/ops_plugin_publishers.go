@@ -11,6 +11,7 @@ import (
 	"github.com/jedisct1/go-minisign"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/settings"
@@ -38,13 +39,13 @@ const (
 const (
 	// CodePublisherNotTrusted: the build is signed by a key that is not
 	// trusted and unknown publishers are not allowed.
-	CodePublisherNotTrusted = "publisher_not_trusted"
+	CodePublisherNotTrusted = string(apierror.CodePublisherNotTrusted)
 	// CodePublisherKeyConflict: the key claims a key id the server
 	// already knows with another key.
-	CodePublisherKeyConflict = "publisher_key_conflict"
+	CodePublisherKeyConflict = string(apierror.CodePublisherKeyConflict)
 )
 
-// PluginPublisherRefused is the cause of a KindConflict install error:
+// PluginPublisherRefused is the cause of an install error:
 // the server will not install a build signed by its key. Code is one
 // of the CodePublisher* codes.
 type PluginPublisherRefused struct {
@@ -61,7 +62,7 @@ func (e *PluginPublisherRefused) Error() string {
 
 func publisherRefused(b *PluginBuild, code, keyID, reason string) error {
 	e := &PluginPublisherRefused{PluginID: b.PluginID, Version: b.Version, Code: code, KeyID: keyID, Reason: reason}
-	return &Error{Kind: KindConflict, Msg: e.Error(), Err: e}
+	return &Error{Kind: apierror.Code(code), Msg: e.Error(), Err: e}
 }
 
 // parsePublisherKey reads a minisign public key: a whole .pub file or
@@ -113,14 +114,14 @@ func (s *Service) trustDecision(b *PluginBuild, keyID, status string) error {
 func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild) (keyID, status string, err error) {
 	pk, keyID, err := parsePublisherKey(b.PublisherPubkey)
 	if err != nil {
-		return "", "", Errorf(KindInvalidArgument, "publisher_pubkey: %v", err)
+		return "", "", Errorf(apierror.CodeInvalidArgument, "publisher_pubkey: %v", err)
 	}
 	m, err := plugin.ParseManifest(b.Manifest)
 	if err != nil {
-		return "", "", Errorf(KindInvalidArgument, "manifest: %v", err)
+		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
 	}
 	if !plugin.KeyIDMatches(m.Signature.KeyID, pk) {
-		return "", "", Errorf(KindInvalidArgument, "manifest signature.key_id %q does not name the publisher key %s", m.Signature.KeyID, keyID)
+		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest signature.key_id %q does not name the publisher key %s", m.Signature.KeyID, keyID)
 	}
 	c.setMeta("publisher_key_id", keyID)
 	status, err = s.publisherStatus(ctx, c, b, pk, keyID)
@@ -147,14 +148,14 @@ func (s *Service) publisherStatus(ctx context.Context, c *Call, b *PluginBuild, 
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
 	case err != nil:
-		return "", &Error{Kind: KindInternal, Msg: "load publisher key", Err: err}
+		return "", &Error{Kind: apierror.CodeInternal, Msg: "load publisher key", Err: err}
 	case row.Pubkey != "" && row.Pubkey != line:
 		return "", publisherRefused(b, CodePublisherKeyConflict, keyID,
 			"key id "+keyID+" is already known with a different key")
 	}
 	if err != nil || row.Pubkey == "" {
 		if _, err := repo.RecordSeen(ctx, keyID, line, pluginActor(c), time.Now().Unix()); err != nil {
-			return "", &Error{Kind: KindInternal, Msg: "record publisher key", Err: err}
+			return "", &Error{Kind: apierror.CodeInternal, Msg: "record publisher key", Err: err}
 		}
 	}
 	switch {
@@ -304,11 +305,11 @@ func (s *Service) listPluginPublishers(ctx context.Context, _ *Call, req *Plugin
 	}
 	rows, err := s.db.PluginPublishers().List(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list publisher keys", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list publisher keys", Err: err}
 	}
 	listings, err := s.db.PluginPublishers().MarketplaceListings(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list marketplace keys", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list marketplace keys", Err: err}
 	}
 	sysPK, sysID, _ := plugin.LoadPublicKeyFromBytes([]byte(plugin.SystemPublisherKey))
 	out := []PluginPublisherView{{KeyID: sysID, Name: "Platypus system", Pubkey: plugin.PublicKeyLine(sysPK), Status: PublisherSystem}}
@@ -343,7 +344,7 @@ func pagePublishers(keys []PluginPublisherView, opts storage.PageOpts) ([]Plugin
 	if opts.Cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(opts.Cursor)
 		if err != nil || len(raw) == 0 {
-			return nil, "", Errorf(KindInvalidArgument, "invalid cursor")
+			return nil, "", Errorf(apierror.CodeInvalidArgument, "invalid cursor")
 		}
 		after := string(raw)
 		rest = keys[1:]
@@ -394,17 +395,17 @@ func (s *Service) trustPluginPublisher(ctx context.Context, c *Call, req *TrustP
 	c.setTarget("plugin_publisher", keyID, keyID)
 	pk, gotID, err := parsePublisherKey([]byte(req.Pubkey))
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "pubkey: %v", err)
+		return nil, Errorf(apierror.CodeInvalidArgument, "pubkey: %v", err)
 	}
 	if gotID != keyID {
-		return nil, Errorf(KindInvalidArgument, "pubkey has key id %s, not %s", gotID, keyID)
+		return nil, Errorf(apierror.CodeInvalidArgument, "pubkey has key id %s, not %s", gotID, keyID)
 	}
 	if plugin.IsSystemPublisherKey(pk) || keyID == plugin.SystemPublisherKeyID() {
-		return nil, Errorf(KindInvalidArgument, "the system publisher key is always trusted")
+		return nil, Errorf(apierror.CodeInvalidArgument, "the system publisher key is always trusted")
 	}
 	name := strings.TrimSpace(req.Name)
 	if len(name) > 200 {
-		return nil, Errorf(KindInvalidArgument, "name: at most 200 bytes")
+		return nil, Errorf(apierror.CodeInvalidArgument, "name: at most 200 bytes")
 	}
 	c.setMeta("name", name)
 	line := plugin.PublicKeyLine(pk)
@@ -413,16 +414,16 @@ func (s *Service) trustPluginPublisher(ctx context.Context, c *Call, req *TrustP
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
 	case err != nil:
-		return nil, &Error{Kind: KindInternal, Msg: "load publisher key", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load publisher key", Err: err}
 	case row.Pubkey != "" && row.Pubkey != line:
-		return nil, Errorf(KindConflict, "key id %s is already known with a different key", keyID)
+		return nil, Errorf(apierror.CodeConflict, "key id %s is already known with a different key", keyID)
 	}
 	if err := repo.SetTrust(ctx, keyID, line, name, true, pluginActor(c), time.Now().Unix()); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "trust publisher key", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "trust publisher key", Err: err}
 	}
 	row, err = repo.Get(ctx, keyID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "load publisher key", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load publisher key", Err: err}
 	}
 	return &PluginPublisherView{
 		KeyID: row.KeyID, Name: row.Name, Pubkey: row.Pubkey, Status: PublisherTrusted,
@@ -436,9 +437,9 @@ func (s *Service) untrustPluginPublisher(ctx context.Context, c *Call, req *Untr
 	err := s.db.PluginPublishers().Untrust(ctx, keyID, pluginActor(c), time.Now().Unix())
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
-		return nil, Errorf(KindNotFound, "no publisher key %s", keyID)
+		return nil, Errorf(apierror.CodeNotFound, "no publisher key %s", keyID)
 	case err != nil:
-		return nil, &Error{Kind: KindInternal, Msg: "untrust publisher key", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "untrust publisher key", Err: err}
 	}
 	return &Done{}, nil
 }

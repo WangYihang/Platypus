@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/geoplace"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -64,7 +65,7 @@ func (s *Service) hostPlaces(ctx context.Context, _ *Call, req *ProjectRequest) 
 		States: []storage.HostState{storage.HostStateOnline, storage.HostStateOffline, storage.HostStateRejected},
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	now := time.Now()
 	haveV4, haveV6 := ipinfo.Available()
@@ -102,7 +103,7 @@ func (s *Service) hostPlaces(ctx context.Context, _ *Call, req *ProjectRequest) 
 func (s *Service) hostsAt(ctx context.Context, o storage.HostListOpts, place string) ([]string, error) {
 	hosts, err := s.db.Hosts().ListAddresses(ctx, o)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list hosts", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	ids := []string{}
 	for _, h := range hosts {
@@ -111,7 +112,7 @@ func (s *Service) hostsAt(ctx context.Context, o storage.HostListOpts, place str
 		}
 	}
 	if len(ids) > storage.MaxHostListIDs {
-		return nil, Errorf(KindInvalidArgument, "more than %d hosts are at this place; narrow the list with another filter", storage.MaxHostListIDs)
+		return nil, Errorf(apierror.CodeInvalidArgument, "more than %d hosts are at this place; narrow the list with another filter", storage.MaxHostListIDs)
 	}
 	return ids, nil
 }

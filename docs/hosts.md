@@ -217,8 +217,9 @@ menu, to filter.
 
 ## The host map
 
-*Hosts → Map* shows where the hosts are, on a flat map or a **globe**;
-the browser remembers which. Every place with hosts is a marker with
+*Hosts → Map*, and the [Overview](#the-project-overview) in a smaller
+size, shows where the hosts are, on a flat map or a **globe**; the
+browser remembers which. Every place with hosts is a marker with
 their number, in a ring that is green for the share of them that is
 online and grey for the rest. Places too close together share a marker
 until you zoom in. A marker, or a place in the list beside the map,
@@ -255,7 +256,7 @@ one thing to do about it.
 |---|---|---|
 | Security findings | Critical and high findings of each host's current results | everyone |
 | Awaiting approval | Hosts an admin has not approved or rejected | admins |
-| Offline | Approved hosts away for more than a minute and at most 7 days | everyone |
+| Offline | Approved hosts that are [not online](agent-link.md#online-or-offline) and were seen within 7 days | everyone |
 | Agents | Online agents older than the current release or too old for a plugin version | admins |
 | Plugins | Plugins with a newer version by the same publisher that at least one online host is behind | admins |
 
@@ -265,13 +266,45 @@ leaves the row; *Fleet* beside it still counts it. Archive a host that is
 gone for good. *Nothing needs attention* appears only when every source
 has answered; one that could not be loaded is named instead.
 
+Below it, **Hosts** shows the fleet on [the map](#the-host-map) or as the
+**topology**, the graph of the agents and the mesh links between them.
+The browser remembers which, and only the one shown is loaded. A marker
+opens the hosts of its place, a host in the graph or in **Open a host**
+its details, and **Open full view** the same view of the Hosts page. The
+page scrolls over the card: zoom with the buttons, with Ctrl or Cmd and
+the wheel, or with two fingers. When no host has a known place, the card
+says why and offers the topology. A project without hosts does not have
+the card.
+
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
 | Route (`/api/v1/projects/{pid}/…`) | |
 |---|---|
 | `GET hosts/summary` | Hosts approved, online, offline, recently offline and pending, with up to three names of the last two. |
 | `GET security-findings/summary` | Critical and high findings, the hosts and categories they are in, and how many hosts have been scanned. |
+| `GET hosts/places` | [The places of the hosts](#the-host-map), while the map is shown. |
+| `GET topology` | The agents and mesh links, while the topology is shown. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
+
+## Refreshing a page
+
+Pages follow what the server announces, such as a host that goes offline,
+and read most of the rest again every few seconds to a minute. The refresh
+button in the top bar, left of your initials, loads everything the open
+page shows again at once; its tooltip says how old the page is. Filters,
+the scroll position, ticked rows, unsaved input and terminals stay.
+
+- On a host's live views, such as *Services*, *Files* and *Processes*, it
+  asks the host again.
+- On [*Inventory*](host-inventory.md#fleet-search-and-export) it repeats
+  the search, which is audited like any other.
+- The map stays where you moved it; only its counts and places change.
+- The latencies in the host list may still be up to
+  [2 minutes](#latency) old. The host's page has the newest.
+- Data the server stores, such as the environment or a security scan, is
+  only read again. **Collect now** and **Re-run all** make the host report
+  anew, and **Sync index** on *Marketplace* fetches the plugin index from
+  its source.
 
 ## Bulk actions
 

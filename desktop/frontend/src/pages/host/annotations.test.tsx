@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
@@ -139,7 +140,7 @@ describe("host note and tags", () => {
     it("shows the server's error message", async () => {
         mockedGet.mockResolvedValue(annotations());
         mockedTag.mockRejectedValue(
-            new Error('400: {"error":"tag key: invalid character \\"!\\""}'),
+            new ApiError(400, '{"error":"tag key: invalid character \\"!\\""}'),
         );
         renderCard();
         fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
@@ -153,7 +154,7 @@ describe("host note and tags", () => {
     it("explains a permission denial", async () => {
         mockedGet.mockResolvedValue(annotations());
         mockedDelete.mockRejectedValue(
-            new Error('403: {"error":"forbidden","permission":"hosts:annotate"}'),
+            new ApiError(403, '{"error":"forbidden","permission":"hosts:annotate"}'),
         );
         renderCard();
         fireEvent.click(await screen.findByRole("button", { name: "Remove tag pinned" }));
