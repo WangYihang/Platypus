@@ -82,12 +82,13 @@ impl Repos {
             );
             src.warn("mounts", "/proc/self/mountinfo", 0, &msg);
         }
-        let elsewhere = self.accounts.by_name.values();
-        let elsewhere = elsewhere
-            .filter(|a| a.login_shell() && !self.roots.contains_key(a.home.trim_end_matches('/')));
-        for a in elsewhere {
+        for (home, a) in homes(&self.accounts) {
+            // Services that need none have / as their home.
+            if home.is_empty() || !a.login_shell() || self.roots.contains_key(home) {
+                continue;
+            }
             let msg = format!("the home of {} was not searched", a.user);
-            src.warn("home_not_searched", &a.home, 0, &msg);
+            src.warn("home_not_searched", home, 0, &msg);
         }
         for path in self.remote.iter().flatten() {
             if self.roots.keys().any(|r| is_in(path, r)) {

@@ -6,7 +6,7 @@ use collector::host::Stat;
 const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const PASSWD: &str = "root:x:0:0::/root:/bin/sh\nann:x:7:7::/home/ann:/bin/sh\n\
-    git:x:8:8::/srv/git:/bin/sh\npg:x:9:9::/var/lib/pg:/bin/sh\nnet:x:10:10::/:/sbin/nologin\n";
+    git:x:8:8::/srv/git:/bin/sh\npg:x:9:9::/var/lib/pg:/bin/sh\nnet:x:10:10::/:/bin/sh\n";
 const MOUNTS: &str = "/proc/self/mountinfo";
 
 fn host() -> FakeHost {
