@@ -57,18 +57,19 @@ func (h *MarketplaceHandler) Versions(c *gin.Context) {
 
 // Status handles GET /api/v1/marketplace/status. Returns the
 // last-sync row so the UI can render "Last refreshed at HH:MM
-// (status: ok / http_error / parse_error)".
+// (status: ok / http_error / parse_error)", and whether an index is
+// configured at all.
 func (h *MarketplaceHandler) Status(c *gin.Context) {
 	res, err := h.ops.MarketplaceStatus.Do(c.Request.Context(), restCaller(c), &operations.MarketplaceStatusRequest{})
 	if err != nil {
 		writeOpJSONError(c, err)
 		return
 	}
-	if !res.Synced {
-		c.JSON(http.StatusOK, gin.H{"status": "never_synced"})
-		return
+	var status any = "never_synced"
+	if res.Synced {
+		status = res.Status
 	}
-	c.JSON(http.StatusOK, gin.H{"status": res.Status})
+	c.JSON(http.StatusOK, gin.H{"configured": res.Configured, "status": status})
 }
 
 // Refresh handles POST /api/v1/marketplace/refresh. Synchronous, so

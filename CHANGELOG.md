@@ -445,6 +445,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (ui) An empty *Marketplace* says why: no plugin index is set up (the
+  default, and there is no public one yet), with what to do instead, or
+  the index could not be fetched, with the error, or it lists nothing.
+  **Refresh** is offered only when there is an index. `GET
+  /api/v1/marketplace/status` also answers `configured`. See
+  [setting up a marketplace](docs/plugins/USERS.md#setting-up-a-marketplace).
+
 - (ui) *Inventory* opens on what there is: Environment, Command history,
   SSH keys and Logins list their first page at once instead of waiting
   for **Search**. A list or a host chosen narrows it down at once; what is
