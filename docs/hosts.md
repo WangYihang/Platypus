@@ -111,7 +111,7 @@ server; host pickers and other lists that need every host walk the pages.
 | `machine_type` | `vm`, `container`, … as the agent reports it |
 | `agent` | `outdated`: the hosts `agent_upgrades/summary` lists, whose agent is older than the current build or too old for a plugin version |
 | `tag` | See [below](#filtering-by-tag) |
-| `sort` | `hostname` (the default), `os`, `last_seen`, `cpu` or `memory`; hosts that are equal are in name order |
+| `sort` | `hostname` (the default), `os`, `first_seen`, `last_seen`, `cpu` or `memory`; hosts that are equal are in name order |
 | `desc` | `true` for the reverse order |
 
 `status`, `os` and `machine_type` can be repeated:

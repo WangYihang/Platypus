@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import Redirect from "@/layout/Redirect";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref } from "@/layout/nav";
-import { useRouteHost } from "@/layout/useRouteHost";
 import { type Host, getHost, getHostSysInfo, listHostSessions } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs } from "@/lib/installedPlugins";
@@ -51,8 +50,6 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
     });
     const host = hostQuery.data;
     const { sessions, sysInfo, refresh, refreshing } = useHostData(projectID, hostID, !!host && hostOnline(host));
-    // The list knows the findings; the host's own row does not.
-    const { host: listed } = useRouteHost();
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
     const live = !!host?.agent_id && hostOnline(host) && liveSessions > 0;
@@ -78,7 +75,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
             href={(key) => hostHref(project.slug, hostID, key)}
             installed={installed}
             liveSessions={live ? liveSessions : 0}
-            findings={listed?.security_severity_counts}
+            findings={host.security_severity_counts}
             pending={pending}
         />
     );

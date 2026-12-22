@@ -276,7 +276,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Param       os            query []string false "Platform, or the OS of a host without one, such as ubuntu (repeatable)" collectionFormat(multi)
 // @Param       machine_type  query []string false "Machine type, such as vm (repeatable)" collectionFormat(multi)
 // @Param       agent         query string   false "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag" Enums(outdated)
-// @Param       sort          query string   false "Order by this column (default hostname)" Enums(hostname, os, last_seen, cpu, memory)
+// @Param       sort          query string   false "Order by this column (default hostname)" Enums(hostname, os, first_seen, last_seen, cpu, memory)
 // @Param       desc          query bool     false "Reverse the order"
 // @Param       limit         query int      false "Page size (default 50, max 200)"
 // @Param       cursor        query string   false "next_cursor of the previous page"
@@ -312,17 +312,22 @@ func (h *HostsHandler) List(c *gin.Context) {
 	}
 	out := make([]hostResponse, 0, len(res.Hosts))
 	for _, v := range res.Hosts {
-		row := toHostResponse(v.Row)
-		row.Online = v.Online
-		row.Tags = v.Tags
-		if v.Security != nil {
-			counts := v.Security.Counts
-			row.SecuritySeverityCounts = &counts
-			row.SecurityScannedAtUnix = v.Security.StartedAtUnix
-		}
-		out = append(out, row)
+		out = append(out, hostViewResponse(v))
 	}
 	c.JSON(http.StatusOK, hostListResponse{Hosts: out, NextCursor: res.NextCursor, Total: res.Total})
+}
+
+// hostViewResponse is a host with its tags and its latest scan summary.
+func hostViewResponse(v operations.HostView) hostResponse {
+	row := toHostResponse(v.Row)
+	row.Online = v.Online
+	row.Tags = v.Tags
+	if v.Security != nil {
+		counts := v.Security.Counts
+		row.SecuritySeverityCounts = &counts
+		row.SecurityScannedAtUnix = v.Security.StartedAtUnix
+	}
+	return row
 }
 
 // hostListResponse is the GET /projects/:pid/hosts body: one page.
@@ -375,7 +380,7 @@ func (h *HostsHandler) Get(c *gin.Context) {
 		writeOpJSONError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toHostResponse(v.Row))
+	c.JSON(http.StatusOK, hostViewResponse(*v))
 }
 
 // GetSysInfo handles GET /projects/:pid/hosts/:hid/sysinfo and

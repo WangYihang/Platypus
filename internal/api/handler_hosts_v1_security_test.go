@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -199,6 +200,12 @@ func TestHosts_List_EnrichesWithScanSummary(t *testing.T) {
 	got := map[string]hostResponse{}
 	for _, h := range resp.Hosts {
 		got[h.Hostname] = h
+	}
+	// A host read on its own says the same as its row in the list.
+	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/hosts/"+scanned.ID, tok, nil)
+	var one hostResponse
+	if err := json.NewDecoder(w.Body).Decode(&one); err != nil || !reflect.DeepEqual(one, got["scanned"]) {
+		t.Fatalf("err %v, host %+v, in the list %+v", err, one, got["scanned"])
 	}
 	// Scanned host: counts populated, non-zero histogram.
 	if h := got["scanned"]; h.SecuritySeverityCounts == nil || h.SecuritySeverityCounts.High != 2 {

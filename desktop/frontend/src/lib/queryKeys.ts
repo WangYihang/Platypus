@@ -20,6 +20,8 @@ export const qk = {
         ["hosts", projectId, "pages", query] as const,
     hostsNamed: (projectId: string, text: string) =>
         ["hosts", projectId, "named", text] as const,
+    hostSuggestions: (projectId: string, word: string) =>
+        ["hosts", projectId, "suggestions", word] as const,
     hostFilters: (projectId: string) =>
         ["hosts", projectId, "filters"] as const,
     hostSummary: (projectId: string) =>

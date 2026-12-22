@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { getSessionUser, switchServer } from "@/lib/auth";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
-import { useProjectHostList } from "@/lib/queries/hosts";
+import { useHostSuggestions } from "@/lib/queries/hosts";
 import { type Role, hasRole } from "@/lib/roles";
 import { useProjectRole } from "@/lib/useProjectRole";
 import { hostViews } from "@/pages/host/views";
@@ -52,13 +52,13 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
     const go = (href: string) => () => void navigate(href);
     const { project, projects } = useShell();
     const role = useProjectRole(project?.id);
-    const hosts = useProjectHostList(project?.id);
     const { hostID } = useRouteHost();
     const { openShell } = useTerminals();
     const servers = useServerList();
     const activeServer = useActiveServerId();
     const [typed, setTyped] = useState("");
     const query = useDeferredValue(typed);
+    const { hosts, more } = useHostSuggestions(project?.id, typed);
 
     const commands = useMemo((): Command[] => {
         const slug = project?.slug;
@@ -139,6 +139,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
             label="Command palette"
             placeholder={project ? "Go to a page, host or project, or run a command…" : "Go to a page or project…"}
             commands={commands}
+            more={more}
             onQuery={setTyped}
             onRun={(c) => {
                 close();

@@ -64,11 +64,12 @@ type HostSort string
 
 // Host list orders.
 const (
-	HostSortHostname HostSort = "hostname"
-	HostSortOS       HostSort = "os"
-	HostSortLastSeen HostSort = "last_seen"
-	HostSortCPU      HostSort = "cpu"
-	HostSortMemory   HostSort = "memory"
+	HostSortHostname  HostSort = "hostname"
+	HostSortOS        HostSort = "os"
+	HostSortFirstSeen HostSort = "first_seen"
+	HostSortLastSeen  HostSort = "last_seen"
+	HostSortCPU       HostSort = "cpu"
+	HostSortMemory    HostSort = "memory"
 )
 
 const (
@@ -104,6 +105,7 @@ var hostSorts = map[HostSort]hostSort{
 			return platform + " " + h.PlatformVersion
 		}, textKey,
 	},
+	HostSortFirstSeen: {`first_seen_at`, func(h *Host, _ time.Time) string { return timeKey(h.FirstSeenAt) }, anyKey(keyTime)},
 	// Hosts seen after OnlineAfter tie: a heartbeat moves last_seen_at
 	// every 20 seconds, and must neither reshuffle a walk nor make a
 	// page differ behind an unchanged ETag. The ? are OnlineAfter.

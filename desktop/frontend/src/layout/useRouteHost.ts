@@ -1,7 +1,7 @@
 import { useMatch } from "react-router-dom";
 
 import type { Host } from "@/lib/api";
-import { useProjectHosts } from "@/lib/queries/hosts";
+import { useHost } from "@/lib/queries/hosts";
 
 import { isHostID } from "./nav";
 import { useShell } from "./ProjectShell";
@@ -15,12 +15,12 @@ export function useProjectSlug(): string | undefined {
 }
 
 // useRouteHost is the host whose page is open: its id, the view, and its
-// row in the host list once that has loaded.
+// row once that has loaded.
 export function useRouteHost(): { hostID?: string; view?: string; host?: Host } {
     const { project } = useShell();
     const match = useMatch("/projects/:projectSlug/hosts/:hostId/:view?");
     const hostID = isHostID(match?.params.hostId) ? match?.params.hostId : undefined;
-    const hosts = useProjectHosts(project?.id, { enabled: !!hostID });
+    const host = useHost(project?.id ?? "", hostID ?? "");
     if (!hostID) return {};
-    return { hostID, view: match?.params.view, host: hosts.data?.find((h) => h.id === hostID) };
+    return { hostID, view: match?.params.view, host: host.data };
 }

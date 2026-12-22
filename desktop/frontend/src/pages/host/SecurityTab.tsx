@@ -154,6 +154,7 @@ export default function SecurityTab({
                 queryKey: qk.hostSecurityScans(projectID, hostID, 10),
             });
             void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
+            void queryClient.invalidateQueries({ queryKey: qk.host(projectID, hostID) });
             void queryClient.invalidateQueries({
                 queryKey: ["projectSecurityFindings", projectID],
             });

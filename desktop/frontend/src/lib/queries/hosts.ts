@@ -1,71 +1,22 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 
 import type { FilterLook, FilterValues } from "@/components/DataTable";
 
 import {
-    type Host,
     type HostQuery,
     getHost,
     listHostFilters,
     listHostPage,
-    listHosts,
     listPendingApprovals,
     pendingApprovalCount,
 } from "../api";
 import { hostName } from "../hostName";
 import { usePagedList } from "./paged";
 import { qk } from "../queryKeys";
-import { hostPending } from "../time";
+import { useDebouncedValue } from "../useDebouncedValue";
 
-// pendingFirst puts the hosts waiting for approval at the top, the
-// server's order otherwise. Module scope, so react-query reuses the
-// result while the list is unchanged.
-function pendingFirst(hosts: Host[]): Host[] {
-    if (!hosts.some(hostPending)) return hosts;
-    return [...hosts.filter(hostPending), ...hosts.filter((h) => !hostPending(h))];
-}
-
-/**
- * The project's host list, hosts waiting for approval first.
- *
- * This exact query — `qk.hosts(id)` paired with `() => listHosts(id)` —
- * was written out in seven components, and two more hand-rolled it as
- * an effect with a cancelled flag and a catch that swallowed the
- * failure into an empty list. Nine call sites, one fetch.
- *
- * Repeating a query declaration is not free: the key and the function
- * have to agree for the cache to work at all, and nothing checks that
- * they do. A component that keys on qk.hosts(id) but fetches something
- * slightly different, or vice versa, gets a cache that silently serves
- * the wrong rows.
- */
-export function useProjectHosts(
-    projectID: string | undefined,
-    opts: { enabled?: boolean; refetchInterval?: number } = {},
-) {
-    const { enabled = true, refetchInterval } = opts;
-    return useQuery({
-        // The key still says "" when there is no project so the shape
-        // stays stable, but `enabled` keeps the fetch from running.
-        queryKey: qk.hosts(projectID ?? ""),
-        queryFn: () => listHosts(projectID as string),
-        select: pendingFirst,
-        enabled: enabled && !!projectID,
-        refetchInterval,
-    });
-}
-
-/** The list, defaulted — for the many call sites that only want rows. */
-export function useProjectHostList(
-    projectID: string | undefined,
-    opts: { enabled?: boolean; refetchInterval?: number } = {},
-): Host[] {
-    return useProjectHosts(projectID, opts).data ?? [];
-}
-
-/** The hosts matching query, page by page. Unlike useProjectHosts this
- *  never reads the whole list. */
+/** The hosts matching query, page by page. */
 export function useHostPages(projectID: string, query: HostQuery, refetchInterval?: number) {
     return usePagedList(qk.hostPages(projectID, query), (cursor) => listHostPage(projectID, query, cursor), {
         keepPrevious: true,
@@ -103,6 +54,35 @@ export function useHostFilter(projectID: string, on: readonly string[]): FilterL
         }),
         [projectID, chosen, data],
     );
+}
+
+/** The words of a search the server is asked for. */
+const MAX_WORDS = 3;
+
+/**
+ * useHostSuggestions are hosts to pick from while text is typed: the first
+ * page, and if there are more, the first page for every word, as in "web-01
+ * logs" only one of them is of a host. more says that there are others.
+ */
+export function useHostSuggestions(projectID: string | undefined, text = "", enabled = true) {
+    const typed = useDebouncedValue(text, 200).trim().toLowerCase();
+    const words = [...new Set(typed.split(/\s+/))].filter(Boolean).slice(0, MAX_WORDS);
+    const query = (q: string, on: boolean) => ({
+        queryKey: qk.hostSuggestions(projectID ?? "", q),
+        queryFn: () => listHostPage(projectID as string, { q, sort: "hostname" }),
+        enabled: on && enabled && !!projectID,
+    });
+    const first = useQuery(query("", true));
+    const more = !!first.data?.next_cursor;
+    const found = useQueries({
+        queries: words.map((w) => query(w, more)),
+        combine: (results) => results.flatMap((r) => r.data?.items ?? []),
+    });
+    const hosts = useMemo(() => {
+        const all = [...(first.data?.items ?? []), ...(more ? found : [])];
+        return [...new Map(all.map((h) => [h.id, h])).values()];
+    }, [first.data, more, found]);
+    return { hosts, more };
 }
 
 /** What the host list can be filtered by, with counts. */
