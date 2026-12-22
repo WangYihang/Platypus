@@ -199,7 +199,7 @@ test("a viewer reads, and is told who may change", async ({ page }) => {
     await expect(page.getByRole("switch", { name: "New SSH key" })).toBeDisabled();
 });
 
-test("the real server has seven rules and no alert", async ({ page }) => {
+test("the real server has eight rules and no alert", async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto(`${URL}/rules`);
     await expect(page.getByRole("switch")).toHaveCount(8);
