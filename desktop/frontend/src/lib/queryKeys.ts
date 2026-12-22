@@ -125,6 +125,10 @@ export const qk = {
         ["alerts", projectId, "summary"] as const,
     alertRules: (projectId: string) =>
         ["alerts", projectId, "rules"] as const,
+    alertChannels: (projectId: string) =>
+        ["alerts", projectId, "channels"] as const,
+    alert: (projectId: string, id: string) =>
+        ["alerts", projectId, "alert", id] as const,
 
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, query: object) =>

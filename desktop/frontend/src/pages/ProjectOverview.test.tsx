@@ -27,7 +27,7 @@ const ANSWERS: Record<string, () => unknown> = {
     }),
     "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2 }, unknown: { hosts: 0, online: 0 }, database: true }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
-    "alerts/summary": () => ({ open: 0, by_severity: {} }),
+    "alerts/summary": () => ({ open: 0, by_severity: {}, failing_channels: 0 }),
     "agent_upgrades/summary": () => ({ hosts: [] }),
     "plugins/updates": () => ({ plugins: [] }),
     "sessions/stats": () => ({

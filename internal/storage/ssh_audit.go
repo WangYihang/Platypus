@@ -378,10 +378,5 @@ func (r *SSHAuditRepo) AuthorizedKeys(ctx context.Context, hostID string) ([]Aut
 // ContentHash identifies the content of the host's audit, its keys
 // included; ErrNotFound before the first collection.
 func (r *SSHAuditRepo) ContentHash(ctx context.Context, hostID string) (string, error) {
-	var hash string
-	err := r.db.QueryRowContext(ctx, `SELECT content_hash FROM host_ssh_audits WHERE host_id = ?`, hostID).Scan(&hash)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	return hash, err
+	return snapshotStore{db: r.db, table: sshAuditTable}.contentHash(ctx, hostID)
 }
