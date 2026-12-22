@@ -146,6 +146,8 @@ func (s *Service) registerInventory() {
 	s.registerNetworkSecurity()
 	s.registerPackageAudit()
 	s.registerHardware()
+	s.registerDeveloperTools()
+	s.registerGitRepositories()
 	s.registerInventoryCompare()
 	s.registerHostReport()
 }
@@ -416,7 +418,8 @@ type SetInventoryPolicyRequest struct {
 	// Collect switches automatic (connect-time and scheduled)
 	// collection per inventory kind ("environment", "command_history",
 	// "ssh_audit", "auth_events", "autostart", "containers",
-	// "credential_files", "network_security", "package_audit", "hardware") and of resource usage
+	// "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
+	// "git_repositories") and of resource usage
 	// ("metrics", #553). An omitted kind is on for the first two (#461)
 	// and left as it is for the others, which older
 	// clients do not know.

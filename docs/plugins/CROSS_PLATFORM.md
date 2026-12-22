@@ -64,7 +64,7 @@ tested where, and the limits, are on the website's platform page
 | Find secrets in configuration files | **sys-config-audit**: `config_audit`, `list_config_auditors`. Homes, /etc, /srv, /opt, /var/www and the directories of running programs. | the same | the same |
 | Audit SSH settings and keys | **sys-ssh-audit-linux**: `collect_ssh_config`, `collect_ssh_keys`. The sshd configuration, host keys and authorized keys, and sshd -T. | — | — |
 | Follow logins and sudo | **sys-logins-linux**: `collect_auth_events`. wtmp, btmp, utmp, the journal, and auth.log or secure. | — | — |
-| See what starts by itself | **sys-autostart-linux**: `collect_autostart`. cron, at, systemd units, init scripts, shell startup files, desktop autostart and sudoers. | — | — |
+| See what starts by itself | **sys-autostart-linux**: `collect_autostart`. cron, at, systemd units, init scripts, /etc/ld.so.preload, shell startup files, desktop autostart and sudoers. | — | — |
 | Collect environment variables | **sys-env-linux**: `collect_env`, `collect_env_files`. /proc for each process, and the environment and shell startup files. | **sys-env-darwin**, not installed by default: `collect_env`, `collect_env_files`. The output of ps, launchd files and shell startup files. | **sys-env-windows**, not installed by default: `collect_env`, `collect_env_files`. The machine and user environment, and PowerShell profiles. |
 | Collect command history | **sys-command-history-linux**: `collect_history`. The history files of shells, databases and language prompts in each home. | **sys-command-history-darwin**, not installed by default: `collect_history`. The history files of shells, databases and language prompts in each home. | **sys-command-history-windows**, not installed by default: `collect_history`. The PSReadLine history and PowerShell profiles of each user. |
 | Find files with extra capabilities | **sys-file-caps-linux**: `list_file_caps`. getcap on the program directories. | — | — |
@@ -76,7 +76,7 @@ tested where, and the limits, are on the website's platform page
 Rules of iptables-legacy are missing where `iptables-save` is the nftables
 variant.
 
-The environment, history, SSH audit, logins, autostart, containers, credential files, network security and updates rows are the [host inventory](../host-inventory.md)
+The environment, history, SSH audit, logins, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories rows are the [host inventory](../host-inventory.md)
 collectors; their paging pattern is described in [COLLECTORS.md](COLLECTORS.md).
 
 ## Bulk RPC interaction

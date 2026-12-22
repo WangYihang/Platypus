@@ -155,6 +155,28 @@ type terminalBridge struct {
 	// paused: a start header was not from sz or rz. No other is believed
 	// until the user enters a line, which may start one.
 	paused bool
+	// line is what the user typed since Enter. A probe that nobody answers
+	// is removed with Ctrl+U, which takes this with it.
+	line typedLine
+}
+
+// typedLine is an unfinished line as far as its keys tell: after another
+// key than a character (Tab, an arrow) it is unknown, and empty.
+type typedLine struct {
+	text    []byte
+	unknown bool
+}
+
+func (l *typedLine) add(p []byte) {
+	if i := bytes.LastIndexAny(p, "\r\n\x03\x15"); i >= 0 { // Enter, Ctrl+C, Ctrl+U
+		*l, p = typedLine{}, p[i+1:]
+	}
+	control := bytes.ContainsFunc(p, func(r rune) bool { return r < 0x20 || r == 0x7f })
+	if l.unknown = l.unknown || control || len(l.text)+len(p) > maxTyped; l.unknown {
+		l.text = nil
+		return
+	}
+	l.text = append(l.text, p...)
 }
 
 // send writes one frame to the agent.
@@ -329,6 +351,7 @@ func (b *terminalBridge) input(p []byte) error {
 	if bytes.ContainsAny(p, "\r\n") {
 		b.paused = false
 	}
+	b.line.add(p)
 	b.mu.Unlock()
 	b.rec.WriteInput(p)
 	return b.typeIn(p)
@@ -389,15 +412,19 @@ type terminalTransfer struct {
 func (t *terminalTransfer) confirm() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.confirmed, t.typed = true, nil
+	t.confirmed, t.typed, t.line = true, nil, typedLine{}
 }
 
-// passOn gives the kept input to the program that was there all along, and
-// ends t.
-func (t *terminalTransfer) passOn() {
+// passOn gives the kept input to the program that was there all along, after
+// the line that the probe took away if it was cleared, and ends t.
+func (t *terminalTransfer) passOn(cleared bool) {
 	t.mu.Lock()
 	t.paused = true
+	line := bytes.Clone(t.line.text)
 	t.mu.Unlock()
+	if cleared && len(line) > 0 {
+		_, _ = t.Write(line) // it is in the recording already
+	}
 	for {
 		t.mu.Lock()
 		p := t.typed
@@ -408,6 +435,7 @@ func (t *terminalTransfer) passOn() {
 		if bytes.ContainsAny(p, "\r\n") {
 			t.paused = false
 		}
+		t.line.add(p)
 		t.mu.Unlock()
 		if len(p) == 0 {
 			return
@@ -437,7 +465,7 @@ func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) (after []byte, 
 		after, err = zmodem.Send(ctx, b, rest, t.pick)
 	}
 	if !t.confirmed { // only this goroutine sets it
-		t.passOn()
+		t.passOn(err != nil) // then the line was cleared
 		return after, false
 	}
 	defer func() {

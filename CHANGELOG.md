@@ -68,6 +68,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a time and the others wait for their turn, so with 1,000 hosts the
   inventory can take some minutes to be complete.
 
+- (server) With SQLite, writes wait in line instead of giving up after 5
+  seconds under load, and the log file beside the database
+  (`platypus.db-wal`) stays small (#561). With 1,000 new hosts it grew to
+  7.7 GB before the server was stopped; now to 25 MB.
+
 - (server) A server opens at most 30 connections to PostgreSQL (#561); set
   `--database-max-connections` to change it. Before, there was no limit, and
   many hosts connecting at once could use up all that the database allows.
@@ -355,7 +360,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   that are not signed, use plain HTTP or can be changed by others, and a
   needed restart. New: three routes under `hosts/{hid}/package-audit`, the MCP
   tools `get_`, `list_` and `refresh_host_package_audit`, and the switch
-  `package_audit` in the collection policy, on by default. Migration 000094.
+  `package_audit` in the collection policy, on by default. Migration 000095.
   See [updates and package trust](docs/host-inventory.md#updates-and-package-trust).
 - (docs) [What is new since 2.0.0-rc.1](docs/whats-new.md): what to know
   before an upgrade, and the new features with links to their guides. The
@@ -391,6 +396,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (terminal) Keys typed just before a file-transfer header appears in the
+  output are no longer lost (#488).
+- (ui) **Live updates stopped after a lost connection** until the page was
+  loaded again: the state of hosts, alerts and transfers no longer changed by
+  itself. The page now connects again.
 - (inventory) **Command history stored old commands again** when a shell at
   its size limit dropped the first lines of its history file (#572). They
   got a new "first seen" and the table grew with each collection. Commands
@@ -657,6 +667,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changes
 
+- (files) Uploads of more than 8 MiB go on by themselves after a lost
+  connection, while a host is away and after a restart of the server (#565).
+  They are sent in parts that the host checks, and the file appears under its
+  name only when it is whole. The button and drag and drop ask before they
+  replace a file. After a reload of the page an upload cannot be continued
+  yet. Needs an updated agent; with an older one a file is sent as before.
+  Migration 000089.
+- (security) The security scan notices processes and kernel modules that are
+  missing from one of the kernel's lists, and mounts that cover a process.
+  Autostart lists libraries in `/etc/ld.so.preload`. The scan no longer
+  reports `at`, Postfix and other programs that distributions install with a
+  setuid or setgid bit (#476). Needs `sys-security` 3.1.0 and
+  `sys-autostart-linux` 1.0.1.
 - (alerts) A new kind of rule, *Out of memory* (`oom_kill`), opens an
   alert when the kernel of a Linux host ends a process for lack of memory
   (#450). **It is on by default**: turn it off under *Alerts → Rules* if you
@@ -692,6 +715,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     and `.refresh`. Migration 000092.
   - `sys-journald-linux` 1.1.0 returns the kernel's log on its own; with an
     older one the browser filters it.
+- (inventory) Developer tools and Git repositories of Linux hosts (#452, #448),
+  from the new plugins `sys-devtools-linux` and `sys-git-repos-linux`. Both
+  are installed on every Linux host and collected with the environment, as the
+  new kinds `developer_tools` and `git_repositories`, each with a switch in
+  the policy. No tool is started and git is not run: they read files.
+  - *System → Developer tools* lists every version of language runtimes and
+    tools, from packages, own directories and version managers, whose it is and
+    which one is used, and copies the list as text. A version that no file says
+    is unknown. See [developer tools](docs/host-inventory.md#developer-tools).
+  - *System → Repositories* shows path, branch, remote and last change. No
+    credential in the address of a remote leaves the host.
+    [Checks](docs/host-inventory.md#git-repositories) for a credential in the
+    configuration, a `.git` that everyone can write to and a repository in
+    `/var/www` are security findings and open alerts. Changed files, commits
+    ahead and authors are not known.
+  - `GET /api/v1/projects/{pid}/hosts/{hid}/developer-tools` and
+    `.../git-repositories`, each with `/items` (`inventory:read`, paged) and
+    `POST .../refresh` (`inventory:refresh`); MCP tools
+    `get_`, `list_` and `refresh_host_developer_tools` and
+    `_host_git_repositories`. Migration 000094.
 - (inventory) Network security: what can be reached on a Linux host, what
   filters it, who answers its DNS questions, and its TLS certificates
   (#477). You see which services other hosts may reach although they often

@@ -21,7 +21,7 @@ import { formatModeOctal } from "../../files/paths";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
-import AuditTable, { showIn } from "../shared/AuditTable";
+import ItemSection, { showIn } from "../shared/ItemSection";
 import FileLink, { linkClass } from "../shared/FileLink";
 import { ShowFlagged } from "../shared/flags";
 import {
@@ -79,7 +79,7 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
                 <>
                     <AuditFindings audit={audit} more={more} />
                     <FirewallAndDNS {...host} />
-                    <AuditTable<ListenerRow>
+                    <ItemSection<ListenerRow>
                         {...items}
                         type="listener"
                         id="listeners"
@@ -92,7 +92,7 @@ export default function NetworkSecurityView({ projectID, hostID, active }: Plugi
                         rowID={({ listener: l }) => `${l.proto} ${l.address} ${l.port}`}
                         search="Search port, address or program"
                     />
-                    <AuditTable<CertificateRow>
+                    <ItemSection<CertificateRow>
                         {...items}
                         type="certificate"
                         id="certificates"

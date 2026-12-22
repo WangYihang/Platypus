@@ -10,9 +10,10 @@ import (
 // AuditItem is an item of a kind that has its items in host_audit_items.
 // Type, User, Name and Flags are what a list filters by.
 type AuditItem struct {
-	Seq   int64
-	Type  string
-	User  string
+	Seq  int64
+	Type string
+	User string
+	// Name is what a search looks into, a path first.
 	Name  string
 	Flags []AuditFlag
 	// Item is the whole of it: for Save what JSON is made of, from List
@@ -28,7 +29,7 @@ type HostAuditsRepo struct {
 }
 
 // AuditItemKinds are the kinds HostAudits is for.
-var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware}
+var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories}
 
 func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
 

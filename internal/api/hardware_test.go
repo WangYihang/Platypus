@@ -1,14 +1,11 @@
 package api
 
 import (
-	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/mcpserver"
 	"github.com/WangYihang/Platypus/internal/operations"
-	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -25,33 +22,7 @@ func hardwareAgent(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 }
 
 func TestREST_Hardware(t *testing.T) {
-	_, db := hostsTestSetup(t)
-	ctx := context.Background()
-	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
-	viewer := seedUserForAPITest(t, db, "viewer", user.RoleViewer)
-	proj := seedProjectForAPITest(t, db, "prod", admin)
-	if err := db.Projects().AddMember(ctx, proj.ID, viewer.ID, user.RoleViewer); err != nil {
-		t.Fatal(err)
-	}
-	host := seedHostForSecurityTest(t, db, proj, "alpha")
-	if _, err := db.ExecContext(ctx, `UPDATE hosts SET agent_id = ? WHERE id = ?`, "agent-a", host.ID); err != nil {
-		t.Fatal(err)
-	}
-	r := hostsRouterWithHandler(t, db, NewHostsHandler(db).WithAgentLinks(fakePluginAgent(t, "agent-a", hardwareAgent)))
-	do := func(who *user.User, method, path string, want int, out any) string {
-		t.Helper()
-		w := probeReqWithPath(r, method, "/api/v1/projects/"+proj.ID+"/hosts/"+host.ID+path, mintSessionForTest(t, db, who), nil)
-		if w.Code != want {
-			t.Fatalf("%s %s: %d %s; want %d", method, path, w.Code, w.Body, want)
-		}
-		if out != nil {
-			if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
-				t.Fatal(err)
-			}
-		}
-		return w.Body.String()
-	}
-
+	admin, viewer, do := auditHost(t, hardwareAgent)
 	do(viewer, "POST", "/hardware/refresh", 403, nil)
 	var refreshed operations.AuditRefreshed
 	if do(admin, "POST", "/hardware/refresh", 200, &refreshed); refreshed.Items != 3 || refreshed.Findings.High != 1 {

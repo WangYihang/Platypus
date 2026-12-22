@@ -6,7 +6,7 @@ import { type Page, pagePath } from "./paging";
 // What starts by itself on a host, and its sudoers rules (#443). Collected
 // by an agent plugin and stored.
 
-export type AutostartKind = "cron" | "at" | "systemd" | "init" | "shell" | "ssh" | "desktop" | "sudo";
+export type AutostartKind = "cron" | "at" | "systemd" | "init" | "preload" | "shell" | "ssh" | "desktop" | "sudo";
 
 export interface HostAutostart extends InventoryHead {
     entries_total: number;

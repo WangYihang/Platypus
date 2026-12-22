@@ -58,6 +58,8 @@ func TestToolTable(t *testing.T) {
 		"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
 		"get_host_package_audit", "list_host_package_audit", "refresh_host_package_audit",
 		"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
+		"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
+		"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
 		"compare_hosts", "read_host_lists",
 		"list_auth_events", "get_auth_events_summary", "search_auth_events", "refresh_auth_events",
 		"list_plugins", "plugin_updates", "host_metrics",
@@ -132,7 +134,7 @@ func listTools(t *testing.T, opts Options) map[string]*mcp.Tool {
 }
 
 func TestActionsGate(t *testing.T) {
-	refresh := []string{"refresh_host_environment", "refresh_command_history", "refresh_host_ssh_audit", "refresh_auth_events", "refresh_host_autostart", "refresh_host_containers", "refresh_host_credential_files", "refresh_host_network_security", "refresh_host_package_audit", "refresh_host_hardware", "read_host_lists"}
+	refresh := []string{"refresh_host_environment", "refresh_command_history", "refresh_host_ssh_audit", "refresh_auth_events", "refresh_host_autostart", "refresh_host_containers", "refresh_host_credential_files", "refresh_host_network_security", "refresh_host_package_audit", "refresh_host_hardware", "refresh_host_developer_tools", "refresh_host_git_repositories", "read_host_lists"}
 	off := listTools(t, Options{})
 	for _, name := range refresh {
 		if off[name] != nil {
@@ -143,7 +145,7 @@ func TestActionsGate(t *testing.T) {
 		t.Fatalf("read-only inventory tool missing: %v", off["get_host_environment_summary"])
 	}
 	// The plugin tools are read-only and need no flag (#475).
-	for _, name := range []string{"list_plugins", "plugin_updates", "get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "list_auth_events", "search_auth_events", "list_host_autostart", "list_host_containers", "list_host_container_images", "list_host_credential_files", "list_host_network_security", "list_host_package_audit", "list_host_hardware", "compare_hosts"} {
+	for _, name := range []string{"list_plugins", "plugin_updates", "get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "list_auth_events", "search_auth_events", "list_host_autostart", "list_host_containers", "list_host_container_images", "list_host_credential_files", "list_host_network_security", "list_host_package_audit", "list_host_hardware", "list_host_developer_tools", "list_host_git_repositories", "compare_hosts"} {
 		if tl := off[name]; tl == nil || !tl.Annotations.ReadOnlyHint || !strings.Contains(schemaKeys(tl.InputSchema), `"cursor"`) {
 			t.Errorf("%s: %+v, want a read-only paged tool", name, tl)
 		}

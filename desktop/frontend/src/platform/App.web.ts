@@ -96,7 +96,6 @@ export async function PickDirectoryToSave(_title?: string): Promise<string> {
 // v2 REST contract (internal/api/handler_file_v2.go + handler_rpc_v2.go),
 // project-scoped under /api/v1/projects/:pid/agents/:agent_id/...:
 //   GET    .../fs/read?path=&offset=&length=   → octet-stream
-//   PUT    .../fs/write?path=&append=&mkdirs=  → { bytes_written }
 //   GET    .../fs/list?path=&cursor=&limit=    → { entries, next_cursor, complete, paged }
 //   GET    .../fs/list?path=&browse=1&snapshot=&offset=&limit=&sort=&desc=&dirs_first=&hide_hidden=&q=&fs_order=
 //                                              → { entries, browse, snapshot, total, dir_total, offset,
@@ -139,20 +138,14 @@ export async function ReadFile(
     return Array.from(buf);
 }
 
-// WriteFile replaces the file with data, in one request.
+// WriteFile replaces the file with data. The caller knows what is there.
 export async function WriteFile(
     projectID: string,
     sessionHash: string,
     path: string,
     data: Uint8Array<ArrayBuffer>,
 ): Promise<void> {
-    const q = new URLSearchParams({ path });
-    const r = await apiFetch(fsURL(projectID, sessionHash, `write?${q}`), {
-        method: "PUT",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: data,
-    });
-    checkBytesWritten(((await r.json()) as { bytes_written?: number }).bytes_written, data.length);
+    await uploadFile({ projectId: projectID, agentId: sessionHash, path, file: new File([data], path.split("/").pop()!) });
 }
 
 export async function DownloadFile(
@@ -270,16 +263,18 @@ function extForFormat(f: ArchiveFormat): string {
     }
 }
 
+// UploadFile resolves with false if the user keeps the file that is there.
+// The desktop binding does not ask, and resolves with nothing.
 export async function UploadFile(
     projectID: string,
     sessionHash: string,
     remotePath: string,
     localPath: string,
-): Promise<void> {
+): Promise<boolean | void> {
     const f = pendingUploads.get(localPath);
     if (!f) throw new Error(`no pending upload for ${localPath} — did PickFileToUpload run?`);
     pendingUploads.delete(localPath);
-    await UploadBrowserFile(projectID, sessionHash, remotePath, f);
+    return UploadBrowserFile(projectID, sessionHash, remotePath, f);
 }
 
 // ---------- File management (list / stat / delete / rename / mkdir / chmod)
@@ -675,44 +670,18 @@ export async function Chmod(projectID: string, sessionHash: string, path: string
     await apiFetch(fsURL(projectID, sessionHash, `mode?${q}`), { method: "PATCH" });
 }
 
-// UploadBrowserFile streams a File object directly (no synthetic token
-// indirection), matching the signature the Wails binding produces for
-// OS-drop callbacks. The React drop zone iterates dataTransfer.files and
-// calls this per file.
-//
-// As of the upload-tracking rollout this is a thin wrapper around
-// lib/file-upload, which PUTs once to /fs/upload (single fetch with
-// the File as body — browser streams it without loading into memory)
-// and creates a file_transfers row server-side so the upload shows
-// in the transfers tab with progress + cancel.
-import { checkBytesWritten, uploadFile as streamingUploadFile } from "../lib/file-upload";
-
-function splitDirAndName(p: string): { dir: string; name: string } {
-    const i = p.lastIndexOf("/");
-    if (i < 0) return { dir: "/", name: p };
-    return { dir: p.slice(0, i) || "/", name: p.slice(i + 1) };
-}
+// UploadBrowserFile sends a File, picked or dropped. It asks before it
+// replaces one, and resolves with whether the file was sent.
+import { uploadFile } from "../lib/file-upload";
+import { askReplace } from "../lib/uploadQuestions";
 
 export async function UploadBrowserFile(
     projectID: string,
     sessionHash: string,
     remotePath: string,
     file: File,
-): Promise<void> {
-    const { dir, name } = splitDirAndName(remotePath);
-    // Reuse the supplied filename even when it differs from
-    // file.name — the caller may have rewritten the destination
-    // (e.g. drop-into-subdir flows). Wrap into a fresh File so the
-    // streaming upload's joinPath uses the right leaf name.
-    const renamed = file.name === name
-        ? file
-        : new File([file], name, { type: file.type, lastModified: file.lastModified });
-    await streamingUploadFile({
-        projectId: projectID,
-        agentId: sessionHash,
-        remoteDir: dir,
-        file: renamed,
-    });
+): Promise<boolean> {
+    return uploadFile({ projectId: projectID, agentId: sessionHash, path: remotePath, file, confirmReplace: askReplace });
 }
 
 // ---------- Terminal (project-scoped /api/v1/projects/:pid/agents/:id/terminal/ws)

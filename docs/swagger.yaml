@@ -366,6 +366,32 @@ definitions:
         description: User is whose home it is in, empty for the files of the system.
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_devtools.Tool:
+    properties:
+      arch:
+        type: string
+      default:
+        description: |-
+          Default: the plain name of the tool leads here, unless a shell
+          changes PATH.
+        type: boolean
+      package:
+        description: Package and PackageVersion are set for the source package.
+        type: string
+      package_version:
+        type: string
+      path:
+        type: string
+      source:
+        type: string
+      tool:
+        type: string
+      user:
+        type: string
+      version:
+        description: Version is empty when no file says it.
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_geoplace.Precision:
     enum:
     - city
@@ -376,6 +402,64 @@ definitions:
     - City
     - Province
     - Country
+  github_com_WangYihang_Platypus_internal_gitrepos.Remote:
+    properties:
+      credential:
+        type: boolean
+      name:
+        type: string
+      url:
+        type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_gitrepos.Repository:
+    properties:
+      branch:
+        type: string
+      changed_unix:
+        description: ChangedUnix is when HEAD last moved.
+        type: integer
+      commit:
+        type: string
+      fetched_unix:
+        type: integer
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      in_sync:
+        description: InSync is missing when it is not known.
+        type: boolean
+      main:
+        type: string
+      mode:
+        type: integer
+      owner:
+        description: Owner is the account that owns it, empty when there is none.
+        type: string
+      path:
+        type: string
+      remotes:
+        description: Remotes are at most 20.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_gitrepos.Remote'
+        type: array
+      state:
+        type: string
+      traits:
+        items:
+          type: string
+        type: array
+      type:
+        type: string
+      uid:
+        description: UID is missing when the agent does not report owners.
+        type: integer
+      upstream:
+        description: Upstream is what the branch follows, such as origin/main.
+        type: string
+      user:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_hardware.Boot:
     properties:
       boot_id:
@@ -1362,6 +1446,90 @@ definitions:
       items:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File'
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          As in ValueRedaction, for a kind whose items have private values. An
+          embedded one would be required in the schema of the MCP tools.
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-devtools_Tool:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_devtools.Tool'
+        type: array
+      masked_values:
+        type: integer
+      next_cursor:
+        type: string
+      redaction:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_inventory.Redaction'
+        description: |-
+          As in ValueRedaction, for a kind whose items have private values. An
+          embedded one would be required in the schema of the MCP tools.
+      total:
+        description: Total matches the filter, over all pages.
+        type: integer
+      values_hidden_by_mcp:
+        type: boolean
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AuditItems-gitrepos_Repository:
+    properties:
+      collected:
+        description: |-
+          Collected: something is stored. False before the first
+          collection; the rest is then empty.
+        type: boolean
+      collected_at_unix:
+        type: integer
+      cut:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
+      host_id:
+        type: string
+      incomplete:
+        description: |-
+          Incomplete: the collection does not cover everything on the host;
+          IncompleteReasons says what is missing.
+        type: boolean
+      incomplete_reasons:
+        items:
+          type: string
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_gitrepos.Repository'
         type: array
       masked_values:
         type: integer
@@ -4449,7 +4617,8 @@ definitions:
           Collect switches automatic (connect-time and scheduled)
           collection per inventory kind ("environment", "command_history",
           "ssh_audit", "auth_events", "autostart", "containers",
-          "credential_files", "network_security", "package_audit", "hardware") and of resource usage
+          "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
+          "git_repositories") and of resource usage
           ("metrics", #553). An omitted kind is on for the first two (#461)
           and left as it is for the others, which older
           clients do not know.
@@ -15549,6 +15718,158 @@ paths:
       summary: Look for the host's credential files now
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/developer-tools:
+    get:
+      description: |-
+        What the last collection of the host's language runtimes and developer tools
+        covers: the number of versions by tool, the users they belong to, and what could
+        not be read. No tool was started; versions come from files. There are no findings.
+        incomplete and incomplete_reasons say what the collection did not cover.
+        Needs inventory:read.
+      operationId: get_host_developer_tools
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Host developer tools
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/developer-tools/items:
+    get:
+      description: |-
+        One page of the versions of runtimes and tools, those of the system first: where
+        each is, what installed it, whose home it is in, and whether its plain name leads
+        to it. version is empty when no file says it. Needs inventory:read.
+      operationId: list_host_developer_tools
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: 'Name of a tool: python | node | go | rust | java | dotnet |
+          ruby | php | perl | git | docker | podman | kubectl | helm | terraform |
+          gcc | clang | make | cmake | ninja; may be repeated'
+        in: query
+        items:
+          type: string
+        name: type
+        type: array
+      - description: Exact name of the user whose home it is in
+        in: query
+        name: user
+        type: string
+      - description: Substring of the path, tool, version or user
+        in: query
+        name: q
+        type: string
+      - description: Versions per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-devtools_Tool'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Versions of developer tools on a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/developer-tools/refresh:
+    post:
+      description: |-
+        Runs the collector on the host, stores the result and answers with the number
+        of versions and what could not be read. Rate limited. Needs inventory:refresh.
+      operationId: refresh_host_developer_tools
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Look for the host's developer tools now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/env:
     get:
       description: |-
@@ -15670,6 +15991,165 @@ paths:
       security:
       - BearerAuth: []
       summary: Host environment summary
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/git-repositories:
+    get:
+      description: |-
+        What the last collection of the host's Git repositories covers: their number by
+        type, the findings about credentials and permissions, and what could not be
+        looked at. Git was not run. incomplete and incomplete_reasons say what the
+        collection did not cover. Needs inventory:read.
+      operationId: get_host_git_repositories
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostAudit'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Host Git repositories
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/git-repositories/items:
+    get:
+      description: |-
+        One page of the repositories in homes, /srv, /opt and /var/www: path, owner,
+        branch, commit, upstream, remotes, and when HEAD last moved. Addresses of remotes
+        come without user name, password and query. Whether files are changed and who made
+        the last commit is not known. Needs inventory:read.
+      operationId: list_host_git_repositories
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - collectionFormat: multi
+        description: normal | bare | worktree; may be repeated
+        in: query
+        items:
+          type: string
+        name: type
+        type: array
+      - description: Exact name of the user whose home it is in
+        in: query
+        name: user
+        type: string
+      - description: Only repositories with this flag, e.g. credential_in_config
+        in: query
+        name: flag
+        type: string
+      - description: Only repositories with any flag
+        in: query
+        name: flagged
+        type: boolean
+      - description: Substring of the path, branch, address of a remote, or user
+        in: query
+        name: q
+        type: string
+      - description: Repositories per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditItems-gitrepos_Repository'
+        "400":
+          description: invalid filter, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Git repositories on a host
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/git-repositories/refresh:
+    post:
+      description: |-
+        Runs the collector on the host, stores the result and answers with the number
+        of repositories, the number of findings by severity and what could not be looked
+        at. Rate limited. Needs inventory:refresh.
+      operationId: refresh_host_git_repositories
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: collector missing, or collection disabled by policy
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Look for the host's Git repositories now
       tags:
       - inventory
   /api/v1/projects/{pid}/hosts/{hid}/hardware:

@@ -84,6 +84,10 @@ export const qk = {
         ["hostPackageAudit", projectId, hostId] as const,
     hostHardware: (projectId: string, hostId: string) =>
         ["hostHardware", projectId, hostId] as const,
+    hostDeveloperTools: (projectId: string, hostId: string) =>
+        ["hostDeveloperTools", projectId, hostId] as const,
+    hostGitRepositories: (projectId: string, hostId: string) =>
+        ["hostGitRepositories", projectId, hostId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,
     hostSecurityScans: (projectId: string, hostId: string, limit: number) =>

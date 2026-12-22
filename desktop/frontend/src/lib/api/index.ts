@@ -32,6 +32,7 @@ export * from "./ssh_audit";
 export * from "./autostart";
 export * from "./audits";
 export * from "./hardware";
+export * from "./devtools_git";
 export * from "./containers";
 export * from "./auth_events";
 export * from "./listeners";

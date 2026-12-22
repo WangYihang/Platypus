@@ -30,6 +30,8 @@ var inventoryOps = []string{
 	"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
 	"get_host_package_audit", "list_host_package_audit", "refresh_host_package_audit",
 	"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
+	"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
+	"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
 	"compare_hosts", "export_host_comparison", "read_host_lists",
 }
 
@@ -109,6 +111,18 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ListHostHardwareItems.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
 	case "refresh_host_hardware":
 		_, err = f.svc.RefreshHostHardware.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "get_host_developer_tools":
+		_, err = f.svc.GetHostDeveloperTools.Do(ctx, c, &HostAuditRequest{HostTarget: target})
+	case "list_host_developer_tools":
+		_, err = f.svc.ListHostDeveloperTools.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
+	case "refresh_host_developer_tools":
+		_, err = f.svc.RefreshHostDeveloperTools.Do(ctx, c, &RefreshRequest{HostTarget: target})
+	case "get_host_git_repositories":
+		_, err = f.svc.GetHostGitRepositories.Do(ctx, c, &HostAuditRequest{HostTarget: target})
+	case "list_host_git_repositories":
+		_, err = f.svc.ListHostGitRepositories.Do(ctx, c, &AuditItemsRequest{HostTarget: target})
+	case "refresh_host_git_repositories":
+		_, err = f.svc.RefreshHostGitRepositories.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	case "refresh_host_credential_files":
 		_, err = f.svc.RefreshHostCredentialFiles.Do(ctx, c, &RefreshRequest{HostTarget: target})
 	case "get_host_network_security":
@@ -147,6 +161,8 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_network_security", "list_host_network_security",
 			"get_host_package_audit", "list_host_package_audit",
 			"get_host_hardware", "list_host_hardware",
+			"get_host_developer_tools", "list_host_developer_tools",
+			"get_host_git_repositories", "list_host_git_repositories",
 			"compare_hosts", "export_host_comparison",
 		},
 		"operator": {
@@ -161,6 +177,8 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
 			"get_host_package_audit", "list_host_package_audit", "refresh_host_package_audit",
 			"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
+			"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
+			"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
 			"compare_hosts", "export_host_comparison", "read_host_lists",
 		},
 		"admin":        inventoryOps,
@@ -314,6 +332,8 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 		"autostart":   func() error { _, err := svc.RefreshHostAutostart.Do(ctx, op, target); return err },
 		"containers":  func() error { _, err := svc.RefreshHostContainers.Do(ctx, op, target); return err },
 		"hardware":    func() error { _, err := svc.RefreshHostHardware.Do(ctx, op, target); return err },
+		"devtools":    func() error { _, err := svc.RefreshHostDeveloperTools.Do(ctx, op, target); return err },
+		"git":         func() error { _, err := svc.RefreshHostGitRepositories.Do(ctx, op, target); return err },
 		"credentials": func() error { _, err := svc.RefreshHostCredentialFiles.Do(ctx, op, target); return err },
 		"network":     func() error { _, err := svc.RefreshHostNetworkSecurity.Do(ctx, op, target); return err },
 		"packages":    func() error { _, err := svc.RefreshHostPackageAudit.Do(ctx, op, target); return err },

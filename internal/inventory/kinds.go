@@ -91,6 +91,8 @@ var registry = []KindSpec{
 	networkSecurity.spec(),
 	packageAudit.spec(),
 	hardwareAudit.spec(),
+	developerTools.spec(),
+	gitRepositories.spec(),
 }
 
 // Kinds lists the inventory kinds in collection order.

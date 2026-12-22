@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { fakeCompare } from "./compare";
+import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
 
@@ -20,7 +21,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -856,6 +857,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("network_security", sys("net-security-linux")[0], noCollectors),
                 kind("package_audit", sys("pkg-audit-linux")[0], noCollectors),
                 kind("hardware", sys("hardware-linux")[0], noCollectors),
+                kind("developer_tools", sys("devtools-linux")[0], noCollectors),
+                kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
             ],
         };
     };
@@ -971,6 +974,18 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, hardwareItems(url.searchParams, hidden));
             case "/hardware/refresh":
                 return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
+            case "/developer-tools":
+                return reply(route, { ...developerTools(), collected: !nothing });
+            case "/developer-tools/items":
+                return reply(route, toolList(url.searchParams));
+            case "/developer-tools/refresh":
+                return reply(route, { items: 9, findings: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } });
+            case "/git-repositories":
+                return reply(route, { ...gitRepositories(), collected: !nothing });
+            case "/git-repositories/items":
+                return reply(route, repositoryList(url.searchParams));
+            case "/git-repositories/refresh":
+                return reply(route, { items: 5, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
             default:
@@ -993,7 +1008,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (scope === "agents") {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
-                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware/.test(p)) : INSTALLED;
+                const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware|devtools|git-repos/.test(p)) : INSTALLED;
                 return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();

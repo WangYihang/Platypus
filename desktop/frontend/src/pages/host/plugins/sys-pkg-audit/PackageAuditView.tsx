@@ -15,7 +15,7 @@ import { useTableState } from "@/lib/useTableState";
 import type { PluginUIProps } from "../registry";
 import AuditFindings, { AuditCoverage } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
-import AuditTable, { showIn } from "../shared/AuditTable";
+import ItemSection, { showIn } from "../shared/ItemSection";
 import FileLink, { linkClass } from "../shared/FileLink";
 import { ShowFlagged } from "../shared/flags";
 import {
@@ -78,7 +78,7 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                 <>
                     <Summary {...host} />
                     <AuditFindings audit={audit} more={more} />
-                    <AuditTable<UpdateRow>
+                    <ItemSection<UpdateRow>
                         {...items}
                         type="update"
                         id="updates"
@@ -91,7 +91,7 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                         rowID={({ update: u }) => `${u.name} ${u.arch} ${u.available}`}
                         search="Search package, version or advisory"
                     />
-                    <AuditTable<RepositoryRow>
+                    <ItemSection<RepositoryRow>
                         {...items}
                         type="repository"
                         id="repositories"
@@ -105,7 +105,7 @@ export default function PackageAuditView({ projectID, hostID, active }: PluginUI
                         search="Search name, address or file"
                         detail={(row) => <RepositoryDetails row={row} />}
                     />
-                    <AuditTable<KeyRow>
+                    <ItemSection<KeyRow>
                         {...items}
                         type="key"
                         id="keys"

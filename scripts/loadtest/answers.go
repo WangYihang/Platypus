@@ -106,6 +106,23 @@ func (h host) handlers(plugins []*v2pb.PluginInfo, collected func()) agent.Agent
 	}
 }
 
+// hanging is the agent of a host that is connected but answers nothing.
+func hanging() agent.AgentHandlerDeps {
+	return agent.AgentHandlerDeps{
+		RPC: agent.AgentRPCHandlers{
+			SysInfo: func(ctx context.Context, _ *v2pb.SysInfoRequest) *v2pb.SysInfoResponse { <-ctx.Done(); return nil },
+			PluginCall: func(ctx context.Context, _ *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+				<-ctx.Done()
+				return nil
+			},
+		},
+		PluginMgmt: func(ctx context.Context, _ io.ReadWriteCloser, _ *v2pb.PluginMgmtRequest) error {
+			<-ctx.Done()
+			return ctx.Err()
+		},
+	}
+}
+
 // echo is a terminal that shows what is typed.
 func echo(stream io.ReadWriteCloser) error {
 	defer func() { _ = stream.Close() }()

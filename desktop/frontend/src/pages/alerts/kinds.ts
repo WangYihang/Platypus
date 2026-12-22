@@ -50,7 +50,7 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         label: "New security finding",
         view: "security",
         when: (p) =>
-            `A security scan, the SSH audit or the collection of autostart, containers, credential files or network security finds a new kind of problem on a host, of ${orWorse(p.min_severity)}.`,
+            `A security scan, the SSH audit or the collection of autostart, containers, credential files, network security or Git repositories finds a new kind of problem on a host, of ${orWorse(p.min_severity)}.`,
         params: { min_severity: "high" },
         severity: "high",
     },

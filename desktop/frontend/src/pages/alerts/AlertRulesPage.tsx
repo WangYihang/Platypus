@@ -113,7 +113,7 @@ function Freshness({ every }: { every: number }) {
                     {every > 0
                         ? `Logins and the SSH audit are collected every ${every === 3600 ? "hour" : formatSeconds(every)}, so an alert on them can be that late.`
                         : "Scheduled collection is off: logins and the SSH audit are only collected when an agent connects or someone asks."}{" "}
-                    Autostart, containers, credential files and network security are collected less often, once a day by
+                    Autostart, containers, credential files, network security and Git repositories are collected less often, once a day by
                     default. A full security scan runs only when someone starts it.
                 </li>
                 <li>

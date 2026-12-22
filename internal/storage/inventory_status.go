@@ -31,6 +31,10 @@ const (
 	InventoryKindPackageAudit = "package_audit"
 	// InventoryKindHardware: hardware, kernel modules and boot health (#449).
 	InventoryKindHardware = "hardware"
+	// InventoryKindDeveloperTools: runtimes and tools with their versions (#452).
+	InventoryKindDeveloperTools = "developer_tools"
+	// InventoryKindGitRepositories: Git repositories and their remotes (#448).
+	InventoryKindGitRepositories = "git_repositories"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

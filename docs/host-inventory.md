@@ -34,8 +34,11 @@ and images; a seventh, [credential files](#credential-files), who can get
 at the files that tools keep credentials in; an eighth, [network
 security](#network-security), what can be reached on it; a ninth, [updates and
 package trust](#updates-and-package-trust), how far behind its packages
-are; a tenth, [hardware](#hardware), the hardware, kernel modules and boot health.
-**Containers**, **Updates & trust** and **Hardware** are under *System*, the others are under
+are; a tenth, [hardware](#hardware), the hardware, kernel modules and boot health; an
+eleventh, [developer tools](#developer-tools), its language runtimes and tools;
+a twelfth, [Git repositories](#git-repositories).
+**Containers**, **Updates & trust**, **Hardware**, **Developer tools** and **Repositories** are
+under *System*, the others are under
 *Security & network*. **SSH** shows the findings, the settings sshd
 runs with, the host keys, and who can log in with which key, each with its
 last login. **Logins** shows a summary, what the timeline does not cover,
@@ -385,6 +388,7 @@ installed on every Linux host.
 | `at` | the queues in `/var/spool/cron/atjobs` and `/var/spool/at` |
 | `systemd` | unit files and drop-ins of services, timers, sockets and paths, of the system and of users |
 | `init` | `/etc/rc.local`, `/etc/init.d` with the links in `/etc/rc?.d` |
+| `preload` | `/etc/ld.so.preload`: libraries that glibc loads into every program |
 | `shell` | the startup files of bash and zsh and of X sessions, in `/etc` and in each home |
 | `ssh` | `/etc/ssh/sshrc`, `~/.ssh/rc` |
 | `desktop` | `/etc/xdg/autostart`, `~/.config/autostart` |
@@ -403,10 +407,12 @@ A systemd unit is listed when something starts it or when it is not from
 a package directory. Units from packages that nothing starts, masked
 units, and init scripts that a unit replaces are only counted (`counts`).
 
-**Not looked at**: PAM, udev rules, kernel modules, `ld.so.preload`,
+**Not looked at**: PAM, udev rules, kernel modules,
 `inittab`, transient systemd units, and the hooks of package managers,
 network managers and git. No finding is no proof that nothing is hidden
-there.
+there. The security scan compares the kernel's lists of processes and
+modules (its `integrity` checks) and reports what is missing from one of
+them; what hides from all of them stays hidden.
 
 *Services* and *Scheduled tasks* stay as they are: they ask the host now,
 and Services can start and stop units. Autostart is as of the last
@@ -862,6 +868,88 @@ of their own; the firmware of devices; GPUs beyond their PCI entry.
 
 Pages hold 50 rows by default, at most 200.
 
+## Developer tools
+
+`com.platypus.sys-devtools-linux` (#452) lists the language runtimes and
+developer tools of a host with every version, as the kind `developer_tools`.
+It is installed on every Linux host.
+
+**No tool is started.** A tool can be a user's own file or a shim that loads
+a project's settings, and the agent is often root. Versions come from files:
+
+| From | Tools |
+|---|---|
+| packages (dpkg, apk, pacman; with RPM from `/usr/bin/rpm`, the one program it may run) | all of them |
+| the directories of Go, Java and .NET, and the headers of Node.js and Python in `/usr/local` | those |
+| pyenv, rbenv, goenv, nvm, fnm, Volta, rustup, SDKMAN, asdf, mise and uv, in homes, `/opt` and `/usr/local` | what each has installed |
+
+It looks for Python, Node.js, Go, Rust, Java, .NET, Ruby, PHP and Perl, and
+for git, docker, podman, kubectl, helm, terraform, gcc, clang, make, cmake and
+ninja. A program that none of this explains, such as a `kubectl` copied to
+`/usr/local/bin`, is listed without a version.
+
+`default` says what the plain name leads to: for the system the first hit in
+the usual directories, for a user what the version manager is set to. A shell
+can still change `PATH`, and the settings of mise and uv are not read.
+
+There are no findings: whether a version is still supported is not judged.
+*Copy list* in the view copies every version as text.
+
+**Not covered**: tools in project directories (virtual environments,
+`node_modules`), containers and other places.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/developer-tools` (counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/developer-tools/items` (`type`, `user`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/developer-tools/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Limits per collection: 20 000
+versions, 1 000 in one home, 200 of one version manager.
+
+## Git repositories
+
+`com.platypus.sys-git-repos-linux` (#448) finds the Git repositories of a
+host, as the kind `git_repositories`: path, owner, branch, commit, upstream,
+remotes, when `HEAD` last moved, and what was begun and not ended, such as a
+rebase. It is installed on every Linux host.
+
+**Git is not run.** In somebody else's repository, `git status` can start
+programs that its owner chose. So the collector reads the few files that say
+the above, and three things are not known: whether files are changed, how far
+a branch is ahead, and who made the last commit. Whether the branch is where
+its upstream was at the last fetch is known. Commits, messages, stashes and
+files are not read.
+
+It looks in every home, `/srv`, `/opt` and `/var/www`, six directories deep and
+in at most 3 000 directories for each one directly in them, and says where it
+stopped. It does not follow links or enter network file systems, hidden
+directories, `node_modules` and the like, or repositories: submodules are only
+noted.
+
+**No credential leaves the host.** User name, password, query and fragment are
+taken out of the address of a remote; `credential` says that there was one.
+
+| Check (`git_repositories.…`) | Severity |
+|---|---|
+| `credential_in_config` (the address of a remote, or a header, has a password or token) | high |
+| `writable_by_others` (every user can write to `.git` or its configuration, and so choose what git runs) | high |
+| `in_web_root` (it is in `/var/www`; nobody asked the web server) | medium |
+
+The findings are part of the *Security* findings by the same rules as those of
+the [SSH audit](#ssh-audit). `traits` are no findings: `shallow`,
+`submodules`, `hooks` (active ones) and `runs_programs` (settings that start
+programs).
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET hosts/{hid}/git-repositories` (findings, counts, warnings) | `inventory:read` |
+| `GET hosts/{hid}/git-repositories/items` (`type`, `user`, `flag`, `flagged=true`, `q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/git-repositories/refresh` | `inventory:refresh` |
+
+Pages hold 50 rows by default, at most 200. Limits per collection: 20 000
+repositories, 500 in one home, 20 remotes of one repository.
+
 ## Requirements
 
 - **Linux.** Only the Linux collectors are installed by default. On
@@ -888,10 +976,10 @@ Pages hold 50 rows by default, at most 200.
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust and Hardware views, serial numbers masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories and Hardware views, serial numbers masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates and hardware on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -982,8 +1070,10 @@ containers (`inventory.containers.view`, `inventory.containers.list`,
 `inventory.containers.images`, `inventory.containers.refresh`), of
 credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
 network security (`inventory.network_security.view`, `.list`, `.refresh`), of
-updates (`inventory.package_audit.view`, `.list`, `.refresh`), and of hardware
-(`inventory.hardware.view`, `.list`, `.refresh`).
+updates (`inventory.package_audit.view`, `.list`, `.refresh`), of hardware
+(`inventory.hardware.view`, `.list`, `.refresh`), of developer tools
+(`inventory.developer_tools.view`, `.list`, `.refresh`) and of Git repositories
+(`inventory.git_repositories.view`, `.list`, `.refresh`).
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
 `inventory.history.search`, `inventory.auth.search`) and exports
 (`inventory.env.export`, `inventory.history.export`,
@@ -1010,6 +1100,8 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_network_security`, `list_host_network_security`,
 `get_host_package_audit`, `list_host_package_audit`,
 `get_host_hardware`, `list_host_hardware`,
+`get_host_developer_tools`, `list_host_developer_tools`,
+`get_host_git_repositories`, `list_host_git_repositories`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, serial numbers, and login names that may be passwords, are masked for every caller unless the server runs
 with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` exist only with
@@ -1017,13 +1109,13 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates and hardware are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files and hardware; `0` turns the schedule off for **every** kind |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, network security, hardware, developer tools and Git repositories; `0` turns the schedule off for **every** kind |
 | `inventory.access_interval_hours` | 1 | SSH audit and login events, which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
@@ -1042,13 +1134,14 @@ is not counted as a failure.
 A server runs at most 8 collections on connect at once; the others wait
 for their turn. When many hosts come back together, as after a restart,
 this takes a while: two to four minutes for 1,000 hosts in our
-[measurements](performance.md).
+[measurements](performance.md). A host that does not answer holds up the
+others for 5 seconds at most each time it is asked.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit` or `hardware` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools` or `git_repositories` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
 when `collect` leaves that kind out. *Collect now* still works; mode
@@ -1112,7 +1205,7 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
@@ -1268,7 +1361,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust) and [hardware](#hardware) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools) and [Git repositories](#git-repositories) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|
