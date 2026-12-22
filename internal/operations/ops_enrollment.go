@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -199,7 +200,7 @@ func (s *Service) registerEnrollment() {
 // needEnrollment returns the enrollment service, or unsupported.
 func (s *Service) needEnrollment() (*enrollment.Service, error) {
 	if s.enrollment == nil {
-		return nil, Errorf(KindUnsupported, "enrollment not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "enrollment not configured")
 	}
 	return s.enrollment, nil
 }
@@ -228,7 +229,7 @@ func (s *Service) issueEnrollmentToken(ctx context.Context, c *Call, req *IssueE
 		BindingMachineID: req.BindingMachineID, BindingHostAlias: req.BindingHostAlias,
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "issue pat", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "issue pat", Err: err}
 	}
 	c.setTarget("pat_token", res.TokenID, res.TokenID)
 	return res, nil
@@ -257,7 +258,7 @@ func (s *Service) getEnrollmentToken(ctx context.Context, c *Call, req *Enrollme
 		Limit:      200,
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list redemption events", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list redemption events", Err: err}
 	}
 	return &EnrollmentTokenDetail{Token: tok, Events: events}, nil
 }
@@ -271,10 +272,10 @@ func (s *Service) revokeEnrollmentToken(ctx context.Context, c *Call, req *Enrol
 	c.setMeta("reason", req.Reason)
 	err = svc.RevokeEnrollmentToken(ctx, req.TokenID, c.Caller.UserID, req.Reason)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "%s not found", ObjectEnrollmentToken)
+		return nil, Errorf(apierror.CodeNotFound, "%s not found", ObjectEnrollmentToken)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "revoke pat", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke pat", Err: err}
 	}
 	return &Done{}, nil
 }
@@ -282,7 +283,7 @@ func (s *Service) revokeEnrollmentToken(ctx context.Context, c *Call, req *Enrol
 // errAgentHost is the refusal of an install link whose server endpoint
 // agents could not reach this server on.
 func errAgentHost(host string) error {
-	return Errorf(KindInvalidArgument, "server_endpoint host %s is not a hostname this server answers agents on; "+
+	return Errorf(apierror.CodeInvalidArgument, "server_endpoint host %s is not a hostname this server answers agents on; "+
 		"use the host of --external-addr or add it with --agent-hostname", host)
 }
 
@@ -307,7 +308,7 @@ func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueI
 		AutoApprove: req.AutoApprove, PluginSpecs: req.PluginSpecs,
 	})
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "issue install artifact", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "issue install artifact", Err: err}
 	}
 	c.setTarget("install_download", res.DownloadID, res.DownloadID)
 	return res, nil
@@ -329,7 +330,7 @@ func (s *Service) getInstallArtifact(ctx context.Context, c *Call, req *InstallA
 	tok, _ := c.Object.(*storage.InstallDownloadToken)
 	events, err := s.db.InstallDownloadEvents().ListByDownload(ctx, req.DownloadID, 200)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list events", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list events", Err: err}
 	}
 	return &InstallArtifactDetail{Artifact: tok, Events: events}, nil
 }
@@ -343,10 +344,10 @@ func (s *Service) revokeInstallArtifact(ctx context.Context, c *Call, req *Insta
 	c.setMeta("reason", req.Reason)
 	err = svc.RevokeInstallDownload(ctx, req.DownloadID, c.Caller.UserID, req.Reason)
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, Errorf(KindNotFound, "%s not found", ObjectInstallArtifact)
+		return nil, Errorf(apierror.CodeNotFound, "%s not found", ObjectInstallArtifact)
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "revoke install artifact", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke install artifact", Err: err}
 	}
 	return &Done{}, nil
 }
@@ -355,14 +356,14 @@ func (s *Service) revokeInstallArtifact(ctx context.Context, c *Call, req *Insta
 // the project.
 func errDuplicatePreset(c *Call) error {
 	c.setOutcome(storage.OutcomeDenied, "duplicate name")
-	return Errorf(KindConflict, "a preset with that name already exists in this project")
+	return Errorf(apierror.CodeAlreadyExists, "a preset with that name already exists in this project")
 }
 
 // validPresetName trims the name and requires one.
 func validPresetName(f *PresetFields) error {
 	f.Name = strings.TrimSpace(f.Name)
 	if f.Name == "" {
-		return Errorf(KindInvalidArgument, "name is required")
+		return Errorf(apierror.CodeInvalidArgument, "name is required")
 	}
 	f.ServerEndpoint = strings.TrimSpace(f.ServerEndpoint)
 	return nil
@@ -384,7 +385,7 @@ func (s *Service) createPreset(ctx context.Context, c *Call, req *CreatePresetRe
 	c.Meta = metaOf(req.PresetFields)
 	id, err := storage.NewPresetID()
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "id gen", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "id gen", Err: err}
 	}
 	c.setTarget("enrollment_preset", id, id)
 	now := time.Now().UTC()
@@ -396,7 +397,7 @@ func (s *Service) createPreset(ctx context.Context, c *Call, req *CreatePresetRe
 		if storage.IsUniqueViolation(err) {
 			return nil, errDuplicatePreset(c)
 		}
-		return nil, &Error{Kind: KindInternal, Msg: "create preset", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create preset", Err: err}
 	}
 	return p, nil
 }
@@ -404,7 +405,7 @@ func (s *Service) createPreset(ctx context.Context, c *Call, req *CreatePresetRe
 func (s *Service) listPresets(ctx context.Context, _ *Call, req *ProjectRequest) (*Presets, error) {
 	rows, err := s.db.EnrollmentPresets().ListByProject(ctx, req.Project)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list presets", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list presets", Err: err}
 	}
 	return &Presets{Presets: rows}, nil
 }
@@ -428,9 +429,9 @@ func (s *Service) updatePreset(ctx context.Context, c *Call, req *UpdatePresetRe
 		case storage.IsUniqueViolation(err):
 			return nil, errDuplicatePreset(c)
 		case errors.Is(err, storage.ErrNotFound):
-			return nil, Errorf(KindNotFound, "%s not found", ObjectPreset)
+			return nil, Errorf(apierror.CodeNotFound, "%s not found", ObjectPreset)
 		}
-		return nil, &Error{Kind: KindInternal, Msg: "update preset", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "update preset", Err: err}
 	}
 	return p, nil
 }
@@ -438,7 +439,7 @@ func (s *Service) updatePreset(ctx context.Context, c *Call, req *UpdatePresetRe
 func (s *Service) deletePreset(ctx context.Context, c *Call, req *PresetRequest) (*Done, error) {
 	c.setTarget("enrollment_preset", req.PresetID, req.PresetID)
 	if err := s.db.EnrollmentPresets().Delete(ctx, req.PresetID); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "delete preset", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete preset", Err: err}
 	}
 	return &Done{}, nil
 }
@@ -453,7 +454,7 @@ func (s *Service) seedPresets(ctx context.Context, c *Call, req *SeedPresetsRequ
 	}
 	rows, err := s.db.EnrollmentPresets().SeedSystemPresets(ctx, req.Project, platforms, time.Now().UTC(), c.Caller.UserID)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "seed presets", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "seed presets", Err: err}
 	}
 	return &Presets{Presets: rows}, nil
 }

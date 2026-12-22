@@ -17,6 +17,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -233,7 +234,7 @@ func (b *terminalBridge) run(stream io.Reader) error {
 		case p, ok := <-output:
 			if !ok {
 				_ = b.show(det.Flush())
-				return readErr
+				return b.ended(readErr)
 			}
 			if b.showOrTransfer(&det, p) != nil {
 				return nil // the browser is gone
@@ -243,8 +244,21 @@ func (b *terminalBridge) run(stream io.Reader) error {
 				return nil
 			}
 		case <-b.ctx.Done():
-			return context.Cause(b.ctx)
+			return b.ended(nil)
 		}
+	}
+}
+
+// ended is why the terminal ends, nil when the browser is gone. Stopping
+// the bridge also closes the stream, so readErr counts only without it.
+func (b *terminalBridge) ended(readErr error) error {
+	switch err := context.Cause(b.ctx); {
+	case err == nil:
+		return readErr
+	case errors.Is(err, context.Canceled):
+		return nil
+	default:
+		return err
 	}
 }
 
@@ -273,15 +287,12 @@ func (b *terminalBridge) isPaused() bool {
 }
 
 // readProcessOutput passes the output of the agent's process on until it
-// exits.
+// exits. An end without that is a linkLostError.
 func readProcessOutput(stream io.Reader, output chan<- []byte, done <-chan struct{}) error {
 	for {
 		var f v2pb.ProcessFrame
 		if err := link.ReadFrame(stream, &f); err != nil {
-			if errors.Is(err, io.EOF) {
-				return nil
-			}
-			return err
+			return &linkLostError{err}
 		}
 		var p []byte
 		switch v := f.Payload.(type) {
@@ -443,9 +454,9 @@ func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) (after []byte, 
 // reason says why a transfer ended.
 func (t *terminalTransfer) reason(err error) string {
 	switch {
-	case operations.KindOf(err) == operations.KindForbidden && t.kind == zmodem.HostSends:
+	case operations.KindOf(err) == apierror.CodeForbidden && t.kind == zmodem.HostSends:
 		return "download refused: needs the permission files:read"
-	case operations.KindOf(err) == operations.KindForbidden:
+	case operations.KindOf(err) == apierror.CodeForbidden:
 		return "upload refused: needs the permission files:write"
 	case errors.Is(err, errHostBlocked):
 	case t.ctx.Err() != nil, errors.Is(err, context.Canceled):

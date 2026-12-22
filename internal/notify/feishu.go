@@ -2,6 +2,7 @@ package notify
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -102,16 +103,7 @@ func (f *FeishuWebhook) Notify(ctx context.Context, n Notification) error {
 	if f == nil || f.webhookURL == "" {
 		return errors.New("feishu webhook: url is not configured")
 	}
-	payload := feishuPayload{
-		MsgType: "interactive",
-		Card:    buildFeishuCard(n),
-	}
-	if f.secret != "" {
-		ts := strconv.FormatInt(f.now().Unix(), 10)
-		payload.Timestamp = ts
-		payload.Sign = feishuSign(ts, f.secret)
-	}
-	body, err := json.Marshal(payload)
+	body, err := FeishuMessage(n, f.secret, f.now())
 	if err != nil {
 		return fmt.Errorf("feishu webhook: encode: %w", err)
 	}
@@ -129,19 +121,42 @@ func (f *FeishuWebhook) Notify(ctx context.Context, n Notification) error {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("feishu webhook: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
 	}
+	code, msg, err := FeishuResult(respBody)
+	if err != nil {
+		return fmt.Errorf("feishu webhook: decode response: %w", err)
+	}
+	if code != 0 {
+		return fmt.Errorf("feishu webhook: code %d: %s", code, msg)
+	}
+	return nil
+}
+
+// FeishuMessage encodes n for a custom bot, signed when secret is set.
+func FeishuMessage(n Notification, secret string, now time.Time) ([]byte, error) {
+	payload := feishuPayload{MsgType: "interactive", Card: buildFeishuCard(n)}
+	if secret != "" {
+		payload.Timestamp = strconv.FormatInt(now.Unix(), 10)
+		payload.Sign = feishuSign(payload.Timestamp, secret)
+	}
+	return json.Marshal(payload)
+}
+
+// FeishuResult reads what a bot answered with HTTP 200: its own code,
+// which is 0 when it took the message.
+func FeishuResult(answer []byte) (code int, msg string, err error) {
 	var result feishuResponse
-	if len(bytes.TrimSpace(respBody)) > 0 {
-		if err := json.Unmarshal(respBody, &result); err != nil {
-			return fmt.Errorf("feishu webhook: decode response: %w", err)
+	if len(bytes.TrimSpace(answer)) > 0 {
+		if err := json.Unmarshal(answer, &result); err != nil {
+			return 0, "", err
 		}
 	}
 	if result.Code != nil && *result.Code != 0 {
-		return fmt.Errorf("feishu webhook: code %d: %s", *result.Code, result.Msg)
+		return *result.Code, result.Msg, nil
 	}
-	if result.StatusCode != nil && *result.StatusCode != 0 {
-		return fmt.Errorf("feishu webhook: code %d: %s", *result.StatusCode, result.StatusMessage)
+	if result.StatusCode != nil {
+		return *result.StatusCode, result.StatusMessage, nil
 	}
-	return nil
+	return 0, "", nil
 }
 
 func buildFeishuCard(n Notification) feishuCard {
@@ -154,10 +169,14 @@ func buildFeishuCard(n Notification) feishuCard {
 		body = title
 	}
 	elements := make([]any, 0, 3)
+	tag := "lark_md"
+	if n.Plain {
+		tag = "plain_text"
+	}
 	if body != "" {
 		elements = append(elements, feishuDiv{
 			Tag:  "div",
-			Text: feishuText{Tag: "lark_md", Content: body},
+			Text: feishuText{Tag: tag, Content: body},
 		})
 	}
 	if body != "" && n.URL != "" {
@@ -168,7 +187,7 @@ func buildFeishuCard(n Notification) feishuCard {
 			Tag: "action",
 			Actions: []feishuButton{{
 				Tag:  "button",
-				Text: feishuText{Tag: "plain_text", Content: "查看主机"},
+				Text: feishuText{Tag: "plain_text", Content: cmp.Or(n.LinkText, "查看主机")},
 				Type: feishuButtonType(n.Event),
 				URL:  n.URL,
 			}},

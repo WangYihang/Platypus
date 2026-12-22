@@ -51,6 +51,10 @@ type Runtime struct {
 	OpenAPI []string `json:"open_api,omitempty" jsonschema:"Addresses where the Docker API listens without client certificates."`
 }
 
+// Unanswered says that the runtime is there and none of its containers is
+// known.
+func (r Runtime) Unanswered() bool { return r.Status != StatusOK && r.Status != StatusMissing }
+
 // Asleep says that a container does not run now.
 func Asleep(state string) bool {
 	return !slices.Contains([]string{"running", "paused", "restarting"}, state)

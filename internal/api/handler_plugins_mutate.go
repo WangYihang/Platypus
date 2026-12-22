@@ -20,6 +20,24 @@ type uninstallRequest struct {
 // is true the plugin's per-id state/ subdir is removed too;
 // otherwise it survives for a future reinstall (subject to the Phase 2
 // state-relocation noted in registry_lifecycle.go).
+//
+// @Summary     Remove a plugin from a host
+// @Description Needs plugins:manage.
+// @ID          uninstall_plugin
+// @Tags        plugins
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       plugin_id path string true "Plugin ID"
+// @Param       body body uninstallRequest false "purge_state also deletes the data of the plugin"
+// @Success     200 {object} object{status=string,plugin_id=string}
+// @Failure     400 {object} errorJSON "the agent has no such plugin"
+// @Failure     403 {object} deniedJSON "missing plugins:manage"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id} [delete]
 func (h *AgentPluginsHandler) Uninstall(c *gin.Context) {
 	pluginID := c.Param("plugin_id")
 	var body uninstallRequest
@@ -29,7 +47,7 @@ func (h *AgentPluginsHandler) Uninstall(c *gin.Context) {
 		HostTarget: restAgentTarget(c), PluginID: pluginID, PurgeState: body.PurgeState,
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "plugin_id": pluginID})
@@ -43,6 +61,24 @@ type enableRequest struct {
 // Enable handles PATCH .../plugins/:plugin_id with body {enabled: bool}.
 // Disabled plugins stay loaded (cheap) but Invoke returns
 // "plugin disabled" without entering the wasm runtime.
+//
+// @Summary     Turn a plugin on or off
+// @Description A plugin that is off stays installed. Needs plugins:manage.
+// @ID          enable_plugin
+// @Tags        plugins
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       plugin_id path string true "Plugin ID"
+// @Param       body body enableRequest true "On or off"
+// @Success     200 {object} object{status=string,plugin_id=string,enabled=bool}
+// @Failure     400 {object} errorJSON "invalid body, or the agent has no such plugin"
+// @Failure     403 {object} deniedJSON "missing plugins:manage"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     502 {object} errorJSON "the agent failed"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id} [patch]
 func (h *AgentPluginsHandler) Enable(c *gin.Context) {
 	pluginID := c.Param("plugin_id")
 	req := &operations.EnablePluginRequest{HostTarget: restAgentTarget(c), PluginID: pluginID}
@@ -53,7 +89,7 @@ func (h *AgentPluginsHandler) Enable(c *gin.Context) {
 	req.Enabled = body.Enabled
 
 	if _, err := h.ops.EnablePlugin.Do(c.Request.Context(), restCaller(c), req); err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "plugin_id": pluginID, "enabled": body.Enabled})

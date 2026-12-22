@@ -135,7 +135,7 @@ func TestPluginUpgradeRoutes_ApprovalFlow(t *testing.T) {
 	status, raw = e.do(t, http.MethodPost, e.plugin("/upgrade"), `{"version":"2.0.0"}`)
 	var refused scopeChangeJSON
 	_ = json.Unmarshal(raw, &refused)
-	if status != http.StatusConflict || refused.Code != operations.CodeScopeChangeNeedsApproval ||
+	if status != http.StatusConflict || string(refused.Code) != operations.CodeScopeChangeNeedsApproval ||
 		refused.PluginID != upgradeTestPlugin || refused.Version != "2.0.0" ||
 		refused.ScopeChange == nil || refused.ScopeChange.Digest != ch.Digest {
 		t.Fatalf("unapproved upgrade %d: %s", status, raw)

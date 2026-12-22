@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/logfwd"
@@ -127,7 +128,7 @@ func TestAdminOperationsAuthorizationMatrix(t *testing.T) {
 			if got, exp := err == nil, slices.Contains(ok, op); got != exp {
 				t.Errorf("%s %s: authorized=%v want %v (err %v)", role, op, got, exp, err)
 			}
-			if err != nil && KindOf(err) != KindForbidden {
+			if err != nil && KindOf(err) != apierror.CodeForbidden {
 				t.Errorf("%s %s: refusal kind %s (%v)", role, op, KindOf(err), err)
 			}
 		}
@@ -196,7 +197,7 @@ func TestAdminOperationsGrantOnlyHeldPermissions(t *testing.T) {
 		"add project admin":  f.svc.AddMember.Check(ctx, settings, &AddMemberRequest{Project: "A", UserID: "u-target", Role: admin}),
 		"add project viewer": f.svc.AddMember.Check(ctx, settings, &AddMemberRequest{Project: "A", UserID: "u-target", Role: viewer}),
 	} {
-		if KindOf(err) != KindForbidden || !strings.Contains(err.Error(), "you do not hold") {
+		if KindOf(err) != apierror.CodeForbidden || !strings.Contains(err.Error(), "you do not hold") {
 			t.Errorf("%s: %v, want refused", name, err)
 		}
 	}
@@ -244,7 +245,7 @@ func TestAdminOperationsCallHooks(t *testing.T) {
 	if _, err := f.svc.UpdateUser.Do(ctx, f.callers["admin"], &UpdateUserRequest{UserID: "u-global-admin", Password: &pw}); !Refused(err) {
 		t.Fatalf("project admin reset a password: %v", err)
 	}
-	if _, err := f.svc.SetLogForwardLevel.Do(ctx, ga, &SetLogForwardLevelRequest{Project: "A", Level: bad}); KindOf(err) != KindInvalidArgument {
+	if _, err := f.svc.SetLogForwardLevel.Do(ctx, ga, &SetLogForwardLevelRequest{Project: "A", Level: bad}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("bad level: %v", err)
 	}
 	if users != nil || level != logfwd.LevelWarn {

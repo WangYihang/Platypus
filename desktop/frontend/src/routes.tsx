@@ -1,6 +1,5 @@
 import { ReactNode, Suspense, lazy } from "react";
 import {
-    Navigate,
     RouteObject,
     createBrowserRouter,
     useRouteError,
@@ -9,7 +8,7 @@ import {
 import { font, palette } from "./layout/theme";
 import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
-import Redirect from "./layout/Redirect";
+import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
@@ -35,6 +34,7 @@ const HostViewRoute = lazy(() => import("./routes/HostViewRoute"));
 const AlertsShell = lazy(() => import("./pages/alerts/AlertsShell"));
 const AlertsPage = lazy(() => import("./pages/alerts/AlertsPage"));
 const AlertRulesPage = lazy(() => import("./pages/alerts/AlertRulesPage"));
+const AlertChannelsPage = lazy(() => import("./pages/alerts/AlertChannelsPage"));
 const ActivityShell = lazy(() => import("./pages/ActivityShell"));
 const SessionsPanel = lazy(() => import("./pages/fleet/SessionsPanel"));
 const ActivitiesPage = lazy(() => import("./pages/ActivitiesPage"));
@@ -217,6 +217,7 @@ export const routeTree: RouteObject[] = [
                                     { index: true, element: <Redirect to={`${PROJECT}/alerts/list`} query="state=open" /> },
                                     { path: "list", element: withSuspense(<AlertsPage />) },
                                     { path: "rules", element: withSuspense(<AlertRulesPage />) },
+                                    { path: "channels", element: withSuspense(<AlertChannelsPage />) },
                                 ],
                             },
                             {
@@ -260,7 +261,7 @@ export const routeTree: RouteObject[] = [
                 ],
             },
             // Catch-all → projects landing.
-            { path: "*", element: <Navigate to="/projects" replace /> },
+            { path: "*", element: <Goto to="/projects" /> },
         ],
     },
 ];

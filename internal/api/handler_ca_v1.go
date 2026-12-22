@@ -84,7 +84,7 @@ func toCertItem(c *storage.IssuedCert, now time.Time) issuedCertItem {
 
 func writeCA(c *gin.Context, ca *storage.ProjectCA, err error) {
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, caResponse{
@@ -98,6 +98,19 @@ func writeCA(c *gin.Context, ca *storage.ProjectCA, err error) {
 
 // GetCA handles GET /api/v1/projects/:pid/ca. 404 until an admin
 // initialises the CA with POST.
+//
+// @Summary     Get the certificate authority of a project
+// @Description It signs the certificates of the agents. Needs projects:pki.
+// @ID          get_project_ca
+// @Tags        pki
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} caResponse
+// @Failure     403 {object} deniedJSON "missing projects:pki"
+// @Failure     404 {object} errorJSON "no such project, or it has no authority yet"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/ca [get]
 func (h *CAHandler) GetCA(c *gin.Context) {
 	ca, err := h.ops.GetCA.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	writeCA(c, ca, err)
@@ -105,6 +118,19 @@ func (h *CAHandler) GetCA(c *gin.Context) {
 
 // InitCA handles POST /api/v1/projects/:pid/ca. Idempotent: again, it
 // returns the existing CA.
+//
+// @Summary     Create the certificate authority of a project
+// @Description Answers the existing one if there is one. Needs projects:pki.
+// @ID          init_project_ca
+// @Tags        pki
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} caResponse
+// @Failure     403 {object} deniedJSON "missing projects:pki"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/ca [post]
 func (h *CAHandler) InitCA(c *gin.Context) {
 	ca, err := h.ops.InitCA.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	writeCA(c, ca, err)
@@ -114,12 +140,29 @@ func (h *CAHandler) InitCA(c *gin.Context) {
 // ?active=true (default) hides revoked and expired rows. Paged (#518),
 // highest serial first: ?limit= (default 50, at most 200) and ?cursor=
 // (next_cursor of the previous page).
+//
+// @Summary     List the certificates of agents
+// @Description Highest serial number first. Needs projects:pki.
+// @ID          list_issued_certs
+// @Tags        pki
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       active query bool false "false: also revoked and expired ones (default true)"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{certs=[]issuedCertItem,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing projects:pki"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/certs [get]
 func (h *CAHandler) ListCerts(c *gin.Context) {
 	res, err := h.ops.ListCerts.Do(c.Request.Context(), restCaller(c), &operations.ListCertsRequest{
 		Project: c.Param("pid"), ActiveOnly: c.DefaultQuery("active", "true") == "true", ListPage: listPage(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]issuedCertItem, 0, len(res.Certs))
@@ -130,33 +173,57 @@ func (h *CAHandler) ListCerts(c *gin.Context) {
 }
 
 // RevokeCert handles DELETE /api/v1/projects/:pid/certs/:serial.
-// Idempotent; an unknown serial is a bare 404.
+// Idempotent; an unknown serial is a 404.
+//
+// @Summary     Revoke a certificate of an agent
+// @Description Its agent cannot connect with it again. Revoking it again changes nothing.
+// @Description Needs projects:pki.
+// @ID          revoke_issued_cert
+// @Tags        pki
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       serial path string true "Serial number"
+// @Param       reason query string false "Why, for the activity log"
+// @Success     204
+// @Failure     400 {object} errorJSON "the serial number is not a number"
+// @Failure     403 {object} deniedJSON "missing projects:pki"
+// @Failure     404 {object} errorJSON "no such project or certificate"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/certs/{serial} [delete]
 func (h *CAHandler) RevokeCert(c *gin.Context) {
 	caller := restCaller(c)
 	req := &operations.RevokeCertRequest{Project: c.Param("pid"), Reason: c.Query("reason")}
 	serial, err := strconv.ParseInt(c.Param("serial"), 10, 64)
 	if err != nil {
-		writeUnparsed(c, h.ops.RevokeCert.Check(c.Request.Context(), caller, req), http.StatusBadRequest, gin.H{"error": "invalid serial"})
+		writeUnparsed(c, h.ops.RevokeCert.Check(c.Request.Context(), caller, req), "invalid serial")
 		return
 	}
 	req.Serial = serial
 	_, err = h.ops.RevokeCert.Do(c.Request.Context(), caller, req)
-	switch {
-	case operations.KindOf(err) == operations.KindNotFound && !operations.Refused(err):
-		c.Status(http.StatusNotFound)
-	case err != nil:
-		writeOpJSONError(c, err)
-	default:
-		c.Status(http.StatusNoContent)
-	}
+	writeDone(c, err)
 }
 
 // CRL handles GET /api/v1/projects/:pid/crl: the project's RFC 5280
 // CRL, DER by default, PEM with ?format=pem.
+//
+// @Summary     Get the list of revoked certificates
+// @Description An RFC 5280 list, as DER or PEM. Needs projects:pki.
+// @ID          build_crl
+// @Tags        pki
+// @Produce     application/pkix-crl,application/x-pem-file,json
+// @Param       pid path string true "Project ID"
+// @Param       format query string false "pem for PEM; DER without it" Enums(pem)
+// @Success     200 {file} file
+// @Failure     403 {object} deniedJSON "missing projects:pki"
+// @Failure     404 {object} errorJSON "no such project, or it has no authority yet"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/crl [get]
 func (h *CAHandler) CRL(c *gin.Context) {
 	res, err := h.ops.BuildCRL.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	if c.Query("format") == "pem" {

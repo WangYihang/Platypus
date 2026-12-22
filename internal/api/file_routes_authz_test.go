@@ -119,7 +119,7 @@ func TestFileRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 	for _, tc := range cases {
 		status, body := e.call(t, tc.role, tc.method, tc.url)
-		if status != tc.status || (tc.body != "" && body != tc.body) {
+		if status != tc.status || (tc.body != "" && !isAnswer(status, body, tc.body)) {
 			t.Errorf("%s: %d %s, want %d %s", tc.name, status, body, tc.status, tc.body)
 		}
 	}
@@ -217,7 +217,7 @@ func TestTransferRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 	for _, tc := range cases {
 		status, body := do(tc.role, tc.method, tc.path)
-		if status != tc.status || (tc.body != "" && body != tc.body) {
+		if status != tc.status || (tc.body != "" && !isAnswer(status, body, tc.body)) {
 			t.Errorf("%s %s %s: %d %s, want %d %s", tc.role, tc.method, tc.path, status, body, tc.status, tc.body)
 		}
 	}
@@ -306,7 +306,7 @@ func TestFileStreamRoutes_DenialsMatchMiddleware(t *testing.T) {
 	}
 	for _, tc := range cases {
 		status, body := do(tc.role, tc.method, tc.suffix, tc.body)
-		if status != tc.status || (tc.want != "" && body != tc.want) {
+		if status != tc.status || (tc.want != "" && !isAnswer(status, body, tc.want)) {
 			t.Errorf("%s %s %s: %d %s, want %d %s", tc.role, tc.method, tc.suffix, status, body, tc.status, tc.want)
 		}
 	}

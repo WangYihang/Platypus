@@ -117,7 +117,6 @@ export default function RecordingsPage() {
                 rowID={(rec) => rec.id}
                 detail={(rec) => <RecordingDetail rec={rec} onPreview={() => setPreviewing(rec)} />}
                 search="Search title, shell, host or operator"
-                refreshable
                 empty={
                     <StateView
                         state="empty"

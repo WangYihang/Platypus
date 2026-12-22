@@ -70,7 +70,11 @@ func TestInspectPluginManifestRejects(t *testing.T) {
 		"bad key":   {"manifest_b64": base64.StdEncoding.EncodeToString([]byte(systemTestManifest)), "publisher_pubkey": "nope"},
 		"too large": {"manifest_b64": strings.Repeat("A", maxInspectBody+4)},
 	} {
-		if code, out := postInspect(t, body); code != http.StatusBadRequest || out["error"] == nil {
+		want := http.StatusBadRequest
+		if name == "too large" {
+			want = http.StatusRequestEntityTooLarge
+		}
+		if code, out := postInspect(t, body); code != want || out["error"] == nil {
 			t.Errorf("%s: code=%d out=%v", name, code, out)
 		}
 	}

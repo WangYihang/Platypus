@@ -28,12 +28,14 @@ const host = {
 const show = (role: string | Permission[]) =>
     renderWithQueryClient(
         <MemoryRouter>
-            <HostHeader host={host} access={accessAs(role)} live refreshing={false} onRefresh={() => {}} />
+            <HostHeader host={host} access={accessAs(role)} live />
         </MemoryRouter>,
     );
 const terminal = () => screen.queryByRole("button", { name: "Open terminal" });
 const archive = async () => {
-    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const more = screen.queryByRole("button", { name: "More actions" });
+    if (!more) return null;
+    await userEvent.click(more);
     return screen.queryByRole("menuitem", { name: /Archive/ });
 };
 

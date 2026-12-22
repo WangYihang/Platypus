@@ -75,7 +75,7 @@ const Approvals = createContext<ReturnType<typeof useApprovalMutations> | null>(
 export default function ApprovalsPage() {
     const project = useCurrentProject();
     // Polled fast, so a host that just enrolled appears within seconds.
-    const { data: hosts, error, isFetching, refetch } = usePendingHosts(project.id, 5000);
+    const { data: hosts, error, refetch } = usePendingHosts(project.id, 5000);
     const canDecide = useAccess(project.id).can("hosts:manage");
     const state = useTableState(NO_FILTERS);
     return (
@@ -89,8 +89,6 @@ export default function ApprovalsPage() {
                 rows={hosts}
                 error={error}
                 refetch={refetch}
-                refreshing={isFetching}
-                refreshable
                 rowID={hostID}
                 search="Search hostname, address or fingerprint"
                 toolbar={<span className="text-xs text-text-muted">Expire after 24 hours</span>}

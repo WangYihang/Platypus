@@ -155,11 +155,10 @@ describe("<FileContextMenu> (row variant, multi-select)", () => {
 });
 
 describe("<FileContextMenu> (empty variant)", () => {
-    it("renders New file / New folder / Upload here / Refresh and dispatches callbacks", () => {
+    it("renders New file / New folder / Upload here and dispatches callbacks", () => {
         const onNewFile = vi.fn();
         const onNewFolder = vi.fn();
         const onUploadHere = vi.fn();
-        const onRefresh = vi.fn();
 
         render(
             <FileContextMenu
@@ -167,7 +166,6 @@ describe("<FileContextMenu> (empty variant)", () => {
                 onNewFile={onNewFile}
                 onNewFolder={onNewFolder}
                 onUploadHere={onUploadHere}
-                onRefresh={onRefresh}
             >
                 <div data-testid="row">empty pane</div>
             </FileContextMenu>,
@@ -184,10 +182,6 @@ describe("<FileContextMenu> (empty variant)", () => {
         openMenu();
         fireEvent.click(screen.getByText(/upload here/i));
         expect(onUploadHere).toHaveBeenCalled();
-
-        openMenu();
-        fireEvent.click(screen.getByText(/^refresh$/i));
-        expect(onRefresh).toHaveBeenCalled();
     });
 
     it("includes a disabled Paste placeholder", () => {

@@ -6,6 +6,7 @@ import { getServerInfo } from "@/lib/api";
 import { getSession, onActiveChange, onSessionChange } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
 import { hostnameFromURL } from "@/lib/servers";
+import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
 import RunningTasks from "./RunningTasks";
 import { TransfersButton } from "./TransfersDrawer";
@@ -36,6 +37,7 @@ export default function StatusBar() {
             return Math.round(performance.now() - start);
         },
         refetchInterval: PING_MS,
+        meta: NOT_OF_PAGE,
         retry: false,
     });
     const server = hostnameFromURL(url);

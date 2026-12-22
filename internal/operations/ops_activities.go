@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -122,7 +123,7 @@ func (s *Service) projectFilter(ctx context.Context, c *Call, f storage.Activity
 	}
 	all, err := s.authz.SeesAllGlobalActivity(ctx, &c.Caller.Principal)
 	if err != nil {
-		return f, &Error{Kind: KindInternal, Msg: "authorization lookup", Err: err}
+		return f, &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
 	if !all {
 		f.GlobalActor = c.Caller.UserID
@@ -157,11 +158,11 @@ func nameActors(ctx context.Context, db *storage.DB, rows []*storage.Activity) e
 	}
 	users, err := db.Users().Names(ctx, distinct(rows, idOf(false)))
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "name users", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "name users", Err: err}
 	}
 	hosts, err := db.Hosts().NamesByAgent(ctx, distinct(rows, idOf(true)))
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "name agents", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "name agents", Err: err}
 	}
 	for _, a := range rows {
 		name := users[a.ActorUser]
@@ -186,7 +187,7 @@ func (s *Service) findActor(ctx context.Context, f *storage.ActivityFilter) erro
 		return nil
 	}
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "find the actor", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "find the actor", Err: err}
 	}
 	f.ActorUserID = u.ID
 	return nil
@@ -198,7 +199,7 @@ func (s *Service) activityPage(ctx context.Context, f storage.ActivityFilter, wi
 	}
 	items, cursor, err := s.db.Activities().List(ctx, f)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
 	}
 	if err := nameActors(ctx, s.db, items); err != nil {
 		return nil, err
@@ -229,7 +230,7 @@ func (s *Service) exportAllActivities(ctx context.Context, c *Call, req *ExportA
 // allows; their cursors are self-contained.
 func (s *Service) export(ctx context.Context, c *Call, f storage.ActivityFilter, format, projectID string) (*ActivityExport, error) {
 	if format != "jsonl" && format != "csv" {
-		return nil, Errorf(KindInvalidArgument, "format must be jsonl or csv")
+		return nil, Errorf(apierror.CodeInvalidArgument, "format must be jsonl or csv")
 	}
 	target := projectID
 	if target == "" {

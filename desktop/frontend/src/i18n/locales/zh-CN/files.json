@@ -13,7 +13,6 @@
         "pageSize": "每页",
         "asOf": "截至 {{time}}",
         "asOfHint": "列表是该目录在此时刻的快照。刷新可重新读取。",
-        "refresh": "刷新",
         "tooLarge": "此目录过大，无法排序、搜索或计数。按文件系统顺序逐页显示。"
     },
     "incomplete": {

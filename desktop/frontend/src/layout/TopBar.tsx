@@ -2,6 +2,7 @@ import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import RefreshButton from "@/components/RefreshButton";
 import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
 import type { Host, Project } from "@/lib/api";
@@ -29,7 +30,7 @@ interface Props {
 }
 
 // TopBar is the first row of the header: where you are (server, project,
-// host, each with its switcher), search, and the user menu. On a phone the
+// host, each with its switcher), search, refresh, and the user menu. On a phone the
 // server is left to the command palette.
 export default function TopBar({ user, serverURL, onCreateProject, onAddServer, onManageServers, onSearch }: Props) {
     const { project } = useShell();
@@ -67,6 +68,7 @@ export default function TopBar({ user, serverURL, onCreateProject, onAddServer, 
             </nav>
             <div className="flex shrink-0 items-center gap-3">
                 <SearchButton onClick={onSearch} />
+                <RefreshButton />
                 <UserMenu user={user} serverURL={serverURL} />
             </div>
         </div>

@@ -422,7 +422,8 @@ it does not.
 
 The findings are part of the *Security* findings by the same rules as
 those of the [SSH audit](#ssh-audit): only while the policy collects the
-kind automatically. They replace no check of the security scan. Evidence
+kind automatically, and a new one can open an
+[alert](alerts.md). They replace no check of the security scan. Evidence
 is places, never a command.
 
 | Route (`/api/v1/projects/{pid}/…`) | Permission |
@@ -707,8 +708,8 @@ schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment and command history; `0` turns the schedule off for **every** kind |
-| `inventory.access_interval_hours` | 1 | SSH audit and login events, which [alerts](alerts.md) are based on; `0` turns only these off |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart and containers; `0` turns the schedule off for **every** kind |
+| `inventory.access_interval_hours` | 1 | SSH audit and login events, which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
 10 minutes old for a key that is on 100 hosts or more.
@@ -807,7 +808,8 @@ fingerprint, or by a part of the comment) and logins. Each opens on its
 first page, newest first where there is a time. A list or a host chosen
 narrows it down at once; what is typed, dates and *Exact* apply when
 **Search** is pressed. Each search is audited, the one on opening
-included, and nothing searches again by itself. What was typed is not
+included, and nothing searches again by itself; the refresh button in the
+top bar repeats the search and is audited like it. What was typed is not
 kept in the URL, as it may be a secret.
 
 | Route (`/api/v1/projects/{pid}/inventory/…`) | Permission | Filters |

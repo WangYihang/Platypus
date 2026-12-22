@@ -46,6 +46,9 @@ func maybeDetach(opts *options.Options) bool {
 	if !opts.Detach {
 		return false
 	}
+	// Refuse a second agent here, where the user sees it: the child only
+	// has the log. The child takes the lock itself.
+	lockInstance(slog.New(slog.DiscardHandler), opts).release()
 	logPath := daemonLogPath(opts)
 	pid, err := spawnDetached(logPath)
 	if err != nil {

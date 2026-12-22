@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/apierror"
 )
 
 // SystemPluginsHandler exposes the catalogue of system-eligible
@@ -76,10 +77,18 @@ type systemPluginsResponse struct {
 // the operator at the docker-compose dev flow / production seeding
 // docs. We intentionally don't 503 on "no system plugins available"
 // since the request itself is well-formed.
+//
+// @Summary     List the plugins that come with the server
+// @ID          list_system_plugins
+// @Tags        plugins
+// @Produce     json
+// @Success     200 {object} systemPluginsResponse
+// @Security    BearerAuth
+// @Router      /api/v1/system-plugins [get]
 func (h *SystemPluginsHandler) List(c *gin.Context) {
 	entries, err := enumerateSystemPlugins(h.systemBundle)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "list system plugins: " + err.Error()})
+		writeCode(c, apierror.CodeInternal, "list system plugins: %s", err)
 		return
 	}
 	c.JSON(http.StatusOK, systemPluginsResponse{Plugins: entries})

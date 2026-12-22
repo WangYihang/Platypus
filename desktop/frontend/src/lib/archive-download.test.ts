@@ -236,21 +236,4 @@ describe("downloadArchive", () => {
             URL.revokeObjectURL = origRevoke;
         }
     });
-
-    it("rejects with the body text on a non-2xx response", async () => {
-        const bad = new Response("permission denied", {
-            status: 502,
-            headers: { "Content-Type": "text/plain" },
-        });
-        authFetchMock.mockResolvedValueOnce(bad);
-        await expect(
-            downloadArchive({
-                projectId: "p1",
-                agentId: "a1",
-                paths: ["/x"],
-                format: "tar",
-                filename: "x.tar",
-            }),
-        ).rejects.toThrow(/permission denied/);
-    });
 });

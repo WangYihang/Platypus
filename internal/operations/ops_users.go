@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -139,7 +140,7 @@ func (s *Service) userChanged(id string) {
 func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (*Users, error) {
 	users, err := s.db.Users().List(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list users", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list users", Err: err}
 	}
 	visible, err := s.authz.VisibleProjects(ctx, &c.Caller.Principal, authz.ProjectsRead)
 	if err != nil {
@@ -147,7 +148,7 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 	}
 	memberships, err := s.db.Projects().Memberships(ctx)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list members", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
 	}
 	out := &Users{Users: make([]*UserListing, 0, len(users))}
 	byID := map[string]*UserListing{}
@@ -182,12 +183,12 @@ func (s *Service) listGlobalRoles(ctx context.Context, c *Call, _ *ListUsersRequ
 func (s *Service) assignableRoles(ctx context.Context, f storage.RoleFilter, check func(slug string) error) (*AssignableRoles, error) {
 	roles, err := s.db.Roles().List(ctx, f)
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "list roles", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list roles", Err: err}
 	}
 	out := &AssignableRoles{Roles: make([]AssignableRole, 0, len(roles))}
 	for _, r := range roles {
 		err := check(r.Slug)
-		if KindOf(err) == KindInternal && err != nil {
+		if KindOf(err) == apierror.CodeInternal && err != nil {
 			return nil, err
 		}
 		out.Roles = append(out.Roles, AssignableRole{Role: r, Assignable: err == nil})
@@ -197,9 +198,9 @@ func (s *Service) assignableRoles(ctx context.Context, f storage.RoleFilter, che
 
 func userLookup(err error, msg string) error {
 	if errors.Is(err, storage.ErrNotFound) {
-		return Errorf(KindNotFound, "user not found")
+		return Errorf(apierror.CodeNotFound, "user not found")
 	}
-	return &Error{Kind: KindInternal, Msg: msg, Err: err}
+	return &Error{Kind: apierror.CodeInternal, Msg: msg, Err: err}
 }
 
 func (s *Service) getUser(ctx context.Context, _ *Call, req *UserRequest) (*UserRow, error) {
@@ -221,7 +222,7 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	}
 	hashed, err := user.HashPassword(req.Password)
 	if err != nil {
-		return nil, Errorf(KindInvalidArgument, "%s", err.Error())
+		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	u := &user.User{
 		ID: uuid.NewString(), Username: strings.TrimSpace(req.Username),
@@ -229,9 +230,9 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	}
 	if err := s.db.Users().Create(ctx, u, memberships...); err != nil {
 		if storage.IsUniqueViolation(err) {
-			return nil, Errorf(KindConflict, "username already exists")
+			return nil, Errorf(apierror.CodeAlreadyExists, "username already exists")
 		}
-		return nil, &Error{Kind: KindInternal, Msg: "create user", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create user", Err: err}
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
@@ -253,10 +254,10 @@ func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRo
 	out := make([]storage.Membership, 0, len(roles))
 	for _, pr := range roles {
 		if pr.Project == "" {
-			return nil, Errorf(KindInvalidArgument, "each project needs a project_id")
+			return nil, Errorf(apierror.CodeInvalidArgument, "each project needs a project_id")
 		}
 		if slices.ContainsFunc(out, func(m storage.Membership) bool { return m.ProjectID == pr.Project }) {
-			return nil, Errorf(KindInvalidArgument, "a project is listed twice")
+			return nil, Errorf(apierror.CodeInvalidArgument, "a project is listed twice")
 		}
 		if err := s.AddMember.Check(ctx, c.Caller, &AddMemberRequest{Project: pr.Project, Role: pr.Role}); err != nil {
 			return nil, err
@@ -321,7 +322,7 @@ func (s *Service) parseUserChange(ctx context.Context, req *UpdateUserRequest) (
 	}
 	if req.Password != nil {
 		if hashed, err = user.HashPassword(*req.Password); err != nil {
-			return "", "", Errorf(KindInvalidArgument, "%s", err.Error())
+			return "", "", Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 		}
 	}
 	return role, hashed, nil
@@ -350,11 +351,11 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string)
 	now := time.Now().UTC()
 	sessions, err := s.db.AuthTokens().RevokeAllSessionsForUser(ctx, id, c.Caller.UserID, "admin password reset", now)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "revoke sessions", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "revoke sessions", Err: err}
 	}
 	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, id, c.Caller.UserID, "admin password reset", now)
 	if err != nil {
-		return &Error{Kind: KindInternal, Msg: "revoke tokens", Err: err}
+		return &Error{Kind: apierror.CodeInternal, Msg: "revoke tokens", Err: err}
 	}
 	c.setMeta("sessions_revoked", sessions)
 	c.setMeta("tokens_revoked", len(pats))
@@ -367,7 +368,7 @@ func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserReques
 	err := s.db.Users().DeleteKeepProjectAdmins(ctx, req.UserID, string(authz.ProjectsSettings))
 	switch {
 	case errors.Is(err, storage.ErrLastProjectAdmin):
-		return nil, Errorf(KindConflict, "the user is a project's last admin: reassign that project's admin before deleting them")
+		return nil, Errorf(apierror.CodeConflict, "the user is a project's last admin: reassign that project's admin before deleting them")
 	case err != nil:
 		return nil, userLookup(err, "delete user")
 	}

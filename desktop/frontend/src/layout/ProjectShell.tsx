@@ -26,8 +26,10 @@ import { Project, createProject, listProjects } from "../lib/api";
 import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
 import { startHostOnlineNotifications } from "../lib/hostNotifications";
 import { useLiveAlerts } from "../lib/queries/alerts";
+import { useLiveHosts } from "@/pages/fleet/fleetPolling";
 import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
+import { NOT_OF_PAGE } from "@/lib/refreshPage";
 // CommandPalette + AddServerDialog mount but don't render contents
 // until their `open` prop flips true — Cmd+K / "add server" click.
 // Code-split them so the always-on shell bundle drops cmdk + the
@@ -86,6 +88,8 @@ export default function ProjectShell() {
     const projectsQuery = useQuery({
         queryKey: qk.projects(),
         queryFn: listProjects,
+        // Inside a project they are only the switcher's.
+        meta: slug ? NOT_OF_PAGE : undefined,
         refetchOnWindowFocus: false,
     });
     // Errors still fall back to an empty list so the shell stays
@@ -104,6 +108,7 @@ export default function ProjectShell() {
     const projectID = projects?.find((p) => p.slug === slug)?.id;
     useLiveBulkTasks(projectID);
     useLiveAlerts(projectID);
+    useLiveHosts(projectID);
 
     if (!user) return null;
 

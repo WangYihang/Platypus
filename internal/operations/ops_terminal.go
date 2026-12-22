@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -75,6 +76,23 @@ func (t *Terminal) OpenShell(req *v2pb.ProcessOpenRequest) (io.ReadWriteCloser, 
 // connection moved.
 func (t *Terminal) Moving() bool { return t.links.Moving(t.Host.AgentID) }
 
+// displacedWait is how long Displaced waits for another replica's word:
+// the broken stream may arrive before it.
+const displacedWait = time.Second
+
+// Displaced reports whether the agent link this terminal ran on ended
+// because the agent connected again. Call it once the stream broke.
+func (t *Terminal) Displaced() bool {
+	deadline := time.Now().Add(displacedWait)
+	for !t.links.WasDisplaced(t.Host.AgentID, t.sess.LinkSessionID()) {
+		if !t.sess.Remote() || time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(displacedWait / 20)
+	}
+	return true
+}
+
 // Closed writes the terminal's "shell.close" activity row: its
 // lifetime since it was opened and, when runErr is a failure (not a
 // cancellation or EOF), the error. The "shell.open" row is the
@@ -120,11 +138,11 @@ func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest)
 		return nil, err
 	}
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	sess, ok := s.links.Get(agentID)
 	if !ok {
-		return nil, Errorf(KindOffline, "agent %s not connected", agentID)
+		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
 	// The shell.open audit row records the shell the caller asked for,
 	// or the head of the per-OS default chain. The handler records the
@@ -141,7 +159,7 @@ func resolveShells(named, os string) ([]string, error) {
 		return defaultShellChain(os), nil
 	}
 	if err := validateShell(named); err != nil {
-		return nil, Errorf(KindInvalidArgument, "shell: %v", err)
+		return nil, Errorf(apierror.CodeInvalidArgument, "shell: %v", err)
 	}
 	return []string{named}, nil
 }

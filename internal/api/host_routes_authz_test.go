@@ -73,7 +73,7 @@ func setupHostAuthzEnv(t *testing.T) *hostAuthzEnv {
 	RegisterV1HostsRoutes(r, NewHostsHandler(db).WithAgentLinks(svc), f.RBAC)
 	RegisterV2AgentRPCRoutes(r, svc, f.RBAC)
 	RegisterV2BulkRPCRoutes(r, svc, f.RBAC)
-	RegisterV1TopologyRoutes(r, NewTopologyHandler(db).WithAgentLinks(svc), f.RBAC)
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(db), f.RBAC)
 	RegisterV1AgentUpgradeRoutes(r, NewAgentUpgradeHandler(svc), f.RBAC)
 	RegisterV1FleetUpgradeRoutes(r, fleetHandlerForAuthzTest(db, svc), f.RBAC)
 	e.srv = httptest.NewServer(r)
@@ -118,7 +118,7 @@ func (e *hostAuthzEnv) check(t *testing.T, cases []routeCase) {
 			}
 			continue
 		}
-		if status != tc.status || (tc.want != "" && body != tc.want) {
+		if status != tc.status || (tc.want != "" && !isAnswer(status, body, tc.want)) {
 			t.Errorf("%s %s %s: %d %s, want %d %s", tc.role, tc.method, tc.path, status, body, tc.status, tc.want)
 		}
 	}

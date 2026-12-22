@@ -14,17 +14,6 @@ import (
 // bulk_upgrade_plugin operations. Upgrades fetch the target version
 // from the marketplace; a rollback is an upgrade to an older version.
 
-// scopeChangeJSON is the 409 body of an install or upgrade whose scope
-// change needs approval: send confirm_scope_change (and, to approve
-// exactly this change, scope_digest = scope_change.digest).
-type scopeChangeJSON struct {
-	Error       string                  `json:"error"`
-	Code        string                  `json:"code"` // scope_change_needs_approval
-	PluginID    string                  `json:"plugin_id"`
-	Version     string                  `json:"version"`
-	ScopeChange *operations.ScopeChange `json:"scope_change"`
-}
-
 // pluginUpgradePreviewRequest is the POST body of an upgrade preview.
 type pluginUpgradePreviewRequest struct {
 	Version string `json:"version" binding:"required"`
@@ -80,6 +69,7 @@ func (h *AgentPluginsHandler) marketplaceResolver(pluginID, version string) func
 // @Description granted_capabilities), whether it needs approval, the publisher key's status
 // @Description and whether the agent can run it. An older version previews a rollback. An
 // @Description agent that does not report declared scopes gives scope_change.known false.
+// @ID          plugin_upgrade_preview
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -88,17 +78,17 @@ func (h *AgentPluginsHandler) marketplaceResolver(pluginID, version string) func
 // @Param       plugin_id path string                true "Plugin ID"
 // @Param       body      body pluginUpgradePreviewRequest true "Target version"
 // @Success     200 {object} operations.PluginUpgradePreview
-// @Failure     400 {object} map[string]string "invalid body, or granted_capabilities the version does not request"
-// @Failure     403 {object} map[string]string "no plugins:read"
-// @Failure     404 {object} map[string]string "no such marketplace version, or the plugin is not installed on the agent"
-// @Failure     502 {object} map[string]string
-// @Failure     503 {object} map[string]string "agent offline or no marketplace"
+// @Failure     400 {object} errorJSON "invalid body, or granted_capabilities the version does not request"
+// @Failure     403 {object} deniedJSON "no plugins:read"
+// @Failure     404 {object} errorJSON "no such marketplace version, or the plugin is not installed on the agent"
+// @Failure     502 {object} errorJSON
+// @Failure     503 {object} errorJSON "no marketplace"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade_preview [post]
 func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 	var body pluginUpgradePreviewRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	pluginID := c.Param("plugin_id")
@@ -107,7 +97,7 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 		GrantedCapabilities: body.GrantedCapabilities, Resolve: h.marketplaceResolver(pluginID, body.Version),
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)
@@ -125,6 +115,7 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 // @Description describe) is refused with 409 scope_change_needs_approval unless
 // @Description confirm_scope_change is true (and scope_digest, when sent, matches);
 // @Description the system publisher's builds need no approval.
+// @ID          upgrade_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -134,19 +125,18 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 // @Param       body      body pluginUpgradeRequest true "Target version and approval"
 // @Success     200 {object} pluginUpgradeResponse
 // @Success     202 {object} pluginUpgradeResponse "outcome unknown: the progress stream ended early"
-// @Failure     400 {object} map[string]string
-// @Failure     403 {object} map[string]string "no plugins:manage"
-// @Failure     404 {object} map[string]string "no such marketplace version, or the plugin is not installed on the agent"
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "no plugins:manage"
+// @Failure     404 {object} errorJSON "no such marketplace version, or the plugin is not installed on the agent"
 // @Failure     409 {object} scopeChangeJSON "the scope change needs approval (code scope_change_needs_approval), the publisher key is refused (publisherRefusedJSON), or the agent cannot run the version (incompatibleJSON)"
-// @Failure     424 {object} map[string]string
-// @Failure     502 {object} map[string]string
-// @Failure     503 {object} map[string]string
+// @Failure     502 {object} errorJSON
+// @Failure     503 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/upgrade [post]
 func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 	var body pluginUpgradeRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	pluginID := c.Param("plugin_id")
@@ -156,7 +146,7 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 		Resolve: h.marketplaceResolver(pluginID, body.Version),
 	})
 	if err != nil {
-		writePluginError(c, err)
+		writeError(c, err)
 		return
 	}
 	resp := pluginUpgradeResponse{
@@ -186,6 +176,7 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 // @Description The upgrade is stored as a bulk task (kind plugin_upgrade), see
 // @Description /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
 // @Description the server stops. With "async": true the call answers 202 with it at once.
+// @ID          bulk_upgrade_plugin
 // @Tags        plugins
 // @Accept      json
 // @Produce     json
@@ -193,19 +184,18 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 // @Param       body body bulkPluginUpgradeRequest true "Agents, version and approval"
 // @Success     200 {object} bulkInstallResponse
 // @Success     202 {object} operations.BulkTaskView "async: the stored task"
-// @Failure     400 {object} map[string]string "invalid body, agent_ids, granted_capabilities, or confirm_scope_change without scope_digest"
-// @Failure     403 {object} map[string]string "no plugins:manage, or an agent not in the project"
-// @Failure     404 {object} map[string]string "no such marketplace version"
+// @Failure     400 {object} errorJSON "invalid body, agent_ids, granted_capabilities, or confirm_scope_change without scope_digest"
+// @Failure     403 {object} deniedJSON "no plugins:manage, or an agent not in the project"
+// @Failure     404 {object} errorJSON "no such marketplace version"
 // @Failure     409 {object} publisherRefusedJSON "the publisher key is refused; nothing was sent to any agent"
-// @Failure     424 {object} map[string]string
-// @Failure     502 {object} map[string]string
-// @Failure     503 {object} map[string]string
+// @Failure     502 {object} errorJSON
+// @Failure     503 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/upgrade_plugin [post]
 func (h *AgentPluginsHandler) BulkUpgrade(c *gin.Context) {
 	var body bulkPluginUpgradeRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		badRequest(c, "%s", err)
 		return
 	}
 	res, err := h.ops.BulkUpgradePlugin.Do(c.Request.Context(), restCaller(c), &operations.BulkUpgradePluginRequest{
@@ -228,14 +218,16 @@ func (h *AgentPluginsHandler) BulkUpgrade(c *gin.Context) {
 // @Description same key (versions compared by semver), and how many hosts run an older
 // @Description one. A version signed by another key is never offered. Paged by plugin id
 // @Description (?limit=, default 50, at most 200; ?cursor=next_cursor).
+// @ID          plugin_updates
 // @Tags        plugins
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
 // @Param       limit  query int    false "Page size"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.PluginUpdates
-// @Failure     400 {object} map[string]string "invalid limit or cursor"
-// @Failure     403 {object} map[string]string "no plugins:read"
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "no plugins:read"
+// @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/plugins/updates [get]
 func (h *MarketplaceHandler) Updates(c *gin.Context) {
@@ -243,7 +235,7 @@ func (h *MarketplaceHandler) Updates(c *gin.Context) {
 		Project: c.Param("pid"), ListPage: listPage(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, res)

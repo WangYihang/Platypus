@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -195,12 +196,29 @@ func toInstallListItem(t *storage.InstallDownloadToken, now time.Time) installLi
 // Issue handles POST /projects/:pid/install-artifacts. Returns the
 // plaintext download token + a pasteable curl command. Both exist only
 // in this response; a follow-up GET returns the redacted list item.
+//
+// @Summary     Create an install link
+// @Description Answers commands to paste on a host: they download the agent, install it
+// @Description and enroll it. The link is shown only this once. Needs hosts:enroll.
+// @ID          issue_install_artifact
+// @Tags        enrollment
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       body body issueInstallRequest true "Where the agents connect, and limits"
+// @Success     201 {object} issueInstallResponse
+// @Failure     400 {object} errorJSON "invalid body, or a server_endpoint this server does not answer agents on"
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts [post]
 func (h *InstallTokensHandler) Issue(c *gin.Context) {
 	caller := restCaller(c)
 	var req issueInstallRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		check := h.ops.IssueInstallArtifact.Check(c.Request.Context(), caller, &operations.IssueInstallArtifactRequest{Project: c.Param("pid")})
-		writeUnparsed(c, check, http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, check, "%s", err)
 		return
 	}
 	res, err := h.ops.IssueInstallArtifact.Do(c.Request.Context(), caller, &operations.IssueInstallArtifactRequest{
@@ -218,7 +236,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		AutoApprove:         req.AutoApprove,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 
@@ -322,12 +340,28 @@ func (h *InstallTokensHandler) renderBundleCommands(
 // ?include_inactive=true to also show revoked rows. Paged (#518),
 // newest first: ?limit= (default 50, at most 200) and ?cursor=
 // (next_cursor of the previous page).
+//
+// @Summary     List install links
+// @Description Newest first, without the links themselves. Needs hosts:enroll.
+// @ID          list_install_artifacts
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       include_inactive query bool false "Also revoked ones"
+// @Param       limit query int false "Page size (default 50, max 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
+// @Success     200 {object} object{install_artifacts=[]installListItem,next_cursor=string}
+// @Failure     400 {object} errorJSON "invalid limit or cursor"
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts [get]
 func (h *InstallTokensHandler) List(c *gin.Context) {
 	res, err := h.ops.ListInstallArtifacts.Do(c.Request.Context(), restCaller(c), &operations.ListIssuedRequest{
 		Project: c.Param("pid"), IncludeInactive: c.Query("include_inactive") == "true", ListPage: listPage(c),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	now := time.Now().UTC()
@@ -340,26 +374,57 @@ func (h *InstallTokensHandler) List(c *gin.Context) {
 
 // Get handles GET /projects/:pid/install-artifacts/:did, with the
 // link's download history. Another project's link is "not found".
+//
+// @Summary     Get an install link and its downloads
+// @Description Needs hosts:enroll.
+// @ID          get_install_artifact
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       did path string true "Download ID of the link"
+// @Success     200 {object} object{install_artifact=installListItem,events=[]installDownloadEvent}
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or link"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts/{did} [get]
 func (h *InstallTokensHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetInstallArtifact.Do(c.Request.Context(), restCaller(c), &operations.InstallArtifactRequest{
 		Project: c.Param("pid"), DownloadID: c.Param("did"),
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
+	}
+	events := make([]installDownloadEvent, 0, len(res.Events))
+	for _, e := range res.Events {
+		events = append(events, installDownloadEvent(*e))
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"install_artifact": toInstallListItem(res.Artifact, time.Now().UTC()),
-		"events":           res.Events,
+		"events":           events,
 	})
 }
 
 // Revoke handles DELETE /projects/:pid/install-artifacts/:did. Idempotent.
+//
+// @Summary     Revoke an install link
+// @Description Revoking it again changes nothing. Needs hosts:enroll.
+// @ID          revoke_install_artifact
+// @Tags        enrollment
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       did path string true "Download ID of the link"
+// @Param       reason query string false "Why, for the activity log"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing hosts:enroll"
+// @Failure     404 {object} errorJSON "no such project or link"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/install-artifacts/{did} [delete]
 func (h *InstallTokensHandler) Revoke(c *gin.Context) {
 	_, err := h.ops.RevokeInstallArtifact.Do(c.Request.Context(), restCaller(c), &operations.InstallArtifactRequest{
 		Project: c.Param("pid"), DownloadID: c.Param("did"), Reason: c.Query("reason"),
 	})
-	writeRevoked(c, err, operations.ObjectInstallArtifact)
+	writeDone(c, err)
 }
 
 // RegisterV1InstallTokenRoutes mounts the admin surface. All routes are
@@ -392,6 +457,18 @@ func RegisterV1InstallTokenRoutes(engine *gin.Engine, h *InstallTokensHandler, r
 	)
 }
 
+// installDownloadEvent is one attempt to use an install link.
+type installDownloadEvent struct {
+	ID          int64     `json:"id"`
+	At          time.Time `json:"at"`
+	DownloadID  string    `json:"download_id"`
+	ClientIP    string    `json:"client_ip"`
+	ClientUA    string    `json:"client_ua"`
+	PATTokenID  string    `json:"pat_token_id"`
+	Outcome     string    `json:"outcome"`
+	ErrorDetail string    `json:"error_detail"`
+}
+
 // installTrustResponse is the agent-side trust material: pass
 // server_key as --server-key and tls_ca_pem (if any) as --tls-ca-file.
 type installTrustResponse struct {
@@ -404,16 +481,17 @@ type installTrustResponse struct {
 // @Summary     Agent trust material for a manual install
 // @Description The server link key to pin (agent --server-key) and, when the
 // @Description server's TLS certificate needs one, the extra CA (--tls-ca-file).
+// @ID          get_install_trust
 // @Tags        install
 // @Produce     json
 // @Success     200 {object} installTrustResponse
-// @Failure     503 {object} map[string]string "server link key unavailable"
+// @Failure     503 {object} errorJSON "server link key unavailable"
 // @Security    BearerAuth
 // @Router      /api/v1/install/trust [get]
 func (h *InstallTokensHandler) Trust(c *gin.Context) {
 	key, err := core.InstallServerKey(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "server link key unavailable"})
+		writeCode(c, apierror.CodeNotConfigured, "server link key unavailable")
 		return
 	}
 	c.JSON(http.StatusOK, installTrustResponse{ServerKey: key, TLSCAPEM: core.InstallTLSCA()})
@@ -445,6 +523,7 @@ type installPlatformsResponse struct {
 // dialog can render a clear empty-state hint.
 //
 // @Summary     Agent platforms the active release channel provides
+// @ID          list_install_platforms
 // @Tags        install
 // @Produce     json
 // @Success     200 {object} installPlatformsResponse

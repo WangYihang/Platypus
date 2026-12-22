@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -302,17 +303,17 @@ describe("states", () => {
 
     it("shows an error alone, or above the rows it has", async () => {
         const refetch = vi.fn();
-        const { user, again } = show({ mode: "complete", rows: null, error: new Error("500: down"), refetch });
+        const { user, again } = show({ mode: "complete", rows: null, error: new ApiError(500, "down"), refetch });
         expect(screen.getByText("Could not load pets")).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "Retry" }));
         expect(refetch).toHaveBeenCalled();
-        act(() => again({ mode: "complete", rows: PETS, error: new Error("500: down"), refetch }));
+        act(() => again({ mode: "complete", rows: PETS, error: new ApiError(500, "down"), refetch }));
         expect(names()).toHaveLength(3);
         expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     });
 
     it("says so when the caller may not see them", () => {
-        show({ mode: "complete", rows: null, error: new Error('403: {"error":"forbidden"}') });
+        show({ mode: "complete", rows: null, error: new ApiError(403, '{"error":"forbidden"}') });
         expect(screen.getByText("You cannot see pets")).toBeInTheDocument();
     });
 

@@ -265,8 +265,8 @@ func TestHostListNotifier_PublishesChangedProjects(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	cancel()
 	<-done
-	if n.last != nil || n.online != nil || len(published) != 1 {
-		t.Fatalf("idle Run: last=%v online=%v published=%v", n.last, n.online, published)
+	if n.last != nil || n.seen != nil || len(published) != 1 {
+		t.Fatalf("idle Run: last=%v seen=%v published=%v", n.last, n.seen, published)
 	}
 }
 
@@ -386,4 +386,51 @@ func TestHostOnlinePayload_HasDetailsAndGeoClass(t *testing.T) {
 	if p.PublicIPv4Info == nil || p.PublicIPv4Info.IP != "203.0.113.8" {
 		t.Fatalf("public v4 info = %+v", p.PublicIPv4Info)
 	}
+}
+
+// A link that closes changes the list at once, although the host was
+// seen just now; that a host is back is announced only if it was away
+// for longer than the window.
+func TestHostListNotifier_LinkClosed(t *testing.T) {
+	_, db := hostsTestSetup(t)
+	ctx := context.Background()
+	proj := seedProjectForAPITest(t, db, "prod", seedUserForAPITest(t, db, "admin", user.RoleAdmin))
+	host, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: proj.ID, MachineID: "m1", Fingerprint: "fp1", AgentID: "ag-1",
+		SeenAt: time.Now().UTC(), InitialApproval: storage.HostApprovalApproved,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := func(id string) {
+		t.Helper()
+		if err := db.Sessions().Insert(ctx, &storage.Session{ID: id, ProjectID: proj.ID, HostID: host.ID, ConnectedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var changed, announced int
+	n := &HostListNotifier{
+		feed: operations.NewHostListFeed(db), now: time.Now,
+		publish:       func(string) { changed++ },
+		publishOnline: func(string, *storage.Host, time.Time) { announced++ },
+	}
+	tick := func(when string, wantChanged int) {
+		t.Helper()
+		changed = 0
+		if err := n.tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if changed != wantChanged || announced != 0 {
+			t.Fatalf("%s: %d changes, %d announced; want %d, 0", when, changed, announced, wantChanged)
+		}
+	}
+	link("s1")
+	tick("baseline", 0)
+	if err := db.Sessions().MarkDisconnected(ctx, "s1"); err != nil {
+		t.Fatal(err)
+	}
+	tick("link closed", 1)
+	link("s2")
+	tick("back at once", 1)
+	tick("still there", 0)
 }

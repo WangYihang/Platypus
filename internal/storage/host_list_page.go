@@ -12,8 +12,8 @@ import (
 // HostState is a host's presence, as host lists show and filter it.
 type HostState string
 
-// Host states: online is approved and seen after OnlineAfter, offline is
-// approved and not, pending waits for an admin's approval.
+// Host states: online is as hostOnlineSQL has it, offline is approved and
+// not, pending waits for an admin's approval.
 const (
 	HostStateOnline   HostState = "online"
 	HostStateOffline  HostState = "offline"
@@ -175,7 +175,7 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 	for i := range sortArgs {
 		sortArgs[i] = o.OnlineAfter
 	}
-	q := `SELECT ` + hostAllCols + ` FROM (SELECT hosts.*, ` + by.expr + ` AS sort_key FROM hosts WHERE ` + where + `) AS listed` //nolint:gosec // G202: constant fragments, values bound via args
+	q := `SELECT ` + hostAllCols + ` FROM (SELECT hosts.*, ` + by.expr + ` AS sort_key FROM hosts WHERE ` + where + `) AS hosts` //nolint:gosec // G202: constant fragments, values bound via args
 	if from != nil {
 		// The leading comparison is implied by the rest; an index can seek to it (#518).
 		q += ` WHERE sort_key ` + after + `= ? AND (sort_key ` + after + ` ? OR (sort_key = ? AND (` +
@@ -194,10 +194,10 @@ func (r *HostRepo) ListPage(ctx context.Context, o HostListOpts) (*HostPage, err
 
 // ListAddresses returns the hosts matching o's filters, in no order and
 // not paged, with only what tells where they are and whether they are
-// online: ID, ApprovalStatus, LastSeenAt and the addresses.
+// online: ID, ApprovalStatus, LastSeenAt, Unlinked and the addresses.
 func (r *HostRepo) ListAddresses(ctx context.Context, o HostListOpts) ([]*Host, error) {
 	where, args := hostListWhere(o)
-	const cols = `id, approval_status, last_seen_at, COALESCE(egress_ip, ''), COALESCE(public_ip, ''), COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')`
+	cols := `id, approval_status, last_seen_at, ` + hostUnlinkedSQL("hosts") + `, COALESCE(egress_ip, ''), COALESCE(public_ip, ''), COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')`
 	rows, err := r.db.QueryContext(ctx, `SELECT `+cols+` FROM hosts WHERE `+where, args...) //nolint:gosec // G202: hostListWhere emits constant fragments with ? placeholders
 	if err != nil {
 		return nil, fmt.Errorf("hosts: addresses: %w", err)
@@ -206,7 +206,7 @@ func (r *HostRepo) ListAddresses(ctx context.Context, o HostListOpts) ([]*Host, 
 	out := []*Host{}
 	for rows.Next() {
 		h := &Host{}
-		if err := rows.Scan(&h.ID, &h.ApprovalStatus, &h.LastSeenAt, &h.EgressIP, &h.PublicIP, &h.PublicIPv4, &h.PublicIPv6); err != nil {
+		if err := rows.Scan(&h.ID, &h.ApprovalStatus, &h.LastSeenAt, &h.Unlinked, &h.EgressIP, &h.PublicIP, &h.PublicIPv4, &h.PublicIPv6); err != nil {
 			return nil, fmt.Errorf("hosts: addresses: %w", err)
 		}
 		out = append(out, h)
@@ -303,8 +303,8 @@ func hostListWhere(o HostListOpts) (string, []any) {
 }
 
 // hostStateExpr is a host's HostState; its ? is OnlineAfter.
-const hostStateExpr = `CASE WHEN approval_status = 'pending' THEN 'pending'
-	WHEN approval_status = 'rejected' THEN 'rejected' WHEN last_seen_at > ? THEN 'online' ELSE 'offline' END`
+var hostStateExpr = `CASE WHEN approval_status = 'pending' THEN 'pending'
+	WHEN approval_status = 'rejected' THEN 'rejected' WHEN ` + hostOnlineSQL("hosts") + ` THEN 'online' ELSE 'offline' END`
 
 // MaxHostFacetValues caps each list of values in a HostFacets, the
 // most common first.

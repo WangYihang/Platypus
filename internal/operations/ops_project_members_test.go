@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -66,7 +67,7 @@ func TestMemberChangeNeedsTargetsPermissions(t *testing.T) {
 			return err
 		}(),
 	} {
-		if KindOf(err) != KindForbidden || !strings.Contains(err.Error(), "you do not hold") {
+		if KindOf(err) != apierror.CodeForbidden || !strings.Contains(err.Error(), "you do not hold") {
 			t.Errorf("%s: %v, want forbidden", name, err)
 		}
 	}
@@ -121,7 +122,7 @@ func TestLastProjectAdminKept(t *testing.T) {
 			return err
 		},
 	} {
-		if err := call(); KindOf(err) != KindConflict {
+		if err := call(); KindOf(err) != apierror.CodeConflict {
 			t.Errorf("%s last admin: %v, want conflict", name, err)
 		}
 	}

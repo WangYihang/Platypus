@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/alerts"
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -53,6 +54,9 @@ type Deps struct {
 	// Logs is the window of log lines agents forward. Nil disables
 	// host_logs.
 	Logs HostLogSource
+	// Channels checks the addresses of alert channels and sends tests.
+	// Nil disables changing and testing them.
+	Channels *alerts.Channels
 	// Hooks are told about changes other parts of the server must
 	// follow at once.
 	Hooks Hooks
@@ -131,6 +135,7 @@ type Service struct {
 	resumable ResumableRunner
 	logs      HostLogSource
 	hooks     Hooks
+	channels  *alerts.Channels
 	// recordings and presignTTL: see Deps.
 	recordings *recording.Manager
 	presignTTL time.Duration
@@ -399,6 +404,13 @@ type Service struct {
 	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
 	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
+	ListAlertChannels  *Op[ListAlertChannelsRequest, AlertChannelsPage]
+	CreateAlertChannel *Op[CreateAlertChannelRequest, AlertChannelView]
+	UpdateAlertChannel *Op[UpdateAlertChannelRequest, AlertChannelView]
+	DeleteAlertChannel *Op[AlertChannelRequest, DeletedAlertChannel]
+	TestAlertChannel   *Op[AlertChannelRequest, AlertChannelTest]
+	RetryAlertDelivery *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+
 	ListSettings *Op[SettingsRequest, Settings]
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
@@ -413,7 +425,7 @@ func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
 		cancels: d.Cancels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
-		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks,
+		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
@@ -452,6 +464,7 @@ func New(d Deps) *Service {
 	s.registerSecurity()
 	s.registerConfigAudit()
 	s.registerAlerts()
+	s.registerAlertChannels()
 
 	s.registerResumable()
 	s.registerActivities()
@@ -479,26 +492,26 @@ func New(d Deps) *Service {
 func (s *Service) Specs() []Spec { return append([]Spec(nil), s.specs...) }
 
 // callAgent runs one RPC on agentID and classifies failures:
-// offline → KindOffline, transport error → KindUpstream (Err set),
-// agent-reported error → KindUpstream, or KindUnsupported when
+// offline → apierror.CodeOffline, transport error → apierror.CodeUpstream (Err set),
+// agent-reported error → apierror.CodeUpstream, or apierror.CodeUnsupported when
 // classifyUnsupported and the text says so.
 func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRequest, classifyUnsupported bool) (*v2pb.RpcResponse, error) {
 	if s.links == nil {
-		return nil, Errorf(KindUnsupported, "agent links not configured")
+		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	resp, err := core.CallAgentRPC(ctx, s.links, agentID, req)
 	if err != nil {
 		var nc *core.ErrAgentNotConnected
 		if errors.As(err, &nc) {
-			return nil, &Error{Kind: KindOffline, Msg: fmt.Sprintf("agent %s not connected", agentID), Err: err}
+			return nil, &Error{Kind: apierror.CodeOffline, Msg: fmt.Sprintf("agent %s not connected", agentID), Err: err}
 		}
-		return nil, &Error{Kind: KindUpstream, Msg: "agent call: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "agent call: " + err.Error(), Err: err}
 	}
 	if resp.Error != "" {
 		if classifyUnsupported && (strings.Contains(resp.Error, "not supported") || strings.Contains(resp.Error, "unsupported")) {
-			return nil, Errorf(KindUnsupported, "%s", resp.Error)
+			return nil, Errorf(apierror.CodeUnsupported, "%s", resp.Error)
 		}
-		return nil, Errorf(KindUpstream, "%s", resp.Error)
+		return nil, AgentError(resp.Error)
 	}
 	return resp, nil
 }
@@ -506,7 +519,7 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 // needAgent returns the resolved host's agent id.
 func needAgent(c *Call) (string, error) {
 	if c.Host == nil || c.Host.AgentID == "" {
-		return "", Errorf(KindNotFound, "host has no registered agent")
+		return "", Errorf(apierror.CodeNotFound, "host has no registered agent")
 	}
 	return c.Host.AgentID, nil
 }
@@ -522,7 +535,7 @@ func page[T any](items []T, cursor string, limit int, b pageBounds, bounded bool
 	if cursor != "" {
 		n, err := strconv.Atoi(cursor)
 		if err != nil || n < 0 {
-			return nil, "", Errorf(KindInvalidArgument, "invalid cursor %q", cursor)
+			return nil, "", Errorf(apierror.CodeInvalidArgument, "invalid cursor %q", cursor)
 		}
 		start = n
 	}

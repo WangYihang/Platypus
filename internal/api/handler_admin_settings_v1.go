@@ -40,12 +40,22 @@ func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, 
 
 // List returns a descriptor for every registered setting, including
 // its default / YAML / DB / effective value and the derived source.
+//
+// @Summary     List server settings
+// @Description Each with its value, default and where the value comes from. Needs
+// @Description admin:settings.
+// @ID          list_settings
+// @Tags        settings
+// @Produce     json
+// @Success     200 {object} object{settings=[]settings.SettingDescriptor}
+// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/settings [get]
 func (h *AdminSettingsHandler) List(c *gin.Context) {
 	out, err := h.ops.ListSettings.Do(c.Request.Context(), restCaller(c), &operations.SettingsRequest{})
 	if err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"settings": out.Settings})
@@ -55,10 +65,26 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // inner value is already JSON-encoded to match the registered type.
 // On success the DB row is upserted, the cache is invalidated, and an
 // audit row is emitted; callers see 204 No Content.
+//
+// @Summary     Change a server setting
+// @Description Needs admin:settings.
+// @ID          set_setting
+// @Tags        settings
+// @Accept      json
+// @Produce     json
+// @Param       key path string true "Setting key"
+// @Param       body body object{value=any} true "The new value, of the type of the setting"
+// @Success     204
+// @Failure     400 {object} errorJSON "invalid body or value"
+// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     404 {object} errorJSON "no such setting"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/settings/{key} [put]
 func (h *AdminSettingsHandler) Update(c *gin.Context) {
 	req := &operations.SetSettingRequest{Key: c.Param("key")}
 	unparsed := func(msg string) {
-		writeUnparsed(c, h.ops.SetSetting.Check(c.Request.Context(), restCaller(c), req), http.StatusBadRequest, gin.H{"error": msg})
+		writeUnparsed(c, h.ops.SetSetting.Check(c.Request.Context(), restCaller(c), req), "%s", msg)
 	}
 	body, err := io.ReadAll(c.Request.Body)
 	if err != nil {
@@ -84,6 +110,20 @@ func (h *AdminSettingsHandler) Update(c *gin.Context) {
 
 // Reset drops the DB override for key so subsequent reads fall back
 // to YAML / hardcoded default.
+//
+// @Summary     Reset a server setting
+// @Description The value of the configuration file or the default applies again. Needs
+// @Description admin:settings.
+// @ID          reset_setting
+// @Tags        settings
+// @Produce     json
+// @Param       key path string true "Setting key"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     404 {object} errorJSON "no such setting"
+// @Failure     503 {object} errorJSON "not configured"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/settings/{key} [delete]
 func (h *AdminSettingsHandler) Reset(c *gin.Context) {
 	h.done(c, h.ops.ResetSetting, &operations.SetSettingRequest{Key: c.Param("key")})
 }
@@ -91,9 +131,7 @@ func (h *AdminSettingsHandler) Reset(c *gin.Context) {
 // done runs a settings write: 204, or the error as {"error": msg}.
 func (h *AdminSettingsHandler) done(c *gin.Context, op *operations.Op[operations.SetSettingRequest, operations.Done], req *operations.SetSettingRequest) {
 	if _, err := op.Do(c.Request.Context(), restCaller(c), req); err != nil {
-		if !writeOpRefusal(c, err) {
-			writeOpJSONError(c, err)
-		}
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

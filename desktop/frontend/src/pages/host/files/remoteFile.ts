@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ReadFile } from "@wails/go/app/App";
 import { fsReadPreviewURL } from "@/lib/fs-preview";
+import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
 // Shared plumbing for "read a file off the agent and show it".
 //
@@ -62,6 +63,8 @@ export function useRemoteFileBytes(args: RemoteFileArgs) {
         // window focus would re-download the whole thing behind a
         // viewer the operator is already looking at.
         refetchOnWindowFocus: false,
+        // The open file: loading it again would drop edits and playback.
+        meta: NOT_OF_PAGE,
         retry: false,
     });
 }
@@ -129,6 +132,8 @@ export function useRemotePreviewURL(args: RemoteObjectURLArgs) {
                 : bytesFromWailsRead(await ReadFile(projectID, sessionHash, path, 0, 0)),
         enabled,
         refetchOnWindowFocus: false,
+        // The open file: loading it again would drop edits and playback.
+        meta: NOT_OF_PAGE,
         retry: false,
     });
 
@@ -172,6 +177,8 @@ export function useRemoteFileRangeText(args: RemoteFileRangeArgs) {
             bytesFromWailsRead(await ReadFile(projectID, sessionHash, path, offset, length)),
         enabled,
         refetchOnWindowFocus: false,
+        // The open file: loading it again would drop edits and playback.
+        meta: NOT_OF_PAGE,
         retry: false,
         // Keep the previous page on screen while the next one loads,
         // instead of flashing empty between pages.

@@ -5,6 +5,7 @@
 // instead of `finding`, `auditor` instead of `check`. That avoids the
 // two domains accidentally cross-pollinating in either direction.
 
+import { statusOf } from "../apiError";
 import { authJSON } from "../auth";
 
 export type Risk = "high" | "medium" | "low" | "info";
@@ -133,7 +134,7 @@ export async function listAvailableAuditors(
         );
         return j.auditors ?? [];
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }
@@ -152,7 +153,7 @@ export async function getHostConfigAudit(
             `/api/v1/projects/${pid}/hosts/${hid}/config-audit${qs}`,
         );
     } catch (err) {
-        if (err instanceof Error && err.message.startsWith("404:")) return null;
+        if (statusOf(err) === 404) return null;
         throw err;
     }
 }

@@ -609,6 +609,21 @@ func TestTerminalBridge_HeaderInALog(t *testing.T) {
 	}
 }
 
+// A lost link ends the terminal with an error, a closed tab without one.
+func TestTerminalBridge_WhyItEnds(t *testing.T) {
+	lost, left := newPipeHost(t), newPipeHost(t)
+	_ = lost.prints.Close()
+	var le *linkLostError
+	if err := <-lost.done; !errors.As(err, &le) {
+		t.Errorf("lost link: %v", err)
+	}
+	left.stop(nil)
+	_ = left.prints.Close()
+	if err := <-left.done; err != nil {
+		t.Errorf("closed tab: %v", err)
+	}
+}
+
 // A host that reads nothing loses the terminal instead of blocking it.
 func TestTerminalBridge_HostStopsReading(t *testing.T) {
 	old := hostReads

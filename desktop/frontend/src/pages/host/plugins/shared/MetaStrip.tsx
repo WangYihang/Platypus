@@ -1,11 +1,10 @@
-// <MetaStrip> — the "Updated 12s ago · ⟳ · 30s ▾" strip rendered
+// <MetaStrip> — the "Updated 12s ago · 30s ▾" strip rendered
 // above any tabular / live data view.
 //
-// Three slots on the right, after the caller's own choices:
+// Two slots on the right, after the caller's own choices:
 //   - relative "Updated …" indicator, sourced from the caller's
 //     query.dataUpdatedAt and ticked every 5s so the string stays
 //     current between refetches.
-//   - manual refresh button (RefreshCw icon, spins while fetching).
 //   - auto-refresh interval picker (Off / 5s / 10s / 15s / 30s /
 //     1m / 5m). The choice is owned by the caller via the
 //     `useRefreshInterval` hook, which transparently persists per
@@ -15,7 +14,6 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import { Label } from "@/components/ui/label";
 import OptionSelect from "@/components/OptionSelect";
-import RefreshButton from "@/components/RefreshButton";
 
 // 15s is included so Network (refreshMs=15000) lands on a fixed
 // option rather than rendering as a blank <select>; 30s/60s cover
@@ -94,8 +92,6 @@ export function formatRelativeAge(ageMs: number): string {
 //   });
 //   <MetaStrip
 //       dataUpdatedAt={query.dataUpdatedAt}
-//       isFetching={query.isFetching}
-//       onRefresh={() => query.refetch()}
 //       intervalMs={effectiveMs}
 //       onIntervalChange={chooseInterval}
 //   />
@@ -122,8 +118,6 @@ export function useRefreshInterval(
 
 export interface MetaStripProps {
     dataUpdatedAt: number;
-    isFetching: boolean;
-    onRefresh: () => void;
     intervalMs: number;
     onIntervalChange: (ms: number) => void;
     /** What else to choose, on the left. */
@@ -132,8 +126,6 @@ export interface MetaStripProps {
 
 export function MetaStrip({
     dataUpdatedAt,
-    isFetching,
-    onRefresh,
     intervalMs,
     onIntervalChange,
     children,
@@ -159,7 +151,6 @@ export function MetaStrip({
             {children && <div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-2">{children}</div>}
             <div className="flex items-center gap-2">
                 <span aria-live="polite">{updatedLabel}</span>
-                <RefreshButton iconOnly label="Refresh now" loading={isFetching} onClick={onRefresh} />
                 <Label htmlFor="rpc-refresh-interval" className="text-xs text-text-muted">
                     Auto refresh
                 </Label>

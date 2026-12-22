@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
+import { ApiError } from "@/lib/apiError";
 import type { Permission } from "@/lib/permissions";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -75,7 +76,7 @@ describe("<ProjectMembers>", () => {
 
     it("lets a project's admin add by name, without asking for the users", async () => {
         as.role = PROJECT_ADMIN;
-        api.addProjectMember.mockRejectedValueOnce(new Error('400: {"error":"No user was added. Check the name with a server admin."}'));
+        api.addProjectMember.mockRejectedValueOnce(new ApiError(400, '{"error":"No user was added. Check the name with a server admin."}'));
         const user = open();
         await user.click(await screen.findByRole("button", { name: /add member/i }));
         await user.type(screen.getByRole("textbox", { name: "User name" }), "bob");

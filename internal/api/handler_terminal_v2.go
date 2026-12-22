@@ -43,6 +43,12 @@ const (
 const (
 	shellFailedCloseCode = 4001
 	shellFailedReason    = "shell_failed: "
+	// The link to the agent ended under a running terminal: the agent
+	// connected again, or it is just gone.
+	agentReconnectedCloseCode = 4002
+	agentReconnectedReason    = "agent_reconnected"
+	linkLostCloseCode         = 4003
+	linkLostReason            = "link_lost"
 	// maxCloseReason is the WebSocket limit on a close reason (125
 	// bytes of control-frame payload less the 2-byte code).
 	maxCloseReason = 123
@@ -53,6 +59,12 @@ const (
 type shellOpenError struct{ msg string }
 
 func (e *shellOpenError) Error() string { return "agent open error: " + e.msg }
+
+// linkLostError is the end of the agent's stream without the shell's exit.
+type linkLostError struct{ err error }
+
+func (e *linkLostError) Error() string { return "agent link lost: " + e.err.Error() }
+func (e *linkLostError) Unwrap() error { return e.err }
 
 // termResize is the JSON shape the browser sends after the '1'
 // opcode.
@@ -78,7 +90,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			Shell:      c.Query("shell"),
 		})
 		if err != nil {
-			writeOpTextError(c, err)
+			writeError(c, err)
 			return
 		}
 		agentID := term.Host.AgentID
@@ -122,6 +134,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 		}
 		closeIfMoved(ws, dr, term)
 		closeIfShellFailed(ws, runErr)
+		closeIfLinkLost(ws, term, runErr)
 		term.Closed(runErr)
 	}
 }
@@ -159,6 +172,19 @@ func closeIfShellFailed(ws *websocket.Conn, runErr error) {
 	}
 }
 
+// closeIfLinkLost closes a terminal whose agent link ended with the
+// reason, unless closeIfMoved knew a better one.
+func closeIfLinkLost(ws *websocket.Conn, term *operations.Terminal, runErr error) {
+	var le *linkLostError
+	switch {
+	case !errors.As(runErr, &le):
+	case term.Displaced():
+		_ = ws.Close(websocket.StatusCode(agentReconnectedCloseCode), agentReconnectedReason)
+	default:
+		_ = ws.Close(websocket.StatusCode(linkLostCloseCode), linkLostReason)
+	}
+}
+
 // truncateCloseReason trims s to the close-reason limit on a rune
 // boundary.
 func truncateCloseReason(s string) string {
@@ -183,12 +209,12 @@ func openTerminalShell(term *operations.Terminal, cols, rows uint32) (io.ReadWri
 			Pty:     true,
 		})
 		if oerr != nil {
-			return nil, "", oerr
+			return nil, "", &linkLostError{oerr}
 		}
 		var ack v2pb.ProcessOpenResponse
 		if rerr := link.ReadFrame(st, &ack); rerr != nil {
 			_ = st.Close()
-			return nil, "", rerr
+			return nil, "", &linkLostError{rerr}
 		}
 		return st, ack.Error, nil
 	})

@@ -1,7 +1,6 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 
-import RefreshButton from "@/components/RefreshButton";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 
@@ -13,16 +12,13 @@ interface Props {
     children?: ReactNode;
     /** How many there are, before the buttons on the right. */
     count?: ReactNode;
-    onRefresh?: () => unknown;
-    refreshing?: boolean;
-    refreshLabel?: string;
-    /** Buttons on the right, after refresh. */
+    /** Buttons on the right. */
     actions?: ReactNode;
 }
 
 // Toolbar is the row above a list: search and filters on the left; count,
-// refresh and actions on the right.
-export default function Toolbar({ leading, search, children, count, onRefresh, refreshing, refreshLabel, actions }: Props) {
+// and actions on the right.
+export default function Toolbar({ leading, search, children, count, actions }: Props) {
     const placeholder = search?.placeholder ?? "Search…";
     return (
         <div className="flex flex-wrap items-center gap-2 max-md:items-start">
@@ -45,9 +41,6 @@ export default function Toolbar({ leading, search, children, count, onRefresh, r
             </div>
             <div className="flex flex-wrap items-center gap-2 empty:hidden">
                 {count && <span className="mr-2 text-sm text-text-secondary tabular-nums">{count}</span>}
-                {onRefresh && (
-                    <RefreshButton shrinks loading={refreshing} aria-label={refreshLabel} onClick={() => void onRefresh()} />
-                )}
                 {actions}
             </div>
         </div>

@@ -41,7 +41,6 @@ export default function RolesTab() {
         queryFn: () => listRBACPermissions(),
     });
     const permissions: RBACPermission[] = permissionsQuery.data ?? [];
-    const loading = rolesQuery.isFetching || permissionsQuery.isFetching;
     const error = rolesQuery.error ?? permissionsQuery.error ?? null;
 
     function refresh() {
@@ -69,8 +68,6 @@ export default function RolesTab() {
     return (
         <>
             <Toolbar
-                onRefresh={() => refresh()}
-                refreshing={loading}
                 actions={
                     <Button size="sm" onClick={() => setCreateOpen(true)}>
                         <Plus className="size-3.5" />

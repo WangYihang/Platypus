@@ -10,8 +10,8 @@ test("an empty marketplace says that none is set up", async ({ page }) => {
     await expect(page.getByRole("heading", { name: /^Marketplace$/ })).toBeVisible();
     await expect(page.getByText("No plugin marketplace is set up")).toBeVisible();
     await expect(page.getByRole("link", { name: "How to set one up" })).toHaveAttribute("href", /docs\/plugins\/USERS\.md#/);
-    // There is nothing to refresh from, nor to search.
-    await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0);
+    // There is nothing to sync from, nor to search.
+    await expect(page.getByRole("button", { name: "Sync index" })).toHaveCount(0);
     await expect(page.getByRole("textbox")).toHaveCount(0);
 });
 
@@ -32,6 +32,6 @@ test("an index that cannot be fetched is reported, and can be fetched again", as
     await loginAsAdmin(page);
     await page.goto("/marketplace");
     await expect(page.getByText("fetch: HTTP 404")).toBeVisible();
-    await page.getByRole("button", { name: "Refresh" }).click();
+    await page.getByRole("button", { name: "Sync index" }).click();
     await expect(page.getByText("No plugins yet")).toBeVisible();
 });

@@ -1,13 +1,12 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { CloudDownload } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import DataList from "@/components/DataList";
 import InlineError from "@/components/InlineError";
 import Mono from "@/components/Mono";
 import PageShell from "@/components/PageShell";
-import RefreshButton from "@/components/RefreshButton";
 import RelativeTime from "@/components/RelativeTime";
 import Section from "@/components/Section";
 import StatusDot from "@/components/StatusDot";
@@ -24,7 +23,6 @@ import {
     type SessionStats,
 } from "@/lib/api";
 import { listAllPluginUpdates } from "@/lib/api/agents/plugins";
-import { getSessionUser } from "@/lib/auth";
 import { hostName } from "@/lib/hostName";
 import { useAlertsSummary } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
@@ -32,6 +30,7 @@ import { useAccess } from "@/lib/useAccess";
 
 import { plural, useAgentUpgradeSummary } from "./fleet/agentUpgrades";
 import { type Source, mayUpdatePlugins } from "./overview/attention";
+import HostsCard from "./overview/HostsCard";
 import NeedsAttention from "./overview/NeedsAttention";
 import SessionsChart from "./overview/SessionsChart";
 
@@ -42,14 +41,13 @@ const POLL_MS = 30_000;
 // server over the whole project.
 export default function ProjectOverview({ project }: { project: Project }) {
     const { slug } = project;
-    const { sources, stats, info, refresh, refreshing } = useOverview(project.id);
+    const { sources, stats, info } = useOverview(project.id);
 
     return (
         <PageShell
             title={project.name}
             actions={
                 <>
-                    <RefreshButton iconOnly loading={refreshing} onClick={refresh} />
                     {sources.access.can("hosts:enroll") && (
                         <Button asChild size="sm">
                             <Link to={hostsHref(slug, { enroll: "1" })}>
@@ -62,11 +60,14 @@ export default function ProjectOverview({ project }: { project: Project }) {
             }
         >
             {/* Two columns, each as high as its own content. On a phone they
-                are one, with the chart moved below the fleet. */}
+                are one: what needs attention, the fleet, the hosts, the rest. */}
             <div className="flex flex-col gap-8 pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-10">
                 <div className="contents min-w-0 flex-col gap-8 lg:flex">
                     <NeedsAttention project={project} sources={sources} />
-                    <div className="order-1">
+                    <div className="order-1 empty:hidden">
+                        <HostsCard project={project} hosts={sources.hosts} />
+                    </div>
+                    <div className="order-2">
                         <Section
                             title="Sessions, last 24 hours"
                             aside={stats.data && `${stats.data.total} new, by hour`}
@@ -84,12 +85,14 @@ export default function ProjectOverview({ project }: { project: Project }) {
                             items={fleetFacts(slug, sources.hosts, stats, info)}
                         />
                     </Section>
-                    <Section title="Top hosts" aside="Sessions, 24h">
-                        <Loaded source={stats} what="the top hosts">
-                            {(s) => <TopHosts slug={slug} hosts={s.top_hosts} />}
-                        </Loaded>
-                    </Section>
-                    <div className="order-1">
+                    <div className="order-2">
+                        <Section title="Top hosts" aside="Sessions, 24h">
+                            <Loaded source={stats} what="the top hosts">
+                                {(s) => <TopHosts slug={slug} hosts={s.top_hosts} />}
+                            </Loaded>
+                        </Section>
+                    </div>
+                    <div className="order-2">
                         <Section
                             title="Recent activity"
                             aside={
@@ -113,7 +116,6 @@ export default function ProjectOverview({ project }: { project: Project }) {
 // failure leaves the rest. What only some may act on is asked for only
 // by them.
 function useOverview(projectID: string) {
-    const qc = useQueryClient();
     const access = useAccess(projectID);
     const hosts = useQuery({
         queryKey: qk.hostSummary(projectID),
@@ -139,24 +141,7 @@ function useOverview(projectID: string) {
     });
     const info = useQuery({ queryKey: qk.serverInfo(), queryFn: getServerInfo });
 
-    const [refreshing, setRefreshing] = useState(false);
-    async function refresh() {
-        setRefreshing(true);
-        const keys = [
-            qk.access(getSessionUser()?.id, projectID),
-            qk.hostSummary(projectID),
-            qk.findingsSummary(projectID),
-            qk.alertsSummary(projectID),
-            qk.agentUpgradeSummary(projectID),
-            qk.pluginUpdates(projectID),
-            qk.sessionStats(projectID),
-            qk.serverInfo(),
-        ];
-        await Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
-        setRefreshing(false);
-    }
-
-    return { sources: { access, hosts, findings, alerts, agents, plugins }, stats, info, refresh, refreshing };
+    return { sources: { access, hosts, findings, alerts, agents, plugins }, stats, info };
 }
 
 // Loaded is a part of the page once its source has answered, and says so

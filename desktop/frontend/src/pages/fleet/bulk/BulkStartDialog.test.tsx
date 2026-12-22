@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/apiError";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -183,7 +184,7 @@ describe("installing a plugin", () => {
             capabilities: [{ family: "log" }],
         });
         vi.mocked(startBulkInstall).mockRejectedValue(
-            new Error('403: {"error":"forbidden","permission":"plugins:manage"}'),
+            new ApiError(403, '{"error":"forbidden","permission":"plugins:manage"}'),
         );
         const user = userEvent.setup();
         renderWithQueryClient(<BulkInstallPluginDialog {...props()} />);

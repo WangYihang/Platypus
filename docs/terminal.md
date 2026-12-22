@@ -67,3 +67,29 @@ Limits: less than 4 GiB a file and 1000 files a command. The browser holds
 a download in memory until it is complete. A file whose size is not known
 (`sz -`) may have 1 GiB. It does not work on Windows
 hosts, nor inside `tmux` or `screen`.
+
+## When a terminal closes by itself
+
+A message says why:
+
+- **The connection to the host was lost**: the agent stopped or its network
+  broke. Open a new terminal once the host is online again.
+- **The agent connected again**: a newer connection of the same agent
+  replaced the one the terminal ran on. Once in a while that is a network
+  that dropped and came back.
+
+If terminals close again and again, a few seconds to a minute after they
+open, two agents with the same identity are running and keep cutting each
+other's connection. The host's page then shows a warning. To find them:
+
+- On the host, `pgrep -af platypus-agent` lists the running agents. Keep
+  one and stop the other: `kill <pid>`, or stop its service.
+- The server's log has a `link.displaced` line for every connection that
+  was replaced and one `link.duplicate_agent` line about it, both with the
+  addresses of the two agents (`client_ip`, `previous_client_ip`). Two
+  addresses mean two machines: one is a copy of the other, agent included.
+  On the copy, stop the agent, delete its data directory
+  (`~/.platypus/agent` by default) and run an install command.
+
+An agent of this version does not start beside another one with the same
+[data directory](agent-link.md#one-agent-per-data-directory).

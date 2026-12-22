@@ -25,6 +25,10 @@ type Notification struct {
 	// URL is an optional click-through link (for example the Web UI
 	// page of the host that changed state).
 	URL string
+	// LinkText labels URL; empty for "view host".
+	LinkText string
+	// Plain keeps a Notifier from reading markup in Body.
+	Plain bool
 	// At is when the transition was observed (UTC).
 	At time.Time
 }

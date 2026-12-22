@@ -71,10 +71,22 @@ func toUserBody(u *user.User) userBody {
 	return userBody{ID: u.ID, Username: u.Username, Role: u.Role}
 }
 
+// List handles GET /users.
+//
+// @Summary     List users
+// @Description With their roles in the projects the caller can see; other_projects counts
+// @Description the others. Needs admin:users.
+// @ID          list_users
+// @Tags        users
+// @Produce     json
+// @Success     200 {object} object{users=[]userListing}
+// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Security    BearerAuth
+// @Router      /api/v1/users [get]
 func (h *UsersHandler) List(c *gin.Context) {
 	res, err := h.ops.ListUsers.Do(c.Request.Context(), restCaller(c), &operations.ListUsersRequest{})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	out := make([]userListing, 0, len(res.Users))
@@ -88,11 +100,27 @@ func (h *UsersHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"users": out})
 }
 
+// Create handles POST /users.
+//
+// @Summary     Create a user
+// @Description role is the role on the server. projects gives roles in projects in the same
+// @Description step, and needs projects:settings in each. The caller must hold every
+// @Description permission of the roles. Needs admin:users.
+// @ID          create_user
+// @Tags        users
+// @Accept      json
+// @Produce     json
+// @Param       body body createUserRequest true "The user"
+// @Success     201 {object} userBody
+// @Failure     400 {object} errorJSON "invalid body, role or password"
+// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     409 {object} errorJSON "the user name is taken"
+// @Security    BearerAuth
+// @Router      /api/v1/users [post]
 func (h *UsersHandler) Create(c *gin.Context) {
 	var req createUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.CreateUser.Check(c.Request.Context(), restCaller(c), nil),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.CreateUser.Check(c.Request.Context(), restCaller(c), nil), "%s", err)
 		return
 	}
 	projects := make([]operations.ProjectRole, 0, len(req.Projects))
@@ -103,16 +131,29 @@ func (h *UsersHandler) Create(c *gin.Context) {
 		Username: req.Username, Password: req.Password, Role: req.Role, Projects: projects,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, toUserBody(res.User))
 }
 
+// Get handles GET /users/{id}.
+//
+// @Summary     Get a user
+// @Description Needs admin:users.
+// @ID          get_user
+// @Tags        users
+// @Produce     json
+// @Param       id path string true "User ID"
+// @Success     200 {object} userBody
+// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     404 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/users/{id} [get]
 func (h *UsersHandler) Get(c *gin.Context) {
 	res, err := h.ops.GetUser.Do(c.Request.Context(), restCaller(c), &operations.UserRequest{UserID: c.Param("id")})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toUserBody(res.User))
@@ -122,26 +163,57 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // revokes every session of the user; the change hook runs before the
 // response is written, so the user's cached tokens are refused at once
 // (#439).
+//
+// @Summary     Change the role or password of a user
+// @Description A new password signs the user out everywhere and revokes their tokens. The
+// @Description caller must hold every permission of the roles involved. Needs
+// @Description admin:users.
+// @ID          update_user
+// @Tags        users
+// @Accept      json
+// @Produce     json
+// @Param       id path string true "User ID"
+// @Param       body body updateUserRequest true "What changes"
+// @Success     200 {object} userBody
+// @Failure     400 {object} errorJSON "invalid body, role or password"
+// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     404 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/users/{id} [patch]
 func (h *UsersHandler) Update(c *gin.Context) {
 	var req updateUserRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.UpdateUser.Check(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{UserID: c.Param("id")}),
-			http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeUnparsed(c, h.ops.UpdateUser.Check(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{UserID: c.Param("id")}), "%s", err)
 		return
 	}
 	res, err := h.ops.UpdateUser.Do(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{
 		UserID: c.Param("id"), Role: req.Role, Password: req.Password,
 	})
 	if err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, toUserBody(res.User))
 }
 
+// Delete handles DELETE /users/{id}.
+//
+// @Summary     Delete a user
+// @Description The caller must hold every permission of the roles the user has. Needs
+// @Description admin:users.
+// @ID          delete_user
+// @Tags        users
+// @Produce     json
+// @Param       id path string true "User ID"
+// @Success     204
+// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "the user is the last admin of a project"
+// @Security    BearerAuth
+// @Router      /api/v1/users/{id} [delete]
 func (h *UsersHandler) Delete(c *gin.Context) {
 	if _, err := h.ops.DeleteUser.Do(c.Request.Context(), restCaller(c), &operations.DeleteUserRequest{UserID: c.Param("id")}); err != nil {
-		writeOpJSONError(c, err)
+		writeError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -149,6 +221,16 @@ func (h *UsersHandler) Delete(c *gin.Context) {
 
 // ListRoles handles GET /users/roles: the global roles, each with
 // whether the caller may give it. admin:users.
+//
+// @Summary     List the roles a user can have on the server
+// @Description assignable says whether the caller may give the role. Needs admin:users.
+// @ID          list_global_roles
+// @Tags        users
+// @Produce     json
+// @Success     200 {object} object{roles=[]roleChoice}
+// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Security    BearerAuth
+// @Router      /api/v1/users/roles [get]
 func (h *UsersHandler) ListRoles(c *gin.Context) {
 	res, err := h.ops.ListGlobalRoles.Do(c.Request.Context(), restCaller(c), &operations.ListUsersRequest{})
 	writeRoleChoices(c, res, err)

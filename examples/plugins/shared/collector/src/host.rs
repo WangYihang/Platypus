@@ -100,6 +100,11 @@ pub trait Host {
     /// Bytes from offset and whether the file ends there.
     fn read_range(&self, path: &str, offset: u64, len: usize)
         -> Result<(Vec<u8>, bool), HostError>;
+    /// A whole file in one go, whatever its size says: a table in /proc could
+    /// change between two parts. Too large for the agent is an error.
+    fn read_text(&self, path: &str) -> Result<String, HostError> {
+        Err(HostError::Other(format!("{path}: cannot be read whole")))
+    }
     /// What a symlink says, unresolved; an error when path is none.
     fn readlink(&self, path: &str) -> Result<String, HostError>;
 }

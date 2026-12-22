@@ -13,6 +13,11 @@ describe("terminalClosedMessage", () => {
         expect(msg).toContain("connection moved");
     });
 
+    it("tells a replaced link from a lost one", () => {
+        expect(terminalClosedMessage("agent_reconnected")).toContain("agent connected again");
+        expect(terminalClosedMessage("link_lost")).toContain("connection to the host was lost");
+    });
+
     it("keeps the plain message for any other close", () => {
         expect(terminalClosedMessage("")).toBe("\r\n[connection closed]\r\n");
         expect(terminalClosedMessage(undefined)).toBe("\r\n[connection closed]\r\n");

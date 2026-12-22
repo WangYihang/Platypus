@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -19,10 +20,6 @@ import (
 // store. A recording must belong to the project it is reached through
 // (authz's ownership check): one of another project reads as "not
 // found".
-
-// ErrRecordingFileRemoved is wrapped by the error of a cast read whose
-// object is gone from the store (HTTP: 410).
-var ErrRecordingFileRemoved = errors.New("recording file removed")
 
 // recordingPageDefault is the size of a page of recordings when the
 // caller names none.
@@ -215,10 +212,10 @@ func (s *Service) finishedCast(ctx context.Context, rec *storage.TerminalRecordi
 		info, err = s.recordings.Store().Stat(ctx, key)
 	}
 	if errors.Is(err, objstore.ErrNotExist) {
-		return nil, &Error{Kind: KindNotFound, Msg: "recording file removed", Err: ErrRecordingFileRemoved}
+		return nil, Errorf(apierror.CodeGone, "recording file removed")
 	}
 	if err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "open recording", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "open recording", Err: err}
 	}
 	return &RecordingCast{Recording: rec, Info: info, store: s.recordings.Store(), key: key}, nil
 }
@@ -226,7 +223,7 @@ func (s *Service) finishedCast(ctx context.Context, rec *storage.TerminalRecordi
 // notInProgress refuses a recording still being written.
 func notInProgress(rec *storage.TerminalRecording) error {
 	if rec.Status == storage.RecordingStatusRecording {
-		return Errorf(KindConflict, "recording still in progress")
+		return Errorf(apierror.CodeConflict, "recording still in progress")
 	}
 	return nil
 }
@@ -237,7 +234,7 @@ func (s *Service) openRecordingCast(ctx context.Context, c *Call, _ *RecordingRe
 		return nil, err
 	}
 	if s.recordings == nil {
-		return nil, Errorf(KindUnsupported, "recording disabled")
+		return nil, Errorf(apierror.CodeNotConfigured, "recording disabled")
 	}
 	return s.finishedCast(ctx, rec)
 }
@@ -252,19 +249,16 @@ func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *Recordin
 		p, _ = s.recordings.Store().(objstore.Presigner)
 	}
 	if s.presignTTL <= 0 || p == nil {
-		return nil, Errorf(KindNotFound, "presigned downloads are off on this server")
+		return nil, Errorf(apierror.CodeNotFound, "presigned downloads are off on this server")
 	}
 	cast, err := s.finishedCast(ctx, rec)
-	if KindOf(err) == KindNotFound {
+	if err != nil {
 		return nil, err
 	}
-	var u string
-	if err == nil {
-		u, err = p.PresignGet(ctx, cast.key, s.presignTTL, cast.Filename())
-	}
+	u, err := p.PresignGet(ctx, cast.key, s.presignTTL, cast.Filename())
 	if err != nil {
 		log.L.Warn("recording_presign_failed", "id", rec.ID, "error", err.Error())
-		return nil, &Error{Kind: KindInternal, Msg: "presign recording", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "presign recording", Err: err}
 	}
 	return &RecordingURL{URL: u, ExpiresAt: time.Now().Add(s.presignTTL).UTC()}, nil
 }
@@ -278,7 +272,7 @@ func (s *Service) updateRecording(ctx context.Context, c *Call, req *UpdateRecor
 			title = title[:200]
 		}
 		if err := s.db.TerminalRecordings().SetTitle(ctx, rec.ID, title); err != nil {
-			return nil, &Error{Kind: KindInternal, Msg: "update recording", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "update recording", Err: err}
 		}
 		rec.Title = title
 	}
@@ -293,7 +287,7 @@ func (s *Service) deleteRecording(ctx context.Context, c *Call, _ *RecordingRequ
 	rec := recordingOf(c)
 	c.setTarget("recording", rec.ID, "")
 	if err := s.db.TerminalRecordings().Delete(ctx, rec.ID); err != nil {
-		return nil, &Error{Kind: KindInternal, Msg: "delete recording", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete recording", Err: err}
 	}
 	if s.recordings != nil {
 		if err := s.recordings.DeleteFile(ctx, rec); err != nil {

@@ -49,8 +49,6 @@ interface Props {
     visibility: Visibility;
     filters: readonly TableFilter[];
     count: string | null;
-    onRefresh?: () => unknown;
-    refreshing?: boolean;
     children?: ReactNode;
 }
 
@@ -67,8 +65,6 @@ export default function DataTableToolbar(props: Props) {
                 leading={props.leading}
                 search={props.search ? { value: state.text, onChange: state.setText, placeholder: props.search } : undefined}
                 count={!phone && count}
-                onRefresh={props.onRefresh}
-                refreshing={props.refreshing}
                 actions={!phone && !props.fixed && <ViewControls columns={props.columns} visibility={props.visibility} />}
             >
                 {phone && (filters.length > 0 || props.columns.some((c) => c.sort)) && (
