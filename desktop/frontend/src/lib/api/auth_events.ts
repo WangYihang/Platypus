@@ -104,10 +104,31 @@ export interface AuthEventFilter {
     until?: number;
 }
 
-export interface AuthEventsPage extends Page<AuthEvent> {
+interface AuthRedaction {
     redaction: InventoryRedaction;
     masked_values?: number;
     names_hidden: boolean;
+}
+
+export interface AuthEventsPage extends Page<AuthEvent>, AuthRedaction {}
+
+export interface AuthEventMatch extends AuthEvent {
+    host_id: string;
+    hostname: string;
+}
+
+export interface AuthEventSearchPage extends Page<AuthEventMatch>, AuthRedaction {}
+
+export interface AuthEventSearchOpts extends AuthEventFilter {
+    // Of the key someone logged in with.
+    fingerprint?: string;
+    hosts?: readonly string[];
+}
+
+function filterParams(filter: AuthEventFilter): URLSearchParams {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(filter)) if (v) params.set(k, String(v));
+    return params;
 }
 
 const hostPath = (pid: string, hid: string) => `/api/v1/projects/${pid}/hosts/${hid}/auth-events`;
@@ -118,10 +139,25 @@ export async function listHostAuthEvents(
     filter: AuthEventFilter,
     cursor?: string,
 ): Promise<AuthEventsPage> {
-    const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(filter)) if (v) params.set(k, String(v));
     const { events, ...page } = await authJSON<Omit<AuthEventsPage, "items"> & { events: AuthEvent[] }>(
-        pagePath(`${hostPath(pid, hid)}?${params}`, { cursor }),
+        pagePath(`${hostPath(pid, hid)}?${filterParams(filter)}`, { cursor }),
+    );
+    return { items: events, ...page };
+}
+
+export function authEventSearchParams({ hosts = [], ...filter }: AuthEventSearchOpts): URLSearchParams {
+    const params = filterParams(filter);
+    for (const h of hosts) params.append("host", h);
+    return params;
+}
+
+export async function searchProjectAuthEvents(
+    pid: string,
+    opts: AuthEventSearchOpts,
+    cursor?: string,
+): Promise<AuthEventSearchPage> {
+    const { events, ...page } = await authJSON<Omit<AuthEventSearchPage, "items"> & { events: AuthEventMatch[] }>(
+        pagePath(`/api/v1/projects/${pid}/inventory/auth-events/search?${authEventSearchParams(opts)}`, { cursor }),
     );
     return { items: events, ...page };
 }

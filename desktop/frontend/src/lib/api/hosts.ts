@@ -908,6 +908,7 @@ export interface SecurityFinding {
     references?: string[];
     // Present only on the project-level findings endpoint.
     host_id?: string;
+    host_name?: string;
     scanned_at_unix?: number;
 }
 
@@ -996,9 +997,7 @@ export interface ListProjectFindingsOpts {
 
 // One keyset page. total is sent with the first page only and stops
 // counting at a cap; total_capped marks it as a lower bound.
-export interface ProjectFindingsPage {
-    findings: SecurityFinding[];
-    next_cursor?: string;
+export interface ProjectFindingsPage extends Page<SecurityFinding> {
     total?: number;
     total_capped?: boolean;
 }
@@ -1093,5 +1092,6 @@ export async function listProjectFindings(
     if (opts.limit && opts.limit > 0) params.set("limit", String(opts.limit));
     const qs = params.toString();
     const url = `/api/v1/projects/${pid}/security-findings${qs ? "?" + qs : ""}`;
-    return authJSON<ProjectFindingsPage>(url);
+    const { findings, ...page } = await authJSON<Omit<ProjectFindingsPage, "items"> & { findings: SecurityFinding[] }>(url);
+    return { items: findings, ...page };
 }

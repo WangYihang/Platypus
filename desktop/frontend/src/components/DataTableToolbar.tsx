@@ -152,7 +152,7 @@ export function FilterMenu({ filter, on, set }: FilterProps) {
         children: (
             <>
                 {filter.label}
-                {n > 0 && ` (${n})`}
+                {n > 0 && !filter.single && ` (${n})`}
                 <ChevronDown className="text-text-muted" />
             </>
         ),

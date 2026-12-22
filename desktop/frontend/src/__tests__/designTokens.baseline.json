@@ -43,8 +43,7 @@
         "pages/host/files/FilePagination.tsx": 2,
         "pages/host/files/FolderArchiveDialog.tsx": 1,
         "pages/host/plugins/PluginFilesPicker.tsx": 1,
-        "pages/host/plugins/shared/RPCTable.tsx": 1,
-        "pages/security/FindingsPagination.tsx": 1
+        "pages/host/plugins/shared/RPCTable.tsx": 1
     },
     "rawTable": {
         "components/ui/table.tsx": 1,

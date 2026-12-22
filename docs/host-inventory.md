@@ -579,20 +579,24 @@ each log was read), `inventory_policies` and `host_inventory_status`.
 ## Fleet search and export
 
 *Inventory* in the project navigation searches every live host of the
-project at once. Each search runs when it is submitted, and is audited.
+project at once: environment variables, command history, SSH keys (by
+fingerprint, or by a part of the comment) and logins. Each search runs
+when it is submitted, and is audited. What was typed is not kept in the
+URL, as it may be a secret.
 
 | Route (`/api/v1/projects/{pid}/inventory/…`) | Permission | Filters |
 |---|---|---|
-| `env/search`, `env/export` | `inventory:read` | `name`, `value` (substring, case-insensitive; `exact=true` for equality), `source=process\|file`, `host` (repeatable), `limit` |
+| `env/search`, `env/export` | `inventory:read` | `name`, `value` (substring, case-insensitive; `exact=true` for equality), `source=process\|file`, `host` (repeatable), `limit`, `cursor` |
 | `command-history/search`, `command-history/export` | `inventory:history` | `q` (command substring), `user`, `shell`, `since`, `until` (unix seconds; the shell's timestamp, else the first collection), `host`, `offset`, `limit` |
 
-Results carry `host_id` and `hostname`; the UI groups them by host and
-links to the host's view. Exports take `format=csv` (the default) or
+The routes for [SSH keys](#ssh-audit) and [logins](#login-timeline) are
+in their sections. Results carry `host_id` and `hostname`; the UI links
+each to the host's view and loads more pages on request. Exports take `format=csv` (the default) or
 `json` and return an attachment. A search page holds 200 rows by
 default; a search or export returns at most 10 000. Environment
 searches scan the hosts' latest snapshots in host-name order and stop
-at the limit (`truncated: true`, and `X-Inventory-Truncated` on an
-export); command history is paged with `total`. CSV cells that a
+at the limit (`truncated: true` with a `next_cursor` for the rest, and
+`X-Inventory-Truncated` on an export); command history is paged with `total`. CSV cells that a
 spreadsheet would read as a formula are prefixed with `'`.
 
 The same redaction applies as on the host's views, per host and before
@@ -707,8 +711,8 @@ What grows with the data:
   and every page of `list_host_env_variables` decodes it again. Paging
   a 4 MiB snapshot to the end at 500 variables a page (64 pages) takes
   about 2 s.
-- `search_environment` reads each host's snapshot in turn, and each
-  page starts again from the first host: paging 1000 hosts to the end
+- `search_environment` and `env/search` read each host's snapshot in
+  turn, and each page starts again from the first host: paging 1000 hosts to the end
   (50 pages) takes 9 s on SQLite and 31 s on PostgreSQL. Narrow it with
   `host_ids`, `name` or `source`.
 - History pages count every matching row for `total`, and a page at

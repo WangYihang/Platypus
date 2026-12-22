@@ -31,6 +31,7 @@ func envSearchRequest(c *gin.Context) *operations.EnvSearchRequest {
 		Value:   c.Query("value"),
 		Exact:   c.Query("exact") == "true" || c.Query("exact") == "1",
 		Source:  c.Query("source"),
+		Cursor:  c.Query("cursor"),
 		Limit:   parsePositiveInt(c.Query("limit"), 0),
 	}
 }
@@ -64,7 +65,8 @@ func historySearchRequest(c *gin.Context) *operations.HistorySearchRequest {
 // @Param       value  query string false "Match value (substring unless exact)"
 // @Param       exact  query bool   false "Require exact matches"
 // @Param       source query string false "process | file"
-// @Param       limit  query int    false "Max rows (default 200)"
+// @Param       limit  query int    false "Rows per page (default 200)"
+// @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} operations.EnvSearchResult
 // @Failure     403 {object} map[string]string "missing inventory:read"
 // @Security    BearerAuth

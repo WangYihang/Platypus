@@ -1,17 +1,15 @@
 import { useMemo } from "react";
 import { ShieldCheck } from "lucide-react";
-import { Link } from "react-router-dom";
 
 import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
+import HostLink from "@/components/HostLink";
 import Mono from "@/components/Mono";
 import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
-import { hostHref } from "@/layout/nav";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { type SessionRow, listProjectSessions } from "@/lib/api";
-import { hostName } from "@/lib/hostName";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
@@ -76,11 +74,7 @@ const sessionColumns = (slug: string, host: FilterLook & FilterValues): ServerCo
         id: "host_id",
         header: "Host",
         primary: true,
-        cell: (s) => (
-            <Link to={hostHref(slug, s.host_id)} className="font-medium text-text-primary hover:underline">
-                {hostName({ hostname: s.host_name, id: s.host_id })}
-            </Link>
-        ),
+        cell: (s) => <HostLink project={slug} id={s.host_id} name={s.host_name} />,
         filter: host,
     },
     {

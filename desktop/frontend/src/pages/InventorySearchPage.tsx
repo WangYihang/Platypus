@@ -1,43 +1,38 @@
-// Fleet-wide inventory search (#464): environment variables and
-// command history across every host of the project, grouped by host,
-// with CSV / JSON export of the same filters. The server applies the
-// same permissions and redaction as the per-host tabs.
+import type { ComponentType } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import PageShell from "../components/PageShell";
-import { useCurrentProject } from "../layout/ProjectShell";
-import { useProjectHosts } from "../lib/queries/hosts";
+import PageShell from "@/components/PageShell";
+import ViewTabs from "@/components/ViewTabs";
+import { useCurrentProject } from "@/layout/ProjectShell";
 
-import EnvSearchPanel from "./inventory/EnvSearchPanel";
-import HistorySearchPanel from "./inventory/HistorySearchPanel";
+import EnvSearch from "./inventory/EnvSearch";
+import HistorySearch from "./inventory/HistorySearch";
+import LoginSearch from "./inventory/LoginSearch";
+import SSHKeySearch from "./inventory/SSHKeySearch";
 
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+const KINDS: { value: string; label: string; Search: ComponentType }[] = [
+    { value: "env", label: "Environment", Search: EnvSearch },
+    { value: "history", label: "Command history", Search: HistorySearch },
+    { value: "ssh-keys", label: "SSH keys", Search: SSHKeySearch },
+    { value: "logins", label: "Logins", Search: LoginSearch },
+];
 
-type Kind = "env" | "history";
-
+// InventorySearchPage searches what was collected from every host of the
+// project (#464). The server applies the same permissions and redaction
+// as to the views of one host.
 export default function InventorySearchPage() {
     const project = useCurrentProject();
-    const hosts = useProjectHosts(project.id).data ?? [];
     const [params, setParams] = useSearchParams();
-    const kind: Kind = params.get("kind") === "history" ? "history" : "env";
-    const panelProps = { projectID: project.id, projectSlug: project.slug, hosts };
+    const { value, Search } = KINDS.find((k) => k.value === params.get("kind")) ?? KINDS[0];
     return (
         <PageShell
             title="Inventory"
-            subtitle="Search environment variables and command history across the project's hosts."
+            subtitle="Search what was collected from all of the project's hosts."
             tabs={
-                <ToggleGroup
-                    type="single"
-                    size="sm"
-                    value={kind}
-                    onValueChange={(v) => v && setParams({ kind: v }, { replace: true })}
-                >
-                    <ToggleGroupItem value="env">Environment</ToggleGroupItem>
-                    <ToggleGroupItem value="history">Command history</ToggleGroupItem>
-                </ToggleGroup>
+                <ViewTabs value={value} onChange={(kind) => setParams({ kind }, { replace: true })} options={KINDS} />
             }
         >
-            {kind === "env" ? <EnvSearchPanel {...panelProps} /> : <HistorySearchPanel {...panelProps} />}
+            <Search key={project.id} />
         </PageShell>
     );
 }

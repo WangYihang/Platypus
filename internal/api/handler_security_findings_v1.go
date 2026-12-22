@@ -67,7 +67,9 @@ func (h *SecurityFindingsHandler) List(c *gin.Context) {
 		out.TotalCapped = page.Capped
 	}
 	for _, f := range page.Findings {
-		out.Findings = append(out.Findings, toFindingResponse(f, true))
+		row := toFindingResponse(f, true)
+		row.HostName = page.HostNames[f.HostID]
+		out.Findings = append(out.Findings, row)
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -178,6 +180,7 @@ type findingResponse struct {
 	Remediation   string   `json:"remediation"`
 	References    []string `json:"references,omitempty"`
 	HostID        string   `json:"host_id,omitempty"`
+	HostName      string   `json:"host_name,omitempty"`
 	ScannedAtUnix int64    `json:"scanned_at_unix,omitempty"`
 }
 
