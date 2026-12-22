@@ -313,6 +313,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   Compose guides say to bind `--replica-listen` to a private
   interface.
 
+### Added
+
+- (terminal) `sz` and `rz` (package `lrzsz` on the host) move files between
+  a host and the browser from the web terminal (#488). `sz` needs the
+  permission `files:read`, `rz` needs `files:write`. Each file shows in
+  *Transfers* and in the activity log; a recording keeps its name and size,
+  not its content. Files must be smaller than 4 GiB. It does not work on
+  Windows hosts, nor inside `tmux` or `screen`. See
+  [sending files with rz and sz](docs/terminal.md#sending-files-with-rz-and-sz).
+
 ### Changed
 
 - (ui) A refresh button in the top bar, on every page: it loads all that
@@ -325,6 +335,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [refreshing a page](docs/hosts.md#refreshing-a-page).
 
 ### Fixed
+
+- (files) A download that is cut off because its server restarts for an
+  upgrade now says so in *Transfers*, as an upload does (#488).
 
 - (server) A start no longer deletes `cert.pem` and `key.pem` that you put in
   the data directory. Before, they were removed and replaced by the server's

@@ -243,13 +243,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_terminal_v2.go",
-      "func": "runV2Terminal",
-      "score": 20
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/plugin_sync.go",
       "func": "reconcileSystemPlugins",
       "score": 20
