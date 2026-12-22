@@ -233,6 +233,23 @@ main {
 .transfers-indeterminate {
     animation: pl-transfers-indeterminate 1.4s ease-in-out infinite;
 }
+/* A place on the host map with hosts online. In steps: they cost less than
+   half of a smooth pulse for a map that is just open. */
+@keyframes pl-pulse {
+    0% {
+        opacity: 0.5;
+        transform: scale(1);
+    }
+    60%,
+    100% {
+        opacity: 0;
+        transform: scale(1.9);
+    }
+}
+.map-pulse {
+    animation: pl-pulse 3.6s steps(20) infinite;
+}
+
 /* Nothing moves for someone who asked for that; a spinner stays a sign that
  * something runs. */
 @media (prefers-reduced-motion: reduce) {

@@ -15,8 +15,8 @@ export type HostAddresses = Pick<
 /**
  * publicAddress is the address a host has on the internet: the one its
  * agent found out, IPv4 first, else the one its link comes from. A private
- * address is not one. The server's notifications go by the same rule
- * (hostPresencePublicIP in internal/notify/templates.go).
+ * address is not one. The server goes by the same rule, for notifications
+ * and the map (ipinfo.Public in internal/ipinfo).
  */
 export function publicAddress(h: HostAddresses): { ip: string; info?: RemoteIpInfo } | undefined {
     for (const [ip, info] of [

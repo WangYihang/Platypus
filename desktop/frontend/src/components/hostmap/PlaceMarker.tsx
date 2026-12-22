@@ -1,0 +1,101 @@
+import { useEffect, useRef } from "react";
+
+import { Button } from "@/components/ui/button";
+import { palette } from "@/layout/theme";
+import { cn } from "@/lib/cn";
+
+import type { Cluster } from "./cluster";
+import type { MapEngine } from "./engine";
+import { LABEL_GAP } from "./labels";
+import { hostCount, placeName, placePrecision } from "./placeName";
+
+/** Pixels across, by the number of hosts. */
+const sizeOf = (hosts: number) => (hosts === 1 ? 14 : Math.min(26 + 4 * Math.log2(hosts), 52));
+
+export function clusterName(c: Cluster): string {
+    const others = c.places.length - 1;
+    const where = others > 0 ? `${placeName(c.main)} and ${others} more ${others === 1 ? "place" : "places"}` : placeName(c.main);
+    return [where, others === 0 && placePrecision(c.main), hostCount(c)].filter(Boolean).join(", ");
+}
+
+/**
+ * PlaceMarker is a place, or several close together, at its position on
+ * the map: a ring that is green for the share of the hosts online and grey
+ * for the rest, around their number. The engine moves it.
+ */
+export default function PlaceMarker({
+    engine,
+    cluster,
+    selected,
+    onOpen,
+}: {
+    engine: MapEngine;
+    cluster: Cluster;
+    selected: boolean;
+    onOpen: (cluster: Cluster) => void;
+}) {
+    const element = useRef<HTMLDivElement>(null);
+    const label = useRef<HTMLSpanElement>(null);
+    const { main, hosts, online } = cluster;
+    const [lon, lat] = main.at;
+    const size = sizeOf(hosts);
+    useEffect(
+        () => engine.add({ at: [lon, lat], element: element.current!, label: label.current!, size, hosts }),
+        [engine, lon, lat, size, hosts],
+    );
+
+    const share = (online / hosts) * 100;
+    const name = clusterName(cluster);
+    const approximate = cluster.places.length === 1 && placePrecision(main) !== "";
+    return (
+        <div ref={element} className="absolute top-0 left-0 size-0">
+            {approximate && (
+                <span
+                    aria-hidden
+                    className="absolute size-16 -translate-1/2 rounded-pill border border-dashed border-border-strong bg-text-primary/5"
+                />
+            )}
+            {online > 0 && (
+                <span aria-hidden className="absolute -translate-1/2 motion-reduce:hidden">
+                    <span className="map-pulse block rounded-pill bg-success/40" style={{ width: size, height: size }} />
+                </span>
+            )}
+            <Button
+                variant="ghost"
+                aria-label={name}
+                aria-pressed={selected}
+                title={name}
+                onClick={() => onOpen(cluster)}
+                className="absolute size-auto min-h-6 min-w-6 -translate-1/2 rounded-pill p-0 hover:bg-transparent"
+            >
+                <span
+                    className={cn("block rounded-pill p-[3px]", selected && "ring-2 ring-text-primary ring-offset-2 ring-offset-main")}
+                    style={{
+                        width: size,
+                        height: size,
+                        background: `conic-gradient(${palette.success} ${share}%, ${palette.textMuted} 0)`,
+                    }}
+                >
+                    <span
+                        className={cn(
+                            "flex size-full items-center justify-center rounded-pill text-xs font-semibold tabular-nums",
+                            hosts === 1 && online === 1 ? "bg-success" : "bg-main",
+                            online > 0 ? "text-text-primary" : "text-text-muted",
+                        )}
+                    >
+                        {hosts > 1 && hosts}
+                    </span>
+                </span>
+            </Button>
+            {/* The engine shows it where it has room. */}
+            <span
+                ref={label}
+                aria-hidden
+                className="pointer-events-none absolute -translate-x-1/2 text-xs whitespace-nowrap text-text-primary opacity-0 transition-opacity [-webkit-text-stroke:4px_var(--color-main)] [paint-order:stroke]"
+                style={{ top: size / 2 + LABEL_GAP }}
+            >
+                {placeName(main)}
+            </span>
+        </div>
+    );
+}

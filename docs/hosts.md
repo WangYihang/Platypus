@@ -132,6 +132,7 @@ the web UI that has more rows than it loaded says so in its count
 | `machine_type` | `vm`, `container`, … as the agent reports it |
 | `agent` | `outdated`: the hosts `agent_upgrades/summary` lists, whose agent is older than the current build or too old for a plugin version |
 | `tag` | See [below](#filtering-by-tag) |
+| `place` | The `id` of a place of [the map](#the-host-map), or `no_address` or `unknown` |
 | `sort` | `hostname` (the default), `os`, `first_seen`, `last_seen`, `cpu` or `memory`; hosts that are equal are in name order |
 | `desc` | `true` for the reverse order |
 
@@ -210,6 +211,36 @@ The MCP `list_hosts` tool takes the same filters as `tags`
 
 In the web UI, click a tag in the table, or tick tags in the **Tags**
 menu, to filter.
+
+## The host map
+
+*Hosts → Map* shows where the hosts are, on a flat map or a **globe**;
+the browser remembers which. Every place with hosts is a marker with
+their number, in a ring that is green for the share of them that is
+online and grey for the rest. Places too close together share a marker
+until you zoom in. A marker, or a place in the list beside the map,
+opens the hosts there.
+
+A place comes from the host's public address
+and the ip2region database, so it is approximate: usually the city in
+China, often only the province or country elsewhere, which the map says
+and marks with a dashed circle. Behind a proxy or a VPN, a host is where
+its exit is. Hosts without a public address, and those whose place the
+database does not know, are counted under **Not on the map**. Hosts
+waiting for approval and archived ones are left out.
+
+The map asks no other server: the land and the coordinates of the places
+are [part of Platypus](../THIRD_PARTY_NOTICES.md). Without the
+ip2region database, which the server [downloads at its first
+start](quickstart.md), it says so instead.
+
+`GET /api/v1/projects/{pid}/hosts/places` (`hosts:read`) returns the
+places with their coordinates, `precision` (`city`, `province` or
+`country`) and number of `hosts` and those `online`; `no_address` and
+`unknown` count the others, and `database` is `false` when there is
+none. The `id` of a place, `no_address` or `unknown` as `place=` filters
+the host list. The MCP server has no tool for it, and the map takes no
+search or filters yet.
 
 ## The project overview
 

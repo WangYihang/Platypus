@@ -37,6 +37,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         children: [
             { path: "hosts", label: "Hosts" },
             { path: "hosts/topology", label: "Topology", keywords: "mesh graph network", view: true },
+            { path: "hosts/map", label: "Map", keywords: "globe world places location geo", view: true },
             {
                 path: "hosts/enrollment",
                 label: "Enrollment",
