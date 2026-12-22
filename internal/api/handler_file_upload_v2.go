@@ -140,15 +140,17 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		//   * Request.Body.Close() — aborts the in-flight Read against
 		//     the inbound HTTP body so the upload loop can observe the
 		//     cancel without polling.
+		//
+		// body is taken here: gin gives c to the next request once this
+		// one is served, and the goroutine may still have to run then.
+		body := c.Request.Body
 		go func() {
 			<-streamCtx.Done()
 			if dl, ok := stream.(interface{ SetReadDeadline(time.Time) error }); ok {
 				_ = dl.SetReadDeadline(time.Now().Add(-time.Second))
 			}
 			_ = stream.Close()
-			if c.Request != nil && c.Request.Body != nil {
-				_ = c.Request.Body.Close()
-			}
+			_ = body.Close()
 		}()
 
 		var ack v2pb.FileWriteResponse
@@ -181,7 +183,7 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		pump := func() {
 			buf := make([]byte, fileUploadChunkSize)
 			for {
-				n, rerr := readUploadChunk(c.Request.Body, buf)
+				n, rerr := readUploadChunk(body, buf)
 				var data []byte
 				if n > 0 {
 					data = append([]byte(nil), buf[:n]...)

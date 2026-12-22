@@ -369,6 +369,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   touched. `append` on `/fs/write` and `/fs/upload` overwrote the start of
   the file: it adds to the end now, and is refused with 501 on older agents.
   The button named the file on the host "1", "2", ... in place of its name.
+- (files) The end of an upload could close the body of the request that came
+  next, which then failed with "invalid Read on closed Body".
 - (files) **Large downloads and archives could end early and still be shown
   as done** (#571). Downloads of any size work, also with older agents; one
   that is not complete fails in the browser and in the list of transfers.
