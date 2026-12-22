@@ -542,17 +542,24 @@ const sshFindingsFrom = `FROM host_ssh_audits l` + policyJoin + `
 
 // kindFindingsFrom is findingsFrom for the findings of the other
 // inventory kinds, as long as the policy in effect collects the kind.
-var kindFindingsFrom = `FROM host_inventory_findings l` + policyJoin + `
+// Those of a health kind are not about security.
+var kindFindingsFrom = kindFindingsOf(false)
+
+func kindFindingsOf(health bool) string {
+	return `FROM host_inventory_findings l` + policyJoin + `
 	JOIN host_inventory_findings f ON f.id = l.id
 	 AND COALESCE(hp.mode, pp.mode, '') <> '` + InventoryModeDisabled + `'
-	 AND CASE l.kind ` + kindCollected() + ` ELSE 0 END = 1`
+	 AND CASE l.kind ` + kindCollected(health) + ` ELSE 0 END = 1`
+}
 
-// kindCollected has a WHEN for each inventory kind: its switch in the policy
-// in effect.
-func kindCollected() string {
-	whens := make([]string, len(inventoryPolicyColumns))
-	for i, c := range inventoryPolicyColumns {
-		whens[i] = fmt.Sprintf("WHEN '%s' THEN COALESCE(hp.%s, pp.%s, 1)", c.kind, c.column, c.column)
+// kindCollected has a WHEN for each inventory kind that is, or is not, about
+// health: its switch in the policy in effect.
+func kindCollected(health bool) string {
+	var whens []string
+	for _, c := range inventoryPolicyColumns {
+		if IsHealthKind(c.kind) == health {
+			whens = append(whens, fmt.Sprintf("WHEN '%s' THEN COALESCE(hp.%s, pp.%s, 1)", c.kind, c.column, c.column))
+		}
 	}
 	return strings.Join(whens, " ")
 }

@@ -22,6 +22,7 @@ const (
 	SysContainersPluginID      = inventory.ContainersPluginID
 	SysCredentialFilesPluginID = inventory.CredentialFilesPluginID
 	SysNetSecurityPluginID     = inventory.NetworkSecurityPluginID
+	SysHardwarePluginID        = inventory.HardwarePluginID
 )
 
 // ---------- HTTP handlers: thin adapters over internal/operations ----------
@@ -336,5 +337,6 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerCredentialFilesRoutes(g, h)
 	registerNetworkSecurityRoutes(g, h)
 	g.GET("/hosts/:hid/listeners", h.ListHostListeners)
+	registerHardwareRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }
