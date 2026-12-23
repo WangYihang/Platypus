@@ -138,6 +138,21 @@ func TestLooping(t *testing.T) {
 	}
 }
 
+// systemctl stop ends a loop at once, and it is not counted when it starts again.
+func TestStoppedAfterALoop(t *testing.T) {
+	h := &host{t: t, at: 1_000_000}
+	for i, st := range []struct {
+		active   string
+		restarts int64
+		looping  bool
+	}{{"active", 0, false}, {"activating", 9, true}, {"inactive", 12, false}, {"active", 0, false}} {
+		s := h.collect(5*60, State{Name: "a.service", Active: st.active, Restarts: &st.restarts})
+		if (s.LoopingSinceUnix != 0) != st.looping || (len(s.Flags) == 1) != st.looping {
+			t.Errorf("step %d: %+v", i, s)
+		}
+	}
+}
+
 // One that systemd gave up on has failed; it does not also loop.
 func TestFailedAfterALoop(t *testing.T) {
 	h := &host{t: t, at: 1_000_000}

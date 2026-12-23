@@ -1020,7 +1020,7 @@ Commands and environments are not read: they can hold passwords.
 | Check (`services.…`) | Severity | When |
 |---|---|---|
 | `service_failed` | high | systemd says `failed`: by exit code, signal, timeout, lack of memory, or because it was started too often. With OpenRC: `crashed`. A stopped service is no problem |
-| `service_looping` | medium | it was restarted automatically 3 or more times within 15 minutes, and until 15 minutes pass without a restart |
+| `service_looping` | medium | it was restarted automatically 3 or more times within 15 minutes, and until 15 minutes pass without a restart or somebody stops it |
 
 These are about health, not security: they are [problems](#problems) and open the
 [alert](alerts.md) *Failed service*. A timed job that failed stays failed until its

@@ -86,7 +86,8 @@ func Compare(items, stored []*storage.AuditItem, storedAt, now int64) error {
 
 func (s *Service) follow(old *Service, storedAt, now int64) {
 	s.LastGoodUnix = cmp.Or(s.LastGoodUnix, old.LastGoodUnix)
-	if s.Restarts == nil || old.Restarts == nil {
+	// One that restarts is "activating" in between: somebody stopped an inactive one.
+	if s.Restarts == nil || old.Restarts == nil || s.Active == "inactive" {
 		return
 	}
 	grew := *s.Restarts - *old.Restarts
