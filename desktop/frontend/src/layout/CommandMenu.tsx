@@ -3,6 +3,7 @@ import { Check, Search } from "lucide-react";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { type Command, rankCommands } from "./commandRank";
+import { useT } from "@/i18n";
 
 // More than this is not read, it is searched.
 const MAX_SHOWN = 50;
@@ -24,6 +25,7 @@ interface Props {
 // and host switchers. Without a search it shows the start of each group;
 // with one, the matches, the best first and selected.
 export default function CommandMenu({ label, placeholder, commands, more, onQuery, onRun, footer }: Props) {
+    const t = useT();
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState("");
     const list = useRef<HTMLDivElement>(null);
@@ -64,7 +66,7 @@ export default function CommandMenu({ label, placeholder, commands, more, onQuer
                 />
             </div>
             <CommandList ref={list} className="max-h-90 overflow-y-auto p-1">
-                <CommandEmpty className="p-6 text-center text-text-muted">No matches.</CommandEmpty>
+                <CommandEmpty className="p-6 text-center text-text-muted">{t("layout:palette.noMatches")}</CommandEmpty>
                 {groups.map((g) => (
                     <CommandGroup key={g.name} heading={g.name || undefined}>
                         {g.items.map((c) => (
@@ -77,14 +79,14 @@ export default function CommandMenu({ label, placeholder, commands, more, onQuer
                                 {c.icon}
                                 <span className="min-w-0 flex-1 truncate">{c.label}</span>
                                 {c.hint && <span className="shrink-0 truncate text-xs text-text-muted">{c.hint}</span>}
-                                {c.current && <Check aria-label="current" className="size-3.5 shrink-0" />}
+                                {c.current && <Check aria-label={t("layout:palette.current")} className="size-3.5 shrink-0" />}
                             </CommandItem>
                         ))}
                     </CommandGroup>
                 ))}
                 {(hidden > 0 || more) && (
                     <p className="px-2 py-1.5 text-xs text-text-muted">
-                        {more ? "There are more." : `${hidden} more.`} Type to find them.
+                        {more ? t("layout:palette.more") : t("layout:palette.moreCounted", { n: hidden })}
                     </p>
                 )}
             </CommandList>

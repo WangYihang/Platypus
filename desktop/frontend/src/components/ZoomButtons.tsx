@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Locate, Minus, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n";
 
 export const ZOOM_STEP = 1.8;
 
@@ -16,10 +17,11 @@ export default function ZoomButtons({
     onZoom: (factor: number) => void;
     onAll: () => void;
 }) {
+    const t = useT();
     return (
         <div className="absolute top-3 right-3 flex flex-col gap-1 [&>*]:bg-main">
-            <ZoomButton label="Zoom in" icon={<Plus />} onClick={() => onZoom(ZOOM_STEP)} />
-            <ZoomButton label="Zoom out" icon={<Minus />} onClick={() => onZoom(1 / ZOOM_STEP)} />
+            <ZoomButton label={t("common:zoom.in")} icon={<Plus />} onClick={() => onZoom(ZOOM_STEP)} />
+            <ZoomButton label={t("common:zoom.out")} icon={<Minus />} onClick={() => onZoom(1 / ZOOM_STEP)} />
             <ZoomButton label={all} icon={<Locate />} onClick={onAll} />
         </div>
     );

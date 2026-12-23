@@ -1,0 +1,62 @@
+{
+    "status": {
+        "pending": "等待中",
+        "running": "传输中",
+        "done": "已完成",
+        "failed": "失败",
+        "canceled": "已取消",
+        "paused": "已暂停",
+        "waiting": "等待中"
+    },
+    "now": {
+        "pausing": "传完这一段后暂停",
+        "paused": "已暂停",
+        "noConnection": "等待网络恢复",
+        "noHost": "等待主机上线",
+        "comparing": "正在核对文件和已传的内容",
+        "finishing": "正在校验主机上的文件",
+        "targetChanged": "主机上的文件在此期间有改动",
+        "left": "重新选择文件以继续",
+        "leftComplete": "已全部传完，但还没有放到目标位置",
+        "leftByOther": "等待上传者处理",
+        "keptUntil": "保留到 {{day}}"
+    },
+    "uploaded": "已上传 {{file}}",
+    "actions": {
+        "pause": "暂停",
+        "tryNow": "立即重试",
+        "chooseFile": "选择文件",
+        "finish": "完成",
+        "replace": "替换",
+        "startAgain": "重新开始"
+    },
+    "notCancelled": "无法取消：{{error}}",
+    "stalled": "停滞",
+    "timeLeft": "剩余 {{time}}",
+    "title": "传输",
+    "drawer": "文件传输",
+    "closeDrawer": "关闭传输面板",
+    "drawerEmpty": "还没有传输。下载和上传会显示在这里。",
+    "morePaths": "{{path}}（另有 {{n}} 个）",
+    "phoneHint": "手机锁屏或切到其他应用时，上传会停下，回来后继续。",
+    "replace": {
+        "titleChanged": "{{name}} 在上传期间有改动，要替换吗？",
+        "title": "替换 {{name}}？",
+        "link": "<path>{{path}}</path> 是一个链接：将替换 <path>{{link}}</path>（{{size}}，修改于 <time/>）。",
+        "existsWith": "主机上已有 <path>{{path}}</path>（{{size}}，修改于 <time/>）。",
+        "exists": "主机上已有 <path>{{path}}</path>。"
+    },
+    "error": {
+        "otherFile": "这不是同一个文件，或者它已经改动过。",
+        "needsHttps": "浏览器只有在 HTTPS 下才能核对文件。取消这次上传，重新开始。",
+        "noFile": "选择文件以继续这次上传。",
+        "notFinished": "主机无法完成这次上传。",
+        "canceled": "上传已取消。",
+        "failed": "上传失败。",
+        "fileGone": "上传期间，这台电脑上的文件被修改、移动或删除了。重新上传一次。",
+        "noAgent": "这台主机没有 agent。",
+        "incomplete": "主机只确认了 {{written}} / {{sent}} 字节，那里的文件可能不完整",
+        "listingStopped": "{{path}}：列出 {{n}} 项后中断，这个版本的 agent 无法列出其余内容，请升级 agent",
+        "listingChanged": "{{path}}：读取期间目录一直在变化，请重试"
+    }
+}

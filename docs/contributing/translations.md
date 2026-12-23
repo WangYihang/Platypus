@@ -46,7 +46,11 @@ type `TextKey`, or make the table in a function.
   names `hosts`. For large numbers pass the written number as well:
   `t("hosts:found", { count, n: count.toLocaleString(locale("en-US")) })`.
 - A component that is given a noun and builds sentences around it does not
-  work in both languages. Give it the sentences.
+  work in both languages. Give it the sentences. The exceptions are the
+  shared tables and `StateView`: a table takes one of the nouns in
+  `common.json`, `noun="SSH key"`, and `lib/nouns` counts them,
+  `counted(t, "host", n)`; `what` of `StateView` is a text that also reads
+  well in 正在加载主机…, 无法加载主机 and 你无权查看主机.
 
 ## Numbers, dates and lists
 
@@ -60,8 +64,10 @@ type `TextKey`, or make the table in a function.
 The server, the agent and plugins answer in English, and the UI has words for
 the values it knows: `word("security:severity", finding.severity)` looks up a
 code, state, category or id, and shows the value itself, or the text of the
-server given as the third argument, if there are none. Never compare or
-translate by the English text.
+server given as the third argument, if there are none. Whole sentences of the
+server, such as the descriptions of the permissions, go through
+`translated(group, id, sent)`: English always shows what was sent. Never
+compare or translate by the English text.
 
 ## What stays as it is
 
@@ -116,8 +122,8 @@ the English for what it means and write that; do not follow its sentences.
 | tag, note | 标签, 备注 | |
 | finding | 安全问题 | |
 | scan, check | 扫描, 检查项 | |
-| severity: critical, high, medium, low, info | 严重, 高, 中, 低, 提示 | |
-| evidence, remediation | 依据, 处理方法 | |
+| severity: critical, high, medium, low, info | 严重, 高, 中, 低, 提示 | in a sentence: 3 个高危 |
+| evidence, remediation | 证据, 处理方法 | |
 | inspection, run | 巡检, 运行 | |
 | collect, collection | 采集 | |
 | redacted | 脱敏 | |
@@ -127,6 +133,12 @@ the English for what it means and write that; do not follow its sentences.
 | service, process, container | 服务, 进程, 容器 | |
 | package | 软件包 | |
 | port, listening | 端口, 监听 | |
+| scope (of a token) | 权限范围 | |
+| recipient (of an alert) | 接收方 | |
+| revoke, archive, restore | 吊销, 归档, 恢复 | |
+| exit code | 退出码 | |
+| command history | 命令历史 | |
+| compare | 对比 | |
 | login (record) | 登录记录 | |
 | command history | 命令历史 | |
 | online, offline, last seen | 在线, 离线, 最近在线 | |

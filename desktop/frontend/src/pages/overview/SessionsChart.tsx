@@ -1,9 +1,10 @@
 import { cn } from "@/lib/cn";
 import type { SessionStats } from "@/lib/api";
-import { plural } from "@/pages/fleet/agentUpgrades";
+import { counted } from "@/lib/nouns";
+import { locale, useT } from "@/i18n";
 
 const clock = (start: string) =>
-    new Date(start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    new Date(start).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 // Every fourth hour has a label.
 const LABEL_EVERY = 4;
@@ -11,6 +12,7 @@ const LABEL_EVERY = 4;
 // SessionsChart shows the new sessions of each hour, the current one
 // highlighted: it is not over yet.
 export default function SessionsChart({ hourly, total }: Pick<SessionStats, "hourly" | "total">) {
+    const t = useT();
     const busiest = hourly.reduce((a, b) => (b.count > a.count ? b : a), { start: "", count: 0 });
     // Even, so that the line in the middle is a whole number.
     const max = Math.max(2, Math.ceil(busiest.count / 2) * 2);
@@ -19,10 +21,9 @@ export default function SessionsChart({ hourly, total }: Pick<SessionStats, "hou
             <div
                 role="img"
                 aria-label={
-                    `Bar chart of new sessions per hour over the last ${hourly.length} hours. ` +
-                    (total > 0
-                        ? `Busiest at ${clock(busiest.start)} with ${plural(busiest.count, "session")}, ${total} in total.`
-                        : "There were none.")
+                    total > 0
+                        ? t("overview:sessions.chart", { hours: hourly.length, time: clock(busiest.start), count: busiest.count, total })
+                        : t("overview:sessions.chartEmpty", { hours: hourly.length })
                 }
                 className="relative mt-5 h-38 text-xs text-text-secondary tabular-nums"
             >
@@ -39,7 +40,7 @@ export default function SessionsChart({ hourly, total }: Pick<SessionStats, "hou
                     {hourly.map(({ start, count }, i) => (
                         <div
                             key={start}
-                            title={`${clock(start)}, ${plural(count, "session")}`}
+                            title={`${clock(start)}${t("common:comma")}${counted(t, "session", count, count)}`}
                             className="flex flex-1 items-end"
                         >
                             <div

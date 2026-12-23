@@ -124,7 +124,7 @@ export default function Onboarding() {
             await finish(profile);
         } catch (err) {
             if (err instanceof InvalidCredentialsError) setWrongLogin(true);
-            else toast.error(`login: ${humanizeError(err)}`);
+            else toast.error(t("onboarding:login.failed", { error: humanizeError(err) }));
             forgetAndRemoveServer(profile.id);
         } finally {
             setBusy(false);
@@ -141,7 +141,7 @@ export default function Onboarding() {
             void navigate(returnTo(state), { replace: true });
         } catch (err) {
             if (err instanceof InvalidCredentialsError) setWrongSecret(true);
-            else toast.error(`bootstrap: ${humanizeError(err)}`);
+            else toast.error(t("onboarding:bootstrap.failed", { error: humanizeError(err) }));
             forgetAndRemoveServer(profile.id);
         } finally {
             setBusy(false);

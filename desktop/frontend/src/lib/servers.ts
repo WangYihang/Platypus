@@ -18,6 +18,7 @@
 import { create } from "zustand";
 
 import { palette } from "../layout/theme";
+import { t } from "@/i18n";
 
 export interface ServerProfile {
     id: string;
@@ -239,7 +240,7 @@ export interface AddServerInput {
 
 export class TooManyServersError extends Error {
     constructor() {
-        super(`Reached ${MAX_SERVERS}-server limit`);
+        super(t("common:tooManyServers", { n: MAX_SERVERS }));
     }
 }
 

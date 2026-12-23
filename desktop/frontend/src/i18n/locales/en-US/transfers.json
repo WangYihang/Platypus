@@ -1,0 +1,62 @@
+{
+    "status": {
+        "pending": "pending",
+        "running": "running",
+        "done": "done",
+        "failed": "failed",
+        "canceled": "canceled",
+        "paused": "paused",
+        "waiting": "waiting"
+    },
+    "now": {
+        "pausing": "Pausing after this part",
+        "paused": "Paused",
+        "noConnection": "Waiting for the connection",
+        "noHost": "Waiting for the host",
+        "comparing": "Comparing the file with what was sent",
+        "finishing": "Checking the file on the host",
+        "targetChanged": "The file on the host changed meanwhile",
+        "left": "Choose the file again to continue",
+        "leftComplete": "All is sent, but not yet in its place",
+        "leftByOther": "Waiting for its owner",
+        "keptUntil": "kept until {{day}}"
+    },
+    "uploaded": "Uploaded {{file}}",
+    "actions": {
+        "pause": "Pause",
+        "tryNow": "Try now",
+        "chooseFile": "Choose file",
+        "finish": "Finish",
+        "replace": "Replace",
+        "startAgain": "Start again"
+    },
+    "notCancelled": "Could not cancel: {{error}}",
+    "stalled": "Stalled",
+    "timeLeft": "{{time}} left",
+    "title": "Transfers",
+    "drawer": "File transfers",
+    "closeDrawer": "Close transfers drawer",
+    "drawerEmpty": "No transfers yet. Downloads and uploads will appear here.",
+    "morePaths": "{{path}} (+{{n}} more)",
+    "phoneHint": "An upload stops while the phone is locked or shows another app, and goes on when you come back.",
+    "replace": {
+        "titleChanged": "{{name}} changed during the upload. Replace it?",
+        "title": "Replace {{name}}?",
+        "link": "<path>{{path}}</path> is a link: this replaces <path>{{link}}</path> ({{size}}, changed <time/>).",
+        "existsWith": "<path>{{path}}</path> is on the host already ({{size}}, changed <time/>).",
+        "exists": "<path>{{path}}</path> is on the host already."
+    },
+    "error": {
+        "otherFile": "This is not the same file, or it has changed.",
+        "needsHttps": "The browser can compare the file only over HTTPS. Cancel this upload and start again.",
+        "noFile": "Choose the file to go on with this upload.",
+        "notFinished": "The host could not finish the upload.",
+        "canceled": "The upload was canceled.",
+        "failed": "The upload failed.",
+        "fileGone": "The file was changed, moved or deleted on this computer while it was being uploaded. Upload it again.",
+        "noAgent": "The host has no agent.",
+        "incomplete": "the host confirmed {{written}} of {{sent}} bytes; the file there may be incomplete",
+        "listingStopped": "{{path}}: listing stopped after {{n}} entries and this agent cannot list the rest; upgrade the agent",
+        "listingChanged": "{{path}}: the directory listing kept changing under the walk; try again"
+    }
+}

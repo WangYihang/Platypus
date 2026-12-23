@@ -11,7 +11,7 @@ import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
-import { type Namespace, withTexts } from "@/i18n";
+import { type Namespace, useT, withTexts } from "@/i18n";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,8 @@ import { Button } from "@/components/ui/button";
 // page chunk streams in, which on LAN / same-origin is a 50-200ms blip.
 const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
-const ProjectsLanding = page(() => import("./pages/ProjectsLanding"));
-const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"));
+const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
+const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "overview");
 const HostsShell = page(() => import("./pages/HostsShell"));
 const SecurityPage = page(() => import("./pages/SecurityPage"), "security");
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
@@ -70,7 +70,7 @@ const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublis
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"));
 const AdminServer = page(() => import("./pages/admin/AdminServer"));
 const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
-const Servers = page(() => import("./pages/Servers"), "layout", "onboarding");
+const Servers = page(() => import("./pages/Servers"), "onboarding");
 
 // page is a route whose component comes in a chunk of its own, with its
 // texts, and a spinner until they are there. handle.load lets fetchPages ask for the chunk
@@ -91,6 +91,7 @@ function page(code: () => Promise<{ default: ComponentType }>, ...texts: Namespa
 // RootErrorBoundary catches rendering errors. Code that could not be loaded
 // does not get here: lazyPart says so in the part's own place.
 function RootErrorBoundary() {
+    const t = useT();
     const error = useRouteError();
     return (
         <div
@@ -108,12 +109,12 @@ function RootErrorBoundary() {
             }}
         >
             <h1 style={{ marginBottom: "1rem", fontSize: font.size.lg, fontWeight: "bold" }}>
-                Unexpected Application Error
+                {t("common:crash.title")}
             </h1>
             <p style={{ marginBottom: "2rem", color: palette.textMuted, maxWidth: "600px" }}>
-                {(error as Error | undefined)?.message || "An unknown error occurred while rendering this page."}
+                {(error as Error | undefined)?.message || t("common:crash.why")}
             </p>
-            <Button onClick={() => window.location.reload()}>Reload page</Button>
+            <Button onClick={() => window.location.reload()}>{t("common:missingPart.reload")}</Button>
         </div>
     );
 }

@@ -12,6 +12,7 @@ import type { PluginUIProps } from "../registry";
 import LiveTable, { type LiveRows } from "./LiveTable";
 import { MetaStrip, useRefreshInterval } from "./MetaStrip";
 import RowActions, { type RowAction } from "./RowActions";
+import type { Noun } from "@/lib/nouns";
 
 /** What every list RPC of a system plugin may say beside its rows. */
 export interface PluginAnswer {
@@ -27,7 +28,7 @@ interface Props<Resp extends PluginAnswer, Row extends object> {
     plugin: Plugin;
     method: string;
     id: string;
-    noun: string;
+    noun: Noun;
     columns: readonly CompleteColumn<Row>[];
     rowsFrom: (resp: Resp) => readonly Row[] | undefined;
     rowID: (row: Row) => string;

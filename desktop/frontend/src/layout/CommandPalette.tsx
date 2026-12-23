@@ -19,6 +19,7 @@ import { useShell } from "./ProjectShell";
 import { useActiveServerId, useServerList } from "./server-switcher/hooks";
 import { hostCommand } from "./TopBar";
 import { useRouteHost } from "./useRouteHost";
+import { language, type T, useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -28,13 +29,15 @@ interface Props {
 }
 
 // CommandPalette reaches every page, host, host view, project and server,
-// and runs the actions the caller's role allows.
+// and runs the actions the caller's role allows. In every language it finds
+// them by their English words too.
 export default function CommandPalette({ open, onOpenChange, ...props }: Props) {
+    const t = useT();
     return (
         <CommandDialog
             open={open}
             onOpenChange={onOpenChange}
-            label="Command palette"
+            label={t("layout:palette.title")}
             shouldFilter={false}
             contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-lg border border-border-strong bg-popover shadow-2xl"
             overlayClassName="fixed inset-0 z-50 bg-overlay"
@@ -48,6 +51,7 @@ export default function CommandPalette({ open, onOpenChange, ...props }: Props) 
 const HOSTS_WITH_VIEWS = 5;
 
 function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
+    const t = useT();
     const navigate = useNavigate();
     const go = (href: string) => () => void navigate(href);
     const { project, projects } = useShell();
@@ -63,17 +67,18 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
     const commands = useMemo((): Command[] => {
         const slug = project?.slug;
         const at = window.location.pathname;
-        const hostCommands = slug ? hosts.map((h) => hostCommand(h, "Hosts", go(hostHref(slug, h.id)))) : [];
+        const server = t("layout:palette.server");
+        const hostCommands = slug ? hosts.map((h) => hostCommand(h, t("layout:nav.hosts"), go(hostHref(slug, h.id)))) : [];
         const near = hosts.filter((h) => h.id === hostID || (query && mentions(h, query))).slice(0, HOSTS_WITH_VIEWS);
         return [
             ...(slug ? near.flatMap((h) => hostViewCommands(h, access, h.id === hostID, (view) => go(hostHref(slug, h.id, view)))) : []),
-            ...(slug ? pageCommands(PROJECT_NAV, "Pages", access, (p) => go(projectHref(slug, p.path))) : []),
+            ...(slug ? pageCommands(t, PROJECT_NAV, t("layout:palette.pages"), access, (p) => go(projectHref(slug, p.path))) : []),
             ...(slug && access.can("hosts:enroll")
                 ? [
                       {
                           id: "enroll",
-                          group: "Actions",
-                          label: "Enroll agent",
+                          group: t("layout:palette.actions"),
+                          label: t("layout:palette.enroll"),
                           keywords: "add host install",
                           icon: <Plus className="size-4 text-text-secondary" />,
                           run: go(hostsHref(slug, { enroll: "1" })),
@@ -84,8 +89,8 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
                 .filter((h) => !whyNoTerminal(h, access))
                 .map((h) => ({
                     id: `terminal-${h.id}`,
-                    group: "Actions",
-                    label: `Open terminal on ${hostName(h)}`,
+                    group: t("layout:palette.actions"),
+                    label: t("layout:palette.terminal", { host: hostName(h) }),
                     keywords: "shell",
                     icon: <TerminalSquare className="size-4 text-text-secondary" />,
                     run: () => project && openShell({ projectID: project.id, host: h }),
@@ -95,37 +100,37 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
                 .filter((p) => p.id !== project?.id)
                 .map((p) => ({
                     id: `project-${p.id}`,
-                    group: "Projects",
+                    group: t("layout:nav.projects"),
                     label: p.name,
-                    hint: "Project",
+                    hint: t("layout:palette.project"),
                     keywords: p.slug,
                     run: go(sameSectionHref(p.slug, at)),
                 })),
-            ...pageCommands(GLOBAL_NAV, "Server", access, (p) => go(`/${p.path}`)),
-            { id: "page-account", group: "Server", label: "Account", keywords: "password tokens", run: go("/account") },
-            { id: "page-ai-agents", group: "Server", label: "AI agents", keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
-            { id: "page-preferences", group: "Server", label: "Preferences", keywords: "density terminal font", run: go("/preferences") },
+            ...pageCommands(t, GLOBAL_NAV, server, access, (p) => go(`/${p.path}`)),
+            { id: "page-account", group: server, label: t("layout:user.account"), keywords: "password tokens", run: go("/account") },
+            { id: "page-ai-agents", group: server, label: t("layout:user.agents"), keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
+            { id: "page-preferences", group: server, label: t("layout:user.preferences"), keywords: "density terminal font", run: go("/preferences") },
             ...servers
                 .filter((s) => s.id !== activeServer)
                 .map((s) => ({
                     id: `server-${s.id}`,
-                    group: "Server",
-                    label: `Switch to ${s.name}`,
+                    group: server,
+                    label: t("layout:servers.switchTo", { name: s.name }),
                     hint: s.url,
                     icon: <Server className="size-4 text-text-secondary" />,
                     run: () => void switchServer(s.id),
                 })),
             {
                 id: "server-add",
-                group: "Server",
-                label: "Add server…",
+                group: server,
+                label: t("layout:servers.add"),
                 icon: <Plus className="size-4 text-text-secondary" />,
                 run: onAddServer,
             },
             {
                 id: "server-manage",
-                group: "Server",
-                label: "Manage servers…",
+                group: server,
+                label: t("layout:servers.manage"),
                 keywords: "rename remove",
                 icon: <Settings2 className="size-4 text-text-secondary" />,
                 run: onManageServers,
@@ -133,12 +138,12 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
         ];
         // The callbacks only change with the shell around them.
         // oxlint-disable-next-line react/exhaustive-deps
-    }, [project, projects, access, hosts, hostID, servers, activeServer, query]);
+    }, [t, project, projects, access, hosts, hostID, servers, activeServer, query]);
 
     return (
         <CommandMenu
-            label="Command palette"
-            placeholder={project ? "Go to a page, host or project, or run a command…" : "Go to a page or project…"}
+            label={t("layout:palette.title")}
+            placeholder={project ? t("layout:palette.goInProject") : t("layout:palette.go")}
             commands={commands}
             more={more}
             onQuery={setTyped}
@@ -153,6 +158,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
 }
 
 function pageCommands(
+    t: T,
     nav: readonly NavPage[],
     group: string,
     access: Access,
@@ -166,7 +172,7 @@ function pageCommands(
             group,
             label: p.label,
             hint: parent.get(p.path),
-            keywords: p.keywords,
+            keywords: language() === "en-US" ? p.keywords : `${p.keywords ?? ""} ${p.path}`,
             run: run(p),
         }));
 }

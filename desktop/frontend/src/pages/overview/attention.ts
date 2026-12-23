@@ -7,7 +7,8 @@ import { listWords } from "@/lib/listWords";
 import type { Access } from "@/lib/permissions";
 import { severityTone, worstSeverity } from "@/lib/severity";
 import { ago } from "@/lib/time";
-import { plural } from "@/pages/fleet/agentUpgrades";
+import { t, word } from "@/i18n";
+
 
 // What the Overview's "Needs attention" says. Each row counts one thing in
 // the whole project, as the server counted it.
@@ -62,13 +63,13 @@ export function attention(slug: string, sources: Sources): Attention {
     ];
 
     const read: { what: string; error: unknown; done: boolean; refetch: () => unknown }[] = [
-        { what: "what you may do", error: access.error, done: access.known, refetch: access.refetch },
-        { what: "the hosts", ...settled(hosts) },
-        { what: "security findings", ...settled(findings) },
-        { what: "the alerts", ...settled(alerts) },
+        { what: t("overview:attention.what.access"), error: access.error, done: access.known, refetch: access.refetch },
+        { what: t("overview:attention.what.hosts"), ...settled(hosts) },
+        { what: t("overview:attention.what.findings"), ...settled(findings) },
+        { what: t("overview:attention.what.alerts"), ...settled(alerts) },
     ];
-    if (mayUpgrade) read.push({ what: "agent upgrades", ...settled(agents) });
-    if (mayUpdate) read.push({ what: "plugin updates", ...settled(plugins) });
+    if (mayUpgrade) read.push({ what: t("overview:attention.what.agents"), ...settled(agents) });
+    if (mayUpdate) read.push({ what: t("overview:attention.what.plugins"), ...settled(plugins) });
     return {
         rows: rows.filter((r) => r !== null),
         checking: read.some((r) => !r.done && !r.error),
@@ -88,24 +89,24 @@ function settled(s: Source<unknown>) {
 export function allClear(access: Access, hosts: HostSummary, findings: FindingsSummary): string {
     const gone = hosts.offline - hosts.recently_offline;
     const unscanned = hosts.approved - findings.scanned_hosts;
-    const away = `been offline for more than ${hosts.recently_offline_days} days`;
+    const days = hosts.recently_offline_days;
     const waiting = [
-        access.can("hosts:manage") && "approval",
-        access.can("hosts:upgrade") && "agent upgrade",
-        mayUpdatePlugins(access) && "plugin update",
+        access.can("hosts:manage") && t("overview:clear.approval"),
+        access.can("hosts:upgrade") && t("overview:clear.agentUpgrade"),
+        mayUpdatePlugins(access) && t("overview:clear.pluginUpdate"),
     ].filter((w) => w !== false);
     return [
-        "No alert is open.",
-        gone === 0 && "Every host is online.",
-        gone > 0 && gone < hosts.approved && `${plural(gone, "host has", "hosts have")} ${away}; the rest are online.`,
-        gone > 0 && gone === hosts.approved && `Every host has ${away}.`,
-        waiting.length > 0 && `No ${listWords(waiting, "or")} is waiting.`,
-        findings.scanned_hosts > 0 && "Security scans found nothing critical or high.",
-        unscanned > 0 && findings.scanned_hosts > 0 && `${plural(unscanned, "host has", "hosts have")} not been scanned.`,
-        findings.scanned_hosts === 0 && "No host has been scanned for security problems yet.",
+        t("overview:clear.noAlert"),
+        gone === 0 && t("overview:clear.allOnline"),
+        gone > 0 && gone < hosts.approved && t("overview:clear.someAway", { count: gone, days }),
+        gone > 0 && gone === hosts.approved && t("overview:clear.allAway", { days }),
+        waiting.length > 0 && t("overview:clear.noneWaiting", { what: listWords(waiting, "or") }),
+        findings.scanned_hosts > 0 && t("overview:clear.noFinding"),
+        unscanned > 0 && findings.scanned_hosts > 0 && t("overview:clear.unscanned", { count: unscanned }),
+        findings.scanned_hosts === 0 && t("overview:clear.neverScanned"),
     ]
         .filter(Boolean)
-        .join(" ");
+        .join(t("common:space"));
 }
 
 const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
@@ -113,36 +114,38 @@ const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 // alertsRow is what changed; the rows after it are how things are.
 function alertsRow(slug: string, a: AlertsSummary): AttentionRow | null {
     if (a.open === 0) return null;
-    const counts = SEVERITIES.flatMap((s) => (a.by_severity[s] ? `${a.by_severity[s]} ${s}` : []));
+    const counts = SEVERITIES.flatMap((s) => (a.by_severity[s] ? t(`common:bySeverity.${s}`, { n: a.by_severity[s] }) : []));
     return {
         key: "alerts",
         tone: severityTone(worstSeverity(a.by_severity) ?? "info"),
-        title: plural(a.open, "open alert"),
-        detail: `${listWords(counts)}.`,
-        action: { label: a.open === 1 ? "View alert" : "View alerts", to: alertsHref(slug) },
+        title: t("layout:openAlerts", { count: a.open }),
+        detail: t("overview:attention.sentence", { what: listWords(counts) }),
+        action: { label: t("overview:attention.viewAlerts", { count: a.open }), to: alertsHref(slug) },
     };
 }
 
 function findingsRow(slug: string, f: FindingsSummary): AttentionRow | null {
     const total = f.critical + f.high;
     if (total === 0) return null;
-    const counts = [f.critical && `${f.critical} critical`, f.high && `${f.high} high`].filter(Boolean).join(" and ");
+    const counts = (["critical", "high"] as const).flatMap((s) => (f[s] ? t(`common:bySeverity.${s}`, { n: f[s] }) : []));
     return {
         key: "findings",
         tone: "critical",
-        title: `${counts} security ${total === 1 ? "finding" : "findings"}`,
-        detail: `On ${plural(f.hosts, "host")}${mostly(f.categories, total)}.`,
-        action: { label: "Open findings", to: projectHref(slug, "security?severity=critical,high") },
+        title: t("overview:attention.findings", { count: total, counts: listWords(counts) }),
+        detail: findingsWhere(f, total),
+        action: { label: t("overview:attention.openFindings"), to: projectHref(slug, "security?severity=critical,high") },
     };
 }
 
-// mostly names the one or two categories that make up more than half.
-function mostly(categories: FindingsSummary["categories"], total: number): string {
+// findingsWhere names the one or two categories that make up more than half.
+function findingsWhere({ hosts, categories }: FindingsSummary, total: number): string {
     const top = categories.slice(0, (categories[0]?.count ?? 0) * 2 > total ? 1 : 2);
     const sum = top.reduce((n, c) => n + c.count, 0);
-    if (sum * 2 <= total) return "";
-    const names = top.map((c) => (c.category === "ssh" ? "SSH" : c.category));
-    return `, ${sum === total ? "from" : "mostly"} ${listWords(names)} checks`;
+    if (sum * 2 <= total) return t("overview:attention.onHosts", { count: hosts });
+    const checks = listWords(top.map((c) => word("overview:category", c.category)));
+    return sum === total
+        ? t("overview:attention.onHostsFrom", { count: hosts, checks })
+        : t("overview:attention.onHostsMostly", { count: hosts, checks });
 }
 
 function pendingRow(slug: string, h: HostSummary): AttentionRow | null {
@@ -150,10 +153,10 @@ function pendingRow(slug: string, h: HostSummary): AttentionRow | null {
     return {
         key: "pending",
         tone: "warning",
-        title: `${plural(h.pending, "host")} awaiting approval`,
-        detail: `${names(h.pending_hosts, h.pending)} can’t open links until someone approves ${h.pending === 1 ? "it" : "them"}.`,
+        title: t("overview:attention.pending", { count: h.pending }),
+        detail: t("overview:attention.pendingWhy", { count: h.pending, hosts: names(h.pending_hosts, h.pending) }),
         action: {
-            label: h.pending === 1 ? "Review host" : "Review hosts",
+            label: t("overview:attention.review", { count: h.pending }),
             to: projectHref(slug, "hosts/enrollment/approvals"),
         },
     };
@@ -170,11 +173,11 @@ function offlineRow(slug: string, h: HostSummary): AttentionRow | null {
     return {
         key: "offline",
         tone: "neutral",
-        title: `${plural(n, "host")} offline`,
-        detail: n === 1 ? `${who} has been away for ${away}.` : `${who}. The longest has been away for ${away}.`,
+        title: t("overview:attention.offline", { count: n }),
+        detail: t("overview:attention.offlineFor", { count: n, hosts: who, time: away }),
         // The list has the long gone too, after these.
         action: {
-            label: n === 1 ? "View host" : "View hosts",
+            label: t("overview:attention.viewHosts", { count: n }),
             to: hostsHref(slug, { status: "offline", sort: "last_seen", desc: "true" }),
         },
     };
@@ -186,22 +189,25 @@ function agentsRow(slug: string, s: AgentUpgradeSummary): AttentionRow | null {
     if (hosts.length === 0) return null;
     const heldBack = hosts.filter((h) => h.held_back);
     const blocked = new Set(heldBack.flatMap((h) => h.blocks.map((b) => b.plugin_id))).size;
-    const tooOld = `too old for ${plural(blocked, "plugin update")}`;
+    const updates = t("overview:attention.pluginUpdates", { count: blocked });
     const all = heldBack.length === hosts.length;
     const versions = new Set(hosts.map((h) => h.build_version));
     const who = listWords(shorten(hosts.map((h) => h.hostname || h.host_id.slice(0, 8)), hosts.length));
     const runs =
         versions.size === 1 && hosts[0]?.build_version
-            ? `${who} ${hosts.length === 1 ? "runs" : "run"} ${hosts[0].build_version}.`
-            : `${who}.`;
+            ? t("overview:attention.agentsRun", { count: hosts.length, hosts: who, version: hosts[0].build_version })
+            : t("overview:attention.sentence", { what: who });
     return {
         key: "agents",
         tone: "info",
         title: all
-            ? `${plural(hosts.length, "agent is", "agents are")} ${tooOld}`
-            : `${plural(hosts.length, "agent has", "agents have")} an update`,
-        detail: !all && heldBack.length > 0 ? `${runs} ${plural(heldBack.length, "is", "are")} ${tooOld}.` : runs,
-        action: { label: hosts.length === 1 ? "Show host" : "Show hosts", to: hostsHref(slug, { agent: "outdated", status: "online" }) },
+            ? t("overview:attention.agentsTooOld", { count: hosts.length, updates })
+            : t("overview:attention.agentUpdates", { count: hosts.length }),
+        detail:
+            !all && heldBack.length > 0
+                ? runs + t("common:space") + t("overview:attention.someTooOld", { count: heldBack.length, updates })
+                : runs,
+        action: { label: t("overview:attention.showHosts", { count: hosts.length }), to: hostsHref(slug, { agent: "outdated", status: "online" }) },
     };
 }
 
@@ -211,16 +217,27 @@ function pluginsRow(updates: PluginUpdate[]): AttentionRow | null {
     const behind = updates.filter((u) => u.latest_version && u.online_hosts_behind > 0);
     const [first] = behind;
     if (!first) return null;
-    const hosts = (u: PluginUpdate) => `${plural(u.hosts_behind, "host")} behind`;
+
     const away = first.hosts_behind - first.online_hosts_behind;
     return {
         key: "plugins",
         tone: "info",
-        title: plural(behind.length, "plugin has an update", "plugins have an update"),
+        title: t("overview:attention.pluginsBehind", { count: behind.length }),
         ...(behind.length === 1
-            ? { code: first.plugin_id, detail: `${first.latest_version}, ${hosts(first)}${away > 0 ? `, ${away} of them offline` : ""}.` }
-            : { detail: `${listWords(shorten(behind.map((u) => u.plugin_id), behind.length))}.` }),
-        action: { label: "Review upgrades…", upgrade: behind },
+            ? {
+                  code: first.plugin_id,
+                  detail: t(away > 0 ? "overview:attention.behindSomeOffline" : "overview:attention.behind", {
+                      count: first.hosts_behind,
+                      version: first.latest_version!,
+                      offline: away,
+                  }),
+              }
+            : {
+                  detail: t("overview:attention.sentence", {
+                      what: listWords(shorten(behind.map((u) => u.plugin_id), behind.length)),
+                  }),
+              }),
+        action: { label: t("overview:attention.reviewUpgrades"), upgrade: behind },
     };
 }
 
@@ -228,7 +245,7 @@ const NAMES = 3;
 
 function shorten(all: string[], total: number): string[] {
     const shown = all.slice(0, NAMES);
-    return total > shown.length ? [...shown, `${total - shown.length} more`] : shown;
+    return total > shown.length ? [...shown, t("overview:attention.more", { n: total - shown.length })] : shown;
 }
 
 function names(hosts: HostRef[], total: number): string {

@@ -1,9 +1,11 @@
+import type { Noun } from "@/lib/nouns";
+
 // The sections of a host comparison, as the server names them.
 export interface CompareSection {
     value: string;
     label: string;
     /** One row, in lower case. */
-    noun: string;
+    noun: Noun;
     /** What the search box looks in. */
     search: string;
     /** The view of a host that has the same data. */

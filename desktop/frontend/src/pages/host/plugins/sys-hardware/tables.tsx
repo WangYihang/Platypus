@@ -25,6 +25,7 @@ import { list, text } from "../shared/details";
 import { flagQuery, flagsColumn } from "../shared/flags";
 import HiddenValue from "../shared/HiddenValue";
 import { type Device, DISK_FLAGS, MODULE_FLAGS, toDevice, words } from "./parts";
+import type { Noun } from "@/lib/nouns";
 
 type TableProps = Pick<PluginUIProps, "projectID" | "hostID" | "active"> & Pick<HostAudit, "types">;
 
@@ -34,7 +35,7 @@ interface PartTable<T extends object> {
     id: string;
     title: string;
     aside?: string;
-    noun: string;
+    noun: Noun;
     /** The types of parts that are rows. */
     of: readonly HardwareType[];
     row: (part: HardwarePart) => T;

@@ -19,6 +19,7 @@ import ServerSwitcher from "./ServerSwitcher";
 import UserMenu from "./UserMenu";
 import { useRouteHost } from "./useRouteHost";
 import type { Command } from "./commandRank";
+import { useT } from "@/i18n";
 
 interface Props {
     user: SessionUser;
@@ -33,15 +34,16 @@ interface Props {
 // host, each with its switcher), search, refresh, and the user menu. On a phone the
 // server is left to the command palette.
 export default function TopBar({ user, serverURL, onCreateProject, onAddServer, onManageServers, onSearch }: Props) {
+    const t = useT();
     const { project } = useShell();
     const { hostID } = useRouteHost();
     const { can } = useAccess(project?.id);
     return (
         <div data-testid="top-bar" className="flex h-14 items-center justify-between gap-3 px-4 md:px-8">
-            <nav aria-label="Location" className="flex min-w-0 items-center gap-1">
+            <nav aria-label={t("layout:location")} className="flex min-w-0 items-center gap-1">
                 <Link
                     to="/projects"
-                    aria-label="Platypus, all projects"
+                    aria-label={t("layout:home")}
                     className="inline-flex h-8 shrink-0 items-center gap-2 pr-2 text-base font-semibold"
                 >
                     <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
@@ -76,13 +78,14 @@ export default function TopBar({ user, serverURL, onCreateProject, onAddServer, 
 }
 
 function ProjectCrumb({ project, canCreate, onCreate }: { project: Project; canCreate: boolean; onCreate: () => void }) {
+    const t = useT();
     const { projects } = useShell();
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const commands = projects.map(
         (p): Command => ({
             id: p.id,
-            group: "Projects",
+            group: t("layout:nav.projects"),
             label: p.name,
             hint: p.slug,
             current: p.id === project.id,
@@ -99,7 +102,7 @@ function ProjectCrumb({ project, canCreate, onCreate }: { project: Project; canC
                 <>
                     <Button asChild variant="ghost" size="sm" className="w-full justify-start px-2 font-normal">
                         <Link to="/projects" onClick={close}>
-                            All projects
+                            {t("layout:allProjects")}
                         </Link>
                     </Button>
                     {canCreate && (
@@ -113,7 +116,7 @@ function ProjectCrumb({ project, canCreate, onCreate }: { project: Project; canC
                             }}
                         >
                             <Plus />
-                            New project
+                            {t("layout:newProject")}
                         </Button>
                     )}
                 </>
@@ -137,6 +140,7 @@ export function hostCommand(h: Host, group: string, run: () => void): Command {
 
 // HostCrumb goes to another host, on the same view.
 function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
+    const t = useT();
     const navigate = useNavigate();
     const { host, view } = useRouteHost();
     const [open, setOpen] = useState(false);
@@ -145,9 +149,9 @@ function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
     return (
         <SwitchCrumb
             what="host"
-            current={host ? hostName(host) : "Host"}
+            current={host ? hostName(host) : t("layout:host")}
             commands={hosts.map((h) => ({
-                ...hostCommand(h, "Hosts", () => void navigate(hostHref(project.slug, h.id, view))),
+                ...hostCommand(h, t("layout:nav.hosts"), () => void navigate(hostHref(project.slug, h.id, view))),
                 current: h.id === hostID,
             }))}
             more={more}
@@ -164,19 +168,21 @@ function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
 export const isMac = /Mac/i.test(navigator.platform);
 
 function SearchButton({ onClick }: { onClick: () => void }) {
+    const t = useT();
     return (
         <Button
             variant="outline"
             size="sm"
             onClick={onClick}
             data-testid="top-bar-search"
-            aria-label="Search or run command"
+            aria-label={t("layout:search")}
             aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
             className="font-normal text-text-secondary max-md:size-9 max-md:p-0! md:pr-2"
         >
             <Search className="size-3.5!" />
-            <span className="w-44 text-left max-md:hidden">Search or run command…</span>
+            <span className="w-44 text-left max-md:hidden">{t("layout:searchPrompt")}</span>
             <kbd className="rounded-sm border border-border px-1.5 font-sans text-xs max-md:hidden">
+                {/* i18n-ignore: keys */}
                 {isMac ? "⌘ K" : "Ctrl K"}
             </kbd>
         </Button>

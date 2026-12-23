@@ -79,7 +79,7 @@ function named(program: Node): { keys: Set<string>; groups: Set<string> } {
 
 const isWordGroup = (node: Node, parents: readonly Node[]) => {
     const call = parents.at(-1);
-    return call?.type === "CallExpression" && (call.callee as Node).name === "word" && (call.arguments as Node[])[0] === node;
+    return call?.type === "CallExpression" && ["word", "translated"].includes(String((call.callee as Node).name)) && (call.arguments as Node[])[0] === node;
 };
 
 const NAMED = new Map([...SOURCES].map(([file, s]) => [file, named(s.program)]));

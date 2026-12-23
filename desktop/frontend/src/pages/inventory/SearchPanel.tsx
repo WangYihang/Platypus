@@ -17,6 +17,7 @@ import { qk } from "@/lib/queryKeys";
 import { saveBlob } from "@/lib/saveBlob";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { RedactionNotice } from "@/pages/host/plugins/shared/InventoryNotice";
+import type { Noun } from "@/lib/nouns";
 
 /** What a match says of the host it is on. */
 interface OnHost {
@@ -34,7 +35,7 @@ interface Props<D, R extends OnHost, P extends SearchPage<R>> {
     /** Names the results in test ids and in the query cache. */
     id: string;
     /** One result, in lower case. */
-    noun: string;
+    noun: Noun;
     /** The view of a host that its results link to. */
     view: string;
     /** The form before anything is typed. */

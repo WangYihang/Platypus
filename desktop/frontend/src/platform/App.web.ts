@@ -24,7 +24,7 @@ async function apiJSON<T>(path: string, init?: RequestInit): Promise<T> {
 
 function getServerURL(): string {
     const s = getSession();
-    if (!s) throw new Error("not connected — log in first");
+    if (!s) throw new Error(t("common:error.notConnected"));
     return s.serverURL;
 }
 
@@ -521,7 +521,7 @@ async function listDirCursorWalk(
         }
         if (!page.complete) {
             throw new Error(
-                `${path}: listing stopped after ${out.length} entries and this agent cannot list the rest; upgrade the agent`,
+                t("transfers:error.listingStopped", { path, n: out.length }),
             );
         }
         return out;
@@ -588,7 +588,7 @@ export async function ListDirAll(
         const all = await listDirSnapshotWalk(projectID, sessionHash, path, first);
         if (all) return all;
     }
-    throw new Error(`${path}: the directory listing kept changing under the walk; try again`);
+    throw new Error(t("transfers:error.listingChanged", { path }));
 }
 
 // ListDir keeps the desktop binding's signature and returns the first
@@ -652,6 +652,7 @@ export async function Chmod(projectID: string, sessionHash: string, path: string
 import { uploadFile } from "../lib/file-upload";
 import { pickFile } from "../lib/pickFile";
 import { askReplace } from "../lib/uploadQuestions";
+import { t } from "@/i18n";
 
 export async function UploadBrowserFile(
     projectID: string,
@@ -702,7 +703,7 @@ let termSeq = 0;
 
 function wsURL(path: string): string {
     const base = getServerURL();
-    if (!base) throw new Error("no server URL set");
+    if (!base) throw new Error(t("common:error.noServerUrl"));
     return base.replace(/^http/, "ws") + path;
 }
 
@@ -718,7 +719,7 @@ export function terminalWsPath(projectID: string, sessionHash: string, shell = "
 export async function OpenTerminal(projectID: string, sessionHash: string, shell = ""): Promise<string> {
     const termID = `t${++termSeq}`;
     const session = getSession();
-    if (!session) throw new Error("not connected — log in first");
+    if (!session) throw new Error(t("common:error.notConnected"));
     const ws = new WebSocket(
         wsURL(terminalWsPath(projectID, sessionHash, shell)),
         ["tty", "Bearer." + session.sessionToken],
