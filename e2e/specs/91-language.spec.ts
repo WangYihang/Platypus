@@ -80,3 +80,28 @@ test("a finding of the live host is found by its Chinese title and by its Englis
     await search.fill("没有这样的问题");
     await expect(row).toHaveCount(0);
 });
+
+// The server sends its own sentences in English, with codes beside them.
+test("rules of the server and what they would find are in Chinese", async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.evaluate(() => localStorage.setItem("platypus.lang", "zh-CN"));
+    await page.goto(`${baseURL}/projects/default/alerts/rules`);
+    await expect(page.getByRole("switch", { name: "主机离线" })).toBeVisible();
+
+    await page.getByRole("button", { name: "添加规则" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: "监控内容" }).click();
+    await page.getByRole("option", { name: "新的安全问题" }).click();
+    await dialog.getByRole("combobox", { name: "最低严重程度" }).click();
+    await page.getByRole("option", { name: /^低/ }).click();
+    const answer = page.waitForResponse(/\/alert_rules\/preview/);
+    await dialog.getByRole("button", { name: "用已有数据预览" }).click();
+    const { examples } = (await (await answer).json()) as { examples: { title: string; hostname: string }[] };
+    expect(examples.length).toBeGreaterThan(0);
+    const found = dialog.getByTestId("alert-rule-preview").getByRole("listitem");
+    await expect(found).toHaveCount(examples.length);
+    for (const [i, { title }] of examples.entries()) {
+        await expect(found.nth(i)).toContainText(/\p{Script=Han}/u);
+        await expect(found.nth(i)).not.toContainText(title);
+    }
+});
