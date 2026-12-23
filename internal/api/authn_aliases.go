@@ -19,8 +19,6 @@ var (
 	NewTokenVerifier = authn.NewTokenVerifier
 	// NewCAPool is authn.NewCAPool.
 	NewCAPool = authn.NewCAPool
-	// ProjectsCAPool is authn.ProjectsCAPool.
-	ProjectsCAPool = authn.ProjectsCAPool
 	// ProjectCA is authn.ProjectCA.
 	ProjectCA = authn.ProjectCA
 )

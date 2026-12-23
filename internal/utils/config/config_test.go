@@ -224,3 +224,22 @@ func TestAgentCertTTL(t *testing.T) {
 		}
 	}
 }
+
+// The old name of --server-cert-project counts unless the new one is set.
+func TestServerCertProject_OldName(t *testing.T) {
+	for want, env := range map[string]map[string]string{
+		"default": nil,
+		"old":     {"PLATYPUS_MESH_PROJECT": "old"},
+		"new":     {"PLATYPUS_MESH_PROJECT": "old", "PLATYPUS_SERVER_CERT_PROJECT": "new"},
+	} {
+		t.Run(want, func(t *testing.T) {
+			opts, err := parseFromEnv(t, env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if opts.ServerCertProject != want {
+				t.Errorf("ServerCertProject = %q", opts.ServerCertProject)
+			}
+		})
+	}
+}

@@ -12,7 +12,7 @@ const URL = "/projects/default/hosts/topology";
 const answer = /\/api\/v1\/projects\/[^/]+\/topology$/;
 const traffic = /\/api\/v1\/projects\/[^/]+\/topology\/traffic$/;
 
-test("this run's own agent is connected to the server, with the mesh off", async ({ page }) => {
+test("this run's own agent is connected to the server", async ({ page }) => {
     await loginAsAdmin(page);
     const snapshot = page.waitForResponse(answer);
     await page.goto(URL);

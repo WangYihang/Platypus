@@ -30,6 +30,9 @@ func (o *Options) Resolve() error {
 	o.resolveExternalAddr()
 	o.resolveWebURL()
 	o.resolveKEKDefault()
+	if o.OldMeshProject != "" && o.ServerCertProject == "default" {
+		o.ServerCertProject = o.OldMeshProject
+	}
 	if err := o.resolveListen(); err != nil {
 		return err
 	}

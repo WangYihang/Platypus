@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
   "docs/zh/install.md": "ea81afb28cb71568",
   "docs/zh/quickstart.md": "0d03d37979b711c2",
-  "website/data/changelog.yaml#zh": "8b8a9f160785249f",
+  "website/data/changelog.yaml#zh": "479768f282fa585a",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -129,7 +129,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "docs/zh/agent-link.md": {
-    "hash": "89d390ba70e1cb51",
+    "hash": "14867f3bc3ca3bd9",
     "date": "2026-12-23"
   },
   "docs/zh/alert-webhook.md": {
@@ -145,7 +145,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/configuration.md": {
-    "hash": "13acbeda62d53fe9",
+    "hash": "47a057cb1b425b48",
     "date": "2026-12-23"
   },
   "docs/zh/database.md": {
@@ -153,15 +153,15 @@
     "date": "2026-12-23"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "e398714aa6e5cb0e",
+    "hash": "9de0879c468702cb",
     "date": "2026-12-23"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "96522203596906aa",
+    "hash": "4869eb31084b5ac2",
     "date": "2026-12-23"
   },
   "docs/zh/hardening.md": {
-    "hash": "f4850262b8fcf0e3",
+    "hash": "3ab976047e1decef",
     "date": "2026-12-23"
   },
   "docs/zh/host-inventory.md": {
@@ -257,7 +257,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/whats-new.md": {
-    "hash": "e7afa7a9d110d77f",
+    "hash": "04ab80ace4f69ea8",
     "date": "2026-12-23"
   }
 }

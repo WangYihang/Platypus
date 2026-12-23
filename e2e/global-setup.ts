@@ -16,8 +16,6 @@ import {
     ADMIN_USERNAME,
     AGENT_BINARY,
     BACKEND_HOST,
-    MESH_PSK,
-    MESH_PSK_FILENAME,
     REPO_ROOT,
     SEEDED_PROJECTS,
     SERVER_BINARY,
@@ -88,11 +86,6 @@ export default async function globalSetup(config: FullConfig) {
 async function startStack(env: StackEnv, stack: number): Promise<void> {
     const tmpdir = env.PLATYPUS_E2E_TMPDIR;
     const backendURL = serverURL(stack);
-
-    // Mesh PSK lives at <data-dir>/mesh.psk; presence of that file is
-    // what enables the mesh subsystem at server boot. Drop it now so
-    // agents enrolled later can look it up via the same convention.
-    writeFileSync(path.join(tmpdir, MESH_PSK_FILENAME), MESH_PSK, "utf8");
 
     const backend = spawnBackend(tmpdir, "pipe", stack);
 

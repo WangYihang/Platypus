@@ -36,7 +36,7 @@ test.skip("walk: Table → Timeline → Graph in the Fleet view", async ({ page 
     await caption(page, "Live and All filter chips work the same as before.", 1300);
     await pause(page, 700);
 
-    await caption(page, "Graph view shows mesh links between agents.", 1100);
+    await caption(page, "Graph view shows how each host is connected.", 1100);
     await highlight(page, page.getByRole("radio", { name: /Graph/ }));
     await page.getByRole("radio", { name: /Graph/ }).click();
     await pause(page, 1500);

@@ -87,8 +87,8 @@ Each `==[ ]==` is a boundary, with the claims about it.
  ==[ DATA ]==          ==[ OUT ]==            ==[ LINK ]==
     |                     |                         |    |
     v                     v                         v    |
- database,             alert channels,           agent (AGT) ==[ MESH ]== agents
- object storage        chat bot, LLM                |          of the project
+ database,             alert channels,           agent (AGT)
+ object storage        chat bot, LLM                |
                                                ==[ PLG ]==
  releases, plugin                                   |
  index ==[ SUP ]==> server and agents               v
@@ -147,20 +147,13 @@ Marking does not stop an AI client from following such text (R-5).
 | LINK-5 | Revoking a certificate ends its link, within 2 minutes at the latest. | [Agent link](../agent-link.md) |
 | LINK-6 | Only a replica with the shared secret joins the channel between servers. | `link/replica.go:42-113` |
 
-### Agent and mesh (A4, A7)
+### Agent (A4, A7)
 
 | Id | What must hold | Protected by |
 |---|---|---|
 | AGT-1 | A compromised host acts only as itself: not on other hosts, other projects or as a user. | An agent may open streams for its own logs, measurements and certificate only, `operations/ops_agent_link.go:436-456`; `authz/authz.go:597-613` |
 | AGT-2 | What a host sends cannot crash the server or fill it. | Frames are at most 1 MiB, `link/framing.go:20-26`; an agent has at most 8 streams of its own open, `operations/ops_agent_link.go:231-245`; log limits for each agent, `logingest/hub.go:34-56`. The parsers are fuzzed, `link/fuzz_test.go` |
 | AGT-3 | Other users of a host cannot read the agent's key. | Directory 0700, files 0600, `agent/identity.go:62-91` |
-| MESH-1 | A peer in the mesh has a certificate of the same project's CA, and a message cannot name another sender. | `mesh/handler.go:78-95`; `mesh/util.go:103-119`; `mesh/router.go:53-88` |
-| MESH-2 | The mesh gives a host no way to control another. A host removed from the project leaves the mesh too. | Not tested in this review |
-
-The mesh is off in a new deployment, and no host needs it: agents have
-their own links and do not join it. A deployment made before the setting
-existed keeps it on until an admin turns it off. See
-[the mesh](../agent-link.md#the-mesh).
 
 ### Port forwarding (A1, A2, A4)
 
@@ -266,4 +259,4 @@ other tests or were only read. No outside party took part.
 | Terminal recordings, install bundles, continued uploads | `internal/llm/fuzz_test.go`, `pkg/installbundle/fuzz_test.go`, `internal/resumable/fuzz_test.go` |
 
 `scripts/task fuzz` runs the generated input for as long as you like; in
-the review it ran for minutes. The review did not test the mesh.
+the review it ran for minutes.

@@ -32,7 +32,7 @@ func (o *Options) Check() error {
 		o.validateMetricsListen,
 		o.validateDataDir,
 		o.validateDatabaseURL,
-		o.validateMeshProject,
+		o.validateServerCertProject,
 		o.validateKEK,
 		o.validateLogLevel,
 		o.validateMaxRequestSize,
@@ -139,9 +139,9 @@ func (o *Options) validateDatabaseURL() error {
 	}
 }
 
-func (o *Options) validateMeshProject() error {
-	if strings.TrimSpace(o.MeshProjectID) == "" {
-		return errors.New("--mesh-project (PLATYPUS_MESH_PROJECT) must not be empty")
+func (o *Options) validateServerCertProject() error {
+	if strings.TrimSpace(o.ServerCertProject) == "" {
+		return errors.New("--server-cert-project (PLATYPUS_SERVER_CERT_PROJECT) must not be empty")
 	}
 	return nil
 }

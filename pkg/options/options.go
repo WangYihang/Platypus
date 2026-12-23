@@ -65,12 +65,6 @@ type Options struct {
 
 	// NoForwarding refuses port forwarding through this host.
 	NoForwarding bool
-
-	MeshListen            string
-	MeshPeers             []string
-	MeshAdvertise         []string
-	MeshDiscoveryLAN      bool
-	MeshDiscoveryInterval int
 }
 
 // Env-var names exposed for tests / docs / install scripts.
@@ -129,11 +123,13 @@ type cli struct {
 	PyroscopePasswordFile string `name:"pyroscope-password-file" env:"PLATYPUS_AGENT_PYROSCOPE_PASSWORD_FILE" placeholder:"PATH" help:"Read --pyroscope-password from this file (trailing newline trimmed). Mutually exclusive with --pyroscope-password."`
 	PyroscopeTenant       string `name:"pyroscope-tenant" env:"PLATYPUS_AGENT_PYROSCOPE_TENANT" placeholder:"ID" help:"Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope."`
 
-	MeshListen            string   `name:"mesh-listen" placeholder:"HOST:PORT" help:"Address to accept mesh links from other agents. Empty = accept none. Without effect for now, like the other mesh options: agents do not join the mesh yet and connect to the server directly."`
-	MeshDiscoveryLAN      bool     `name:"mesh-discovery" default:"true" negatable:"" help:"Enable mDNS LAN discovery."`
-	MeshDiscoveryInterval int      `name:"mesh-discovery-interval" default:"30" placeholder:"SECS" help:"mDNS scan interval (seconds)."`
-	MeshAdvertise         []string `name:"mesh-advertise" placeholder:"HOST:PORT" help:"Override advertised mesh listen address(es). Repeatable."`
-	MeshPeers             []string `name:"peers" placeholder:"HOST:PORT" help:"Explicit mesh bootstrap peer. Repeatable."`
+	// The mesh of earlier versions is gone. One more release takes its
+	// options, so that the start commands of existing hosts still work.
+	OldMeshListen            string   `name:"mesh-listen" hidden:""`
+	OldMeshDiscovery         bool     `name:"mesh-discovery" default:"true" negatable:"" hidden:""`
+	OldMeshDiscoveryInterval int      `name:"mesh-discovery-interval" hidden:""`
+	OldMeshAdvertise         []string `name:"mesh-advertise" hidden:""`
+	OldMeshPeers             []string `name:"peers" hidden:""`
 
 	Version kong.VersionFlag `short:"v" help:"Print version and exit."`
 }
@@ -201,22 +197,17 @@ func parseArgs(argv []string) (*Options, error) {
 	}
 
 	opts := &Options{
-		Token:                 token,
-		ServerKey:             strings.TrimSpace(c.ServerKey),
-		TLSCAPEM:              tlsCA,
-		DataDir:               c.DataDir,
-		Detach:                c.Detach,
-		SelfDelete:            c.SelfDelete,
-		NoForwarding:          c.NoForwarding,
-		Service:               c.Service,
-		MetricsListen:         c.MetricsListen,
-		LogFormat:             c.LogFormat,
-		Profiling:             prof,
-		MeshListen:            c.MeshListen,
-		MeshPeers:             append([]string(nil), c.MeshPeers...),
-		MeshAdvertise:         append([]string(nil), c.MeshAdvertise...),
-		MeshDiscoveryLAN:      c.MeshDiscoveryLAN,
-		MeshDiscoveryInterval: c.MeshDiscoveryInterval,
+		Token:         token,
+		ServerKey:     strings.TrimSpace(c.ServerKey),
+		TLSCAPEM:      tlsCA,
+		DataDir:       c.DataDir,
+		Detach:        c.Detach,
+		SelfDelete:    c.SelfDelete,
+		NoForwarding:  c.NoForwarding,
+		Service:       c.Service,
+		MetricsListen: c.MetricsListen,
+		LogFormat:     c.LogFormat,
+		Profiling:     prof,
 	}
 
 	// --server takes precedence; --install-token's "host:port@..."

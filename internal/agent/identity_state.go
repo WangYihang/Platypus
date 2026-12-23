@@ -14,8 +14,7 @@ import (
 
 // activeFile holds the CA fingerprint of the currently-active enrollment
 // under the identity root. Restarts read this file to find the per-CA
-// subdirectory that owns the live identity, pinned server keys and
-// mesh state.
+// subdirectory that owns the live identity and pinned server keys.
 const activeFile = "active"
 
 // ResolveIdentityDir returns the effective persistent state ROOT — the
@@ -56,7 +55,7 @@ func CAFingerprint(caPEM []byte) (string, error) {
 }
 
 // IdentitySubdir returns the per-CA subdirectory under root that holds
-// one enrollment's identity files (cert/key/CA + mesh state). Multiple
+// one enrollment's identity files (cert/key/CA). Multiple
 // fingerprints coexist under the same root.
 func IdentitySubdir(root, fingerprint string) string {
 	return filepath.Join(root, fingerprint)
