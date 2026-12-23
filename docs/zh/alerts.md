@@ -17,7 +17,7 @@
 | 大量登录失败（Many failed logins，`login_failures`） | 一台主机在 10 分钟内有 50 次或更多登录失败，所有来源地址合计 | 中 | 否 |
 | 主机离线（Host offline，`host_offline`） | 已批准的主机 15 分钟没有联系服务端 | 中 | 否 |
 | 用量过高（High usage，`usage_high`） | 主机的某个磁盘用量达到或超过 90 %，并持续 15 分钟 | 中 | 否 |
-| 主机健康（Host health，`host_health`） | 采集[硬件](../host-inventory.md#hardware)时发现以前没有的高严重程度[故障](../host-inventory.md#problems)，比如磁盘将要损坏、RAID 缺了一块盘，或者内存出错 | 与故障相同 | 是 |
+| 主机健康（Host health，`host_health`） | 采集[硬件](../host-inventory.md#hardware)时发现以前没有的、严重程度为高或以上的[故障](../host-inventory.md#problems)，比如磁盘将要损坏、RAID 缺了一块盘，或者内存出错 | 与故障相同 | 是 |
 | 服务失败（Failed service，`service_failed`） | Linux 主机上的[服务或定时任务](../host-inventory.md#services)运行失败，或者在 15 分钟内自动重启 3 次或更多 | 高；反复重启为中 | 是 |
 | 备份故障（Backup problem，`backup_problem`） | [备份检查](../host-inventory.md#backups)发现备份缺失、太旧、为空，或者比之前小很多 | 高；变小为中 | 是 |
 | 内存耗尽（Out of memory，`oom_kill`） | Linux 主机的内核因为内存不足[结束了一个进程](hosts.md#用量) | 中 | 是 |
@@ -85,7 +85,7 @@
 在一次不完整的结果之后才出现的安全问题也会告警，告警里会注明它可能早就存在。
 
 **如果结果一直不完整，相关安全问题的告警不会自己结束**，处理完以后请手动确认。各个容器运行时分开判断：
-一个从来没有响应过的运行时，比如没有容器服务的 `crictl`，不影响其他运行时的问题。只有当一个运行时从有响应变成没有响应时，
+一个从来没有响应过的运行时，比如没有容器服务的 `crictl`，不妨碍其他运行时的告警自己结束。只有当一个运行时从有响应变成没有响应时，
 此前在它上面发现的问题才会保留，直到它恢复响应。
 
 ### 多久会收到告警

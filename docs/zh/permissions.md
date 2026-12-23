@@ -1,7 +1,7 @@
 # 权限和角色
 
-每次 API 调用、每个 MCP 工具和网页上的每个操作，都需要一个对应的权限，
-有的只要求已登录（`internal/authz`、`internal/operations`）。用户在项目里有哪些权限，取决于他在该项目里的角色。
+API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，有这个权限才能使用；
+少数只要求已登录（`internal/authz`、`internal/operations`）。用户在项目里有哪些权限，取决于他在该项目里的角色。
 内置的角色有三个。管理员可以在 *Admin → Access control* 里创建其他角色，也可以修改任何角色的权限。
 
 - **全局管理员**（自身角色是 `admin` 的用户）在所有项目里都能通过权限检查。
@@ -33,14 +33,14 @@
 | `rpc:invoke` | 批量读取系统信息，[按 ID 和方法调用插件](#按-id-和方法调用插件)；取消可续传的任务；读取软件包、服务和监听的端口用于对比主机，并查看对比结果；查看主机监听了哪些端口 | | ✓ | ✓ |
 | `hosts:scan` | 运行安全扫描和配置审计；启动[巡检](../inspections.md) | | ✓ | ✓ |
 | `recordings:manage` | 重命名和删除录像 | | ✓ | ✓ |
-| `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令，以及 SSH 密钥选项的值；查看硬件信息里的序列号、UUID、内核模块参数和内核命令行；查看主机[变更记录](../host-inventory.md#changes)里的命令、密钥选项、序列号和内核命令行；查看登录失败记录中可能是密码的用户名 | | ✓ | ✓ |
+| `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令，以及 SSH 密钥选项的值；查看硬件信息里的序列号、UUID、内核模块参数和内核命令行；查看主机[变化](../host-inventory.md#changes)里的命令、密钥选项、序列号和内核命令行；查看登录失败记录中可能是密码的用户名 | | ✓ | ✓ |
 | `inventory:history` | 查看和搜索命令历史和登录时间线；查看 SSH 密钥最近一次使用的时间 | | ✓ | ✓ |
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
-| `inventory:accept` | 接受[受监控的文件](../host-inventory.md#file-integrity)的改动，之后的扫描以接受后的内容为准；把[故障](../host-inventory.md#problems)标记为预期内 | | ✓ | ✓ |
+| `inventory:accept` | 接受[受监控的文件](../host-inventory.md#file-integrity)的变化，之后的扫描以接受后的内容为准；把[故障](../host-inventory.md#problems)标记为预期内 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
-| `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌必须写明这个 scope | | ✓ | ✓ |
+| `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌的权限范围里必须明确写有它 | | ✓ | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](../inspections.md) | | | ✓ |
-| `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期的 | | | ✓ |
+| `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期内 | | | ✓ |
 | `hosts:manage` | 批准、拒绝、归档、恢复和替换主机 | | | ✓ |
 | `hosts:upgrade` | **升级 agent**，单个或批量；查看项目里所有的批量升级（不管是谁启动的），并取消和重试 | | | ✓ |
 | `hosts:enroll` | 签发和吊销注册令牌和安装链接；管理注册预设 | | | ✓ |
@@ -129,4 +129,4 @@ Viewer 仍能查看主机详情、告警和报告，但看不到 *Files* 和 *Tr
 - `inventory:*` 权限、主机资产的策略和脱敏：[主机资产](../host-inventory.md#permissions)。
 - 告警和告警规则：[告警](alerts.md#权限)。
 - 安装插件：[plugins/USERS.md](../plugins/USERS.md)。
-- 令牌在 MCP 里的权限范围：[MCP](mcp.md#agent-可以做什么)。
+- 令牌在 MCP 里的权限范围：[MCP](mcp.md#ai-客户端可以做什么)。
