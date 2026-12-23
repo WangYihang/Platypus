@@ -100,8 +100,11 @@ type ListFindingsFilter struct {
 	Category []string
 	HostID   string
 	Q        string
-	Cursor   string
-	Limit    int
+	// OrFindingIDs are ids that Q finds as well as its text: the UI has the
+	// titles in other languages. A "*" stands for any part of an id.
+	OrFindingIDs []string
+	Cursor       string
+	Limit        int
 }
 
 // FindingsCountCap bounds CountFindings so the page header never
@@ -568,13 +571,18 @@ func kindCollected(health bool) string {
 // often its args are needed.
 const currentFindingsArgs = 3
 
+// scanFindingID is the id of a scan's finding. The other kinds have it in
+// check_id, see auditFindingColumns.
+const scanFindingID = "f.finding_id"
+
 // currentFindings is a subquery of the given columns of the project's
 // current findings that match where: those of the latest scans, of the
 // SSH audits and of the other inventory kinds.
 func currentFindings(scanCols, auditCols, where string) string {
+	auditWhere := strings.ReplaceAll(where, scanFindingID, "f.check_id")
 	return `(` + scanCols + ` ` + findingsFrom + ` WHERE ` + where + ` AND ` + notReplaced + `
-		 UNION ALL ` + auditCols + ` ` + sshFindingsFrom + ` WHERE ` + where + `
-		 UNION ALL ` + auditCols + ` ` + kindFindingsFrom + ` WHERE ` + where + `)`
+		 UNION ALL ` + auditCols + ` ` + sshFindingsFrom + ` WHERE ` + auditWhere + `
+		 UNION ALL ` + auditCols + ` ` + kindFindingsFrom + ` WHERE ` + auditWhere + `)`
 }
 
 // listFindingsQuery builds the page query: the filter, the keyset
@@ -628,9 +636,14 @@ func findingsWhere(projectID string, filter ListFindingsFilter) (string, []any) 
 		}
 	}
 	if q := strings.TrimSpace(filter.Q); q != "" {
-		conds = append(conds, "(LOWER(f.title) LIKE ? OR LOWER(f.evidence) LIKE ?)")
 		needle := "%" + strings.ToLower(q) + "%"
 		args = append(args, needle, needle)
+		match := "LOWER(f.title) LIKE ? OR LOWER(f.evidence) LIKE ?"
+		for _, id := range filter.OrFindingIDs {
+			match += " OR " + scanFindingID + " LIKE ? ESCAPE '!'"
+			args = append(args, strings.ReplaceAll(escapeLike(id), "*", "%"))
+		}
+		conds = append(conds, "("+match+")")
 	}
 	return strings.Join(conds, " AND "), args
 }

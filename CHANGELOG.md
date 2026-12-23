@@ -625,6 +625,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) In Chinese, the search on the Security page finds the Chinese titles
+  too. The API takes `finding_id` with `q` for it.
 - (security) What to do about a finding now says first how not to lock
   yourself out or lose data: the default of a firewall, logins and keys of
   sshd, sudo, containers that are created again, a new disk in a RAID. For

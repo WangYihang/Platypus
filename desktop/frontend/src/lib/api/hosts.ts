@@ -1040,6 +1040,8 @@ export interface ListProjectFindingsOpts {
     category?: string[];
     host_id?: string;
     q?: string;
+    // Found as well as what has q in its text, see findingsTitled.
+    finding_id?: string[];
     // cursor is next_cursor from the previous page; omit for page 1.
     cursor?: string;
     limit?: number;
@@ -1138,6 +1140,7 @@ export async function listProjectFindings(
     if (opts.category?.length) params.set("category", opts.category.join(","));
     if (opts.host_id) params.set("host_id", opts.host_id);
     if (opts.q) params.set("q", opts.q);
+    if (opts.finding_id?.length) params.set("finding_id", opts.finding_id.join(","));
     if (opts.cursor) params.set("cursor", opts.cursor);
     if (opts.limit && opts.limit > 0) params.set("limit", String(opts.limit));
     const qs = params.toString();
