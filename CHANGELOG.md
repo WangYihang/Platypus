@@ -620,11 +620,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   agent or `sys-files-read` 1.1.0 fixes it. The new agent also fixes seven
   other plugins, which stopped after 2,000 entries of a directory: the list
   and the number of processes, the security scan, the configuration audit,
-  users and cron.
+  users and cron. With an agent from before, process lists stop at about
+  2,000 processes and the scans at 2,000 entries of a directory: upgrade the
+  agents.
 - (agent, server) A folder download says what is missing. Files and folders that
   cannot be read were left out or filled with zeros without a word. Now the
   transfer says "incomplete" with the first of them, and
-  `PLATYPUS-INCOMPLETE.txt` in the archive lists them. Names of 100 bytes and
+  `PLATYPUS-INCOMPLETE.txt` in the archive lists them. The page says so after
+  the download, until somebody closes the message. Names of 100 bytes and
   more are no longer cut, files of 8 GiB and more, or that become shorter
   meanwhile, no longer break the archive, and links to folders are kept as
   links. Needs `sys-files-read` 1.1.0.

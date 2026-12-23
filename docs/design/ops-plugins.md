@@ -284,6 +284,8 @@ sizes leave the host, no content.
 - **Folder downloads lost files without an error**: only the first 20,000 entries
   of a directory were read. Fixed on this branch, in the agent and in
   `sys-files-read` 1.1.0.
+- `sys-env-linux` reads at most about 12,000 entries of `/proc`, so on a host with
+  more processes the environment of some is missing. Not fixed.
 - #584 says that a degraded array raises no alert. It does, if `host_health` is on.
 
 ## Not measured
