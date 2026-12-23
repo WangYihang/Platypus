@@ -9,6 +9,7 @@ vi.mock("./auth", () => ({
 
 import { senderOf } from "./upload-senders";
 import { type UploadContext, chainOf, continueUpload, uploadInParts } from "./upload-parts";
+import { nth } from "@/lib/list";
 
 const PART = 100;
 const data = (n: number, seed = 7) => Uint8Array.from({ length: n }, (_, i) => (i * seed) % 251);
@@ -65,7 +66,7 @@ describe("uploadInParts", () => {
         };
         await through(uploadInParts(ctx()));
         expect(server.files.get("/d/f.bin")).toEqual(data(250));
-        expect(tried.slice(1).map((at, i) => at - tried[i])).toEqual([1_000, 2_000, 4_000, 8_000]);
+        expect(tried.slice(1).map((at, i) => at - nth(tried, i))).toEqual([1_000, 2_000, 4_000, 8_000]);
         expect(server.calls.filter((c) => c === "PUT /uploads/t1@0")).toHaveLength(1);
     });
 

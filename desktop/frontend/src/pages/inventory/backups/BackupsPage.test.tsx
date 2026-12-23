@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BackupCheckView, BackupChecks } from "@/lib/api";
 import { authFetch, authJSON } from "@/lib/auth";
+import { nth } from "@/lib/list";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import BackupsPage from "./BackupsPage";
@@ -68,7 +69,7 @@ describe("BackupsPage", () => {
         const rows = await screen.findAllByRole("button", { expanded: false });
         expect(rows.map((r) => r.textContent)).toEqual([expect.stringMatching(/^Dump.*Problem: 1Good: 2$/), expect.stringMatching(/^Repository.*Good: 3$/)]);
         expect(screen.getByText(/not that it can be restored/)).toBeInTheDocument();
-        fireEvent.click(rows[0]);
+        fireEvent.click(nth(rows, 0));
         const hosts = await screen.findByRole("region", { name: "Hosts" });
         expect(within(hosts).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
             expect.stringMatching(/^Problemdb-01Backup too oldNewest: /),

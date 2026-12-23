@@ -1,6 +1,7 @@
 import type { Problem } from "@/lib/api";
 import type { InventoryKind } from "@/lib/inventoryKinds";
 import { findingText, findingsTitled } from "@/lib/findingText";
+import { nth } from "@/lib/list";
 
 /** The views of the host that show a problem's thing. */
 export const PROBLEM_VIEWS: Partial<Record<InventoryKind, string>> = { hardware: "hardware", services: "services", backups: "backups" };
@@ -11,7 +12,7 @@ export const problemText = (p: Problem) => findingText(`${p.kind}.${p.problem}`,
 
 /** The problems with q in the title that the user reads, for the server, which
  *  searches the English one. */
-export const problemsTitled = (q: string) => findingsTitled(q).filter((id) => PROBLEM_KINDS.includes(id.split(".")[0]));
+export const problemsTitled = (q: string) => findingsTitled(q).filter((id) => PROBLEM_KINDS.includes(nth(id.split("."), 0)));
 
 /** Which thing it is, and what the host says about it. */
 export const problemDetail = (p: Problem) =>

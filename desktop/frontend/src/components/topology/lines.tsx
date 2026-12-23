@@ -30,7 +30,7 @@ const colorOf = ({ state, slow }: Look) =>
 /** The path through points, which are above or beside each other, with round
  *  corners. */
 export function roundPath(points: readonly Point[]): string {
-    const way = points.filter((p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y);
+    const way = points.filter((p, i) => p.x !== points[i - 1]?.x || p.y !== points[i - 1]?.y);
     return way
         .map((p, i) => {
             const [from, to] = [way[i - 1], way[i + 1]];

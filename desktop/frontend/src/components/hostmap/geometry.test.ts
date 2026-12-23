@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { HostPlace } from "@/lib/api";
+import { nth } from "@/lib/list";
 
 import { cluster, placed } from "./cluster";
 import land from "./land.json";
@@ -42,7 +43,7 @@ describe("the views", () => {
         const view = fit(weighted, size, true);
         const seen = PLACES.filter((p) => visible(view, project(view, p.at).front)).map((p) => p.city);
         expect(seen).toEqual(["Shanghai", "Suzhou", "Beijing"]);
-        const front = project(view, PLACES[0].at);
+        const front = project(view, nth(PLACES, 0).at);
         expect(Math.hypot(front.x, front.y)).toBeLessThan(5);
     });
 
@@ -66,8 +67,8 @@ describe("the views", () => {
     it("brings a chosen place to the middle, no further out than before", () => {
         for (const globe of [false, true]) {
             const view = fit(weighted, size, globe);
-            const to = focus([PLACES[3].at], view, size, globe);
-            expect(Math.abs(project(to, PLACES[3].at).x)).toBeLessThan(1);
+            const to = focus([nth(PLACES, 3).at], view, size, globe);
+            expect(Math.abs(project(to, nth(PLACES, 3).at).x)).toBeLessThan(1);
             expect(to.scale).toBeGreaterThanOrEqual(view.scale);
         }
     });
@@ -76,7 +77,7 @@ describe("the views", () => {
 describe("cluster", () => {
     it("joins what is close together and parts it closer up", () => {
         const [first, ...others] = cluster(PLACES, 300);
-        expect(first.main.city).toBe("Shanghai");
+        expect(first?.main.city).toBe("Shanghai");
         expect(first).toMatchObject({ hosts: 12, online: 11 });
         expect(others.map((c) => c.main.city)).toEqual(["Beijing", "San Jose"]);
         expect(cluster(PLACES, 10_000)).toHaveLength(4);

@@ -278,8 +278,8 @@ export function useDirectory(
 
     const back = useCallback(() => {
         setHistory((h) => {
-            if (h.back.length === 0) return h;
-            const target = h.back[h.back.length - 1];
+            const target = h.back.at(-1);
+            if (target === undefined) return h;
             setPath(target);
             // Push the *current* path onto the forward stack so the
             // forward arrow returns the user to where they were.
@@ -292,8 +292,8 @@ export function useDirectory(
 
     const forward = useCallback(() => {
         setHistory((h) => {
-            if (h.forward.length === 0) return h;
-            const target = h.forward[h.forward.length - 1];
+            const target = h.forward.at(-1);
+            if (target === undefined) return h;
             setPath(target);
             return {
                 back: [...h.back, currentPathRef.current],
@@ -402,8 +402,9 @@ function usePaging(
     const prev = useCallback(() => {
         setPos((p) => {
             if (mode !== "cursor") return { ...START, offset: Math.max(0, p.offset - pageSize) };
-            if (p.back.length === 0) return p;
-            return { offset: 0, cursor: p.back[p.back.length - 1], back: p.back.slice(0, -1) };
+            const cursor = p.back.at(-1);
+            if (cursor === undefined) return p;
+            return { offset: 0, cursor, back: p.back.slice(0, -1) };
         });
     }, [mode, pageSize, setPos]);
     const first = useCallback(() => setPos(START), [setPos]);

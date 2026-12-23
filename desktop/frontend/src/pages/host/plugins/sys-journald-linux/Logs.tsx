@@ -36,7 +36,10 @@ const PRIORITIES = ["emergency", "alert", "critical", "error", "warning", "notic
 
 const priorityTone = (p: number): Tone => (p <= 3 ? "danger" : p <= 5 ? "warning" : "neutral");
 
-const priorityLabel = (t: T, p: number) => (p in PRIORITIES ? t(`system:log.priority.${PRIORITIES[p]}`) : p);
+const priorityLabel = (t: T, p: number) => {
+    const name = PRIORITIES[p];
+    return name ? t(`system:log.priority.${name}`) : p;
+};
 
 const columns = (t: T, os: string): ServerColumn<Entry>[] => [
     {

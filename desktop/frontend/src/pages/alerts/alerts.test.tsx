@@ -25,6 +25,7 @@ vi.mock("@/lib/notify", () => ({
 import { loadTexts, setLanguage } from "@/i18n";
 import type { Alert, AlertRule } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
+import { nth } from "@/lib/list";
 import { clockTime } from "@/lib/time";
 import { useLiveAlerts } from "@/lib/queries/alerts";
 import AlertRuleDialog from "./AlertRuleDialog";
@@ -224,7 +225,7 @@ describe("<AlertRulesPage>", () => {
             expect(screen.getByLabelText(/^名称/)).toHaveValue("主机离线");
             await userEvent.click(screen.getByRole("button", { name: "保存" }));
             await waitFor(() => expect(asked("PATCH")).toHaveLength(1));
-            expect(JSON.parse(asked("PATCH")[0][1]!.body as string)).toMatchObject({ name: "Host offline" });
+            expect(JSON.parse(nth(asked("PATCH"), 0)[1]!.body as string)).toMatchObject({ name: "Host offline" });
         } finally {
             await setLanguage("en-US");
         }

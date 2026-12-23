@@ -1,4 +1,5 @@
 import { useCallback, useImperativeHandle, useRef, useState } from "react";
+import type { NonEmpty } from "@/lib/list";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import {
     ArrowDown,
@@ -87,7 +88,7 @@ interface SortOption {
     descLabel: TextKey;
 }
 
-const SORT_OPTIONS: SortOption[] = [
+const SORT_OPTIONS: NonEmpty<SortOption> = [
     { id: "name", label: "files:column.name", ascLabel: "files:sort.nameAsc", descLabel: "files:sort.nameDesc" },
     { id: "size", label: "files:column.size", ascLabel: "files:sort.sizeAsc", descLabel: "files:sort.sizeDesc" },
     { id: "modTimeUnix", label: "files:column.modified", ascLabel: "files:sort.timeAsc", descLabel: "files:sort.timeDesc" },

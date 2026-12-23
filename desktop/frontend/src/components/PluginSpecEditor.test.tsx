@@ -117,7 +117,7 @@ describe("<PluginSpecEditor>", () => {
             initial: { plugin_id: "com.example.syslog" },
         });
         await user.click(screen.getByLabelText(/net\.dial/i));
-        const last = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+        const last = onChange.mock.lastCall?.[0];
         expect(last.granted_capabilities).toEqual(["net.dial"]);
     });
 
@@ -174,7 +174,7 @@ describe("<PluginSpecEditor>", () => {
         await user.click(
             await screen.findByTestId("secret-picker-option-sec_dd"),
         );
-        const last = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+        const last = onChange.mock.lastCall?.[0];
         // SecretRef shape — the wire form the resolver expects.
         expect(last.config_overrides).toEqual({
             auth_token: { $secret: "sec_dd" },

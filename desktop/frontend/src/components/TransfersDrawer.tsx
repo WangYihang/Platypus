@@ -109,9 +109,8 @@ export function useTransfersDrawer(): TransfersDrawerContextValue {
 }
 
 function formatPaths(paths: string[]): string {
-    if (paths.length === 0) return "";
-    if (paths.length === 1) return paths[0];
-    return t("transfers:morePaths", { path: paths[0], n: paths.length - 1 });
+    const [path = "", ...more] = paths;
+    return more.length > 0 ? t("transfers:morePaths", { path, n: more.length }) : path;
 }
 
 // TransfersButton opens the drawer from the status bar. It counts what

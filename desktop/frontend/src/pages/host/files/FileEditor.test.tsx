@@ -16,6 +16,7 @@ vi.mock("@uiw/react-codemirror", () => ({
 }));
 
 import FileEditor from "./FileEditor";
+import { nth } from "@/lib/list";
 
 beforeEach(() => {
     WriteFile.mockReset();
@@ -32,7 +33,7 @@ it("saves a large text in one write", async () => {
     await save("x".repeat(300 * 1024));
     await waitFor(() => expect(screen.queryByText("unsaved")).toBeNull());
     expect(WriteFile).toHaveBeenCalledTimes(1);
-    expect((WriteFile.mock.calls[0][3] as Uint8Array).length).toBe(300 * 1024);
+    expect((nth(WriteFile.mock.calls, 0)[3] as Uint8Array).length).toBe(300 * 1024);
 });
 
 it("says that the host's file may be cut when a save fails, and keeps the text", async () => {

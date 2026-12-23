@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AccountPAT, MCPInfo, MCPPermission } from "@/lib/api";
+import { nth } from "@/lib/list";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 
 const getMCPInfo = vi.fn();
@@ -29,7 +30,7 @@ import ConnectAgentPage from "./ConnectAgentPage";
 
 const perm = (slug: string, setting?: string, on = !setting): MCPPermission => ({
     slug,
-    resource: slug.split(":")[0],
+    resource: nth(slug.split(":"), 0),
     description: `About ${slug}`,
     held: true,
     setting,
@@ -84,13 +85,13 @@ describe("presetChoices", () => {
         const viewer = { ...info, permissions: info.permissions.map((p) => ({ ...p, held: p.slug === "hosts:read" })) };
         const [look, read, run] = presetChoices(viewer);
         expect(look).toMatchObject({ scopes: ["hosts:read"], blocked: undefined });
-        expect(read.blocked).toMatch(/role/);
-        expect(run.blocked).toMatch(/role/);
+        expect(read?.blocked).toMatch(/role/);
+        expect(run?.blocked).toMatch(/role/);
     });
 
     it("blocks commands when the server does not offer them", () => {
         const off = { ...info, permissions: info.permissions.map((p) => (p.setting ? { ...p, on: false } : p)) };
-        expect(presetChoices(off)[2].blocked).toContain("--mcp-allow-exec");
+        expect(presetChoices(off)[2]?.blocked).toContain("--mcp-allow-exec");
     });
 });
 
@@ -109,9 +110,9 @@ describe("clients", () => {
     });
 
     it("closes a file with the token to others", () => {
-        expect(code("cursor", "posix")[1].code).toBe("chmod 600 ~/.cursor/mcp.json");
-        expect(code("vscode", "fish")[1].code).toBe("chmod 600 ~/.copilot/mcp-config.json");
-        expect(JSON.parse(code("vscode", "posix")[0].code).mcpServers.platypus.headers.Authorization).toBe(
+        expect(code("cursor", "posix")[1]?.code).toBe("chmod 600 ~/.cursor/mcp.json");
+        expect(code("vscode", "fish")[1]?.code).toBe("chmod 600 ~/.copilot/mcp-config.json");
+        expect(JSON.parse(nth(code("vscode", "posix"), 0).code).mcpServers.platypus.headers.Authorization).toBe(
             `Bearer ${TOKEN}`,
         );
     });
@@ -175,7 +176,7 @@ describe("<ConnectAgentPage>", () => {
         await user.click(screen.getByRole("checkbox", { name: /About files:read/ }));
         await user.click(screen.getByRole("checkbox", { name: /About hosts:read/ }));
         await user.click(screen.getByRole("button", { name: /create the configuration/i }));
-        expect(issueAccountPAT.mock.calls[0][0].scopes).toEqual(["files:read"]);
+        expect(issueAccountPAT.mock.calls[0]?.[0].scopes).toEqual(["files:read"]);
     });
 
     it("says that MCP is off", async () => {

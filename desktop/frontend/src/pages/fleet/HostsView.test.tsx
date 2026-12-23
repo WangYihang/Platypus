@@ -41,6 +41,7 @@ import {
     lookupIpInfo,
 } from "@/lib/api";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { nth } from "@/lib/list";
 import { writePreference } from "@/lib/preferences";
 import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
 import HostsView from "./HostsView";
@@ -140,7 +141,7 @@ describe("<HostsView>", () => {
         const cell = async (name: string) => {
             const row = (await screen.findByRole("link", { name })).closest("tr")!;
             const column = screen.getAllByRole("columnheader").findIndex((h) => h.textContent === "Public IP");
-            return within(row).getAllByRole("cell")[column];
+            return nth(within(row).getAllByRole("cell"), column);
         };
         expect(await cell("agent-says")).toHaveTextContent("203.0.113.8中国 · 北京市 · 电信");
         expect((await cell("link-says")).textContent).toBe("198.51.100.2");
@@ -161,7 +162,7 @@ describe("<HostsView>", () => {
         show();
         await screen.findByRole("link", { name: "far" });
         const column = screen.getAllByRole("columnheader").findIndex((h) => h.textContent === "Latency");
-        const shown = screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[column].textContent);
+        const shown = screen.getAllByRole("row").slice(1).map((r) => nth(within(r).getAllByRole("cell"), column).textContent);
         expect(shown).toEqual(["142 ms", "<1 ms", "—", "—"]);
     });
 

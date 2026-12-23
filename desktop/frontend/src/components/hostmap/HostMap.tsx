@@ -56,7 +56,7 @@ export default function HostMap({
             e.show(fit(weighted(latest.current.places), e.size, latest.current.globe));
             if (latest.current.globe) e.turn();
         };
-        const observer = new ResizeObserver(([entry]) => show(entry.contentRect));
+        const observer = new ResizeObserver(([entry]) => entry && show(entry.contentRect));
         observer.observe(frame.current!);
         show(frame.current!.getBoundingClientRect());
         setEngine(e);

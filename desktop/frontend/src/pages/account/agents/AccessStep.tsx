@@ -22,7 +22,8 @@ interface Props {
 export default function AccessStep({ info, scopes, onChange }: Props) {
     const t = useT();
     const presets = presetChoices(info);
-    const [chosen, setChosen] = useState<string>(presets[0].blocked ? "" : presets[0].id);
+    const [first] = presets;
+    const [chosen, setChosen] = useState<string>(first && !first.blocked ? first.id : "");
     const choices: Choice[] = [
         ...presets.map((p) => ({
             value: p.id,
