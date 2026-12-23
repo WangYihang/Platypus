@@ -88,6 +88,11 @@ For the owner:
 3. **Where the data is:** `--jurisdiction eu` keeps the database in the EU. It can only be chosen when the database is created.
 4. **Privacy law**, to be checked by somebody who knows it: who is responsible, by name and address; the legal basis (consent); the right to complain to an authority; Cloudflare as a US company, and the contract with it. The website says none of this yet.
 
+Known and left as it is, in the code:
+
+- **A document that arrives during a deletion** is deleted by a second request. If that one fails, the document stays for up to 90 days, under a number that the server has forgotten.
+- **When `format` first changes**, the receiver has to accept the old and the new documents for a while. Today it accepts one format only, and would refuse those of older servers.
+
 ## Decisions
 
 1. A random number per server (owner): it shows who stays and makes deleting possible.
