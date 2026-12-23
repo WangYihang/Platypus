@@ -12,7 +12,7 @@
 #      published yet and named where it has to be (scripts/set-release.sh),
 #      release key present and matching the committed scripts/release-signing.pub
 #   2. packages the Helm chart
-#   3. goreleaser: static binaries, the SBOM, checksums.txt and agent-manifest.json
+#   3. goreleaser: static binaries, the SBOM, the licence texts, checksums.txt and agent-manifest.json
 #      signed with the release key, GitHub Release as a draft that only the
 #      maintainers see (pre-release for -rc.N), with docs/whats-new.md as its text
 #   4. verifies the signed assets in dist/
@@ -70,6 +70,7 @@ need() { command -v "$1" >/dev/null || die "$1 not found: $2"; }
 need goreleaser 'go install github.com/goreleaser/goreleaser/v2@latest'
 need go 'https://go.dev/dl/'
 need helm 'https://helm.sh/docs/intro/install/'
+need cargo 'https://rustup.rs/ (for the licence texts of the plugins)'
 
 preflight_publish() {
   [ -z "$(git status --porcelain)" ] || die "the working tree is not clean; commit or stash first"

@@ -14,7 +14,7 @@ explains what stands behind it.
 
 | Where | What |
 | --- | --- |
-| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release-signing.pub`; `install.sh`; `LICENSE`, `THIRD_PARTY_NOTICES.md`. Pre-releases (`-rc.N`) are marked pre-release. |
+| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release-signing.pub`; `install.sh`; `LICENSE`; `THIRD_PARTY_NOTICES.md` with the licence texts of all libraries, which the images (`/licenses`) and the desktop packages have too. Pre-releases (`-rc.N`) are marked pre-release. |
 | `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only on final releases. |
 | `oci://ghcr.io/wangyihang/charts/platypus` | the Helm chart ([deploy-kubernetes](deploy-kubernetes.md)), version `X.Y.Z[-rc.N]`, appVersion (its default image tag) `vX.Y.Z[-rc.N]`, with its dependency charts inside. |
 
@@ -102,7 +102,8 @@ accept manifests signed with the key they were built with.
 3. runs goreleaser: builds the web UI bundle the server embeds, fetches
    the ip2region data, cross-compiles every binary with the version and
    the release public key linked in, writes the bill of materials
-   (`scripts/sbom.sh`) and `checksums.txt`, signs it
+   (`scripts/sbom.sh`), the licence texts (`scripts/licenses`) and
+   `checksums.txt`, signs it
    and writes + signs `agent-manifest.json`
    (`scripts/release_tool sign-release`), and uploads everything to a GitHub
    Release that is a **draft**: only the maintainers see it. Its text is

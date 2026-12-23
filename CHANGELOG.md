@@ -1504,6 +1504,10 @@ What to do before you upgrade, and what is new, in short:
   (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), now
   8.1.0: only the build used it, on this repository's own files (#558).
 
+- (build) A release, its images (`/licenses`) and the desktop packages carry
+  the licence texts of the Go, npm and Rust libraries inside, in
+  `THIRD_PARTY_NOTICES.md`.
+
 - (build) A release carries `sbom.cdx.json`, the packages it is built from
   (CycloneDX), covered by the signed `checksums.txt`. Base images and
   GitHub Actions are pinned, and the binaries can be

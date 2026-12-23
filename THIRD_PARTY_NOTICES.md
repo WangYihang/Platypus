@@ -1,7 +1,8 @@
 # Third-party notices
 
-Artwork and data copied into this repository. Libraries keep their
-licences in their own packages.
+Artwork and data copied into this repository. The file of this name in a
+release and in its images and packages also has the licence texts of the
+libraries (`scripts/licenses`).
 
 ## Operating system icons
 

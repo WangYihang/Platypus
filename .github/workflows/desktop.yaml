@@ -147,6 +147,15 @@ jobs:
         working-directory: desktop/frontend
         run: pnpm install --frozen-lockfile
 
+      # That of the release has the licence texts of the libraries.
+      - name: Take the notices of the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release download "$TAG" --pattern THIRD_PARTY_NOTICES.md --clobber
+        shell: bash
+
       - name: Build
         env:
           REF_NAME: ${{ github.ref_name }}

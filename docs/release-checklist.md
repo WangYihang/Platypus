@@ -3,7 +3,7 @@
 For the maintainer: what to do by hand, in this order. The example is
 v2.0.0-rc.2. What stands behind the steps is in [releasing](releasing.md).
 
-**You need** Go, Node with pnpm, Docker with buildx, `helm`, `gh` and
+**You need** Go, Rust, Node with pnpm, Docker with buildx, `helm`, `gh` and
 `goreleaser` (`go install github.com/goreleaser/goreleaser/v2@latest`), and the
 release key at `scripts/.release-signing.secret` with mode 0600
 ([restore it](releasing.md#back-it-up) if it is not there). In one shell:
@@ -32,7 +32,7 @@ gh auth status                              # "Logged in to github.com", scope r
    scripts/task release:snapshot VERSION=$VERSION
    ```
 
-   It says `verified 35 assets and 20 agent binaries` and ends with
+   It says `verified 36 assets and 20 agent binaries` and ends with
    `snapshot v2.0.0-rc.2 done`.
 4. **Read the release notes** in `build/release/notes.md`. They are made from
    [what is new](whats-new.md): first what an operator must do.
