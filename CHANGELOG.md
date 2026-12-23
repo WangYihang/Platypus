@@ -437,6 +437,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (ui) On a slow line, a first visit shows its page before the fonts are
+  there, and the host list is asked for earlier: it is there after 4.7 s in
+  place of 5.5 (#562).
 - (ui) Tables with more than 200 rows draw only the ones in view, so a list of
   1,000 hosts answers a click at once. Ctrl+F, Ctrl+A and printing still get
   every row (#562).
