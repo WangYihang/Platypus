@@ -44,7 +44,7 @@ import {
     suggestedArchiveFilename,
 } from "./archive";
 import FolderArchiveDialog from "./FolderArchiveDialog";
-import { quickPathsForHost } from "./quickPaths";
+import { quickPathsForHost, rootPathOf } from "./quickPaths";
 import type { Host } from "../../../lib/api";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTransfersDrawer } from "../../../components/TransfersDrawer";
@@ -127,7 +127,7 @@ export default function FileBrowser({
     const [filter, setFilter] = useState(asked.name);
     const showHidden = asked.showHidden(hiddenPref, filter);
     const view = useListingView(sorting, foldersFirst, showHidden, filter);
-    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active);
+    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active, rootPathOf(host));
     // Increment-on-trigger signals that pop the path input or focus
     // the filter box. Using a counter rather than a boolean lets the
     // chrome subscribe via `useEffect([signal])` and re-trigger every
@@ -601,9 +601,9 @@ export default function FileBrowser({
                             <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => dir.cd("/")}
+                                onClick={() => dir.cd(rootPathOf(host))}
                             >
-                                Go to /
+                                Go to {rootPathOf(host)}
                             </Button>
                         </div>
                     </div>

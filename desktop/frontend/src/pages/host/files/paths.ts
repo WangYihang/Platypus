@@ -1,7 +1,6 @@
 import type { FileEntryDTO } from "../../../platform/App.web";
 
 // Paths of a host: with slashes, or on Windows from a drive ("C:\\Users").
-// Windows also takes "/", the root of the drive the agent runs on.
 // We deliberately don't pull in `path-browserify`.
 
 const DRIVE = /^[A-Za-z]:/;

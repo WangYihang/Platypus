@@ -26,6 +26,12 @@ export function quickPathsForHost(host: Host | null): QuickPath[] | null {
     return unixPaths(host);
 }
 
+// rootPathOf is where the browser starts, and the way out of a directory
+// that does not open.
+export function rootPathOf(host: Host | null): string {
+    return quickPathsForHost(host)?.[0].path ?? "/";
+}
+
 function isWindows(host: Host): boolean {
     const o = (host.os || "").toLowerCase();
     const p = (host.platform || "").toLowerCase();
