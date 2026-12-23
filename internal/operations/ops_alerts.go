@@ -86,7 +86,7 @@ type AlertView struct {
 // alert login_after_failures, while the host is online.
 type AlertCollecting struct {
 	// Kinds are inventory kinds, without those the policy turns off.
-	Kinds   []string `json:"kinds" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups"`
+	Kinds   []string `json:"kinds" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups,vulnerabilities"`
 	UntilMs int64    `json:"until_ms"`
 }
 

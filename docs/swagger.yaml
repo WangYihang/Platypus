@@ -1871,6 +1871,7 @@ definitions:
           - neighbours
           - services
           - backups
+          - vulnerabilities
           type: string
         type: array
       until_ms:
@@ -6308,6 +6309,7 @@ definitions:
         - neighbours
         - services
         - backups
+        - vulnerabilities
         type: string
       last_attempt_unix:
         type: integer

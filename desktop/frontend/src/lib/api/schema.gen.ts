@@ -267,7 +267,7 @@ export interface AlertChannelsPage {
 
 export interface AlertCollecting {
     /** Kinds are inventory kinds, without those the policy turns off. */
-    kinds: ("environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups")[];
+    kinds: ("environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups" | "vulnerabilities")[];
     until_ms: number;
 }
 
@@ -3856,7 +3856,7 @@ export interface InventoryKindStatus {
      * day. 0 when it is not.
      */
     interval_seconds: number;
-    kind: "environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups";
+    kind: "environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups" | "vulnerabilities";
     last_attempt_unix: number;
     last_error?: string;
     last_success_unix: number;

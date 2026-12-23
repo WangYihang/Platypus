@@ -24192,7 +24192,8 @@
                             "file_integrity",
                             "neighbours",
                             "services",
-                            "backups"
+                            "backups",
+                            "vulnerabilities"
                         ]
                     }
                 },
@@ -30088,7 +30089,8 @@
                         "file_integrity",
                         "neighbours",
                         "services",
-                        "backups"
+                        "backups",
+                        "vulnerabilities"
                     ]
                 },
                 "last_attempt_unix": {

@@ -229,7 +229,7 @@ read Ubuntu's file. Without Ubuntu the peak was 273 MB.
 | Module streams by the start of the version | misses repairs of modules that jump, such as `container-tools` |
 | Files are copied into a directory, no upload in the page | needs access to the server; each of several servers needs them |
 | What was downloaded stays when the feature is turned off | up to 230 MB of disk until somebody deletes it |
-| *Collect now* reads the packages, the comparison follows | up to a minute later; the view looks again by itself |
+| *Read packages now* reads them, the comparison follows | up to a minute later; the view looks again by itself |
 | The list starts without the kernel and without what has no repair | two boxes to tick for the full picture; they are always in sight |
 | No filter by severity from the start, the worst are first | |
 | The mark in the list is for all hosts, that for one host is in the opened row | one click more |
