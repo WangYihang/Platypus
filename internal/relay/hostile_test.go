@@ -425,40 +425,57 @@ func TestFairShares(t *testing.T) {
 	})
 }
 
+// offersOf returns what a host takes when its only neighbour answers so.
+func (w *world) offersOf(answer string) []offer {
+	a, bad := w.add("a1", "a"), w.add("bad", "a")
+	cert, own := w.ca.cert("bad"), w.ca.cert("a1")
+	a.relay = New(Config{Name: "a1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+		Certificate: func() (*tls.Certificate, error) { return &own, nil }, Dial: w.dialFrom(a)})
+	a.relay.Learn(w.list())
+	bad.relay = New(Config{Name: "bad", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+		Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(bad)})
+	bad.listen = &simListener{conns: make(chan net.Conn), done: make(chan struct{})}
+	go func() {
+		c, err := bad.listen.Accept()
+		if err != nil {
+			return
+		}
+		in := tls.Server(c, bad.relay.server())
+		defer func() { _ = in.Close() }()
+		_, _ = http.ReadRequest(bufio.NewReader(in))
+		_, _ = fmt.Fprintf(in, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(answer), answer)
+	}()
+	defer func() { _ = bad.listen.Close() }()
+	return a.relay.offers(context.Background())
+}
+
+// A load that large would end the program where it is doubled.
+func TestLoadOfLiar(t *testing.T) {
+	in(t, func(t *testing.T, w *world) {
+		got := w.offersOf(`{"path":["bad"],"rtt":1,"load":9223372036854775807}`)
+		if len(got) != 1 {
+			t.Fatalf("took %+v", got)
+		}
+		view{way: got[0].Way, rtt: time.Second}.freer(offer{Way: Way{Path: []string{"g"}}})
+	})
+}
+
 func TestAnswersOfLiars(t *testing.T) {
 	for name, answer := range map[string]string{
 		"another name":   `{"path":["g2"],"rtt":1}`,
 		"no name":        `{"path":[],"rtt":1}`,
 		"negative time":  `{"path":["bad"],"rtt":-1}`,
 		"negative load":  `{"path":["bad"],"rtt":1,"load":-5}`,
+		"longest time":   `{"path":["bad"],"rtt":9223372036854775807}`,
 		"endless":        `{"path":["bad","` + strings.Repeat("x", 2*requestMost) + `"]}`,
 		"not json":       `<html>`,
 		"loop, not used": `{"path":["bad","a1"],"rtt":1}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			in(t, func(t *testing.T, w *world) {
-				a, bad := w.add("a1", "a"), w.add("bad", "a")
-				cert, own := w.ca.cert("bad"), w.ca.cert("a1")
-				a.relay = New(Config{Name: "a1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
-					Certificate: func() (*tls.Certificate, error) { return &own, nil }, Dial: w.dialFrom(a)})
-				a.relay.Learn(w.list())
-				bad.relay = New(Config{Name: "bad", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
-					Certificate: func() (*tls.Certificate, error) { return &cert, nil }, Dial: w.dialFrom(bad)})
-				bad.listen = &simListener{conns: make(chan net.Conn), done: make(chan struct{})}
-				go func() {
-					c, err := bad.listen.Accept()
-					if err != nil {
-						return
-					}
-					in := tls.Server(c, bad.relay.server())
-					defer func() { _ = in.Close() }()
-					_, _ = http.ReadRequest(bufio.NewReader(in))
-					_, _ = fmt.Fprintf(in, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(answer), answer)
-				}()
-				if got := a.relay.offers(context.Background()); len(got) != 0 {
+				if got := w.offersOf(answer); len(got) != 0 {
 					t.Errorf("took %+v", got)
 				}
-				_ = bad.listen.Close()
 			})
 		})
 	}

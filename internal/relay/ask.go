@@ -21,6 +21,12 @@ import (
 // errBusy: the neighbour has no way now, or no place. That is no fault.
 var errBusy = errors.New("relay: the neighbour cannot carry now")
 
+// What is taken from a neighbour's word: these are added up and multiplied.
+const (
+	mostRTT  = time.Minute // a link that slow is long given up
+	mostLoad = 1 << 20
+)
+
 type offer struct {
 	Way
 	took time.Duration // of the question, about three round trips
@@ -45,9 +51,10 @@ func (r *Relay) ask(ctx context.Context, addr string, wait time.Duration) (offer
 	if err := json.NewDecoder(resp.Body).Decode(&o.Way); err != nil {
 		return offer{}, err
 	}
-	if o.next() != name || o.RTT < 0 || o.Load < 0 {
+	if o.next() != name || o.RTT < 0 || o.RTT > mostRTT || o.Load < 0 {
 		return offer{}, errors.New("relay: an offer that cannot be")
 	}
+	o.Load = min(o.Load, mostLoad)
 	o.addr = addr
 	return o, nil
 }
