@@ -236,17 +236,19 @@ a first visit, 3 s after that.
 | Until usable | First visit | | Again | | Code sent | |
 |---|---|---|---|---|---|---|
 | | before | now | before | now | before | now |
-| Log in | 10.3 s | 4.4 s | 1.4 s | 1.3 s | 1,441 kB | 320 kB |
-| Overview | 11.1 s | 4.4 s | 2.1 s | 2.0 s | 1,532 kB | 289 kB |
-| Host list | 14.3 s | 5.5 s, over | 3.2 s | 2.6 s | 1,785 kB | 397 kB |
-| One host | 17.5 s | 6.2 s, over | 2.7 s | 2.4 s | 2,501 kB | 515 kB |
-| Files of a host | 18.0 s | 7.3 s, over | 3.0 s | 3.5 s, over | 2,501 kB | 515 kB |
-| Alerts | 12.1 s | 5.2 s, over | 2.5 s | 2.4 s | 1,612 kB | 326 kB |
+| Log in | 10.3 s | 3.9 s | 1.4 s | 1.2 s | 1,441 kB | 321 kB |
+| Overview | 11.1 s | 4.3 s | 2.1 s | 1.9 s | 1,532 kB | 291 kB |
+| Host list | 14.3 s | 4.7 s | 3.2 s | 2.5 s | 1,785 kB | 397 kB |
+| One host | 17.5 s | 5.3 s, over | 2.7 s | 2.7 s | 2,501 kB | 515 kB |
+| Files of a host | 18.0 s | 6.5 s, over | 3.0 s | 3.5 s, over | 2,501 kB | 515 kB |
+| Alerts | 12.1 s | 4.9 s | 2.5 s | 2.3 s | 1,612 kB | 326 kB |
 
-"Now" is the middle one of three runs, which differ by up to 0.8 s.
+"Now" is the middle one of three runs, which differ by up to 0.6 s.
+The fonts are not in it: on a first visit they load after the page, and until
+then text is in a system font of the same size.
 
-Opening the first terminal takes 2.3 s there, and a text file of 300 kB
-4.3 s. The browser does not slow down the terminal's own connection, so what
+Opening the first terminal takes 2.4 s there, and a text file of 300 kB
+4.4 s. The browser does not slow down the terminal's own connection, so what
 the line adds to each key is not in these numbers.
 
 With 1,000 hosts and the slow processor, without a line. Three runs, except
@@ -266,7 +268,8 @@ the last four rows, which are one:
 
 A table draws only the rows in view, so its length costs little. What is
 left of a first visit is the line: the code, and the requests that wait for
-one another.
+one another. A host's files are listed only once the page has its code, as
+the browser works out folder, order and search there.
 
 ## The largest costs
 
