@@ -624,6 +624,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (install, agent, ui) **Windows works again.** The agent was tried on Windows
+  Server 2022 for the first time in long, and this was broken there:
+  - The install command failed against a server with a certificate of its own,
+    and the download of the agent took minutes behind a progress bar.
+  - The agent refused `sys-info`, `sys-files-read`, `sys-files-write`,
+    `sys-security` and `sys-config-audit`, so there was no file browser and no
+    machine ID. The file browser also could not handle paths of a drive, and
+    neither could its trash.
+  - Host details such as the boot time and the user stayed those of the
+    enrollment (on macOS too).
+  - An upload with a wrong checksum was not deleted.
+  - The scheduled tasks were empty when one of them had failed
+    (`sys-tasks-windows` 1.0.3), the firewall rules took minutes
+    (`sys-firewall-windows` 1.0.2), and files in a downloaded folder had the
+    whole path as their name (`sys-files-read` 1.1.1).
+- (agent) A command of a plugin that was stopped at its time limit says so.
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory
