@@ -364,3 +364,286 @@ systemd 单元只有在会被某个东西启动，或者不在软件包的目录
 因为上限或文件无法读取而缺少的内容，写在 `incomplete_reasons` 和 `warnings` 里，其余的照常采集。
 主机上没有采集程序时，和 [SSH 审计](#ssh-审计)一样处理。
 
+## 容器
+
+`com.platypus.sys-containers-linux`（#446）采集 Linux 主机上的容器和镜像，类型名是 `containers`。每台 Linux 主机都会安装它。
+
+| 运行时 | 查询方式 | 测试过的版本 |
+|---|---|---|
+| Docker | `docker`，通过 `/var/run/docker.sock` | 29.10 |
+| Podman | `podman` | 4.9 |
+| Kubernetes 里的 containerd 和 CRI-O | `crictl` | containerd 2.4；CRI-O 没有测试 |
+
+每个运行时都有一个 `status`：`ok`、`missing`（没有安装它的命令，或者这个命令实际指向列表里的另一个运行时）、
+`stopped`（没有响应；或者因为查询可能会启动它，所以没有查询）、`denied`（运行 agent 的用户没有权限查询）或 `error`，并附有 `message`。
+除了 `ok` 和 `missing`，其他状态都会把这次采集标为 `incomplete`，所以空的列表不会被误认为主机上没有容器。
+列表里是上次采集的内容：运行时没有响应时，它的容器会从列表里消失，并在那里写明原因。
+
+**在主机上就去掉的内容**：环境变量，包括名称；健康检查；日志选项；标签（label）的值，但保留 Compose 的项目和服务，以及 Kubernetes 的 pod。
+镜像仓库的设置和凭据不会查询。
+
+**不包括**：其他用户不以 root 运行的容器（Docker 或 Podman）；Kubernetes 以外的 containerd（`nerdctl`）；LXC；
+以及不在 `/usr/bin` 和 `/usr/local/bin` 里的 `crictl`，比如 RKE2 自带的。如果 socket 不在常见的位置，`crictl` 只有通过
+`/etc/crictl.yaml` 才能找到它；有 `crictl` 但没有容器服务的主机，状态是 `stopped`。在从来没有用过 `podman` 的地方运行它，
+它会创建自己的存储目录。
+
+### 采集不会启动任何东西
+
+运行 `systemctl stop docker` 之后，systemd 通常仍在监听 Docker 的 socket。只要有人连接，它就会启动 Docker，
+所有设置为总是重启的容器也会跟着启动。所以采集程序在运行每条命令之前，都会先检查：
+
+| 命令 | 什么时候运行 |
+|---|---|
+| `docker` | `/run/docker.pid` 或 `/var/snap/docker/current/run/docker.pid` 指向一个正在运行、名为 `dockerd` 的进程 |
+| `podman` | 总是运行：它不查询任何服务，所以有没有 `podman.socket` 都没关系 |
+| `crictl` | `/etc/crictl.yaml` 里的 `runtime-endpoint` 不是 cri-dockerd 的，或者不存在 `/run/cri-dockerd.sock` |
+
+其他情况下只运行 `--version`，它不连接任何东西。没有查询的 Docker 状态是 `stopped`，消息里写明检查了哪些文件、每个文件有什么问题。
+**如果 Docker 用别的 `--pidfile` 运行，也会报告成这样**，它的容器不会列出来。对 `crictl` 有限制，是因为没有配置 endpoint 时，
+它会依次尝试 containerd、CRI-O 和 cri-dockerd，而 cri-dockerd 的 `cri-docker.socket` 和 Docker 的一样会启动服务，还会去查询 Docker。
+这时它的状态是 `missing`，因为那些容器在 Docker 自己的列表里已经有了。containerd 和 CRI-O 没有这样的 socket。
+snap 版 Docker 的 PID 文件位置没有在真实主机上验证过。
+
+### 采集程序可以运行什么
+
+它只能读取上面这些文件，并且对 `docker`、`podman` 和 `crictl` 有 `exec` 权限。它只用这些命令读取信息
+（`--version`、`info`、`version`、`ps`、`inspect`、`image ls`、`image inspect`、`images`）；参数是写死在插件里的，
+后面最多加上 ID，而 ID 必须是 64 位十六进制数字。不管是调用者还是采集到的内容，都不能变成别的参数。
+
+agent 只检查插件运行的是哪个命令，不检查参数。能运行这些命令的人就控制了容器运行时，可以启动一个完全控制主机的容器。
+这个权限有多大，取决于运行 agent 的用户：
+
+| 运行 agent 的用户 | 能看到什么 | 这个权限相当于 |
+|---|---|---|
+| root | Docker 的所有容器、root 的 Podman 容器、Kubernetes 的容器 | root，而 agent 本来就是 root |
+| `docker` 组里的用户 | Docker 的容器；Podman 只有自己的 | 主机上的 root |
+| 其他用户 | Podman 只有自己的，并标为不完整；Docker 是 `denied` | 这个用户 |
+
+可以用策略关闭这项采集（`collect.containers`，或模式 `disabled`）。这不会删除插件，也不会收回它的权限。
+
+### 安全问题
+
+| 检查项（`containers.…`） | 严重程度 |
+|---|---|
+| `docker_api_without_tls` | 严重 |
+| `privileged`、`runtime_socket` | 高 |
+| `sensitive_mount` | 可写时为高；挂载的是这类目录下面的内容，或者只读时为中 |
+| `dangerous_capability` | `ALL`、`SYS_ADMIN`、`SYS_MODULE`、`SYS_RAWIO` 为高，其他为中 |
+| `host_pid`、`host_network`、`confinement_off` | 中 |
+| `host_device` | 磁盘和内存为中，其他为低 |
+| `host_ipc`、`net_admin` | 低 |
+
+容器没有运行时，降低一级。容器里用 root 运行、根文件系统可写、命名卷，以及 Kubernetes 没有设置 seccomp 配置，只显示，不评级。
+这些安全问题也算在 *安全* 里，规则和 [SSH 审计](#ssh-审计)的一样。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/containers`（运行时、安全问题、数量、警告） | `inventory:read` |
+| `GET hosts/{hid}/containers/list`（`runtime`、`state`、`flag`、`flagged=true`、`q`、`limit`、`cursor`） | `inventory:read` |
+| `GET hosts/{hid}/containers/images`（`runtime`；`use`：`used`、`unused` 或 `dangling`；`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/containers/refresh` | `inventory:refresh` |
+
+每页默认 50 行，最多 200 行。命令的脱敏方式和[自启动项](#自启动项)一样，脱敏的命令不能搜索。
+
+每次采集的上限：5 000 个容器、5 000 个镜像、2 000 条警告、32 MiB、400 页，75 秒以后不再开始新的一页；一条命令最多 10 秒、8 MiB。
+因为上限而缺少的内容写在 `incomplete_reasons` 里。如果某个容器无法查看，会有一条警告，其他容器不受影响。
+
+## 凭据文件
+
+`com.platypus.sys-credential-files-linux`（#478）查找各种工具存放凭据的文件，并说明谁能读取或修改它们，类型名是 `credential_files`。
+每台 Linux 主机都会安装它。
+
+**不会打开任何凭据文件。** 采集程序会读取 `/etc/passwd`；对其他文件，只查询所有者、权限、大小和时间。它根据路径认出凭据，
+所以不知道文件里是不是真的有凭据，也不知道凭据还有没有效。agent 没有只允许查询这些属性的权限：对这些路径有 `fs.read`，就可以打开它们。
+
+| 类型 | 每个主目录里 | 系统的 |
+|---|---|---|
+| `cloud` | AWS、Azure、Google Cloud、阿里云、doctl、rclone、s3cmd、boto | |
+| `cluster` | `.kube/config`、Vault、Terraform | `/etc/kubernetes`、k3s |
+| `registry` | Docker、Podman、npm、PyPI、Cargo、RubyGems、Composer、Maven、Gradle | kubelet 的 `config.json` |
+| `git` | `.git-credentials`、`.netrc`、`gh`、`glab` | |
+| `database` | `.pgpass`、`.my.cnf`、`.mylogin.cnf` | `/etc/mysql/debian.cnf` |
+| `gpg` | `.gnupg` 里的私钥 | |
+| `mail` | `.msmtprc` | Postfix、Exim |
+| `tls_key` | | `/etc/ssl/private`、`/etc/pki/tls/private`、Let's Encrypt |
+| `network` | | WireGuard、OpenVPN、NetworkManager、IPsec、PPP、`/etc/krb5.keytab` |
+| `env_file` | `.env` 和 `.env.{local,prod,production,staging,dev,development,test}`，在主目录和它的下一级目录里 | `/srv`、`/opt` 和 `/var/www` 里同样的文件 |
+
+所有路径都写在插件的[清单](../../examples/plugins/system/sys-credential-files-linux/plugin.yaml)里：每个文件写明名称，
+通往文件的每一级目录也写明，但不包括目录里的其他内容。空文件只统计数量，不列出来。有些文件光看名称不能确定里面有凭据，比如 `.npmrc`，
+这样的文件带有 `certain: false`。
+
+| 检查项（`credential_files.…`） | 严重程度 |
+|---|---|
+| `readable_by_everyone` | 高；不是 `certain` 时为中 |
+| `writable_by_everyone`（文件本身，或者没有 sticky 位的上级目录） | 高 |
+| `owned_by_other`（在主目录里，所有者既不是这个用户，也不是 root） | 高 |
+| `writable_by_group` | 中 |
+| `readable_by_group` | 中；如果是服务的组（gid 小于 1000），为低 |
+| `owner_has_no_account`（`/etc/passwd` 里没有这个 uid 的账号） | 中 |
+| `protected_by_directory_only`（文件对所有人开放，但所在的目录不开放；只针对 `certain` 的文件） | 低 |
+
+文件对所有人开放、但目录不开放时，别人其实访问不到它，所以判断时会考虑每一级上级目录的权限。只要有一级不清楚，可信度就是中。
+组既不是 root 的，也不是所有者自己的，才计算在内。这些安全问题也算在 *安全* 里，规则和 [SSH 审计](#ssh-审计)的一样。
+
+**和其他审计的区别**：`sys-config-audit` 在有人要求时打开文件，在里面查找机密信息；这里每天检查谁能访问这些文件。
+SSH 密钥在 [SSH 审计](#ssh-审计)里。
+
+**不包括**：其他名称和位置的文件、更深目录里的 `.env` 文件、访问控制列表（ACL）、容器里的文件、密钥环、云主机的元数据服务，
+以及主目录是 `/` 的账号的主目录。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/credential-files`（安全问题、数量、警告） | `inventory:read` |
+| `GET hosts/{hid}/credential-files/files`（`type`、`user`、`flag`、`flagged=true`、`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/credential-files/refresh` | `inventory:refresh` |
+
+每页默认 50 行，最多 200 行。不做任何脱敏，因为里面没有机密信息。每次采集的上限：20 000 个文件，一个账号 500 个；
+一个目录 1 000 个条目；2 000 条警告；32 MiB；400 页；75 秒以后不再开始新的一页。
+
+## 网络安全
+
+`com.platypus.sys-net-security-linux`（#477）采集主机上有什么可以被访问到、由什么过滤、向谁查询 DNS，以及主机上的 TLS 证书，
+类型名是 `network_security`。每台 Linux 主机都会安装它。
+
+**不扫描，不查询 DNS，也不连接任何东西。** 采集程序只读取文件和 `/proc`；所有路径都在它的
+[清单](../../examples/plugins/system/sys-net-security-linux/plugin.yaml)里。
+
+| 类型 | 内容 | 来源 |
+|---|---|---|
+| `listener` | 正在监听的 TCP socket，以及没有对端的 UDP socket：地址、端口、谁能访问这个地址（`scope`）、程序及其用户和 systemd 服务（不包括参数），以及这个端口通常的用途 | `/proc/net`、`/proc/<pid>/{fd,status,cgroup}` |
+| `firewall` | 对每个地址族，没有规则允许的入站流量会怎样处理：`default_deny`、`partial`、`open`、`no_tool` 或 `unknown` | `nft` 和 `iptables-save`，通过 `sys-firewall-linux` 的方法 `firewall_state` |
+| `resolver`、`resolver_file`、`setting` | 使用的 DNS 服务器、指定它们的文件和谁能修改这些文件、搜索域、DNSSEC 和 DNS over TLS；如果 `resolv.conf` 指向 systemd-resolved，还包括它使用的服务器 | `/etc/resolv.conf`、`/run/systemd/resolve/resolv.conf`、`/etc/systemd/resolved.conf` 和 `.d` |
+| `certificate` | 主体、名称、颁发者、有效期、密钥和签名 | `/etc/ssl`、`/etc/ssl/certs`、`/etc/pki/tls/certs`、`/etc/nginx/{ssl,certs}`、`/etc/{apache2,httpd}/ssl` 和 `/etc/haproxy/certs` 里每个 `.pem`、`.crt` 和 `.cer` 文件的第一个证书，`/etc/kubernetes/pki` 里每个 `.crt` 的第一个证书，以及 `/etc/letsencrypt/live` 里每个名称的第一个证书 |
+
+`.pem` 文件里，证书旁边可能还有私钥。采集程序会读取这样的文件，但只发送第一个证书；服务端只保存上表里的内容，不保存证书本身。
+系统信任的证书颁发机构只统计数量，不列出来。
+
+| 检查项（`network_security.…`） | 严重程度 |
+|---|---|
+| `data_service_exposed`（Docker API、Redis、Memcached、MongoDB、Elasticsearch、etcd、CouchDB、ZooKeeper 或只读 kubelet 的端口） | 高；有 `default_deny` 时为中 |
+| `database_exposed`（MySQL、PostgreSQL、SQL Server、Oracle、Cassandra） | 中；有 `default_deny` 时为低 |
+| `cleartext_service_exposed`（Telnet、FTP、TFTP、rsh、rlogin、rexec） | 中；有 `default_deny` 时为低 |
+| `no_firewall`（什么都不拦截，并且有外部可以访问的监听端口） | 中 |
+| `ipv6_not_filtered`（只有 IPv4 是 `default_deny`，而主机有公网 IPv6 地址） | 中 |
+| `firewall_allows_the_rest`（`partial`，并且有外部可以访问的监听端口） | 低 |
+| `certificate_expired` | 中 |
+| `certificate_expires_soon`（剩余时间不到有效期的四分之一，并且不超过 30 天） | 低；剩 14 天起为中 |
+| `weak_certificate`（RSA 少于 2048 位，或者由别的证书用 MD5 或 SHA-1 签名） | 中 |
+| `resolver_file_writable`（所有用户都能修改） | 高 |
+| `resolver_unknown`（使用的公共 DNS 服务器不是知名的那些） | 低 |
+
+*对外暴露* 是指监听所有地址、公网地址或私有地址。端口只能说明那里通常运行什么，所以这几项的可信度是中。
+Docker 发布的端口不经过入站规则，所以 `default_deny` 不会降低它们的严重程度。证书有没有过期，在每次采集时判断。
+这些安全问题也算在 *安全* 里，规则和 [SSH 审计](#ssh-审计)的一样。
+
+**不包括**：主机以外的防火墙，比如安全组；某个端口有没有规则允许；其他网络命名空间，所以看不到容器里没有发布端口的服务；
+`iptables-save` 是 nftables 版本时，iptables-legacy 的规则；其他位置的证书、二进制格式的证书、Java 和 PKCS #12 证书库里的证书，
+以及证书有没有在使用。agent 不是以 root 运行时，不知道端口属于哪个程序，也不知道防火墙的情况。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/network-security`（安全问题、数量、警告） | `inventory:read` |
+| `GET hosts/{hid}/network-security/items`（`type`、`flag`、`flagged=true`、`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/network-security/refresh` | `inventory:refresh` |
+
+每页默认 50 行，最多 200 行。每次采集的上限：5 000 项；2 000 个监听端口；一个文件里 50 个 DNS 服务器；一个目录 1 000 个条目；
+查找程序时检查 50 000 个打开的文件；每个文件 256 KiB；2 000 条警告；32 MiB；400 页；75 秒以后不再开始新的一页。
+
+## 更新和软件包信任
+
+`com.platypus.sys-pkg-audit-linux`（#451）采集主机的软件包落后多少、这个结论有多旧，以及软件包管理器信任谁，类型名是 `package_audit`。
+每台 Linux 主机都会安装它，支持 apt、dnf、yum、zypper、pacman 和 apk。
+
+**不刷新、不安装，也不连接任何东西。** 所以这些数字和主机上的软件包列表一样旧，视图里会写明有多旧。采集程序只读取文件，所有路径都在它的
+[清单](../../examples/plugins/system/sys-pkg-audit-linux/plugin.yaml)里。软件包管理器的信息来自 `sys-pkg-linux` 1.2.0 或更新版本的方法
+`pending_updates`。没有它时，更新的情况是 *未知*，其他内容仍会保留。
+
+| 类型 | 内容 |
+|---|---|
+| `updates` | 有多少更新和安全更新待安装，以及列表是什么时候刷新的（以正在使用的列表里最旧的为准） |
+| `automatic_updates` | 主机自动安装更新（`on`）、只检查不安装（`lists_only`）、两者都不做（`off`），还是 `not_known`，以及相关的设置 |
+| `restart` | 系统要求重启，或者已安装的内核比正在运行的新时，是 `needed`；否则是 `not_needed`；无法判断时是 `not_known`，比如在容器里 |
+| `update` | 软件包、已安装和可用的版本、软件源、是否修复安全漏洞（`yes`、`no`、`not_marked`），以及发行版提供时的严重程度和安全公告 |
+| `patch` | 使用 zypper 时的安全补丁 |
+| `repository` | 名称、地址、是否启用、来自它的软件包是否必须有签名，以及它限定使用哪些密钥。地址里的登录信息不会离开主机，只报告有没有 |
+| `key` | 受信任的公钥：指纹、名称、文件，以及是否适用于所有软件源。指纹由服务端计算，服务端不保存密钥 |
+| `file` | root 以外的用户可以修改的软件源文件或密钥文件 |
+| `file_check` | 上次[检查已安装的文件](#被改动的程序和库)：什么时候检查、多少个不一致、多少个无法读取 |
+| `changed_file` | 当时不一致的程序或库，只列前 200 个 |
+
+**未知不等于没有。** 不知道的数字不会出现在 API 里，视图里显示 *未知*，并写明原因：
+
+| | 安全更新 |
+|---|---|
+| apt | 来自名称以 `-security` 结尾的 suite 的更新；其他厂商软件源的更新算作*未标明* |
+| dnf、yum | 根据安全公告判断；没有安全公告的软件源算作*未标明*。RHEL 7 上的 yum 不提供这个信息 |
+| zypper | 类别为 `security` 的补丁 |
+| pacman、apk | 总是未知，因为它们不标明哪些是安全更新；没有任何待安装的更新时除外 |
+
+| 检查项（`package_audit.…`） | 严重程度 |
+|---|---|
+| `repository_writable`（root 以外的用户可以修改软件源文件或密钥文件） | 高 |
+| `repository_not_signed`（正在使用的软件源，不检查软件包的签名） | 使用明文 HTTP 时为高，否则为中 |
+| `security_updates_pending` | 中 |
+| `lists_outdated` | 7 天起为低，30 天起为中 |
+| `restart_needed` | 中 |
+| `repository_over_http`（有签名，但使用明文 HTTP） | 低 |
+| `files_changed`（上次检查时，有程序或库和软件包里的不一致） | 中 |
+
+没有自动更新，以及有适用于所有软件源的密钥，只显示，不评级。这些安全问题也算在 *安全* 里，规则和 [SSH 审计](#ssh-审计)的一样。
+
+### 被改动的程序和库
+
+点击 **检查文件**，软件包管理器会把每个已安装的文件和它数据库里的校验和对比（`dpkg --verify`、`rpm -Va`、`pacman -Qkk`、
+`apk audit --system`）。这要读取所有这些文件，所以不包括在采集里，只在有人要求时运行。小型主机用了不到 5 秒，
+一台有 838 个软件包的主机用了 26 秒。
+
+- 只有 `bin`、`sbin`、`lib*`、`opt` 和 `boot` 下面的**内容**变化才算。配置、文档、权限、时间和缺少的文件都不算。
+- 常见的原因没有危险：定制过的镜像，或者会修改软件包文件的软件。所以严重程度是中，不会产生告警。
+- 结果和它的检查时间会保留到下次检查，采集不会改变它。检查失败或超过 80 秒时，什么也不保存。所以只有一次没有发现改动的检查，才能结束这个安全问题。
+- agent 不是以 root 运行时，不能读取所有文件。有多少个读不到，会显示出来。
+- **没有发现改动不能证明没有问题**：有 root 权限的人也能修改软件包数据库。不是由软件包安装的文件不检查。
+
+它需要 `sys-pkg-linux` 1.2.0 或更新的版本。[巡检](inspections.md#检查项)的 `changed_files` 可以根据上次检查的结果来判断。
+
+**不包括**：刷新列表之后才发布的更新；按版本判断的已知漏洞（CVE）；仍在使用旧库的服务；Snap、Flatpak、pip、npm 和容器镜像；
+这个发行版版本是否还有更新支持；已吊销或过期的密钥。
+
+| 路由（`/api/v1/projects/{pid}/…`） | 权限 |
+|---|---|
+| `GET hosts/{hid}/package-audit`（安全问题、数量、警告） | `inventory:read` |
+| `GET hosts/{hid}/package-audit/items`（`type`、`flag`、`flagged=true`、`q`、`limit`、`cursor`） | `inventory:read` |
+| `POST hosts/{hid}/package-audit/refresh` | `inventory:refresh` |
+| `POST hosts/{hid}/package-audit/check-files` | `inventory:refresh` |
+
+每页默认 50 行，最多 200 行。每次采集的上限：5 000 项；2 000 个更新（总数会全部统计）；500 个软件源；500 个密钥；2 000 条警告；32 MiB；
+75 秒以后不再开始新的一页。软件包管理器最晚要在采集时间结束前 10 秒完成，最多用 90 秒。
+
+## 网络
+
+网络视图显示主机**现在**监听哪些端口；在 Linux 上，还显示每个端口背后的进程，以及它的用户、systemd 服务和容器（#447）。
+每次都直接从主机读取，不保存。所以策略里没有它的开关，主机离线时也看不到任何内容。
+
+![一台主机的网络视图：每个打开的端口，以及进程、用户、服务和容器](../screenshots/host-network.png)
+
+- 每个协议、地址和端口占一行。多个进程共用一个 socket 时，只列出父进程没有这个 socket 的进程，最多 5 个：
+  比如 nginx 的主进程，而不是工作进程。`processes` 是总数。
+- **可访问范围** 说明 socket 绑定在什么地址上，不考虑防火墙。
+- 没有对端的 UDP socket 会列出来，和 `ss -lu` 一样，其中也包括客户端临时使用的。如果端口在内核自动分配的范围内
+  （`/proc/sys/net/ipv4/ip_local_port_range`），并且有进程在用，就标为 **UDP 客户端**（`client_port`）。
+  服务如果设置了这个范围里的端口，也会这样标记。
+- 服务的位置显示 **登录会话**，说明它是有人手动启动的。
+- Docker 发布的端口属于 `docker-proxy`；容器是按端口在上次的[容器采集](#容器)里找到的。
+- 命令行遵循主机的[策略](#策略)：`masked` 会对机密信息脱敏。
+- **未找到**：agent 能看到的进程都没有这个 socket。agent 不是以 root 运行时，只能看到自己用户的进程；视图里会写明有多少个进程无法查看。
+
+`GET hosts/{hid}/listeners`（`port`；`exposure`：`loopback`、`any`、`address`）需要 `rpc:invoke`，要看到容器名还需要 `inventory:read`。
+
+使用的插件是 `com.platypus.sys-net-linux` 1.1.0 或更新的版本。更旧的版本，以及 macOS 和 Windows 的插件，只列出端口，没有进程
+（`owners_supported` 为 false）。它最多检查 50 000 个打开的文件，先检查每个进程编号最小的 256 个；如果在这里停下了，
+`owners_limited` 会说明。一台有 1 000 个进程、210 000 个打开的文件的主机用了 9 秒。
+
+**不包括**：其他网络命名空间里的 socket，比如容器没有发布的端口；只由防火墙转发的端口（不使用 `userland-proxy` 的 Docker、
+Kubernetes 的 NodePort）；Unix socket 和原始 socket。
+
