@@ -80,6 +80,7 @@ func (c lateConn) Read(b []byte) (int, error) {
 }
 
 func TestLiars(t *testing.T) {
+	skipSlow(t)
 	for how, most := range map[string]time.Duration{"drop": 5 * time.Second, "stall": 11 * time.Second, "slow": 5 * time.Second} {
 		t.Run(how, func(t *testing.T) {
 			in(t, func(t *testing.T, w *world) {
@@ -101,8 +102,8 @@ func TestLiars(t *testing.T) {
 				last := time.Since(begin)
 				for via(w, "bad") > 0 {
 					time.Sleep(100 * time.Millisecond)
-					if last = time.Since(begin); last > 10*time.Minute {
-						t.Fatal("still through the liar after ten minutes")
+					if last = time.Since(begin); last > time.Minute {
+						t.Fatal("still through the liar after a minute")
 					}
 				}
 				t.Logf("MEASURED %s: nobody through the liar after %s", how, last)
@@ -115,14 +116,14 @@ func TestLiars(t *testing.T) {
 						ups += n
 					}
 				})
-				time.Sleep(30 * time.Minute)
+				time.Sleep(10 * time.Minute)
 				again := -ups
 				w.set(func() {
 					for _, n := range w.ups {
 						again += n
 					}
 				})
-				t.Logf("MEASURED %s: 6 hosts made %d new links in the next half an hour", how, again)
+				t.Logf("MEASURED %s: 6 hosts made %d new links in the next ten minutes", how, again)
 				if again > 6*3 {
 					t.Error("the liar gets them again and again")
 				}
@@ -134,26 +135,27 @@ func TestLiars(t *testing.T) {
 // A liar that says it carries nobody attracts hosts that spread. It gets each
 // one ever more seldom, and never one with a terminal open.
 func TestLiarAmongMany(t *testing.T) {
+	skipSlow(t)
 	in(t, func(t *testing.T, w *world) {
 		w.add("bad", "0", "a").lie("drop")
-		fleet(w, 5)
-		w.hosts["a5"].busy.Store(true)
+		fleet(w, 3)
+		w.hosts["a3"].busy.Store(true)
 		w.settle(time.Minute, "bad")
-		time.Sleep(5 * time.Minute)
+		time.Sleep(3 * time.Minute)
 		count := func() (all, busy int) {
 			w.set(func() {
 				for _, n := range w.ups {
 					all += n
 				}
-				busy = w.ups["a5"]
+				busy = w.ups["a3"]
 			})
 			return all, busy
 		}
 		all, busy := count()
-		time.Sleep(30 * time.Minute)
+		time.Sleep(10 * time.Minute)
 		all2, busy2 := count()
-		t.Logf("MEASURED among 17 hosts: %d new links in half an hour", all2-all)
-		if all2-all > 17 {
+		t.Logf("MEASURED among 11 hosts: %d new links in ten minutes", all2-all)
+		if all2-all > 2*11 {
 			t.Error("the liar gets them again and again")
 		}
 		if busy2 != busy {

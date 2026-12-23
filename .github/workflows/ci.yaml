@@ -142,6 +142,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Networks in memory, without the race detector
+        run: go test -count=1 ./internal/relay
+
       - name: Break things and measure
         run: |
           go build -o build/relaylab ./scripts/relaylab
