@@ -1,34 +1,25 @@
-// Package config is the platypus-server configuration surface.
+// Package config is the configuration that the server needs to start. What an
+// administrator changes while it runs is in internal/settings.
 //
-// Every setting is exposed as a --kebab-case CLI flag, a
-// PLATYPUS_<UPPER_SNAKE> environment variable and a key in the
-// optional YAML config file (--config / PLATYPUS_CONFIG). Precedence
-// is flag > env > config file > default. Secret-bearing settings also
-// accept a *_FILE variant (Docker / Kubernetes secrets) whose value is
-// read from the named file.
+// Every setting is a --kebab-case flag, a PLATYPUS_<UPPER_SNAKE> variable and
+// a key of the optional YAML file (--config), in this order of precedence,
+// before the default. Secrets also have a *_FILE variant that names a file.
 //
-// The operator-facing reference, docs/configuration.md, is generated
-// from the Options struct tags (go generate ./internal/utils/config)
-// and a test fails when it drifts.
+// docs/configuration.md is generated from the tags of Options (go generate
+// ./internal/utils/config); a test fails when it is out of date.
 //
-// File conventions (everything under <data_dir>/):
+// Files in the data directory:
 //
-//	platypus.db                — SQLite store (auto)
-//	ca.kek                     — CA key-encryption-key dev fallback (--dev only)
-//	recordings/                — terminal session captures (auto)
-//	releases/<channel>/...     — agent release artifacts (operator drops in)
-//	cert.pem + key.pem         — custom TLS leaf (optional; otherwise self-signed)
-//	release-cache/<version>/   — agent binaries fetched from the release (auto)
-//	plugin-artifacts/          — marketplace plugin artefacts (auto)
+//	platypus.db                SQLite
+//	ca.kek                     the key that seals secrets, when none is given
+//	recordings/                recorded terminals
+//	releases/<channel>/...     agent releases (put there by the operator)
+//	cert.pem, key.pem          own TLS certificate (otherwise self-signed)
+//	release-cache/<version>/   agents fetched from the release
+//	plugin-artifacts/          plugins of the marketplace
 //
-// recordings/, releases/, release-cache/ and plugin-artifacts/ are
-// object-store keys: with --objects-backend s3 they live in the bucket
-// instead (see ObjectsConfig and internal/objstore).
-//
-// Anything not in this list is admin-UI policy (TTLs, channels,
-// discovery toggles) and lives in the admin_settings DB table, not
-// here. Bootstrap configuration vs runtime policy is a deliberate
-// split — see internal/settings for the runtime side.
+// With --objects-backend s3 all but the first two and the certificate are in
+// the bucket (ObjectsConfig, internal/objstore).
 package config
 
 //go:generate go run ./gendoc -o ../../../docs/configuration.md
@@ -40,18 +31,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/telemetry"
 )
 
-// Options is the canonical server configuration surface, populated
-// once at startup by kong (see NewParser). All consumers receive a
-// pointer to this; nothing else reads env / args directly.
+// Options is the configuration of the server, filled once by NewParser.
+// Nothing else reads the environment or the arguments. The order of the fields
+// is that of --help and of the reference: what is set first comes first.
 //
-// Field order is "what an operator typically sets first" → "rare
-// overrides" so the --help output and the generated reference read
-// top-down.
-//
-// Tags beyond kong's own:
-//
-//	secret:"true"  value is redacted by `config print` and in the docs;
-//	               the field has a matching <name>-file sibling.
+// secret:"true" hides the value in `config print` and in the reference; such a
+// field has a sibling <name>-file.
 type Options struct {
 	// --- Config file --------------------------------------------------
 
