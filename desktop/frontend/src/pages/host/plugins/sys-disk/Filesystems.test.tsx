@@ -4,7 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { getHostSysInfo } from "@/lib/api";
+import { accessAs } from "@/testing/access";
 
+import { HostContextProvider, type HostContextValue } from "../../HostContext";
 import { Filesystems } from "./Filesystems";
 
 vi.mock("@/lib/api", async (original) => ({ ...(await original<object>()), getHostSysInfo: vi.fn() }));
@@ -27,7 +29,9 @@ const show = (hostOS: string) =>
     render(
         <MemoryRouter>
             <QueryClientProvider client={new QueryClient()}>
-                <Filesystems projectID="p" hostID="h" agentID="a" pluginID="x" active hostOS={hostOS} />
+                <HostContextProvider value={{ host: { os: hostOS }, access: accessAs("viewer") } as HostContextValue}>
+                    <Filesystems projectID="p" hostID="h" agentID="a" pluginID="x" active hostOS={hostOS} />
+                </HostContextProvider>
             </QueryClientProvider>
         </MemoryRouter>,
     );
