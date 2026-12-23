@@ -30,7 +30,7 @@ export const short = (id) => id.replace("com.platypus.", "");
 const applies = (rule, t) => rule.on.includes(t.id) || rule.on.includes(t.os);
 
 // cell answers for one thing (a plugin or a core feature) on one target.
-function cell(t, { os, needs = [], limits = [], keys }) {
+function cell(t, { os, needs = [], limits = [], keys, plugin }) {
     const notes = limits.filter((l) => applies(l, t));
     const missing = needs.filter((n) => t.lacks?.includes(n));
     const lines = notes.map((l) => l.text);
@@ -43,11 +43,11 @@ function cell(t, { os, needs = [], limits = [], keys }) {
     const passed = results.length === keys.length && keys.length > 0 && results.every((r) => r.result === "pass");
     const failed = results.find((r) => r.result === "fail");
     const skipped = results.find((r) => r.result === "skip");
-    const test = passed ? { release: run.release, date: run.date, environment: run.environment, arch: run.arch, commit: run.commit } : null;
+    const test = passed ? { release: run.release, date: run.date, environment: run.environment, arch: run.arch, commit: run.commit, saw: results[0].detail } : null;
     if (skipped) lines.push(`Not tested: ${skipped.detail}.`);
     if (failed) lines.push(`The test of ${run.date} failed: ${failed.detail}.`);
-    if (notes.length || failed) return { status: "limited", notes: lines, test };
-    return { status: passed ? "tested" : "expected", notes: lines, test };
+    if (notes.length || failed) return { status: "limited", notes: lines, test, plugin };
+    return { status: passed ? "tested" : "expected", notes: lines, test, plugin };
 }
 
 // Plugins that are written but not among the signed bundles of the server.
@@ -69,8 +69,8 @@ function build() {
         const cells = Object.fromEntries(targets.map((t) => {
             // A core row speaks for itself; another row is as good as its best plugin.
             if (f.os) return [t.id, cell(t, { ...f, keys: f.check ? [f.check] : [] })];
-            const each = mine.map((p) => cell(t, { os: p.os, needs: p.platforms.needs, limits: limitsOf(p), keys: [p.id] }));
-            return [t.id, each.sort((a, b) => RANK.indexOf(a.status) - RANK.indexOf(b.status))[0] ?? { status: "none", notes: waiting ? [waiting] : [] }];
+            const each = mine.map((p) => cell(t, { os: p.os, needs: p.platforms.needs, limits: limitsOf(p), keys: [p.id], plugin: p }));
+            return [t.id, each.filter((c) => c.status !== "none" || c.notes.length).sort((a, b) => RANK.indexOf(a.status) - RANK.indexOf(b.status))[0] ?? { status: "none", notes: waiting && !mine.length ? [waiting] : f.impossible && applies(f.impossible, t) ? [f.impossible.text] : [] }];
         }));
         return {
             ...f, group, cells, plugins: mine,

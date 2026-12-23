@@ -1,0 +1,21 @@
+# /zh/sponsor/ 的中文文字，键与 sponsor.en.yaml 相同。英文改了以后，先改
+# 这里，再运行 "pnpm zh:done"。
+title: 支持 Platypus
+description: 如何给 Platypus 项目捐款，以及其他帮助方式。
+crumb: 支持
+h1: 支持 Platypus
+lead: Platypus 是自由软件。你可以通过 Open Collective 给项目捐款，每一笔收入和支出都在那里公开。
+button: 去 Open Collective 捐款
+supporters:
+  h: 捐款人
+  p: 以下是在 Open Collective 上捐过款的人。
+  anonymous: 一位没有留名的捐款人
+other:
+  h: 其他帮助方式
+  items:
+    - h: 报告问题
+      p: '请写明你做了什么、出现了什么结果，以及使用的版本。<a href="{repository}/issues/new/choose">在 GitHub 上提交问题</a>。安全漏洞请<a href="{repository}/blob/main/SECURITY.md">私下报告</a>。'
+    - h: 在 Windows 和 macOS 上测试
+      p: 'agent 有 Windows 版和 macOS 版，但这两个系统上都还没有测试记录。需要测试的内容列在 <a href="{repository}/issues/489">issue 489</a> 里，测试结果也可以写在那里。'
+    - h: 翻译
+      p: '网页界面和本站的一部分有英文和中文两种语言。文字都在代码仓库里：<a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">网页界面</a>、<a href="{repository}/tree/main/website/src/i18n">网站</a>和<a href="{repository}/tree/main/docs/zh">文档</a>。欢迎通过 <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a> 提交修改或新的翻译。'

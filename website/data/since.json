@@ -1,0 +1,247 @@
+{
+  "releases": [
+    {
+      "tag": "v2.0.0-rc.1",
+      "date": "2026-12-19"
+    }
+  ],
+  "features": {
+    "install": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "link": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "terminal": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1"
+    },
+    "exec": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "files": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "reboot": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1"
+    },
+    "host-info": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "processes": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "disks": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "mounts": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "network": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "users": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "packages": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "logs": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "services": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "scheduled": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "firewall": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    },
+    "security": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1"
+    },
+    "config-audit": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1"
+    },
+    "environment": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1"
+    },
+    "history": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1"
+    },
+    "file-caps": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1"
+    },
+    "home-proof": {
+      "debian": "v2.0.0-rc.1",
+      "ubuntu": "v2.0.0-rc.1",
+      "rhel": "v2.0.0-rc.1",
+      "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.1",
+      "arch": "v2.0.0-rc.1",
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.1"
+    }
+  }
+}

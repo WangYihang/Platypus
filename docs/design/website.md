@@ -18,15 +18,18 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | Page | What it is for | Where the content comes from |
 | --- | --- | --- |
 | `/`, `/zh/` | What Platypus is, how to install it, what it cannot do yet | The words in `src/i18n`; the globe from the web UI; the grid of squares comes from the test results; the pictures from `docs/screenshots` |
-| `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `.goreleaser.yaml` |
+| `/platforms/` | What works on which system | Manifests, `platforms.yaml`, `results.json`, `since.json`, `.goreleaser.yaml` |
+| `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
+| `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
+| `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the supporters by hand from Open Collective |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
 | `/docs/install/` | The shortest commands for each way to run the server | `docs/install.md`; its first commands are also the box on the first page |
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
 | `/v1/`, 404 | Where people with old links end up | Written by hand |
 
-The navigation is four tabs, Overview, Platforms, Plugins and Docs, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. The first page shows further down one square per recorded check, with the failed and the skipped ones visible.
+The navigation is five tabs, Overview, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. The first page shows further down one square per recorded check, with the failed and the skipped ones visible.
 
 ## The first screen
 
@@ -38,6 +41,10 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 
 Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. The sections below show other screens. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
 
+## The cells of the platform table
+
+A mark opens a box with the version that first had the feature on that system, the last test and what it saw, or the reason why there is none. There is one box for all marks; `src/lib/cells.mjs` writes its sentences, each of them once in the page. `pnpm since` works the versions out from the git tags and writes `data/since.json`, so a build needs no tags. A feature is in a release when that release has its plugin, for that system, with the methods it uses. The core features, and the two that did not work on one system, have their own rules in `scripts/since.mjs`. The page does not say that something was tested in that version.
+
 ## Install
 
 `docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other. `Ways.astro` puts the first commands of each way on the first page, as tabs made of radio buttons.
@@ -48,13 +55,13 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 ## Chinese
 
-The first page, the install page and the quickstart exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
+The first page, the download page, the sponsor page, the install page, the quickstart and the changelog exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`). Everything else is English, and links to it from Chinese pages are marked 英文, by the middleware. Search covers the English pages only.
 
 `pnpm check` fails when an English text changed and its Chinese one did not follow: `src/i18n/zh.json` holds a hash of the English text each translation was made from. Change the Chinese, then run `pnpm zh:done`. The check also compares the commands of the two docs pages. It cannot tell whether the translation is right.
 
 ## At a release
 
-Change `RELEASE` in `site.config.mjs`; `pnpm check` then names the other places. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
+Change `RELEASE` in `site.config.mjs`, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the install command: `warning` in both files of `src/i18n`, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 

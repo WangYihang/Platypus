@@ -83,6 +83,9 @@ dialog.search mark { background: none; color: var(--color-text-primary); font-we
 dialog.search p { padding: 16px; color: var(--color-text-secondary); font-size: 14px; }
 
 @media (max-width: 700px) {
+  /* Narrow phones scroll the tabs, not the page. */
+  .tabs { gap: 0; margin-inline: -8px; overflow-x: auto; scrollbar-width: none; }
+  .tabs a { padding-inline: 8px; white-space: nowrap; }
     .wrap { width: calc(100% - 32px); }
     h1 { font-size: 32px; }
     h2 { font-size: 22px; }

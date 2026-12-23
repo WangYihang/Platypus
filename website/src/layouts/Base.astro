@@ -10,7 +10,7 @@ const lang = langOf(path);
 const t = ui(lang);
 const page = path.replace(/^\/zh/, ""); // its English address
 const languages = TRANSLATED.includes(page) && [["en", "English"], [ZH, "中文"]];
-const tabs = ["/", "/platforms/", "/plugins/", "/docs/install/"];
+const tabs = ["/", "/platforms/", "/plugins/", "/docs/install/", "/download/"];
 const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${href.split("/")[1]}/`));
 ---
 <!doctype html>
@@ -54,8 +54,8 @@ const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${hre
       <div class="wrap">
         <span>{t.foot[0]}</span>
         <a href={REPOSITORY}>{t.foot[1]}</a>
-        <a href={`${REPOSITORY}/releases`}>{t.foot[2]}</a>
-        <a href={`${REPOSITORY}/blob/main/CHANGELOG.md`}>{t.foot[3]}</a>
+        <a href={inLang(lang, "/changelog/")}>{t.foot[2]}</a>
+        <a href={inLang(lang, "/sponsor/")}>{t.foot[3]}</a>
         <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>{t.foot[4]}</a>
         <a href="/v1/">{t.foot[5]}</a>
       </div>
