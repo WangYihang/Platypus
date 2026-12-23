@@ -18770,6 +18770,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Only with q: finding IDs that match as well as the text, separated by commas, at most 100. A part of an ID may be *",
+                        "name": "finding_id",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "Page size (default 50, max 200)",
                         "name": "limit",
@@ -18790,7 +18796,7 @@
                         }
                     },
                     "400": {
-                        "description": "invalid cursor",
+                        "description": "invalid cursor or finding_id",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
