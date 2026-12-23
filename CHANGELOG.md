@@ -801,6 +801,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (plugins) *Packages*, reports and comparisons of Debian and Ubuntu hosts no
+  longer list packages that were removed but left their configuration files
+  ("rc" in `dpkg -l`) as installed.
 - (cli) `platypus-cli forward` says where it listens only once the tunnel is
   ready. A program that connected at once could be refused with "there is no
   tunnel at the moment".
