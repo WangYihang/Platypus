@@ -6,6 +6,10 @@ crumb: 快速开始
 h1: 快速开始
 lead: 从安装服务端到添加第一台主机，按顺序做下面三步。
 see: 正常情况
+look:
+  h: 只想先看看？
+  p: 服务端和三台演示主机都在容器里运行，看完用一条命令就能全部删除。
+  link: 用容器看看
 start:
   h: 安装并启动服务端
   choose: 请按运行服务端的那台机器来选，它不一定是你现在用的这台电脑。如果那台机器上有 Docker 或 Kubernetes，也可以选 Docker、Docker Compose 或 Helm。
@@ -40,7 +44,11 @@ host:
   h: 添加主机
   enroll: 打开项目，进入 <strong>Hosts</strong> 页面，点击 <strong>Enroll agent</strong>，选择主机的系统，再点击 <strong>Generate</strong>。
   run: 页面上会出现一条安装命令，在要添加的主机上运行它。这条命令是临时生成的，几分钟内有效，只能用一次，所以这里没有可以复制的命令。主机要能访问服务端的 9443 端口。
-  see: 大约 10 秒后，主机出现在 <strong>Hosts</strong> 里，等待批准。点击 <strong>Approve</strong> 以后，就可以打开它的终端了。
+  see: 大约 10 秒后，主机出现在 <strong>Hosts</strong> 里，等待批准。点击 <strong>1 pending</strong>，再点击 <strong>Approve</strong>，就可以打开它的终端了。
+  guest:
+    h: 手头没有合适的机器，或者还不放心？
+    p: 可以在任何一台装了 Docker 的机器上，用一个容器当作主机。下面的命令会打开容器里的 shell，把服务端给出的安装命令粘贴进去运行即可。输入 <code>exit</code> 退出后，容器会自动删除。
+    after: 如果安装命令里的地址是 <code>localhost</code>，容器是连不上的，请先用 <code>--external-addr</code> 或环境变量 <code>PLATYPUS_EXTERNAL_ADDR</code> 把服务端的地址设为那台机器的 IP 地址。容器删除后，这台主机仍在列表里，显示为离线；打开它，点击右上角的 <strong>Archive host</strong> 就能移出列表。
 more:
   h: 详细说明和问题反馈
   items:

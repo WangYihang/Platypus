@@ -50,7 +50,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.log(`data/release.json: ${release.tag}, ${release.files.length} files`);
     } else {
         const wrong = [], release = read(CURRENT), saved = read(SAVED);
-        for (const page of ["download", "zh/download", "quickstart", "zh/quickstart"]) {
+        for (const page of ["download", "zh/download", "quickstart", "zh/quickstart", "try", "zh/try"]) {
             const file = path.join(WEB, "dist", page, "index.html");
             if (!existsSync(file)) wrong.push(`/${page}/ is not built`);
             else for (const name of wrongFiles(readFileSync(file, "utf8"), release)) wrong.push(`/${page}/ names ${name}, which ${release.tag} does not have`);

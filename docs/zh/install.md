@@ -1,6 +1,7 @@
 # 安装
 
-服务端有四种运行方式。
+服务端有四种运行方式。如果只想先看看 Platypus 是什么样，可以先运行[容器里的演示](#只想先看看)，
+看完用一条命令就能全部删除。
 
 | 方式 | 适合的情况 |
 |---|---|
@@ -172,8 +173,48 @@ kubectl delete namespace platypus
 
 Ingress、自己的证书、多副本和监控见 [Kubernetes 部署](../deploy-kubernetes.md)。
 
+## 只想先看看
+
+[deploy/compose/demo/compose.yaml](../../deploy/compose/demo/compose.yaml) 会用容器启动服务端和三台演示主机，
+只能从你自己的电脑访问。需要 Docker 28 或更新版本。这些容器能做什么、哪些数据会离开你的电脑，见
+[单独的说明](https://platypus.execve.workers.dev/zh/try/)。
+
+在一个空目录里运行（在 Windows PowerShell 里，请把 `curl` 写成 `curl.exe`）：
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/demo/compose.yaml
+docker compose up -d
+```
+
+打开 `https://localhost:9443`，用下面的命令显示的用户名和密码登录：
+
+```sh
+docker compose logs password
+```
+
+**删除**，所有数据也会一起删除：
+
+```sh
+docker compose down --volumes
+```
+
+如果下载的镜像也要删除，请改用下面这条命令，其他容器正在使用的镜像不会被删除：
+
+```sh
+docker compose down --volumes --rmi all
+```
+
 ## 添加第一台主机
 
 在网页界面打开项目，点击 **Enroll agent**，会得到一条要在主机上运行的命令。
 agent 已经包含在 Docker 镜像里；使用单个文件或 Helm 时，服务端会在第一次需要时从 GitHub 下载。执行后，主机会出现在
 *Hosts* 里，等你点击 **Approve** 批准。
+
+如果手头没有合适的机器，可以在任何一台装了 Docker 的机器上用容器代替。下面的命令会打开容器里的 shell，
+把服务端给出的命令粘贴进去运行即可：
+
+```sh
+docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
+```
+
+输入 `exit` 退出后，容器会自动删除。这台主机仍在列表里，显示为离线；打开它，点击 **Archive host** 就能移出列表。

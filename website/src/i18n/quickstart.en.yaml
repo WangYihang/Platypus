@@ -7,6 +7,10 @@ crumb: Quick start
 h1: Quick start
 lead: How to start the server, create the first admin and add a host.
 see: What you see
+look:
+  h: Just want to have a look?
+  p: The server and three demo hosts run in containers, and one command removes them.
+  link: Look at it in containers
 start:
   h: Install and start the server
   choose: Choose the system of the machine that will run the server. It may be another one than the computer you are reading this on. If that machine has Docker or Kubernetes, you can also take Docker, Docker Compose or Helm.
@@ -41,7 +45,11 @@ host:
   h: Add a host
   enroll: Open the project and go to <strong>Hosts</strong>. Click <strong>Enroll agent</strong>, choose the system of the host and click <strong>Generate</strong>.
   run: The server shows a command for this host. It works once and only for a few minutes, so there is none to copy here. Run it on the host, which must be able to reach port 9443 of the server.
-  see: The host appears under <strong>Hosts</strong> within about 10 seconds and waits for you. Click <strong>Approve</strong>, and you can open a terminal on it.
+  see: The host appears under <strong>Hosts</strong> within about 10 seconds and waits for you. Click <strong>1 pending</strong> and then <strong>Approve</strong>, and you can open a terminal on it.
+  guest:
+    h: No machine at hand, or not sure yet?
+    p: Take a container as the host, on any machine with Docker. This command opens a shell in it. Paste the command from the server there. When you type <code>exit</code>, the container is gone.
+    after: If the address in the command from the server is <code>localhost</code>, the container cannot reach it. Then give the server the IP address of its machine first, with <code>--external-addr</code> or <code>PLATYPUS_EXTERNAL_ADDR</code>. After the container is gone, the host stays in the list as offline. Open it and click <strong>Archive host</strong> at the top right to take it out.
 more:
   h: Details and problems
   items:

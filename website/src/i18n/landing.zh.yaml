@@ -6,6 +6,7 @@ h1: Platypus
 sub: 开源的主机管理工具
 lead: Platypus 由一个服务端和装在每台主机上的 agent 组成。装好以后，可以在浏览器里开终端、传文件、查看主机信息、接收告警。
 start: 快速开始
+look: 只想先看看
 version: 当前版本 {version}
 test: 当前版本 {version}，测试版
 # 用在快速开始和下载页的命令旁边。

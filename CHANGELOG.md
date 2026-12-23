@@ -432,9 +432,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   long (default 0: never). Hosts need an updated agent.
 - (agent) Agents report the MACs and addresses of all network cards, not only
   of the main one, and the server uses them to recognise its own hosts (#490).
+- (website) "Just have a look", in English and Chinese: the server and three
+  demo hosts in containers, from one file (`deploy/compose/demo/compose.yaml`),
+  removed with one command (#493).
 - (website) A quick start page in English and Chinese, with its own item in
   the navigation: three steps for Linux, macOS, Windows, Docker, Docker
-  Compose and Helm. The system that the browser reports is chosen first (#493).
+  Compose and Helm. The system that the browser reports is chosen first. A
+  throwaway container can be the first host (#493).
 - (website) The first page shows the project's figures on GitHub in the
   first screen, read during the build, and further down comments of users
   about version 1. Its button leads to the quick start (#493).

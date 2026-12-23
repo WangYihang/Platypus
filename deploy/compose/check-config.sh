@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Validates the Compose files with `docker compose config`: the
-# production file (deploy/compose) with each profile, the quick one, and
-# the dev file at the repository root. Needs no Docker daemon. Skips, with a notice,
+# production file (deploy/compose) with each profile, the quick one, the
+# demo, and the dev file at the repository root. Needs no Docker daemon. Skips, with a notice,
 # when `docker compose` is not installed. Run by `task lint -- docs`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -23,4 +23,5 @@ for f in deploy/compose/docker-compose.yml docker-compose.dev.yml; do
 done
 check -f deploy/compose/docker-compose.yml --profile proxy
 PLATYPUS_EXTERNAL_ADDR=localhost:9443 check -f deploy/compose/quick/compose.yaml
+check -f deploy/compose/demo/compose.yaml
 PLATYPUS_OBSERVABILITY=1 check -f deploy/compose/docker-compose.yml --profile observability --profile proxy
