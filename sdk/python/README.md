@@ -55,7 +55,7 @@ except errors.Forbidden as e:
 Both are a `PlatypusError`.
 
 The client repeats a call up to 3 times (`retries=`) where that is safe: after
-`rate_limited` and `unavailable`, with the pause the server asks for if that is at
+`rate_limited`, `unavailable` and `request_timeout`, with the pause the server asks for if that is at
 most a minute; and a read whose connection broke. It never repeats a change that
 may have happened.
 

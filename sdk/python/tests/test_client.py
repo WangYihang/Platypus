@@ -108,7 +108,7 @@ def test_new_values_and_null_lists(fake: Fake) -> None:
     assert fake.client.list_hosts("p").hosts is None
 
 
-@pytest.mark.parametrize("code,status", [("rate_limited", 429), ("unavailable", 503)])
+@pytest.mark.parametrize("code,status", [("rate_limited", 429), ("unavailable", 503), ("request_timeout", 408)])
 def test_waits_and_repeats_also_a_change(fake: Fake, code: str, status: int) -> None:
     fake.answers = [problem(status, code, Retry_After="7"), problem(status, code), answer(202, {"id": "t"})]
     fake.client.bulk_exec("p", COMMAND)
@@ -129,7 +129,7 @@ def test_leaves_a_long_pause_to_the_caller(fake: Fake) -> None:
     assert fake.pauses == []
 
 
-@pytest.mark.parametrize("code,status", [("not_configured", 503), ("timeout", 504), ("upstream", 502)])
+@pytest.mark.parametrize("code,status", [("canceled", 408), ("no_space", 507), ("not_configured", 503), ("timeout", 504), ("upstream", 502)])
 def test_does_not_repeat(fake: Fake, code: str, status: int) -> None:
     fake.answers = [problem(status, code, Retry_After="1")]
     with pytest.raises(errors.BY_CODE[code]):

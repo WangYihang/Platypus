@@ -95,7 +95,7 @@ class _Transport(_generated.ApiClient):
                 if method != "GET" or isinstance(e, ApiException) or attempt == self.retries:
                     raise errors.ConnectionFailed(str(e)) from e
             else:
-                if answer.status not in (429, 502, 503, 504) or attempt == self.retries:
+                if answer.status not in (408, 429, 502, 503, 504) or attempt == self.retries:
                     return answer
                 error = _error(answer)
                 if not _again(method, error):
@@ -119,6 +119,6 @@ def _error(answer: Any) -> errors.ApiError:
 
 
 def _again(method: str, error: errors.ApiError) -> bool:
-    if isinstance(error, errors.RateLimited | errors.Unavailable):
+    if isinstance(error, errors.RateLimited | errors.RequestTimeout | errors.Unavailable):
         return True  # the server did nothing
     return method == "GET" and error.code is None  # a proxy, while the server restarts
