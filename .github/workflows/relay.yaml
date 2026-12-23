@@ -10,6 +10,7 @@ on:
     paths: &paths
       - "internal/relay/**"
       - "internal/link/**"
+      - "internal/agent/ways/**"
       - "scripts/relaylab/**"
       - ".github/workflows/relay.yaml"
   pull_request:

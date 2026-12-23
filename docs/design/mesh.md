@@ -137,6 +137,12 @@ never carries others.
 again. With thousands of hosts behind others the server has to send a longer one; not
 tried.
 
+**Switched off.** The list from the server says so. A host goes on for 10 s, as those
+behind it hear it by way of it, then closes its port and forgets all hosts. One that was
+cut off at that moment does not hear it, and searches on until it has a link again.
+
+**Behind a proxy.** A host with a proxy in its environment has a way, and takes no part.
+
 **Old and new.** An old agent is not offered as next hop, and can use one by
 `https_proxy`. **Upgrades** go from the outside in, a host that carries others last.
 **Replicas:** nothing to do. **Windows:** a firewall rule for the port, else a host

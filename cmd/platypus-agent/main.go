@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/agent/usage"
+	"github.com/WangYihang/Platypus/internal/agent/ways"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -162,6 +164,9 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	// always trusted; server identity rests on the pinned link key.
 	tlsCAPEM := agent.ResolveTLSCA(identityDir, opts.TLSCAPEM)
 
+	reach := ways.New(ways.Options{Root: identityDir, Server: endpoint, TLSCAPEM: tlsCAPEM, Port: ways.Port, Log: logger})
+	reconnect.Wait = reach.Wait
+
 	var connectAttempt int
 	expiry := newExpiryGuard(identityDir, logger, endpoint, lock)
 	connect := func() (time.Duration, error) {
@@ -176,7 +181,11 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 		)
 
 		bootstrap := bootstrapOptions(opts, identityDir)
-		bootstrap.ReenrollExpired, bootstrap.OnEnrolled = expiry.reenroll, expiry.enrolled
+		bootstrap.ReenrollExpired, bootstrap.Reach = expiry.reenroll, reach
+		bootstrap.OnEnrolled = func() {
+			expiry.enrolled()
+			reach.Forget()
+		}
 		sess, err := agent.BootstrapV2(ctx, bootstrap)
 		expiry.attempted(err)
 		if err != nil {
@@ -191,6 +200,9 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 		defer stopCertRenewal()
 		stopUsage := startUsage(ctx, sess, meter)
 		defer stopUsage()
+
+		open := new(atomic.Int64)
+		defer reach.Linked(ctx, sess, open)()
 
 		linkStart := time.Now()
 		logger.Info("v2 link established; serving streams",
@@ -225,11 +237,13 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 				Neighbours:         neighbours.Handle,
 				PluginCall:         pluginRegistry.Invoke,
 			},
-			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin),
+			Upgrade:      buildUpgradeHandler(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin, reach),
 			PluginMgmt:   pluginRegistry.HandleMgmt,
 			PluginStream: pluginRegistry.DispatchStream,
 			TCPConnect:   forwarding(opts),
 			DiskSpace:    disks.Handle,
+			OnRelayHosts: reach.Take,
+			Open:         open,
 			OnDrain: func(within time.Duration, reason string) {
 				logger.Info("server is draining; reconnecting after a random delay",
 					slog.String("reason", reason), slog.Duration("within", within))
@@ -515,7 +529,7 @@ func installAndroidDNS(logger *slog.Logger) {
 // pubkey (release pipeline didn't sign), or os.Executable failed.
 // Both cases are logged once at startup so operators see the
 // degraded mode without trawling the wire.
-func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string) agent.UpgradeHandler {
+func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string, reach agent.Reach) agent.UpgradeHandler {
 	if agent.SigningPublicKey == "" {
 		logger.Warn("self-upgrade disabled: AGENT_SIGNING_PUBKEY not baked into this build (build with -ldflags '-X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=<base64-pubkey>')")
 		return nil
@@ -535,7 +549,7 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 	}
 	runner := &agent.UpgradeRunner{
 		DistributorBaseURL:  distributorBaseURL,
-		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
+		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM, reach),
 		SigningPublicKeyB64: agent.SigningPublicKey,
 		BinaryPath:          binPath,
 		Restart:             restartFn(opts, binPath),
@@ -552,7 +566,7 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 // because artifact downloads can run minutes on slow links. Reused
 // across all phases of one upgrade so the manifest, signature, and
 // artifact GETs share a single TLS handshake.
-func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client {
+func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte, reach agent.Reach) *http.Client {
 	tlsCfg, err := agent.OuterTLSConfig(tlsCAPEM)
 	if err != nil {
 		logger.Warn("self-upgrade: ignoring unusable extra TLS CA; using system roots",
@@ -560,11 +574,8 @@ func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client
 		tlsCfg, _ = agent.OuterTLSConfig(nil)
 	}
 	return &http.Client{
-		Timeout: 30 * time.Minute, // as long as the server gives a slow link
-		Transport: &http.Transport{
-			Proxy:           http.ProxyFromEnvironment,
-			TLSClientConfig: tlsCfg,
-		},
+		Timeout:   30 * time.Minute, // as long as the server gives a slow link
+		Transport: reach.Transport(tlsCfg),
 	}
 }
 
