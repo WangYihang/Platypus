@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/llm"
@@ -317,7 +318,8 @@ func (s *Session) Finish(ctx context.Context, errMsg string) {
 	}
 }
 
-// upload moves a finished spool file into the store and removes it.
+// upload moves a finished spool file into the store and removes it. The cast
+// of a recording that was deleted meanwhile goes to neither.
 func (m *Manager) upload(id, spoolPath string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), uploadTimeout)
 	defer cancel()
@@ -333,6 +335,12 @@ func (m *Manager) upload(id, spoolPath string) error {
 	if _, err := m.objects.Put(ctx, m.prefix+id+".cast", f, st.Size(), objstore.PutOptions{ContentType: castContentType}); err != nil {
 		log.L.Warn("recording_upload_failed", "id", id, "error", err.Error())
 		return err
+	}
+	// Without a row its project was deleted while the terminal was open.
+	if _, err := m.db.TerminalRecordings().Get(ctx, id); errors.Is(err, storage.ErrNotFound) {
+		if err := m.objects.Delete(ctx, m.prefix+id+".cast"); err != nil {
+			return err
+		}
 	}
 	_ = os.Remove(spoolPath)
 	return nil
@@ -438,6 +446,38 @@ func (m *Manager) DeleteFile(ctx context.Context, rec *storage.TerminalRecording
 	}
 	return m.objects.Delete(ctx, key)
 }
+
+// DeleteFiles removes the casts of recordings whose rows are gone, a few at a
+// time, and returns how many it could not remove; the log names them. After
+// many failures it does not try the rest.
+func (m *Manager) DeleteFiles(ctx context.Context, recs []*storage.TerminalRecording) int {
+	const parallel, enough = 8, 20
+	var left atomic.Int64
+	var wg sync.WaitGroup
+	next := make(chan *storage.TerminalRecording)
+	for range min(parallel, len(recs)) {
+		wg.Go(func() {
+			for rec := range next {
+				err := errNotTried
+				if left.Load() < enough {
+					err = m.DeleteFile(ctx, rec)
+				}
+				if err != nil {
+					left.Add(1)
+					log.L.Warn("recording_file_unlink_failed", "id", rec.ID, "error", err.Error())
+				}
+			}
+		})
+	}
+	for _, rec := range recs {
+		next <- rec
+	}
+	close(next)
+	wg.Wait()
+	return int(left.Load())
+}
+
+var errNotTried = errors.New("not tried, as too many others failed")
 
 // newID returns a 16-byte hex string. URL- and filename-safe; matches
 // the shape of other Platypus IDs.

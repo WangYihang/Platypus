@@ -2014,7 +2014,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "With its hosts, activity and everything else in it. Needs projects:delete\non the server.",
+                "description": "With its hosts, recordings and everything else in it; only its activity log\nstays. Its agents are disconnected and refused from then on. Needs\nprojects:delete on the server.",
                 "produces": [
                     "application/json"
                 ],
@@ -2044,6 +2044,12 @@
                     },
                     "404": {
                         "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "its CA signs the server's own certificate",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

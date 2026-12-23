@@ -386,6 +386,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		WithPolicy(settingsReg)
 	log.L.Info("terminal_recording", "enabled", recMgr.Enabled(), "retention_days", recMgr.RetentionDays(),
 		"backend", objects.Backend(), "spool", recordingSpoolDir(cfg))
+	projectsH.WithDeletion(agentLinkSvc, recMgr, certProject(cfg))
 
 	// Recordings that a crashed server left open are marked failed, so that
 	// the UI does not show them as running. With --cluster only those of this

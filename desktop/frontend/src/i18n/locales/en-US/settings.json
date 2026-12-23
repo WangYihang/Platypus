@@ -39,9 +39,9 @@
         "danger": "Danger zone",
         "delete": {
             "do": "Delete project",
-            "note": "Removes its hosts, sessions, tokens and install artifacts. This cannot be undone.",
+            "note": "Removes its hosts, sessions, recordings, tokens and install links, and disconnects its agents. Only the activity log stays. This cannot be undone.",
             "title": "Delete this project?",
-            "description": "Deleting <mono>{{project}}</mono> permanently removes every host, session, token, and install artifact inside it. This cannot be undone."
+            "description": "Deleting <mono>{{project}}</mono> permanently removes every host, session, recording, token and install link inside it, and disconnects its agents. Only the activity log stays. This cannot be undone."
         }
     },
     "inventory": {

@@ -7,8 +7,10 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -32,6 +34,15 @@ func (h *ProjectsHandler) WithLogForwardNotifier(fn func(projectID string, level
 // WithTunnels makes a change of members end the tunnels that it should.
 func (h *ProjectsHandler) WithTunnels(ts *operations.Tunnels) *ProjectsHandler {
 	h.deps.Tunnels = ts
+	h.ops = operations.New(h.deps)
+	return h
+}
+
+// WithDeletion gives the deletion of a project what it needs outside the
+// database: the agents' links, the recordings and the project that cannot be
+// deleted (operations.Deps.CertProject).
+func (h *ProjectsHandler) WithDeletion(links *core.AgentLinkService, recordings *recording.Manager, certProject string) *ProjectsHandler {
+	h.deps.Links, h.deps.Recordings, h.deps.CertProject = links, recordings, certProject
 	h.ops = operations.New(h.deps)
 	return h
 }
@@ -175,8 +186,9 @@ func (h *ProjectsHandler) Get(c *gin.Context) {
 // projects:delete.
 //
 // @Summary     Delete a project
-// @Description With its hosts, activity and everything else in it. Needs projects:delete
-// @Description on the server.
+// @Description With its hosts, recordings and everything else in it; only its activity log
+// @Description stays. Its agents are disconnected and refused from then on. Needs
+// @Description projects:delete on the server.
 // @ID          delete_project
 // @Tags        projects
 // @Produce     json
@@ -184,6 +196,7 @@ func (h *ProjectsHandler) Get(c *gin.Context) {
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing projects:delete"
 // @Failure     404 {object} errorJSON "no such project"
+// @Failure     409 {object} errorJSON "its CA signs the server's own certificate"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid} [delete]
 func (h *ProjectsHandler) Delete(c *gin.Context) {

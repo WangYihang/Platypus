@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -155,6 +156,16 @@ func autoIssued(leaf *x509.Certificate) bool {
 	return leaf.Subject.CommonName == "platypus-ingress" ||
 		// internal/utils/crypto.Generate, which names no host.
 		slices.Equal(leaf.Subject.Organization, []string{"Acme Co"}) && slices.Equal(leaf.DNSNames, []string{""})
+}
+
+// certProject is the project whose CA the server's own certificate comes from,
+// "" when it has none: behind a proxy, or with an operator's certificate.
+// Agents trust that CA, so the project has to stay.
+func certProject(cfg *config.Options) string {
+	if leaf := readLeaf(cfg.CertPath()); cfg.ListenPlain || leaf != nil && !autoIssued(leaf) {
+		return ""
+	}
+	return cmp.Or(cfg.ServerCertProject, storage.DefaultProjectID)
 }
 
 // readLeaf parses the first certificate of a PEM file, nil on any error.

@@ -801,6 +801,10 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (server) **A project that ever had a connected host can be deleted** (it
+  answered 500). Its hosts and recordings go, with their files, and its agents
+  are disconnected; the activity log stays. The project whose CA signs the
+  server's own certificate, usually *Default*, cannot be deleted (409).
 - (plugins) *Packages*, reports and comparisons of Debian and Ubuntu hosts no
   longer list packages that were removed but left their configuration files
   ("rc" in `dpkg -l`) as installed.

@@ -74,6 +74,9 @@ type Deps struct {
 	// reading and presigning casts (deleting a recording then removes
 	// its row only).
 	Recordings *recording.Manager
+	// CertProject is the project whose CA signs the server's own TLS
+	// certificate, which cannot be deleted. Empty when there is none.
+	CertProject string
 	// PresignTTL > 0 enables presigned cast downloads when the
 	// recording store can sign URLs.
 	PresignTTL time.Duration
@@ -166,7 +169,9 @@ type Service struct {
 	channels  *alerts.Channels
 	// recordings and presignTTL: see Deps.
 	recordings *recording.Manager
-	presignTTL time.Duration
+	// certProject cannot be deleted; see Deps.CertProject.
+	certProject string
+	presignTTL  time.Duration
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
@@ -543,7 +548,7 @@ func New(d Deps) *Service {
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
-		recordings: d.Recordings, presignTTL: d.PresignTTL,
+		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
 		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,

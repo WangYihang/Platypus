@@ -91,7 +91,7 @@ func TestProjectRepo_Delete(t *testing.T) {
 	u := seedUser(t, db, "alice", user.RoleAdmin)
 	p := seedProject(t, db, "prod", "Production", u)
 
-	if err := db.Projects().Delete(context.Background(), p.ID); err != nil {
+	if _, err := db.Projects().Delete(context.Background(), p.ID); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	_, err := db.Projects().GetByID(context.Background(), p.ID)
@@ -189,7 +189,7 @@ func TestProjectRepo_DeleteCascadesMembers(t *testing.T) {
 	p := seedProject(t, db, "prod", "Production", admin)
 	_ = db.Projects().AddMember(ctx, p.ID, bob.ID, user.RoleViewer)
 
-	if err := db.Projects().Delete(ctx, p.ID); err != nil {
+	if _, err := db.Projects().Delete(ctx, p.ID); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 
