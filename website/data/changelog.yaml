@@ -16,6 +16,7 @@ versions:
         - "One list shows what is broken on all hosts: failed services, backups that are missing or too old, RAIDs without a disk and failing disks. The health of disks needs `smartctl` and was not tried on a physical disk yet. For Linux hosts you can also look up what uses the space of a disk."
         - "A command, an agent upgrade or a plugin installation on many hosts has a page of its own. It shows the result of each host and can try failed hosts again."
         - "Uploads of more than 8 MiB continue after a lost connection. In v2.0.0-rc.1 a file of more than 256 KiB that was uploaded with the button or saved in the editor kept only its last part; this is fixed."
+        - "Port forwarding: connect a port of your computer to a service in a host's network, for example a database, with `platypus-cli`. It is off until an administrator turns it on for the server, and a project turns it on and lists what can be reached. The agents must be upgraded. See [port forwarding](docs/port-forwarding.md)."
         - "The web terminal works on Windows hosts and on hosts without bash. `sz` and `rz` move files through it, but not on Windows."
       upgrade:
         - "Back up the database and the key that encrypts the CA (the KEK). There is no way back to the older version without a backup."
@@ -40,6 +41,7 @@ versions:
         - "新增故障列表，集中显示所有主机上失败的服务、缺失或太旧的备份、缺盘的 RAID 和将要损坏的磁盘。磁盘健康检查需要 `smartctl`，还没有在物理磁盘上试过。在 Linux 主机上还可以查看是什么占用了磁盘空间。"
         - "在多台主机上执行命令、升级 agent 或安装插件时，会有一个单独的任务页面，列出每台主机的结果，失败的主机可以重试。"
         - "超过 8 MiB 的上传断线后会接着传。在 v2.0.0-rc.1 里，用上传按钮上传或在编辑器里保存超过 256 KiB 的文件，只会留下最后一段，这个问题已经修复。"
+        - "端口转发：用 `platypus-cli` 把你电脑上的一个端口连到主机所在网络里的服务，例如数据库。默认关闭，要由管理员在服务端开启，再在项目里开启并列出允许访问的目标。agent 需要升级。见[端口转发](docs/port-forwarding.md)。"
         - "网页终端可以在 Windows 主机和没有 bash 的主机上使用。终端里可以用 `sz` 和 `rz` 传文件，Windows 主机除外。"
       upgrade:
         - "先备份数据库和加密 CA 的密钥（KEK）。升级后要退回旧版本，只能用备份恢复。"

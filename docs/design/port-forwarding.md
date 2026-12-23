@@ -1,6 +1,6 @@
 # Port forwarding and a SOCKS proxy through an agent (#491)
 
-**Status: accepted**, for a release after v2.0.0. The owner's decisions are
+**Status: accepted**, for v2.0.0. The owner's decisions are
 at the end. It is built: the agent's side (`internal/forward`), the
 server's (`internal/operations/tunnels.go`), the CLI
 (`cmd/platypus-cli/forward*.go`) and the web UI
