@@ -153,6 +153,29 @@ A download of 200 MiB ran at 61 MiB/s, and at 69 with `-L`, all on one machine.
 **Not tried:** macOS and Windows, IPv6 with a card (the system had none), Wi-Fi
 and sleep, and `sudo` itself: the script sets what it sets.
 
+## What a reviewer should try first
+
+In this order: what nobody has tried comes before what the script covers.
+
+1. **With the real `sudo`** on a computer in use: does the process belong to the
+   user afterwards (`ps -o user,group -C platypus-cli`), and does the token
+   arrive with `--preserve-env`? `DropRights` in `rights_unix.go` trusts
+   `SUDO_UID` and `SUDO_GID`; without them the CLI stays root.
+2. **macOS**: do the commands in `system.go` work, does `route -n get` show the
+   card, and are the card and routes gone after `kill -9`?
+3. **Windows**, with `wintun.dll` beside the program: the same with `route print`,
+   also after ending the process in the Task Manager.
+4. **IPv6**: a network such as `fd00:5::/64` on a computer that has IPv6, and
+   whether its other IPv6 connections go on as before.
+5. **A change of Wi-Fi, and sleep**, with a connection open; then a Wi-Fi with
+   the same addresses as the inner network.
+6. **Other VPNs, Docker and a firewall** on the computer: is a network refused
+   that is free, or taken that is not (`overlap` and `otherRoute` in
+   `networks.go`)?
+7. **From another computer** that uses this one as its router: nothing may reach
+   the inner network (`takes` in `card.go`).
+8. **An address outside the project's list**: refused, and in the activity log.
+
 ## Decisions taken for the owner
 
 | | Decision | Price |
