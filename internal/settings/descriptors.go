@@ -179,6 +179,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete machines on the networks of the hosts, and their addresses, that no host saw for this many days, but not a machine marked as expected. 0 = keep forever.",
 	},
 	{
+		Key:         KeyInventoryBackupHistoryRetention,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Backup history retention (days)",
+		Description: "Delete what the backup checks found (path, size, time) after this many days, but not the newest of each check on a host. No backup is touched. 0 = keep forever.",
+	},
+	{
 		Key:         KeyInventoryChangesMaxPerHost,
 		Type:        typeInt,
 		Section:     "inventory",
@@ -347,6 +354,7 @@ var intDefaults = map[string]int{
 	KeyInventoryChangesRetentionDays:     DefaultInventoryChangesRetentionDays,
 	KeyInventoryFileVersionsRetention:    DefaultInventoryFileVersionsRetention,
 	KeyInventoryNeighboursRetentionDays:  DefaultInventoryNeighboursRetentionDays,
+	KeyInventoryBackupHistoryRetention:   DefaultInventoryBackupHistoryRetention,
 	KeyInventoryChangesMaxPerHost:        DefaultInventoryChangesMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyInventoryAccessIntervalHours:      DefaultInventoryAccessIntervalHours,

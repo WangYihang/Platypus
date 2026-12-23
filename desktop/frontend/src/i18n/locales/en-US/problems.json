@@ -25,7 +25,7 @@
     },
     "empty": {
         "unchecked": "No host was checked yet",
-        "uncheckedWhy": "Problems appear here when the hardware and services of the hosts were collected.",
+        "uncheckedWhy": "Problems appear here when the hardware and services of the hosts were collected, or their backups were checked.",
         "none": "No known problem",
         "checked_one": "{{count}} host was checked. Security findings are on the Security page.",
         "checked_other": "{{count}} hosts were checked. Security findings are on the Security page."
@@ -87,7 +87,11 @@
         "reboot_pending": "The host waits for a reboot",
         "module_unsigned": "A kernel module without a valid signature is loaded",
         "service_failed": "Service failed",
-        "service_looping": "Service keeps restarting"
+        "service_looping": "Service keeps restarting",
+        "backup_missing": "Backup missing",
+        "backup_old": "Backup too old",
+        "backup_empty": "Backup empty or too small",
+        "backup_small": "Backup much smaller than before"
     },
     "meaning": {
         "memory_uncorrected": "The memory controller counted errors since the start that ECC could not correct. Data may be wrong, and programs or the kernel may crash.",
@@ -111,7 +115,11 @@
         "reboot_pending": "Updates were installed that only take effect after a reboot, such as a new kernel.",
         "module_unsigned": "The module was not signed by a key the kernel trusts. Drivers that were built on the host usually are not; it can also be one that hides an intruder.",
         "service_failed": "The service or timed job ended with an error and does not run. A timed job stays failed until its next good run.",
-        "service_looping": "The service ends again and again and is restarted automatically, 3 or more times within 15 minutes. It never counts as failed, and what it offers comes and goes."
+        "service_looping": "The service ends again and again and is restarted automatically, 3 or more times within 15 minutes. It never counts as failed, and what it offers comes and goes.",
+        "backup_missing": "The directory or unit of the check is not there, or no file matches its path. This says that a file is there, not that it can be restored.",
+        "backup_old": "The newest file, or the last good run of the unit, is older than the check allows. This says that a file is there, not that it can be restored.",
+        "backup_empty": "The newest file is empty or smaller than the check allows, and has not changed for 15 minutes. This says that a file is there, not that it can be restored.",
+        "backup_small": "The newest file has less than half of the usual size, the median of up to 5 files before it. This says that a file is there, not that it can be restored."
     },
     "remedy": {
         "memory_uncorrected": "Find the memory module in the kernel log or the server's management log and replace it.",
@@ -135,6 +143,10 @@
         "reboot_pending": "Plan a reboot.",
         "module_unsigned": "Check that you know where the module comes from, with `modinfo`.",
         "service_failed": "Read its last log lines with `journalctl -u NAME`, remove the cause and start it again. `systemctl reset-failed NAME` clears the state of one that is no longer needed.",
-        "service_looping": "Read its log with `journalctl -u NAME` to see why it ends, and remove the cause."
+        "service_looping": "Read its log with `journalctl -u NAME` to see why it ends, and remove the cause.",
+        "backup_missing": "See whether the job runs, whether its disk or share is mounted, and whether the path of the check is right.",
+        "backup_old": "Look at the job that makes it: its log, its timer or its line in cron, and the space left on the target.",
+        "backup_empty": "Look at the log of the job. A dump that is empty often could not log in, or the disk was full.",
+        "backup_small": "See whether data is missing in it. After a cleanup it can be right: then mark it as expected."
     }
 }

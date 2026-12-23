@@ -259,6 +259,12 @@ func (r *Registry) InventoryNeighboursRetentionDays() int {
 	return r.intSetting(KeyInventoryNeighboursRetentionDays)
 }
 
+// InventoryBackupHistoryRetentionDays bounds how long the backups that a check
+// found are kept (#585). 0 = keep forever.
+func (r *Registry) InventoryBackupHistoryRetentionDays() int {
+	return r.intSetting(KeyInventoryBackupHistoryRetention)
+}
+
 // InventoryChangesMaxPerHost caps them per host. 0 = no cap.
 func (r *Registry) InventoryChangesMaxPerHost() int {
 	return r.intSetting(KeyInventoryChangesMaxPerHost)

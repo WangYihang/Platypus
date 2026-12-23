@@ -41,6 +41,7 @@ const UsageTab = lazyPart(() => import("../UsageTab"));
 // A large view that few open: not part of every page of a host.
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace"));
 const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "problems", "security", "services"));
+const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "problems"));
 const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "hardware", "logs", "security"));
 
 // PluginUIProps is what every host view receives. A view that needs the
@@ -81,6 +82,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     hardware: HardwareView,
     "developer-tools": DeveloperToolsView,
     repositories: RepositoriesView,
+    backups: BackupsView,
     "file-integrity": FileIntegrityView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,

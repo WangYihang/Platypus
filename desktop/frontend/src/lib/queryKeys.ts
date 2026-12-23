@@ -84,6 +84,10 @@ export const qk = {
         ["hostPackageAudit", projectId, hostId] as const,
     hostServices: (projectId: string, hostId: string) =>
         ["hostServices", projectId, hostId] as const,
+    // Without a host: those of all.
+    hostBackups: (projectId: string, hostId?: string) =>
+        hostId ? (["hostBackups", projectId, hostId] as const) : (["hostBackups", projectId] as const),
+    backupChecks: (projectId: string) => ["backupChecks", projectId] as const,
     hostHardware: (projectId: string, hostId: string) =>
         ["hostHardware", projectId, hostId] as const,
     // Without a mount point: the file systems. With one: its last search.

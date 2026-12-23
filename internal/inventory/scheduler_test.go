@@ -106,6 +106,7 @@ func TestSchedulerSweep(t *testing.T) {
 	db, host := newInventoryTestDB(t)
 	ctx := context.Background()
 	setAgent(t, db, host, "agent-a")
+	addBackupCheck(t, db, &storage.BackupCheck{Path: "/backup/*"})
 	now := time.Unix(2_000_000_000, 0)
 
 	var mu sync.Mutex
@@ -165,6 +166,7 @@ func TestSchedulerBoundsConcurrency(t *testing.T) {
 		setAgent(t, db, h, fmt.Sprintf("agent-%d", i))
 		agents = append(agents, h.AgentID)
 	}
+	addBackupCheck(t, db, &storage.BackupCheck{Path: "/backup/*"})
 	var inFlight, peak atomic.Int32
 	s := &Scheduler{
 		db: db, settings: fixedInterval(time.Hour), logger: discardLogger(),

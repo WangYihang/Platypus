@@ -331,7 +331,8 @@ type ProblemCoverage struct {
 }
 
 // Coverage counts the hosts of a project by how the last collection of each
-// health kind went. Where the policy switches a kind off a host does not count.
+// health kind went. Where the policy switches a kind off a host does not count, nor
+// one without a check for backups.
 func (r *ProblemsRepo) Coverage(ctx context.Context, projectID string) ([]ProblemCoverage, error) {
 	var out []ProblemCoverage
 	for _, c := range inventoryPolicyColumns {
@@ -340,6 +341,9 @@ func (r *ProblemsRepo) Coverage(ctx context.Context, projectID string) ([]Proble
 		}
 		n := ProblemCoverage{Kind: c.kind}
 		on := `COALESCE(hp.` + c.column + `, pp.` + c.column + `, 1) = 1`
+		if c.kind == InventoryKindBackups {
+			on += ` AND EXISTS (SELECT 1 FROM backup_checks c WHERE c.project_id = l.project_id AND ` + backupAppliesTo("l.host_id") + `)`
+		}
 		//nolint:gosec // G202: constant fragments, values bound
 		if err := r.db.QueryRowContext(ctx, `SELECT
 				COALESCE(SUM(CASE WHEN s.last_success_unix > 0 AND s.last_error = '' THEN 1 ELSE 0 END), 0),

@@ -20,7 +20,7 @@
     },
     "empty": {
         "unchecked": "还没有检查过主机",
-        "uncheckedWhy": "采集主机的硬件和服务信息后，故障会显示在这里。",
+        "uncheckedWhy": "采集主机的硬件和服务信息，或检查备份后，故障会显示在这里。",
         "none": "没有已知的故障",
         "checked_other": "已检查 {{count}} 台主机。安全问题在“安全”页面。"
     },
@@ -81,7 +81,11 @@
         "reboot_pending": "主机需要重启",
         "module_unsigned": "加载了没有有效签名的内核模块",
         "service_failed": "服务运行失败",
-        "service_looping": "服务反复重启"
+        "service_looping": "服务反复重启",
+        "backup_missing": "找不到备份",
+        "backup_old": "备份太旧",
+        "backup_empty": "备份是空的或太小",
+        "backup_small": "备份比以前小很多"
     },
     "meaning": {
         "memory_uncorrected": "内存控制器自开机以来记录到 ECC 无法纠正的错误。数据可能有误，程序或内核可能崩溃。",
@@ -105,7 +109,11 @@
         "reboot_pending": "已安装的更新（例如新内核）要在重启后才生效。",
         "module_unsigned": "模块没有用内核信任的密钥签名。在主机上编译的驱动通常如此；但也可能是用来隐藏入侵者的模块。",
         "service_failed": "服务或定时任务出错退出，目前没有运行。定时任务会一直保持失败状态，直到下一次成功运行。",
-        "service_looping": "服务一再退出并被自动重启，15 分钟内达到 3 次或以上。它不会显示为失败，但功能时有时无。"
+        "service_looping": "服务一再退出并被自动重启，15 分钟内达到 3 次或以上。它不会显示为失败，但功能时有时无。",
+        "backup_missing": "检查所用的目录或单元不存在，或者没有符合路径的文件。文件存在不代表能恢复。",
+        "backup_old": "最新的文件或单元的上次成功运行已经超过检查允许的时间。文件存在不代表能恢复。",
+        "backup_empty": "最新的文件是空的，或小于检查的最小值，并且已经 15 分钟没有变化。文件存在不代表能恢复。",
+        "backup_small": "最新文件的大小不到平时的一半。平时的大小取它之前最多 5 个文件的中位数。文件存在不代表能恢复。"
     },
     "remedy": {
         "memory_uncorrected": "在内核日志或服务器的管理日志中找出是哪条内存，然后更换。",
@@ -129,6 +137,10 @@
         "reboot_pending": "安排一次重启。",
         "module_unsigned": "用 `modinfo` 确认你知道这个模块的来源。",
         "service_failed": "用 `journalctl -u NAME` 查看最近的日志，解决问题后重新启动。如果不再需要它，用 `systemctl reset-failed NAME` 清除失败状态。",
-        "service_looping": "用 `journalctl -u NAME` 查看它为什么退出，然后解决问题。"
+        "service_looping": "用 `journalctl -u NAME` 查看它为什么退出，然后解决问题。",
+        "backup_missing": "确认备份任务在运行、备份所在的磁盘或共享已挂载，并且检查的路径正确。",
+        "backup_old": "检查执行备份的任务：它的日志、定时器或 cron 配置，以及目标位置的剩余空间。",
+        "backup_empty": "查看备份任务的日志。空的转储往往是因为登录失败，或磁盘已满。",
+        "backup_small": "检查备份是否缺少数据。如果是清理数据后的正常变化，就标记为预期内。"
     }
 }

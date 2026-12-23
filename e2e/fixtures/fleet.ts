@@ -7,6 +7,7 @@ import { developerTools, gitRepositories, repositoryList, toolList } from "./dev
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
 import { fakeDiskSpace } from "./disk_space";
+import { fakeBackups } from "./backups";
 import { fakeProblems } from "./problems";
 import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
@@ -838,6 +839,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     let filesChecked = false;
     const diskSpace = fakeDiskSpace();
     const problems = fakeProblems({ role, empty });
+    const backups = fakeBackups({ role, empty });
     const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
@@ -879,6 +881,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("file_integrity", sys("files-read")[0], noCollectors),
                 { ...kind("neighbours", "", false), auto_collect: neighbours },
                 kind("services", sys("systemd-linux")[0], noCollectors),
+                kind("backups", sys("files-read")[0], noCollectors),
             ],
         };
     };
@@ -1008,6 +1011,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, failedServices());
             case "/services/refresh":
                 return reply(route, { items: 87, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/backups":
+            case "/backups/refresh":
+                return reply(route, backups.ofHost(host.id));
+            case "/backups/dump":
+            case "/backups/config":
+                return reply(route, backups.files(url.pathname.split("/").pop()!));
             case "/timeline":
                 return reply(route, hostTimeline(url.searchParams, role, nothing));
             case "/developer-tools":
@@ -1111,6 +1120,13 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         calls.push(`PUT /network-machines/${mac}`);
         machines.mark(mac, route.request().postDataJSON() as { expected: boolean; note: string });
         return route.fulfill({ status: 204 });
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/backup-check/, (route) => {
+        const [method, url] = [route.request().method(), new URL(route.request().url())];
+        const path = url.pathname.split("/inventory/")[1];
+        if (method !== "GET") calls.push(`${method} /inventory/${path}`);
+        const answer = backups.project(method, path, url.searchParams, method === "GET" || method === "DELETE" ? undefined : route.request().postDataJSON());
+        return method === "DELETE" ? route.fulfill({ status: 204 }) : reply(route, answer);
     });
     await page.route(/\/api\/v1\/projects\/[^/]+\/problems(\/|\?|$)/, (route) => {
         const params = new URL(route.request().url()).searchParams;

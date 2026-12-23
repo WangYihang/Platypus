@@ -114,6 +114,14 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { min_severity: "medium" },
         severity: "high",
     },
+    backup_problem: {
+        label: "Backup problem",
+        view: "backups",
+        when: (p) =>
+            `A backup check of the project finds that a backup is missing, too old or empty (high), or much smaller than before (medium), of ${orWorse(p.min_severity)}. Also at the first look of a new check. Each check has one alert on a host, which ends when the backup is good again or somebody marks it as expected.`,
+        params: { min_severity: "medium" },
+        severity: "high",
+    },
     file_changed: {
         label: "Watched file changed",
         view: "file-integrity",

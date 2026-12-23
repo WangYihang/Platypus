@@ -15,6 +15,7 @@ import (
 var problemRules = map[string]string{
 	storage.InventoryKindHardware: storage.AlertHostHealth,
 	storage.InventoryKindServices: storage.AlertServiceFailed,
+	storage.InventoryKindBackups:  storage.AlertBackupProblem,
 }
 
 // maxTogether is how many alerts of one rule about a host open at once. More
@@ -92,6 +93,10 @@ func (e *Engine) problems(kind string) func(context.Context, *input, *problemsBa
 		head, found, err := e.readProblems(ctx, kind, in.host.ID)
 		if err != nil {
 			return err
+		}
+		if in.first && kind == storage.InventoryKindBackups {
+			// Somebody just asked for a backup check, so its first result counts.
+			in.first, base.Head.RulesVersion = false, head.RulesVersion
 		}
 		otherRules := head.RulesVersion != base.Head.RulesVersion
 		now, expected := in.currentProblems(base, head, found)

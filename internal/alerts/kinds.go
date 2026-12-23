@@ -102,6 +102,12 @@ var Kinds = []Kind{
 		Params: Params{MinSeverity: storage.SeverityMedium},
 	},
 	{
+		Name: storage.AlertBackupProblem, Reads: authz.InventoryRead,
+		Title: "Backup problem", Severity: storage.SeverityHigh, Enabled: true,
+		// One that is much smaller than before is medium.
+		Params: Params{MinSeverity: storage.SeverityMedium},
+	},
+	{
 		Name: storage.AlertOomKill, Reads: authz.HostsRead,
 		Title: "Out of memory", Severity: storage.SeverityMedium,
 		Enabled: true,

@@ -36,6 +36,7 @@ export * from "./autostart";
 export * from "./audits";
 export * from "./hardware";
 export * from "./services";
+export * from "./backups";
 export * from "./devtools_git";
 export * from "./disk_space";
 export * from "./network_machines";

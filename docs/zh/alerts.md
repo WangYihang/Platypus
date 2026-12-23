@@ -19,6 +19,7 @@
 | 用量过高（High usage，`usage_high`） | 主机的某个磁盘用量达到或超过 90 %，并持续 15 分钟 | 中 | 否 |
 | 主机健康（Host health，`host_health`） | 采集[硬件](../host-inventory.md#hardware)时发现以前没有的高危问题，比如 RAID 缺了一块盘，或者内存出现故障 | 与问题相同 | 否 |
 | 服务失败（Failed service，`service_failed`） | Linux 主机上的[服务或定时任务](../host-inventory.md#services)运行失败，或者在 15 分钟内自动重启 3 次或更多 | 高；反复重启为中 | 是 |
+| 备份故障（Backup problem，`backup_problem`） | [备份检查](../host-inventory.md#backups)发现备份缺失、太旧、为空，或者比之前小很多。新检查第一次运行时也会告警 | 高；变小为中 | 是 |
 | 内存耗尽（Out of memory，`oom_kill`） | Linux 主机的内核因为内存不足[结束了一个进程](hosts.md#用量) | 中 | 是 |
 | 主机上的新内容（New on a host，`item_new`） | 采集时发现了新的[自启动项、容器或端口](../host-inventory.md#changes) | 中 | 否 |
 | 受监控的文件有变化（Watched file changed，`file_changed`） | 严重程度为高或以上的[受监控文件](../host-inventory.md#file-integrity)变了，而且变化后的内容不是软件包自带的 | 与文件相同 | 是 |

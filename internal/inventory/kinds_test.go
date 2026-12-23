@@ -22,7 +22,7 @@ func TestRegistry_Complete(t *testing.T) {
 			t.Errorf("%s has no inventory_policies switch", k.Kind)
 		}
 		asksAgent := auditKinds[k.Kind] != nil && auditKinds[k.Kind].fetch != nil
-		if (k.Plugins[""] == "") != asksAgent || k.Collect == nil {
+		if k.Plugins[""] == "" && !asksAgent || k.Collect == nil {
 			t.Errorf("%s needs a Collect and either a default plugin or a fetch", k.Kind)
 		}
 		for _, id := range k.Plugins {
@@ -31,7 +31,7 @@ func TestRegistry_Complete(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours, storage.InventoryKindServices}) {
+	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours, storage.InventoryKindServices, storage.InventoryKindBackups}) {
 		t.Fatalf("Kinds = %v", Kinds)
 	}
 	if PluginFor("nope", "linux") != "" {

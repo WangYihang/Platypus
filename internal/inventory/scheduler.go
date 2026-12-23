@@ -216,6 +216,7 @@ func (s *Scheduler) dueJobs(ctx context.Context, l lane, now time.Time) ([]sched
 		}
 		for kind, every := range intervals {
 			due, _ := sooner.Next(h.Statuses[kind], h.HostID, kind, every)
+			due = fleet.dueSooner(h, kind, due)
 			if due <= now.Unix() && sooner.Collects(h.HostID, kind) == l.sooner && fleet.collects(agentID, h, kind) {
 				jobs = append(jobs, scheduledJob{agentID: agentID, kind: kind, due: due})
 			}
@@ -232,6 +233,8 @@ type fleet struct {
 	hosts    map[string]*storage.AgentInventory
 	policies storage.InventoryPolicies
 	held     map[string]bool
+	// backups is when the checks of each host that has some were changed.
+	backups map[string]int64
 }
 
 func loadFleet(ctx context.Context, db *storage.DB) (f fleet, err error) {
@@ -241,14 +244,30 @@ func loadFleet(ctx context.Context, db *storage.DB) (f fleet, err error) {
 	if f.policies, err = db.InventoryPolicies().All(ctx); err != nil {
 		return f, err
 	}
+	if f.backups, err = db.Backups().Hosts(ctx, ""); err != nil {
+		return f, err
+	}
 	f.held, err = heldBackAgents(ctx, db)
 	return f, err
+}
+
+// dueSooner is due, or 0 when somebody changed a backup check of the host after the
+// last look and waits for its result.
+func (f *fleet) dueSooner(h *storage.AgentInventory, kind string, due int64) int64 {
+	st := h.Statuses[kind]
+	if kind == storage.InventoryKindBackups && st != nil && f.backups[h.HostID] >= st.LastAttemptUnix {
+		return 0
+	}
+	return due
 }
 
 // collects reports whether kind is collected automatically on a host. A
 // collector held back from an old agent cannot run until the agent is
 // upgraded; it reconnects then and collects on connect.
 func (f *fleet) collects(agentID string, h *storage.AgentInventory, kind string) bool {
+	if _, checks := f.backups[h.HostID]; kind == storage.InventoryKindBackups && !checks {
+		return false
+	}
 	return f.policies.Effective(h.ProjectID, h.HostID).AutoCollects(kind) && canAsk(kind, h.OS) && !f.held[agentID+"/"+PluginFor(kind, h.OS)]
 }
 
