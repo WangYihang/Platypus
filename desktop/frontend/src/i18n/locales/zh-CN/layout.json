@@ -143,5 +143,56 @@
         "nameExample": "生产环境",
         "slug": "标识",
         "slugHint": "用在网址里，不能和其他项目重复。"
+    },
+    "viewGroups": {
+        "overview": "概览",
+        "files": "文件和进程",
+        "system": "系统",
+        "security": "安全和网络",
+        "logs": "日志和插件"
+    },
+    "views": {
+        "info": "基本信息",
+        "timeline": "时间线",
+        "usage": "用量",
+        "reports": "报告",
+        "files": "文件",
+        "processes": "进程",
+        "services": "服务",
+        "packages": "软件包",
+        "package-audit": "更新和软件源",
+        "tasks": "计划任务",
+        "users": "用户",
+        "disks": "磁盘",
+        "mounts": "挂载点",
+        "containers": "容器",
+        "hardware": "硬件",
+        "developer-tools": "开发工具",
+        "repositories": "代码仓库",
+        "environment": "环境变量",
+        "security": "安全问题",
+        "ssh": "SSH",
+        "logins": "登录记录",
+        "autostart": "自启动项",
+        "file-integrity": "文件完整性",
+        "credential-files": "凭据文件",
+        "network-security": "网络安全",
+        "neighbours": "网络邻居",
+        "network": "网络",
+        "firewall": "防火墙",
+        "file-caps": "文件 capabilities",
+        "config": "配置审计",
+        "logs": "日志",
+        "history": "命令历史",
+        "plugins": "插件"
+    },
+    "viewLimits": {
+        "environment": {
+            "darwin": "macOS 不公开受保护程序的环境变量，而且值里有空格时，无法确定它在哪里结束。",
+            "windows": "在 Windows 上只能看到系统、已登录用户和 agent 的环境变量，看不到其他进程的。"
+        },
+        "history": {
+            "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
+        }
     }
 }

@@ -19,7 +19,9 @@
         "install": "安装",
         "edit": "编辑",
         "add": "添加",
-        "create": "创建"
+        "create": "创建",
+        "archive": "归档",
+        "more": "更多操作"
     },
     "labels": {
         "username": "用户名",
@@ -43,7 +45,8 @@
     "host": {
         "pending": "待批准",
         "online": "在线",
-        "offline": "离线"
+        "offline": "离线",
+        "isOffline": "主机离线"
     },
     "time": {
         "justNow": "刚刚",
@@ -443,5 +446,22 @@
         "info": "提示"
     },
     "deletedUser": "已删除的用户",
-    "listComma": "、"
+    "listComma": "、",
+    "approval": {
+        "approved": "已批准",
+        "rejected": "已拒绝",
+        "pending": "待批准"
+    },
+    "machineType": {
+        "container": "容器",
+        "vm": "虚拟机",
+        "bare_metal": "物理机",
+        "laptop": "笔记本电脑",
+        "desktop": "台式机",
+        "unknown": "未知"
+    },
+    "agentVersion": {
+        "current": "已是最新",
+        "outdated": "可升级 · 最新 {{latest}}"
+    }
 }

@@ -19,6 +19,7 @@ import { fromNow } from "../../lib/time";
 import { HostActionButton } from "./HostContext";
 import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
+import { t, useT } from "@/i18n";
 
 interface Props {
     projectID: string;
@@ -32,20 +33,20 @@ function proofTimestamp(value: string | undefined): ReactNode {
 
 function proofStatusPill(proof: HostControlProof | undefined): ReactNode {
     if (!proof?.token) {
-        return <Badge tone="neutral">not issued</Badge>;
+        return <Badge tone="neutral">{t("host:proof.state.notIssued")}</Badge>;
     }
     if (proof.last_error) {
-        return <Badge tone="danger">write failed</Badge>;
+        return <Badge tone="danger">{t("host:proof.state.failed")}</Badge>;
     }
     if (proof.written_at) {
-        return <Badge tone="success">written</Badge>;
+        return <Badge tone="success">{t("host:proof.state.written")}</Badge>;
     }
-    return <Badge tone="warning">pending write</Badge>;
+    return <Badge tone="warning">{t("host:proof.state.pending")}</Badge>;
 }
 
 function tokenValue(token: string | undefined): ReactNode {
     if (!token) {
-        return <span>Not issued yet</span>;
+        return <span>{t("host:proof.notYet")}</span>;
     }
     return (
         <span
@@ -61,8 +62,8 @@ function tokenValue(token: string | undefined): ReactNode {
             </span>
             <CopyButton
                 text={token}
-                label="Copy token"
-                successMessage="Control proof token copied"
+                label={t("host:proof.copy")}
+                successMessage={t("host:proof.copied")}
             />
         </span>
     );
@@ -91,11 +92,12 @@ function errorValue(lastError: string): ReactNode {
 }
 
 function ProofDetails({ proof }: { proof: HostControlProof | undefined }) {
+    const t = useT();
     return (
         <DataList
             items={[
                 {
-                    label: "Control proof",
+                    label: t("host:proof.title"),
                     value: (
                         <span className="flex flex-wrap items-center gap-2">
                             {tokenValue(proof?.token)}
@@ -103,10 +105,10 @@ function ProofDetails({ proof }: { proof: HostControlProof | undefined }) {
                         </span>
                     ),
                 },
-                { label: "File", value: pathValue(proof?.path) },
-                { label: "Issued", value: proofTimestamp(proof?.issued_at) },
-                { label: "Written", value: proofTimestamp(proof?.written_at) },
-                ...(proof?.last_error ? [{ label: "Last error", value: errorValue(proof.last_error) }] : []),
+                { label: t("host:proof.file"), value: pathValue(proof?.path) },
+                { label: t("host:proof.issued"), value: proofTimestamp(proof?.issued_at) },
+                { label: t("host:proof.written"), value: proofTimestamp(proof?.written_at) },
+                ...(proof?.last_error ? [{ label: t("host:proof.lastError"), value: errorValue(proof.last_error) }] : []),
             ]}
         />
     );
@@ -114,10 +116,10 @@ function ProofDetails({ proof }: { proof: HostControlProof | undefined }) {
 
 function notifyProofRotated(fresh: HostControlProof) {
     if (fresh.last_error) {
-        toast.error(`Token rotated, but write failed: ${fresh.last_error}`);
+        toast.error(t("host:proof.rotatedNotWritten", { error: fresh.last_error }));
         return;
     }
-    toast.success("Control proof token rotated");
+    toast.success(t("host:proof.rotated"));
 }
 
 function cacheRotatedProof(
@@ -134,6 +136,7 @@ function cacheRotatedProof(
 // Verifying is a manual comparison: someone reads the file there and
 // compares its token with this one. Nothing reads it back.
 export default function ControlProof({ projectID, hostID }: Props) {
+    const t = useT();
     const queryClient = useQueryClient();
     const proofQuery = useQuery<HostControlProof>({
         queryKey: qk.hostControlProof(projectID, hostID),
@@ -152,7 +155,7 @@ export default function ControlProof({ projectID, hostID }: Props) {
         return (
             <StateView
                 state="loading"
-                what="the control proof"
+                what={t("host:proof.this")}
                 error={proofQuery.error}
                 onRetry={proofQuery.refetch}
             />
@@ -162,7 +165,7 @@ export default function ControlProof({ projectID, hostID }: Props) {
         <div data-testid="host-control-proof">
             <ProofDetails proof={proof} />
             <p className="border-t border-border pt-2 text-xs">
-                To verify, read the file on the host and compare its token with the one above.
+                {t("host:proof.verify")}
             </p>
             <HostActionButton
                 needs="hosts:exec"
@@ -171,9 +174,9 @@ export default function ControlProof({ projectID, hostID }: Props) {
                 className="mt-3"
                 loading={rotate.isPending}
                 onClick={() => rotate.mutate()}
-                title="Replace the token and write the new one to the host"
+                title={t("host:proof.regenerateHint")}
             >
-                {proof.token ? "Regenerate token" : "Issue token"}
+                {proof.token ? t("host:proof.regenerate") : t("host:proof.issue")}
             </HostActionButton>
         </div>
     );

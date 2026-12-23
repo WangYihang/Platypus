@@ -8,6 +8,7 @@ import { compareRisk, RISKS, riskTone } from "./riskTone";
 import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/i18n";
 
 interface Props {
     leaks: ConfigLeak[];
@@ -19,6 +20,7 @@ interface Props {
 // and location — categories are shown as group headers so a category
 // filter would be redundant.
 export function LeaksList({ leaks }: Props) {
+    const t = useT();
     const [riskFilter, setRiskFilter] = useState<Set<Risk>>(new Set());
     const [q, setQ] = useState("");
 
@@ -81,8 +83,8 @@ export function LeaksList({ leaks }: Props) {
                     }}
                 >
                     {leaks.length === 0
-                        ? "No leaks detected on this host."
-                        : "No leaks match the current filter."}
+                        ? t("host:config.noLeaks")
+                        : t("host:config.noneMatch")}
                 </div>
             ) : (
                 grouped.map(([cat, items]) => (
@@ -149,6 +151,7 @@ function FilterBar({
     total: number;
     shown: number;
 }) {
+    const t = useT();
     return (
         <div
             style={{
@@ -178,11 +181,11 @@ function FilterBar({
                 type="search"
                 value={q}
                 onChange={(e) => onQChange(e.target.value)}
-                placeholder="Filter by title, location, pattern…"
+                placeholder={t("host:config.filter")}
                 className="h-8 min-w-50 flex-1"
             />
             <span style={{ fontSize: font.size.xs, color: palette.textMuted }}>
-                {shown === total ? `${total} leak${total === 1 ? "" : "s"}` : `${shown} / ${total}`}
+                {shown === total ? t("host:config.leaks", { count: total }) : `${shown} / ${total}`}
             </span>
         </div>
     );

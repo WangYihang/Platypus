@@ -8,6 +8,7 @@ import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import Disclosure from "@/components/Disclosure";
 import DataList from "@/components/DataList";
+import { useT } from "@/i18n";
 
 interface Props {
     leak: ConfigLeak;
@@ -19,6 +20,7 @@ interface Props {
 // row's full description. Expanded reveals description / remediation /
 // references.
 export function LeakRow({ leak }: Props) {
+    const t = useT();
     return (
         <Disclosure
             summary={
@@ -35,17 +37,17 @@ export function LeakRow({ leak }: Props) {
                 </>
             }
         >
-            {leak.description && <Section label="Description">{leak.description}</Section>}
-            {leak.remediation && <Section label="Remediation">{leak.remediation}</Section>}
+            {leak.description && <Section label={t("security:details.description")}>{leak.description}</Section>}
+            {leak.remediation && <Section label={t("security:details.remediation")}>{leak.remediation}</Section>}
             <DataList
                 items={[
-                    { label: "Auditor", value: <Mono>{leak.auditor_id}</Mono> },
-                    { label: "Category", value: <Mono>{leak.category}</Mono> },
-                    { label: "Leak ID", value: <Mono>{leak.leak_id}</Mono> },
+                    { label: t("host:config.auditor"), value: <Mono>{leak.auditor_id}</Mono> },
+                    { label: t("security:table.category"), value: <Mono>{leak.category}</Mono> },
+                    { label: t("host:config.leakID"), value: <Mono>{leak.leak_id}</Mono> },
                 ]}
             />
             {leak.references && leak.references.length > 0 && (
-                <Section label="References">
+                <Section label={t("security:details.references")}>
                     <ul className="list-disc pl-4">
                         {leak.references.map((r) => (
                             <li key={r}>{r}</li>

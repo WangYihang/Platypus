@@ -4,6 +4,7 @@ import GatedButton from "@/components/GatedButton";
 import type { Button } from "@/components/ui/button";
 import type { Host, HostSysInfo } from "@/lib/api";
 import { type Access, type Permission, whyNot } from "@/lib/permissions";
+import { useT } from "@/i18n";
 
 // HostContext is what the page of one host shares with its views.
 export interface HostContextValue {
@@ -42,7 +43,8 @@ export function useWhyNot(...needs: Permission[]): string {
 // host is offline, or the caller lacks the permission for it, it is disabled and
 // says why.
 export function HostActionButton({ needs, ...button }: ComponentProps<typeof Button> & { needs: Permission }) {
+    const t = useT();
     const ctx = useContext(HostContextInternal);
-    const why = whyNot(ctx?.access, needs) || (ctx && !ctx.live ? "The host is offline" : "");
+    const why = whyNot(ctx?.access, needs) || (ctx && !ctx.live ? t("common:host.isOffline") : "");
     return <GatedButton why={why} {...button} />;
 }

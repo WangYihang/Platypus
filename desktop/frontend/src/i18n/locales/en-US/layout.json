@@ -145,5 +145,56 @@
         "nameExample": "Production",
         "slug": "Slug",
         "slugHint": "URL-safe id, unique across projects."
+    },
+    "viewGroups": {
+        "overview": "Overview",
+        "files": "Files & processes",
+        "system": "System",
+        "security": "Security & network",
+        "logs": "Logs & plugins"
+    },
+    "views": {
+        "info": "Info",
+        "timeline": "Timeline",
+        "usage": "Usage",
+        "reports": "Reports",
+        "files": "Files",
+        "processes": "Processes",
+        "services": "Services",
+        "packages": "Packages",
+        "package-audit": "Updates & trust",
+        "tasks": "Scheduled tasks",
+        "users": "Users",
+        "disks": "Disks",
+        "mounts": "Mounts",
+        "containers": "Containers",
+        "hardware": "Hardware",
+        "developer-tools": "Developer tools",
+        "repositories": "Repositories",
+        "environment": "Environment",
+        "security": "Findings",
+        "ssh": "SSH",
+        "logins": "Logins",
+        "autostart": "Autostart",
+        "file-integrity": "File integrity",
+        "credential-files": "Credential files",
+        "network-security": "Network security",
+        "neighbours": "Neighbours",
+        "network": "Network",
+        "firewall": "Firewall",
+        "file-caps": "File capabilities",
+        "config": "Config audit",
+        "logs": "Logs",
+        "history": "Command history",
+        "plugins": "Plugins"
+    },
+    "viewLimits": {
+        "environment": {
+            "darwin": "macOS hides the environment of the programs it protects, and does not say where a value with spaces ends.",
+            "windows": "Windows shows the environment of the machine, of users who are logged in and of the agent, not of other processes."
+        },
+        "history": {
+            "windows": "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token."
+        }
     }
 }

@@ -2,6 +2,7 @@
 import { humanize } from "../../../lib/format";
 import { useRemotePreviewURL } from "./remoteFile";
 import StateView from "@/components/StateView";
+import { useT } from "@/i18n";
 
 interface Props {
     projectID: string;
@@ -24,20 +25,21 @@ export default function MediaViewer({
     kind,
     mime,
 }: Props) {
+    const t = useT();
     const { url, error: loadError } = useRemotePreviewURL({
         projectID,
         sessionHash,
         path,
     });
 
-    if (!url) return <StateView state="loading" what="the file" error={loadError} />;
+    if (!url) return <StateView state="loading" what={t("files:theFile")} error={loadError} />;
 
     return (
         <div className="flex h-full flex-col">
             <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
                 <div className="truncate font-mono">{path}</div>
                 <div className="text-xs text-muted-foreground">
-                    {mime || kind} · {humanize(size)}
+                    {mime || t(`files:media.${kind}`)} · {humanize(size)}
                 </div>
             </div>
             <div className="flex flex-1 items-center justify-center overflow-auto bg-muted p-4">

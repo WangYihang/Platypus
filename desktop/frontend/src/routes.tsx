@@ -39,9 +39,9 @@ const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "h
 const MapPanel = page(() => import("./pages/fleet/MapPanel"), "hosts", "topology");
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts", "topology");
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "hosts", "inventory", "logs", "plugins", "security", "system");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "host", "hosts", "inventory", "logs", "plugins", "security", "system");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
-const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "inventory", "system");
+const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "host", "inventory", "system");
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts");
 const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"), "alerts");
 const ActivityShell = page(() => import("./pages/ActivityShell"), "activities");

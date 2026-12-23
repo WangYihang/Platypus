@@ -5,6 +5,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import RC1AgentNote from "../fleet/RC1AgentNote";
 import { HostActionButton } from "./HostContext";
 import { compareVersions } from "./plugins/pluginVersions";
+import { useT } from "@/i18n";
 
 // offered reports whether the agent would take latest: it refuses its own
 // version and older ones, so that nobody can walk it back to a release with
@@ -42,6 +43,7 @@ export function UpgradeAgentButton({
     currentVersion: string | undefined;
     latestVersion: string | undefined;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const upgradeMu = useAgentUpgradeMutation(projectID, hostID, agentID ?? hostID);
 
@@ -56,22 +58,22 @@ export function UpgradeAgentButton({
                 loading={upgradeMu.isPending}
                 data-testid="host-upgrade-button"
             >
-                Upgrade
+                {t("host:upgrade.do")}
             </HostActionButton>
 
             <ConfirmDialog
                 open={open}
                 onOpenChange={setOpen}
-                title={`Upgrade agent to ${latestVersion}?`}
+                title={t("host:upgrade.title", { version: latestVersion })}
                 description={
                     <>
-                        The agent downloads the new version, checks its signature, replaces itself and restarts. The
-                        host is offline for a few seconds.{" "}
-                        {currentVersion ? `Currently running ${currentVersion}.` : "Current build version unknown."}
+                        {t("host:upgrade.what")}
+                        {t("common:space")}
+                        {currentVersion ? t("host:upgrade.current", { version: currentVersion }) : t("host:upgrade.currentUnknown")}
                         <RC1AgentNote builds={[currentVersion]} />
                     </>
                 }
-                confirmLabel="Upgrade"
+                confirmLabel={t("host:upgrade.do")}
                 onConfirm={() =>
                     upgradeMu.mutateAsync({ target_version: latestVersion, channel: "stable" })
                 }

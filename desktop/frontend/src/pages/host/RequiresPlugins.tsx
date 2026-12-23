@@ -18,6 +18,8 @@ import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PluginItem from "./PluginItem";
 import { type HostView, guidesInstall, missingPlugins, viewLimits } from "./views";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     projectID: string;
@@ -31,6 +33,7 @@ interface Props {
 // host is offline; one that needs a plugin the host lacks makes way for the
 // guide that installs it.
 export default function RequiresPlugins({ projectID, agentID, view, children }: Props) {
+    const t = useT();
     const { host, live, installed, access } = useHostContext();
     const missing = missingPlugins(view, host.os ?? "", installed);
 
@@ -45,8 +48,8 @@ export default function RequiresPlugins({ projectID, agentID, view, children }: 
         return (
             <StateView
                 state="empty"
-                title={`“${view.title}” needs the host online`}
-                description="It is read from the host each time and not stored. It is here again once the host is back."
+                title={t("host:requires.online", { view: view.title })}
+                description={t("host:requires.onlineWhy")}
             />
         );
     }
@@ -76,6 +79,7 @@ export function InstallGuide({
     agentID: string;
     missingIDs: string[];
 }) {
+    const t = useT();
     const queryClient = useQueryClient();
     const catalog = useQuery({
         queryKey: ["system-plugins-catalog"],
@@ -112,7 +116,7 @@ export function InstallGuide({
             });
         },
         onSuccess: (_res, entry) => {
-            toast.success(`Installed ${entry.name}`);
+            toast.success(t("host:plugins.installed", { plugin: entry.name }));
             void queryClient.invalidateQueries({
                 queryKey: ["agent-plugins", projectID, agentID],
             });
@@ -126,7 +130,7 @@ export function InstallGuide({
         return (
             <StateView
                 state="loading"
-                what="the plugin catalog"
+                what={t("host:requires.catalog")}
                 error={catalog.error}
                 onRetry={catalog.refetch}
             />
@@ -160,7 +164,7 @@ export function InstallGuide({
                 <ShieldAlert className="size-6 shrink-0" style={{ color: palette.warning }} />
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <h2 style={{ margin: 0, fontSize: font.size.base, fontWeight: 600 }}>
-                        This view needs {missingIDs.length === 1 ? "1 plugin" : `${missingIDs.length} plugins`}
+                        {t("host:requires.plugins", { count: missingIDs.length })}
                     </h2>
                     <p
                         style={{
@@ -169,9 +173,7 @@ export function InstallGuide({
                             color: palette.textSecondary,
                         }}
                     >
-                        Capabilities here run inside signed wasm plugins. The
-                        agent's baseline didn't include the plugins this view
-                        depends on. Install them below, or on the Plugins view.
+                        {t("host:requires.why")}
                     </p>
                 </div>
             </div>
@@ -193,15 +195,13 @@ export function InstallGuide({
                                 onClick={() => entry && installOne.mutate(entry)}
                             >
                                 <Plus />
-                                {entry ? "Install" : "Unavailable"}
+                                {entry ? t("common:actions.install") : t("host:requires.unavailable")}
                             </Button>
                         }
                     >
                         {!entry && (
                             <p className="text-xs text-warning">
-                                Not in the server's system-plugin catalog. Ask your operator to seed{" "}
-                                <Mono>{"<data-dir>/system-plugins/"}</Mono> or pick a different baseline at
-                                enroll time.
+                                <Trans k="host:requires.notInCatalog" parts={{ dir: <Mono>{"<data-dir>/system-plugins/"}</Mono> }} />
                             </p>
                         )}
                     </PluginItem>
@@ -221,7 +221,7 @@ export function InstallGuide({
                         loading={allInstalling}
                     >
                         <CheckCircle2 />
-                        Install all {installable.length}
+                        {t("host:requires.installAll", { n: installable.length })}
                     </Button>
                 </div>
             )}

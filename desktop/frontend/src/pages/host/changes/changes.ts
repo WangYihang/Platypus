@@ -1,26 +1,14 @@
 import type { ChangeKind, ChangeType, InventoryChange } from "@/lib/api";
 
 import type { HostViewKey } from "../views";
+import { t, word } from "@/i18n";
 
-export const CHANGE_LABEL: Record<ChangeType, string> = { added: "Added", removed: "Removed", changed: "Changed", many: "More" };
+export const CHANGE_TYPES: readonly ChangeType[] = ["added", "removed", "changed", "many"];
 
-export const KIND_LABEL: Record<ChangeKind, string> = {
-    autostart: "Autostart",
-    containers: "Containers",
-    credential_files: "Credential files",
-    developer_tools: "Developer tools",
-    environment: "Environment",
-    git_repositories: "Repositories",
-    hardware: "Hardware",
-    network_security: "Network security",
-    package_audit: "Updates & trust",
-    ssh_audit: "SSH",
-};
-
-const FIELD_LABEL: Record<string, string> = { image_id: "Image ID", urls: "URLs" };
+export const changeLabel = (type: ChangeType) => word("host:changes.type", type);
 
 export const fieldLabel = (field: string) =>
-    FIELD_LABEL[field] ?? field.charAt(0).toUpperCase() + field.slice(1).replaceAll("_", " ");
+    word("host:changes.field", field, field.charAt(0).toUpperCase() + field.slice(1).replaceAll("_", " "));
 
 const VIEW: Record<ChangeKind, HostViewKey> = {
     autostart: "autostart",
@@ -34,6 +22,11 @@ const VIEW: Record<ChangeKind, HostViewKey> = {
     package_audit: "package-audit",
     ssh_audit: "ssh",
 };
+
+export const CHANGE_KINDS = Object.keys(VIEW) as ChangeKind[];
+
+/** A kind is called as the view that has it. */
+export const kindLabel = (kind: ChangeKind) => (VIEW[kind] ? t(`layout:views.${VIEW[kind]}`) : kind);
 
 // Views of several tables, which have no search in common.
 const NO_SEARCH: readonly ChangeKind[] = ["hardware", "network_security", "package_audit", "ssh_audit"];

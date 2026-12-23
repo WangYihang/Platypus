@@ -70,6 +70,7 @@ import IncompleteListingNotice from "./IncompleteListingNotice";
 import { pickViewerKind } from "./viewerKind";
 import { copyText } from "@/lib/clipboard";
 import StateView from "@/components/StateView";
+import { useT } from "@/i18n";
 
 interface Props extends FileRights {
     projectID: string;
@@ -102,6 +103,7 @@ export default function FileBrowser({
     canWrite,
     canDelete,
 }: Props) {
+    const t = useT();
     const { setOpen: setTransfersDrawerOpen } = useTransfersDrawer();
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
@@ -258,12 +260,12 @@ export default function FileBrowser({
         onStart: () => setTransfersDrawerOpen(true),
         onFinished: () => {
             dir.reload();
-            toast.success("Upload finished");
+            toast.success(t("files:done.uploads"));
         },
         onError: (e) => toast.error(e),
         onProgress: (p) => {
             if (p.filename && p.total > 1) {
-                toast.message(`Uploading ${p.filename} (${p.done + 1}/${p.total})`);
+                toast.message(t("files:uploading", { name: p.filename, n: p.done + 1, total: p.total }));
             }
         },
     });
@@ -274,34 +276,34 @@ export default function FileBrowser({
     }, [dir]);
 
     async function handleUploadClick() {
-        const src = await PickFileToUpload("Choose local file");
+        const src = await PickFileToUpload(t("files:pick.upload"));
         if (!src) return;
         const name = basename(src);
         setTransfersDrawerOpen(true);
         try {
             if ((await UploadFile(projectID, sessionHash, joinPath(dir.path, name), src)) === false) return;
-            toast.success(`Uploaded ${name}`);
+            toast.success(t("files:done.uploaded", { name }));
             dir.reload();
         } catch (err) {
-            toast.error(`upload: ${humanizeError(err)}`);
+            toast.error(t("files:failed.upload", { error: humanizeError(err) }));
         }
     }
 
     async function handleDownloadClick() {
         if (selectedEntries.length === 0) {
-            toast.error("Select at least one entry to download");
+            toast.error(t("files:selectFirst"));
             return;
         }
         if (selectedEntries.length === 1 && !selectedEntries[0].isDir) {
             const entry = selectedEntries[0];
-            const dst = await PickSaveLocation("Save to", entry.name);
+            const dst = await PickSaveLocation(t("files:pick.save"), entry.name);
             if (!dst) return;
             setTransfersDrawerOpen(true);
             try {
                 await DownloadFile(projectID, sessionHash, joinPath(dir.path, entry.name), dst);
-                toast.success(`Downloaded ${entry.name}`);
+                toast.success(t("files:done.downloaded", { name: entry.name }));
             } catch (err) {
-                toast.error(`download: ${humanizeError(err)}`);
+                toast.error(t("files:failed.download", { error: humanizeError(err) }));
             }
             return;
         }
@@ -314,7 +316,7 @@ export default function FileBrowser({
         const names = selectedEntries.map((e) => e.name);
         const single = names.length === 1 ? names[0] : names;
         const filename = suggestedArchiveFilename(single, format);
-        const dst = await PickSaveLocation("Save archive as", filename);
+        const dst = await PickSaveLocation(t("files:pick.archive"), filename);
         if (!dst) {
             setShowArchive(false);
             return;
@@ -325,34 +327,34 @@ export default function FileBrowser({
             const remotePaths = selectedEntries.map((e) => joinPath(dir.path, e.name));
             await DownloadArchive(projectID, sessionHash, remotePaths, dst, format);
             toast.success(
-                `Downloaded ${names.length} item${names.length === 1 ? "" : "s"} as ${archiveExtension(format).slice(1)}`,
+                t("files:done.archived", { count: names.length, format: archiveExtension(format).slice(1) }),
             );
         } catch (err) {
-            toast.error(`archive: ${humanizeError(err)}`);
+            toast.error(t("files:failed.archive", { error: humanizeError(err) }));
         }
     }
 
     async function handleCreateFolder(name: string) {
         try {
             await Mkdir(projectID, sessionHash, joinPath(dir.path, name), false, 0o755);
-            toast.success(`Created ${name}`);
+            toast.success(t("files:done.created", { name }));
             dir.reload();
         } catch (err) {
-            toast.error(`mkdir: ${humanizeError(err)}`);
+            toast.error(t("files:failed.mkdir", { error: humanizeError(err) }));
         }
     }
 
     async function handleCreateFile(name: string) {
         if (name.includes("/") || name.includes("\\")) {
-            toast.error("File name cannot contain '/' or '\\'");
+            toast.error(t("files:badName"));
             return;
         }
         try {
             await WriteFile(projectID, sessionHash, joinPath(dir.path, name), new Uint8Array());
-            toast.success(`Created ${name}`);
+            toast.success(t("files:done.created", { name }));
             dir.reload();
         } catch (err) {
-            toast.error(`new file: ${humanizeError(err)}`);
+            toast.error(t("files:failed.newFile", { error: humanizeError(err) }));
         }
     }
 
@@ -366,10 +368,10 @@ export default function FileBrowser({
                 joinPath(dir.path, entry.name),
                 joinPath(dir.path, newName),
             );
-            toast.success(`Renamed to ${newName}`);
+            toast.success(t("files:done.renamed", { name: newName }));
             dir.reload();
         } catch (err) {
-            toast.error(`rename: ${humanizeError(err)}`);
+            toast.error(t("files:failed.rename", { error: humanizeError(err) }));
         }
     }
 
@@ -378,24 +380,24 @@ export default function FileBrowser({
         if (!entry) return;
         try {
             await Chmod(projectID, sessionHash, joinPath(dir.path, entry.name), mode);
+            // i18n-ignore: a command
             toast.success(`chmod ${mode.toString(8)} ${entry.name}`);
             dir.reload();
         } catch (err) {
-            toast.error(`chmod: ${humanizeError(err)}`);
+            toast.error(t("files:failed.chmod", { error: humanizeError(err) }));
         }
     }
 
     async function handleDelete() {
         const total = selectedEntries.length;
         if (total === 0) return;
-        const verb = useTrash ? "Moving to Trash" : "Deleting";
-        const past = useTrash ? "Moved to Trash" : "Deleted";
+        const running = (n: number) => t(useTrash ? "files:trashing" : "files:deleting", { n, total });
         // Single-id sonner toast that updates per item — gives the
         // operator a live "n of N" instead of a silent UI when the
         // batch takes a few seconds.
         const toastId = `files-delete-${Date.now()}`;
         if (total > 1) {
-            toast.loading(`${verb} 1 of ${total}…`, { id: toastId });
+            toast.loading(running(1), { id: toastId });
         }
         if (useTrash) {
             // Best-effort mkdir of the trash root — ignore EEXIST and
@@ -428,7 +430,7 @@ export default function FileBrowser({
                 }
             } catch (err) {
                 toast.error(
-                    `${useTrash ? "trash" : "delete"} ${entry.name}: ${humanizeError(err)}`,
+                    t(useTrash ? "files:failed.trash" : "files:failed.delete", { name: entry.name, error: humanizeError(err) }),
                     { id: total > 1 ? toastId : undefined },
                 );
                 dir.reload();
@@ -436,10 +438,10 @@ export default function FileBrowser({
             }
             processed += 1;
             if (total > 1 && processed < total) {
-                toast.loading(`${verb} ${processed + 1} of ${total}…`, { id: toastId });
+                toast.loading(running(processed + 1), { id: toastId });
             }
         }
-        toast.success(`${past} ${total} item${total === 1 ? "" : "s"}`, {
+        toast.success(t(useTrash ? "files:done.trashed" : "files:done.deleted", { count: total }), {
             id: total > 1 ? toastId : undefined,
         });
         dir.reload();
@@ -468,10 +470,10 @@ export default function FileBrowser({
         void (async () => {
             try {
                 await RenameFile(projectID, sessionHash, sourcePath, destPath);
-                toast.success(`Moved ${from.name} → ${destDir}`);
+                toast.success(t("files:done.moved", { name: from.name, to: destDir }));
                 dir.reload();
             } catch (err) {
-                toast.error(`move: ${humanizeError(err)}`);
+                toast.error(t("files:failed.move", { error: humanizeError(err) }));
             }
         })();
     }
@@ -569,8 +571,8 @@ export default function FileBrowser({
                 isEditable: isEditableEntry,
                 rename: change.rename,
                 chmod: change.chmod,
-                copyPath: (e) => void copyText(joinPath(dir.path, e.name), "Copied path"),
-                copyName: (e) => void copyText(e.name, "Copied name"),
+                copyPath: (e) => void copyText(joinPath(dir.path, e.name), t("files:done.copiedPath")),
+                copyName: (e) => void copyText(e.name, t("files:done.copiedName")),
                 openInTerminal: onOpenTerminal ? handleOpenInTerminal : undefined,
             })}
             onDownload={handleDownloadClick}
@@ -587,7 +589,7 @@ export default function FileBrowser({
             >
                 {dir.error ? (
                     <div className="flex h-full flex-col items-center justify-center">
-                        <StateView state="error" what="this directory" error={dir.error} onRetry={dir.reload} />
+                        <StateView state="error" what={t("files:thisDirectory")} error={dir.error} onRetry={dir.reload} />
                         <div className="flex gap-2">
                             {dir.canBack && (
                                 <Button
@@ -595,7 +597,7 @@ export default function FileBrowser({
                                     variant="ghost"
                                     onClick={dir.back}
                                 >
-                                    Back
+                                    {t("common:actions.back")}
                                 </Button>
                             )}
                             <Button
@@ -603,7 +605,7 @@ export default function FileBrowser({
                                 variant="ghost"
                                 onClick={() => dir.cd("/")}
                             >
-                                Go to /
+                                {t("files:goToRoot")}
                             </Button>
                         </div>
                     </div>
@@ -713,7 +715,7 @@ export default function FileBrowser({
                             <TooltipTrigger asChild>
                                 <Button
                                     type="button"
-                                    aria-label="Open preview"
+                                    aria-label={t("files:preview.open")}
                                     data-testid="files-preview-rail"
                                     onClick={() => preview.setOpen(true)}
                                     size="icon-xs"
@@ -723,7 +725,7 @@ export default function FileBrowser({
                                     <PanelRightOpen className="size-3.5" />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent side="left">Preview</TooltipContent>
+                            <TooltipContent side="left">{t("files:preview.title")}</TooltipContent>
                         </Tooltip>
                     )}
                 </div>

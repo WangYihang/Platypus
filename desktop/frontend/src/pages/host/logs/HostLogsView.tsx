@@ -50,7 +50,7 @@ export default function HostLogsView({ projectID, hostID, plugin, active }: Prop
     });
 
     if (!logs.data) {
-        return <StateView state="loading" what="logs" error={logs.error} onRetry={logs.refetch} />;
+        return <StateView state="loading" what={t("host:logs")} error={logs.error} onRetry={logs.refetch} />;
     }
     return (
         <div className="grid gap-2">

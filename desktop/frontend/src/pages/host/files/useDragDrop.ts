@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { UploadBrowserFile } from "@/platform/App.web";
 import { joinPath } from "./paths";
+import { t } from "@/i18n";
 
 // UploadProgress is a lightweight event the browser UI can subscribe to
 // so we render a toast or overlay while dropped files are transferring.
@@ -71,7 +72,7 @@ export function useDragDrop({
                     if ((await send(joinPath(dir, filename), item)) !== false) sent++;
                 } catch (err) {
                     const error = String(err instanceof Error ? err.message : err);
-                    onError?.(`upload ${filename}: ${error}`);
+                    onError?.(t("files:failed.uploadOne", { name: filename, error }));
                     onProgress?.({ filename, done, total, error });
                     return;
                 }

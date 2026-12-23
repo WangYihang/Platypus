@@ -19,7 +19,9 @@
         "install": "Install",
         "edit": "Edit",
         "add": "Add",
-        "create": "Create"
+        "create": "Create",
+        "archive": "Archive",
+        "more": "More actions"
     },
     "labels": {
         "username": "Username",
@@ -43,7 +45,8 @@
     "host": {
         "pending": "Pending approval",
         "online": "Online",
-        "offline": "Offline"
+        "offline": "Offline",
+        "isOffline": "The host is offline"
     },
     "time": {
         "justNow": "just now",
@@ -564,5 +567,22 @@
         "info": "info"
     },
     "deletedUser": "a deleted user",
-    "listComma": ", "
+    "listComma": ", ",
+    "approval": {
+        "approved": "approved",
+        "rejected": "rejected",
+        "pending": "pending"
+    },
+    "machineType": {
+        "container": "Container",
+        "vm": "Virtual machine",
+        "bare_metal": "Bare metal",
+        "laptop": "Laptop",
+        "desktop": "Desktop",
+        "unknown": "Unknown"
+    },
+    "agentVersion": {
+        "current": "up to date",
+        "outdated": "outdated · latest {{latest}}"
+    }
 }
