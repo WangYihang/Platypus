@@ -110,10 +110,6 @@ func (c *Catalog) Configured() bool { return c.index() != "" }
 //
 // Without an index or interval it only drops what another index listed, so
 // callers run it always. The official index is asked once a day at most.
-//
-// Spawned by main.go alongside the rest of the per-process workers;
-// the operator's manual REST POST /marketplace/refresh path keeps
-// working independently for "I just published, I want it now".
 func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
 	if (c.own == "" && c.official == "") || interval <= 0 {
 		if err := c.DropOthers(ctx); err != nil {
