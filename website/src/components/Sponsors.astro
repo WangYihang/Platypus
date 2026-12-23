@@ -1,20 +1,25 @@
 ---
-// The present sponsors: large logos, medium ones, small pictures. `all` adds
-// the names of those who give less, and is for the sponsor page. The links are
+// The present sponsors: large logos, medium ones, small pictures. With the
+// words `t`, for the sponsor page, also the names of those who give less. The links are
 // "sponsored", as search engines ask for links that came with money.
 import People from "./People.astro";
-const { sponsors, t, all = false } = Astro.props;
-const on = (level) => sponsors.filter((s) => s.level === level && s.name);
+import type { Sponsor } from "../lib/data.ts";
+import { initial } from "../lib/util.ts";
+import type { Words } from "../lib/words.ts";
+
+interface Props { sponsors: Sponsor[]; t?: Words<"sponsor">["sponsors"] }
+const { sponsors, t } = Astro.props;
+const on = (level: number) => sponsors.filter((s) => s.level === level && s.name);
 const names = on(0), unnamed = sponsors.filter((s) => s.level !== null && !s.name).length;
 ---
 <div class="levels">
-  {[["large", on(100)], ["medium", on(25)]].map(([size, list]) => list.length > 0 && (
+  {[{ size: "large", list: on(100) }, { size: "medium", list: on(25) }].map(({ size, list }) => list.length > 0 && (
     <ul class={size}>
       {list.map((s) => {
         const Tag = s.link ? "a" : "div";
         return <li><Tag class="sponsor" href={s.link ?? undefined} rel={s.link ? "sponsored" : undefined}>
           <span class:list={["picture", { light: s.picture?.light }]}>
-            {s.picture ? <img src={`/people/${s.id}.webp`} alt="" width={s.picture.width} height={s.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{[...s.name][0].toUpperCase()}</span>}
+            {s.picture ? <img src={`/people/${s.id}.webp`} alt="" width={s.picture.width} height={s.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{initial(s.name)}</span>}
           </span>
           <span class="name">{s.name}</span>
         </Tag></li>;
@@ -22,8 +27,8 @@ const names = on(0), unnamed = sponsors.filter((s) => s.level !== null && !s.nam
     </ul>
   ))}
   {on(5).length > 0 && <People people={on(5)} rel="sponsored" logos />}
-  {all && names.length > 0 && <p class="soft">{t.also} {names.map((s) => s.name).join(t.comma)}</p>}
-  {all && unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.one : t.more.replace("[n]", unnamed)}</p>}
+  {t && names.length > 0 && <p class="soft">{t.also} {names.map((s) => s.name).join(t.comma)}</p>}
+  {t && unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.one : t.more.replace("[n]", String(unnamed))}</p>}
 </div>
 <style>
   .levels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }

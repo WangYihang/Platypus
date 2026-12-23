@@ -6,12 +6,13 @@ import Base from "./Base.astro";
 import Block from "../components/Block.astro";
 import Command from "../components/Command.astro";
 import { inLang, langOf, ZH } from "../lib/i18n.ts";
+import { must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const t = words("try", lang, { release: RELEASE.slice(1), file: `${REPOSITORY}/blob/main/deploy/compose/demo/compose.yaml`, quickstart: inLang(lang, "/quickstart/") });
-const { start, password, remove, images } = (await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`)).data.demo;
+const { start, password, remove, images } = must((await getEntry("docs", `main/${lang === ZH ? "zh/" : ""}install.md`))?.data.demo, "the demo in install.md");
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
   <div class="wrap page">

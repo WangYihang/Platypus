@@ -1,19 +1,22 @@
 ---
 // The project's figures on GitHub, below the first buttons. They are read
 // during the build; the visitor's browser asks nobody.
-import { readFileSync } from "node:fs";
 import { REPOSITORY } from "../../site.config.ts";
+import { readFigures, readPeople } from "../lib/data.ts";
+import { type Lang, dayIn } from "../lib/i18n.ts";
+import { keys } from "../lib/util.ts";
+import type { Words } from "../lib/words.ts";
+
+interface Props { t: Words<"landing">["figures"]; lang: Lang }
 const { t, lang } = Astro.props;
-const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-const f = { ...read(".figures.json"), contributors: read(".people.json").contributors.length };
-const n = (x) => x.toLocaleString("en-US");
-const day = new Date(f.day).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const values = { day, since: f.since, downloads1: n(f.downloads - f.downloads2), downloads2: n(f.downloads2) };
-const fill = (s) => s.replace(/\[(\w+)\]/g, (all, k) => values[k] ?? all);
+const f = { ...readFigures(), contributors: readPeople().contributors.length };
+const n = (x: number) => x.toLocaleString("en-US");
+const values: Record<string, string> = { day: dayIn(lang, f.day), since: f.since, downloads1: n(f.downloads - f.downloads2), downloads2: n(f.downloads2) };
+const fill = (s: string) => s.replace(/\[(\w+)\]/g, (all, k: string) => values[k] ?? all);
 const pages = { stars: "", downloads: "/releases", contributors: "/graphs/contributors", forks: "/forks" };
 ---
 <section aria-label={t.h}>
-  <dl>{Object.entries(pages).map(([k, page]) => <div><dt>{fill(t[k])}</dt><dd><a href={REPOSITORY + page}>{n(f[k])}<span class="vh"> {fill(t[k])}</span></a></dd></div>)}</dl>
+  <dl>{keys(pages).map((k) => <div><dt>{fill(t[k])}</dt><dd><a href={REPOSITORY + pages[k]}>{n(f[k])}<span class="vh"> {fill(t[k])}</span></a></dd></div>)}</dl>
   <p class="soft">{fill(t.note)}</p>
 </section>
 <style>

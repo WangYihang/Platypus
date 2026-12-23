@@ -1,22 +1,20 @@
 ---
 // The download page in both languages; its words are in src/i18n/, its files
 // in .release.json, which scripts/release.ts writes before every build.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import Base from "./Base.astro";
 import Command from "../components/Command.astro";
-import { langOf, ui } from "../lib/i18n.ts";
+import { read, readRelease } from "../lib/data.ts";
+import { dayIn, langOf, ui } from "../lib/i18n.ts";
+import { at, keys, unique } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
 import { BASE, REPOSITORY } from "../../site.config.ts";
 
-const read = (f) => readFileSync(path.join(process.cwd(), f), "utf8");
-const release = JSON.parse(read(".release.json"));
-const key = read("../scripts/release-signing.pub").trim();
+const release = readRelease();
+const key = read("scripts/release-signing.pub").trim();
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
-const day = new Date(release.date).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const at = (name) => `${REPOSITORY}/releases/download/${release.tag}/${name}`;
-const link = (name) => `<a href="${at(name)}">${name}</a>`;
-const t = words("download", lang, { tag: release.tag, day, repository: REPOSITORY, sums: link("checksums.txt"), sig: link("checksums.txt.sig") });
+const urlOf = (name: string) => `${REPOSITORY}/releases/download/${release.tag}/${name}`;
+const link = (name: string) => `<a href="${urlOf(name)}">${name}</a>`;
+const t = words("download", lang, { tag: release.tag, day: dayIn(lang, release.date), repository: REPOSITORY, sums: link("checksums.txt"), sig: link("checksums.txt.sig") });
 const copy = ui(lang);
 // The same warning as in the quick start.
 const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
@@ -24,13 +22,13 @@ const warning = release.prerelease && words("landing", lang, { release: release.
 const SYSTEMS = { linux: "Linux", darwin: "macOS", windows: "Windows", freebsd: "FreeBSD", openbsd: "OpenBSD", netbsd: "NetBSD", android: "Android" };
 // "386" is a number to JavaScript and would come first.
 const cpus = ["amd64", "arm64", ...Object.keys(t.cpus)];
-const order = (list, x) => (list.indexOf(x) + 1 || 99);
+const order = (list: string[], x: string) => (list.indexOf(x) + 1 || 99);
 const files = release.files.flatMap((f) => {
   const [, program, os, cpu] = f.name.match(/^platypus-(server|agent|cli)_([a-z0-9]+)_([a-z0-9]+)(?:\.exe)?$/) ?? [];
-  return program ? [{ ...f, program, os, cpu, cpuName: t.cpus[`${os}_${cpu}`] ?? t.cpus[cpu] ?? cpu }] : [];
+  return program && os && cpu ? [{ ...f, program, os, cpu, cpuName: at(t.cpus, `${os}_${cpu}`) ?? at(t.cpus, cpu) ?? cpu }] : [];
 }).sort((a, b) => order(cpus, a.cpu) - order(cpus, b.cpu));
-const systems = (program) => [...new Set(files.filter((f) => f.program === program).map((f) => f.os))].sort((a, b) => order(Object.keys(SYSTEMS), a) - order(Object.keys(SYSTEMS), b));
-const size = (n) => `${(n / 1e6).toFixed(1)} MB`;
+const systems = (program: string) => unique(files.filter((f) => f.program === program).map((f) => f.os)).sort((a, b) => order(Object.keys(SYSTEMS), a) - order(Object.keys(SYSTEMS), b));
+const size = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
 
 const INSTALL = "curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh";
 // An Ed25519 key in PEM is a fixed start, "MCowBQYDK2VwAyEA", and the 32 bytes.
@@ -56,7 +54,7 @@ const VERIFY = "openssl pkeyutl -verify -pubin -inkey platypus.pem -rawin -in ch
       <p class="small soft" set:html={t.install} />
     </section>
 
-    {Object.entries(t.programs).map(([program, p]) => (
+    {keys(t.programs).map((program) => ({ program, p: t.programs[program] })).map(({ program, p }) => (
       <section id={program}>
         <h2>{p.h}</h2>
         <p class="soft" set:html={p.p} />
@@ -64,11 +62,11 @@ const VERIFY = "openssl pkeyutl -verify -pubin -inkey platypus.pem -rawin -in ch
           <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t.columns.cpu}</th><th role="columnheader" scope="col">{t.columns.file}</th><th role="columnheader" scope="col">{t.columns.size}</th><th role="columnheader" scope="col">{t.columns.sha}</th></tr></thead>
           {systems(program).map((os) => (
             <tbody role="rowgroup">
-              <tr class="group" role="row"><th role="rowheader" scope="rowgroup" colspan="4">{SYSTEMS[os] ?? os}</th></tr>
+              <tr class="group" role="row"><th role="rowheader" scope="rowgroup" colspan="4">{at(SYSTEMS, os) ?? os}</th></tr>
               {files.filter((f) => f.program === program && f.os === os).map((f) => (
                 <tr class="file" role="row" data-os={os} data-cpu={f.cpu} data-program={p.h}>
                   <td role="cell" class="cpu">{f.cpuName}</td>
-                  <td role="cell" class="mono"><a href={at(f.name)}>{f.name}</a></td>
+                  <td role="cell" class="mono"><a href={urlOf(f.name)}>{f.name}</a></td>
                   <td role="cell" class="size">{size(f.size)}</td>
                   <td role="cell"><span class="sha"><code>{f.sha256}</code><button class="btn" type="button" data-copy={f.sha256} data-copied={copy.copied} aria-label={t.copy.replace("{file}", f.name)}>{copy.copy}</button></span></td>
                 </tr>
@@ -109,14 +107,14 @@ const VERIFY = "openssl pkeyutl -verify -pubin -inkey platypus.pem -rawin -in ch
     if (os) {
       const cpu = await processor();
       const all = [...document.querySelectorAll<HTMLElement>(`tr[data-os="${os}"]`)];
-      const rows = all.filter((r) => (cpu ? r.dataset.cpu === cpu : ["amd64", "arm64"].includes(r.dataset.cpu!)));
+      const rows = all.filter((r) => (cpu ? r.dataset.cpu === cpu : ["amd64", "arm64"].includes(r.dataset.cpu ?? "")));
       box.querySelector("ul")!.append(...rows.map((r) => {
         const li = document.createElement("li"), what = document.createElement("span"), size = document.createElement("span");
         what.textContent = `${r.dataset.program} (${r.querySelector(".cpu")!.textContent})`;
         size.textContent = r.querySelector(".size")!.textContent;
         size.className = "soft";
-        const link = r.querySelector("a")!.cloneNode(true) as HTMLElement;
-        link.className = "mono";
+        const link = document.createElement("a"), { href, textContent } = r.querySelector("a")!;
+        Object.assign(link, { href, textContent, className: "mono" });
         li.append(what, link, size);
         return li;
       }));

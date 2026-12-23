@@ -4,13 +4,17 @@ import { getCollection, render } from "astro:content";
 import { has, sidebar, urlOf, versions } from "../lib/docs.ts";
 import { outdatedSince } from "../lib/guides.ts";
 import { ui } from "../lib/i18n.ts";
+import type { docPaths } from "../lib/paths.ts";
+import type { Version } from "../lib/data.ts";
+import { must } from "../lib/util.ts";
 import { REPOSITORY } from "../../site.config.ts";
 
+type Props = Awaited<ReturnType<typeof docPaths>>[number]["props"];
 const { page, titles } = Astro.props;
 const { file, title, lang, source } = page.data;
 const t = ui(lang);
 const en = lang === "en";
-const v = versions.find((x) => x.id === page.data.version);
+const v = must(versions.find((x) => x.id === page.data.version), page.data.version);
 const { Content, headings } = await render(page);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
@@ -20,14 +24,14 @@ const [prev, next] = [order[at - 1], order[at + 1]];
 const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
 const outdated = !en && outdatedSince(file);
 // Another version of this page, or that version's first page.
-const inVersion = (x) => urlOf(x, has(x, file) ? file : sidebar.flatMap((s) => s.pages).find((f) => has(x, f)));
+const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.flatMap((s) => s.pages).find((f) => has(x, f)), `a page of ${x.id}`));
 ---
 <Base title={`${title}${en ? ", " : "，"}${t.docsTitle}`} description={page.data.description} crumb={t.docs} index={!v.tag}>
   <div class="wrap docs">
     <details class="menu" open>
       <summary>{t.menu}</summary>
       <nav aria-label={t.docs}>
-        {!en && sidebar.map((s) => [s.zh, own.filter((d) => s.pages.includes(d.file))]).filter(([, pages]) => pages.length).map(([name, pages]) => (
+        {!en && sidebar.map((s) => ({ name: s.zh, pages: own.filter((d) => s.pages.includes(d.file)) })).filter(({ pages }) => pages.length).map(({ name, pages }) => (
           <>
             <h2>{name}</h2>
             <ul>{pages.map((d) => <li><a href={d.url} aria-current={d.file === file ? "page" : undefined}>{d.title}</a></li>)}</ul>
@@ -47,7 +51,7 @@ const inVersion = (x) => urlOf(x, has(x, file) ? file : sidebar.flatMap((s) => s
     </details>
     <article>
       {v.note && <p class="note small">{en ? v.note : t.note}</p>}
-      {outdated && <p class="note small">{t.outdated[0].replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated[1]}</a>{t.outdated[2]}</p>}
+      {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
       <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title}><Content /></div>
       <nav class="turn" aria-label={t.turn}>
         {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
@@ -87,8 +91,11 @@ const inVersion = (x) => urlOf(x, has(x, file) ? file : sidebar.flatMap((s) => s
         show(slug);
         document.getElementById(slug)!.scrollIntoView();
       };
-      ways[0].box.before(bar);
-      show(ways[0].slug);
+      const [first] = ways;
+      if (first) {
+        first.box.before(bar);
+        show(first.slug);
+      }
       follow();
       addEventListener("hashchange", follow);
     }

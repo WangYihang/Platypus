@@ -3,22 +3,25 @@
 // those about each plugin come from src/lib/directory.ts.
 import Base from "./Base.astro";
 import Risk from "../components/Risk.astro";
-import { directory, directoryIn, levelsIn, short } from "../lib/directory.ts";
+import { short } from "../../scripts/plugins.ts";
+import { type DirectoryEntry, directory, directoryIn, levelsIn } from "../lib/directory.ts";
 import { langOf } from "../lib/i18n.ts";
+import { keys, must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
 import { BASE } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const en = lang === "en";
 const entries = directoryIn(lang);
-const [builtin, others, examples] = ["builtin", "registry", "example"].map((kind) => entries.filter((p) => p.kind === kind));
+const of = (kind: DirectoryEntry["kind"]) => entries.filter((p) => p.kind === kind);
+const builtin = of("builtin"), others = of("registry"), examples = of("example");
 const w = words("plugins", lang, { functions: builtin.length, packages: builtin.flatMap((p) => p.packages).length }), t = w.list;
-const n = (text, list) => text.replace("{n}", list.length);
-const categories = Object.keys(w.categories).filter((c) => entries.some((p) => p.category === c));
+const n = (text: string, list: unknown[]) => text.replace("{n}", String(list.length));
+const categories = keys(w.categories).filter((c) => entries.some((p) => p.category === c));
 const systems = ["Linux", "macOS", "Windows"];
-const textOf = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.flatMap((q) => [q.name, q.id, q.description])].join(" ").toLowerCase();
+const textOf = (p: DirectoryEntry) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.flatMap((q) => [q.name, q.id, q.description])].join(" ").toLowerCase();
 // A Chinese page is searched in both languages.
-const text = (p) => (en ? textOf(p) : `${textOf(p)} ${textOf(directory.find((q) => q.slug === p.slug))}`);
+const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(must(directory.find((q) => q.slug === p.slug), p.slug))}`);
 ---
 <Base title={t.title} description={t.description} crumb={w.crumb}>
   <div class="wrap page">
@@ -59,13 +62,13 @@ const text = (p) => (en ? textOf(p) : `${textOf(p)} ${textOf(directory.find((q) 
   <script>
     const form = document.querySelector<HTMLFormElement>(".filters")!, none = document.querySelector<HTMLElement>(".none")!;
     const rows = [...document.querySelectorAll<HTMLElement>(".list > li")], status = form.querySelector<HTMLElement>("[role=status]")!;
-    const fields = ["q", "os", "category"].map((n) => form.elements.namedItem(n) as HTMLInputElement);
+    const q = form.querySelector<HTMLInputElement>("[name=q]")!, os = form.querySelector<HTMLSelectElement>("[name=os]")!, category = form.querySelector<HTMLSelectElement>("[name=category]")!;
+    const fields = [q, os, category];
     const apply = () => {
-      const [q, os, category] = fields.map((f) => f.value.trim());
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       let shown = 0;
       for (const r of rows) {
-        r.hidden = !words.every((w) => r.dataset.text!.includes(w)) || !r.dataset.os!.includes(os) || (category !== "" && r.dataset.category !== category);
+        r.hidden = !words.every((w) => r.dataset.text!.includes(w)) || !r.dataset.os!.includes(os.value) || (category.value !== "" && r.dataset.category !== category.value);
         if (!r.hidden) shown++;
       }
       status.textContent = status.dataset.shown!.replace("{n}", String(shown));
@@ -77,7 +80,7 @@ const text = (p) => (en ? textOf(p) : `${textOf(p)} ${textOf(directory.find((q) 
     form.hidden = false;
     form.addEventListener("input", apply);
     form.addEventListener("submit", (e) => e.preventDefault());
-    none.querySelector("button")!.addEventListener("click", () => { for (const f of fields) f.value = ""; apply(); fields[0].focus(); });
+    none.querySelector("button")!.addEventListener("click", () => { for (const f of fields) f.value = ""; apply(); q.focus(); });
     apply();
 
     // The page of a plugin links to the explanation.

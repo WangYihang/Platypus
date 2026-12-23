@@ -2,6 +2,7 @@
 import { langOf, ui } from "../lib/i18n.ts";
 import { BASE } from "../../site.config.ts";
 
+interface Props { text: string }
 const { text } = Astro.props;
 const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
 ---

@@ -1,14 +1,18 @@
 ---
 // What users wrote about version 1. The pictures come with the build
 // (scripts/people.ts); who is left out there is left out here.
-import { readFileSync } from "node:fs";
-import { load } from "js-yaml";
 import { REPOSITORY } from "../../site.config.ts";
+import { readComments, readPeople } from "../lib/data.ts";
+import { type Lang, dayIn } from "../lib/i18n.ts";
+import { initial } from "../lib/util.ts";
+import type { Words } from "../lib/words.ts";
+
+interface Props { t: Words<"landing">["comments"]; lang: Lang }
 const { t, lang } = Astro.props;
-const { commenters } = JSON.parse(readFileSync(".people.json", "utf8"));
-const comments = load(readFileSync("data/comments.yaml", "utf8")).flatMap((c) => {
+const { commenters } = readPeople();
+const comments = readComments().flatMap((c) => {
   const who = commenters.find((p) => p.id === `github-${c.user}`);
-  return who ? [{ ...c, who, date: new Date(c.day).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: lang === "en" ? "short" : "long", year: "numeric", timeZone: "UTC" }) }] : [];
+  return who ? [{ ...c, who, date: dayIn(lang, c.day, "short"), translation: lang === "en" ? c.en : c.zh }] : [];
 });
 ---
 <section class="wrap comments" aria-labelledby="comments">
@@ -18,7 +22,7 @@ const comments = load(readFileSync("data/comments.yaml", "utf8")).flatMap((c) =>
     {comments.map((c) => (
       <li>
         <div class="head">
-          {c.who.picture ? <img src={`/people/${c.who.id}.webp`} alt="" width="44" height="44" loading="lazy" decoding="async" /> : <span class="letter" aria-hidden="true">{[...c.who.name][0].toUpperCase()}</span>}
+          {c.who.picture ? <img src={`/people/${c.who.id}.webp`} alt="" width="44" height="44" loading="lazy" decoding="async" /> : <span class="letter" aria-hidden="true">{initial(c.who.name)}</span>}
           <div>
             <p class="who"><a href={c.who.link}>{c.who.name}</a>{c.who.name !== c.by && <span class="soft"> @{c.by}</span>}</p>
             <p class="small soft"><time datetime={c.day}>{c.date}</time>{c.contributor && ` · ${t.contributor}`}</p>
@@ -28,7 +32,7 @@ const comments = load(readFileSync("data/comments.yaml", "utf8")).flatMap((c) =>
           </a>
         </div>
         <blockquote lang={c.lang} cite={`${REPOSITORY}/${c.in}#issuecomment-${c.id}`}>{c.text}</blockquote>
-        {c[lang] && <p class="small soft">{t.translation}{c[lang]}</p>}
+        {c.translation && <p class="small soft">{t.translation}{c.translation}</p>}
       </li>
     ))}
   </ul>

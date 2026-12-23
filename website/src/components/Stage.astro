@@ -1,14 +1,18 @@
 ---
 // The picture of the first screen (src/lib/stage.ts moves it). Without the
 // script and with reduced motion it shows the first host with its terminal.
+import type { Words } from "../lib/words.ts";
+
+interface Props { t: Words<"landing">["stage"] }
 const { t } = Astro.props;
-const hosts = [
+const hosts: [name: string, lon: number, lat: number, off?: "off"][] = [
   ["web-01", 8.68, 50.11], ["files-01", 103.85, 1.29], ["pi-home", -46.63, -23.55],
   ["db-01", -77.49, 39.04], ["build-01", 24.94, 60.17], ["edge-03", 139.69, 35.69], ["shop-02", 72.88, 19.08],
   ["mail-01", -3.7, 40.42], ["backup-01", 151.21, -33.87], ["lab-02", 18.42, -33.92, "off"], ["web-02", -122.33, 47.61], ["log-01", 31.24, 30.04],
 ];
 // What a line needs more room for than a phone has is marked "wide".
-const scenes = [
+interface Scene { host: keyof Props["t"]["places"]; os: string; run: [command: string, output: string, wide?: "wide"][] }
+const scenes: Scene[] = [
   { host: "web-01", os: "Debian 12", run: [["uptime -p", "up 5 weeks, 6 days, 7 hours"], ["df -h /", "Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        39G   14G   24G  37% /", "wide"], ["systemctl --failed -q | wc -l", "0"]] },
   { host: "files-01", os: "Ubuntu 24.04", run: [["df -h --output=pcent,target /srv", "Use% Mounted on\n 91% /srv"], ["du -sh /srv/*", "58G     /srv/backup.old\n31G     /srv/media"]] },
   { host: "pi-home", os: "Raspberry Pi OS", run: [["uname -m", "aarch64"], ["hostname -I", "192.168.1.20"], ["vcgencmd measure_temp", "temp=48.3'C", "wide"]] },
@@ -18,7 +22,7 @@ const scenes = [
   <div class="scenery" aria-hidden="true">
     <div class="globe">
       <canvas></canvas>
-      {hosts.map(([name, lon, lat, off]) => <div class:list={["host", off, { picked: name === scenes[0].host }]} data-host={name} data-lon={lon} data-lat={lat} hidden><i class="pulse" /><i class="spot" /><span class="name">{name}</span></div>)}
+      {hosts.map(([name, lon, lat, off]) => <div class:list={["host", off, { picked: name === scenes[0]?.host }]} data-host={name} data-lon={lon} data-lat={lat} hidden><i class="pulse" /><i class="spot" /><span class="name">{name}</span></div>)}
     </div>
     <i class="leader"></i>
     <div class="term">
@@ -39,7 +43,7 @@ const scenes = [
   // Only when it is seen and the page has nothing better to do.
   const stage = document.querySelector<HTMLElement>(".stage")!;
   const seen = new IntersectionObserver(([e]) => {
-    if (!e.isIntersecting) return;
+    if (!e?.isIntersecting) return;
     seen.disconnect();
     const load = () => import("../lib/stage").then((m) => m.start(stage));
     if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 3000 });

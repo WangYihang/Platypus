@@ -5,10 +5,13 @@
 import Base from "./Base.astro";
 import Mark from "../components/Mark.astro";
 import { lines, texts, words as sentences } from "../lib/cells.ts";
-import { parts, programCell, versionCell, versions } from "../lib/compatibility.ts";
+import { parts, programCell, split, versionCell, versions } from "../lib/compatibility.ts";
 import { pageOf, textsIn } from "../lib/directory.ts";
 import { langOf } from "../lib/i18n.ts";
-import { OS, STATUS, count, groups, runs, short, targets } from "../lib/matrix.ts";
+import { short } from "../../scripts/plugins.ts";
+import type { Os, Run, Target } from "../lib/data.ts";
+import { OS, type Row, STATUSES, cellOf, count, groups, runs, targets } from "../lib/matrix.ts";
+import { at, keys, must, unique } from "../lib/util.ts";
 import { fill, words } from "../lib/words.ts";
 import { BASE } from "../../site.config.ts";
 
@@ -16,24 +19,25 @@ const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const t = words("compatibility", lang), { status, features, plugins, ...others } = textsIn(lang), own = texts(t, others);
 const about = sentences();
 const os = parts.os.map((o) => ({ os: o, cells: parts.arch.map((a) => programCell("agent", `${o}/${a}`, t)) }));
-const nameOf = (target) => `${t.names[target.split("/")[0]]} ${target.split("/")[1]}`;
-const version = (v) => (v === "main" ? t.versions.next : v);
+const osName = (id: string) => must(at(t.names, id), `the name of ${id}`);
+const nameOf = (target: string) => `${osName(split(target).os)} ${split(target).arch}`;
+const version = (v: string) => (v === "main" ? t.versions.next : v);
 // The same note on several systems is written once.
-const notes = (row) => {
-  const by = new Map();
-  for (const x of targets) for (const n of row.cells[x.id].notes.map(own.note)) by.set(n, [...(by.get(n) ?? []), x]);
+const notes = (row: Row) => {
+  const by = new Map<string, Target[]>();
+  for (const x of targets) for (const n of cellOf(row, x).notes.map(own.note)) by.set(n, [...(by.get(n) ?? []), x]);
   return [...by].map(([text, on]) => ({ text, on: on.length === targets.filter((x) => x.os === "linux").length && on.every((x) => x.os === "linux") ? "Linux" : on.map((x) => x.name).join(t.comma) }));
 };
-const tested = (row) => targets.filter((x) => row.cells[x.id].test);
-const reads = (r) => (r.plugins.length ? r.plugins.map((p) => ({ os: p.os, needs: p.platforms.needs, reads: plugins[short(p.id)]?.reads ?? p.platforms.reads })) : r.sources);
-const passed = (r) => { const all = Object.values(r.results).filter((x) => x.result !== "skip"); return fill(t.tests.of, { n: all.filter((x) => x.result === "pass").length, all: all.length }); };
+const testedOn = (row: Row) => unique(targets.flatMap((x) => cellOf(row, x).test?.release ?? []));
+const reads = (r: Row): { os?: Os[]; reads: string | undefined; needs: string[] | undefined }[] => (r.plugins.length ? r.plugins.map((p) => ({ os: p.os, needs: p.platforms.needs, reads: plugins[short(p.id)]?.reads ?? p.platforms.reads })) : r.sources);
+const passed = (r: Run) => { const all = Object.values(r.results).filter((x) => x.result !== "skip"); return fill(t.tests.of, { n: all.filter((x) => x.result === "pass").length, all: all.length }); };
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
   <div class="wrap page">
     <div class="page-head">
       <h1>{t.h1}</h1>
       <p class="lead">{t.lead}</p>
-      <ul class="legend sides">{Object.entries(t.marks).map(([k, m]) => <li><Mark status={k} /><span><strong>{m.word}</strong>{lang === "en" ? ": " : "："}{m.legend}</span></li>)}</ul>
+      <ul class="legend sides">{keys(t.marks).map((k) => <li><Mark status={k} /><span><strong>{t.marks[k].word}</strong>{lang === "en" ? ": " : "："}{t.marks[k].legend}</span></li>)}</ul>
       <p class="soft small" data-hint hidden>{t.hint}</p>
     </div>
 
@@ -44,15 +48,15 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
       <table class="grid cells wide" role="table">
         <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t.systems.system}</th>{parts.arch.map((a) => <th role="columnheader" scope="col" class="mono">{a}</th>)}</tr></thead>
         <tbody role="rowgroup">{os.map((o) => (
-          <tr class="row" role="row"><th role="rowheader" scope="row"><span class="name">{t.names[o.os]}</span>{o.cells.some((c) => c.status === "none") && <span class="rest">{t.systems.rest}</span>}</th>{o.cells.map((c, i) => <td role="cell" data-about={about.code(c.lines)}><span class="on">{parts.arch[i]}</span><Mark status={c.status} /><span class="status">{t.marks[c.status].word}</span></td>)}</tr>
+          <tr class="row" role="row"><th role="rowheader" scope="row"><span class="name">{osName(o.os)}</span>{o.cells.some((c) => c.status === "none") && <span class="rest">{t.systems.rest}</span>}</th>{o.cells.map((c, i) => <td role="cell" data-about={about.code(c.lines)}><span class="on">{parts.arch[i]}</span><Mark status={c.status} /><span class="status">{t.marks[c.status].word}</span></td>)}</tr>
         ))}</tbody>
       </table>
       <h3>{t.systems.others}</h3>
       <p class="soft">{t.systems.othersP}</p>
       <table class="grid cells" role="table">
         <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t.systems.program}</th>{parts.programs.map((p) => <th role="columnheader" scope="col">{nameOf(p)}</th>)}</tr></thead>
-        <tbody role="rowgroup">{Object.entries(t.programs).map(([what, name]) => (
-          <tr class="row" role="row"><th role="rowheader" scope="row"><span class="name">{name}</span></th>{parts.programs.map((p) => { const c = programCell(what, p, t); return <td role="cell" data-about={about.code(c.lines)}><span class="on">{nameOf(p)}</span><Mark status={c.status} /><span class="status">{t.marks[c.status].word}</span></td>; })}</tr>
+        <tbody role="rowgroup">{keys(t.programs).map((what) => (
+          <tr class="row" role="row"><th role="rowheader" scope="row"><span class="name">{t.programs[what]}</span></th>{parts.programs.map((p) => { const c = programCell(what, p, t); return <td role="cell" data-about={about.code(c.lines)}><span class="on">{nameOf(p)}</span><Mark status={c.status} /><span class="status">{t.marks[c.status].word}</span></td>; })}</tr>
         ))}</tbody>
       </table>
     </section>
@@ -72,7 +76,7 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
     <section class="features">
       <h2>{t.features.h2}</h2>
       <p class="soft">{t.features.p}</p>
-      <ul class="legend">{Object.keys(STATUS).map((k) => <li><Mark status={k} />{status[k]} <span class="soft">{count(k)}</span></li>)}</ul>
+      <ul class="legend">{STATUSES.map((k) => <li><Mark status={k} />{status[k]} <span class="soft">{count(k)}</span></li>)}</ul>
       <p class="soft small" data-hint hidden>{t.features.hint}</p>
     <table class="matrix cells" role="table">
       <thead role="rowgroup">
@@ -81,18 +85,18 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
       </thead>
       {groups.map((g) => (
         <tbody role="rowgroup">
-          <tr class="group" role="row"><th role="rowheader" scope="rowgroup" colspan={targets.length + 1}>{t.groups[g.title] ?? g.title}</th></tr>
+          <tr class="group" role="row"><th role="rowheader" scope="rowgroup" colspan={targets.length + 1}>{at(t.groups, g.title) ?? g.title}</th></tr>
           {g.rows.map((r) => (
             <>
               <tr class="row" role="row">
                 <th role="rowheader" scope="row"><button type="button" aria-expanded="true" aria-controls={`about-${r.id}`}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 2.5 3.5 3.5L4 9.5" /></svg><span class="name">{features[r.id]?.title ?? r.title}</span></button></th>
-                {targets.map((x) => <td role="cell" data-about={about.code(lines(r, x, own))}><span class="on">{x.name}</span><Mark status={r.cells[x.id].status} /><span class="vh status">{status[r.cells[x.id].status]}</span></td>)}
+                {targets.map((x) => <td role="cell" data-about={about.code(lines(r, x, own))}><span class="on">{x.name}</span><Mark status={cellOf(r, x).status} /><span class="vh status">{status[cellOf(r, x).status]}</span></td>)}
               </tr>
               <tr class="about" id={`about-${r.id}`} role="row"><td role="cell" colspan={targets.length + 1}>
                 <dl>
                   {reads(r).filter((s) => s.reads).map((s) => <><dt>{s.os?.length ? s.os.map((o) => OS[o]).join(", ") : t.features.how}</dt><dd>{s.reads}{s.needs && t.gap + fill(t.features.needs, { needs: own.list(s.needs) })}</dd></>)}
                   {notes(r).map((n) => <><dt>{n.on}</dt><dd>{n.text}</dd></>)}
-                  {tested(r).length > 0 && <><dt>{t.features.testedOn}</dt><dd>{[...new Set(tested(r).map((x) => r.cells[x.id].test.release))].join(t.comma)}</dd></>}
+                  {testedOn(r).length > 0 && <><dt>{t.features.testedOn}</dt><dd>{testedOn(r).join(t.comma)}</dd></>}
                   {r.plugins.length > 0 && <><dt>{t.features.plugin}</dt><dd>{r.plugins.map((p, i) => <>{i > 0 && ", "}<a class="mono" href={`${pageOf(p.id)}#${short(p.id)}`}>{short(p.id)}</a></>)}</dd></>}
                   {r.unsigned.length > 0 && <><dt>{t.features.soon}</dt><dd>{r.unsigned.join(", ")}{lang === "en" ? ": " : "："}{t.features.soonP}</dd></>}
                 </dl>
@@ -112,9 +116,9 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
       <p class="soft">{t.tests.p}</p>
       <div class="scroll" tabindex="0" role="region" aria-label={t.tests.label}><table class="plain">
         <thead><tr>{t.tests.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
-        <tbody>{targets.filter((x) => runs[x.id]).map((x) => { const r = runs[x.id]; return (
+        <tbody>{targets.flatMap((x) => runs[x.id] ?? []).map((r) => (
           <tr><th scope="row">{r.release}</th><td>{r.arch}</td><td>{t.environments[r.environment]}</td><td>{passed(r)}</td><td class="mono">{r.commit}</td><td>{r.date}</td></tr>
-        ); })}</tbody>
+        ))}</tbody>
       </table></div>
     </section>
   </div>
@@ -124,7 +128,7 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
       const about = document.getElementById(b.getAttribute("aria-controls")!)!;
       const set = (open: boolean) => { b.setAttribute("aria-expanded", String(open)); about.hidden = !open; };
       set(location.hash === `#${about.id}`);
-      b.addEventListener("click", () => set(about.hidden));
+      b.addEventListener("click", () => set(Boolean(about.hidden)));
     }
 
     // The marks become buttons that open one shared box. A row is one stop of
@@ -161,7 +165,7 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
       const parts = cell.dataset.about!.split(" ").map((n) => words[Number(n)]);
       for (let i = 0; i < parts.length; i += 2) {
         const dt = document.createElement("dt"), dd = document.createElement("dd");
-        dt.textContent = parts[i]; dd.textContent = parts[i + 1];
+        dt.textContent = parts[i] ?? ""; dd.textContent = parts[i + 1] ?? "";
         list.append(dt, " ", dd, " ");
       }
       box.replaceChildren(title, " ", status, " ", list);
@@ -174,7 +178,7 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
 
     for (const table of document.querySelectorAll(".cells")) { const grid: HTMLButtonElement[][] = []; for (const row of table.querySelectorAll(".row")) {
       const y = grid.length;
-      grid.push([...row.querySelectorAll<HTMLElement>("td")].map((td, x) => {
+      const buttons = [...row.querySelectorAll<HTMLElement>("td")].map((td, x) => {
         const b = document.createElement("button");
         b.type = "button"; b.className = "cell"; b.tabIndex = x ? -1 : 0;
         b.append(...td.childNodes);
@@ -182,7 +186,7 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
         b.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch" && !pinned) show(b); });
         b.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") leave(); });
         b.addEventListener("focus", () => {
-          for (const other of grid[y]) other.tabIndex = other === b ? 0 : -1;
+          for (const other of buttons) other.tabIndex = other === b ? 0 : -1;
           if (b.matches(":focus-visible")) show(b);
         });
         b.addEventListener("blur", () => { if (at === b) close(); });
@@ -194,18 +198,20 @@ const passed = (r) => { const all = Object.values(r.results).filter((x) => x.res
           said.textContent = box.textContent;
         });
         b.addEventListener("keydown", (e) => {
-          const [dy, to] = ({ ArrowLeft: [0, x - 1], ArrowRight: [0, x + 1], ArrowUp: [-1, x], ArrowDown: [1, x], Home: [0, 0], End: [0, grid[y].length - 1] } as Record<string, number[]>)[e.key] ?? [];
-          if (dy === undefined || e.ctrlKey || e.metaKey || e.altKey) return;
+          const steps: Record<string, [row: number, column: number]> = { ArrowLeft: [y, x - 1], ArrowRight: [y, x + 1], ArrowUp: [y - 1, x], ArrowDown: [y + 1, x], Home: [y, 0], End: [y, buttons.length - 1] };
+          const to = steps[e.key];
+          if (!to || e.ctrlKey || e.metaKey || e.altKey) return;
           e.preventDefault();
-          grid[y + dy]?.[to]?.focus();
+          grid[to[0]]?.[to[1]]?.focus();
         });
         return b;
-      }));
+      });
+      grid.push(buttons);
     } }
     box.addEventListener("pointerenter", () => clearTimeout(later));
     box.addEventListener("pointerleave", leave);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-    document.addEventListener("pointerdown", (e) => { if (at && !at.contains(e.target as Node) && !box.contains(e.target as Node)) close(); });
+    document.addEventListener("pointerdown", (e) => { if (at && e.target instanceof Node && !at.contains(e.target) && !box.contains(e.target)) close(); });
     addEventListener("scroll", place, { passive: true });
     addEventListener("resize", place);
   </script>
