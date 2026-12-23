@@ -9,6 +9,8 @@ import { OS, runs, targets } from "../lib/matrix.mjs";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
 import Figures from "../components/Figures.astro";
 import Voices from "../components/Voices.astro";
+import People from "../components/People.astro";
+import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
 import overview from "../../../docs/screenshots/project-overview.png";
 import globe from "../../../docs/screenshots/hosts-globe.png";
@@ -31,6 +33,9 @@ const all = linux.length * checks.length;
 const last = linux.map((t) => runs[t.id].date).sort().at(-1);
 const day = new Date(last).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const newest = JSON.parse(readFileSync(".release.json", "utf8"));
+const { contributors, sponsors } = JSON.parse(readFileSync(".people.json", "utf8"));
+// A name without a picture is on the sponsor page only.
+const shown = sponsors.some((s) => s.level > 0 && s.name);
 const t = landing(lang, {
   version: newest.tag.slice(1),
   release: RELEASE.slice(1), repository: REPOSITORY, macos: OS.darwin, windows: OS.windows,
@@ -95,6 +100,18 @@ const pictures = [transfers, info, hosts, channels];
     <h2>{t.limits.h}</h2>
     <ul>{t.limits.items.map((item) => <li set:html={item} />)}</ul>
   </section>
+
+  <section class="wrap people">
+    <h2>{t.people.contributors}</h2>
+    <People people={contributors} />
+  </section>
+  <section class="wrap people last">
+    <div>
+      <h2>{t.people.sponsors}</h2>
+      {shown && <p class="small soft" set:html={t.people.more} />}
+    </div>
+    {shown ? <Sponsors sponsors={sponsors} t={t} /> : <p class="soft" set:html={t.people.none} />}
+  </section>
 </Base>
 <style>
   .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px 64px; align-items: start; padding-block: 48px 72px; }
@@ -127,14 +144,20 @@ const pictures = [transfers, info, hosts, channels];
   .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; margin-top: 112px; padding-top: 48px; border-top: 1px solid var(--color-border); }
   .limits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 32px 64px; margin-block: 96px 112px; }
   .evidence { margin-bottom: 0; }
+  .people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 24px 64px; align-items: start; }
+  .people > div { display: grid; gap: 14px; }
+  .people.last { margin-block: 72px 112px; }
+  .people :global(p a) { color: var(--color-text-primary); }
   .limits ul { list-style: none; padding: 0; border-top: 1px solid var(--color-border); }
   .limits li { padding-block: 16px; border-bottom: 1px solid var(--color-border); color: var(--color-text-secondary); }
   .limits :global(strong) { color: var(--color-text-primary); font-weight: 500; }
   @media (max-width: 900px) {
-    .hero, .split, .split.flip, .trio, .limits { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .hero, .split, .split.flip, .trio, .limits, .people { grid-template-columns: minmax(0, 1fr); gap: 32px; }
     .hero { padding-block: 40px; }
     .split, .trio { padding-top: 64px; }
     .trio, .limits { margin-top: 64px; }
+    .people { gap: 24px; }
+    .people.last { margin-block: 56px 72px; }
     .trio { padding-top: 40px; }
     .split.flip > div:not(.crop) { order: 0; }
     .line { grid-template-columns: 82px minmax(0, 1fr); }

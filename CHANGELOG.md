@@ -427,6 +427,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (website) The first page shows the project's figures on GitHub in the
   first screen, read during the build, and further down comments of users
   about version 1. Its button leads to the quick start (#493).
+- (website) The first page shows the contributors and the sponsors with their
+  pictures, fetched during the build. The sponsor page has three levels, for 5,
+  25 and 100 USD a month, and the past sponsors (#493).
 - (website) The first page shows six screens of the web UI, one after the
   other (#493).
 - (docs) [Install](docs/install.md): one page, in English and Chinese, with

@@ -1,0 +1,28 @@
+---
+// Contributors, small and past sponsors: a picture with the name beside it.
+// The build fetched the pictures (scripts/people.mjs); the visitor's browser
+// asks nobody else.
+const { people, rel, logos = false } = Astro.props;
+---
+<ul>
+  {people.map((p) => {
+    const Tag = p.link ? "a" : "div";
+    return <li><Tag class="person" href={p.link ?? undefined} rel={p.link ? rel : undefined}>
+      <span class:list={["picture", { logos, light: p.picture?.light }]}>
+        {p.picture ? <img src={`/people/${p.id}.webp`} alt="" width={p.picture.width} height={p.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{[...p.name][0].toUpperCase()}</span>}
+      </span>
+      <span class="name">{p.name}</span>
+    </Tag></li>;
+  })}
+</ul>
+<style>
+  ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(172px, 100%), 1fr)); gap: 16px 12px; }
+  .person { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.3; text-decoration: none; }
+  a.person:hover .name { text-decoration: underline; }
+  .name { min-width: 0; overflow-wrap: anywhere; }
+  .picture { flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: 50%; background: var(--color-surface); font-size: 18px; font-weight: 500; color: var(--color-text-secondary); }
+  .logos { border-radius: var(--radius-md); }
+  .light { background: #f5f5f5; }
+  img { width: 100%; height: 100%; object-fit: contain; }
+  @media (max-width: 480px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .person { gap: 10px; font-size: 13px; } }
+</style>

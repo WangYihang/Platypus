@@ -86,6 +86,11 @@ comments:
   contributor: contributor
   original: Original
   translation: "Translation: "
+people:
+  contributors: Contributors
+  sponsors: Sponsors
+  more: '<a href="/sponsor/">Sponsor page</a>'
+  none: 'Past sponsors, the levels and other ways to help are on the <a href="/sponsor/">sponsor page</a>.'
 limits:
   h: Before you start
   items:

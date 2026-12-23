@@ -1,0 +1,45 @@
+---
+// The present sponsors: large logos, medium ones, small pictures. `all` adds
+// the names of those who give less, and is for the sponsor page. The links are
+// "sponsored", as search engines ask for links that came with money.
+import People from "./People.astro";
+const { sponsors, t, all = false } = Astro.props;
+const on = (level) => sponsors.filter((s) => s.level === level && s.name);
+const names = on(0), unnamed = sponsors.filter((s) => s.level !== null && !s.name).length;
+---
+<div class="levels">
+  {[["large", on(100)], ["medium", on(25)]].map(([size, list]) => list.length > 0 && (
+    <ul class={size}>
+      {list.map((s) => {
+        const Tag = s.link ? "a" : "div";
+        return <li><Tag class="sponsor" href={s.link ?? undefined} rel={s.link ? "sponsored" : undefined}>
+          <span class:list={["picture", { light: s.picture?.light }]}>
+            {s.picture ? <img src={`/people/${s.id}.webp`} alt="" width={s.picture.width} height={s.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{[...s.name][0].toUpperCase()}</span>}
+          </span>
+          <span class="name">{s.name}</span>
+        </Tag></li>;
+      })}
+    </ul>
+  ))}
+  {on(5).length > 0 && <People people={on(5)} rel="sponsored" logos />}
+  {all && names.length > 0 && <p class="soft">{t.also} {names.map((s) => s.name).join(t.comma)}</p>}
+  {all && unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.one : t.more.replace("[n]", unnamed)}</p>}
+</div>
+<style>
+  .levels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  ul { list-style: none; padding: 0; display: grid; gap: 20px 16px; }
+  .large { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+  .medium { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); }
+  .sponsor { display: grid; gap: 8px; text-decoration: none; }
+  .large .sponsor { max-width: 400px; }
+  .medium .sponsor { max-width: 240px; }
+  a.sponsor:hover .name { text-decoration: underline; }
+  .picture { display: grid; place-items: center; height: 96px; padding: 16px; font-size: 32px; font-weight: 500; color: var(--color-text-secondary); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .large .picture { height: 152px; padding: 24px; font-size: 48px; }
+  .light { background: #f5f5f5; }
+  img { width: auto; height: auto; max-width: 100%; max-height: 62px; object-fit: contain; }
+  .large img { max-width: min(100%, 260px); max-height: 96px; }
+  .name { font-size: 14px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
+  .large .name { font-size: 16px; }
+  @media (max-width: 480px) { .medium { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

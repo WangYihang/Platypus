@@ -1,0 +1,177 @@
+{
+  "contributors": [
+    {
+      "key": "github:WangYihang",
+      "id": "github-16917636",
+      "name": "WangYihang",
+      "link": "https://github.com/WangYihang",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:TheRemote",
+      "id": "github-15236457",
+      "name": "TheRemote",
+      "link": "https://github.com/TheRemote",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:EddieIvan01",
+      "id": "github-33752542",
+      "name": "EddieIvan01",
+      "link": "https://github.com/EddieIvan01",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:lnyzx",
+      "id": "github-12728068",
+      "name": "lnyzx",
+      "link": "https://github.com/lnyzx",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:yeya24",
+      "id": "github-25150124",
+      "name": "yeya24",
+      "link": "https://github.com/yeya24",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:zsxsoft",
+      "id": "github-2398785",
+      "name": "zsxsoft",
+      "link": "https://github.com/zsxsoft",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:Astranix593",
+      "id": "github-147008501",
+      "name": "Astranix593",
+      "link": "https://github.com/Astranix593",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:Diazole",
+      "id": "github-22613475",
+      "name": "Diazole",
+      "link": "https://github.com/Diazole",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:monkeywithacupcake",
+      "id": "github-7316730",
+      "name": "monkeywithacupcake",
+      "link": "https://github.com/monkeywithacupcake",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:smidgedy",
+      "id": "github-32331364",
+      "name": "smidgedy",
+      "link": "https://github.com/smidgedy",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:mte0",
+      "id": "github-72248782",
+      "name": "mte0",
+      "link": "https://github.com/mte0",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:tlmn0321",
+      "id": "github-193265174",
+      "name": "tlmn0321",
+      "link": "https://github.com/tlmn0321",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    },
+    {
+      "key": "github:undefined-moe",
+      "id": "github-29992205",
+      "name": "undefined-moe",
+      "link": "https://github.com/undefined-moe",
+      "picture": {
+        "width": 96,
+        "height": 96,
+        "light": false
+      }
+    }
+  ],
+  "sponsors": [
+    {
+      "key": "opencollective:guest-b542e157",
+      "id": "opencollective-guest-b542e157",
+      "name": "protect",
+      "link": null,
+      "periods": [
+        {
+          "from": "2024-09-14",
+          "until": "2024-10-14",
+          "yearly": 4800
+        }
+      ],
+      "picture": null
+    },
+    {
+      "key": "opencollective:guest-cf3babdf",
+      "id": "opencollective-guest-cf3babdf",
+      "name": "",
+      "link": null,
+      "periods": [
+        {
+          "from": "2021-05-03",
+          "until": "2022-05-03",
+          "yearly": 500
+        }
+      ],
+      "picture": null
+    }
+  ]
+}

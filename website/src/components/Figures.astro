@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { REPOSITORY } from "../../site.config.mjs";
 const { t, lang } = Astro.props;
-const f = JSON.parse(readFileSync(".figures.json", "utf8"));
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+const f = { ...read(".figures.json"), contributors: read(".people.json").contributors.length };
 const n = (x) => x.toLocaleString("en-US");
 const day = new Date(f.day).toLocaleDateString(lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const values = { day, since: f.since, downloads1: n(f.downloads - f.downloads2), downloads2: n(f.downloads2) };

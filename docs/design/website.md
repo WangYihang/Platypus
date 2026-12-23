@@ -24,7 +24,7 @@ The address is in one place, `website/site.config.mjs`. Pages link from the root
 | `/plugins/`, `/plugins/<function>/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
-| `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the supporters by hand from Open Collective |
+| `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the sponsors from Open Collective |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…` | The guides, for main and for each release | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
 | `/docs/install/` | The shortest commands for each way to run the server | `docs/install.md`; the quick start takes its commands from it |
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
@@ -49,6 +49,25 @@ A mark opens a box with the version that first had the feature on that system, t
 ## Figures and comments
 
 The figures on the first page are in the first screen, below the buttons (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original, and all of them are about version 1. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+
+## Contributors and sponsors
+
+`scripts/people.mjs` asks GitHub and Open Collective during the build and writes `.people.json` and the pictures in `public/people/`, so that a visitor's browser asks nobody else. When one of them does not answer, or a picture is missing, the copy in `data/people.json` and `data/people/` is used; `pnpm people:save` writes it. The number of contributors among the figures is the length of this list. The README shows `/people/contributors.png`, all contributors in one picture, made by the same script.
+
+Contributors are in GitHub's order, without bots. Who gave money without a name, as "Guest" or "Incognito", is only counted.
+
+**Levels.** `scripts/sponsors.mjs` works them out from the payments in the public GraphQL API of Open Collective, in US dollars: 5, 25 and 100 a month.
+
+- A monthly payment counts for one month, a yearly one and a one-off one for 12 months at a twelfth. What runs at the same time is added up.
+- Of a payment that repeats, only the last one counts. While it goes on, it lasts 7 days longer, for cards that are charged late. A cancelled or paused one ends with the time that was paid.
+- Payments that were refunded or are disputed do not count.
+- The end is a day of the month in UTC, and the first day without the level.
+
+The level is worked out at the build, and the site is built on a push to main only. Without a push, a level starts late and ends late; the sponsor page says that a change can take some days.
+
+**By hand.** `data/people.yaml` leaves somebody out, changes the name, the link, the logo or the level up to a day, and adds sponsors from outside of Open Collective. It is also for people who ask not to be shown. Everybody who pays appears by himself with the next build, and there are accounts that sponsor projects only to get a link; look at the list in the build log.
+
+Names, links and pictures come from strangers. Pictures are taken from `avatars.githubusercontent.com` and `images.opencollective.com` only, read only as JPEG, PNG, GIF or WebP, and made again as small WebP files, so an SVG is never passed on. Links must be https; those of sponsors have `rel="sponsored"`, as search engines ask for links that came with money. A dark logo without a ground of its own gets a light tile.
 
 ## Install
 

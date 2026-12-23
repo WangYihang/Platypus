@@ -84,6 +84,11 @@ comments:
   contributor: 贡献者
   original: 原文
   translation: 译文：
+people:
+  contributors: 贡献者
+  sponsors: 赞助者
+  more: '<a href="/zh/sponsor/">赞助页面</a>'
+  none: '曾经的赞助者、赞助等级和其他帮助方式见<a href="/zh/sponsor/">赞助页面</a>。'
 limits:
   h: 开始之前
   items:
