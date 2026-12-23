@@ -223,6 +223,7 @@ export async function waitForSessions(
 export interface HostResp {
     id: string;
     project_id: string;
+    agent_id?: string;
     hostname?: string;
     online: boolean;
 }
@@ -275,6 +276,22 @@ export async function waitForHosts(
     throw new Error(
         `expected ≥${min} host(s) in project ${projectID} within ${timeoutMs}ms (saw ${last.length})`,
     );
+}
+
+// waitForCommands waits until a new host can run commands and shells. It is
+// online first; the server installs the plugin for them seconds later.
+export async function waitForCommands(backendURL: string, token: string, projectID: string, hostID: string): Promise<void> {
+    let last = "";
+    for (const deadline = Date.now() + 30_000; Date.now() < deadline; ) {
+        const agent = (await listProjectHosts(backendURL, token, projectID)).find((h) => h.id === hostID)?.agent_id;
+        const r = await fetch(`${backendURL}/api/v1/projects/${projectID}/agents/${agent}/plugins`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        last = await r.text();
+        if (r.ok && last.includes("com.platypus.sys-process")) return;
+        await new Promise((res) => setTimeout(res, 250));
+    }
+    throw new Error(`host ${hostID} has no plugin for commands: ${last}`);
 }
 
 // waitForBackend polls the login endpoint until it returns 401 (rather

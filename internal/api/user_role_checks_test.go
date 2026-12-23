@@ -47,7 +47,6 @@ type userChecks struct {
 func newUserChecks(t *testing.T, db *storage.DB) *userChecks {
 	t.Helper()
 	ctx := context.Background()
-	user.SetPasswordHashCostForTest(t, 4)
 	root := seedUserForAPITest(t, db, "root", user.RoleAdmin)
 	project := seedProjectForAPITest(t, db, "p", root)
 	for name, role := range map[string]user.Role{

@@ -2,6 +2,10 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
+// Node keeps the compiled code of jsdom and the like, which every test file
+// loads anew.
+process.env.NODE_COMPILE_CACHE ??= path.resolve(import.meta.dirname, "node_modules/.cache/node");
+
 // Apart from vite.config.ts, which is about the build.
 export default defineConfig({
     plugins: [react()],
@@ -23,6 +27,7 @@ export default defineConfig({
     test: {
         environment: "jsdom",
         globals: false,
+        maxWorkers: "100%", // the default leaves one core idle
         setupFiles: ["./src/test/setup.ts"],
         include: ["src/**/*.{test,spec}.{ts,tsx}", "vite/**/*.test.ts"],
         // Vitest blanks CSS by default; designTokens.test.ts reads it.

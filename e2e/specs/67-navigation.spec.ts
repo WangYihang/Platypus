@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures/test";
 import { fillLogin, loginAsAdmin, loginAsMember } from "../fixtures/auth";
-import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL, baseURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, ADMIN_USERNAME, BACKEND_PORT, backendURL, baseURL } from "../fixtures/env";
 import { fakeAlerts } from "../fixtures/alerts";
 import { fakeInspections } from "../fixtures/inspections";
 import { fakeFleet } from "../fixtures/fleet";
@@ -178,10 +178,10 @@ test("the server's figures are on the Admin page, and the status bar is quiet", 
     expect(await version.textContent()).not.toMatch(/^vv/);
 
     const bar = page.getByTestId("status-bar");
-    await expect(bar).toHaveText(/^Connected to 127\.0\.0\.1:7332\d+ msTransfers$/);
+    await expect(bar).toHaveText(new RegExp(`^Connected to 127\\.0\\.0\\.1:${BACKEND_PORT}\\d+ msTransfers$`));
     // The server goes away.
     await page.route(/\/api\/v1\/info$/, (route) => route.abort());
-    await expect(bar.getByRole("status")).toHaveText("Cannot reach 127.0.0.1:7332", { timeout: 10_000 });
+    await expect(bar.getByRole("status")).toHaveText(`Cannot reach 127.0.0.1:${BACKEND_PORT}`, { timeout: 10_000 });
 });
 
 test("the keyboard can skip the header, and headings and landmarks are in order", async ({ page }) => {

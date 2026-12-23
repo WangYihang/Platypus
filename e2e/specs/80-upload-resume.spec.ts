@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Page } from "@playwright/test";
 
-import { loginAsAdmin, openBaselineHost } from "../fixtures/auth";
+import { loginWithForm, openBaselineHost } from "../fixtures/auth";
 import { killBackend, restartBackend } from "../fixtures/backend";
 import { type Line, openLine } from "../fixtures/line";
 import { expect, test } from "../fixtures/test";
@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
     target = path.join(remote, "big.bin");
     writeFileSync(src, randomBytes(SIZE));
     line = await openLine(10 * MiB);
-    await loginAsAdmin(page, line.url);
+    await loginWithForm(page, line.url);
     await openBaselineHost(page);
     await page.getByRole("button", { name: "Edit path" }).click();
     await page.getByLabel("Go to path").fill(remote);
