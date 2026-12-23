@@ -26,7 +26,7 @@ It is off until both are on:
    (permission `projects:settings`). List the [targets](#allowed-targets)
    there as well: without any, a tunnel leads nowhere.
 
-![The port forwarding settings of a project](screenshots/port-forwarding-settings.png)
+![The port forwarding settings of a project](screenshots/port-forwarding-settings.webp)
 
 Then everyone whose role has `tunnels:open` can open tunnels through every
 host of the project to every target in the list. The built-in roles
@@ -101,7 +101,7 @@ Get `platypus-cli` for your system from the
 [releases](https://github.com/WangYihang/Platypus/releases), in the version
 of your server. Then, on the host's page under **Port forwarding**:
 
-![Opening a tunnel on the page of a host](screenshots/port-forwarding-host.png)
+![Opening a tunnel on the page of a host](screenshots/port-forwarding-host.webp)
 
 1. Choose **One target** and write it as the host sees it, such as
    `db.internal:5432`, or `localhost:5432` for the host itself. Or choose

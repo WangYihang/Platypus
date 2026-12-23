@@ -9,6 +9,7 @@
 *.ico    binary
 *.gif    binary
 *.jpg    binary
+*.webp   binary
 *.webm   binary
 *.wasm   binary
 *.minisig binary

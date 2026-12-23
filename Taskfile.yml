@@ -536,7 +536,7 @@ tasks:
       over a seeded database), the bounded MCP views paged to the end,
       and the collection loops at their caps through a fake agent.
       Packages run one at a time; datasets are built per run, so a run
-      takes several minutes. docs/host-inventory.md#limits-and-scaling
+      takes several minutes. docs/design/performance.md
       records the numbers.
         sqlite    storage, operations and inventory on a SQLite file
         postgres  storage and operations on PostgreSQL: the server at
@@ -558,8 +558,9 @@ tasks:
     desc: 'Server, database and agent under the load of a fleet  [-- sqlite 1000 | postgres 1000 | agent | agent-busy]'
     summary: |
       Measures the binaries of this tree against the targets of
-      docs/design/performance.md and prints a table (scripts/loadtest).
-      Linux only. docs/performance.md has the last numbers.
+      docs/design/performance.md, which also has the last numbers, and
+      prints a table (scripts/loadtest).
+      Linux only.
         sqlite N    N simulated hosts, a year of data, on SQLite
         postgres N  the same on PostgreSQL: the server at
                     PLATYPUS_PERF_POSTGRES_URL, else a postgres:17 container
@@ -765,10 +766,11 @@ tasks:
         vars: { SCRIPT: 'e2e {{.CLI_ARGS}}' }
 
   e2e:screenshots:
-    desc: Retake the images in docs/screenshots (nothing else writes them)
+    desc: Retake the images in docs/screenshots and docs/zh/screenshots (nothing else writes them)
     summary: |
       Boots the same stack as e2e:run and runs e2e/screenshots/ instead of
-      the suite. Look at the images before you commit them.
+      the suite. Look at the images before you commit them. The Chinese ones
+      need a Chinese font, such as fonts-noto-cjk.
     cmds:
       - task: _e2e
         vars: { SCRIPT: screenshots }
@@ -1138,7 +1140,7 @@ tasks:
       - '{{.GO}} vet ./...'
       - '{{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...'
       # Reject destructive statements in new migrations (first piece of #438,
-      # zero-downtime rolling upgrades); see docs/database.md.
+      # zero-downtime rolling upgrades); see docs/design/postgres.md.
       - internal/storage/migrations/lint.sh
 
   _lint:desktop:

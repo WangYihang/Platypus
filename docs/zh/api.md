@@ -1,0 +1,189 @@
+# 使用 REST API
+
+写给使用 Platypus 服务端的脚本和程序。网页界面用的也是这套 API。AI 客户端请用 [MCP](mcp.md)。
+如果想在发生事情时收到通知，见 [webhook](alert-webhook.md)。
+
+* [第一次调用](#第一次调用)
+* [令牌](#令牌)
+* [错误](#错误)
+* [列表和分页](#列表和分页)
+* [限制](#限制)
+* [耗时较长的任务](#耗时较长的任务)
+* [哪些内容保持不变](#哪些内容保持不变)
+
+所有接口都写在 [swagger.yaml](../swagger.yaml) 里（也有 [JSON](../swagger.json) 版本）。运行中的服务端在
+`/swagger/index.html` 显示它。
+
+Python 有现成的[客户端](../../sdk/python/README.md)，支持分页和重试，并按错误代码区分错误。
+
+如果要为其他语言生成客户端：每个接口都有一个 `operationId`，例如 `list_hosts`。它是这个操作的名称；如果有对应的 [MCP](mcp.md) 工具，
+两者名称相同。它和接口本身一样[保持不变](#哪些内容保持不变)。
+
+## 第一次调用
+
+在网页界面的**账号 → 令牌**里创建一个令牌，权限选 `projects:read` 和 `hosts:read`；最后一个调用还需要 `hosts:exec`。
+
+```sh
+SERVER=https://platypus.example.com
+printf 'Token: '; read -rs TOKEN; echo          # not in the shell's history
+api() { curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' "$@"; }
+
+api "$SERVER/api/v1/projects" | jq -r '.projects[] | "\(.id) \(.name)"'
+PROJECT=...                                      # one of those ids
+
+api "$SERVER/api/v1/projects/$PROJECT/hosts?limit=200" | jq -r '.hosts[] | "\(.agent_id) \(.hostname)"'
+AGENT=...
+
+api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
+  -d '{"command":"uname","args":["-a"]}' | jq -r .stdout
+```
+
+如果服务端使用自己的证书颁发机构，还需要 `--cacert`。不要用 `curl -k`：那样中间人就能读到令牌。
+
+命令以错误退出时，返回的状态码仍是 200：请看 `exit_code`；命令没能启动时看 `error`（这时 `exit_code` 是 0）。
+这里的输出是文本，批量命令的结果里则是 base64。
+
+## 令牌
+
+用 `Authorization: Bearer <token>` 发送令牌。脚本请使用**个人访问令牌**（`pat_…`），不要用密码：
+
+* 它能做的事，必须在它的权限范围（*scopes*）内，**并且**你在那个项目里的角色也允许。只给脚本需要的权限，
+  见[所有权限](permissions.md#内置角色)。
+* 有效期是 90 天，可以另外选择，最长一年。令牌只显示一次。
+* 你随时可以在**账号 → 令牌**里吊销它。
+
+也可以用 API 创建：`POST /api/v1/account/pat`，带上 `name`、`scopes` 和 `ttl_seconds`。这需要用户登录后的会话，
+令牌不能用来创建另一个令牌。
+
+## 错误
+
+所有错误都是 JSON，一定有这两个字段：
+
+```json
+{"error": "agent web-1 not connected", "code": "offline"}
+```
+
+* **`code` 给程序用。** 它不会改变，请用它来判断。
+* **`error` 给人看。** 可以显示或写进日志，但不要用来判断：任何版本都可能修改它。
+* 一个代码总是对应同一个 HTTP 状态码。遇到不认识的代码时，按状态码处理，因为以后可能增加新的代码。
+* 如果响应体不是这样的 JSON，它就不是 API 返回的，而是来自前面的代理。
+
+| 代码 | 状态码 | 含义 | 可以重试吗 |
+|---|---|---|---|
+| `invalid_argument` | 400 | 请求的格式不对，或者有不允许的值。 | 否 |
+| `manifest_not_signed` | 400 | 插件的签名没有包括 `plugin.yaml`。 | 重新给插件签名后 |
+| `unauthenticated` | 401 | 没有有效的会话或访问令牌。 | 登录后 |
+| `forbidden` | 403 | 角色或令牌不允许这样做。`permission` 写明缺少哪个权限。 | 否 |
+| `not_found` | 404 | 不存在，或者调用者无权知道它存在。 | 否 |
+| `offline` | 404 | 主机的 agent 没有连接。 | 主机恢复在线后 |
+| `canceled` | 408 | 有人取消了传输。 | 否 |
+| `request_timeout` | 408 | 没有在规定时间内收到完整的请求体。 | 是 |
+| `conflict` | 409 | 当前的状态不允许这样做。 | 否 |
+| `already_exists` | 409 | 名称已被使用。 | 否 |
+| `already_running` | 409 | 已经有一个这样的任务在运行：`active_job_id`。 | 那个任务结束后 |
+| `needs_agent_upgrade` | 409 | agent 的版本太旧，不支持这个插件或任务：`missing`。 | 升级 agent 后 |
+| `unsupported_plugin` | 409 | 没有任何 agent 能运行这个插件：`missing`。 | 否 |
+| `publisher_not_trusted` | 409 | 服务端不信任这个插件的发布者：`key_id`。 | 信任这个密钥后 |
+| `publisher_key_conflict` | 409 | 服务端已经有这个 key id，但对应的是另一个密钥：`key_id`。 | 否 |
+| `scope_change_needs_approval` | 409 | 插件要求的权限比以前多：`scope_change`。 | 带上批准 |
+| `upload_position` | 409 | 上传的位置不对：`upload`。 | 从响应里给出的位置继续 |
+| `gone` | 410 | 曾经存在，已经永久删除。 | 否 |
+| `too_large` | 413 | 请求超过服务端允许的大小。 | 否 |
+| `range_not_satisfiable` | 416 | 请求的字节范围超出了文件。 | 否 |
+| `rate_limited` | 429 | 请求太多。 | 等待 `Retry-After` 指定的时间后 |
+| `internal` | 500 | 服务端出错。原因写在它的日志里，不在响应里。 | 只有读取可以 |
+| `unsupported` | 501 | agent 的版本太旧，或者它的系统做不到。 | 升级 agent 后 |
+| `upstream` | 502 | agent 或其他服务出错，或返回了错误。 | 只有读取可以：修改可能已经生效 |
+| `plugin_not_installed` | 502 | 主机上没有安装做这件事的插件：`plugin_id`。 | 安装插件后 |
+| `unavailable` | 503 | 服务端太忙，或者正在停止。 | 是，稍等一会儿 |
+| `not_configured` | 503 | 服务端没有配置这个功能。 | 否，请联系服务端的运维人员 |
+| `timeout` | 504 | 没有在规定时间内得到响应。 | 只有读取可以：修改可能已经生效 |
+| `no_space` | 507 | 主机的磁盘空间不够。 | 腾出空间后 |
+
+有两种情况要特别注意：
+
+* **不要重试 `not_configured`。** 很多 HTTP 库遇到 503 都会自动重试，请让它先看代码。在有人修改服务端的设置之前，结果都一样。
+* **遇到 `upstream` 或 `timeout` 后，先检查，再重复修改。** 请求可能已经到达主机。
+
+```python
+answer = requests.post(url, headers=headers, json=body)
+if answer.ok:
+    return answer.json()
+code = answer.json().get("code") if "json" in answer.headers.get("Content-Type", "") else None
+if code == "rate_limited":
+    time.sleep(int(answer.headers.get("Retry-After", 1)))  # and try again
+elif code == "offline":
+    skip(host)
+else:
+    raise RuntimeError(f"{answer.status_code} {code}: {answer.text}")
+```
+
+一次对很多主机的调用，只要调用本身没有问题，就返回 200 或 202。每台主机有自己的结果，使用另一套代码
+（见[批量操作](hosts.md#批量任务)）。
+
+agent 的连接、安装脚本、健康检查和 `/api/v1/mcp` 有各自的格式。
+
+## 列表和分页
+
+会不断增长的列表默认一次返回 50 行，可以用 `?limit=` 指定，最多 200 行。如果还有更多，响应里有 `next_cursor`：
+把它放进 `?cursor=`，其他筛选条件不变，再请求一次。没有 `next_cursor` 就是最后一页。
+
+```sh
+cursor=
+while :; do
+  page=$(api "$SERVER/api/v1/projects/$PROJECT/hosts?limit=200&cursor=$cursor") || break
+  jq -r '.hosts[].hostname' <<<"$page"
+  cursor=$(jq -r '.next_cursor // empty' <<<"$page")
+  [ -n "$cursor" ] || break
+done
+```
+
+不要解析 cursor 的内容，也不要自己构造或长期保存它。损坏的 cursor 会得到 400。少数列表的分页方式不同
+（用 `offset`，或者 `limit` 可以更大），在 [swagger.yaml](../swagger.yaml) 里有说明。
+
+## 限制
+
+| 内容 | 限制 |
+|---|---|
+| 在主机上执行、或者一次读取很多数据的调用：命令、修改文件、批量调用、采集和导出主机资产 | 每个用户可以连续调用 30 次，之后每秒 10 次。同一个用户的所有令牌和 MCP 合在一起计算。 |
+| 登录失败 | 每个用户名加地址每分钟 5 次。连续失败 10 次后，这个用户名会被锁定，开始是 30 秒，最长 15 分钟。同一个地址对所有用户名合计每分钟 60 次。 |
+| 修改密码时输错当前密码 | 每个会话每分钟 5 次 |
+| 一次批量调用的主机数 | 500 |
+| 请求体的大小 | 1 MiB，或运维人员用 `--max-request-size` 设置的值；登录是 16 KiB，插件是 96 MiB，写入主机的文件没有限制。超过时返回 413 `too_large`。 |
+| 发送请求体的时间 | 30 秒，插件和文件除外。超过时返回 408 `request_timeout`。 |
+| 一条命令的运行时间 | 30 秒，可以用 `timeout_ms` 修改，最长 5 分钟 |
+| 批量命令为每台主机保存的输出 | `stdout` 和 `stderr` 各 16 KiB |
+
+超过前三项限制时，返回 429 `rate_limited`，`Retry-After` 里是需要等待的秒数。普通的读取没有限制。
+不要过于频繁地请求列表；`GET .../hosts` 会返回 `ETag`，内容没有变化时，带 `If-None-Match` 的请求会得到 304。
+
+## 耗时较长的任务
+
+在很多主机上运行命令、升级 agent 和安装插件都是**批量任务**。启动时加上 `"async": true`，会返回 202 和这个任务。
+即使你的脚本或服务端停止，任务也会继续。
+
+```sh
+task=$(api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/bulk/exec" \
+  -d '{"agent_ids":["'"$AGENT"'"],"command":"uptime","async":true}' | jq -r .id)
+tasks="$SERVER/api/v1/projects/$PROJECT/bulk_tasks"
+
+while state=$(api "$tasks/$task") && [ "$(jq -r .state <<<"$state")" != finished ]; do sleep 2; done
+api "$tasks/$task/hosts?state=failed,offline,unknown" | jq '.hosts'
+```
+
+`unknown` 表示服务端无法确定命令是否运行过。取消、重试和所有状态见[批量任务](hosts.md#批量任务)。
+
+升级 agent（`agent_upgrades`）总是返回 202。在一台主机上长时间运行的插件任务是*可续传的任务*（`resumable-jobs`），
+用同样的方法查询进度。
+
+## 哪些内容保持不变
+
+API 的版本就是服务端的版本，遵循[语义化版本](https://semver.org)。在同一个主版本（2.x）内：
+
+* 接口、它的 `operationId`、字段、查询参数和错误代码不会删除、改名或改变含义，错误代码对应的状态码也不变。
+* 现在有效的请求以后仍然有效：新增的参数都是可选的。
+* 随时可能**增加**：接口、字段、错误代码，以及 `state` 这类字段的取值。遇到不认识的，请忽略。
+* 打算删除的内容，会先在[更新日志](../../CHANGELOG.md)和 API 说明里标记为弃用，最早在之后的主版本里才删除。
+
+**不作保证的：** `error` 和其他给人看的文字、JSON 字段的顺序、cursor 的内容、各种限制和默认值、只供 agent 使用的接口，
+以及 [swagger.yaml](../swagger.yaml) 里没有的任何内容。修复安全问题时，如果没有其他办法，也可能打破这些保证，更新日志里会说明。

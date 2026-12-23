@@ -61,7 +61,7 @@ known vulnerabilities (CVE), and a restart that cannot be told, as in a
 container, does not count.
 
 `changed_files` judges the last
-[check of the files](host-inventory.md#changed-programs-and-libraries), which
+[check of the files](inventory/software.md#changed-programs-and-libraries), which
 runs only when someone asks for it on the page of the host. Its age counts, not
 that of the collection. It is `unknown` when nobody has asked yet, when the
 last check is too old, or when it could not read some of the programs.

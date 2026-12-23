@@ -5,11 +5,11 @@
 
 ## 先做这几件事
 
-1. **立刻创建第一个管理员**，使用很长的随机密码。在此之前，任何拿到一次性密钥（数据目录里的 `bootstrap.secret`）的人，
+1. **立刻创建第一个管理员**，使用很长的随机密码。在此之前，任何拿到首次登录用的密钥（数据目录里的 `bootstrap.secret`）的人，
    都能抢先创建。有了管理员以后，这个密钥会被删除。
 2. **不要把 KEK 和数据放在一起**，备份时也一样：同时拿到两者的人，能解开所有 CA 私钥。
    `platypus-server install`、Compose 和 Helm 已经分开存放；直接运行 `platypus-server` 时，`ca.kek` 在数据目录里，
-   日志里会有警告（`ca_kek_in_data_dir`）。见 [KEK](../configuration.md#the-ca-key-encryption-key)。
+   日志里会有警告（`ca_kek_in_data_dir`）。见 [KEK](configuration.md#ca-的密钥加密密钥kek)。
 3. **使用浏览器能验证的证书**（见[下文](#tls)）。
 4. **限制谁能访问 9443 端口。** agent 和浏览器共用这个端口。如果所有主机都在同一个网络或 VPN 里，就只在那里开放
    （`--listen 10.0.0.5:9443`、Compose 的 `PLATYPUS_BIND`、Helm 的 `networkPolicy.ingressFrom`，或防火墙）。
@@ -21,15 +21,15 @@
 | 9443 端口 | 监听所有网卡，TLS 1.2 或更新版本 | 按上面的方法限制访问 |
 | 运维端口 9464（指标、pprof、健康检查；不需要登录） | 单个文件：127.0.0.1。Compose：只在自己的网络内。Helm：本命名空间和 `networkPolicy.metricsFrom` | 绝不要对外发布 |
 | 运行用户 | `install`：非特权的系统用户，并有沙箱限制。镜像：uid 65532，没有任何 capability，根文件系统只读 | 不要用 root 直接运行 `platypus-server` |
-| 文件 | 数据目录创建时权限为 0700；密钥和一次性密钥为 0600 | 恢复备份时保持数据目录的权限 |
-| 新主机 | 等待管理员批准 | 保持 *Require admin approval* 开启 |
-| [Mesh](../agent-link.md#the-mesh) 及其局域网发现（mDNS） | 关闭；在这个设置出现之前就有的部署里是开启的 | 保持 *Admin → Settings → Mesh overlay → Run the mesh* 关闭，主机不需要它。修改后要重启服务端才生效 |
+| 文件 | 数据目录创建时权限为 0700；密钥文件和首次登录用的密钥为 0600 | 恢复备份时保持数据目录的权限 |
+| 新主机 | 等待管理员批准 | 保持*需要管理员批准*开启 |
+| [Mesh](agent-link.md#mesh-网络) 及其局域网发现（mDNS） | 关闭；在这个设置出现之前就有的部署里是开启的 | 保持*管理 → 服务端设置 → mesh 网络 → 运行 mesh 网络*关闭，主机不需要它。修改后要重启服务端才生效 |
 | Compose 可观测性 profile 里的 Grafana | `127.0.0.1:3000`，`admin` / `admin` | 第一次启动之前，在 `.env` 里设置 `GRAFANA_ADMIN_PASSWORD` |
 | 对外访问 | 从 github.com 下载 agent 和地理位置数据，并用发布公钥验证 | `PLATYPUS_RELEASE_URL=off`，或使用镜像站 |
 
 ## TLS
 
-agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的安全](../agent-link.md)）。但外层的 TLS 证书也必须有效，
+agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的安全](agent-link.md)）。但外层的 TLS 证书也必须有效，
 浏览器、安装命令和 agent 都会检查它。有三种做法：
 
 - **使用反向代理或 Ingress**，配公开受信任的证书：Compose 有[反向代理 profile](deploy-compose.md#反向代理-profile)，
@@ -44,24 +44,24 @@ agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的
 
 在你不信任的网络里，不要使用跳过 TLS 验证的安装命令。
 
-## 密钥
+## 机密信息
 
-- 用文件（`*_FILE`）传入密钥，不要把值写在 `.env` 里或命令行上（见[列表](../configuration.md#secrets-and-_file-variants)）。
+- 用文件（`*_FILE`）传入机密信息，不要把值写在 `.env` 里或命令行上（见[列表](configuration.md#机密信息和-_file-变量)）。
 - 按 Compose 部署文档里的示例设置 `PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN` 时，这个令牌永不过期、不限次数，
   还会自动批准主机。请设置 `..._TTL` 和 `..._MAX_USES`，或者去掉 `..._AUTO_APPROVE`。
 - 生产环境绝不要使用 `--dev`。
 
 ## 用户
 
+- Operator 在主机上运行命令时，用的是 agent 的账户：Linux 上通常是 root；agent 是
+  [Windows 服务](agent-link.md#作为-windows-服务运行)时是 SYSTEM。
 - 全局管理员越少越好；其他人只在需要的项目里得到一个角色。Operator 能读取和修改项目内主机上的文件，还能运行命令；
   Viewer 不能（见[内置角色](permissions.md#内置角色)）。
-- Operator 在主机上运行命令时，用的是 agent 的账户：Linux 上通常是 root；agent 是
-  [Windows 服务](hosts.md#windows-服务)时是 SYSTEM。
 - 给脚本和 MCP 客户端各自单独的个人访问令牌，只给少量权限范围，并设置到期时间。
-- [端口转发](port-forwarding.md)默认关闭。在服务端和项目里都开启之后，操作员可以打开隧道，访问项目列表中的所有目标。
+- [端口转发](port-forwarding.md)默认关闭。在服务端和项目里都开启之后，Operator 可以打开隧道，访问项目列表中的所有目标。
   较大的地址范围可能包含[云平台的元数据地址](port-forwarding.md#使用前需要知道)，也就能拿到云主机的凭据：只填写需要的地址。
   用 `--no-forwarding` 启动的 agent 从不转发。
-- *Admin → Settings → Terminal recordings* 设置哪些终端要录像。所有改动都记在活动日志里，日志可以下载。
+- *管理 → 服务端设置 → 终端录像*设置哪些终端要录像。所有改动都记在活动日志里，日志可以下载。
 
 ## 及时更新
 

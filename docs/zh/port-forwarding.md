@@ -17,19 +17,19 @@
 
 默认是关闭的，两处都开启后才能使用：
 
-1. **服务端**：*Admin → Settings → Port forwarding*（需要 `admin:settings` 权限）。
+1. **服务端**：*管理 → 服务端设置 → 端口转发*（需要 `admin:settings` 权限）。
    各种上限也在这里：每个用户、每台主机和总共能打开多少条隧道，以及隧道能保持多久。
-2. **项目**：项目里的 *Settings → Port forwarding*（需要 `projects:settings` 权限）。
+2. **项目**：项目里的*设置 → 端口转发*（需要 `projects:settings` 权限）。
    [允许的目标](#允许的目标)也在这里填写：一个都没有时，隧道连不到任何地方。
 
-![项目的端口转发设置](../screenshots/port-forwarding-settings.png)
+![项目的端口转发设置](screenshots/port-forwarding-settings.webp)
 
 之后，角色带有 `tunnels:open` 的每个人，都能通过本项目的任何主机访问列表中的所有目标。
-内置角色中，**操作员（operator）和管理员（admin）有这个权限**；你自己创建的角色只有在
-拥有 admin 的其他所有权限时才有，否则需要在 *Admin → Access control* 中添加。见[权限](permissions.md#内置角色)。
+内置角色中，**Operator 和 Admin 有这个权限**；你自己创建的角色只有在
+拥有 Admin 的其他所有权限时才有，否则需要在*管理 → 访问控制*中添加。见[权限](permissions.md#内置角色)。
 
 如果某台主机无论如何都不应转发端口，启动它的 agent 时加上 `--no-forwarding`。
-对于 [Windows 服务](../agent-link.md#as-a-windows-service)（英文），先在同一个 PowerShell 里运行下面这一行，再运行安装命令；
+对于 [Windows 服务](agent-link.md#作为-windows-服务运行)，先在同一个 PowerShell 里运行下面这一行，再运行安装命令；
 把手动启动的 agent 改为服务时也一样：
 
 ```powershell
@@ -62,7 +62,7 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
 
 **较大的地址范围可能包含云平台的元数据地址。** 云主机从 `169.254.169.254` 这样的地址
 取得自己的凭据。`0.0.0.0/0` 这样的范围就包含它，不管你原来想允许的是什么。能打开隧道的
-人，**也就是每个操作员**，都能拿到项目中任何一台云主机的凭据，并以那台主机的身份使用
+人，**也就是每个 Operator**，都能拿到项目中任何一台云主机的凭据，并以那台主机的身份使用
 云账号，隧道结束后仍然可以。Platypus 不会阻止，只会在项目设置中标出这样的条目，并在活动
 日志中标出对这些地址的连接。请只填写需要的地址。
 
@@ -80,9 +80,9 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
 ## 打开隧道
 
 从[发布页](https://github.com/WangYihang/Platypus/releases)下载适合你系统的
-`platypus-cli`，版本与服务端一致。然后打开主机页面的 **Port forwarding**：
+`platypus-cli`，版本与服务端一致。然后打开主机页面的**端口转发**：
 
-![在主机页面打开隧道](../screenshots/port-forwarding-host.png)
+![在主机页面打开隧道](screenshots/port-forwarding-host.webp)
 
 1. 选择**单个目标**，填写从主机看到的地址，例如 `db.internal:5432`；主机自己写
    `localhost:5432`。或者选择 **SOCKS 代理**，由你的程序指定目标。

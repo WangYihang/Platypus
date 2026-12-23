@@ -12,9 +12,9 @@ agent A, the server can call the plugin's exported methods on A;
 calls to agent B that doesn't have it return `plugin_not_installed`.
 
 Each plugin runs in a WebAssembly sandbox, can only do what its
-manifest declared (and what you confirmed at install time), and
-counts every call against a fuel + memory budget defined by the
-plugin author. A misbehaving plugin can't break out — worst case it
+manifest declared (and what you confirmed at install time). The
+plugin author also sets a limit for the time and the memory of each
+call. A misbehaving plugin can't break out — worst case it
 returns errors or burns its own per-call deadline.
 
 ## Trusting a publisher
@@ -215,8 +215,8 @@ can't grant more than the plugin asked for, only less.
 ## Setting up a marketplace
 
 The [official directory](#the-official-directory) is not open yet, and a new
-server has no plugin index: its **Marketplace** page says so. You do not need one for
-the built-in plugins, which hosts get automatically, nor for a plugin
+server has no plugin index: its **Marketplace** page says so. You do not need
+one for the built-in plugins, which hosts get automatically, nor for a plugin
 you [install from files](#web-ui).
 
 To list your own plugins there, publish an index and start the server
@@ -259,9 +259,9 @@ An index needs `wasm_sha256_hex` for each version; without it the version is
 listed, but not installed. With `manifest_sha256_hex` the server compares
 `plugin.yaml` as well. Addresses may be relative to that of the index.
 
-The page says whether the index is signed. Yours need not be, and a signature with a key of your own does not
-count. But when a server once got an index signed by Platypus from an address,
-it takes only signed ones from there.
+The page says whether the index is signed. Yours need not be, and a signature
+with a key of your own does not count. But when a server once got an index
+signed by Platypus from an address, it takes only signed ones from there.
 
 The keys an index lists are trusted for its plugins
 ([publisher trust](SECURITY.md#server-publisher-trust)), so use one you
@@ -505,7 +505,7 @@ is the read-only `list_plugins` tool, paged, and `plugin_updates`
 lists a project's updates; MCP cannot install, upgrade or trust
 anything ([MCP tools](../mcp.md)).
 
-System plugins (those baked into the agent build) appear in the same
+System plugins (those that come with Platypus) appear in the same
 list but are tagged differently in the desktop UI; they refuse to
 uninstall.
 
@@ -536,8 +536,8 @@ state currently lives inside the install dir so it's removed either
 way; `purge_state` is wired through for forward compatibility).
 
 System plugins return HTTP 400 + `plugin: cannot uninstall system
-plugin` — the bundled bootstrap would reinstall them on the next
-agent boot anyway.
+plugin` — the server would reinstall them the next time the agent
+connects anyway.
 
 ## Reading plugin logs
 
@@ -571,7 +571,8 @@ log + per-plugin log buffer.
 Every plugin install / uninstall / enable / invoke is recorded in the
 agent's structured log with `plugin_id`, `granted_capabilities`,
 `fuel_used`, `mem_peak_bytes`, `correlation_id`, and the operator
-who triggered the action (`actor`). The server's activity log mirrors
+who triggered the action (`actor`). `fuel_used` and `mem_peak_bytes`
+are not measured yet and always 0. The server's activity log mirrors
 the install / uninstall / enable rows for fleet-wide forensics.
 
 ## Troubleshooting

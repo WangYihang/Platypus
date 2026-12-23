@@ -4,19 +4,14 @@ import { Image } from "astro:assets";
 import Base from "./Base.astro";
 import { readRelease } from "../lib/data.ts";
 import { langOf } from "../lib/i18n.ts";
+import { picture } from "../lib/pictures.ts";
 import { runs, targets } from "../lib/matrix.ts";
 import { at, must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
 import { BASE } from "../../site.config.ts";
-// The first page shows the other screens.
-import terminal from "../../../docs/screenshots/transfers.png";
-import information from "../../../docs/screenshots/host-info.png";
-import security from "../../../docs/screenshots/host-logins.png";
-import forwarding from "../../../docs/screenshots/port-forwarding-host.png";
-import bulk from "../../../docs/screenshots/hosts-list.png";
-import alerts from "../../../docs/screenshots/alert-channels.png";
 
-const pictures = { terminal, information, security, forwarding, bulk, alerts };
+// The first page shows the other screens.
+const pictures = { terminal: "transfers", information: "host-info", security: "host-logins", forwarding: "port-forwarding-host", bulk: "hosts-list", alerts: "alert-channels" };
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const { tag } = readRelease();
 const { next, missing_in } = words("features", lang);
@@ -43,7 +38,7 @@ let n = 0;
               <p set:html={waiting ? `${mark} ${f.new}` : f.new} />
               <p class="more" set:html={f.more} />
             </div>
-            <div class="crop"><Image src={must(at(pictures, f.id), `the picture of ${f.id}`)} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
+            <div class="crop"><Image src={picture(must(at(pictures, f.id), `the picture of ${f.id}`), lang)} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
           </div>
         ))}
         {g.small && <div class="small-ones">{g.small.map((x) => <div class="words"><h3>{x.h}</h3><p>{x.p}</p><p class="more" set:html={x.more} /></div>)}</div>}

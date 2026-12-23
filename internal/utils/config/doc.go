@@ -16,7 +16,8 @@ const docHeader = `# Configuration reference
 ## How settings are resolved
 
 Every platypus-server setting can be given in three places. When the
-same setting appears in more than one, the first match wins:
+same setting appears in more than one, the first match in this order
+wins; when it appears in none, the default applies:
 
 1. a command-line flag (` + "`--external-addr host:9443`" + `)
 2. an environment variable (` + "`PLATYPUS_EXTERNAL_ADDR=host:9443`" + `)
@@ -61,14 +62,17 @@ the server, and exits non-zero after printing if validation fails.
 ### The CA key-encryption-key
 
 The server seals every project CA private key, and the stored commands
-of [bulk tasks](hosts.md#bulk-tasks), with a 32-byte key (the KEK). It
-refuses to start without one unless ` + "`--dev`" + ` is set. Pick one:
+of [bulk tasks](hosts.md#bulk-tasks), with a 32-byte key (the KEK). There
+are three ways to give it one:
 
 - ` + "`PLATYPUS_CA_KEK`" + `: 64 hex characters (` + "`openssl rand -hex 32`" + `).
 - ` + "`PLATYPUS_CA_KEK_FILE`" + `: a file holding that value (Docker or Kubernetes secret).
 - ` + "`PLATYPUS_CA_KEK_FILE`" + ` plus ` + "`PLATYPUS_CA_KEK_GENERATE=1`" + `: the
   server creates the file on first start. Convenient for containers; keep
   the file on a different volume from the data directory in production.
+
+With none of them, the server creates ` + "`<data-dir>/ca.kek`" + ` on first start
+and warns, because the key then lies beside the data it protects.
 
 ` + "`--dev`" + ` only adds conveniences for local development (cross-origin
 WebSocket upgrades for the Vite dev server, an automatic

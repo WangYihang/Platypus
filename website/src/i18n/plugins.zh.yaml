@@ -32,7 +32,7 @@ list:
   publish:
     h: 发布插件
     p:
-      - '目前还不接受提交。以后的流程是：构建插件并签名，然后提交一个 pull request，写明插件文件的地址和你的公钥。自动检查会核对校验和、验证签名，并列出插件需要的权限，每个版本还会由人审核。具体步骤见<a href="/docs/plugins/publishing/">怎样发布插件</a>。在这之前，可以按<a href="/docs/plugins/authors/">插件开发指南</a>编写插件，再用文件安装。'
+      - '目前还不接受提交。以后的流程是：构建插件并签名，然后提交一个 pull request，写明插件文件的地址和你的公钥。自动检查会核对校验和、验证签名，并列出插件需要的权限，每个版本还会由人审核。具体步骤见<a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">怎样发布插件</a>（英文）。在这之前，可以按<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）编写插件，再用文件安装。'
       - 目前还没有官方插件市场。管理员设置插件索引的地址之前，服务端的插件市场是空的。
 page:
   title: "{title}，Platypus 插件"
@@ -43,7 +43,7 @@ page:
   brings: 服务端自带这个插件，会把它装到所有适用的主机上。
   optional: 在 {systems} 上，服务端自带这个插件，但不会自动安装，需要时在主机的 Plugins 页面里添加。
   others: "<strong>这个插件由 {author} 编写，不是 Platypus 项目的作品。</strong>收录之前，有人查看过 {version} 版需要哪些权限，但这不代表代码没有问题。安装之前，请先看下面的权限。"
-  example: '<strong>这是一个示例。</strong>目前还没有官方插件市场。<a href="/docs/plugins/authors/">插件开发指南</a>说明了怎样构建它、用自己的密钥签名，以及用文件安装。'
+  example: '<strong>这是一个示例。</strong>目前还没有官方插件市场。<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）说明了怎样构建它、用自己的密钥签名，以及用文件安装。'
   may: 它可以做什么
   may_nothing: 不能对主机做任何事：不能读写文件，不能运行命令，不能访问网络，只能响应调用。
   everything: 运行 agent 的用户能访问的所有内容：

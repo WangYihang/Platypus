@@ -170,6 +170,110 @@ web-1 autostart {'host_id': '0895…', 'collected': True, 'incomplete': False, '
 web-1 containers {'host_id': '0895…', 'collected': True, 'incomplete': False, 'containers': 0, 'images': 0, …}
 ```
 
+## The messages
+
+A JSON channel sends each message as a `POST`:
+
+```json
+{
+  "version": 1,
+  "event": "alerts",
+  "delivery_id": "0197...",
+  "sent_at": "2026-12-22T05:12:09Z",
+  "text": "1 new alert in Production",
+  "project": { "id": "...", "name": "Production" },
+  "url": "https://platypus.example.com/projects/production/alerts/list",
+  "total": 1,
+  "opened": 1,
+  "resolved": 0,
+  "alerts": [
+    {
+      "id": "...",
+      "event": "opened",
+      "rule": "Login after failed attempts",
+      "kind": "login_after_failures",
+      "severity": "critical",
+      "title": "root logged in from 203.0.113.200 after 37 failed logins",
+      "host": { "id": "...", "name": "web-fra-01" },
+      "count": 1,
+      "opened_at": "2026-12-22T05:12:01Z",
+      "last_seen_at": "2026-12-22T05:12:01Z",
+      "url": "https://platypus.example.com/projects/production/alerts/list?host_id=..."
+    }
+  ]
+}
+```
+
+An alert may also have `detail`, and `resolved_at` and `resolved_reason`
+when it is over. A test has `"event": "test"` and no alerts. `total` can be
+larger than the list. The links use `--web-url`.
+
+A message about hosts has `hosts_online`, `hosts_offline` and `hosts`, next
+to alerts if there are any. Without alerts its `event` is `hosts`:
+
+```json
+"hosts_offline": 1,
+"hosts": [
+  {
+    "event": "offline",
+    "id": "...",
+    "name": "web-fra-01",
+    "since": "2026-12-22T05:11:02Z",
+    "url": "https://platypus.example.com/projects/production/hosts/..."
+  }
+]
+```
+
+`since` is the last contact of a host that is offline. `changed_at` is there
+when the host's state is another one by the time the message is sent.
+
+[Other events](alerts.md#other-events) are in `events`, next to alerts and hosts if
+there are any. Without those the `event` of the message is `events`, so read
+the lists rather than this field:
+
+```json
+"events": [
+  {
+    "id": "0197...",
+    "event": "bulk_task.ended",
+    "at": "2026-12-22T05:11:02Z",
+    "url": "https://platypus.example.com/projects/production/activity/tasks/...",
+    "actor": { "type": "user", "id": "...", "name": "alice" },
+    "task": { "id": "...", "kind": "exec", "result": "partial", "hosts": { "succeeded": 3, "failed": 1 } }
+  }
+]
+```
+
+| Field | In |
+|---|---|
+| `actor` | All. `type` is `user` (also with an access token), `agent` or `system`; `name` can be absent |
+| `host` (`id`, `name`) | `host.*`, `terminal.opened`, `plugin.*`. Absent if the host was deleted meanwhile |
+| `conflict` | `host.pending`, `true` when the host looks like one that exists |
+| `automatic` | `host.approved`, `true` when its token approved it |
+| `task` | `bulk_task.ended`. `result` is `succeeded` (all hosts), `partial`, `failed` (none) or `cancelled`; `hosts` counts them by state |
+| `plugin` (`id`, `version`, `from_version`) | `plugin.*` |
+| `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token` or `install_command` |
+| `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
+
+**Ignore fields and events you do not know: more can be added at any time.**
+`version` is raised only when a field goes away or changes its meaning.
+
+**A message can arrive twice**, for example when the answer to the first
+attempt was lost. Remember the `delivery_id` (also in `X-Platypus-Delivery`)
+of the messages you have handled, for a day at least, and skip one you know.
+An event also keeps its own `id` in every attempt and for every channel.
+
+Every request has `X-Platypus-Timestamp` (Unix seconds), and
+`X-Platypus-Delivery` with the `delivery_id`, which stays the same when a
+message is tried again. With a signing key it also has
+`X-Platypus-Signature`: `sha256=` and the hex HMAC-SHA256 of the timestamp,
+a dot and the raw body. To check it in Python:
+
+```python
+expected = "sha256=" + hmac.new(key, timestamp.encode() + b"." + body, "sha256").hexdigest()
+ok = hmac.compare_digest(expected, signature) and abs(time.time() - int(timestamp)) < 300
+```
+
 ## Before you do more
 
 The same program can do whatever the [API](api.md) can. Keep in mind:

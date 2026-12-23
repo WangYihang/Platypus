@@ -96,13 +96,13 @@ cd Platypus/deploy/compose
 
    管理员密码和令牌也可以来自 Compose secret，用 `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE` 和
    `PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_FILE` 指定。`--bootstrap-*` 参数和其余的对应关系见
-   [配置参考](../configuration.md)。
+   [配置参考](configuration.md)。
 
-5. 添加主机。点击 **Enroll agent**，会得到一行要在主机上运行的命令。执行后，主机会在 *Hosts* 里等你点击
-   **Approve** 批准；如果你事先允许它跳过批准，就不用等。主机会在一分钟内上线。
+5. 添加主机。点击**添加主机**，会得到一行要在主机上运行的命令。执行后，主机会在*主机*里等你点击
+   **批准**；如果你事先允许它跳过批准，就不用等。主机会在一分钟内上线。
 
 `docker compose ps` 显示健康状态。健康检查运行的是 `platypus-server healthcheck`，它会访问运维端口上的
-`/readyz`，检查数据库、迁移和数据目录（见[可观测性](../observability.md#probe-contract)）。
+`/readyz`，检查数据库、迁移和数据目录（见[可观测性](observability.md#健康检查)）。
 日志以 JSON 格式写到标准输出，用 `docker compose logs -f platypus-server` 查看。每个容器的日志由 json-file
 日志驱动保留 5 个文件，每个 50 MB。
 
@@ -123,7 +123,7 @@ docker compose up -d --wait
 
 ## 配置
 
-配置来自 `.env`（参考 `.env.example`）。[配置参考](../configuration.md)里的所有服务端设置，
+配置来自 `.env`（参考 `.env.example`）。[配置参考](configuration.md)里的所有服务端设置，
 也都可以写在覆盖文件的 `environment:` 下面。有几项由容器的目录和端口决定，已经在 Compose 文件里写死：
 `PLATYPUS_LISTEN=0.0.0.0:9443`、`PLATYPUS_METRICS_LISTEN=0.0.0.0:9464`、`PLATYPUS_DATA_DIR=/app/data` 和
 `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`。
@@ -140,7 +140,7 @@ docker compose up -d --wait
 | `PLATYPUS_LOG_LEVEL` | `info` | |
 | `PLATYPUS_PLUGIN_INDEX` | | 插件市场索引的 URL。 |
 | `PLATYPUS_RELEASE_URL` | `https://github.com` | 从哪里下载 agent 和地理位置数据；`off` 表示不下载。 |
-| `PLATYPUS_OBJECTS_*` | `local` | 把录像、agent 程序和插件文件存到兼容 S3 的存储桶，见[对象存储](../object-storage.md)。 |
+| `PLATYPUS_OBJECTS_*` | `local` | 把录像、agent 程序和插件文件存到兼容 S3 的存储桶，见[对象存储](object-storage.md)。 |
 | `PLATYPUS_CPUS`、`PLATYPUS_MEMORY` | `2`、`2g` | 资源上限。 |
 | `COMPOSE_PROFILES` | | `observability`、`proxy`，或两个都写，用逗号分隔。 |
 
@@ -148,7 +148,7 @@ docker compose up -d --wait
 并启用 `no-new-privileges`。容器退出后会自动重启，除非是你停止的。执行 `docker compose stop` 时，
 它有 40 秒时间处理完现有连接。
 
-其他密钥的用法和 KEK 一样：添加一个 Compose secret，再让对应设置的 `_FILE` 变量指向它。例如，在 Compose
+其他机密信息的用法和 KEK 一样：添加一个 Compose secret，再让对应设置的 `_FILE` 变量指向它。例如，在 Compose
 文件旁边新建 `docker-compose.override.yml`（Compose 会自动读取）：
 
 ```yaml
@@ -249,7 +249,7 @@ PLATYPUS_OBSERVABILITY=1
 `PLATYPUS_OBSERVABILITY=1` 会填好右列的三个服务端设置；留空的设置不会启用。如果你在 `.env` 里自己设置了其中某一个，
 就以你的为准。所以不管用不用这个 profile，服务端都可以把某类数据发到别的后端，例如 Grafana Cloud 或
 OpenTelemetry Collector。`OTEL_RESOURCE_ATTRIBUTES`（默认 `deployment.environment.name=production`）会直接传给服务端；
-采样等其他 `OTEL_*` 设置，请写在覆盖文件里。所有变量见[可观测性](../observability.md)。
+采样等其他 `OTEL_*` 设置，请写在覆盖文件里。所有变量见[可观测性](observability.md)。
 
 Grafana 监听 `127.0.0.1:3000`（端口由 `GRAFANA_PORT` 设置），用 `ssh -L 3000:127.0.0.1:3000 <host>` 访问。
 第一次登录用 `admin`/`admin`（或 `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`），登录后会要求设置新密码。
@@ -283,7 +283,7 @@ Grafana 的预置配置（`deploy/grafana/provisioning`）和仪表盘（`deploy
 `proxy` 这个 profile 会在服务端前面加上 [Caddy](https://caddyserver.com)。Caddy 从 Let's Encrypt 为
 `PLATYPUS_DOMAIN` 申请公开受信任的证书，所以该域名必须解析到这台机器，并且外部能访问它的 80 和 443 端口。
 Caddy 把所有请求转发给服务端，包括 agent 的 WebSocket。不管代理能看到什么，agent 连接始终在 Noise
-会话里端到端加密（见 [agent 连接](../agent-link.md#running-behind-a-tls-terminating-proxy)）。
+会话里端到端加密（见 [agent 连接](agent-link.md#在终止-tls-的代理后面运行)）。
 
 ```bash
 COMPOSE_PROFILES=proxy
@@ -295,7 +295,7 @@ PLATYPUS_BIND=127.0.0.1        # the server's own port stays private
 修改以后生成的安装命令会使用新地址。用旧地址注册的 agent 需要重新安装。
 
 服务端默认不信任任何代理的 `X-Forwarded-For` 请求头。所以有 Caddy 时，所有请求看起来都来自 Caddy 的地址，
-登录限速和审计日志无法区分不同的客户端。要记录客户端的真实地址，在覆盖文件里给 Caddy 指定一个 Compose
+登录限速和活动日志无法区分不同的客户端。要记录客户端的真实地址，在覆盖文件里给 Caddy 指定一个 Compose
 网络内的固定地址，再把它写进 `PLATYPUS_TRUSTED_PROXIES`：
 
 ```yaml
@@ -321,4 +321,4 @@ PLATYPUS_BIND=127.0.0.1
 Caddy 在 Compose 网络内用 TLS 连接服务端，证书是服务端自己签的，Caddy 不验证它
 （`deploy/compose/config/Caddyfile`）。如果这一段不想用 TLS，在覆盖文件里给服务端设置
 `PLATYPUS_LISTEN_PLAIN: "1"`，并把 `reverse_proxy` 的目标改成 `http://platypus-server:9443`。
-这样做以后，[mesh](../agent-link.md#the-mesh)（默认关闭）就不能用了。
+这样做以后，[mesh](agent-link.md#mesh-网络)（默认关闭）就不能用了。

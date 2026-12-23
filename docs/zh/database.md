@@ -1,0 +1,66 @@
+# 数据库
+
+服务端的所有状态都保存在一个 SQL 数据库里：
+
+| 数据库 | 适合的情况 | 怎样选用 |
+|---|---|---|
+| **SQLite**（默认） | 只有一个服务端。只有一个文件，不用另外运行别的程序。 | `--database-url` 留空，文件是 `<data-dir>/platypus.db`。要放在别的位置，用 `sqlite:/path/to.db` 或 `file:…`。 |
+| **PostgreSQL** | 运行多个副本（`--cluster`），或者你本来就在用 PostgreSQL。 | 把 `--database-url` 设为 `postgres://user:pass@host:5432/dbname?sslmode=require`。 |
+
+环境变量是 `PLATYPUS_DATABASE_URL`，配置文件的键是 `database-url`。URL 里有密码，所以在容器里请把它放进文件，
+再设置 `PLATYPUS_DATABASE_URL_FILE`（`--database-url-file`）。服务端从不把 URL 写进日志。
+
+## SQLite
+
+只有运行服务端的用户能读写这些文件（`platypus.db`、`-wal`、`-shm`），所以备份要用这个用户或 root 运行。
+每次启动时，如果文件属于这个用户，服务端会去掉其他人的权限；如果不属于它，或者所有用户都能打开数据目录，服务端会给出警告。
+在 Windows 上不检查这些。
+
+### SQLite 文件的大小
+
+删除旧数据以后，文件不会变小。新数据会先使用文件里空出来的空间，所以一般什么都不用做。
+
+要把空间还给磁盘，请先[备份](deploy-compose.md#备份和恢复)，停止服务端，再以运行服务端的用户运行：
+
+```sh
+sqlite3 /var/lib/platypus/platypus.db 'VACUUM;'
+```
+
+它会把数据库重新写一遍，需要的空闲空间最多是剩余数据的两倍：一份在临时文件目录里，一份在数据库旁边。
+在一次测试里，1.3 GB 的文件里有 0.5 GB 空闲，用 4 秒变成了 0.7 GB。
+
+## PostgreSQL
+
+Platypus 不自带 PostgreSQL。可以使用托管的数据库、由 Kubernetes operator 运行的数据库（例如
+[CloudNativePG](https://cloudnative-pg.io/) 或 [Zalando postgres-operator](https://github.com/zalando/postgres-operator)），
+或者你自己管理的数据库。然后把 URL 交给服务端：在 Compose 里设置 `PLATYPUS_DATABASE_URL`；在 Helm chart 里设置
+`secrets.databaseUrl`，或者在 `secrets.existingSecret` 里放一个 `database-url` 键。
+
+- **版本**：13 或更新；用 17 测试过。
+- **权限**：数据库用户要能在自己的 schema 里创建表、函数和触发器，并能创建 `unaccent` 扩展。数据库的所有者就可以。
+  第一次启动时会创建好所有内容。
+- **连接数**：一个服务端最多打开 30 个连接（`--database-max-connections`），使用 `--cluster` 时再多一个。所有副本的连接，
+  加上滚动更新时多出的一个副本，总数必须小于数据库的 `max_connections`（默认 100）。连接用完时，查询会等待。
+- **写入**在整个数据库里一个接一个地执行，和 SQLite 一样。读取可以同时进行。
+
+## 把已有的 SQLite 部署迁移到 PostgreSQL
+
+1. 停止服务端。
+2. 复制数据。使用的 `platypus-server` 要和最后运行的版本相同，或者更新：
+
+   ```sh
+   platypus-server db migrate-to-postgres \
+     --from /var/lib/platypus/platypus.db \
+     --to  'postgres://platypus:pass@db:5432/platypus?sslmode=require'
+   ```
+
+   要从文件读取 URL，用 `--to "$(cat /run/secrets/database-url)"`。
+3. 把 `--database-url` 设为同一个 URL，然后启动服务端。
+4. 确认一切正常之前，保留 SQLite 文件作为备份。
+
+这条命令把两个数据库都升级到这个程序的版本，复制所有内容，并核对行数。中途出错时，PostgreSQL 里不会留下复制的数据，
+解决问题后重新运行即可。如果目标数据库里已经有数据，它会拒绝运行；加上 `--truncate` 会**覆盖那些数据**。
+
+## 升级
+
+新版本启动时，服务端会自己修改数据库的结构。升级之前请先备份，见[升级服务端](upgrading.md)。
