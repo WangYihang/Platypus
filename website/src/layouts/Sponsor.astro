@@ -1,0 +1,43 @@
+---
+// The sponsor page in both languages; its words are in src/i18n/.
+import Base from "./Base.astro";
+import { langOf } from "../lib/i18n.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE, REPOSITORY } from "../../site.config.mjs";
+
+const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repository: REPOSITORY });
+// Written by hand from https://opencollective.com/platypus/members/all.json on
+// 2026-12-23: everybody with the role BACKER. One of them is called "Guest"
+// there, which is no name. The admin and the fiscal host are left out.
+const supporters = ["protect", t.supporters.anonymous];
+---
+<Base title={t.title} description={t.description} crumb={t.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{t.lead}</p>
+      {/* TODO (owner): what the money is for goes here, as a paragraph of its
+          own, once it is decided. Add the text to both src/i18n/sponsor.*.yaml. */}
+      <p><a class="btn primary" href="https://opencollective.com/platypus">{t.button}</a></p>
+    </div>
+    <section>
+      <h2>{t.other.h}</h2>
+      <dl>{t.other.items.map((x) => <div><dt>{x.h}</dt><dd set:html={x.p} /></div>)}</dl>
+    </section>
+    <section>
+      <h2>{t.supporters.h}</h2>
+      <p class="soft">{t.supporters.p}</p>
+      <ul>{supporters.map((name) => <li>{name}</li>)}</ul>
+    </section>
+  </div>
+</Base>
+<style>
+  section { margin-top: 64px; display: grid; gap: 16px; }
+  dl { border-top: 1px solid var(--color-border); }
+  dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 4px 48px; padding-block: 18px; border-bottom: 1px solid var(--color-border); }
+  dt { font-weight: 500; }
+  dd { color: var(--color-text-secondary); max-width: 75ch; }
+  dd :global(a) { color: var(--color-text-primary); }
+  ul { padding-left: 20px; }
+  @media (max-width: 800px) { dl > div { grid-template-columns: minmax(0, 1fr); } }
+</style>

@@ -25,6 +25,7 @@ function rewrite(target, file, v) {
     const inDocs = path.posix.relative("docs", inRepo);
     const anchor = hash ? `#${hash}` : "";
     if (has(v, inDocs)) return urlOf(v, inDocs) + anchor;
+    if (inDocs.startsWith("zh/") && has(v, inDocs.slice(3))) return inLang(ZH, urlOf(v, inDocs.slice(3))) + anchor;
     if (inDocs.startsWith("screenshots/") && /\.(png|webp|svg)$/.test(inDocs)) return `/docs-images/${v.id}/${inDocs}`;
     const abs = path.join(REPO, inRepo);
     const kind = existsSync(abs) && statSync(abs).isDirectory() ? "tree" : "blob";
@@ -32,7 +33,7 @@ function rewrite(target, file, v) {
 }
 
 // links rewrites [text](target), ![alt](target) and [name]: target, outside of code.
-const links = (text, file, v) =>
+export const links = (text, file, v) =>
     text
         .split(/(^[ \t]*(?:```|~~~)[\s\S]*?^[ \t]*(?:```|~~~)[ \t]*$|`[^`\n]+`)/m)
         .map((part, i) =>
@@ -48,6 +49,16 @@ const joined = (text) =>
         .replace(/(\p{Script=Han})\n *(?=\p{Script=Han})/gu, "$1")
         .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|```)/g, "$1")
         .replace(/(\S)\n *(?=[\u3000-\u303f\uff00-\uffef])/g, "$1");
+
+/** The ways of install.md: every section that starts the server, with its
+ *  first commands. The first page shows them too. */
+export const INSTALL = "install.md";
+const waysOf = (text, headings) =>
+    text.split(/^## /m).slice(1).flatMap((section) => {
+        const title = section.split("\n")[0];
+        const code = section.match(/^```bash\n([\s\S]*?)\n```/m)?.[1];
+        return code ? [{ title, code, slug: headings.find((h) => h.text === title).slug }] : [];
+    });
 
 export const docsLoader = {
     name: "platypus-docs",
@@ -66,6 +77,7 @@ export const docsLoader = {
                 id: `${v.id}/${source}`,
                 data: {
                     title, file, lang, source: `docs/${source}`, version: v.id, url: inLang(lang, urlOf(v, file)),
+                    ways: file === INSTALL ? waysOf(text, rendered.metadata.headings) : [],
                     description: intro.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[`*]/g, "").replace(/\s+/g, " ").slice(0, 160),
                 },
                 rendered,

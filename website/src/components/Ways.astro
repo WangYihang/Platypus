@@ -1,0 +1,39 @@
+---
+// The first commands of each way to install, from docs/install.md, as tabs
+// that need no script. The guide of the chosen way is linked below them.
+import { langOf, ui } from "../lib/i18n.mjs";
+import { BASE } from "../../site.config.mjs";
+
+const { ways, url, label, guide, name } = Astro.props;
+const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
+---
+<fieldset class="ways">
+  <legend class="vh">{label}</legend>
+  {ways.map((w, i) => <label><input type="radio" name="way" checked={i === 0} />{w.title}</label>)}
+  <div class="panels">
+    {ways.map((w) => (
+      <div>
+        <div class="box"><pre tabindex="0">{w.code}</pre><button class="btn" type="button" data-copy={w.code} data-copied={t.copied}>{t.copy}<span class="vh">{t.copyWhat}</span></button></div>
+        <p class="small soft"><a href={`${url}#${w.slug}`}>{guide}<span class="vh">: {w.title}</span></a>{w.code.includes("platypus.example.com") && <> · <Fragment set:html={name} /></>}</p>
+      </div>
+    ))}
+  </div>
+</fieldset>
+<style>
+  .ways { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 4px; }
+  label { position: relative; padding: 6px 12px 8px; font-size: 14px; color: var(--color-text-secondary); cursor: pointer; border-bottom: 2px solid transparent; }
+  label:hover, label:has(:checked) { color: var(--color-text-primary); }
+  label:has(:checked) { border-color: var(--color-text-primary); }
+  label:has(:focus-visible) { outline: 2px solid var(--color-info); outline-offset: -2px; border-radius: var(--radius-sm); }
+  input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  /* All in one cell, so that nothing jumps when another way is chosen. */
+  .panels { display: grid; flex-basis: 100%; min-width: 0; }
+  .panels > div { grid-area: 1 / 1; min-width: 0; visibility: hidden; display: grid; grid-template-rows: 1fr auto; gap: 8px; }
+  .ways:has(label:nth-of-type(1) :checked) .panels > :nth-child(1),
+  .ways:has(label:nth-of-type(2) :checked) .panels > :nth-child(2),
+  .ways:has(label:nth-of-type(3) :checked) .panels > :nth-child(3),
+  .ways:has(label:nth-of-type(4) :checked) .panels > :nth-child(4) { visibility: visible; }
+  .box { position: relative; min-width: 0; background: var(--color-rail); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  pre { padding: 14px 16px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .box .btn { position: absolute; right: 6px; bottom: 6px; }
+</style>
