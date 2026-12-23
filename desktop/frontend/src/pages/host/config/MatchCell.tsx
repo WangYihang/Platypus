@@ -1,17 +1,18 @@
 import Mono from "../../../components/Mono";
+import { INVENTORY_MASK } from "../../../lib/inventoryKinds";
 import { font, palette, radius } from "../../../layout/theme";
 
 // MatchCell is the **last line of defence** against accidentally
-// rendering a plaintext credential. The agent applies RedactSecret
-// before transmission (first 4 + "****" + last 4) and the server
-// stores only the redacted form, so by the time we get here the
-// value should already contain a "*" mask. If it does not, we
+// rendering a plaintext credential. The plugin masks a secret on the
+// host ("****") and the server masks what it still finds
+// (INVENTORY_MASK), so by the time we get here the value should
+// already contain one of the two. If it does not, we
 // suspect a server-side bug or a future code path that forgot to
 // redact, and we render "<redacted>" rather than passing through
 // what could be a real secret.
 //
 // The check is intentionally conservative — anything containing at
-// least one "*" passes; behavioural rules use literal markers like
+// least one "*" or the server's mask passes; behavioural rules use literal markers like
 // "AKIA****WXYZ", or strings such as "mode=0644" that are not
 // secrets but contain no asterisk at all. We allow the latter
 // through by trusting the marker prefix `mode=` and a few other
@@ -31,7 +32,7 @@ const SAFE_PREFIXES = [
 ];
 
 function looksRedacted(value: string): boolean {
-    if (value.includes("*")) return true;
+    if (value.includes("*") || value.includes(INVENTORY_MASK)) return true;
     return SAFE_PREFIXES.some((p) => value.startsWith(p));
 }
 

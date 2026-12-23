@@ -218,7 +218,8 @@ page in memory. Rules:
 - Agents that do not know `order` ignore it and answer in name order
   with a name cursor, without the `order` field. Treat `next_cursor` as
   opaque and loop until it is empty, and the same code works on both,
-  only slower on the old agent. Agents that support it advertise the
+  only slower on the old agent. An unchanged cursor is not the end:
+  agents up to 2.0.0-rc.1 give every page the same one. Agents that support it advertise the
   `listdir_stream` feature flag; you don't need to require it.
 
 The system plugins' `walk_dir_pages` helper (for example in

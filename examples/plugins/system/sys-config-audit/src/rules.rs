@@ -19,11 +19,14 @@
 //                  future entries).
 //   - title:       human-readable line shown in the UI's row title.
 //
-// The matcher returns the first match per (line, rule) so a long
-// noisy line with many AKIA-shaped tokens still produces only one
-// AWS finding per line.
+// The matcher returns the first match per line so a long noisy line
+// with many AKIA-shaped tokens still produces only one AWS finding.
+//
+// What was matched never leaves this file in clear: a match becomes the
+// text a finding shows (Rule::evidence) here. A pattern with a group
+// `keep` shows that group and nothing else.
 
-use regex::Regex;
+use regex::{Captures, Regex};
 use std::sync::OnceLock;
 
 #[derive(Debug)]
@@ -33,6 +36,48 @@ pub struct Rule {
     pub risk: &'static str,
     pub title: &'static str,
 }
+
+/// MASK stands for a secret in what a finding shows.
+pub const MASK: &str = "****";
+
+impl Rule {
+    /// evidence is what a finding may show of a match.
+    fn evidence(&self, m: &Captures) -> String {
+        match m.name("keep") {
+            Some(keep) => format!("{}{MASK}", keep.as_str()),
+            None => redact(&m[0]),
+        }
+    }
+}
+
+// redact returns first 4 + last 4 chars with **** between them, for the
+// long tokens the rules without a `keep` group match. <=8 chars get
+// replaced wholesale with stars.
+fn redact(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    if chars.len() <= 8 {
+        return "*".repeat(chars.len());
+    }
+    let head: String = chars[..4].iter().collect();
+    let tail: String = chars[chars.len() - 4..].iter().collect();
+    format!("{head}{MASK}{tail}")
+}
+
+// assignment is the pattern of a value given to a name that ends in $name:
+// NAME=value, "name": "value", 'name' => 'value' or define('NAME', 'value').
+// is_secret decides about the value.
+macro_rules! assignment {
+    ($name:literal) => {
+        concat!(
+            r#"(?P<keep>(?i-u:\b(?:"#,
+            $name,
+            r#"))(?:\\?["']?\s*(?:=>|[:=])|["']\s*,)\s*)"#,
+            r#"(?:\\?"(?P<double>[^"]*?)\\?"|'(?P<single>[^']*)'|(?P<bare>[^\s"'\\;,&|]+))"#
+        )
+    };
+}
+
+pub const GENERIC_PASSWORD: &str = "generic-password";
 
 // RULES is the ordered list. Earlier entries take precedence on a
 // line — a Stripe key matches "stripe-live-key" rather than the
@@ -395,22 +440,33 @@ pub const RULES: &[Rule] = &[
         title: "Authorization Bearer header",
     },
     Rule {
+        // Any scheme: databases and brokers are configured with such URLs.
         id: "basic-auth-url",
-        pattern: r"https?://[^\s:@/]+:[^\s@/]+@[A-Za-z0-9\.\-]+",
+        pattern: r#"(?P<keep>\b[A-Za-z][A-Za-z0-9+.\-]{1,31}://)[^\s:@/]*:(?P<bare>[^\s/"'<>]+)@[A-Za-z0-9\.\-]+"#,
         risk: "medium",
         title: "URL with embedded basic-auth credentials",
     },
     Rule {
         id: "generic-api-key",
-        pattern: r#"(?i-u)\b(api[_\-]?key|apikey|x[_\-]api[_\-]key)[\"']?\s*[:=]\s*[\"']([A-Za-z0-9_\-]{16,})[\"']"#,
+        pattern: assignment!(r"[A-Z0-9_.\-]{0,64}api[_\-]?key"),
         risk: "medium",
         title: "Generic API key assignment",
     },
     Rule {
         id: "generic-secret",
-        pattern: r#"(?i-u)\b(secret|client[_\-]?secret|app[_\-]?secret)[\"']?\s*[:=]\s*[\"']([A-Za-z0-9_\-]{16,})[\"']"#,
+        pattern: assignment!(
+            r"[A-Z0-9_.\-]{0,64}(?:secret(?:[_\-]?key(?:[_\-]?base)?)?|token|(?:access|private|encryption|signing|master|auth|app)[_\-]?key)"
+        ),
         risk: "medium",
         title: "Generic secret assignment",
+    },
+    Rule {
+        id: GENERIC_PASSWORD,
+        pattern: assignment!(
+            r"[A-Z0-9_.\-]{0,64}(?:password|passwd|passphrase)|(?:[A-Z0-9_.\-]{0,64}[_.\-])?(?:pass|pwd)"
+        ),
+        risk: "medium",
+        title: "Password assignment",
     },
 ];
 
@@ -429,31 +485,88 @@ fn compiled() -> &'static Vec<Option<Regex>> {
     })
 }
 
-/// scan_line returns the first matching (rule_index, matched_text) pair
-/// for the line, or None if no rule matches. We stop at the first
-/// match per line to keep findings scannable in the UI — a long line
-/// with several credential-shaped tokens still produces one finding.
-pub fn scan_line(line: &str) -> Option<(usize, String)> {
-    let regs = compiled();
-    for (i, slot) in regs.iter().enumerate() {
-        let re = match slot {
-            Some(r) => r,
-            None => continue,
-        };
-        if let Some(m) = re.find(line) {
-            return Some((i, m.as_str().to_string()));
+/// Syntax is how a text writes its values.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Syntax {
+    /// A value may stand without quotes: .env, YAML, properties, shell.
+    Plain,
+    /// Python, PHP and JavaScript, where that is a variable or a call.
+    Code,
+}
+
+impl Syntax {
+    /// of tells it by the name of a file.
+    pub fn of(path: &str) -> Syntax {
+        let code = [".py", ".php", ".python_history", ".node_repl_history"];
+        match code.iter().any(|end| path.to_ascii_lowercase().ends_with(end)) {
+            true => Syntax::Code,
+            false => Syntax::Plain,
         }
     }
-    None
+}
+
+/// is_placeholder: a value that stands for a secret but is none, such as
+/// changeme, <password>, ${VAR} or the path of a file with the secret.
+pub fn is_placeholder(value: &str) -> bool {
+    const IS: &[&str] = &[
+        "none", "null", "true", "false", "undefined", "empty", "required", "optional", "enabled", "disabled",
+    ];
+    const HAS: &[&str] = &["changeme", "change_me", "change-me", "changethis", "change_this", "change-this", "example", "placeholder", "://"];
+    const STARTS: &[&str] = &[
+        "$", "{{", "<%", "enc(", "{cipher}", "!vault", "vault:", "file:", "env:", "/", "./", "~/", "your", "replace", "insert", "todo",
+        "fixme", "dummy", "redacted", "[redacted",
+    ];
+    const WRAPPED: &[(&str, &str)] = &[("<", ">"), ("[", "]"), ("{", "}"), ("%", "%"), ("%(", ")s"), ("@", "@"), ("__", "__")];
+    let v = value.to_lowercase();
+    let first = v.chars().next();
+    v.is_empty()
+        || v.len() > 2 && v.chars().all(|c| Some(c) == first)
+        || v.contains("${")
+        || v.contains("$(")
+        || IS.contains(&v.as_str())
+        || HAS.iter().any(|p| v.contains(p))
+        || STARTS.iter().any(|p| v.starts_with(p))
+        || WRAPPED.iter().any(|(a, b)| v.starts_with(a) && v.ends_with(b))
+}
+
+/// is_secret judges the value of a pattern that names one. A name such as
+/// "token" says less than "password", so its value has to look like one.
+fn is_secret(rule: &Rule, m: &Captures, line: &str, syntax: Syntax) -> bool {
+    let bare = m.name("bare");
+    let Some(value) = bare.or(m.name("double")).or(m.name("single")).map(|v| v.as_str()) else {
+        return true;
+    };
+    if value.len() < 4 || value.contains(char::is_whitespace) || is_placeholder(value) {
+        return false;
+    }
+    if !rule.id.starts_with("generic-") {
+        return true;
+    }
+    let comment = ["#", "// ", ";", "/*", "* ", "<!--"].iter().any(|c| line.trim_start().starts_with(c));
+    let expression = bare.is_some() && (syntax == Syntax::Code || value.contains('('));
+    // 'name', 'value' only counts in define(): elsewhere it is a list.
+    let list = m["keep"].trim_end().ends_with(',') && !line[..m.get(0).map_or(0, |g| g.start())].trim_end_matches(['"', '\'', ' ']).ends_with("define(");
+    let long = value.len() >= 16 || value.len() >= 8 && value.contains(|c: char| c.is_ascii_digit());
+    !comment && !expression && !list && (long || rule.id == GENERIC_PASSWORD)
+}
+
+/// scan_line returns (rule_index, evidence) of the first rule that matches
+/// the line, or None. We stop at the first match per line to keep findings
+/// scannable in the UI — a long line with several credential-shaped tokens
+/// still produces one finding.
+pub fn scan_line(line: &str, syntax: Syntax) -> Option<(usize, String)> {
+    compiled().iter().zip(RULES).enumerate().find_map(|(i, (re, rule))| {
+        let m = re.as_ref()?.captures_iter(line).find(|m| is_secret(rule, m, line, syntax))?;
+        Some((i, rule.evidence(&m)))
+    })
 }
 
 /// scan_text walks `text` line-by-line (1-indexed). Each match yields
-/// (rule_index, line_number_1based, matched_text). Used for both the
-/// gitleaks pass on file content and the env scanner.
-pub fn scan_text(text: &str) -> Vec<(usize, usize, String)> {
+/// (rule_index, line_number_1based, evidence).
+pub fn scan_text(text: &str, syntax: Syntax) -> Vec<(usize, usize, String)> {
     let mut out = Vec::new();
     for (i, line) in text.lines().enumerate() {
-        if let Some((rule_idx, m)) = scan_line(line) {
+        if let Some((rule_idx, m)) = scan_line(line, syntax) {
             out.push((rule_idx, i + 1, m));
         }
     }
@@ -469,7 +582,7 @@ mod tests {
     }
 
     fn must_match(line: &str, expected_id: &str) {
-        let m = scan_line(line);
+        let m = scan_line(line, Syntax::Plain);
         assert!(m.is_some(), "expected match for {expected_id} in: {line}");
         let (idx, _) = m.unwrap();
         assert_eq!(
@@ -480,7 +593,7 @@ mod tests {
     }
 
     fn must_not_match(line: &str) {
-        let m = scan_line(line);
+        let m = scan_line(line, Syntax::Plain);
         assert!(m.is_none(), "unexpected match: {:?} on line: {line}", m);
     }
 
@@ -613,6 +726,107 @@ mod tests {
     }
 
     #[test]
+    fn assignments_with_a_secret() {
+        for (line, id) in [
+            (r#"    "PASSWORD": "hunter2","#, "generic-password"),
+            (r#"'PASSWORD': 'pa$$ w'"#, ""),
+            ("DB_PASSWORD=hunter2", "generic-password"),
+            ("DB_PASSWORD=123456", "generic-password"),
+            ("export DB_PASS='pa$$word'", "generic-password"),
+            ("password: hunter2 # old", "generic-password"),
+            ("spring.datasource.password=hunter2", "generic-password"),
+            (r#""Default": "Server=db;User Id=sa;Password=hunter2;""#, "generic-password"),
+            (r#"PAYMENT_API_KEY="abcd1234efgh""#, "generic-api-key"),
+            ("PAYMENT_API_KEY=abcd1234efgh", "generic-api-key"),
+            ("apiKey: abcd1234efgh", "generic-api-key"),
+            ("API_KEY=invented-for-this-demo", "generic-api-key"),
+            (r#"SECRET_KEY = "django-insecure-(x$1)abc""#, "generic-secret"),
+            (r#""ClientSecret": "abcd1234efgh""#, "generic-secret"),
+            ("GITEA_TOKEN=abcd1234efgh", "generic-secret"),
+            // The first value is none, the second is.
+            ("password=changeme DB_PASSWORD=hunter2", "generic-password"),
+        ] {
+            let found = scan_line(line, Syntax::Plain).map_or("", |(i, _)| rule_id_of(i));
+            assert_eq!(found, id, "{line}");
+        }
+        let php = "define('DB_PASSWORD', 'hunter2');";
+        assert_eq!(scan_line(php, Syntax::Code).unwrap().1, "DB_PASSWORD', ****");
+    }
+
+    #[test]
+    fn assignments_without_a_secret() {
+        for line in [
+            "DB_PASSWORD=",
+            r#"DB_PASSWORD="""#,
+            r#""PASSWORD": "","#,
+            "DB_PASSWORD=changeme",
+            "DB_PASSWORD=ChangeMe123",
+            "DB_PASSWORD=<password>",
+            "DB_PASSWORD=${VAR}",
+            "DB_PASSWORD=$VAR",
+            r#"password: "{{ db_password }}""#,
+            "password: ${DB_PASSWORD:secret}",
+            "password: %env(DB_PASSWORD)%",
+            "password: ENC(abcdefgh12345678)",
+            "password: null",
+            "DB_PASSWORD=xxxxxxxx",
+            "DB_PASSWORD=********",
+            "API_KEY=your-api-key-goes-here1",
+            "# DB_PASSWORD=hunter2",
+            "// \"password\": \"hunter2\"",
+            "PASSWORD_MIN_LENGTH=12345678",
+            "DB_PASSWORD_FILE=/run/secrets/db",
+            "DB_PASSWORD=/run/secrets/db",
+            "TOKEN_URL=https://auth.test/token",
+            "token: https://auth.test/oauth2/token",
+            "token: bearer",
+            "max_token: 4096",
+            r#""password": "Enter your password""#,
+            r#"fields = ["password", "username1234567890"]"#,
+            "PWD=/srv/app",
+            "bypass=always1234",
+            "if [ \"$PASSWORD\" == \"\" ]; then",
+            "DATABASE_URL=postgres://user:<password>@db/shop",
+            "DATABASE_URL=postgres://user:${DB_PASSWORD}@db/shop",
+            "DATABASE_URL=postgres://user:changeme@db/shop",
+            "PROXY=http://localhost:3128/a@b",
+        ] {
+            must_not_match(line);
+        }
+        // In code only a string is a value.
+        for line in ["PASSWORD = os.environ1", "password = config.db_password1", "secret = get_secret('a1b2c3d4e5')"] {
+            assert!(scan_line(line, Syntax::Code).is_none(), "{line}");
+        }
+        assert!(scan_line("password = getpass(prompt1)", Syntax::Plain).is_none());
+    }
+
+    #[test]
+    fn evidence_shows_no_short_value() {
+        for (line, want) in [
+            (r#""PASSWORD": "hunter2","#, r#"PASSWORD": ****"#),
+            ("DB_PASSWORD=hunter2", "DB_PASSWORD=****"),
+            ("x https://user:p@ssw0rd@api.test/v1", "https://****"),
+            ("AKIAIOSFODNN7EXAMPLE", "AKIA****MPLE"),
+        ] {
+            assert_eq!(scan_line(line, Syntax::Plain).unwrap().1, want);
+        }
+        assert_eq!(redact("12345678"), "********");
+        assert_eq!(redact("密码密码密码密码密码"), "密码密码****密码密码");
+    }
+
+    #[test]
+    fn syntax_by_file_name() {
+        assert!(Syntax::of("/srv/a/settings.py") == Syntax::Code);
+        assert!(Syntax::of("/srv/a/wp-config.PHP") == Syntax::Code);
+        assert!(Syntax::of("/srv/a/.env") == Syntax::Plain);
+    }
+
+    #[test]
+    fn every_pattern_compiles() {
+        assert!(compiled().iter().all(Option::is_some));
+    }
+
+    #[test]
     fn anthropic_api_key() {
         // Real keys are 80+ chars; min in the regex is 40 to keep test
         // strings tractable.
@@ -636,7 +850,7 @@ mod tests {
     #[test]
     fn scan_text_returns_line_numbers() {
         let text = "line 1 nothing\nline 2 ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nline 3 nothing\n";
-        let hits = scan_text(text);
+        let hits = scan_text(text, Syntax::Plain);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].1, 2); // line number
         assert_eq!(rule_id_of(hits[0].0), "github-pat");

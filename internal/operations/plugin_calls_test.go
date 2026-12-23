@@ -228,6 +228,8 @@ func TestGenericPluginCallMasksCommands(t *testing.T) {
 			return logLine
 		case "list_listeners":
 			return netAgent("", req)
+		case "config_audit":
+			return pluginReply(map[string]any{"leaks": []map[string]any{{"match": "mysql -phunter2", "location": "/root/.bash_history:3"}}})
 		}
 		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_PluginCall{PluginCall: &v2pb.PluginCallResponse{Payload: []byte("not json")}}}
 	}, f.dbA.AgentID)})
@@ -272,6 +274,10 @@ func TestGenericPluginCallMasksCommands(t *testing.T) {
 	// As list_host_listeners: only the policy masks the arguments.
 	if got := listeners(only); !strings.Contains(got, `["app","--token","hunter2","--port=9000"]`) {
 		t.Errorf("listeners, full policy: %s", got)
+	}
+	// Masked whatever the policy.
+	if got := string(call(operator, "com.platypus.sys-config-audit", "config_audit").Resp.GetPluginCall().GetPayload()); strings.Contains(got, "hunter2") || !strings.Contains(got, "/root/.bash_history:3") {
+		t.Errorf("config audit: %s", got)
 	}
 	if r := call(only, "com.platypus.sys-users-linux", "list_users"); r.Err == "" || r.Resp != nil {
 		t.Errorf("an answer that cannot be masked: %+v", r)
