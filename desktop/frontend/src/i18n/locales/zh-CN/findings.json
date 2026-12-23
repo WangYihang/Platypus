@@ -542,8 +542,8 @@
         },
         "kernel.version.outdated": {
             "title": "内核版本低于 5.10",
-            "description": "Linux 5.10 发布于 2020 年 12 月，kernel.org 已停止支持所有更旧的版本线。只有仍在自行维护旧内核的发行版，才会继续修复它。",
-            "remediation": "先备份主机，升级到自带 5.10 或更新内核的发行版版本，然后重启。如果发行版仍在维护这个内核，保持更新即可。"
+            "description": "Linux 5.10 发布于 2020 年 12 月，kernel.org 已停止支持所有更旧的版本线。发行版可能仍在为自己的旧内核提供更新：要看它是否还在支持，不要只看版本号。",
+            "remediation": "如果发行版仍在为这个内核提供更新，装上更新即可。否则先备份主机，升级到自带 5.10 或更新内核的版本，然后重启。"
         },
         "kernel.mitigations.*": {
             "title": "CPU 漏洞 {{name}} 没有缓解措施",
@@ -776,6 +776,9 @@
             "title": "Slack 用户令牌"
         },
         "*.slack-app-token": {
+            "title": "Slack 应用级令牌"
+        },
+        "*.slack-legacy-workspace-token": {
             "title": "Slack 旧版工作区令牌"
         },
         "*.slack-webhook": {

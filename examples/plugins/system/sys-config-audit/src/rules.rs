@@ -216,6 +216,12 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         id: "slack-app-token",
+        pattern: r"(?i-u)\bxapp-\d-[A-Z0-9]+-\d+-[a-z0-9]+\b",
+        risk: "high",
+        title: "Slack app-level token",
+    },
+    Rule {
+        id: "slack-legacy-workspace-token",
         pattern: r"\bxoxa-[0-9A-Za-z\-]{20,}\b",
         risk: "high",
         title: "Slack legacy workspace token",
@@ -652,6 +658,10 @@ mod tests {
             A20
         );
         must_match(&user, "slack-user-token");
+        let app = format!("{}-1-A0B1C2D3E4F-1234567890-{}", concat!("xa", "pp"), A20);
+        must_match(&app, "slack-app-token");
+        let legacy = format!("{}-2-{}", concat!("xo", "xa"), A20);
+        must_match(&legacy, "slack-legacy-workspace-token");
         // Slack webhook URL: split the host so the static literal
         // doesn't trip "slack webhook URL" detectors.
         let webhook = format!(

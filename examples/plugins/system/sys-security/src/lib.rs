@@ -356,9 +356,9 @@ fn kernel_findings(osrelease: &str) -> Vec<SecurityFinding> {
         category: "kernel".to_string(),
         severity: "medium".to_string(),
         title: format!("Kernel {} is older than 5.10", osrelease),
-        description: "Linux 5.10 is from December 2020, and kernel.org has ended support for every older line. Only a distribution that still maintains its own older kernel fixes it.".to_string(),
+        description: "Linux 5.10 is from December 2020, and kernel.org has ended support for every older line. A distribution may still send updates for its own older kernel: look at its support, not only at the number.".to_string(),
         evidence: format!("/proc/sys/kernel/osrelease = {}", osrelease),
-        remediation: "Back up the host, upgrade to a distribution release that ships a 5.10+ kernel, and reboot. If the distribution still maintains this kernel, keep it updated instead.".to_string(),
+        remediation: "If the distribution still sends updates for this kernel, install them and leave it at that. If not, back up the host, upgrade to a release that ships a 5.10+ kernel, and reboot.".to_string(),
         references: Vec::new(),
     }]
 }

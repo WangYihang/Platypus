@@ -209,10 +209,13 @@
             "title": "Shopify private app access token"
         },
         "*.slack-app-token": {
-            "title": "Slack legacy workspace token"
+            "title": "Slack app-level token"
         },
         "*.slack-bot-token": {
             "title": "Slack bot token"
+        },
+        "*.slack-legacy-workspace-token": {
+            "title": "Slack legacy workspace token"
         },
         "*.slack-user-token": {
             "title": "Slack user token"
@@ -552,8 +555,8 @@
             "title": "CPU vulnerability '{}' not mitigated"
         },
         "kernel.version.outdated": {
-            "description": "Linux 5.10 is from December 2020, and kernel.org has ended support for every older line. Only a distribution that still maintains its own older kernel fixes it.",
-            "remediation": "Back up the host, upgrade to a distribution release that ships a 5.10+ kernel, and reboot. If the distribution still maintains this kernel, keep it updated instead.",
+            "description": "Linux 5.10 is from December 2020, and kernel.org has ended support for every older line. A distribution may still send updates for its own older kernel: look at its support, not only at the number.",
+            "remediation": "If the distribution still sends updates for this kernel, install them and leave it at that. If not, back up the host, upgrade to a release that ships a 5.10+ kernel, and reboot.",
             "title": "Kernel {} is older than 5.10"
         },
         "network_security.certificate_expired": {
