@@ -1,9 +1,9 @@
 import { authJSON } from "../auth";
 
-// Mirrors core.TopologySnapshot. `machines` is the compound-parent
-// layer (host + sysinfo + sessions); `mesh_nodes` cross-references
-// mesh NodeIDs to their machine; `links` is the undirected edge set
-// with traffic counters.
+// Mirrors topologySnapshot of internal/api. `machines` are the hosts;
+// `mesh_nodes` says which host a node is, and which is the server;
+// `links` are the connections between nodes, in no direction, with
+// their traffic.
 
 export interface TopologySysInfo {
     kernel_version?: string;
@@ -34,6 +34,10 @@ export interface TopologyMachine {
     host_id: string;
     project_id: string;
     hostname?: string;
+    primary_alias?: string;
+    /** As in the host list. An older server sends neither. */
+    online?: boolean;
+    approval_status?: "pending" | "approved" | "rejected";
     machine_id?: string;
     os?: string;
     fingerprint: string;

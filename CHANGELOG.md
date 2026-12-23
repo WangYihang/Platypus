@@ -587,9 +587,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   forms and charts load when they are needed (#562).
 - (ui) Large host lists react faster, and need much less work while many hosts
   reconnect (#562).
-- (ui) The topology of more than 50 hosts shows one dot for each and no longer
-  freezes the page. Up to 1,500 hosts are arranged by their links, more stay in
-  rings around the server (#562).
+- (ui) The topology is new: the server, and below it a card for each host in
+  even columns, always at the same place, with its state and latency. When not
+  all fit, offline hosts come first and one card counts the rest; a large fleet
+  no longer freezes the page (#562).
 - (link) File transfers no longer slow down terminals on the same host, and a
   single transfer over a long distance is up to five times as fast. Both need
   the new version on the server and the agent.

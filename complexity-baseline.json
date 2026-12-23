@@ -432,13 +432,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/topology/MeshGraph.tsx",
-      "func": "elementsFor",
-      "score": 24
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/lib/api/activities.ts",
       "func": "buildActivityParams",
       "score": 16

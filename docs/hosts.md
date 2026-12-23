@@ -365,20 +365,29 @@ gone for good. *Nothing needs attention* appears only when every source
 has answered; one that could not be loaded is named instead.
 
 Below it, **Hosts** shows the fleet on [the map](#the-host-map) or as the
-**topology**, the graph of the agents and the mesh links between them.
+**topology**, how each host is connected to the server.
 The browser remembers which, and only the one shown is loaded. A marker
-opens the hosts of its place, a host in the graph or in **Open a host**
-its details, and **Open full view** the same view of the Hosts page. The
+opens the hosts of its place, a host in the topology its details, and **Open full view** the same view of the Hosts page. The
 page scrolls over the card: zoom with the buttons, with Ctrl or Cmd and
 the wheel, or with two fingers. When no host has a known place, the card
 says why and offers the topology. A project without hosts does not have
 the card.
 
-With more than 50 hosts the topology draws one dot for each: green while
-its agent is connected, its border by the CPU load. The dots first show in
-rings around the server and move once the browser has arranged them by their
-links; a line below says so meanwhile. More than 1,500 hosts stay in rings,
-those with the fewest links between them and the server innermost.
+The topology has the server at the top and a card for each host below it, in
+columns by name, always at the same place. A card has the host's state and
+the round trip to it, or how long it has been offline. The end of the line
+to it is green while it is connected, amber from 200 ms on, and dashed while
+it is offline or waits for approval. A host connected through another one
+is below that one and to its right. Click a card for the details and
+connections of the host, or the end of a line for those of the connection;
+with Ctrl or Cmd a click opens the host itself in a new tab.
+
+The cards stay large enough to read. When not all hosts fit, those that are
+offline or wait for approval come first, and the last card counts the rest
+and leads to the host list. A larger window shows more of them.
+
+The server reports each online host as connected directly, with the mesh on
+or off: it does not know the mesh links between hosts yet.
 
 The page reads these besides the upgrade summaries, all with `hosts:read`:
 
@@ -387,7 +396,7 @@ The page reads these besides the upgrade summaries, all with `hosts:read`:
 | `GET hosts/summary` | Hosts approved, online, offline, recently offline and pending, with up to three names of the last two. |
 | `GET security-findings/summary` | Critical and high findings, the hosts and categories they are in, and how many hosts have been scanned. |
 | `GET hosts/places` | [The places of the hosts](#the-host-map), while the map is shown. |
-| `GET topology` | The agents and mesh links, while the topology is shown. |
+| `GET topology` | The hosts and their connections, while the topology is shown. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
 
 ## Refreshing a page

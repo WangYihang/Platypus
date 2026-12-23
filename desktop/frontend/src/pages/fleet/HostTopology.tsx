@@ -1,126 +1,78 @@
-import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 
 import InlineError from "@/components/InlineError";
 import StateView from "@/components/StateView";
+import HostGraph from "@/components/topology/HostGraph";
+import { endsOf, hostTree } from "@/components/topology/hostTree";
 import LinkDetailPanel from "@/components/topology/LinkDetailPanel";
 import MachineDetailPanel from "@/components/topology/MachineDetailPanel";
-import MeshGraph from "@/components/topology/MeshGraph";
-import { useScrollPast } from "@/components/topology/useScrollPast";
-import { Button } from "@/components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import type { TopologyMachine, TopologySnapshot } from "@/lib/api";
+import { useT } from "@/i18n";
+import type { Project, TopologyLink, TopologySnapshot } from "@/lib/api";
+import { counted } from "@/lib/nouns";
 import { useTopology } from "@/pages/hooks/useTopology";
 
-import { counted } from "@/lib/nouns";
-import { useT } from "@/i18n";
-
-const NO_MACHINES: TopologyMachine[] = [];
-const nameOf = (m: TopologyMachine) => m.hostname || m.host_id.slice(0, 12);
-
 interface Props {
-    projectID: string;
+    project: Pick<Project, "id" | "slug">;
     /** The graph is part of a page that scrolls: the wheel zooms it only with
      *  ctrl or cmd, and one finger scrolls past it. */
     pageScrolls?: boolean;
 }
 
-// HostTopology is the hosts as a graph, with the mesh links between them, as
-// large as what it is in. A host or a link opens its details.
-export default function HostTopology({ projectID, pageScrolls = false }: Props) {
+// HostTopology is the hosts as a graph, with how each is connected to the
+// server, as large as what it is in. A host or a link opens its details.
+export default function HostTopology({ project, pageScrolls = false }: Props) {
     const t = useT();
-    const { data: snapshot, error, refetch } = useTopology(projectID);
+    const { data: snapshot, error, refetch } = useTopology(project.id);
     if (!snapshot) return <StateView state="loading" what={t("topology:graph.what")} error={error} onRetry={refetch} />;
-    if (!snapshot.machines?.length && !snapshot.mesh_nodes?.length) {
-        return (
-            <StateView
-                state="empty"
-                title={t("topology:graph.none")}
-                description={t("topology:graph.noneHint")}
-            />
-        );
-    }
     return (
         <div className="flex size-full flex-col">
             <InlineError error={error} className="m-3" />
-            <Graph projectID={projectID} pageScrolls={pageScrolls} snapshot={snapshot} />
+            <Graph project={project} pageScrolls={pageScrolls} snapshot={snapshot} />
         </div>
     );
 }
 
-function Graph({
-    projectID,
-    pageScrolls,
-    snapshot,
-}: Required<Props> & { snapshot: TopologySnapshot }) {
+const keyOf = (l: TopologyLink) => `${l.a}|${l.b}`;
+
+function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot: TopologySnapshot }) {
     const t = useT();
-    const [selectedMachine, setSelectedMachine] = useState<string | null>(null);
-    const [selectedLink, setSelectedLink] = useState<string | null>(null);
-    const scrollPast = useScrollPast();
-    const machines = snapshot.machines ?? NO_MACHINES;
-    const links = snapshot.links ?? [];
-    const machine = machines.find((m) => m.host_id === selectedMachine) ?? null;
-    const link = links.find((l) => selectedLink === `${l.a}|${l.b}` || selectedLink === `${l.b}|${l.a}`) ?? null;
+    const [openHost, setOpenHost] = useState<string | null>(null);
+    const [openLink, setOpenLink] = useState<string | null>(null);
+    const tree = useMemo(() => hostTree(snapshot), [snapshot]);
+    const showLink = useCallback((link: TopologyLink) => {
+        setOpenHost(null);
+        setOpenLink(keyOf(link));
+    }, []);
+
+    if (tree.hosts.length === 0) {
+        return <StateView state="empty" title={t("topology:graph.none")} description={t("topology:graph.noneHint")} />;
+    }
+    const link = snapshot.links.find((l) => keyOf(l) === openLink) ?? null;
+    const [a, b] = link ? endsOf(tree, link) : [];
+    const server = t("topology:graph.server");
     return (
         <>
-            <div className="relative min-h-0 flex-1" {...(pageScrolls && scrollPast)}>
-                <MeshGraph
+            <div className="relative min-h-0 flex-1">
+                <HostGraph
                     label={t("topology:graph.label", {
-                        hosts: counted(t, "host", machines.length, machines.length),
-                        links: t("topology:graph.links", { count: links.length }),
+                        hosts: counted(t, "host", tree.hosts.length),
+                        links: t("topology:graph.links", { count: snapshot.links.length }),
                     })}
-                    machines={machines}
-                    meshNodes={snapshot.mesh_nodes ?? []}
-                    links={links}
-                    onSelectMachine={setSelectedMachine}
-                    onSelectLink={setSelectedLink}
+                    tree={tree}
+                    slug={project.slug}
+                    pageScrolls={pageScrolls}
+                    onOpenHost={setOpenHost}
+                    onOpenLink={showLink}
                 />
-                {machines.length > 0 && <OpenHost machines={machines} onOpen={setSelectedMachine} />}
             </div>
             <MachineDetailPanel
-                machine={machine}
-                liveSessions={machine?.sessions ?? []}
-                onClose={() => setSelectedMachine(null)}
+                slug={project.slug}
+                tree={tree}
+                host={tree.hosts.find((h) => h.id === openHost) ?? null}
+                onOpenLink={showLink}
+                onClose={() => setOpenHost(null)}
             />
-            <LinkDetailPanel
-                projectId={projectID}
-                link={link}
-                onClose={() => setSelectedLink(null)}
-            />
+            <LinkDetailPanel projectId={project.id} link={link} ends={[a ?? server, b ?? server]} onClose={() => setOpenLink(null)} />
         </>
-    );
-}
-
-// OpenHost lists the hosts of the graph, which is a picture: this is the way
-// to one of them without a mouse, or without searching for it.
-function OpenHost({ machines, onOpen }: { machines: TopologyMachine[]; onOpen: (hostID: string) => void }) {
-    const t = useT();
-    const sorted = useMemo(
-        () => machines.toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true })),
-        [machines],
-    );
-    return (
-        <div className="absolute top-3 left-3 bg-main">
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline">
-                        {t("topology:graph.openHost")}
-                        <ChevronDown />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-w-72">
-                    {sorted.map((m) => (
-                        <DropdownMenuItem key={m.host_id} onSelect={() => onOpen(m.host_id)}>
-                            <span className="truncate">{nameOf(m)}</span>
-                        </DropdownMenuItem>
-                    ))}
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
     );
 }

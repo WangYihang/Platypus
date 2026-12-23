@@ -1,24 +1,90 @@
-// A mesh in which every host has a link to the server, and one in ten a
-// link to another host.
-export function topology(hosts: number) {
-    const at = new Date().toISOString();
-    const link = (a: string, b: string) => ({ a, b, up: true, rtt_ns: 2e7, bytes_in: 0, bytes_out: 0, msgs_in: 0, msgs_out: 0 });
-    const n = Array.from({ length: hosts }, (_, i) => i);
+// Made-up answers of the topology. Hosts have the names, systems and round
+// trips of a fleet in several places.
+const ROLES = ["web", "api", "db", "cache", "queue", "files", "ci", "edge", "mail", "build"];
+const PLACES = ["fra", "ams", "sin", "sjc", "gru"];
+const SYSTEMS = [
+    { os: "linux", platform: "ubuntu", platform_version: "24.04" },
+    { os: "linux", platform: "debian", platform_version: "13" },
+    { os: "linux", platform: "rocky", platform_version: "9.5" },
+    { os: "windows", platform: "Windows Server", platform_version: "2025" },
+    { os: "linux", platform: "alpine", platform_version: "3.22" },
+    { os: "darwin", platform: "darwin", platform_version: "26.1" },
+];
+const RTT_MS = [4, 12, 18, 240, 31, 9, 88, 15];
+
+interface Sample {
+    name?: string;
+    state?: "online" | "offline" | "pending";
+    /** The host it is connected through; directly if there is none. */
+    through?: string;
+    ms?: number;
+}
+
+const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
+export const hostID = (name: string) => `host-${name}`;
+
+/** The answer for these hosts. also are links between two of them. */
+export function topologyOf(hosts: Sample[], also: [string, string, number][] = []) {
+    const link = (a: string, b: string, up: boolean, ms: number) => ({
+        a, b, up, ...(up && { rtt_ns: ms * 1e6 }), bytes_in: 0, bytes_out: 0, msgs_in: 0, msgs_out: 0,
+    });
+    const named = hosts.map((h, i) => ({
+        ...h,
+        name: h.name ?? `${ROLES[i % 10]}-${PLACES[Math.floor(i / 10) % 5]}-${String(Math.floor(i / 50) + 1).padStart(2, "0")}`,
+        state: h.state ?? "online",
+        ms: h.ms ?? RTT_MS[i % RTT_MS.length],
+    }));
+    const node = (name?: string) => (name ? `n-${name}` : "server");
+    const online = named.filter((h) => h.state === "online");
     return {
-        generated_at: at,
+        generated_at: ago(0),
         project_id: "p",
-        mesh_enabled: true,
-        machines: n.map((i) => ({
-            host_id: `host-node-${i}`,
-            project_id: "p",
-            hostname: `node-${String(i).padStart(4, "0")}`,
-            os: "linux",
-            fingerprint: `f${i}`,
-            first_seen_at: at,
-            last_seen_at: at,
-            sessions: [{ id: `s-${i}`, user: "root", connected_at: at, active: true }],
-        })),
-        mesh_nodes: [{ node_id: "server", kind: "self" }, ...n.map((i) => ({ node_id: `n-${i}`, kind: "agent", host_id: `host-node-${i}` }))],
-        links: [...n.map((i) => link("server", `n-${i}`)), ...n.filter((i) => i % 10 === 1).map((i) => link(`n-${i - 1}`, `n-${i}`))],
+        mesh_enabled: also.length > 0 || hosts.some((h) => h.through),
+        machines: named.map(({ name, state }, i) => {
+            const { os, ...system } = SYSTEMS[i % SYSTEMS.length];
+            return {
+                host_id: hostID(name),
+                project_id: "p",
+                hostname: name,
+                online: state === "online",
+                approval_status: state === "pending" ? "pending" : "approved",
+                os,
+                fingerprint: name,
+                first_seen_at: ago(864_000),
+                last_seen_at: ago(state === "offline" ? 7200 * (i + 1) : 5),
+                sys_info: { ...system, kernel_version: "6.12.1", mem_total_bytes: 16 * 1024 ** 3 },
+                sessions: [],
+            };
+        }),
+        mesh_nodes: [
+            { node_id: "server", kind: "self" },
+            ...online.map(({ name }) => ({ node_id: node(name), kind: "agent", host_id: hostID(name) })),
+        ],
+        links: [
+            ...online.map((h) => link(node(h.through), node(h.name), true, h.ms)),
+            ...also.map(([a, b, ms]) => link(node(a), node(b), true, ms)),
+        ],
     };
 }
+
+/** That many hosts directly at the server, one in seventeen offline. */
+export const topology = (hosts: number) =>
+    topologyOf(Array.from({ length: hosts }, (_, i) => ({ state: i % 17 === 3 ? "offline" : "online" })));
+
+/** Hosts behind others, up to two deep, one of them with two ways to go. */
+export const relayedTopology = () =>
+    topologyOf(
+        [
+            { name: "gw-fra-01", ms: 6 },
+            { name: "gw-sin-01", ms: 210 },
+            { name: "web-fra-01", ms: 9 },
+            { name: "db-fra-01", through: "gw-fra-01", ms: 1 },
+            { name: "db-fra-02", through: "gw-fra-01", ms: 1 },
+            { name: "plc-fra-01", through: "db-fra-01", ms: 3 },
+            { name: "files-sin-01", through: "gw-sin-01", ms: 2 },
+            { name: "cam-sin-01", through: "gw-sin-01", ms: 14 },
+            { name: "mail-ams-01", state: "offline" },
+            { name: "laptop-anna", state: "pending" },
+        ],
+        [["web-fra-01", "db-fra-02", 2]],
+    );

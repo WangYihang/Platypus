@@ -1,0 +1,180 @@
+import { SERVER } from "./hostTree";
+
+export interface Point {
+    x: number;
+    y: number;
+}
+export interface Size {
+    width: number;
+    height: number;
+}
+/** What is put behind another: id behind parent. */
+interface Item {
+    id: string;
+    parent: string;
+}
+
+/** A line from a card to the one behind it. */
+export interface Line {
+    to: string;
+    /** From the card in front to where the line of this one alone begins. */
+    shared: Point[];
+    own: Point[];
+}
+
+export interface Arranged extends Size {
+    /** The server first, then each host in front of those behind it. */
+    cards: ({ id: string } & Point)[];
+    lines: Line[];
+    card: Size;
+}
+
+/** A card, and a smaller one where there is little room, as on a phone. */
+const CARD = { width: 204, height: 56 };
+const SMALL_CARD = { width: 156, height: 56 };
+const NARROW = 480;
+
+/** Between two cards above each other, and between two columns. */
+const ROW_GAP = 14;
+const COLUMN_GAP = 24;
+/** Between a line down a column and its cards, and how far the cards behind
+ *  a host are to its right. */
+const STUB = 20;
+const INDENT = 32;
+/** Below the server; more on a small picture, whose first row is beside the
+ *  zoom buttons. */
+const SERVER_GAP = 52;
+const SMALL_GAP = 66;
+/** So far around its last corner a line belongs to those it is shared with:
+ *  they cover each other there. */
+export const CORNER = 8;
+
+/**
+ * arrange puts the server at the top and the hosts below it in columns from
+ * top to bottom, in the order of items. Those behind another host are below
+ * and to the right of it. Of all heights of the columns it takes the one
+ * that makes the picture largest in the room there is.
+ */
+export function arrange(items: readonly Item[], room: Size): Arranged {
+    const card = room.width < NARROW ? SMALL_CARD : CARD;
+    const behind = new Map<string, string[]>();
+    for (const { id, parent } of items) {
+        const known = behind.get(parent);
+        if (known) known.push(id);
+        else behind.set(parent, [id]);
+    }
+    let best: Arranged | undefined;
+    for (let rows = 1; rows <= Math.max(1, items.length); rows++) {
+        const next = withRows(behind, rows, card);
+        // The fewest rows that are as good.
+        if (!best || scaleOf(next, room) > scaleOf(best, room) + 0.001) best = next;
+        // From here on it only grows taller.
+        else if (next.height > next.width && next.height > best.height * 2) break;
+    }
+    return best!;
+}
+
+/** By how much a picture has to be made smaller to fit; never larger. */
+export const scaleOf = (picture: Size, room: Size) => Math.min(1, room.width / picture.width, room.height / picture.height);
+
+interface Block extends Size {
+    cards: Arranged["cards"];
+    lines: Line[];
+}
+
+function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Size): Arranged {
+    const columns = inColumns(blocksOf(behind, SERVER, rows, card), rows, card);
+    const gap = card === SMALL_CARD ? SMALL_GAP : SERVER_GAP;
+    const top = card.height + gap;
+    const bus = card.height + SERVER_GAP / 2;
+    // In a single row the lines come from above, else from the side.
+    const single = columns.every((c) => c.length === 1);
+    const cards: Arranged["cards"] = [];
+    const lines: Line[] = [];
+    const starts: ((from: number) => void)[] = [];
+    let x = 0;
+    let height = card.height;
+    for (const column of columns) {
+        const left = x + (single ? 0 : STUB);
+        const spine = x;
+        let y = top;
+        for (const block of column) {
+            const at = { x: left, y };
+            put(block, at, cards, lines);
+            const to = block.cards[0].id;
+            starts.push((from) => {
+                const middle = at.x + card.width / 2;
+                const corner = single ? { x: middle, y: bus } : { x: spine, y: at.y + card.height / 2 };
+                const way = [{ x: from, y: card.height }, { x: from, y: bus }, ...(single ? [] : [{ x: spine, y: bus }]), corner];
+                lines.push(lineTo(to, way, single ? { x: middle, y: at.y } : { x: at.x, y: corner.y }));
+            });
+            y += block.height + ROW_GAP;
+        }
+        height = Math.max(height, y - ROW_GAP);
+        x = left + Math.max(...column.map((b) => b.width)) + COLUMN_GAP;
+    }
+    const width = Math.max(card.width, x - COLUMN_GAP);
+    for (const start of starts) start(width / 2);
+    return { width, height, card, lines, cards: [{ id: SERVER, x: (width - card.width) / 2, y: 0 }, ...cards] };
+}
+
+const blocksOf = (behind: ReadonlyMap<string, string[]>, id: string, rows: number, card: Size) =>
+    (behind.get(id) ?? []).map((next) => blockOf(behind, next, rows, card));
+
+/** A host and all behind it. */
+function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number, card: Size): Block {
+    const block: Block = { ...card, cards: [{ id, x: 0, y: 0 }], lines: [] };
+    const spine = INDENT - STUB;
+    const below = card.height + ROW_GAP;
+    let x = INDENT;
+    for (const column of inColumns(blocksOf(behind, id, rows - 1, card), rows - 1, card)) {
+        let y = below;
+        for (const inner of column) {
+            put(inner, { x, y }, block.cards, block.lines);
+            const middle = y + card.height / 2;
+            const down = x - STUB;
+            const bus = card.height + ROW_GAP / 2;
+            const way = [
+                { x: spine, y: card.height },
+                ...(down === spine ? [] : [{ x: spine, y: bus }, { x: down, y: bus }]),
+                { x: down, y: middle },
+            ];
+            block.lines.push(lineTo(inner.cards[0].id, way, { x, y: middle }));
+            y += inner.height + ROW_GAP;
+        }
+        block.height = Math.max(block.height, y - ROW_GAP);
+        const width = Math.max(...column.map((b) => b.width));
+        block.width = Math.max(block.width, x + width);
+        x += width + STUB + COLUMN_GAP;
+    }
+    return block;
+}
+
+/** The line along way, whose last point is its last corner, to a card. */
+function lineTo(to: string, way: Point[], end: Point): Line {
+    const corner = way.at(-1)!;
+    const split = { x: corner.x + Math.sign(end.x - corner.x) * CORNER, y: corner.y + Math.sign(end.y - corner.y) * CORNER };
+    return { to, shared: [...way, split], own: [split, end] };
+}
+
+/** Fills one column after the other, each to the height of rows cards. */
+function inColumns(blocks: Block[], rows: number, card: Size): Block[][] {
+    const most = rows * (card.height + ROW_GAP) - ROW_GAP;
+    const columns: Block[][] = [];
+    let height = Infinity;
+    for (const block of blocks) {
+        if (height + ROW_GAP + block.height > most) {
+            columns.push([]);
+            height = -ROW_GAP;
+        }
+        columns.at(-1)!.push(block);
+        height += ROW_GAP + block.height;
+    }
+    return columns;
+}
+
+function put(block: Block, by: Point, cards: Arranged["cards"], lines: Line[]) {
+    const moved = (p: Point) => ({ x: p.x + by.x, y: p.y + by.y });
+    for (const c of block.cards) cards.push({ id: c.id, ...moved(c) });
+    for (const l of block.lines) lines.push({ to: l.to, shared: l.shared.map(moved), own: l.own.map(moved) });
+}
