@@ -31,18 +31,13 @@ type PluginSpec struct {
 	// Described as strings: callers pass on what a manifest declares,
 	// which may be a family this server does not know.
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty" swaggertype:"array,string"`
-	// ConfigOverrides holds the operator's deltas over the manifest's
-	// schema defaults. json.RawMessage so we never round-trip through
-	// a Go-typed AST: the schema is plugin-author-controlled, so the
-	// server passes the bytes through and validates against the schema
-	// elsewhere.
+	// ConfigOverrides is the configuration that the plugin receives, as it
+	// is: it is not checked against the plugin's schema, the defaults are
+	// not merged in, and it is stored in clear.
 	ConfigOverrides json.RawMessage `json:"config_overrides,omitempty" swaggertype:"object"`
-	// SchemaVersion pins which version of the manifest's config_schema
-	// these overrides were authored against. The agent and the server
-	// validator both refuse to apply a spec whose schema_version
-	// doesn't match the manifest currently published — without that,
-	// a manifest update that adds a required field would silently
-	// produce undefined behaviour on every previously-deployed host.
+	// SchemaVersion is the version of the plugin's config_schema that
+	// config_overrides was written for. It is stored, but not compared with
+	// that of the plugin.
 	SchemaVersion int `json:"schema_version,omitempty"`
 }
 

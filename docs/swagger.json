@@ -21737,7 +21737,7 @@
                     "type": "object"
                 },
                 "config_schema": {
-                    "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nFE can render a schema-driven editor and so server-side\nvalidation has the schema available without re-fetching the\nmanifest. All four are absent for plugins that don't declare a\nconfig block — the FE renders no config form in that case and\nthe validator allows empty configs only.\n\nSchema and Defaults are pass-through json.RawMessage. The\ncatalog ingester normalises the YAML into JSON; the FE feeds\nthese into ajv / RJSF directly.",
+                    "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nweb UI can make a form of it. All four are absent for plugins\nwithout a config block. The server does not check a\nconfiguration against the schema.",
                     "type": "object"
                 },
                 "config_schema_version": {
@@ -34689,7 +34689,7 @@
             ],
             "properties": {
                 "config_overrides": {
-                    "description": "ConfigOverrides holds the operator's deltas over the manifest's\nschema defaults. json.RawMessage so we never round-trip through\na Go-typed AST: the schema is plugin-author-controlled, so the\nserver passes the bytes through and validates against the schema\nelsewhere.",
+                    "description": "ConfigOverrides is the configuration that the plugin receives, as it\nis: it is not checked against the plugin's schema, the defaults are\nnot merged in, and it is stored in clear.",
                     "type": "object"
                 },
                 "granted_capabilities": {
@@ -34703,7 +34703,7 @@
                     "type": "string"
                 },
                 "schema_version": {
-                    "description": "SchemaVersion pins which version of the manifest's config_schema\nthese overrides were authored against. The agent and the server\nvalidator both refuse to apply a spec whose schema_version\ndoesn't match the manifest currently published — without that,\na manifest update that adds a required field would silently\nproduce undefined behaviour on every previously-deployed host.",
+                    "description": "SchemaVersion is the version of the plugin's config_schema that\nconfig_overrides was written for. It is stored, but not compared with\nthat of the plugin.",
                     "type": "integer"
                 },
                 "version": {

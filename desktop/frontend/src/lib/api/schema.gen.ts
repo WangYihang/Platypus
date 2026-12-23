@@ -4647,15 +4647,9 @@ export interface PluginRow {
     /**
      * ConfigSchema, ConfigDefaults, ConfigSecretFields, and
      * ConfigSchemaVersion surface the manifest's config block so the
-     * FE can render a schema-driven editor and so server-side
-     * validation has the schema available without re-fetching the
-     * manifest. All four are absent for plugins that don't declare a
-     * config block — the FE renders no config form in that case and
-     * the validator allows empty configs only.
-     *
-     * Schema and Defaults are pass-through json.RawMessage. The
-     * catalog ingester normalises the YAML into JSON; the FE feeds
-     * these into ajv / RJSF directly.
+     * web UI can make a form of it. All four are absent for plugins
+     * without a config block. The server does not check a
+     * configuration against the schema.
      */
     config_schema?: Record<string, unknown>;
     config_schema_version?: number;
@@ -4680,11 +4674,9 @@ export interface PluginRow {
 
 export interface PluginSpec {
     /**
-     * ConfigOverrides holds the operator's deltas over the manifest's
-     * schema defaults. json.RawMessage so we never round-trip through
-     * a Go-typed AST: the schema is plugin-author-controlled, so the
-     * server passes the bytes through and validates against the schema
-     * elsewhere.
+     * ConfigOverrides is the configuration that the plugin receives, as it
+     * is: it is not checked against the plugin's schema, the defaults are
+     * not merged in, and it is stored in clear.
      */
     config_overrides?: Record<string, unknown>;
     /**
@@ -4701,12 +4693,9 @@ export interface PluginSpec {
     granted_capabilities?: string[];
     plugin_id: string;
     /**
-     * SchemaVersion pins which version of the manifest's config_schema
-     * these overrides were authored against. The agent and the server
-     * validator both refuse to apply a spec whose schema_version
-     * doesn't match the manifest currently published — without that,
-     * a manifest update that adds a required field would silently
-     * produce undefined behaviour on every previously-deployed host.
+     * SchemaVersion is the version of the plugin's config_schema that
+     * config_overrides was written for. It is stored, but not compared with
+     * that of the plugin.
      */
     schema_version?: number;
     version?: string;
