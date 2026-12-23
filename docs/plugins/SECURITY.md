@@ -427,7 +427,7 @@ Every Invoke records into the agent's structured log:
 
 - `plugin_id`, `method`, `correlation_id`
 - `granted_capabilities` (the set the call actually ran under)
-- `fuel_used`, `mem_peak_bytes`, `elapsed_ms`
+- `elapsed_ms`
 - `error` (empty on success, `capability_denied: …` etc. otherwise)
 
 The server's activity log mirrors install / uninstall / enable

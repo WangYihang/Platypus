@@ -99,8 +99,6 @@ func (r *Registry) audit(req *v2pb.PluginCallRequest, resp *v2pb.PluginCallRespo
 		CorrelationID: corr,
 		ElapsedMS:     time.Since(start).Milliseconds(),
 		Error:         resp.GetError(),
-		FuelUsed:      resp.GetFuelUsed(),
-		MemPeakBytes:  resp.GetMemPeakBytes(),
 	}
 	if ok {
 		rec.GrantedCapabilities = l.entry.GrantedCapabilities

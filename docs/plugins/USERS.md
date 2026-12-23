@@ -13,7 +13,7 @@ calls to agent B that doesn't have it return `plugin_not_installed`.
 
 Each plugin runs in a WebAssembly sandbox, can only do what its
 manifest declared (and what you confirmed at install time), and
-counts every call against a fuel + memory budget defined by the
+has a limit for its memory and for the time of a call, defined by the
 plugin author. A misbehaving plugin can't break out — worst case it
 returns errors or burns its own per-call deadline.
 
@@ -517,7 +517,7 @@ log + per-plugin log buffer.
 
 Every plugin install / uninstall / enable / invoke is recorded in the
 agent's structured log with `plugin_id`, `granted_capabilities`,
-`fuel_used`, `mem_peak_bytes`, `correlation_id`, and the operator
+`correlation_id`, and the operator
 who triggered the action (`actor`). The server's activity log mirrors
 the install / uninstall / enable rows for fleet-wide forensics.
 
