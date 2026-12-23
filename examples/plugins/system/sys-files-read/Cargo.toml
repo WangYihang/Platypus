@@ -1,16 +1,17 @@
 [package]
 name = "sys-files-read"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 publish = false
 
-# Single wasm exporting five #[plugin_fn] entries:
+# Single wasm exporting these #[plugin_fn] entries:
 #   list_dir, stat        ← was sys-listdir
 #   read                  ← was sys-file-read
 #   scan                  ← was sys-file-scan
 #   archive               ← was sys-file-archive
+#   hash_files, file_contents, newest_files
 #
-# All four share the same fs.read capability surface, so consolidating
+# All share the same fs.read capability surface, so consolidating
 # them collapses the operator's enroll-time selection from 4 plugins
 # to 1 without changing the wire / capability boundary.
 

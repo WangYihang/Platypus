@@ -16,7 +16,7 @@ the crontab line format, and the socket tables of `/proc/net` with the
 processes that have each socket. `sys-ssh-audit-linux`, `sys-cron-linux`,
 `sys-autostart-linux`, `sys-containers-linux`,
 `sys-credential-files-linux`, `sys-net-security-linux`,
-`sys-pkg-audit-linux`, `sys-net-linux`,
+`sys-pkg-audit-linux`, `sys-net-linux`, `sys-systemd-linux`,
 `sys-hardware-linux`, `sys-devtools-linux` and `sys-git-repos-linux` use it.
 
 ## The limits a page must fit

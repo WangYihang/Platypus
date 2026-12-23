@@ -96,6 +96,8 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 		"stat":     file(authz.FilesRead, "file.stat", "path"),
 		// Of the watched files, which have operations.
 		"hash_files": {refused: refusedCollector}, "file_contents": {refused: refusedCollector},
+		// For the backup checks.
+		"newest_files": {refused: refusedCollector},
 	}, "files-read")
 	add(map[string]pluginRule{
 		"mkdir":  file(authz.FilesWrite, "file.mkdir", "path", "mode", "mkdirs"),
@@ -129,7 +131,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{"install_reboot": serverOnly}, "cron-reboot-linux")
 
 	// show_unit answers with the unit's environment.
-	add(map[string]pluginRule{"list_units": list, "show_unit": masked, "unit_action": control}, "systemd-linux")
+	add(map[string]pluginRule{"list_units": list, "show_unit": masked, "unit_action": control, "collect_services": {refused: refusedCollector}}, "systemd-linux")
 	add(map[string]pluginRule{"list_units": list, "unit_action": control}, "services-darwin", "services-windows")
 	add(map[string]pluginRule{"list_installed": list, "list_upgradable": list}, "pkg-darwin", "pkg-windows")
 	// pending_updates is a part of the package audit and takes what that takes.

@@ -3,6 +3,7 @@
 //   list_dir + stat (RPCs)        ← was sys-listdir
 //   read (stream pump)            ← was sys-file-read     (FILE_READ)
 //   hash_files, file_contents     file integrity (integrity.rs)
+//   newest_files                  the state of backups (newest.rs)
 //   scan (stream pump)            ← was sys-file-scan     (FILE_SCAN)
 //   archive (stream pump)         ← was sys-file-archive  (FILE_ARCHIVE)
 //
@@ -34,6 +35,7 @@ use serde::{Deserialize, Serialize};
 use std::io::Write;
 
 mod integrity;
+mod newest;
 mod secrets;
 
 // ============================================================
@@ -357,6 +359,16 @@ fn release_listing<T>(
     }
 }
 
+// #[host_fn] never frees what the host returns, so in one call some
+// million entries filled max_memory_mb. This import is for a caller that frees.
+#[cfg(target_arch = "wasm32")]
+mod raw {
+    #[link(wasm_import_module = "platypus")]
+    extern "C" {
+        pub fn host_fs_listdir_page(req: u64) -> u64;
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 fn fetch_listdir_page(
     path: &str,
@@ -372,9 +384,12 @@ fn fetch_listdir_page(
         close: limit == 0,
     })
     .map_err(|e| e.to_string())?;
-    let env: Envelope = unsafe { host_fs_listdir_page(req) }
-        .map_err(|e| e.to_string())?
-        .0;
+    let req = ManagedMemory::from(Memory::from_bytes(req).map_err(|e| e.to_string())?);
+    let reply = ManagedMemory::from(Memory::from(unsafe {
+        raw::host_fs_listdir_page(req.offset())
+    }));
+    let env: Envelope = serde_json::from_slice(&reply.as_ref().to_vec())
+        .map_err(|e| format!("decode entries: {e}"))?;
     if !env.ok {
         return Err(env.error);
     }
@@ -774,6 +789,42 @@ pub fn hash_files(req: Json<integrity::HashRequest>) -> FnResult<String> {
 pub fn file_contents(req: Json<integrity::ContentRequest>) -> FnResult<String> {
     let files = integrity::file_contents(&collector::wasm::WasmHost, &req.0);
     Ok(serde_json::to_string(&files)?)
+}
+
+#[cfg(target_arch = "wasm32")]
+struct WasmFiles;
+
+#[cfg(target_arch = "wasm32")]
+impl newest::Files for WasmFiles {
+    fn list(
+        &self,
+        dir: &str,
+        max: usize,
+        visit: &mut dyn FnMut(ListEntryFull),
+    ) -> Result<bool, collector::host::HostError> {
+        let listed = for_each_dir_entry(dir, ORDER_FS, "", max, |e| {
+            visit(e);
+            true
+        });
+        listed
+            .map(|more| !more.is_empty())
+            .map_err(|e| collector::host::HostError::classify(&e))
+    }
+
+    fn stat(&self, path: &str) -> Result<StatRespFull, collector::host::HostError> {
+        call_stat_full(path).map_err(|e| collector::host::HostError::classify(&e))
+    }
+
+    fn host(&self) -> &dyn collector::host::Host {
+        &collector::wasm::WasmHost
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[plugin_fn]
+pub fn newest_files(req: Json<newest::Request>) -> FnResult<String> {
+    let found = newest::newest_files(&WasmFiles, &req.0).map_err(Error::msg)?;
+    Ok(serde_json::to_string(&found)?)
 }
 
 // ============================================================
