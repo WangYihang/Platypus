@@ -112,11 +112,11 @@ func TestList_ReportsDeclaredScopes(t *testing.T) {
 		t.Fatalf("registry: %v", err)
 	}
 	defer reg.Close(context.Background())
-	sig, _ := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+	sig, _ := SignPackage(sk, []byte(manifest), edgeNoopWasm)
 	if err := reg.InstallFromBytes(context.Background(), InstallParams{
 		PluginID: "com.example.scopes", Version: "1.0.0",
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")), Manifest: []byte(manifest),
-		Wasm: edgeNoopWasm, Signature: []byte(EncodeSignature(sig)),
+		Wasm: edgeNoopWasm, Signature: sig,
 		GrantedCapabilities: []CapabilityID{CapFSRead},
 	}, nil); err != nil {
 		t.Fatalf("install: %v", err)

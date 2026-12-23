@@ -18,6 +18,11 @@ describe("explainInstallError", () => {
         expect(msg).toContain("already knows key id abcd with a different public key");
     });
 
+    it("says that a plugin signed the old way has to be signed again (#568)", () => {
+        const msg = explainInstallError(new ApiError(400, JSON.stringify({ error: "x", code: "manifest_not_signed" })));
+        expect(msg).toContain("has to sign it again");
+    });
+
     it("still explains an agent that cannot run the build", () => {
         const msg = explainInstallError(refusal({ error: "x", code: "needs_agent_upgrade", missing: ["host_x"] }));
         expect(msg).toContain("too old for the plugin (missing host_x)");

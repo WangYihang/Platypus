@@ -19,25 +19,16 @@ only when it is signed under a new version and in the server.
 10. Without the key, also later or by others: repeat `pnpm test:platforms` for
     the systems that `pnpm check` in `website/` names. It is red until then.
 
-## Sign first, then refuse the old signatures
+## Signatures from before
 
-Up to v2.0.0-rc.1 a signature did not cover `plugin.yaml`. The change that
-refuses such plugins (part B of #568) must reach `main` after this signing:
+Up to v2.0.0-rc.1 a signature did not cover `plugin.yaml`. The server, the
+agent and the CLI refuse to install such a plugin (#568). Hosts keep the
+unchanged plugins they have with the old signature. Those run on, also after a
+restart or after somebody turns them off and on.
 
-1. Sign and push, as above.
-2. Merge part B. `TestPrebuiltPackagesVerify` is red until step 1 is done.
-3. Release.
-
-Hosts keep their unchanged plugins with the old signature. Those run on, also
-after a restart or after somebody turns them off and on.
-
-The other way round, a server built in between ships no system plugin. Hosts
-keep what they have, but get no upgrades, and a new host gets none: no files,
-no inventory. The server's log says how many it leaves out when the first host
-connects. An agent
-with part B on a server from before the signing refuses them as well. Nothing
-is lost: the next server with signed plugins installs what is missing when the
-hosts connect.
+So never commit a bundle that is signed the old way: the server would leave it
+out. `TestPrebuiltPackagesVerify` finds it. The server's log says how many it
+leaves out when the first host connects.
 
 ## What gets signed
 

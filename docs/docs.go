@@ -18938,6 +18938,7 @@ const docTemplate = `{
                 "publisher_not_trusted",
                 "publisher_key_conflict",
                 "scope_change_needs_approval",
+                "manifest_not_signed",
                 "plugin_not_installed",
                 "upload_position",
                 "no_space"
@@ -18951,6 +18952,7 @@ const docTemplate = `{
                 "CodeGone": "It existed and was removed for good.",
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
+                "CodeManifestNotSigned": "The plugin's signature does not cover plugin.yaml.",
                 "CodeNeedsAgentUpgrade": "The agent is too old for this plugin or job (missing).",
                 "CodeNoSpace": "The host's disk has no room for it.",
                 "CodeNotConfigured": "The server is not set up for this.",
@@ -18998,6 +19000,7 @@ const docTemplate = `{
                 "The server does not trust the plugin's publisher (key_id).",
                 "The server knows this key id with another key (key_id).",
                 "The plugin asks for more than before (scope_change).",
+                "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it."
@@ -19028,6 +19031,7 @@ const docTemplate = `{
                 "CodePublisherNotTrusted",
                 "CodePublisherKeyConflict",
                 "CodeScopeChangeNeedsApproval",
+                "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
                 "CodeUploadPosition",
                 "CodeNoSpace"
