@@ -577,8 +577,9 @@ host of the URL, the chat id or the recipients of mails are shown.
 | `alerts:ack` | acknowledge alerts | operator, admin |
 | `alerts:manage` | change rules and channels, send a test, send a failed message again | admin |
 
-Everyone sees only the kinds whose source they may read: new SSH keys
-need `inventory:read` and both login rules `inventory:history`. Other
+Everyone sees only the kinds whose source they may read: `ssh_key_added`,
+`host_health`, `item_new` and `file_changed` need `inventory:read`, and
+both login rules `inventory:history`. Other
 alerts and rules are left out of lists and counts, and answer 404.
 The count of failing channels and the names of the channels a rule or an
 alert was sent to are shown to everyone who may read it. Acknowledging
@@ -597,7 +598,7 @@ most 200, and `cursor`).
 | `GET /alerts/summary` | Open alerts by severity, and `failing_channels` |
 | `POST /alerts/acknowledge` | `{"ids": [...]}`, 1 to 200, all or none |
 | `GET /alert_rules` | Also `collection_interval_sec`: how often logins and the SSH audit are collected, 0 for never on a schedule |
-| `POST /alert_rules` | `kind`, and optionally `name`, `enabled`, `severity`, `params` (`failures`, `window_min`, `min_severity`, `offline_min`) `scope` (`tag`, `not_tag`) and `channel_ids`. What is left out is as in the built-in rule of the kind |
+| `POST /alert_rules` | `kind`, and optionally `name`, `enabled`, `severity`, `params` (`failures`, `window_min`, `min_severity`, `offline_min`, `metric`, `limit_percent`, `high_min`, `items`), `scope` (`tag`, `not_tag`) and `channel_ids`. What is left out is as in the built-in rule of the kind |
 | `PATCH /alert_rules/{id}` | The same fields but `kind`. `params` and `scope` are replaced as a whole. Turning a rule off resolves its alerts |
 | `DELETE /alert_rules/{id}` | Not for built-in rules. Resolves its alerts, which stay in the list |
 | `POST /alert_rules/preview` | `kind`, `params` and `scope`: what the rule finds now |
