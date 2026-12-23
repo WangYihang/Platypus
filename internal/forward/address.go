@@ -79,12 +79,13 @@ type Grant struct {
 	ThisHost bool
 }
 
-// Keeps reports whether g still allows a connection that old allowed and
-// that leads to ip. Which addresses are the host's own only the agent knows,
-// so without the entry for the host none that had it stays.
+// Keeps reports whether g allows a connection that old allowed and that
+// leads to ip. Which addresses are the host's own only the agent knows. So
+// while nothing changed, the entry for the host covers any that can be one,
+// and without that entry no connection that had it stays.
 func (g Grant) Keeps(old Grant, ip netip.Addr) bool {
 	if g.Named == old.Named && g.ThisHost == old.ThisHost && slices.Equal(g.Networks, old.Networks) {
-		return true
+		return g.allows(ip, nil) || g.allows(ip, []netip.Addr{ipranges.Plain(ip)})
 	}
 	return (g.ThisHost || !old.ThisHost) && g.allows(ip, nil)
 }

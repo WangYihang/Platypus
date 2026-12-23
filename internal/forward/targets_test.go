@@ -130,6 +130,14 @@ func TestGrant_Keeps(t *testing.T) {
 		{"10.0.0.5", "10.0.0.5", "host:80", "host:80", true}, // an address of the host
 		{"10.0.0.5", "10.0.0.5", "host:80 10.0.0.0/8:80", "10.0.0.0/8:80", false},
 		{"localhost", "127.0.0.1", "host:80", "host:80 10.0.0.0/8:80", true},
+		// What the agent reports is judged also if nothing changed.
+		{"10.0.0.1", "192.0.2.1", "10.0.0.0/8:80", "10.0.0.0/8:80", false},
+		{"10.0.0.1", "127.0.0.1", "10.0.0.0/8:80", "10.0.0.0/8:80", false},
+		{"db", "192.0.2.1", "db:80", "db:80", true},
+		{"db", "169.254.169.254", "db:80", "db:80", false},
+		{"localhost", "127.0.0.1", "host:80", "host:80", true},
+		{"localhost", "169.254.169.254", "host:80", "host:80", false},
+		{"localhost", "224.0.0.1", "host:80", "host:80", false},
 	} {
 		grant := func(entries string) Grant {
 			g, _ := GrantFor(parseAll(t, strings.Fields(entries)...), c.host, 80)
