@@ -97,6 +97,10 @@ vars:
   # clean` removes it) rather than ~340 MB per crate.
   COMPLEXITY_TARGET_DIR: '{{.COMPLEXITY_TARGET_DIR | default "build/complexity-target"}}'
 
+  # The plugin crates compile the crates they share once, in here (cargo
+  # 1.91; older ones ignore it). The wasm stays in target/ of each crate.
+  PLUGIN_BUILD_DIR: '{{.ROOT_DIR}}/{{.BUILD_DIR}}/plugin-build'
+
   # Arguments after `--`, comma- or space-separated.
   ARGS: '{{.CLI_ARGS | replace "," " "}}'
 
@@ -967,7 +971,7 @@ tasks:
     dir: '{{.CRATE}}'
     sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/examples/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/examples/plugins/shared/*/Cargo.toml']
     generates: [target/wasm32-unknown-unknown/release/*.wasm]
-    env: { RUSTFLAGS: -D warnings }
+    env: { RUSTFLAGS: -D warnings, CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     cmds:
       - cargo build -q --release --target wasm32-unknown-unknown
 
@@ -1109,6 +1113,7 @@ tasks:
   # replays its warnings, so this really checks every crate every time.
   _lint:rust:
     internal: true
+    env: { CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     vars:
       CRATES:
         sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
