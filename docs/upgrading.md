@@ -101,8 +101,10 @@ are one transaction: a server that is stopped meanwhile changes nothing and
 starts from the beginning the next time.
 
 **Migration 000102** builds five indexes of the login events again. With 1,000
-hosts and a year of data it took 3 minutes on SQLite and 50 seconds on
-PostgreSQL. The time grows with the number of login events. Our Compose file and Helm chart wait 15 minutes;
+hosts and a year of data it took 3 to 8 minutes on SQLite, the longer time with a cold
+disk cache as after a reboot, and about 1 minute on PostgreSQL. The time
+grows with the number of login events. Our Compose file and Helm chart wait
+30 minutes;
 with several thousand hosts on SQLite, raise `startupProbe.failureThreshold`
 or `start_period` first.
 
@@ -115,9 +117,9 @@ new login events, wait until the migration is done; nothing fails.
 See [deploy-compose: upgrading](deploy-compose.md#upgrading). Pull the
 image first (`docker compose pull`) to keep the restart short, then
 `docker compose up -d --wait`. The healthcheck uses `/readyz`, so `--wait`
-returns once migrations ran and the server is ready. It allows 15 minutes for
+returns once migrations ran and the server is ready. It allows 30 minutes for
 them. If you copied an older compose file, raise its `start_period` from `30s`
-to `15m`; otherwise `--wait` gives up after about 75 seconds, while the server
+to `30m`; otherwise `--wait` gives up after about 75 seconds, while the server
 goes on.
 
 ## Kubernetes

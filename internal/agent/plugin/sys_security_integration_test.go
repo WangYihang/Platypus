@@ -30,7 +30,7 @@ func installSysSecurity(t *testing.T) *plugin.Registry {
 		t.Fatal(err)
 	}
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_security.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func installSysSecurity(t *testing.T) *plugin.Registry {
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []plugin.CapabilityID{"fs.read"},
 	}, nil); err != nil {

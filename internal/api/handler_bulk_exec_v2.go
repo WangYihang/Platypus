@@ -46,8 +46,8 @@ type BulkExecResult struct {
 	AgentID         string `json:"agent_id"`
 	Ok              bool   `json:"ok"`
 	ExitCode        int32  `json:"exit_code,omitempty"`
-	Stdout          []byte `json:"stdout,omitempty"`
-	Stderr          []byte `json:"stderr,omitempty"`
+	Stdout          []byte `json:"stdout,omitempty" swaggertype:"string" format:"base64"`
+	Stderr          []byte `json:"stderr,omitempty" swaggertype:"string" format:"base64"`
 	StdoutTruncated bool   `json:"stdout_truncated,omitempty"`
 	StderrTruncated bool   `json:"stderr_truncated,omitempty"`
 	StdoutBytes     int    `json:"stdout_bytes,omitempty"`

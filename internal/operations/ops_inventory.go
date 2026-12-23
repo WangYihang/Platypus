@@ -39,7 +39,7 @@ type HostEnvironmentResult struct {
 	ProjectID       string          `json:"project_id"`
 	CollectedAtUnix int64           `json:"collected_at_unix,omitempty"`
 	UpdatedAtUnix   int64           `json:"updated_at_unix,omitempty"`
-	Snapshot        json.RawMessage `json:"snapshot"`
+	Snapshot        json.RawMessage `json:"snapshot" swaggertype:"object"`
 	// Redaction is "none", "policy" (the host's policy masks secrets)
 	// or "all" (the caller may not see values).
 	Redaction    inventory.Redaction `json:"redaction"`

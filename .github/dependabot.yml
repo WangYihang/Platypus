@@ -1,6 +1,6 @@
 version: 2
 
-# Manifests in this repo: two Go modules, three npm projects, and one
+# Manifests in this repo: two Go modules, three npm projects, a Python client, and one
 # Cargo.lock per wasm plugin crate under examples/plugins/. Before this
 # file existed the update cadence was invisible — nothing described
 # which ecosystems were watched, how often, or how updates were
@@ -52,6 +52,20 @@ updates:
         update-types:
           - minor
           - patch
+
+  # ---------- Python (the tools of sdk/python) ----------
+  - package-ecosystem: pip
+    directory: "/sdk/python"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      python:
+        patterns:
+          - "*"
 
   # ---------- npm ----------
   - package-ecosystem: npm

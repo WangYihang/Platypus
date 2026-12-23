@@ -15,7 +15,10 @@ see [webhooks](alert-webhook.md).
 Every route is described in [swagger.yaml](swagger.yaml) (also
 [JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
 
-For a generated client: each route has an `operationId`, such as `list_hosts`. It
+For Python there is a [client](../sdk/python/README.md) with paging, retries and
+errors by code.
+
+For a generated client in another language: each route has an `operationId`, such as `list_hosts`. It
 is the name of the operation, the same as that of its [MCP](mcp.md) tool if there
 is one, and is as [stable](#what-stays-stable) as the route.
 
@@ -81,6 +84,7 @@ Every error is JSON with two fields that are always there:
 | Code | Status | Meaning | Try again? |
 |---|---|---|---|
 | `invalid_argument` | 400 | The request is malformed or a value is not allowed. | no |
+| `manifest_not_signed` | 400 | The plugin's signature does not cover `plugin.yaml`. | after signing the plugin again |
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |

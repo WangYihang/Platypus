@@ -43,7 +43,8 @@ func keyPairWithID(t *testing.T, id [8]byte) (SecretKey, minisign.PublicKey) {
 
 func installSigned(t *testing.T, reg *Registry, id string, sk SecretKey, pk minisign.PublicKey) (string, error) {
 	t.Helper()
-	sig, err := Sign(sk, edgeNoopWasm, DefaultTrustedComment("noop.wasm"))
+	manifest := []byte(installManifestFor(id, "1.2.3", HumanKeyID(pk)))
+	sig, err := SignPackage(sk, manifest, edgeNoopWasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,9 +53,9 @@ func installSigned(t *testing.T, reg *Registry, id string, sk SecretKey, pk mini
 		PluginID:        id,
 		Version:         "1.2.3",
 		PublisherPubkey: []byte(EncodePublicKey(pk, "")),
-		Manifest:        []byte(installManifestFor(id, "1.2.3", HumanKeyID(pk))),
+		Manifest:        manifest,
 		Wasm:            edgeNoopWasm,
-		Signature:       []byte(EncodeSignature(sig)),
+		Signature:       sig,
 	}, func(p *v2pb.PluginInstallProgress) {
 		if p.GetPhase() == v2pb.PluginInstallProgress_PHASE_FAILED {
 			code = p.GetErrorCode()

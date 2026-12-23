@@ -12,6 +12,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   signature of a plugin before it sends it to an agent, and leaves out
   system plugins that fail. `task plugins:stage` stops when the system key
   is missing; `-- --new-key` makes one.
+- (plugins) Plugins signed before that, over the wasm only, are not installed
+  any more (`manifest_not_signed`), also not as an upgrade or to go back to an
+  earlier version. Those already on a host keep running. Sign your own plugins,
+  and those in `<data-dir>/system-plugins/`, again before you upgrade the
+  server (#568).
 - (server) **Reading files on hosts now needs the role operator** (#570). The
   upgrade takes `files:read` from the built-in viewer role, so a viewer no
   longer lists, previews or downloads files, or sees transfers: not in the
@@ -416,6 +421,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (sdk) A Python client for the REST API, in [`sdk/python`](sdk/python/README.md):
+  every operation, paging, errors by code, retries that respect
+  `Retry-After`, and waiting for bulk tasks. It is under the Apache License
+  2.0. Build it with `scripts/task build -- python`; it comes to PyPI as
+  `platypus-client` with v2.0.0 (#548).
 - (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
   AI agents (`list_host_timeline`): changes, logins, commands, connections,
   alerts and what people did through Platypus, by time, each with its own
@@ -500,11 +510,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   every row (#562).
 - (server) **The first start after this upgrade takes longer; do not stop the
   server meanwhile** (#560). It builds smaller indexes for the login events:
-  3 minutes on SQLite and 50 seconds on PostgreSQL with 1,000 hosts and a year of data. It answers nothing until then,
-  and starts from the beginning if it is stopped. The database is then about 2 GB
+  3 to 8 minutes on SQLite and about 1 minute on PostgreSQL with 1,000 hosts
+  and a year of data. It answers nothing until then, and starts from the
+  beginning if it is stopped. The database is then about 2 GB
   smaller, of 13 to 16. A SQLite file keeps its size, but new data
   fills the free space. The Compose file and the Helm chart now wait
-  15 minutes for a start; raise `start_period` in a Compose file of your own.
+  30 minutes for a start; raise `start_period` in a Compose file of your own.
   Migration 000102. See
   [upgrading](docs/upgrading.md#migrations-that-take-long).
 - (server) Exports of logins, shell history and environment variables need much
@@ -544,8 +555,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   fetches the index from its source, is now called **Sync index**. See
   [refreshing a page](docs/hosts.md#refreshing-a-page).
 
+- (auth) With `--cluster` the replicas count wrong passwords together, in
+  the database, so the limits for sign-in and for changing the password
+  hold for the whole deployment. A single server counts in memory as
+  before (#505). See
+  [wrong passwords](docs/design/multi-replica.md#wrong-passwords-505).
+
 ### Fixed
 
+- (api) The API description shows the output of bulk commands and the payload
+  of bulk plugin calls as base64 text, and some stored JSON as JSON, not as
+  lists of numbers. The answers are the same as before (#548).
+- (docs) The README no longer links to the old Python SDK, which was made for
+  version 1 (#548).
+- (build) `scripts/task build VERSION=v2.0.0 -- go` uses the version; before,
+  only the environment variable worked (#548).
 - (inventory) Under a `masked` policy, a search of the command history does
   not look into what is masked: that of a host, of a project and of the
   timeline. The search of a project no longer says how many commands matched

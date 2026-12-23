@@ -135,19 +135,21 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 	// enumerateSystemPlugins sorts by (id asc, version asc); the last
 	// row for any id is the highest staged version.
 	latestByID := make(map[string]systemPluginInfo, len(catalog))
-	notSigned := 0
+	oldWay := 0
 	for _, p := range catalog {
 		err := verifySystemPlugin(systemBundle, pubkeyBytes, p)
 		if errors.Is(err, agentplugin.ErrManifestNotSigned) {
-			notSigned++
-		} else if err != nil {
+			oldWay++
+			continue
+		}
+		if err != nil {
 			log.Error("system plugins: %s@%s is left out: %v", p.ID, p.Version, err)
 			continue
 		}
 		latestByID[p.ID] = p
 	}
-	if notSigned > 0 {
-		log.Warn("system plugins: the signatures of %d of %d do not cover plugin.yaml; a later version refuses them", notSigned, len(catalog))
+	if oldWay > 0 {
+		log.Error("system plugins: %d of %d are left out, because their signatures do not cover plugin.yaml: hosts keep those they have, new hosts do not get them. Sign them again with `platypus-cli plugin sign`, or in the source with `task plugins:stage`", oldWay, len(catalog))
 	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
 }

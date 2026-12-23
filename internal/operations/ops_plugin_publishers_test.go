@@ -485,13 +485,13 @@ func TestInstallVerifiesPackage(t *testing.T) {
 			lines[2] = "trusted comment: " + id + "@1.0.0"
 			b.Signature = []byte(strings.Join(lines, "\n"))
 		}, "does not match the wasm"},
-		"signed the old way": {change: func(b *PluginBuild) {
+		"signed the old way": {func(b *PluginBuild) {
 			sig, err := plugin.Sign(p.sk, b.Wasm, id+"@1.0.0")
 			if err != nil {
 				t.Fatal(err)
 			}
 			b.Signature = []byte(plugin.EncodeSignature(sig))
-		}},
+		}, "does not cover plugin.yaml"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -507,7 +507,11 @@ func TestInstallVerifiesPackage(t *testing.T) {
 				}
 				return
 			}
-			if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) || pushed.Load() != 0 {
+			kind := apierror.CodeInvalidArgument
+			if name == "signed the old way" {
+				kind = apierror.CodeManifestNotSigned
+			}
+			if KindOf(err) != kind || !strings.Contains(err.Error(), tc.want) || pushed.Load() != 0 {
 				t.Fatalf("err = %v (pushed %d), want %q", err, pushed.Load(), tc.want)
 			}
 		})

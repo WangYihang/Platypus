@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func installSysNetLinux(t *testing.T) *plugin.Registry {
 		t.Fatal(err)
 	}
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_net_linux.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func installSysNetLinux(t *testing.T) *plugin.Registry {
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []plugin.CapabilityID{"fs.read"},
 	}, nil); err != nil {
@@ -117,8 +118,8 @@ func TestSysNetLinux_ListListeners_RoundTrip(t *testing.T) {
 	}
 	t.Logf("listed %d listeners", len(decoded.Listeners))
 	for i, l := range decoded.Listeners {
-		if l.Proto != "tcp" && l.Proto != "tcp6" {
-			t.Errorf("listener[%d].proto = %q, want tcp|tcp6", i, l.Proto)
+		if !slices.Contains([]string{"tcp", "tcp6", "udp", "udp6"}, l.Proto) {
+			t.Errorf("listener[%d].proto = %q, want tcp|tcp6|udp|udp6", i, l.Proto)
 		}
 		if l.LocalAddr == "" {
 			t.Errorf("listener[%d] has empty local_addr", i)

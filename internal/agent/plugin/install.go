@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -140,10 +139,7 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 
 	emit(v2pb.PluginInstallProgress_PHASE_VERIFY_SIG, "", "")
 	manifest, err := VerifyPackage(pk, params.Manifest, params.Wasm, params.Signature)
-	switch {
-	case errors.Is(err, ErrManifestNotSigned):
-		log.L.Warn("plugin.install.manifest_not_signed", "plugin_id", params.PluginID, "version", params.Version)
-	case err != nil:
+	if err != nil {
 		return failBytes(PackageErrorCode(err), err)
 	}
 	if code, err := checkManifestForInstall(manifest, params); err != nil {

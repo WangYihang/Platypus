@@ -19609,6 +19609,7 @@ const docTemplate = `{
                 "publisher_not_trusted",
                 "publisher_key_conflict",
                 "scope_change_needs_approval",
+                "manifest_not_signed",
                 "plugin_not_installed",
                 "upload_position",
                 "no_space"
@@ -19622,6 +19623,7 @@ const docTemplate = `{
                 "CodeGone": "It existed and was removed for good.",
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
+                "CodeManifestNotSigned": "The plugin's signature does not cover plugin.yaml.",
                 "CodeNeedsAgentUpgrade": "The agent is too old for this plugin or job (missing).",
                 "CodeNoSpace": "The host's disk has no room for it.",
                 "CodeNotConfigured": "The server is not set up for this.",
@@ -19669,6 +19671,7 @@ const docTemplate = `{
                 "The server does not trust the plugin's publisher (key_id).",
                 "The server knows this key id with another key (key_id).",
                 "The plugin asks for more than before (scope_change).",
+                "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it."
@@ -19699,6 +19702,7 @@ const docTemplate = `{
                 "CodePublisherNotTrusted",
                 "CodePublisherKeyConflict",
                 "CodeScopeChangeNeedsApproval",
+                "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
                 "CodeUploadPosition",
                 "CodeNoSpace"
@@ -19742,17 +19746,11 @@ const docTemplate = `{
                     }
                 },
                 "config_defaults": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "config_schema": {
                     "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nFE can render a schema-driven editor and so server-side\nvalidation has the schema available without re-fetching the\nmanifest. All four are absent for plugins that don't declare a\nconfig block — the FE renders no config form in that case and\nthe validator allows empty configs only.\n\nSchema and Defaults are pass-through json.RawMessage. The\ncatalog ingester normalises the YAML into JSON; the FE feeds\nthese into ajv / RJSF directly.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "config_schema_version": {
                     "type": "integer"
@@ -23764,10 +23762,7 @@ const docTemplate = `{
                     ]
                 },
                 "snapshot": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "updated_at_unix": {
                     "type": "integer"
@@ -28679,10 +28674,7 @@ const docTemplate = `{
             "properties": {
                 "config_overrides": {
                     "description": "ConfigOverrides holds the operator's deltas over the manifest's\nschema defaults. json.RawMessage so we never round-trip through\na Go-typed AST: the schema is plugin-author-controlled, so the\nserver passes the bytes through and validates against the schema\nelsewhere.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "granted_capabilities": {
                     "description": "GrantedCapabilities uses the typed CapabilityID so the\ncompiler catches unknown families everywhere a PluginSpec\nis constructed in Go. The on-the-wire JSON shape is the\nsame ` + "`" + `[\"fs.read\", ...]` + "`" + ` array — encoding/json marshals\nstring-derived types as plain strings, so existing\nconsumers see no diff.",
@@ -29445,10 +29437,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "stderr": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "stderr_bytes": {
                     "type": "integer"
@@ -29457,10 +29447,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "stdout": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "stdout_bytes": {
                     "type": "integer"
@@ -29486,10 +29474,8 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "payload": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "plugin_id": {
                     "type": "string"
@@ -29523,10 +29509,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "payload": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 }
             }
         },
@@ -30063,7 +30047,7 @@ const docTemplate = `{
                     "description": "Auditors travels as the raw JSON the storage layer keeps; the\nshape (id/category/status/error/elapsed_ms/leak_count/coverage,\nsee configAuditorRow) matches the agent's AuditorResult proto.",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "type": "object"
                     }
                 },
                 "elapsed_ms": {
@@ -32331,7 +32315,7 @@ const docTemplate = `{
                     "description": "Checks travels as the raw JSON array stored on the row — the\nshape (id/category/status/error/elapsed_ms/finding_count)\nmatches the agent's CheckResult proto and the UI consumes it\ndirectly. We use json.RawMessage so the server doesn't pay\nthe unmarshal/remarshal cost on a payload it doesn't touch.",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "type": "object"
                     }
                 },
                 "elapsed_ms": {
