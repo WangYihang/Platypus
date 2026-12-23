@@ -20,7 +20,7 @@
     "ask": {
         "title": "Help improve Platypus?",
         "about": "If you agree, this server sends a few facts about itself once a week, which show what to improve in Platypus: its version and system, roughly how many hosts it has, and which of six features are used. No names, addresses or commands.",
-        "first": "Nothing was sent so far.",
+        "first": "Nothing is sent before you agree.",
         "changed": "Somebody agreed to this before. This version of Platypus would send something else, so nothing is sent until you answer again.",
         "once": "Your answer is for this server and all its administrators, also after upgrades. If what is sent changes, you are asked again first. You can change it in <settings>the server settings</settings>.",
         "yes": "Share",

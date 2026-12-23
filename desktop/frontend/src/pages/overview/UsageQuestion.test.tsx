@@ -48,11 +48,11 @@ it.each([
 
 it("says why it asks again after a yes", async () => {
     show();
-    expect(await screen.findByText(/Nothing was sent so far/)).toBeTruthy();
+    expect(await screen.findByText(/Nothing is sent before you agree/)).toBeTruthy();
     vi.mocked(getUsageStatistics).mockResolvedValue({ ...ask, id: "abc" });
     show();
     expect(await screen.findByText(/would send something else/)).toBeTruthy();
-    expect(screen.getAllByText(/Nothing was sent so far/)).toHaveLength(1);
+    expect(screen.getAllByText(/Nothing is sent before you agree/)).toHaveLength(1);
 });
 
 it("does not ask again, nor without an address", async () => {
