@@ -1,4 +1,8 @@
 ---
+import { langOf, ui } from "../lib/i18n.mjs";
+import { BASE } from "../../site.config.mjs";
+
 const { text } = Astro.props;
+const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));
 ---
-<div class="cmd"><code>{text.split(/(?<=[^:/]\/)|(?=\.)/).map((part) => <>{part}<wbr /></>)}</code><button class="btn" type="button" data-copy={text}>Copy<span class="vh"> the command</span></button></div>
+<div class="cmd"><code>{text.split(/(?<=[^:/]\/)|(?=\.)/).map((part) => <>{part}<wbr /></>)}</code><button class="btn" type="button" data-copy={text} data-copied={t.copied}>{t.copy}<span class="vh">{t.copyWhat}</span></button></div>

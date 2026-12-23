@@ -13,6 +13,7 @@ on:
       - "examples/plugins/system/*/platforms.yaml"
       - "internal/server/sysplugins/embedded/**"
       - "internal/api/plugin_sync.go"
+      - "desktop/frontend/src/components/hostmap/**"
       - "desktop/frontend/src/lib/capabilities.ts"
       - "desktop/frontend/src/style.css"
       - ".goreleaser.yaml"
