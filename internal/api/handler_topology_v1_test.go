@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -186,5 +188,26 @@ func TestTopologyV1_PendingHostHasNoLink(t *testing.T) {
 	}
 	if len(got.Links) != 0 {
 		t.Errorf("links = %+v; want none", got.Links)
+	}
+}
+
+// TestTopologyV1_Traffic: the rates begin with the second question, and a
+// quiet link is not listed.
+func TestTopologyV1_Traffic(t *testing.T) {
+	a := newAgentRouteFixture(t, "topology-traffic")
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(a.DB).WithAgentLinks(core.NewAgentLinkService()), a.RBAC)
+	for i, known := range []bool{false, true} {
+		if i > 0 {
+			time.Sleep(2100 * time.Millisecond)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+a.ProjectID+"/topology/traffic", nil)
+		req.Header.Set("Authorization", "Bearer "+a.Token)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if want := fmt.Sprintf(`{"known":%v,"links":[]}`, known); w.Code != http.StatusOK || w.Body.String() != want {
+			t.Errorf("answer %d: %d %s; want %s", i+1, w.Code, w.Body, want)
+		}
 	}
 }

@@ -2,10 +2,12 @@ package operations
 
 import (
 	"context"
+	"maps"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -35,7 +37,20 @@ type LinkHistoryResult struct {
 	Points []storage.MeshLinkStat
 }
 
+// busyBytesPerSecond is from where a link is worth telling about: the
+// heartbeats and samples of a quiet one are below it.
+const busyBytesPerSecond = 1024
+
+// LinkTrafficResult is the traffic of a project's links just now.
+type LinkTrafficResult struct {
+	// Known is false while it cannot be told: see AgentLinkService.Rates.
+	Known bool
+	// Busy holds the links that are not quiet, by agent id.
+	Busy map[string]core.LinkRate
+}
+
 func (s *Service) registerTopology() {
+	s.LinkTraffic = define(s, Spec{Name: "link_traffic", Action: authz.HostsRead}, s.linkTraffic)
 	s.Topology = define(s, Spec{Name: "topology", Action: authz.HostsRead}, s.topology)
 	s.LinkHistory = define(s, Spec{Name: "link_history", Action: authz.HostsRead}, s.linkHistory)
 }
@@ -59,6 +74,15 @@ func (s *Service) topology(ctx context.Context, _ *Call, req *ProjectRequest) (*
 		}
 	}
 	return out, nil
+}
+
+func (s *Service) linkTraffic(_ context.Context, _ *Call, req *ProjectRequest) (*LinkTrafficResult, error) {
+	if s.links == nil {
+		return &LinkTrafficResult{}, nil
+	}
+	rates, known := s.links.Rates(req.Project, time.Now())
+	maps.DeleteFunc(rates, func(_ string, r core.LinkRate) bool { return r.ToAgent+r.FromAgent < busyBytesPerSecond })
+	return &LinkTrafficResult{Known: known, Busy: rates}, nil
 }
 
 // historyPoints bounds a link's history, for every caller:

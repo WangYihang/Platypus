@@ -1,12 +1,15 @@
 package api
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -30,6 +33,14 @@ func NewTopologyHandler(db *storage.DB) *TopologyHandler {
 	h := &TopologyHandler{db: db}
 	if db != nil {
 		h.ops = operations.New(operations.Deps{DB: db})
+	}
+	return h
+}
+
+// WithAgentLinks lets the handler tell the traffic of the agents' links.
+func (h *TopologyHandler) WithAgentLinks(links *core.AgentLinkService) *TopologyHandler {
+	if h.db != nil {
+		h.ops = operations.New(operations.Deps{DB: h.db, Links: links})
 	}
 	return h
 }
@@ -179,7 +190,7 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		if host.AgentID == "" || !res.Linked[host.AgentID] {
 			continue
 		}
-		meshID := "agent:" + host.AgentID
+		meshID := agentNodeID(host.AgentID)
 		snap.MeshNodes = append(snap.MeshNodes, topologyMeshNodeRef{
 			NodeID:    meshID,
 			Kind:      "agent",
@@ -320,6 +331,59 @@ func parseHistoryOpts(c *gin.Context) storage.LinkHistoryOpts {
 	return storage.LinkHistoryOpts{Since: since, Until: until, MaxPoints: maxPoints}
 }
 
+type topologyTraffic struct {
+	// Known is false while the server cannot tell: at the first question for
+	// a while, and when several server replicas hold the agents' links.
+	Known bool `json:"known"`
+	// Links are those with more than 1 KiB/s; the others are quiet.
+	Links []topologyLinkTraffic `json:"links"`
+}
+
+type topologyLinkTraffic struct {
+	// NodeID is the host's node in the topology.
+	NodeID string `json:"node_id"`
+	// Bytes per second.
+	ToHost   int64 `json:"to_host"`
+	FromHost int64 `json:"from_host"`
+}
+
+// GetTraffic handles GET /api/v1/projects/:pid/topology/traffic.
+//
+// @Summary     Get the traffic of a project's links
+// @Description How much goes over the connections of the hosts with the server just
+// @Description now, over the last seconds. Ask every few seconds: the first answer
+// @Description only begins to count. Needs hosts:read.
+// @ID          link_traffic
+// @Tags        topology
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} topologyTraffic
+// @Failure     403 {object} deniedJSON "missing hosts:read"
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/topology/traffic [get]
+func (h *TopologyHandler) GetTraffic(c *gin.Context) {
+	out := topologyTraffic{Links: []topologyLinkTraffic{}}
+	if h.ops == nil {
+		c.JSON(http.StatusOK, out)
+		return
+	}
+	res, err := h.ops.LinkTraffic.Do(c.Request.Context(), restCaller(c), &operations.ProjectRequest{Project: c.Param("pid")})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	out.Known = res.Known
+	for _, id := range slices.Sorted(maps.Keys(res.Busy)) {
+		r := res.Busy[id]
+		out.Links = append(out.Links, topologyLinkTraffic{NodeID: agentNodeID(id), ToHost: r.ToAgent, FromHost: r.FromAgent})
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// agentNodeID is the node of an agent in the topology.
+func agentNodeID(agentID string) string { return "agent:" + agentID }
+
 // RegisterV1TopologyRoutes mounts the per-project topology routes.
 // They carry authentication only: the operations authorize (hosts:read;
 // every endpoint is read-only).
@@ -328,6 +392,7 @@ func RegisterV1TopologyRoutes(engine *gin.Engine, h *TopologyHandler, rbac *RBAC
 	grp.Use(rbac.RequireAuth())
 	{
 		grp.GET("", h.Get)
+		grp.GET("/traffic", h.GetTraffic)
 		grp.GET("/links/:a/:b/stats", h.GetLinkHistory)
 	}
 }

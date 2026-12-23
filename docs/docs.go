@@ -19166,6 +19166,53 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/projects/{pid}/topology/traffic": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "How much goes over the connections of the hosts with the server just\nnow, over the last seconds. Ask every few seconds: the first answer\nonly begins to count. Needs hosts:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "topology"
+                ],
+                "summary": "Get the traffic of a project's links",
+                "operationId": "link_traffic",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.topologyTraffic"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/transfers": {
             "get": {
                 "security": [
@@ -33220,6 +33267,22 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_api.topologyLinkTraffic": {
+            "type": "object",
+            "properties": {
+                "from_host": {
+                    "type": "integer"
+                },
+                "node_id": {
+                    "description": "NodeID is the host's node in the topology.",
+                    "type": "string"
+                },
+                "to_host": {
+                    "description": "Bytes per second.",
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.topologyMachine": {
             "type": "object",
             "properties": {
@@ -33385,6 +33448,22 @@ const docTemplate = `{
                 },
                 "uptime_seconds": {
                     "type": "integer"
+                }
+            }
+        },
+        "internal_api.topologyTraffic": {
+            "type": "object",
+            "properties": {
+                "known": {
+                    "description": "Known is false while the server cannot tell: at the first question for\na while, and when several server replicas hold the agents' links.",
+                    "type": "boolean"
+                },
+                "links": {
+                    "description": "Links are those with more than 1 KiB/s; the others are quiet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.topologyLinkTraffic"
+                    }
                 }
             }
         },
