@@ -9,6 +9,7 @@
     "check": "node scripts/check-data.mjs && node scripts/zh.mjs && node scripts/check-install.mjs && node scripts/check-links.mjs && node scripts/release.mjs --check",
     "zh:done": "node scripts/zh.mjs --done",
     "since": "node scripts/since.mjs",
+    "figures:save": "node scripts/figures.mjs --save",
     "release:save": "node scripts/release.mjs --save",
     "test:platforms": "node scripts/test-platforms.mjs",
     "check:registry": "node scripts/check-registry.mjs",

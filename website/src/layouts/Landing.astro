@@ -8,6 +8,7 @@ import Stage from "../components/Stage.astro";
 import { landing, langOf, ZH } from "../lib/i18n.mjs";
 import { OS, runs, targets } from "../lib/matrix.mjs";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
+import Voices from "../components/Voices.astro";
 import Screens from "../components/Screens.astro";
 import overview from "../../../docs/screenshots/project-overview.png";
 import globe from "../../../docs/screenshots/hosts-globe.png";
@@ -82,6 +83,8 @@ const pictures = [transfers, info, hosts, channels];
       <p class="small soft">{t.evidence.legend}</p>
     </div>
   </section>
+
+  <Voices t={t} lang={lang === ZH ? "zh" : "en"} />
 
   <section class="wrap limits">
     <h2>{t.limits.h}</h2>

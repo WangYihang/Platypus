@@ -8,12 +8,12 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RELEASE, REPOSITORY } from "../site.config.mjs";
+import { github, orSaved } from "./github.mjs";
+import { RELEASE } from "../site.config.mjs";
 
 const WEB = fileURLToPath(new URL("..", import.meta.url));
 const SAVED = path.join(WEB, "data/release.json");
 export const CURRENT = path.join(WEB, ".release.json");
-const API = `${REPOSITORY.replace("https://github.com/", "https://api.github.com/repos/")}/releases?per_page=30`;
 const read = (f) => JSON.parse(readFileSync(f, "utf8"));
 
 /** The newest release of version 2 or later in GitHub's list, or an error. */
@@ -28,26 +28,10 @@ export function newest(list) {
     return { tag: r.tag_name, prerelease: r.prerelease === true, date: r.published_at, files };
 }
 
-const LIMIT = 10_000;
-async function ask() {
-    const get = async () => {
-        const answer = await fetch(API, { headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(LIMIT) });
-        if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
-        return newest(await answer.json());
-    };
-    // The signal does not end the wait for a proxy that stays silent.
-    let timer;
-    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("GitHub did not answer in time")), LIMIT + 500); });
-    return Promise.race([get(), late]).finally(() => clearTimeout(timer));
-}
+const ask = async () => newest(await github("/releases?per_page=30"));
 
 /** Writes .release.json for the build. Never fails because of GitHub. */
-export async function prepareRelease() {
-    let release, from = "GitHub";
-    try { release = await ask(); } catch (e) { release = read(SAVED); from = `data/release.json (${e.message})`; }
-    writeFileSync(CURRENT, JSON.stringify(release, null, 2) + "\n");
-    console.log(`release: ${release.tag} from ${from}`);
-}
+export const prepareRelease = () => orSaved("release", ask, SAVED, CURRENT);
 
 /** What is wrong in a page, given the release it was made from. */
 export function wrongFiles(html, release) {

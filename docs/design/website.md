@@ -45,6 +45,10 @@ Under the first screen, `Screens.astro` shows six screens of the web interface, 
 
 A mark opens a box with the version that first had the feature on that system, the last test and what it saw, or the reason why there is none. There is one box for all marks; `src/lib/cells.mjs` writes its sentences, each of them once in the page. `pnpm since` works the versions out from the git tags and writes `data/since.json`, so a build needs no tags. A feature is in a release when that release has its plugin, for that system, with the methods it uses. The core features, and the two that did not work on one system, have their own rules in `scripts/since.mjs`. The page does not say that something was tested in that version.
 
+## Figures and comments
+
+The figures on the first page come from the GitHub API during the build (`scripts/figures.mjs`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments are in `data/comments.yaml`, word for word, with a link to the original, and all of them are about version 1. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+
 ## Install
 
 `docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other. `Ways.astro` puts the first commands of each way on the first page, as tabs made of radio buttons.
