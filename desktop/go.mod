@@ -19,7 +19,7 @@ go 1.27.0
 
 toolchain go1.27.5
 
-require github.com/wailsapp/wails/v2 v2.17.3
+require github.com/wailsapp/wails/v2 v2.17.4
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
