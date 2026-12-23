@@ -1207,9 +1207,11 @@
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
+      "packed": true,
       "collection": {
-        "seconds": 15,
-        "peak_mb": 178
+        "seconds": 18.6,
+        "peak_mb": 180,
+        "held_mb": 147
       },
       "results": {
         "core.link": {
@@ -1365,7 +1367,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "8 % memory"
+          "detail": "20 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1382,16 +1384,18 @@
       "environment": "container",
       "arch": "386",
       "date": "2026-12-23",
-      "commit": "e60f92a73f2c",
+      "commit": "1d316c53f1d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/amd64": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
+      "packed": true,
       "collection": {
-        "seconds": 7,
-        "peak_mb": 121
+        "seconds": 9.8,
+        "peak_mb": 122,
+        "held_mb": 85
       },
       "results": {
         "core.link": {
@@ -1547,7 +1551,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "7 % memory"
+          "detail": "19 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1564,16 +1568,18 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "e60f92a73f2c",
+      "commit": "1d316c53f1d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/arm": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
+      "packed": true,
       "collection": {
-        "seconds": 101.9,
-        "peak_mb": 212
+        "seconds": 108.2,
+        "peak_mb": 212,
+        "held_mb": 170
       },
       "results": {
         "core.link": {
@@ -1724,12 +1730,12 @@
           "version": "1.0.4"
         },
         "core.file-integrity": {
-          "result": "pass",
-          "detail": "134 files, 42 as their package delivers them"
+          "result": "fail",
+          "detail": "POST /projects/default/hosts/da34e706-1797-45f3-a739-d69219ad3717/file-integrity/refresh: 502 {\"error\":\"call: module closed with context deadline exceeded\",\"code\":\"upstream\"}"
         },
         "core.usage": {
           "result": "pass",
-          "detail": "8 % memory"
+          "detail": "19 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1746,16 +1752,18 @@
       "environment": "container",
       "arch": "arm",
       "date": "2026-12-23",
-      "commit": "e60f92a73f2c",
+      "commit": "1d316c53f1d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/arm64": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
+      "packed": true,
       "collection": {
-        "seconds": 115.7,
-        "peak_mb": 255
+        "seconds": 103.8,
+        "peak_mb": 311,
+        "held_mb": 236
       },
       "results": {
         "core.link": {
@@ -1911,7 +1919,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "7 % memory"
+          "detail": "21 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1928,7 +1936,7 @@
       "environment": "container",
       "arch": "arm64",
       "date": "2026-12-23",
-      "commit": "9162b3226591",
+      "commit": "1d316c53f1d8",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/loong64": {
