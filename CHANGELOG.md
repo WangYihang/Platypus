@@ -5,6 +5,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+What to do before you upgrade, and what is new, in short:
+[docs/whats-new.md](docs/whats-new.md). Here is every change.
+
 ### Breaking changes
 
 - (agents) **There is no agent for MIPS and for 32-bit FreeBSD any more**
