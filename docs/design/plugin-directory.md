@@ -43,7 +43,7 @@ Without an index, the *Marketplace* page offers administrators **Use the officia
 - **Existing deployments:** nothing changes, and an index that is set wins. One's own index may be unsigned, and the page says so; an address that had a signed one must keep it.
 - **Turning it off** also ends the trust in the keys it listed.
 
-The address is one constant, `Address` in `internal/pluginindex`. It is empty until the website has its domain, and as long as it is, there is no button.
+The address follows from that of the website, `Address` in `internal/website`. It is empty until the website has its domain, and as long as it is, there is no button.
 
 ## 4. One source
 

@@ -18,14 +18,20 @@ import (
 	"github.com/jedisct1/go-minisign"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/website"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // Address is where the official index is served. Empty until the website
 // has a domain of its own: servers then do not offer the directory.
-const Address = ""
+func Address() string {
+	if website.Address == "" {
+		return ""
+	}
+	return website.Address + "/plugins/index.json"
+}
 
-// SignatureSuffix added to the address of an index is that of its
+// SignatureSuffix added to the file name of an index is that of its
 // signature.
 const SignatureSuffix = ".minisig"
 
@@ -226,25 +232,41 @@ func (e *Entry) check() error {
 	return nil
 }
 
-// Resolve makes the addresses in idx absolute, for an index that was
-// read from base.
-func (idx *Index) Resolve(base string) error {
+// SignatureURL is the address of the signature of the index at u.
+func SignatureURL(u string) (string, error) {
+	if strings.HasPrefix(u, "file://") {
+		return u + SignatureSuffix, nil // a path, whatever characters it has
+	}
+	at, err := url.Parse(u)
+	if err != nil {
+		return "", err
+	}
+	at.Path += SignatureSuffix
+	if at.RawPath != "" {
+		at.RawPath += SignatureSuffix
+	}
+	return at.String(), nil
+}
+
+// Resolve makes the relative addresses in idx absolute, for an index that
+// was read from base. One that is no address stays as it is: installing it
+// says so.
+func (idx *Index) Resolve(base string) {
 	from, err := url.Parse(base)
 	if err != nil {
-		return err
+		return
 	}
 	for i := range idx.Plugins {
 		e := &idx.Plugins[i]
 		for _, u := range []*string{&e.WasmURL, &e.ManifestURL, &e.SignatureURL} {
-			if *u == "" {
-				continue
-			}
 			ref, err := url.Parse(*u)
-			if err != nil {
-				return fmt.Errorf("plugin index: %s %s: %w", e.PluginID, e.Version, err)
+			switch {
+			case err != nil || *u == "" || ref.IsAbs():
+			case from.Scheme == "file":
+				*u = base[:strings.LastIndex(base, "/")+1] + *u // a path, as above
+			default:
+				*u = from.ResolveReference(ref).String()
 			}
-			*u = from.ResolveReference(ref).String()
 		}
 	}
-	return nil
 }

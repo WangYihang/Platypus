@@ -3,11 +3,11 @@ package pluginindex
 import (
 	"encoding/base64"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/website"
 )
 
 func newKey(t *testing.T) plugin.SecretKey {
@@ -135,24 +135,33 @@ func TestCheck(t *testing.T) {
 func TestResolve(t *testing.T) {
 	for base, want := range map[string]string{
 		"https://example.org/plugins/index.json": "https://example.org/plugins/io.github.anna.disk/1.10.0/disk.wasm",
-		"file:///srv/plugins/index.json":         "file:///srv/plugins/io.github.anna.disk/1.10.0/disk.wasm",
+		"file:///srv/my plugins/index.json":      "file:///srv/my plugins/io.github.anna.disk/1.10.0/disk.wasm",
 	} {
 		idx := sample(newKey(t))
 		idx.Plugins[1].WasmURL = "https://elsewhere.example/disk.wasm"
-		if err := idx.Resolve(base); err != nil || idx.Plugins[0].WasmURL != want || idx.Plugins[1].WasmURL != "https://elsewhere.example/disk.wasm" {
-			t.Errorf("%s: %s, %s, %v", base, idx.Plugins[0].WasmURL, idx.Plugins[1].WasmURL, err)
+		if idx.Resolve(base); idx.Plugins[0].WasmURL != want || idx.Plugins[1].WasmURL != "https://elsewhere.example/disk.wasm" {
+			t.Errorf("%s: %s, %s", base, idx.Plugins[0].WasmURL, idx.Plugins[1].WasmURL)
 		}
 	}
 }
 
-// Servers ask where the website is: its address is in one more place, and
-// both have to be the same once the directory is open.
-func TestAddressIsTheWebsite(t *testing.T) {
-	raw, err := os.ReadFile("../../website/site.config.ts")
-	if err != nil {
-		t.Fatal(err)
+func TestSignatureURL(t *testing.T) {
+	for u, want := range map[string]string{
+		"https://example.org/plugins/index.json": "https://example.org/plugins/index.json.minisig",
+		"https://example.org/index.json?token=x": "https://example.org/index.json.minisig?token=x",
+		"file:///srv/my plugins/100%/index.json": "file:///srv/my plugins/100%/index.json.minisig",
+	} {
+		if got, err := SignatureURL(u); err != nil || got != want {
+			t.Errorf("%s: %s, %v", u, got, err)
+		}
 	}
-	if site, ok := strings.CutSuffix(Address, "/plugins/index.json"); Address != "" && (!ok || !strings.HasPrefix(site, "https://") || !strings.Contains(string(raw), `"`+site+`"`)) {
-		t.Errorf("Address is %q, which is not the SITE of website/site.config.ts", Address)
+}
+
+func TestAddress(t *testing.T) {
+	defer func(was string) { website.Address = was }(website.Address)
+	for site, want := range map[string]string{"": "", "https://example.org": "https://example.org/plugins/index.json"} {
+		if website.Address = site; Address() != want {
+			t.Errorf("%q: %q", site, Address())
+		}
 	}
 }

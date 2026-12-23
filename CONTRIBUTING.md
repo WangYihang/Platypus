@@ -160,7 +160,7 @@ In `internal`, besides `agent`:
   `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `app`, `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
-  `ipinfo`, `geoplace`, `recording`, `zmodem`
+  `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other.
 
