@@ -70,6 +70,9 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	_ = os.Unsetenv(options.EnvInstallToken)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(logTo, opts.LogFormat, hostname)
+	for _, name := range opts.WithoutEffect {
+		logger.Warn(name + " does nothing any more and will be removed in the next release")
+	}
 	// One agent per data dir, before anything there is written.
 	lock := lockInstance(logger, opts)
 	// Persist (and, for a bootstrap temp binary, install a local copy

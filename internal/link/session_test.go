@@ -222,3 +222,54 @@ func TestSession_Ping(t *testing.T) {
 		t.Fatal("Ping on a session another replica holds succeeded")
 	}
 }
+
+// A stream too many waits for its turn; the server would reset it.
+func TestSession_LimitedClientWaits(t *testing.T) {
+	const waiting = 4
+	a, b := net.Pipe()
+	server, err := NewLimitedServerSession(b, waiting, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = server.Close() }()
+	client, err := NewLimitedClientSession(a, waiting)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = client.Close() }()
+
+	opened, answered := make(chan struct{}), make(chan error, waiting+1)
+	go func() {
+		defer close(opened)
+		for range waiting + 1 {
+			stream, err := client.OpenRaw()
+			if err != nil {
+				answered <- err
+				continue
+			}
+			go func() {
+				_, err := stream.Read(make([]byte, 1))
+				answered <- err
+			}()
+		}
+		_, _ = client.Ping() // so that the server has seen them all
+	}()
+	select {
+	case <-opened: // without the limit
+	case <-time.After(50 * time.Millisecond):
+	}
+	go func() {
+		for {
+			stream, err := server.AcceptRaw()
+			if err != nil {
+				return
+			}
+			_, _ = stream.Write([]byte{1})
+		}
+	}()
+	for range waiting + 1 {
+		if err := <-answered; err != nil {
+			t.Errorf("a stream was not accepted: %v", err)
+		}
+	}
+}
