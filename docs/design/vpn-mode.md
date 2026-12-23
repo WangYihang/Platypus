@@ -41,9 +41,9 @@ UI for one word.
 | CLI for Linux, amd64 (23.2 MB) | **+4.2 MB** | +0.1 MB | +0 | +6.6 MB in the CLI, or a second program |
 | Compressed (8.2 MB) | +1.4 MB | +0.05 MB | +0 | +2.3 MB |
 
-**Choice: the first.** 18 % more to download is the price for no packet code
-of our own. macOS and Windows grow by the same 4.2 MB. The server and the
-agent do not grow: only the CLI imports `internal/vpn`.
+**Choice: the first.** 18 % more is the price for no packet code of our own. macOS and Windows grow by
+the same 4.2 MB. The server and the agent do not grow: only the CLI imports
+`internal/vpn`, and a rule of the linter (`depguard`) keeps it so.
 
 Both licences allow use in a program under the LGPL 3; their texts go into
 `THIRD_PARTY_NOTICES.md` of a release by themselves (`scripts/licenses`).
@@ -74,8 +74,11 @@ gVisor has no releases. The version in `go.mod` is a commit of its branch
 | Windows | the same | stays administrator: there is no simple way to give it up |
 
 On Windows the card is made by `wintun.dll` from <https://www.wintun.net>. It has
-a licence of its own that is not free software, so we do not ship it: the user
-puts it beside `platypus-cli.exe`.
+a licence of its own that is not free software. That licence allows to pass the
+DLL on, unchanged, beside a program that uses it only through its published
+interface (point 3 d), which the CLI does. So a Windows release could hold it.
+That is for the owner to decide; until then the user puts it beside
+`platypus-cli.exe`.
 
 ## Networks that are refused
 
@@ -159,7 +162,7 @@ and sleep, and `sudo` itself: the script sets what it sets.
 | 3. Mode in the log | `socks` | only the address "vpn …" tells them apart |
 | 4. Names, UDP, ping | left out | see above |
 | 5. Overlap | refused, no option to force it | whoever has the same network at home needs `-L` or `-D` |
-| 6. `wintun.dll` | not shipped | one more step on Windows |
+| 6. `wintun.dll` | not shipped, though its licence would allow it | one more step on Windows |
 | 7. Web UI | does not offer it yet; a code for the SOCKS proxy works | known only from the docs |
 
 ## For the changelog
