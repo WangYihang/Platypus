@@ -328,13 +328,20 @@ func TestLimits(t *testing.T) {
 		_ = c.Close()
 
 		// Who says nothing loses its place.
-		for range mostWaiting + 20 {
+		for range mostFrom + 5 {
 			if _, err := w.dialFrom(a)(context.Background(), "g1:7420"); err != nil {
 				t.Fatal(err)
 			}
 		}
 		if _, err := a.relay.ask(context.Background(), "g1:7420", 0); err == nil {
-			t.Error("a place although all are taken")
+			t.Error("a place although all of its address are taken")
+		}
+		b := w.add("b1", "a")
+		own := w.ca.cert("b1")
+		b.relay = New(Config{Name: "b1", Server: serverAddr, Roots: w.ca.pool, NameOf: commonName,
+			Certificate: func() (*tls.Certificate, error) { return &own, nil }, Dial: w.dialFrom(b)})
+		if _, err := b.relay.ask(context.Background(), "g1:7420", 0); err != nil {
+			t.Errorf("one address keeps another out: %v", err)
 		}
 		time.Sleep(requestTimeout + time.Second)
 		if _, err := a.relay.ask(context.Background(), "g1:7420", 0); err != nil {

@@ -18,7 +18,7 @@ import (
 
 // Serve carries others that connect to l, until l is closed.
 func (r *Relay) Serve(l net.Listener) error {
-	places := make(chan struct{}, mostWaiting)
+	p := &places{from: map[string]int{}}
 	conf := r.server()
 	for {
 		c, err := l.Accept()
@@ -30,13 +30,43 @@ func (r *Relay) Serve(l net.Listener) error {
 			time.Sleep(time.Second)
 			continue
 		}
-		select {
-		case places <- struct{}{}:
-			go r.serve(tls.Server(c, conf), sync.OnceFunc(func() { <-places }))
-		default:
+		if leave := p.take(c.RemoteAddr()); leave != nil {
+			go r.serve(tls.Server(c, conf), leave)
+		} else {
 			_ = c.Close()
 		}
 	}
+}
+
+// places counts the connections that have not shown yet who they are, so that
+// one machine in the network cannot keep all others out.
+type places struct {
+	mu   sync.Mutex
+	all  int
+	from map[string]int
+}
+
+// take returns the function that gives the place back, nil if there is none.
+func (p *places) take(addr net.Addr) (leave func()) {
+	from, _, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		from = addr.String()
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.all >= mostWaiting || p.from[from] >= mostFrom {
+		return nil
+	}
+	p.all++
+	p.from[from]++
+	return sync.OnceFunc(func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.all--
+		if p.from[from]--; p.from[from] == 0 {
+			delete(p.from, from)
+		}
+	})
 }
 
 // serve answers one connection. It gives its place back as soon as it is

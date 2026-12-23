@@ -24,6 +24,7 @@ const (
 	mostCarried = 512 // connections of others
 	mostOfOne   = 128 // of these, by one neighbour, with all behind it
 	mostWaiting = 256 // connections that have not said what they want, or wait
+	mostFrom    = 32  // of these, from one address
 	mostWaitOne = 8   // questions one neighbour may have open
 
 	requestMost    = 4 << 10
