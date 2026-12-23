@@ -80,7 +80,7 @@ func TestToolTable(t *testing.T) {
 		"get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "mark_network_machine", "bulk_tag_hosts", "set_inventory_policy",
 		"install_plugin", "upgrade_plugin", "uninstall_plugin", "enable_plugin", "plugin_upgrade_preview",
 		"list_plugin_publishers", "trust_plugin_publisher", "untrust_plugin_publisher",
-		"get_usage_statistics",
+		"get_usage_statistics", "set_usage_statistics", "delete_usage_statistics",
 		"acknowledge_alerts", "update_alert_rule", "create_alert_rule", "delete_alert_rule", "preview_alert_rule",
 		"list_alert_channels", "create_alert_channel", "update_alert_channel", "delete_alert_channel", "test_alert_channel", "retry_alert_delivery",
 		"create_inspection", "update_inspection", "delete_inspection", "run_inspection", "export_inspection_results",

@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
-const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "hosts", "overview", "plugins");
+const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "hosts", "overview", "plugins", "statistics");
 const HostsShell = page(() => import("./pages/HostsShell"), "enrollment", "hosts", "plugins");
 const SecurityPage = page(() => import("./pages/SecurityPage"), "findings", "security");
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");

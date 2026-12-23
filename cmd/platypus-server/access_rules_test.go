@@ -95,7 +95,9 @@ admin:settings
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key
+	DELETE /api/v1/admin/usage-statistics
 	GET /api/v1/admin/usage-statistics
+	PUT /api/v1/admin/usage-statistics
 	GET /api/v1/plugins/publishers
 	DELETE /api/v1/plugins/publishers/:key_id
 	PUT /api/v1/plugins/publishers/:key_id

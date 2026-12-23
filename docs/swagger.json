@@ -1030,7 +1030,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The document as it would be sent now, and what each of its fields is\nfor. If available is false, this build has no address to send to, and\nnothing is offered or sent. Needs admin:settings.",
+                "description": "Whether they are shared, the document as it would be sent now, what each of\nits fields is for, and the last attempt to send one. If available is false, this build has no address to send to, and\nnothing is offered or sent. Needs admin:settings.",
                 "produces": [
                     "application/json"
                 ],
@@ -1050,6 +1050,104 @@
                         "description": "missing admin:settings",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The answer for the whole server, now and after upgrades. share true makes\nthe random number, if there is none, and sends the first document a day\nlater. share false stops at once and deletes nothing that was sent. Needs\nadmin:settings; recorded as usage_statistics.set.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Share the usage statistics, or not",
+                "operationId": "set_usage_statistics",
+                "parameters": [
+                    {
+                        "description": "The answer",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.shareUsageRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_usage.Statistics"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured, or switched off in the configuration",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Asks the receiver to delete every document with the random number of this\nserver. Totals of past weeks stay; they contain no number. Sharing stays\nas it is: if it is on, it goes on with a new number. After an error\nnothing has changed here, and one can try again. Needs admin:settings;\nrecorded as usage_statistics.delete.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Delete the usage statistics that were sent",
+                "operationId": "delete_usage_statistics",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_usage.Statistics"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the receiver did not confirm",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "503": {
@@ -31814,6 +31912,29 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_usage.Attempt": {
+            "type": "object",
+            "required": [
+                "at",
+                "document",
+                "ok"
+            ],
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "document": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_usage.WeeklyDocument"
+                },
+                "error": {
+                    "description": "Error says why it failed.",
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_usage.Bilingual": {
             "type": "object",
             "required": [
@@ -31851,16 +31972,23 @@
         "github_com_WangYihang_Platypus_internal_usage.Statistics": {
             "type": "object",
             "required": [
+                "ask",
                 "available",
-                "keep_days"
+                "keep_days",
+                "off",
+                "sharing"
             ],
             "properties": {
+                "ask": {
+                    "description": "Ask: nobody has answered yet, and there is a host.",
+                    "type": "boolean"
+                },
                 "available": {
                     "description": "Available: this build knows where to send to. If not, the rest is empty.",
                     "type": "boolean"
                 },
                 "document": {
-                    "description": "WeeklyDocument is what would be sent now.",
+                    "description": "Document is what would be sent now. Its id is empty while there is none.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_usage.WeeklyDocument"
@@ -31874,9 +32002,33 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_usage.DocumentField"
                     }
                 },
+                "id": {
+                    "description": "ID is the random number. It is there without sharing if what was sent\nunder it was not deleted.",
+                    "type": "string"
+                },
                 "keep_days": {
                     "description": "KeepDays is how long the receiver keeps a document.",
                     "type": "integer"
+                },
+                "last": {
+                    "description": "Last is the last attempt to send one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_usage.Attempt"
+                        }
+                    ]
+                },
+                "next": {
+                    "description": "Next is when the next document is sent.",
+                    "type": "string"
+                },
+                "off": {
+                    "description": "Off: the configuration of the server switched the statistics off.",
+                    "type": "boolean"
+                },
+                "sharing": {
+                    "description": "Sharing: an administrator switched it on.",
+                    "type": "boolean"
                 }
             }
         },
@@ -36273,6 +36425,17 @@
                 },
                 "value": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.shareUsageRequest": {
+            "type": "object",
+            "required": [
+                "share"
+            ],
+            "properties": {
+                "share": {
+                    "type": "boolean"
                 }
             }
         },

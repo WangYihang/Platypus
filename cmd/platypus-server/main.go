@@ -910,9 +910,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
 	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg), rbac)
-	api.RegisterV1UsageStatisticsRoutes(rest, usage.New(usage.Options{
-		DB: db, Address: website.Address, Mesh: settingsReg.MeshEnabled,
-	}), rbac)
+	usageStatistics := usage.New(usage.Options{
+		DB: db, Address: website.Address, Off: !cfg.UsageStatistics, Mesh: settingsReg.MeshEnabled, Log: log.L,
+	})
+	api.RegisterV1UsageStatisticsRoutes(rest, usageStatistics, rbac)
+	cl.elector.Add("usage-statistics", usageStatistics.Run)
 	api.RegisterSwaggerRoutes(rest)
 
 	// Frontend bundle. Must be the last registration so explicit API

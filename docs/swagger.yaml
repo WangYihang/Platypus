@@ -9067,6 +9067,22 @@ definitions:
     - low
     - medium
     type: object
+  github_com_WangYihang_Platypus_internal_usage.Attempt:
+    properties:
+      at:
+        type: string
+      document:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.WeeklyDocument'
+      error:
+        description: Error says why it failed.
+        type: string
+      ok:
+        type: boolean
+    required:
+    - at
+    - document
+    - ok
+    type: object
   github_com_WangYihang_Platypus_internal_usage.Bilingual:
     properties:
       en:
@@ -9092,6 +9108,9 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_usage.Statistics:
     properties:
+      ask:
+        description: 'Ask: nobody has answered yet, and there is a host.'
+        type: boolean
       available:
         description: 'Available: this build knows where to send to. If not, the rest
           is empty.'
@@ -9099,18 +9118,41 @@ definitions:
       document:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.WeeklyDocument'
-        description: WeeklyDocument is what would be sent now.
+        description: Document is what would be sent now. Its id is empty while there
+          is none.
       fields:
         description: Fields explain it.
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.DocumentField'
         type: array
+      id:
+        description: |-
+          ID is the random number. It is there without sharing if what was sent
+          under it was not deleted.
+        type: string
       keep_days:
         description: KeepDays is how long the receiver keeps a document.
         type: integer
+      last:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.Attempt'
+        description: Last is the last attempt to send one.
+      next:
+        description: Next is when the next document is sent.
+        type: string
+      "off":
+        description: 'Off: the configuration of the server switched the statistics
+          off.'
+        type: boolean
+      sharing:
+        description: 'Sharing: an administrator switched it on.'
+        type: boolean
     required:
+    - ask
     - available
     - keep_days
+    - "off"
+    - sharing
     type: object
   github_com_WangYihang_Platypus_internal_usage.WeeklyDocument:
     properties:
@@ -12406,6 +12448,13 @@ definitions:
     required:
     - key
     type: object
+  internal_api.shareUsageRequest:
+    properties:
+      share:
+        type: boolean
+    required:
+    - share
+    type: object
   internal_api.systemPluginInfo:
     properties:
       arch_targets:
@@ -13697,10 +13746,42 @@ paths:
       tags:
       - settings
   /api/v1/admin/usage-statistics:
+    delete:
+      description: |-
+        Asks the receiver to delete every document with the random number of this
+        server. Totals of past weeks stay; they contain no number. Sharing stays
+        as it is: if it is on, it goes on with a new number. After an error
+        nothing has changed here, and one can try again. Needs admin:settings;
+        recorded as usage_statistics.delete.
+      operationId: delete_usage_statistics
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.Statistics'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "502":
+          description: the receiver did not confirm
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete the usage statistics that were sent
+      tags:
+      - settings
     get:
       description: |-
-        The document as it would be sent now, and what each of its fields is
-        for. If available is false, this build has no address to send to, and
+        Whether they are shared, the document as it would be sent now, what each of
+        its fields is for, and the last attempt to send one. If available is false, this build has no address to send to, and
         nothing is offered or sent. Needs admin:settings.
       operationId: get_usage_statistics
       produces:
@@ -13721,6 +13802,46 @@ paths:
       security:
       - BearerAuth: []
       summary: Show the usage statistics
+      tags:
+      - settings
+    put:
+      consumes:
+      - application/json
+      description: |-
+        The answer for the whole server, now and after upgrades. share true makes
+        the random number, if there is none, and sends the first document a day
+        later. share false stops at once and deletes nothing that was sent. Needs
+        admin:settings; recorded as usage_statistics.set.
+      operationId: set_usage_statistics
+      parameters:
+      - description: The answer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.shareUsageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_usage.Statistics'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured, or switched off in the configuration
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Share the usage statistics, or not
       tags:
       - settings
   /api/v1/auth/bootstrap:

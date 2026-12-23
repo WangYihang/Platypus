@@ -502,7 +502,9 @@ type Service struct {
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
 
-	GetUsageStatistics *Op[SettingsRequest, usage.Statistics]
+	GetUsageStatistics    *Op[SettingsRequest, usage.Statistics]
+	SetUsageStatistics    *Op[SetUsageStatisticsRequest, usage.Statistics]
+	DeleteUsageStatistics *Op[SettingsRequest, usage.Statistics]
 
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]

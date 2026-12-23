@@ -65,6 +65,7 @@ beforeEach(() => {
     api.authJSON.mockReset();
     api.authJSON.mockImplementation(async (url: string) => {
         if (url === "/api/v1/info") return { public_addr: "s:9443" };
+        if (url === "/api/v1/admin/usage-statistics") return { available: false, keep_days: 90 };
         const path = url.replace("/api/v1/projects/p1/", "").replace(/\?.*/, "");
         if (path === api.failing) throw new ApiError(500, "boom");
         const answer = ANSWERS[path];

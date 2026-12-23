@@ -471,6 +471,14 @@ export interface ArchiveRequestBody {
     paths: string[];
 }
 
+export interface Attempt {
+    at: string;
+    document: WeeklyDocument;
+    /** Error says why it failed. */
+    error?: string;
+    ok: boolean;
+}
+
 export interface AuditFlag {
     flag: string;
     severity: "critical" | "high" | "medium" | "low" | "info";
@@ -5390,6 +5398,10 @@ export interface SeverityCounts {
     medium: number;
 }
 
+export interface ShareUsageRequest {
+    share: boolean;
+}
+
 export interface SshauditFile {
     gid?: number;
     mode: number;
@@ -5441,14 +5453,29 @@ export interface StartUpgradeBatchRequest {
 }
 
 export interface Statistics {
+    /** Ask: nobody has answered yet, and there is a host. */
+    ask: boolean;
     /** Available: this build knows where to send to. If not, the rest is empty. */
     available: boolean;
-    /** WeeklyDocument is what would be sent now. */
+    /** Document is what would be sent now. Its id is empty while there is none. */
     document?: WeeklyDocument;
     /** Fields explain it. */
     fields?: DocumentField[];
+    /**
+     * ID is the random number. It is there without sharing if what was sent
+     * under it was not deleted.
+     */
+    id?: string;
     /** KeepDays is how long the receiver keeps a document. */
     keep_days: number;
+    /** Last is the last attempt to send one. */
+    last?: Attempt;
+    /** Next is when the next document is sent. */
+    next?: string;
+    /** Off: the configuration of the server switched the statistics off. */
+    off: boolean;
+    /** Sharing: an administrator switched it on. */
+    sharing: boolean;
 }
 
 export interface StorageHostRef {

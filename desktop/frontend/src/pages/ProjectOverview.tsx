@@ -34,6 +34,7 @@ import { type Source, mayUpdatePlugins } from "./overview/attention";
 import HostsCard from "./overview/HostsCard";
 import NeedsAttention from "./overview/NeedsAttention";
 import SessionsChart from "./overview/SessionsChart";
+import UsageQuestion from "./overview/UsageQuestion";
 import { type T, useT } from "@/i18n";
 
 const POLL_MS = 30_000;
@@ -67,6 +68,9 @@ export default function ProjectOverview({ project }: { project: Project }) {
             <div className="flex flex-col gap-8 pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-10">
                 <div className="contents min-w-0 flex-col gap-8 lg:flex">
                     <NeedsAttention project={project} sources={sources} />
+                    <div className="order-1 empty:hidden">
+                        <UsageQuestion />
+                    </div>
                     <div className="order-1 empty:hidden">
                         <HostsCard project={project} hosts={sources.hosts} />
                     </div>
