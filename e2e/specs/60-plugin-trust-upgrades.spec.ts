@@ -61,6 +61,7 @@ async function stubPlugins(page: Page, sent: { upgrade?: unknown; bulk?: unknown
                     install_unix: 1714737600,
                     publisher_key_id: ACME_KEY,
                     publisher_status: "trusted",
+                    methods: ["report"],
                 },
             ],
         }),
@@ -176,6 +177,25 @@ test.describe("plugin publishers and upgrades", () => {
         await go.click();
         await expect(dialog).toBeHidden();
         expect(sent.upgrade).toMatchObject({ version: "1.5.0", confirm_scope_change: true, scope_digest: DIGEST });
+    });
+
+    test("shows what a plugin with a report found", async ({ page }) => {
+        test.skip(!BASELINE_HOST_ID, "needs the baseline agent");
+        await stubPlugins(page, {});
+        let asked: unknown;
+        await page.route(/\/agents\/bulk\/plugin_call$/, (route) => {
+            asked = route.request().postDataJSON();
+            const found = { disks: [{ level: "critical", name: "sda", size_bytes: 2048 }] };
+            const payload = Buffer.from(JSON.stringify(found)).toString("base64");
+            return json(route, { results: [{ agent_id: BASELINE_AGENT_ID, ok: true, payload }] });
+        });
+        await loginAsAdmin(page);
+        await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/plugins`);
+        await page.getByRole("link", { name: "Show report" }).click();
+
+        await expect(page.getByRole("heading", { name: "Report of Disk Monitor" })).toBeVisible();
+        await expect(page.getByRole("row", { name: "Critical sda 2.0 KiB" })).toBeVisible();
+        expect(asked).toMatchObject({ agent_ids: [BASELINE_AGENT_ID], plugin_id: PLUGIN, method: "report" });
     });
 
     test("fleet plugin updates panel upgrades the hosts behind", async ({ page }) => {
