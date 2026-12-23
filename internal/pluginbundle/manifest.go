@@ -64,12 +64,8 @@ var allCapabilities = func() map[CapabilityID]struct{} {
 	return m
 }()
 
-// ParseCapabilityID returns the typed CapabilityID for a wire-name
-// string (e.g. the "fs.read" the scaffolder receives via
-// --capabilities) or false when the string isn't one of the
-// declared families. Centralising parsing means a typo at the CLI
-// boundary fails before any file is written, with a clear list of
-// the valid options.
+// ParseCapabilityID returns the capability with that name, false if there is
+// none.
 func ParseCapabilityID(s string) (CapabilityID, bool) {
 	c := CapabilityID(s)
 	_, ok := allCapabilities[c]
@@ -79,13 +75,8 @@ func ParseCapabilityID(s string) (CapabilityID, bool) {
 	return c, true
 }
 
-// CapabilityIDsFromStrings is the proto-side adapter: protobuf
-// generates `[]string` for repeated capability fields, and we
-// promote at the boundary to the typed slice every internal Go
-// caller works with. Unknown families are silently dropped — the
-// agent's separate ValidateGranted call surfaces the rejection
-// with a precise reason; this function is for "convert what came
-// off the wire".
+// CapabilityIDsFromStrings converts the names in a protobuf message and drops
+// unknown ones; ValidateGranted is what rejects them with a reason.
 func CapabilityIDsFromStrings(in []string) []CapabilityID {
 	if len(in) == 0 {
 		return nil
@@ -285,13 +276,11 @@ type ManifestResources struct {
 	MaxInvocationMS uint64 `yaml:"max_invocation_ms"` // of a call; a stream: plugin/stream_clock.go
 	MaxFuel         uint64 `yaml:"max_fuel"`          // accepted, as signed manifests may have it, but not applied
 
-	// MaxInstances caps how many wasm instances of this plugin the
-	// agent keeps in its pool (internal/agent/plugin/pool.go). 0 = the
-	// default (4, or 16 with streams); 1
-	// serialises every call and stream, as before pooling, for a
-	// plugin whose wasm keeps global state between calls. The agent
-	// lowers it further so instances × max_memory_mb stays within the
-	// per-plugin memory budget.
+	// MaxInstances limits the instances of this plugin in the agent's pool
+	// (internal/agent/plugin/pool.go). 0 is the default, 4, or 16 with
+	// streams. 1 runs one call after the other, for wasm that keeps state
+	// between calls. The agent may use fewer, to stay within the memory
+	// budget.
 	MaxInstances uint32 `yaml:"max_instances"`
 }
 

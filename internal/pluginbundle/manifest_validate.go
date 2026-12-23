@@ -19,12 +19,8 @@ var idRegexp = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9]
 // or build metadata). MVP keeps it tight; extensions can come later.
 var versionRegexp = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
-// ValidatePluginID is the public wrapper around idRegexp the
-// scaffolder CLI's huh.Validate callback calls. Returns nil for a
-// valid reverse-DNS id (lowercase, dot-separated segments, each
-// alphanumeric-or-hyphen) and a descriptive error otherwise.
-// Sharing one regex with the manifest validator means the wizard
-// never produces an id the server-side validator would reject.
+// ValidatePluginID checks a reverse-DNS id: lowercase segments of letters,
+// digits and hyphens. The form of the CLI uses the same rule as the server.
 func ValidatePluginID(id string) error {
 	if id == "" {
 		return errors.New("plugin id is required")
@@ -188,12 +184,9 @@ func (c ManifestCapabilities) validateFSWrite() error {
 	return errors.Join(errs...)
 }
 
-// IsHomeRelativePath accepts a manifest allowlist path rooted at the
-// agent user's home directory, written "~/..." (or "~\\..." for a
-// Windows-flavoured manifest). The suffix must be non-empty and must
-// not contain a ".." component: expanding `~/../etc` against home
-// would climb out of the directory the manifest promised. The path is
-// expanded at runtime by checkFSWritePath.
+// IsHomeRelativePath accepts "~/…" (or "~\…") with something after it and
+// without "..", which would leave the home that the manifest named.
+// checkFSWritePath expands it.
 func IsHomeRelativePath(p string) bool {
 	if !strings.HasPrefix(p, "~/") && !strings.HasPrefix(p, `~\`) {
 		return false

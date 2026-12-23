@@ -140,12 +140,10 @@ func PublicKeyLine(pk minisign.PublicKey) string {
 	return base64.StdEncoding.EncodeToString(body)
 }
 
-// EncodeSecretKey serialises a SecretKey to the Platypus-internal
-// (UNencrypted) format: header line + base64(keyId(8) || priv(64)).
-// Suitable for the CLI's `--key` file path; NOT compatible with
-// minisign(1)'s encrypted .key files. Operators who want the upstream
-// encrypted-key format should run `minisign -G` directly and import
-// the resulting pubkey via `platypus plugin import-key`.
+// EncodeSecretKey returns the key in our own format, not encrypted, for the
+// CLI's --key: a header line and base64(keyId(8) || priv(64)). minisign(1)
+// cannot read it; who wants an encrypted key uses `minisign -G` and `platypus
+// plugin import-key`.
 func EncodeSecretKey(sk SecretKey) string {
 	body := append([]byte{}, sk.KeyID[:]...)
 	body = append(body, sk.Ed25519...)
