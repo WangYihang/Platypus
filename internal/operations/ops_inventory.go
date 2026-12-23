@@ -149,6 +149,7 @@ func (s *Service) registerInventory() {
 	s.registerDeveloperTools()
 	s.registerInventoryChanges()
 	s.registerGitRepositories()
+	s.registerNeighbours()
 	s.registerInventoryCompare()
 	s.registerHostReport()
 	s.registerTimeline()
@@ -253,11 +254,15 @@ func redactPayload(red *inventory.Redactor, payload []byte) json.RawMessage {
 	return data
 }
 
+// errSwitchedOff refuses a collection by hand of a kind of storage.OptIn.
+var errSwitchedOff = Errorf(apierror.CodeConflict, "this is collected only where the inventory policy switches it on")
+
 var errCollectionDisabled = Errorf(apierror.CodeConflict, "inventory collection is disabled by policy")
 
 // collectTarget checks that the call's host can be collected from now:
 // agent links wired, an agent registered, collection not disabled.
-func (s *Service) collectTarget(ctx context.Context, c *Call) error {
+// kind, if given, is what will be collected.
+func (s *Service) collectTarget(ctx context.Context, c *Call, kind ...string) error {
 	if s.links == nil {
 		return Errorf(apierror.CodeNotConfigured, "live agent links not configured")
 	}
@@ -271,6 +276,9 @@ func (s *Service) collectTarget(ctx context.Context, c *Call) error {
 	if policyMode(pol) == storage.InventoryModeDisabled {
 		return errCollectionDisabled
 	}
+	if slices.ContainsFunc(kind, func(k string) bool { return storage.OptIn(k) && !pol.On(k) }) {
+		return errSwitchedOff
+	}
 	return nil
 }
 
@@ -281,6 +289,10 @@ func collectErr(err error) error {
 	switch {
 	case errors.As(err, &nc):
 		return &Error{Kind: apierror.CodeOffline, Msg: "agent not connected", Err: err}
+	case errors.Is(err, inventory.ErrLinuxOnly):
+		return &Error{Kind: apierror.CodeUnsupported, Msg: err.Error(), Err: err}
+	case errors.Is(err, inventory.ErrNeedsAgentUpgrade):
+		return &Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: err.Error(), Err: err}
 	case errors.Is(err, inventory.ErrNoAgent):
 		return &Error{Kind: apierror.CodeNotFound, Msg: err.Error(), Err: err}
 	case inventory.PluginUnavailable(err):
@@ -427,7 +439,7 @@ type SetInventoryPolicyRequest struct {
 	// collection per inventory kind ("environment", "command_history",
 	// "ssh_audit", "auth_events", "autostart", "containers",
 	// "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-	// "git_repositories") and of resource usage
+	// "git_repositories", "neighbours") and of resource usage
 	// ("metrics", #553). An omitted kind is on for the first two (#461)
 	// and left as it is for the others, which older
 	// clients do not know.
@@ -455,7 +467,7 @@ func (r *SetInventoryPolicyRequest) skipKinds(current *storage.InventoryPolicy) 
 		on, ok := r.Collect[kind]
 		if !ok {
 			set, known := legacy[kind]
-			on = boolOr(set, known || current == nil || !current.Skip[kind])
+			on = boolOr(set, known || current.On(kind))
 		}
 		if !on {
 			skip[kind] = true
@@ -531,7 +543,7 @@ func (s *Service) policyView(ctx context.Context, projectID, hostID string) (*In
 	}
 	v.Collect = map[string]bool{}
 	for _, kind := range storage.InventoryPolicyKinds() {
-		v.Collect[kind] = p == nil || !p.Skip[kind]
+		v.Collect[kind] = p.On(kind)
 	}
 	v.CollectEnv, v.CollectHistory = v.Collect[storage.InventoryKindEnv], v.Collect[storage.InventoryKindHistory]
 	return v, nil

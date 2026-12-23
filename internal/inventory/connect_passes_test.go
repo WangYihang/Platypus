@@ -26,7 +26,7 @@ func TestSchedulerLeavesOutHostsCollectedOnConnect(t *testing.T) {
 		}
 		return turns < 2 // the link ends
 	})
-	if n := s.Sweep(context.Background()); n != len(Kinds) {
-		t.Errorf("ran %d after the pass; want all %d", n, len(Kinds))
+	if n := s.Sweep(context.Background()); n != len(defaultKinds) {
+		t.Errorf("ran %d after the pass; want all %d", n, len(defaultKinds))
 	}
 }

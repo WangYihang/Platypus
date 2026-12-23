@@ -187,6 +187,9 @@ type HostIdentity struct {
 	PrimaryIP       string
 	PrimaryMAC      string
 	BootTimeUnix    int64
+	// Addresses are the MACs and IP addresses by which others see the host,
+	// none when the agent does not say (host_addresses).
+	Addresses []string
 
 	// Egress / public IP. Server callers prefer SetEgressIP for the
 	// hot connect path; PublicIPv4 / PublicIPv6 ride through this
@@ -295,6 +298,9 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 	}
 	if err == nil && (existing == nil || existing.AgentID != ident.AgentID) {
 		err = noteNewHost(ctx, tx, h)
+	}
+	if err == nil {
+		err = saveHostAddresses(ctx, tx, h, ident.Addresses)
 	}
 	if err != nil {
 		return nil, err

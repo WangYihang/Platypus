@@ -9,7 +9,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// GCSettings supplies the limits on history, login events and changes. The settings
+// GCSettings supplies the limits on history, login events, changes and network
+// machines. The settings
 // registry implements it; values are re-read on every sweep so admin
 // edits apply without a restart. 0 disables a limit.
 type GCSettings interface {
@@ -19,9 +20,11 @@ type GCSettings interface {
 	InventoryAuthEventsMaxPerHost() int
 	InventoryChangesRetentionDays() int
 	InventoryChangesMaxPerHost() int
+	InventoryNeighboursRetentionDays() int
 }
 
-// GC prunes command history, login events and changes by age and per-host count
+// GC prunes command history, login events, changes and network machines by age,
+// the first three also by per-host count,
 // and publishes inventory storage metrics (#465). Environment snapshots need no
 // pruning: there is one row per host, removed with the host.
 type GC struct {
@@ -102,6 +105,7 @@ func (g *GC) Sweep(ctx context.Context) GCResult {
 			"changes", g.settings.InventoryChangesRetentionDays(), g.settings.InventoryChangesMaxPerHost(),
 			g.db.InventoryChanges().DeleteBefore, g.db.InventoryChanges().TrimPerHost,
 		},
+		{what: "network machines", days: g.settings.InventoryNeighboursRetentionDays(), expire: g.db.NetworkMachines().DeleteNotSeenSince},
 	} {
 		if k.days > 0 {
 			n, err := k.expire(ctx, g.now().Add(-time.Duration(k.days)*24*time.Hour).Unix(), g.batch)

@@ -94,6 +94,9 @@ All of these are for Linux hosts.
   [Repositories](host-inventory.md#git-repositories): where
   Git repositories are, their branch and remote, and which have a credential
   in their configuration. No tool is started and git is not run.
+- [Machines on the networks](host-inventory.md#machines-on-the-networks) of your
+  hosts, and which have no agent. Off until you switch it on. Nothing is sent
+  into the network.
 - The security scan notices processes and kernel modules that are missing from
   one of the kernel's lists, and mounts that cover a process.
 

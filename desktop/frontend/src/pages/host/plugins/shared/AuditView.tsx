@@ -25,6 +25,7 @@ export default function AuditView({
     queryKey,
     api,
     findings,
+    off,
     children,
 }: HostProps & {
     kind: InventoryKind;
@@ -42,6 +43,8 @@ export default function AuditView({
     };
     /** What a finding offers under its text; null for a kind without findings. */
     findings: ((f: InventoryFinding) => ReactNode) | null;
+    /** Says that the policy does not collect this on the host, not on demand either. */
+    off?: ReactNode;
     children: (audit: HostAudit) => ReactNode;
 }) {
     const query = useQuery({ queryKey, queryFn: () => api.get(projectID, hostID), enabled: active });
@@ -54,6 +57,7 @@ export default function AuditView({
                 hostID={hostID}
                 active={active}
                 kind={kind}
+                off={off}
                 audit={audit}
                 query={query}
                 queryKey={queryKey}
@@ -69,7 +73,7 @@ export default function AuditView({
                     {children(audit)}
                 </>
             ) : (
-                <StateView state="empty" icon={icon} title={`The ${what} were not collected yet`} description={hint} />
+                !off && <StateView state="empty" icon={icon} title={`The ${what} were not collected yet`} description={hint} />
             )}
         </div>
     );

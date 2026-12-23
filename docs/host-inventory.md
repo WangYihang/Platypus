@@ -36,7 +36,8 @@ security](#network-security), what can be reached on it; a ninth, [updates and
 package trust](#updates-and-package-trust), how far behind its packages
 are; a tenth, [hardware](#hardware), the hardware, kernel modules and boot health; an
 eleventh, [developer tools](#developer-tools), its language runtimes and tools;
-a twelfth, [Git repositories](#git-repositories).
+a twelfth, [Git repositories](#git-repositories); a thirteenth, switched off until
+you want it, the [machines on its networks](#machines-on-the-networks).
 **Containers**, **Updates & trust**, **Hardware**, **Developer tools** and **Repositories** are
 under *System*, the others are under
 *Security & network*. **SSH** shows the findings, the settings sshd
@@ -1040,6 +1041,69 @@ programs).
 Pages hold 50 rows by default, at most 200. Limits per collection: 20 000
 repositories, 500 in one home, 20 remotes of one repository.
 
+## Machines on the networks
+
+Which machines in the networks of your hosts have no agent (#490)? A Linux
+host keeps the addresses of the machines that answered it in the last minutes,
+with their MAC. The agent reads that table, as the kind `neighbours`, and the
+server joins those of all hosts to one list: *Inventory → Network machines*.
+What one host saw is in its **Neighbours** view. **Nothing is sent into the
+network**, so only machines are found that a host talked to: gateways,
+databases and hypervisors rather than every device.
+
+**It is off by default**, and while it is off *Collect now* is refused too.
+Switch it on under *Settings → Data collection*, or for one host with the
+[policy](#policy) in the API. The list holds machines of people as well: a phone
+in the office network, with the times it was there. Before you switch it on
+there, set a [retention](#storage-lifecycle).
+
+| Stored | Until |
+|---|---|
+| MAC, addresses, interface and when each last answered, per host | the next collection of the host |
+| MAC, addresses, first and last seen, by which host last, the note of who marked it, per project | forever, or `inventory.neighbours_retention_days` after it was last seen; one that was marked stays |
+| MACs and addresses of the hosts' own network cards | they change, or the host is deleted |
+
+Switching the collection off deletes nothing.
+
+Each machine is one row, by its MAC, with the first of these that applies:
+
+| State | When |
+|---|---|
+| `agent` | the MAC is that of a host of the project; hidden until you ask for it |
+| `expected` | someone marked it, with a note such as "printer, 2nd floor" (`hosts:annotate`) |
+| `other_project` | the MAC is that of a host of another project; which one is not said |
+| `router` | hosts send packets for other networks through it |
+| `host_address` | a host of the project has its IP address, but reported another MAC |
+| `no_agent` | nothing else applies |
+
+What to know when reading it:
+
+- **The networks inside a host are left out**: only what is behind a network
+  card counts, not Docker's and other bridges. An agent in a container sees no
+  card and says so.
+- A MAC that software chose, as those of virtual machines and phones, is
+  marked *made up*. It may come back with another one, as a new row.
+- One MAC with many IPv4 addresses probably answers for others, as a router
+  with proxy ARP does. The page says so. The last 100 addresses are kept.
+- A host whose agent is older than this release is known by its main card
+  only, so its other cards can show as `no_agent`. Upgrade the agent.
+- When a machine last answered is what the kernel confirmed; an address that
+  never answered is not listed.
+- A project keeps at most 10 000 machines. When it is full, the page says so
+  and new ones are not added. A host reports at most 4 096 addresses, and says
+  how many it left out.
+
+There are no findings, no [changes](#changes), no names of manufacturers and no
+look-ups of names. macOS and Windows are not supported.
+
+| Route (`/api/v1/projects/{pid}/…`) | Permission |
+|---|---|
+| `GET network-machines` (`state`, `q`, `sort`, `desc`, `limit`, `cursor`) | `inventory:read` |
+| `PUT network-machines/{mac}` (`expected`, `note`) | `hosts:annotate` |
+| `GET hosts/{hid}/neighbours` (counts, what was not read) | `inventory:read` |
+| `GET hosts/{hid}/neighbours/items` (`q`, `limit`, `cursor`) | `inventory:read` |
+| `POST hosts/{hid}/neighbours/refresh` | `inventory:refresh` |
+
 ## Changes
 
 The source *Changes* of the [timeline](host-timeline.md) on the host page lists
@@ -1153,10 +1217,10 @@ Both take `kind`, `change` (`added`, `removed`, `changed`, `many`) and
 
 | Permission | Allows | Builtin roles |
 |---|---|---|
-| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories and Hardware views, serial numbers masked; open the [changes](#changes), commands masked | viewer, operator, admin |
+| `inventory:read` | Open the Environment view: variable names, values masked; open the SSH view and search SSH keys, the Autostart and Containers views, commands masked, and the Credential files, Network security, Updates & trust, Developer tools, Repositories, Neighbours and Hardware views, serial numbers masked; the [machines on the networks](#machines-on-the-networks); open the [changes](#changes), commands masked | viewer, operator, admin |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, serial numbers, module parameters and the kernel command line, and names in failed logins that may be passwords (subject to the policy below) | operator, admin |
 | `inventory:history` | Read the command history and the login timeline | operator, admin |
-| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories on demand | operator, admin |
+| `inventory:refresh` | Collect environment, history, the SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories and neighbours on demand | operator, admin |
 | `inventory:policy` | Change the inventory policy of the project or a host | admin |
 
 They are ordinary RBAC permissions: an admin can add or remove them from
@@ -1230,6 +1294,9 @@ effective `policy_mode`.
   longer has them, for as long as the [storage lifecycle](#storage-lifecycle) says.
 - The command of a container is stored as it is, a password in it
   included. Its environment is not collected.
+- [Machines on the networks](#machines-on-the-networks), when switched on, are
+  a record of devices of people too, and of when they were there. A MAC and
+  an address can be faked by whoever is on the network.
 - On the host itself, any other plugin granted `fs.read` on `/proc` or
   the home directories can read the same data; grant such scopes with
   the same care ([plugin capabilities](plugins/SECURITY.md#capability-model)).
@@ -1253,8 +1320,10 @@ credential files (`inventory.credential_files.view`, `.list`, `.refresh`), of
 network security (`inventory.network_security.view`, `.list`, `.refresh`), of
 updates (`inventory.package_audit.view`, `.list`, `.refresh`, `.check_files`), of hardware
 (`inventory.hardware.view`, `.list`, `.refresh`), of developer tools
-(`inventory.developer_tools.view`, `.list`, `.refresh`) and of Git repositories
-(`inventory.git_repositories.view`, `.list`, `.refresh`).
+(`inventory.developer_tools.view`, `.list`, `.refresh`), of Git repositories
+(`inventory.git_repositories.view`, `.list`, `.refresh`) and of neighbours
+(`inventory.neighbours.view`, `.list`, `.refresh`). The machines of a project
+are `inventory.machines.list` and `inventory.machines.mark`.
 Views of [changes](#changes) are `inventory.changes.view` for a host and
 `inventory.changes.list` for a project.
 Fleet searches (`inventory.env.search`, `inventory.ssh.search`,
@@ -1285,6 +1354,7 @@ The MCP server offers the inventory as bounded, paginated tools
 `get_host_hardware`, `list_host_hardware`,
 `get_host_developer_tools`, `list_host_developer_tools`,
 `get_host_git_repositories`, `list_host_git_repositories`,
+`get_host_neighbours`, `list_host_neighbours`, `list_network_machines`,
 `list_host_changes`, `list_inventory_changes`,
 `get_inventory_status`, `compare_hosts`), under the same permissions and policy. Over MCP
 environment values, serial numbers, and login names that may be passwords, are masked for every caller unless the server runs
@@ -1293,13 +1363,13 @@ with `--mcp-allow-secret-values`, and the refresh tools and `read_host_lists` ex
 
 ## Scheduled collection
 
-The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools and Git repositories are
+The environment, command history, SSH audit, login events, autostart, containers, credential files, network security, updates, hardware, developer tools, Git repositories and, where switched on, neighbours are
 collected when an agent connects, on demand (*Collect now*, `inventory:refresh`) and on a
 schedule, on which the leader replica re-collects every connected host:
 
 | Setting (Admin → Settings → inventory) | Default | Collects |
 |---|---|---|
-| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools and Git repositories; `0` turns the schedule off for **every** kind |
+| `inventory.schedule_interval_hours` | 24 | environment, command history, autostart, containers, credential files, updates, hardware, developer tools, Git repositories and neighbours; `0` turns the schedule off for **every** kind |
 | `inventory.access_interval_hours` | 1 | SSH audit, login events and network security (listening ports, firewall, certificates), which most [alerts](alerts.md) are based on; `0` turns only these off |
 
 The number of other hosts that have a key, in the findings, can be up to
@@ -1328,12 +1398,13 @@ others for 5 seconds at most each time it is asked.
 
 A policy can turn automatic collection (on connect and scheduled) off
 per kind, with the `collect` map in the policy body, keyed by kind:
-`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true}`.
+`"collect": {"environment": true, "command_history": false, "ssh_audit": true, "auth_events": true, "autostart": true, "containers": true, "credential_files": true, "network_security": true, "package_audit": true, "hardware": true, "developer_tools": true, "git_repositories": true, "neighbours": false}`.
 Environment or command history left out is on; `ssh_audit`,
-`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools` or `git_repositories` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
+`auth_events`, `autostart`, `containers`, `credential_files`, `network_security`, `package_audit`, `hardware`, `developer_tools`, `git_repositories` or `neighbours` left out keeps its switch, so clients that do not know it change nothing. `metrics` is the switch of the host's [usage](hosts.md#usage), which agents send
 all the time, and works like the latter. An unknown kind is refused. The older
 `"collect_env"` / `"collect_history"` fields still work and are used
-when `collect` leaves that kind out. *Collect now* still works; mode
+when `collect` leaves that kind out. *Collect now* still works, except for `neighbours`, which is off by
+default and then answers `409`; mode
 `disabled` still stops every collection.
 
 `GET /api/v1/projects/{pid}/hosts/{hid}/inventory/status`
@@ -1394,11 +1465,12 @@ All under `/api/v1/projects/{pid}`, `{hid}` being the host id:
 
 Those of the [SSH audit](#ssh-audit), the
 [login timeline](#login-timeline), [autostart](#autostart),
-[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [changes](#changes) and the [network](#network) are in their sections. All
+[containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories), [machines on the networks](#machines-on-the-networks), [changes](#changes) and the [network](#network) are in their sections. All
 are described with their parameters and response shapes in the
 OpenAPI spec (`docs/swagger.yaml`). The data lives in the tables
 `host_env_snapshots`, `host_ssh_audits`, `host_autostart` and `host_containers` (one row per host), `host_audits`
-(one row per host and kind) with `host_audit_items`,
+(one row per host and kind) with `host_audit_items`, `network_machines` with
+`network_machine_addresses`, `host_addresses`,
 `host_command_history`, `host_ssh_keys`, `host_ssh_findings`,
 `host_autostart_entries`, `host_container_items`, `host_container_images`, `host_inventory_findings` and
 `host_auth_events` (one row per entry), `host_auth_sources` (how far
@@ -1521,6 +1593,7 @@ run hourly on the leader replica, deletes:
 | `inventory.history_max_entries_per_host` | 100000 | the least recently seen entries of a host over this count |
 | `inventory.auth_events_retention_days` | 0 (off) | login events older than this many days |
 | `inventory.auth_events_max_per_host` | 0 (off) | the oldest login events of a host over this count |
+| `inventory.neighbours_retention_days` | 0 (off) | [machines on the networks](#machines-on-the-networks), unless someone marked them, and their addresses, not seen for this many days; also what a host saw at a collection that long ago |
 | `inventory.changes_retention_days` | 180 | [changes](#changes) older than this many days |
 | `inventory.changes_max_per_host` | 20000 | the oldest changes of a host over this count |
 
@@ -1552,7 +1625,7 @@ changes.
 
 Every stage is bounded, and the bounds are tested (#480). Those of the
 [SSH audit](#ssh-audit), the [login timeline](#login-timeline),
-[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools) and [Git repositories](#git-repositories) are above, and stored login events have none by default:
+[autostart](#autostart), [containers](#containers), [credential files](#credential-files), [network security](#network-security), [updates](#updates-and-package-trust), [hardware](#hardware), [developer tools](#developer-tools), [Git repositories](#git-repositories) and [machines on the networks](#machines-on-the-networks) are above, and stored login events have none by default:
 
 | Stage | Bound | When reached |
 |---|---|---|

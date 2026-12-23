@@ -28,6 +28,10 @@ message NetworkInterface {
   uint64 mtu            = 5;
   bool   is_up          = 6;
   bool   is_loopback    = 7;
+  // Others on the network can see it: a card, something on top of one (a
+  // bridge, bond or VLAN), or what the default route goes through. Not the
+  // bridges and pairs that only connect containers inside the host.
+  bool   outside        = 8;
 }
 
 // DiskPartition is a single filesystem mount point. TotalBytes /

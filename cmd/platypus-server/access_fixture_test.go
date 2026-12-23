@@ -239,6 +239,14 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	must(t, s.db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: now, ProjectID: p.id, NodeA: agent, NodeB: "server", BytesIn: 7}}))
 	o["links/:a"], o[":a/:b"] = agent, "server"
 
+	mac := "00:00:5e:00:53:01"
+	if p == s.there {
+		mac = "00:00:5e:00:53:02" // a project knows its own only
+	}
+	_, err = s.db.NetworkMachines().Record(ctx, p.id, p.host.ID, []storage.SeenMachine{{MAC: mac, SeenUnix: now.Unix()}})
+	must(t, err)
+	o["network-machines/:mac"] = mac
+
 	// Its author may delete a report, so that is nobody who calls.
 	w := s.do(http.MethodPost, "/api/v1/projects/"+p.id+"/hosts/"+p.host.ID+"/reports", s.session(t, "author-"+p.id, "admin", p.id, "admin"), "{}")
 	var report struct{ ID string }

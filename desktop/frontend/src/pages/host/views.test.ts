@@ -10,7 +10,7 @@ describe("host views", () => {
             ["Info", "Timeline", "Usage", "Reports"],
             ["Files", "Processes"],
             ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
-            ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Network", "Firewall", "File capabilities", "Config audit"],
+            ["Findings", "SSH", "Logins", "Autostart", "Credential files", "Network security", "Neighbours", "Network", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);
     });

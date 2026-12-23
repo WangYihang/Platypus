@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { type UseQueryResult, useQueryClient } from "@tanstack/react-query";
 
 import InlineError from "@/components/InlineError";
@@ -26,6 +27,7 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
     queryKey,
     collect,
     collected,
+    off,
     notes = [],
 }: Pick<PluginUIProps, "projectID" | "hostID" | "active"> & {
     kind: InventoryKind;
@@ -35,6 +37,8 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
     collect: () => Promise<T>;
     /** What was collected, for "Collected …". Findings are said too, for a kind that has any. */
     collected: (result: T) => string;
+    /** Shown in place of "Collect now". */
+    off?: ReactNode;
     /** What is missing beside the reasons of the collection. */
     notes?: readonly string[];
 }) {
@@ -42,7 +46,7 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
     return (
         <div className="grid gap-3">
             <Toolbar
-                actions={
+                actions={off ? undefined : (
                     <CollectNow
                         projectID={projectID}
                         hostID={hostID}
@@ -54,7 +58,7 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
                             return `Collected ${collected(res)}, ${found} ${found === 1 ? "finding" : "findings"}`;
                         }}
                     />
-                }
+                )}
             >
                 <CollectionStatus
                     projectID={projectID}
@@ -65,6 +69,7 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
                     hideWarnings={audit.collected}
                 />
             </Toolbar>
+            {off}
             <InlineError error={query.error} onRetry={query.refetch} />
             <RedactionNotice policyMode={audit.policy_mode} />
             <NotCovered notes={[...(audit.incomplete_reasons ?? []), ...(audit.owners_missing ? [OWNERS_MISSING] : []), ...notes]} />

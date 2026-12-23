@@ -35,6 +35,8 @@ const (
 	InventoryKindDeveloperTools = "developer_tools"
 	// InventoryKindGitRepositories: Git repositories and their remotes (#448).
 	InventoryKindGitRepositories = "git_repositories"
+	// InventoryKindNeighbours: the machines on the host's networks (#490).
+	InventoryKindNeighbours = "neighbours"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

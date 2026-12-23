@@ -92,6 +92,7 @@ export const PROJECT_NAV: readonly NavPage[] = [
         children: [
             { path: "inventory", label: "Search" },
             { path: "inventory/compare", label: "Compare", keywords: "hosts diff difference drift packages services" },
+            { path: "inventory/machines", label: "Network machines", keywords: "neighbours arp mac discovery without agent unknown" },
         ],
     },
     {
