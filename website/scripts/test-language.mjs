@@ -135,6 +135,28 @@ const tests = {
         await page.waitForURL(at("/zh/"));
         assert.deepEqual([...seen].filter((s) => s.startsWith("seen en")), ["seen en hidden blank"]);
     }),
+    "An address that does not exist": () => visit({ languages: ["zh-CN"] }, async ({ open, is, button, page }) => {
+        await open("/nothing/here/"); await is("/zh/nothing/here/");
+        assert.equal(await page.locator("html").getAttribute("lang"), "zh-Hans");
+        await button(); await is("/nothing/here/");
+        assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    }),
+    "Search on a Chinese page": () => visit({ languages: ["zh-CN"] }, async ({ open, is, page }) => {
+        await open("/plugins/"); await is("/zh/plugins/");
+        const search = async (words) => {
+            await page.locator("dialog.search input").fill(words);
+            await page.waitForTimeout(1000);
+            return page.locator("dialog.search li a").evaluateAll((all) => all.map((a) => ({ url: a.getAttribute("href"), english: Boolean(a.querySelector(".english")) })));
+        };
+        await page.keyboard.press("/");
+        // Words without spaces between them, and inside of a longer sentence.
+        for (const [words, url] of [["磁盘用量", "/zh/plugins/disks/"], ["防火墙规则", "/zh/plugins/firewall/"], ["恢复备份", "/zh/changelog/"], ["反向代理", "/zh/docs/quickstart/"]])
+            assert.ok((await search(words)).some((r) => r.url.startsWith(BASE + url)), `${words} finds ${url}`);
+        const found = await search("Helm"), first = found.findIndex((r) => r.english);
+        assert.ok(first > 0 && found.slice(first).every((r) => r.english), "Chinese pages first, then marked English ones");
+        assert.ok(found.every((r) => r.english !== r.url.startsWith(`${BASE}/zh/`)));
+        assert.ok(!found.some((r) => r.url.startsWith(`${BASE}/docs/install/`)), "a page that exists in Chinese is not listed in English");
+    }),
     "Links between the languages are the same in both": async () => {
         await visit({ languages: ["en-US"], javaScriptEnabled: false }, async ({ page }) => {
             const read = async (url) => { await page.goto(at(url)); return page.locator("link[rel=canonical], link[rel=alternate][hreflang]").evaluateAll((all) => all.map((l) => [l.rel, l.hreflang, new URL(l.href).pathname].join(" "))); };

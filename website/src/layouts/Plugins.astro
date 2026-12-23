@@ -1,0 +1,115 @@
+---
+// /plugins/ in both languages; the words are in src/i18n/plugins.*.yaml, and
+// those about each plugin come from src/lib/directory.mjs.
+import Base from "./Base.astro";
+import Risk from "../components/Risk.astro";
+import { directory, directoryIn, levelsIn, short } from "../lib/directory.mjs";
+import { langOf } from "../lib/i18n.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE } from "../../site.config.mjs";
+
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const en = lang === "en";
+const entries = directoryIn(lang);
+const [builtin, others, examples] = ["builtin", "registry", "example"].map((kind) => entries.filter((p) => p.kind === kind));
+const w = words("plugins", lang, { functions: builtin.length, packages: builtin.flatMap((p) => p.packages).length }), t = w.list;
+const n = (text, list) => text.replace("{n}", list.length);
+const categories = Object.keys(w.categories).filter((c) => entries.some((p) => p.category === c));
+const systems = ["Linux", "macOS", "Windows"];
+const textOf = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.flatMap((q) => [q.name, q.id, q.description])].join(" ").toLowerCase();
+// A Chinese page is searched in both languages.
+const text = (p) => (en ? textOf(p) : `${textOf(p)} ${textOf(directory.find((q) => q.slug === p.slug))}`);
+---
+<Base title={t.title} description={t.description} crumb={w.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead">{[t.lead, examples.length > 0 && n(t.examples, examples), others.length > 0 ? n(t.others, others) : t.nobody].filter(Boolean).join(w.gap)}{w.gap}<a href="#publish">{t.how}</a></p>
+    </div>
+
+    <form class="filters" role="search" hidden>
+      <label><span class="vh">{t.search}</span><input type="search" name="q" placeholder={t.placeholder} autocomplete="off" /></label>
+      <label><span class="vh">{t.system}</span><select name="os"><option value="">{t.any_system}</option>{systems.map((s) => <option>{s}</option>)}</select></label>
+      <label><span class="vh">{t.category}</span><select name="category"><option value="">{t.any_category}</option>{categories.map((c) => <option value={c}>{w.categories[c]}</option>)}</select></label>
+      <span class="soft small" role="status" data-shown={t.shown}></span>
+    </form>
+
+    <details class="risk" id="risk">
+      <summary>{t.risk.h}</summary>
+      <p>{t.risk.p}</p>
+      <dl>{levelsIn(lang).map((l) => <><dt><span class={`badge ${l.level}`}>{l.label}</span></dt><dd>{l.permissions.join(w.comma)}</dd></>)}</dl>
+    </details>
+
+    <ul class="list">
+      {entries.map((p) => (
+        <li data-os={p.systems.join()} data-category={p.category} data-text={text(p)}>
+          <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {p.kind !== "builtin" && <span class="badge info">{w.kinds[p.kind]}</span>}<span class="mono soft">{p.packages.map((q) => <><span class="id">{short(q.id)}</span>{" "}</>)}</span></div>
+          <div class="soft">{p.sources.map((s) => <p lang={s.lang}>{s.systems.length > 0 && <span class="os">{s.systems.join(w.comma)}{w.colon}</span>}{s.text}</p>)}</div>
+          <div><Risk risk={p.risk} words={w} /></div>
+        </li>
+      ))}
+    </ul>
+    <p class="none soft" hidden>{t.no_match} <button class="btn" type="button">{t.clear}</button></p>
+
+    <section id="publish">
+      <h2>{t.publish.h}</h2>
+      {t.publish.p.map((p) => <p class="soft" set:html={p} />)}
+    </section>
+  </div>
+  <script>
+    const form = document.querySelector<HTMLFormElement>(".filters")!, none = document.querySelector<HTMLElement>(".none")!;
+    const rows = [...document.querySelectorAll<HTMLElement>(".list > li")], status = form.querySelector<HTMLElement>("[role=status]")!;
+    const fields = ["q", "os", "category"].map((n) => form.elements.namedItem(n) as HTMLInputElement);
+    const apply = () => {
+      const [q, os, category] = fields.map((f) => f.value.trim());
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      let shown = 0;
+      for (const r of rows) {
+        r.hidden = !words.every((w) => r.dataset.text!.includes(w)) || !r.dataset.os!.includes(os) || (category !== "" && r.dataset.category !== category);
+        if (!r.hidden) shown++;
+      }
+      status.textContent = status.dataset.shown!.replace("{n}", String(shown));
+      none.hidden = shown > 0;
+      const params = new URLSearchParams(fields.filter((f) => f.value).map((f) => [f.name, f.value]));
+      history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}${location.hash}`);
+    };
+    for (const f of fields) f.value = new URLSearchParams(location.search).get(f.name) ?? "";
+    form.hidden = false;
+    form.addEventListener("input", apply);
+    form.addEventListener("submit", (e) => e.preventDefault());
+    none.querySelector("button")!.addEventListener("click", () => { for (const f of fields) f.value = ""; apply(); fields[0].focus(); });
+    apply();
+
+    // The page of a plugin links to the explanation.
+    const unfold = () => { if (location.hash === "#risk") document.querySelector<HTMLDetailsElement>("#risk")!.open = true; };
+    addEventListener("hashchange", unfold);
+    unfold();
+  </script>
+</Base>
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .filters input, .filters select { height: 40px; padding: 0 12px; font: 15px var(--font-sans); color: inherit; background: var(--color-main); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
+  .filters input { width: 300px; }
+  .filters [role="status"] { margin-left: auto; }
+  .list { list-style: none; padding: 0; border-bottom: 1px solid var(--color-border); }
+  .list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 190px; gap: 4px 24px; align-items: start; padding: 14px 8px; border-top: 1px solid var(--color-border); font-size: 15px; }
+  .list li:hover { background: var(--color-surface); }
+  .what a { font-weight: 500; text-decoration: none; margin-right: 6px; }
+  .what a:hover { text-decoration: underline; }
+  .what .mono { display: block; font-size: 13px; }
+  .os { color: var(--color-text-primary); }
+  .risk { margin-bottom: 24px; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); font-size: 15px; color: var(--color-text-secondary); }
+  .risk summary { cursor: pointer; font-weight: 500; color: var(--color-text-primary); }
+  .risk p { margin-block: 10px 14px; max-width: 80ch; }
+  .risk dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; }
+  .id { display: inline-block; margin-right: 8px; }
+  .none { padding: 32px 0; }
+  section { margin-top: 88px; display: grid; gap: 16px; }
+  section p { max-width: 75ch; }
+  @media (max-width: 800px) {
+    .filters label { flex: 1 1 40%; }
+    .filters label:first-child { flex-basis: 100%; }
+    .filters input, .filters select { width: 100%; font-size: 16px; }
+    .list li { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 0; }
+  }
+</style>

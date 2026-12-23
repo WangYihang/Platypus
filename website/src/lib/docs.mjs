@@ -3,18 +3,16 @@
 // repository are rewritten for the website.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { load } from "js-yaml";
-import { TRANSLATED, ZH, inLang } from "./i18n.mjs";
+import { published, sidebar, slugOf, translated, versions } from "./guides.mjs";
+import { ZH, inLang } from "./i18n.mjs";
 import { REPOSITORY } from "../../site.config.mjs";
 
 const WEB = process.cwd();
 const REPO = path.resolve(WEB, "..");
 
-export const { versions, sidebar } = load(readFileSync(path.join(WEB, "data/docs.yaml"), "utf8"));
-const published = new Set(sidebar.flatMap((s) => s.pages));
+export { sidebar, versions };
 
 const rootOf = (v) => (v.tag ? path.join(WEB, ".versions", v.tag) : REPO);
-const slugOf = (file) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");
 export const has = (v, file) => published.has(file) && existsSync(path.join(rootOf(v), "docs", file));
 export const urlOf = (v, file) => `/${v.path}/${slugOf(file)}/`;
 
@@ -113,7 +111,7 @@ export const docsLoader = {
         store.clear();
         for (const v of versions) for (const file of published) if (has(v, file)) {
             await add(v, file);
-            if (!v.tag && TRANSLATED.includes(urlOf(v, file))) await add(v, file, ZH);
+            if (!v.tag && translated.includes(file)) await add(v, file, ZH);
         }
         watcher?.add(path.join(REPO, "docs"));
         watcher?.on("change", (abs) => {

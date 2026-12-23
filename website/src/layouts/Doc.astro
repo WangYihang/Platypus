@@ -2,6 +2,7 @@
 import Base from "./Base.astro";
 import { getCollection, render } from "astro:content";
 import { has, sidebar, urlOf, versions } from "../lib/docs.mjs";
+import { outdatedSince } from "../lib/guides.mjs";
 import { ui } from "../lib/i18n.mjs";
 import { REPOSITORY } from "../../site.config.mjs";
 
@@ -17,6 +18,7 @@ const at = order.indexOf(file);
 const [prev, next] = [order[at - 1], order[at + 1]];
 // The pages in this language, when it is not English.
 const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
+const outdated = !en && outdatedSince(file);
 // Another version of this page, or that version's first page.
 const inVersion = (x) => urlOf(x, has(x, file) ? file : sidebar.flatMap((s) => s.pages).find((f) => has(x, f)));
 ---
@@ -40,6 +42,7 @@ const inVersion = (x) => urlOf(x, has(x, file) ? file : sidebar.flatMap((s) => s
     </details>
     <article>
       {v.note && <p class="note small">{en ? v.note : t.note}</p>}
+      {outdated && <p class="note small">{t.outdated[0].replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated[1]}</a>{t.outdated[2]}</p>}
       <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title}><Content /></div>
       <nav class="turn" aria-label={t.turn}>
         {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}

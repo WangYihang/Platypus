@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { REPO } from "./plugins.mjs";
+import { guides, outdatedSince, slugOf } from "../src/lib/guides.mjs";
 import { BASE, SITE } from "../site.config.mjs";
 
 const DIST = path.join(REPO, "website/dist");
@@ -15,6 +16,9 @@ if (!pages.length) { console.error("nothing is built yet: run pnpm build first")
 const ids = new Map();
 const idsOf = (f) => ids.get(f) ?? ids.set(f, new Set([...read(f).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))).get(f);
 const wrong = new Set();
+// Headings move in the English while a translated guide stays behind, so a link
+// to a heading from or to such a guide is no reason to stop.
+const old = new Set(guides.filter(outdatedSince).map((f) => `zh/docs/${slugOf(f)}/index.html`)), notes = new Set();
 let links = 0;
 
 for (const page of pages) {
@@ -39,7 +43,7 @@ for (const page of pages) {
             if (file === "" || file.endsWith("/")) file += "index.html";
             const full = path.join(DIST, file);
             if (!existsSync(full) || statSync(full).isDirectory()) wrong.add(`${page}: ${ref} does not exist`);
-            else if (url.hash.length > 1 && file.endsWith(".html") && !idsOf(file).has(decodeURIComponent(url.hash.slice(1)))) wrong.add(`${page}: ${ref} has no such heading`);
+            else if (url.hash.length > 1 && file.endsWith(".html") && !idsOf(file).has(decodeURIComponent(url.hash.slice(1)))) (old.has(page) || old.has(file) ? notes : wrong).add(`${page}: ${ref} has no such heading`);
         }
     }
 }
@@ -47,3 +51,4 @@ for (const f of files.filter((f) => f.endsWith(".css"))) for (const [, u] of rea
 
 if (wrong.size) { console.error([...wrong].join("\n")); process.exit(1); }
 console.log(`links: ${pages.length} pages, ${links} internal links, none broken, nothing from other domains`);
+for (const n of notes) console.log(`  outdated translation: ${n}`);
