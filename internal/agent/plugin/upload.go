@@ -87,7 +87,7 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 	// A read that waits for bytes ends when a newer stream takes over.
 	// By a deadline, which leaves the stream open for the answer; and a
 	// yamux stream closed here would still wait for the other side.
-	defer context.AfterFunc(ctx, func() { endUploadRead(stream) })()
+	defer context.AfterFunc(ctx, func() { endStreamRead(stream) })()
 
 	switch step := req.GetStep().(type) {
 	case *v2pb.FileUploadRequest_Open:
@@ -99,7 +99,7 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 		// wants the file under its name any longer.
 		ctx, cancel := context.WithCancelCause(ctx)
 		defer cancel(nil)
-		defer endUploadRead(stream)
+		defer endStreamRead(stream)
 		go func() {
 			_, _ = io.Copy(io.Discard, stream)
 			cancel(errServerGone)
@@ -111,8 +111,8 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 	return nil, uploadErr("invalid", "unknown step")
 }
 
-// endUploadRead ends a read that waits on stream.
-func endUploadRead(stream io.Closer) {
+// endStreamRead ends a read that waits on stream.
+func endStreamRead(stream io.Closer) {
 	if d, ok := stream.(interface{ SetReadDeadline(time.Time) error }); !ok || d.SetReadDeadline(time.Now()) != nil {
 		_ = stream.Close()
 	}

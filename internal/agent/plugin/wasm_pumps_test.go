@@ -122,7 +122,7 @@ func TestPumpOutboundFrames_ChannelDataBecomesOutboundFrame(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() {
-		pumpOutboundFrames(context.Background(), a, s)
+		_ = pumpOutboundFrames(context.Background(), a, s)
 		close(done)
 	}()
 

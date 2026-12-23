@@ -767,6 +767,13 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (agent) **A terminal no longer ends after one hour**, also while you type in
+  it, and a folder download, or an upload that adds to a file, no longer after
+  ten minutes. They last as long as you use them. Many open terminals or
+  downloads no longer keep other work on the same host waiting, such as
+  running a command or listing a folder, and up to 15 terminals can be open on
+  a host at a time (it was 4). When the connection to the server is lost, the
+  agent ends what still ran for it. Upgrade the agents for this.
 - (web) *Clear filters* clears all of them. While the page was busy, a filter
   could come back, or one set right after typing in the search could be lost.
 - (web) *Load more* in a list always loads the next page. A live update at the

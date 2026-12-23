@@ -129,6 +129,14 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 	linkCtx, linkEnded := context.WithCancel(ctx)
 	defer linkEnded()
 	deps.TCPConnect = untilDone(linkCtx, deps.TCPConnect)
+	// Nor may a plugin's stream, which has no time limit.
+	if serve := deps.PluginStream; serve != nil {
+		deps.PluginStream = func(ctx context.Context, t v2pb.StreamType, stream io.ReadWriteCloser, metadata []byte) (bool, error) {
+			ctx, cancel := withLink(ctx, linkCtx)
+			defer cancel()
+			return serve(ctx, t, stream, metadata)
+		}
+	}
 
 	for {
 		hdr, stream, err := sess.Accept()
@@ -161,11 +169,17 @@ func untilDone(link context.Context, serve func(context.Context, io.ReadWriteClo
 		return nil
 	}
 	return func(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error {
-		ctx, cancel := context.WithCancel(ctx)
+		ctx, cancel := withLink(ctx, link)
 		defer cancel()
-		defer context.AfterFunc(link, cancel)()
 		return serve(ctx, stream, metadata)
 	}
+}
+
+// withLink returns ctx, ended with link too.
+func withLink(ctx, link context.Context) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(link, cancel)
+	return ctx, func() { stop(); cancel() }
 }
 
 // dispatchStream handles the server's drain notice and forwarded

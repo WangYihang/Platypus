@@ -345,11 +345,12 @@ type CapNetListenSpec struct {
 
 type ManifestResources struct {
 	MaxMemoryMB     uint32 `yaml:"max_memory_mb"`     // mapped to wazero MemoryLimitPages
-	MaxInvocationMS uint64 `yaml:"max_invocation_ms"` // per-call deadline ceiling
+	MaxInvocationMS uint64 `yaml:"max_invocation_ms"` // of a call; for a stream see streamClock
 	MaxFuel         uint64 `yaml:"max_fuel"`          // 0 = unbounded; reserved for Phase 2
 
 	// MaxInstances caps how many wasm instances of this plugin the
-	// agent keeps in its pool (see pool.go). 0 = the default (4); 1
+	// agent keeps in its pool (see pool.go). 0 = the default (4, or
+	// 16 with streams); 1
 	// serialises every call and stream, as before pooling, for a
 	// plugin whose wasm keeps global state between calls. The agent
 	// lowers it further so instances × max_memory_mb stays within the

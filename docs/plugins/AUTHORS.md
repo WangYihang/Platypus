@@ -377,7 +377,7 @@ capabilities:
 
 resources:
   max_memory_mb: 32                         # wazero memory cap, per instance
-  max_invocation_ms: 5000                   # per-call ceiling
+  max_invocation_ms: 5000                   # ceiling of a call; for a stream see below
   # max_instances: 1                        # optional, see below
 
 signature:
@@ -386,9 +386,18 @@ signature:
   sig_file: disk_monitor.wasm.minisig
 ```
 
+**A stream may last longer than `max_invocation_ms`.** It lives as long as
+its peer, its process or its file, for days if need be. The limit counts only
+while your method does something other than wait to read or write the stream
+(or relay a process or connection), and starts anew each time data moved. So a
+stream method that computes for `max_invocation_ms` without reading or writing
+is ended. Agents up to v2.0.0-rc.1 ended every stream at `max_invocation_ms`.
+
 **Several instances serve your plugin at once.** The agent compiles
 each plugin once and runs calls and streams on a small pool of wasm
-instances (default 4), so a long stream does not hold up short calls.
+instances (default 4, or 16 for a plugin with `streams`), so a long stream
+does not hold up short calls. All streams together leave one instance free
+for calls, if there are two or more; further streams wait for their turn.
 Each instance has its own linear memory: a `static`, `thread_local!`
 or other global in your wasm is per instance, not per plugin, and a
 call may land on a different instance than the previous one. Caches
