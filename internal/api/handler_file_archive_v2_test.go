@@ -375,6 +375,42 @@ func TestFileV2_ArchiveHappy(t *testing.T) {
 	}
 }
 
+// What the agent could not read is in the transfer, and the total is that of
+// the rest.
+func TestFileV2_ArchiveIncomplete(t *testing.T) {
+	const missing = "incomplete: /etc/shadow: permission denied"
+	a := setupArchiveAgent(t, "agent-arch-part",
+		func(_ *v2pb.FileScanRequest, stream io.ReadWriteCloser) {
+			defer stream.Close()
+			_ = link.WriteFrame(stream, &v2pb.FileScanResponse{FileCount: 1, TotalBytes: 4, Error: missing})
+		},
+		func(_ *v2pb.FileArchiveRequest, stream io.ReadWriteCloser) {
+			defer stream.Close()
+			_ = link.WriteFrame(stream, &v2pb.FileArchiveResponse{})
+			_ = link.WriteFrame(stream, &v2pb.FileChunk{Data: []byte("tar!")})
+			_ = link.WriteFrame(stream, &v2pb.FileChunk{Eof: true, Incomplete: missing})
+		},
+	)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	a.registerArchiveRoutes(r)
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+
+	resp := a.authedPost(t, srv.URL, "/fs/archive", map[string]any{"paths": []string{"/etc"}, "format": "tar"})
+	defer resp.Body.Close()
+	got, err := io.ReadAll(resp.Body)
+	if err != nil || string(got) != "tar!" {
+		t.Fatalf("body = %q, %v", got, err)
+	}
+	if total := resp.Header.Get("X-Total-Bytes"); total != "4" {
+		t.Errorf("X-Total-Bytes = %q, want 4", total)
+	}
+	if len(a.recorder.finals) != 1 || a.recorder.finals[0].Status != storage.TransferStatusDone || a.recorder.finals[0].Error != missing {
+		t.Errorf("finals = %+v", a.recorder.finals)
+	}
+}
+
 // Agent error during archive build → final transfer status=failed.
 func TestFileV2_ArchiveAgentError(t *testing.T) {
 	a := setupArchiveAgent(t, "agent-arch-err",
