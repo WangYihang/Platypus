@@ -320,8 +320,8 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 		if o.next() == v.way.next() || !r.trusted(o.next()) {
 			continue
 		}
-		faster := o.cost() < v.rtt*7/10-hopCost
-		if !faster && !v.freer(o) {
+		faster, shorter := o.cost() < v.rtt*7/10-hopCost, v.shorter(o)
+		if !faster && !shorter && !v.freer(o) {
 			continue
 		}
 		w, err := r.prove(ctx, o.Way, time.Second+4*o.cost())
@@ -329,6 +329,8 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 		case errors.Is(err, errBusy):
 		case err != nil || w.RTT > late(o.cost()):
 			r.strike(o.next(), "not as good as it said")
+		case shorter && !faster:
+			return seen{twice: &w}
 		case !faster:
 			return seen{now: &w}
 		case w.RTT < v.rtt && v.slow:
@@ -341,6 +343,12 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 	return seen{}
 }
 
+// shorter tells whether o has fewer hosts that can fail and carries no more.
+// Those behind this host get more ways to choose from, too.
+func (v view) shorter(o offer) bool {
+	return len(o.Path) < len(v.way.Path) && o.Load <= v.way.Load && o.cost() <= v.alike()
+}
+
 // freer tells whether to leave a way that carries many for one with few that
 // is about as good. Each host decides by chance, so that together about half
 // the difference moves, and not all at once to the other side. Those behind a
@@ -348,7 +356,7 @@ func (r *Relay) look(ctx context.Context, v view, follow *offer) seen {
 func (v view) freer(o offer) bool {
 	load := v.way.Load
 	less := load - o.Load - v.behind
-	if less <= max(4, load/4) || len(o.Path) > len(v.way.Path) || o.cost() > v.alike() {
+	if less <= max(2, load/5) || len(o.Path) > len(v.way.Path) || o.cost() > v.alike() {
 		return false
 	}
 	return rand.IntN(2*load) < less //nolint:gosec // G404: spreads load
