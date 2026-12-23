@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os/exec"
 	"time"
 
@@ -185,6 +186,10 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	}
 	if exitErr, ok := err.(*exec.ExitError); ok {
 		resp.ExitCode = exitErr.ExitCode()
+		if errors.Is(cctx.Err(), context.DeadlineExceeded) {
+			// On Windows a killed process just exits with 1; say why.
+			resp.Stderr += fmt.Sprintf("timed out after %d ms", req.TimeoutMS)
+		}
 	} else if err != nil {
 		returnEnvelope(p, stack, failed("exec: "+err.Error()))
 		return
