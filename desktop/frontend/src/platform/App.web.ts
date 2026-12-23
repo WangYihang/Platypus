@@ -198,6 +198,9 @@ export async function DownloadFolder(
 // build, no fake .tar.gz extension on a plain tar payload. The
 // previous chunked path is preserved in git history if anyone needs
 // to revert the wire shape.
+//
+// Resolves with the ID of the transfer, which says whether files are
+// missing in the archive.
 import {
     downloadArchive as streamingDownloadArchive,
     type ArchiveFormat,
@@ -209,7 +212,7 @@ export async function DownloadArchive(
     remotePaths: string[],
     localPath: string,
     format: string,
-): Promise<void> {
+): Promise<string> {
     if (remotePaths.length === 0) {
         throw new Error("DownloadArchive: empty selection");
     }
@@ -217,7 +220,7 @@ export async function DownloadArchive(
     const filename = pendingDownloadNames.get(localPath) || `archive${extForFormat(requested)}`;
     pendingDownloadNames.delete(localPath);
 
-    await whileDownloading(() =>
+    const { transferId } = await whileDownloading(() =>
         streamingDownloadArchive({
             projectId: projectID,
             agentId: sessionHash,
@@ -226,6 +229,7 @@ export async function DownloadArchive(
             filename,
         }),
     );
+    return transferId;
 }
 
 function normalizeArchiveFormat(s: string): ArchiveFormat {
