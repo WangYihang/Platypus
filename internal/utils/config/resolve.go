@@ -30,6 +30,7 @@ func (o *Options) Resolve() error {
 	o.resolveExternalAddr()
 	o.resolveWebURL()
 	o.resolveKEKDefault()
+	o.resolveUsageStatistics()
 	if err := o.resolveListen(); err != nil {
 		return err
 	}
@@ -184,6 +185,15 @@ func (o *Options) resolveKEKDefault() {
 	o.CAKEKFile = o.CAKEKPath()
 	o.CAKEKGenerate = true
 	o.kekDefaulted = true
+}
+
+// resolveUsageStatistics follows DO_NOT_TRACK, which other programs know too.
+func (o *Options) resolveUsageStatistics() {
+	switch strings.ToLower(os.Getenv("DO_NOT_TRACK")) {
+	case "", "0", "false":
+	default:
+		o.UsageStatistics = false
+	}
 }
 
 // resolveListen defaults --listen to 0.0.0.0:<external port>.

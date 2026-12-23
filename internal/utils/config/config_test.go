@@ -76,6 +76,7 @@ func clearEnv(t *testing.T) {
 		t.Setenv(f.Env, "")
 		_ = os.Unsetenv(f.Env)
 	}
+	t.Setenv("DO_NOT_TRACK", "")
 }
 
 // L0: nothing is required. A bare start derives --external-addr
@@ -221,6 +222,29 @@ func TestAgentCertTTL(t *testing.T) {
 	for _, v := range []string{"59m", "0s", "-1h"} {
 		if _, err := parseFromEnv(t, map[string]string{"PLATYPUS_AGENT_CERT_TTL": v}); err == nil {
 			t.Errorf("AgentCertTTL %s accepted; want at least 1h", v)
+		}
+	}
+}
+
+func TestUsageStatisticsCanBeSwitchedOff(t *testing.T) {
+	for _, c := range []struct {
+		argv []string
+		env  map[string]string
+		want bool
+	}{
+		{want: true},
+		{env: map[string]string{"DO_NOT_TRACK": "0"}, want: true},
+		{env: map[string]string{"DO_NOT_TRACK": "1"}},
+		{env: map[string]string{"DO_NOT_TRACK": "true", "PLATYPUS_USAGE_STATISTICS": "true"}},
+		{env: map[string]string{"PLATYPUS_USAGE_STATISTICS": "false"}},
+		{argv: []string{"--no-usage-statistics"}},
+	} {
+		o, err := parseArgs(t, c.argv, withEnv(c.env, "PLATYPUS_CA_KEK", testKEK))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if o.UsageStatistics != c.want {
+			t.Errorf("%v %v: %v, want %v", c.argv, c.env, o.UsageStatistics, c.want)
 		}
 	}
 }

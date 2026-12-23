@@ -35,11 +35,11 @@ type WeeklyDocument struct {
 
 // document makes the document of this server as of now, with the given number.
 func (s *Service) document(ctx context.Context, id string) (*WeeklyDocument, error) {
-	facts, err := s.db.UsageFacts(ctx, s.now().Add(-window))
+	facts, err := s.DB.UsageFacts(ctx, s.now().Add(-window))
 	if err != nil {
 		return nil, fmt.Errorf("usage: read facts: %w", err)
 	}
-	replicas, err := s.db.Replicas().Live(ctx, s.now().Add(-time.Minute))
+	replicas, err := s.DB.Replicas().Live(ctx, s.now().Add(-time.Minute))
 	if err != nil {
 		return nil, fmt.Errorf("usage: read replicas: %w", err)
 	}
@@ -48,7 +48,7 @@ func (s *Service) document(ctx context.Context, id string) (*WeeklyDocument, err
 		ID:           id,
 		Version:      release(version.Version),
 		System:       system(runtime.GOOS + "/" + runtime.GOARCH),
-		Database:     s.db.Dialect.Name(),
+		Database:     s.DB.Dialect.Name(),
 		Hosts:        hostRange(facts.Hosts),
 		AgentSystems: []string{},
 		OldestAgent:  oldest(facts.AgentVersions),
@@ -67,7 +67,7 @@ func (s *Service) document(ctx context.Context, id string) (*WeeklyDocument, err
 		{"inspections", facts.Inspections},
 		{"recordings", facts.Recordings},
 		{"mcp", facts.MCP},
-		{"mesh", s.mesh()},
+		{"mesh", s.Mesh()},
 		{"replicas", len(replicas) > 1},
 	} {
 		if f.used {

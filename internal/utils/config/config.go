@@ -151,6 +151,10 @@ type Options struct {
 
 	MCPAllowSecretValues bool `name:"mcp-allow-secret-values" env:"PLATYPUS_MCP_ALLOW_SECRET_VALUES" help:"Let environment variable values, the commands in sshd settings and SSH key options, and names tried in failed logins that may be passwords, through the MCP inventory tools to tokens whose owner holds inventory:secrets. Off by default: over MCP every value is masked, so values never reach the AI model's provider. See docs/mcp.md."`
 
+	// --- Usage statistics ---------------------------------------------
+
+	UsageStatistics bool `name:"usage-statistics" env:"PLATYPUS_USAGE_STATISTICS" default:"true" negatable:"" help:"Let administrators choose, in Admin, Settings, to share a few facts about this server once a week. Nothing is sent before one of them agrees. --usage-statistics=false (or --no-usage-statistics, or the environment variable DO_NOT_TRACK=1) switches it off: nobody is asked and nothing is sent."`
+
 	// --- Background work ----------------------------------------------
 
 	ResumablePause time.Duration `name:"resumable-pause" env:"PLATYPUS_RESUMABLE_PAUSE" default:"5s" placeholder:"DURATION" help:"Default pause between two segments of a resumable plugin job (jobs and schedules may override it per request)."`

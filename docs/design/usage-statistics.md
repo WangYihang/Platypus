@@ -26,7 +26,7 @@ Hosts count if they were seen in the last 30 days. There is no free text: every 
 ## Asking, seeing, turning off
 
 - Nothing is sent until an administrator switches it on, also after an upgrade.
-- **Asked once:** a card for global administrators, when the first host is connected. It shows the document, says that there is a number and what for, and offers "No thanks" and "Share". Closing it means no. One answer counts for all administrators and all later versions.
+- **Asked once:** a card for global administrators, when the first host is connected. It shows the document, says that there is a number and what for, and offers "No thanks" and "Share". There is no third way out, and both buttons look alike. One answer counts for all administrators and all later versions.
 - **Admin → Settings** has the switch, the number, the document as it would be sent now, and the last one sent. The same code makes it for the page and for sending.
 - The first document leaves a day after switching on, so a mistake can be undone.
 - **Turning off** stops sending at once and offers "delete what was sent": the server asks the receiver by its number. If that fails, the page says so and keeps the number, so that one can try again. Totals of past weeks stay; they contain no number.

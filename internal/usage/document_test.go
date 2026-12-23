@@ -19,7 +19,11 @@ const testID = "0123456789abcdef0123456789abcdef"
 
 func newTest(t *testing.T) *Service {
 	t.Helper()
-	return New(Options{DB: storagetest.OpenDB(t), Address: "https://example.org", Mesh: func() bool { return false }})
+	db := storagetest.OpenDB(t)
+	if _, err := storage.EnsureSystemUser(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	return New(Options{DB: db, Address: "https://example.org", Mesh: func() bool { return false }})
 }
 
 func documentJSON(t *testing.T, s *Service) (*WeeklyDocument, string) {
@@ -72,7 +76,7 @@ func TestDocumentNamesNobody(t *testing.T) {
 
 	s := newTest(t)
 	ctx, now := context.Background(), time.Now().UTC()
-	fleet := storagetest.SeedFleet(t, s.db, 1, 1)
+	fleet := storagetest.SeedFleet(t, s.DB, 1, 1)
 	project := fleet.Projects[0].ID
 	for i, h := range []storage.HostIdentity{
 		{OS: "linux", Arch: "amd64", BuildVersion: "v1.9.10"},
@@ -86,16 +90,16 @@ func TestDocumentNamesNobody(t *testing.T) {
 		if h.SeenAt.IsZero() {
 			h.SeenAt = now
 		}
-		row, err := s.db.Hosts().Upsert(ctx, &h)
+		row, err := s.DB.Hosts().Upsert(ctx, &h)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE hosts SET approval_status = 'approved' WHERE id = ?`, row.ID); err != nil {
+		if _, err := s.DB.ExecContext(ctx, `UPDATE hosts SET approval_status = 'approved' WHERE id = ?`, row.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
 	rec := &storage.TerminalRecording{ID: "secret-rec", ProjectID: project, HostID: "secret", Title: "cat /secret/path", FilePath: filepath.Join("secret", "x"), Status: "completed", StartedAt: now}
-	if err := s.db.TerminalRecordings().Create(ctx, rec); err != nil {
+	if err := s.DB.TerminalRecordings().Create(ctx, rec); err != nil {
 		t.Fatal(err)
 	}
 
