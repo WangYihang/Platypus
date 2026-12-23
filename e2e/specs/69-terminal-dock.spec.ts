@@ -126,3 +126,31 @@ test("tabs, height and maximize", async ({ page }) => {
     await page.keyboard.press("Control+Backquote");
     expect(Math.abs((await height()) - after)).toBeLessThanOrEqual(1);
 });
+
+test("a terminal opened from a menu has the keyboard, and Escape gives it back", async ({ page }) => {
+    const terminals = dock(page).getByRole("tab");
+    const typing = page.locator(".xterm-helper-textarea:visible");
+    const arrow = page.getByRole("button", { name: "Open terminal with a shell" });
+    await arrow.click();
+    await page.keyboard.press("Escape");
+    await expect(arrow).toBeFocused();
+    await arrow.click();
+    await page.getByRole("menuitemradio").first().click();
+    await expect(terminals).toHaveCount(1);
+    await expect(typing).toBeFocused();
+
+    await dock(page).getByRole("button", { name: "Choose a shell or host" }).click();
+    await page.getByRole("menuitemradio").first().click();
+    await expect(terminals).toHaveCount(2);
+    await expect(typing).toBeFocused();
+
+    await page.getByTestId("host-view-files").click();
+    const folder = page.getByRole("row").filter({ has: page.getByText("etc", { exact: true }) });
+    await folder.click({ button: "right" });
+    await page.keyboard.press("Escape");
+    await expect(folder).toBeFocused();
+    await folder.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open in terminal here" }).click();
+    await expect(terminals).toHaveCount(3);
+    await expect(typing).toBeFocused();
+});
