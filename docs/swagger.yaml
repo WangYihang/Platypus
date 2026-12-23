@@ -7386,7 +7386,9 @@ definitions:
   github_com_WangYihang_Platypus_internal_operations.UpgradeSummary:
     properties:
       affected_hosts:
-        description: 'AffectedHosts = hosts listed below: held back or outdated.'
+        description: |-
+          AffectedHosts = hosts listed below: held back or outdated, and of
+          a platform the build exists for.
         type: integer
       held_back_hosts:
         type: integer

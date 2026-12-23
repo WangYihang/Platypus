@@ -472,7 +472,8 @@
     },
     "agentVersion": {
         "current": "已是最新",
-        "outdated": "可升级 · 最新 {{latest}}"
+        "outdated": "可升级 · 最新 {{latest}}",
+        "missing": "{{latest}} 没有 {{platform}} 的 agent"
     },
     "notifications": "通知",
     "closeNotification": "关闭通知"

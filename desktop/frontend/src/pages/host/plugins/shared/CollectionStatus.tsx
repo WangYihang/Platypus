@@ -21,6 +21,7 @@ import { qk } from "../../../../lib/queryKeys";
 import { fromNow } from "../../../../lib/time";
 
 import { useHostContext } from "../../HostContext";
+import { agentPlatform } from "../../useLatestAgent";
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
 import { t, type TextKey, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
@@ -184,5 +185,5 @@ function HeldBackCollector(props: {
     hostID: string;
 }) {
     const { host } = useHostContext();
-    return <AgentUpgradeNotice {...props} agentID={host?.agent_id} agentVersion={host?.build_version} />;
+    return <AgentUpgradeNotice {...props} agentID={host?.agent_id} agentVersion={host?.build_version} platform={agentPlatform(host)} />;
 }

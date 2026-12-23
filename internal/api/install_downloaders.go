@@ -72,6 +72,10 @@ var installDownloaders = []downloader{
 	{name: "python3", osFamily: osFamilyUnix, render: renderPython3},
 	{name: "php", osFamily: osFamilyUnix, render: renderPHP},
 	{name: "ruby", osFamily: osFamilyUnix, render: renderRuby},
+	// What the BSDs have without a package.
+	{name: "fetch", osFamily: osFamilyUnix, render: renderFetch},
+	{name: "ftp-openbsd", osFamily: osFamilyUnix, render: renderFtpOpenBSD},
+	{name: "ftp-netbsd", osFamily: osFamilyUnix, render: renderFtpNetBSD},
 
 	// --- windows ---
 	{name: "powershell", osFamily: osFamilyWindows, render: renderPowerShell},
@@ -153,6 +157,11 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 // callback, then either pipe to `| iex` or substitute into a
 // platypus-agent.exe invocation.
 
+// quoted keeps the shell from reading the "?" of the URL as a pattern. zsh, the
+// shell of macOS, stops at a pattern that matches no file. The URL is made of
+// characters that need no escape.
+func quoted(url string) string { return "'" + url + "'" }
+
 func renderCurl(url string, opts renderOpts) string {
 	// --tlsv1.2 sidesteps macOS LibreSSL curl's TLS 1.0 ClientHello
 	// downgrade on strict-1.2 servers regardless of trust mode; -k
@@ -161,7 +170,7 @@ func renderCurl(url string, opts renderOpts) string {
 	if opts.insecure {
 		flag = "-k "
 	}
-	fetch := "curl -fsSL --tlsv1.2 " + flag + url
+	fetch := "curl -fsSL --tlsv1.2 " + flag + quoted(url)
 	return wrapUnix(fetch, opts)
 }
 
@@ -170,7 +179,7 @@ func renderWget(url string, opts renderOpts) string {
 	if opts.insecure {
 		flag = "--no-check-certificate "
 	}
-	fetch := "wget -qO- " + flag + url
+	fetch := "wget -qO- " + flag + quoted(url)
 	return wrapUnix(fetch, opts)
 }
 
@@ -208,6 +217,33 @@ func renderRuby(url string, opts renderOpts) string {
 		fetch = "ruby -ropen-uri -e \"puts URI.open('" + url + "').read\""
 	}
 	return wrapUnix(fetch, opts)
+}
+
+// renderFetch is for FreeBSD.
+func renderFetch(url string, opts renderOpts) string {
+	flag := ""
+	if opts.insecure {
+		flag = "--no-verify-peer --no-verify-hostname "
+	}
+	return wrapUnix("fetch -qo - "+flag+quoted(url), opts)
+}
+
+// The ftp of OpenBSD and that of NetBSD are different programs: they turn the
+// check of the certificate off in different ways.
+func renderFtpOpenBSD(url string, opts renderOpts) string {
+	flag := ""
+	if opts.insecure {
+		flag = "-S dont "
+	}
+	return wrapUnix("ftp -VMo - "+flag+quoted(url), opts)
+}
+
+func renderFtpNetBSD(url string, opts renderOpts) string {
+	env := ""
+	if opts.insecure {
+		env = "FTPSSLNOVERIFY=1 "
+	}
+	return wrapUnix(env+"ftp -Vo - "+quoted(url), opts)
 }
 
 func renderPowerShell(url string, opts renderOpts) string {
