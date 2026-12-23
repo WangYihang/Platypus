@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import Mono from "@/components/Mono";
 import { font, palette } from "@/layout/theme";
@@ -13,16 +13,16 @@ interface Finding {
 // FindingText is what a security finding says: what is wrong, where, and
 // what to do.
 export default function FindingText({ finding: f }: { finding: Finding }) {
-    const { t } = useTranslation("security");
+    const t = useT();
     return (
         <>
-            <DetailBlock label={t("details.description")} body={f.description} />
-            <DetailBlock label={t("details.evidence")} body={f.evidence} mono />
-            <DetailBlock label={t("details.remediation")} body={f.remediation} />
+            <DetailBlock label={t("security:details.description")} body={f.description} />
+            <DetailBlock label={t("security:details.evidence")} body={f.evidence} mono />
+            <DetailBlock label={t("security:details.remediation")} body={f.remediation} />
             {f.references && f.references.length > 0 && (
                 <div style={{ fontSize: font.size.xs }}>
                     <strong style={{ color: palette.textSecondary }}>
-                        {t("details.references")}:
+                        {t("security:details.references")}:
                     </strong>{" "}
                     {f.references.map((r, i) => (
                         <span key={`${r}-${i}`}>

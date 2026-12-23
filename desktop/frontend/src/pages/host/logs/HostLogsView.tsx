@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
+import { type TextKey, useT } from "@/i18n";
 
 import { font, palette, space } from "../../../layout/theme";
 import {
@@ -33,7 +33,7 @@ interface Props {
 // window, so it works the same whichever server replica the agent is
 // linked to and never round-trips to the agent.
 export default function HostLogsView({ projectID, hostID, plugin, active }: Props) {
-    const { t } = useTranslation("logs");
+    const t = useT();
     const [source, setSource] = useState<SourceFilter>("");
     const query: HostLogsQuery = {
         limit: HOST_LOGS_LIMIT,
@@ -60,14 +60,14 @@ export default function HostLogsView({ projectID, hostID, plugin, active }: Prop
                 <span style={{ flex: 1 }} />
                 {plugin === undefined && (
                     <OptionSelect
-                        aria-label={t("filter.all")}
+                        aria-label={t("logs:filter.all")}
                         size="sm"
                         value={source}
                         onChange={(v) => setSource(v as SourceFilter)}
                         options={[
-                            { value: "", label: t("filter.all") },
-                            { value: "agent", label: t("filter.agent") },
-                            { value: "plugin", label: t("filter.plugin") },
+                            { value: "", label: t("logs:filter.all") },
+                            { value: "agent", label: t("logs:filter.agent") },
+                            { value: "plugin", label: t("logs:filter.plugin") },
                         ]}
                     />
                 )}
@@ -79,15 +79,15 @@ export default function HostLogsView({ projectID, hostID, plugin, active }: Prop
 
 // forwardingMessage picks the one status line worth showing; null
 // means "forwarding normally" and the level note is shown instead.
-function forwardingMessage(f: HostLogForwarding): string | null {
-    if (!f.supported) return "view.unsupported";
-    if (f.level === "off") return "view.off";
-    if (!f.streaming) return "view.notStreaming";
+function forwardingMessage(f: HostLogForwarding): TextKey | null {
+    if (!f.supported) return "logs:view.unsupported";
+    if (f.level === "off") return "logs:view.off";
+    if (!f.streaming) return "logs:view.notStreaming";
     return null;
 }
 
 function ForwardingNote({ forwarding }: { forwarding: HostLogForwarding }) {
-    const { t } = useTranslation("logs");
+    const t = useT();
     const key = forwardingMessage(forwarding);
     return (
         <span
@@ -96,17 +96,17 @@ function ForwardingNote({ forwarding }: { forwarding: HostLogForwarding }) {
         >
             {key
                 ? t(key)
-                : t("view.level", { level: t(`level.${forwarding.level}`) })}
+                : t("logs:view.level", { level: t(`logs:level.${forwarding.level}`) })}
         </span>
     );
 }
 
 function LogLines({ entries }: { entries: HostLogEntry[] }) {
-    const { t } = useTranslation("logs");
+    const t = useT();
     if (entries.length === 0) {
         return (
             <div style={{ fontSize: font.size.xs, color: palette.textMuted, padding: space[4] }}>
-                {t("view.empty")}
+                {t("logs:view.empty")}
             </div>
         );
     }

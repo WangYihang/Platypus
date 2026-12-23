@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock, Download } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import { toast } from "sonner";
 
 import DataTable from "@/components/DataTable";
@@ -33,7 +33,7 @@ import { withinToFrom } from "./activities/format";
 // of its record beneath its row.
 export default function ActivitiesPage() {
     const project = useCurrentProject();
-    const { t } = useTranslation("activities");
+    const t = useT();
     const state = useTableState(ACTIVITY_FILTERS);
     const { q, filters } = state;
     const me = getSessionUser()?.username;
@@ -94,7 +94,7 @@ export default function ActivitiesPage() {
                 totalCapped={page.first?.total_capped}
                 rowID={(it) => String(it.id)}
                 detail={(it) => <ActivityDetail item={it} />}
-                search={t("search.placeholder")}
+                search={t("activities:search.placeholder")}
                 toolbar={(["jsonl", "csv"] as const).map((format) => (
                     <Button
                         key={format}

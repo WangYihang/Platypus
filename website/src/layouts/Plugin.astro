@@ -1,0 +1,110 @@
+---
+// The page of one function in the plugin directory, in both languages; the
+// words are in src/i18n/plugins.*.yaml.
+import Base from "./Base.astro";
+import Mark from "../components/Mark.astro";
+import Risk from "../components/Risk.astro";
+import { short, statusIn } from "../lib/directory.mjs";
+import { langOf } from "../lib/i18n.mjs";
+import { targets } from "../lib/matrix.mjs";
+import { everything } from "../lib/permissions.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE, REPOSITORY } from "../../site.config.mjs";
+
+const { p } = Astro.props;
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
+const w = words("plugins", lang, { title: p.title, author: p.packages[0].author, version: p.packages[0].version }), t = w.page;
+const on = (text, systems) => text.replace("{systems}", systems.join(w.and));
+const status = statusIn(lang);
+---
+<Base title={t.title} description={p.sources[0].text} crumb={w.crumb}>
+  <div class="wrap page">
+    <div class="page-head">
+      <p class="small"><a href="/plugins/">{t.all}</a></p>
+      <h1>{p.title}</h1>
+      <p class="ids"><span class={`badge ${p.kind === "builtin" ? "" : "info"}`}>{w.kinds[p.kind]}</span> <span class="soft">{p.systems.join(w.comma)}</span></p>
+      {p.kind !== "builtin" && <p class="lead" lang={p.sources[0].lang}>{p.sources[0].text}</p>}
+    </div>
+    <div class="cols">
+      <div class="body">
+        <section>
+          <h2>{t.install}</h2>
+          {p.kind === "builtin" ? (
+            <p class="note">{some.length < p.systems.length && <><strong>{some.length > 0 ? on(t.nothing_on, p.systems.filter((s) => !some.includes(s))) : t.nothing}</strong>{w.gap}{t.brings}{w.gap}</>}{some.length > 0 && on(t.optional, some)}</p>
+          ) : <p class="note" set:html={p.kind === "registry" ? t.others : t.example} />}
+        </section>
+
+        {p.packages.map((q) => (
+          <section id={short(q.id)}>
+            <h2>{p.bySystem ? q.systems.join(w.comma) : q.name}</h2>
+            {q.reads && <p>{q.reads}</p>}
+            <h3>{t.may}</h3>
+            {q.permissions.length === 0 ? (
+              <p class="soft">{t.may_nothing}</p>
+            ) : (
+              <ul class="perms">
+                {q.permissions.map((c) => (
+                  <li>
+                    <h4>{c.label} <span class={`badge ${c.risk}`}>{c.riskLabel}</span></h4>
+                    <p class="soft">{c.summary}</p>
+                    {c.scope.length > 0 && (everything(c.scope) ? <p>{t.everything} <code>{everything(c.scope)}</code></p> : <ul class="scope">{c.scope.map((s) => <li><code>{s}</code></li>)}</ul>)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <dl>
+              <dt>{t.package}</dt><dd class="mono">{q.id}</dd>
+              <dt>{t.version}</dt><dd>{q.version}{q.versions.length > 1 && `${w.comma}${t.older}${w.gap}${q.versions.slice(1).join(", ")}`}</dd>
+              <dt>{t.publisher}</dt><dd>{q.author} <span class="mono">{q.keyID}</span></dd>
+              <dt>{t.license}</dt><dd>{q.license}</dd>
+              <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/examples/plugins/${q.kind === "builtin" ? `system/${short(q.id)}` : short(q.id).replace("example-", "")}`}>{q.repository ? new URL(q.repository).host : t.on_github}</a></dd>
+            </dl>
+            <details data-pagefind-ignore={lang === "en" ? undefined : ""}><summary>{t.author}</summary><p class="author soft" lang={lang === "en" ? undefined : "en"}>{q.description}</p></details>
+          </section>
+        ))}
+        <p class="small soft">{t.from}{w.gap}{p.kind === "builtin" ? t.granted : t.asked}{w.gap}<Fragment set:html={t.scale} /></p>
+      </div>
+
+      <aside>
+        <section>
+          <h2 class="side">{t.risk}</h2>
+          <Risk risk={p.risk} words={w} />
+        </section>
+        {p.rows.map((r) => (
+          <section>
+            <h2 class="side">{r.title}</h2>
+            <ul class="where">{targets.map((x) => <li><Mark status={r.cells[x.id].status} />{x.name}<span class="soft">{status[r.cells[x.id].status]}</span></li>)}</ul>
+          </section>
+        ))}
+        {p.rows.length > 0 && <p class="small"><a href="/platforms/">{t.limits}</a></p>}
+      </aside>
+    </div>
+  </div>
+</Base>
+<style>
+  h1, .lead { overflow-wrap: anywhere; }
+  .ids { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 72px; }
+  .body, aside, .body section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+  .body { gap: 56px; }
+  aside { gap: 28px; font-size: 14px; }
+  .side { font-size: 15px; letter-spacing: 0; margin-bottom: 10px; }
+  .where { list-style: none; padding: 0; }
+  .where li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--color-border); }
+  .where li span { margin-left: auto; }
+  .body h3 { font-size: 16px; }
+  details summary { cursor: pointer; font-weight: 500; font-size: 15px; }
+  details p { margin-top: 12px; }
+  dl { font-size: 15px; display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 12px; }
+  dt { color: var(--color-text-secondary); }
+  .perms { list-style: none; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .perms > li { padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .perms > li + li { border-top: 1px solid var(--color-border); }
+  .perms h4 { display: flex; gap: 10px; align-items: center; font-size: 16px; }
+  .scope { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .scope li { min-width: 0; }
+  .scope code { background: var(--color-surface); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 13px; overflow-wrap: anywhere; }
+  .author { white-space: pre-line; font-size: 15px; max-width: 75ch; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 56px; } }
+</style>

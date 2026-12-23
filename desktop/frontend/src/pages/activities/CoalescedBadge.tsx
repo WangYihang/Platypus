@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import { ActivityItem } from "../../lib/api";
 
@@ -7,7 +7,7 @@ import { coalescedRange } from "./format";
 // "×12, 10:01–10:05" under the time of a row that stands for several
 // identical reads (#427). Renders nothing for an ordinary row.
 export default function CoalescedBadge({ item }: { item: ActivityItem }) {
-    const { t } = useTranslation("activities");
+    const t = useT();
     const r = coalescedRange(item);
     if (!r) return null;
     const vars = { n: r.count.toLocaleString(), from: r.from, to: r.to };
@@ -15,9 +15,9 @@ export default function CoalescedBadge({ item }: { item: ActivityItem }) {
         <span
             data-testid="activity-coalesced"
             className="text-xs text-text-muted whitespace-nowrap"
-            title={t("coalesced.title", vars)}
+            title={t("activities:coalesced.title", vars)}
         >
-            {t("coalesced.badge", vars)}
+            {t("activities:coalesced.badge", vars)}
         </span>
     );
 }
@@ -27,13 +27,13 @@ export default function CoalescedBadge({ item }: { item: ActivityItem }) {
 export function useCoalescedDetailRows(
     item: ActivityItem,
 ): Array<{ label: string; value: string }> {
-    const { t } = useTranslation("activities");
+    const t = useT();
     const r = coalescedRange(item);
     if (!r) return [];
     return [
-        { label: t("coalesced.count"), value: r.count.toLocaleString() },
+        { label: t("activities:coalesced.count"), value: r.count.toLocaleString() },
         {
-            label: t("coalesced.range"),
+            label: t("activities:coalesced.range"),
             value: `${new Date(item.first_at ?? item.at).toLocaleString()} – ${new Date(item.last_at ?? item.at).toLocaleString()}`,
         },
     ];

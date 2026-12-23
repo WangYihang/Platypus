@@ -3,6 +3,7 @@ package resumable
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -118,6 +119,13 @@ func TestConfigAuditAdapter(t *testing.T) {
 	var back v2pb.ConfigAuditResponse
 	if err := protojson.Unmarshal(seg.Result, &back); err != nil || len(back.GetLeaks()) != 1 {
 		t.Fatalf("result round-trip: %v %v", err, &back)
+	}
+
+	// The result is stored: no secret may be in it.
+	seg, err = a.ParseResponse(&v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ConfigAudit{ConfigAudit: &v2pb.ConfigAuditResponse{
+		Leaks: []*v2pb.ConfigLeak{{Match: "mysql -u shop -phunter2 shop", Location: "/root/.bash_history:3"}}}}})
+	if err != nil || strings.Contains(string(seg.Result), "hunter2") || !strings.Contains(string(seg.Result), "/root/.bash_history:3") {
+		t.Fatalf("masked result = %s, %v", seg.Result, err)
 	}
 
 	// Bridge-level error with nothing else → plugin error.

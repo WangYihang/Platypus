@@ -67,7 +67,7 @@ roles apply, and every call is recorded in the activity log.
 | `compare_hosts` | [2 to 10 hosts side by side](host-inventory.md#comparing-hosts), one `section` at a time, filter by `status` and `query`; paginated, 50 rows a page, at most 200 or about 128 KiB. Values are cut at 256 bytes (`value_truncated`) and 5 a cell (`values_omitted`); a row with a masked value is not compared. | `inventory:read` (facts, tags: `hosts:read` too; packages, services, listeners: `rpc:invoke` too; values: as above) |
 | `list_plugins` | Plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its `publisher_status` (`system`, `trusted`, `marketplace` or `unknown`, see [plugin security](plugins/SECURITY.md#server-publisher-trust)); paginated, 50 a page, at most 200. The host must be online. | `plugins:read` |
 | `plugin_updates` | Plugins a project's hosts run as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace lists signed by the same key, `hosts_behind` and how many of those are online; paginated by plugin id, 50 a page, at most 200. | `plugins:read` |
-| `list_alerts` | A project's [alerts](alerts.md), the last seen first, filter by `state`, `severity`, `kind`, `host_id`, `rule_id`, `seen_from_ms` and `seen_before_ms`; paginated, 50 a page, at most 200. | `hosts:read`; alerts on SSH keys also `inventory:read`, on logins `inventory:history` |
+| `list_alerts` | A project's [alerts](alerts.md), the last seen first, filter by `state`, `severity`, `kind`, `host_id`, `rule_id`, `seen_from_ms` and `seen_before_ms`; paginated, 50 a page, at most 200. | `hosts:read`; some kinds also `inventory:read`, those on logins `inventory:history`, see [permissions of alerts](alerts.md#permissions) |
 | `get_alert` | One alert by id. | as above |
 | `list_alert_rules` | A project's alert rules: kind, parameters, hosts, on or off, when each last opened an alert; paginated, 50 a page, at most 200. | as above |
 | `list_inspections` | A project's [inspections](inspections.md) with their checks and last run; paginated, 50 a page, at most 200. | `hosts:read` |
@@ -107,8 +107,8 @@ next page. It is absent on the last page. A `limit` above a tool's
 maximum is lowered to it, not refused. Over REST the same operations
 keep their own limits and return whole values and commands.
 
-All tools but `exec` and the refreshes are read-only
-(`readOnlyHint`); `exec` carries `destructiveHint`, and the refreshes
+All tools but `exec`, the refreshes and `read_host_lists` are read-only
+(`readOnlyHint`); `exec` carries `destructiveHint`, and the others
 are neither (they add data and destroy nothing). The server has no way
 to ask you to confirm a call (it keeps no session), so **leave your
 client's confirmation prompt on** for tools that are not read-only.
@@ -160,16 +160,18 @@ scopes has its owner's access on every surface.
 |---------|---------|---|
 | `--mcp-enabled` / `PLATYPUS_MCP_ENABLED` | `true` | `--mcp-enabled=false` removes `/api/v1/mcp`. |
 | `--mcp-allow-exec` / `PLATYPUS_MCP_ALLOW_EXEC` | `false` | Offers the `exec` tool. |
-| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | Offers `refresh_host_environment`, `refresh_command_history`, `refresh_host_ssh_audit`, `refresh_auth_events`, `refresh_host_autostart`, `refresh_host_containers`, `refresh_host_credential_files`, `refresh_host_network_security`, `refresh_host_package_audit`, `refresh_host_hardware`, `refresh_host_developer_tools`, `refresh_host_git_repositories`, `refresh_host_file_integrity` and `refresh_host_neighbours`. |
+| `--mcp-allow-actions` / `PLATYPUS_MCP_ALLOW_ACTIONS` | `false` | Offers `refresh_host_environment`, `refresh_command_history`, `refresh_host_ssh_audit`, `refresh_auth_events`, `refresh_host_autostart`, `refresh_host_containers`, `refresh_host_credential_files`, `refresh_host_network_security`, `refresh_host_package_audit`, `refresh_host_hardware`, `refresh_host_developer_tools`, `refresh_host_git_repositories`, `refresh_host_file_integrity`, `refresh_host_neighbours`, `list_host_listeners` and `read_host_lists`. |
 | `--mcp-allow-secret-values` / `PLATYPUS_MCP_ALLOW_SECRET_VALUES` | `false` | Lets environment variable values, commands in the SSH audit, in autostart entries and of containers, serial numbers and kernel parameters, and login names that may be passwords, through to tokens holding `inventory:secrets` (see [above](#environment-values-and-secrets)). |
 
 Without `--mcp-allow-exec` the `exec` tool does not exist on the server,
 whatever the token holds. With it, `exec` is still limited to projects
 where the token's owner has a role with `hosts:exec` (operator or
 admin), and to the token's scopes. `--mcp-allow-actions` works the same
-way for the refresh tools and `inventory:refresh`: each collects
-from one host, and draws on the same per-user rate limit as the REST
-refresh routes.
+way for the refresh tools, which need `inventory:refresh`, and for
+`list_host_listeners` and `read_host_lists`, which need `rpc:invoke`.
+Each refresh collects from one host, `read_host_lists` reads from up to
+10, and all draw on the same per-user rate limit as the REST refresh
+routes.
 
 The transport is Streamable HTTP without sessions, so any replica of a
 [cluster](design/multi-replica.md) can answer any call; a call on a host

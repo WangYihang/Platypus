@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Breaking changes
 
+- (security, server) **Passwords in stored audit results are masked at the
+  upgrade.** When the new server first starts, it masks the passwords in
+  command lines in the stored results of the configuration audit; this cannot
+  be undone. The findings, their places and times stay. Backups made before
+  the upgrade still contain the passwords.
 - (plugins) `platypus-cli plugin sign` and `plugin verify` need `--manifest
   plugin.yaml`, and `--comment` is gone (#568). The server verifies the
   signature of a plugin before it sends it to an agent, and leaves out
@@ -459,6 +464,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   like `/backup/db/*.sql.gz`, with size and time, for checks of backups (#585).
   It opens none of them and needs no new permission. A directory with more than
   100,000 entries is reported as not checked. No page uses this yet.
+- (web) The web UI starts in the language of the browser, or of the system in
+  the desktop app, English or Chinese. It can be changed on the login page and
+  under *Preferences*, and the choice is remembered. Most pages are still in
+  English only; they follow.
 - (inventory) Machines on the networks of your hosts, and which of them have
   no agent (#490). Linux hosts report whom their kernel knows on their own
   networks; nothing is sent into the network. Off by default, because the list
@@ -473,6 +482,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (website) A browser set to Chinese gets the Chinese page of an address that
   exists in both languages. The language button is remembered in the browser
   and decides from then on (#493).
+- (website) The plugin directory and the pages of the plugins in Chinese, and a
+  search on Chinese pages that lists Chinese pages first and marks English
+  ones (#493).
+- (docs) Twelve guides in Chinese: Docker Compose, Kubernetes, upgrading,
+  hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file
+  transfers and the host report. A page whose English is newer says so (#493).
 - (website) "Just have a look", in English and Chinese: the server and three
   demo hosts in containers, from one file (`deploy/compose/demo/compose.yaml`),
   removed with one command. The hosts hold invented mistakes to find (#493).
@@ -647,6 +662,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (security, plugins, server) Passwords in command lines are masked before
+  they leave the host. The server masks them again when it receives a result,
+  for hosts with an earlier version of the plugin, and a `masked` inventory
+  policy masks more of them. Needs `sys-config-audit` 3.2.0.
+- (plugins) The configuration audit finds passwords, keys and tokens in more
+  notations: `"PASSWORD": "..."`, `DB_PASSWORD=...`, names with a prefix and
+  values without quotes. Placeholders, variables and example files are not
+  reported. A long command line with characters of several bytes no longer
+  ends the audit. Needs `sys-config-audit` 3.2.0.
+- (plugins) The security scan reports a file once where `/sbin` or `/bin` is a
+  link. Needs `sys-security` 3.1.1.
+- (api, server) A security scan or configuration audit that could not run is
+  an error (`plugin_not_installed` right after a host came online) and is not
+  stored; it was a result without findings, so that the host looked clean.
 - (agent, plugins) **Folders with more than 20,000 files in one directory were
   downloaded incompletely**, without an error, and counted wrong. Either a new
   agent or `sys-files-read` 1.1.0 fixes it. The new agent also fixes seven

@@ -1,0 +1,7 @@
+---
+import Plugin from "../../../layouts/Plugin.astro";
+import { directoryIn } from "../../../lib/directory.mjs";
+import { ZH } from "../../../lib/i18n.mjs";
+export const getStaticPaths = () => directoryIn(ZH).map((p) => ({ params: { id: p.slug }, props: { p } }));
+---
+<Plugin {...Astro.props} />

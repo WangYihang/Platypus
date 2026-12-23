@@ -1,28 +1,43 @@
 {
     "actions": {
         "back": "返回",
-        "cancel": "取消",
         "continue": "继续",
-        "save": "保存",
-        "submit": "提交",
         "gotIt": "知道了",
-        "logIn": "登录",
-        "logOut": "退出登录",
-        "refresh": "刷新"
+        "logIn": "登录"
     },
     "labels": {
         "username": "用户名",
         "password": "密码",
-        "serverUrl": "服务器地址",
-        "displayName": "显示名称（可选）",
-        "loading": "加载中…"
+        "serverUrl": "服务端地址",
+        "displayName": "显示名称（可选）"
     },
     "errors": {
-        "required": "必填",
-        "minChars": "至少 {{count}} 个字符",
-        "invalidUrl": "请输入合法的 URL",
         "wrongCredentials": "用户名或密码错误",
         "wrongCurrentPassword": "当前密码错误",
-        "wrongBootstrapSecret": "服务器密钥错误"
+        "wrongBootstrapSecret": "服务端密钥错误"
+    },
+    "language": "语言",
+    "host": {
+        "pending": "待批准",
+        "online": "在线",
+        "offline": "离线"
+    },
+    "time": {
+        "justNow": "刚刚",
+        "ago": "{{time}}前",
+        "in": "{{time}}后",
+        "localAndUtc": "{{local}}（本地）· {{utc}}（UTC）",
+        "units": {
+            "w": "{{n}} 周",
+            "d": "{{n}} 天",
+            "h": "{{n}} 小时",
+            "m": "{{n}} 分",
+            "s": "{{n}} 秒"
+        },
+        "formats": {
+            "today": "[今天] HH:mm",
+            "thisYear": "M月D日 HH:mm",
+            "anyYear": "YYYY年M月D日 HH:mm"
+        }
     }
 }

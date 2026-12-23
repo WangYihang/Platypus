@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 import { toast } from "sonner";
 import { leafText } from "@/lib/displayValue";
 
 import Card from "../components/Card";
 import PageShell from "../components/PageShell";
 import SettingRow from "../components/SettingRow";
-import {
-    LANGUAGE_LABELS,
-    SUPPORTED_LANGUAGES,
-    type SupportedLanguage,
-} from "../i18n";
+import LanguageSelect from "@/components/LanguageSelect";
 import {
     PreferenceDefs,
     preferenceDefaults,
@@ -47,11 +43,11 @@ import OptionSelect from "@/components/OptionSelect";
 // round-trip. To add a preference: declare it in PreferenceDefs +
 // DEFAULTS in lib/preferences.ts and add a SettingRow here.
 export default function Preferences() {
-    const { t } = useTranslation("preferences");
+    const t = useT();
     return (
         <PageShell
-            title={t("title")}
-            subtitle={t("subtitle")}
+            title={t("preferences:title")}
+            subtitle={t("preferences:subtitle")}
         >
             <div className="max-w-180">
                 <Tabs defaultValue="display">
@@ -59,11 +55,11 @@ export default function Preferences() {
                         data-testid="preferences-tabs"
                         className="mb-4"
                     >
-                        <TabsTrigger value="display">{t("tabs.display")}</TabsTrigger>
-                        <TabsTrigger value="terminal">{t("tabs.terminal")}</TabsTrigger>
-                        <TabsTrigger value="behaviour">{t("tabs.behaviour")}</TabsTrigger>
+                        <TabsTrigger value="display">{t("preferences:tabs.display")}</TabsTrigger>
+                        <TabsTrigger value="terminal">{t("preferences:tabs.terminal")}</TabsTrigger>
+                        <TabsTrigger value="behaviour">{t("preferences:tabs.behaviour")}</TabsTrigger>
                         <TabsTrigger value="notifications">
-                            {t("tabs.notifications")}
+                            {t("preferences:tabs.notifications")}
                         </TabsTrigger>
                     </TabsList>
                     <TabsContent value="display" className="space-y-4">
@@ -235,7 +231,7 @@ function BehaviourTab() {
 }
 
 function NotificationsTab() {
-    const { t } = useTranslation("preferences");
+    const t = useT();
     const [hostOnline, setHostOnline] = usePreference("notifications.hostOnline");
     const [permission, setPermission] = useState<NotificationAvailability>(() =>
         notificationAvailability(),
@@ -267,11 +263,11 @@ function NotificationsTab() {
             return;
         }
         if (result === "denied") {
-            toast.error(t("notifications.hostOnline.denied"));
+            toast.error(t("preferences:notifications.hostOnline.denied"));
         } else if (result === "unsupported") {
-            toast.error(t("notifications.hostOnline.unsupported"));
+            toast.error(t("preferences:notifications.hostOnline.unsupported"));
         } else {
-            toast.error(t("notifications.hostOnline.notGranted"));
+            toast.error(t("preferences:notifications.hostOnline.notGranted"));
         }
     };
 
@@ -279,14 +275,14 @@ function NotificationsTab() {
         <Card header="Notifications">
             <SettingRow
                 htmlFor="pref-8"
-                label={t("notifications.hostOnline.label")}
+                label={t("preferences:notifications.hostOnline.label")}
                 description={
                     <>
-                        {t("notifications.hostOnline.description")}
+                        {t("preferences:notifications.hostOnline.description")}
                         <br />
-                        {t("notifications.hostOnline.permission", {
+                        {t("preferences:notifications.hostOnline.permission", {
                             status: t(
-                                `notifications.hostOnline.status.${permission}`,
+                                `preferences:notifications.hostOnline.status.${permission}`,
                             ),
                         })}
                     </>
@@ -304,8 +300,8 @@ function NotificationsTab() {
 
             <SettingRow
                 htmlFor="pref-9"
-                label={t("notifications.test.label")}
-                description={t("notifications.test.description")}
+                label={t("preferences:notifications.test.label")}
+                description={t("preferences:notifications.test.description")}
             >
                 <Button
                     type="button"
@@ -314,11 +310,11 @@ function NotificationsTab() {
                     disabled={!hostOnline || !granted}
                     onClick={() => {
                         if (!showTestNotification()) {
-                            toast.error(t("notifications.hostOnline.notGranted"));
+                            toast.error(t("preferences:notifications.hostOnline.notGranted"));
                         }
                     }}
                 >
-                    {t("notifications.test.button")}
+                    {t("preferences:notifications.test.button")}
                 </Button>
             </SettingRow>
 
@@ -368,29 +364,16 @@ function clamp(n: number, lo: number, hi: number): number {
     return Math.max(lo, Math.min(hi, n));
 }
 
-// LanguageRow lives here (rather than in lib/i18n) because it's the
-// only place the user picks a language: a global header dropdown
-// would be UI noise for the 99% case where someone sets it once and
-// forgets it. Selection persists via i18next's LanguageDetector
-// caches:["localStorage"] config — no extra storage wiring needed.
+// LanguageRow is here and not in a header: a language is chosen once.
 function LanguageRow() {
-    const { t, i18n } = useTranslation("preferences");
-    const current =
-        (i18n.resolvedLanguage as SupportedLanguage) || "en-US";
+    const t = useT();
     return (
         <SettingRow
             htmlFor="pref-10"
-            label={t("language.label")}
-            description={t("language.hint")}
+            label={t("common:language")}
+            description={t("preferences:language.hint")}
         >
-            <OptionSelect
-                id="pref-10"
-                size="sm"
-                className="w-45"
-                value={current}
-                onChange={(v) => void i18n.changeLanguage(v)}
-                options={SUPPORTED_LANGUAGES.map((lang) => ({ value: lang, label: LANGUAGE_LABELS[lang] }))}
-            />
+            <LanguageSelect id="pref-10" size="sm" className="w-45" />
         </SettingRow>
     );
 }

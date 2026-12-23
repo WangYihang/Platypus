@@ -1,0 +1,18 @@
+---
+// The page for an address that does not exist, in both languages; the words are
+// in src/i18n/pages.*.yaml.
+import Base from "./Base.astro";
+import { langOf } from "../lib/i18n.mjs";
+import { words } from "../lib/words.mjs";
+import { BASE } from "../../site.config.mjs";
+
+const { missing: t } = words("pages", langOf(Astro.url.pathname.slice(BASE.length)));
+---
+<Base title={t.title} description={t.description} index={false}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.h1}</h1>
+      <p class="lead" set:html={t.p} />
+    </div>
+  </div>
+</Base>

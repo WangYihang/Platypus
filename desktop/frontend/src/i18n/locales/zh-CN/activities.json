@@ -1,7 +1,11 @@
 {
-    "search.placeholder": "搜索操作 / 目标 / 元数据",
-    "coalesced.badge": "×{{n}}，{{from}}–{{to}}",
-    "coalesced.title": "{{from}} 至 {{to}} 之间的 {{n}} 次相同读取，合并记录为一行",
-    "coalesced.count": "调用次数",
-    "coalesced.range": "时间范围"
+    "search": {
+        "placeholder": "搜索操作 / 目标 / 元数据"
+    },
+    "coalesced": {
+        "badge": "×{{n}}，{{from}}–{{to}}",
+        "title": "{{from}} 至 {{to}} 之间的 {{n}} 次相同读取，合并记录为一行",
+        "count": "调用次数",
+        "range": "时间范围"
+    }
 }
