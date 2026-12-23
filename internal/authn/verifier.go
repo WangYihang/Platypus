@@ -104,12 +104,10 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 	return PrincipalFromVerified(verified), "success", nil
 }
 
-// cached returns the principal of a cached token whose secret, kind and
-// deadlines still check out; anything off drops the entry, so a fresh
-// DB lookup gives the authoritative reason. The secret is checked
-// against the cached hash so a token id seen in a log does not
-// impersonate its holder; the cache TTL only bounds a missed
-// invalidation, it does not replace the per-row expiries.
+// cached returns the principal of a cached token if the secret, the kind and
+// the deadlines still hold. Otherwise it drops the entry, and the database
+// gives the reason. The secret is compared too, so that a token id from a log
+// is of no use.
 func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now time.Time) *Principal {
 	c, hit := v.cache.Get(id)
 	if !hit {
@@ -235,13 +233,10 @@ func (v *TokenVerifier) OnInvalidateUser(fn func(userID string)) {
 	v.onInvalidateUser = append(v.onInvalidateUser, fn)
 }
 
-// Refresh re-reads an already-authenticated principal's token row and
-// user, without the secret: ok is false once the token is revoked or
-// expired (sessions: idle-expired too) or the user is gone, and the
-// principal returned carries the user's current role and scopes. The
-// /notify hub calls it so an open socket follows revocation and role
-// changes. It does not push the idle window forward. A lookup that
-// fails is false too; Recheck tells the two apart.
+// Refresh reads the token and the user of a known principal again, without the
+// secret, and returns it with the current role and scopes. ok is false once
+// the token or the user is gone, and also when the lookup fails; Recheck tells
+// the two apart. It does not extend an idle session.
 func (v *TokenVerifier) Refresh(ctx context.Context, p *Principal) (*Principal, bool) {
 	cur, err := v.Recheck(ctx, p)
 	return cur, err == nil
