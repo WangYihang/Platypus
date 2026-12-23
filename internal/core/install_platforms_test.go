@@ -90,14 +90,12 @@ func writeExecutable(t *testing.T, dir, name, body string) {
 	}
 }
 
-// prepareFakeScriptEnv writes fake uname/getprop/curl commands so the
-// generated shell script can run end-to-end without touching the
-// network or executing a real agent binary. The fake curl writes a
-// tiny agent stub that prints the URL it downloaded from and the args
-// it was exec'd with.
-// installFakeMktemp wraps the real mktemp so tests can make chosen
-// candidate directories reject temp-file creation, simulating systems
-// where permission bits look writable but mktemp/noexec still fails.
+// prepareFakeScriptEnv writes fake uname, getprop and curl commands, so that
+// the script runs without the network. The fake curl writes an agent that
+// prints its URL and arguments.
+//
+// installFakeMktemp has mktemp fail in chosen directories, as where the
+// permissions look right but the file system refuses.
 func installFakeMktemp(t *testing.T, binDir string, denyPrefixes ...string) {
 	t.Helper()
 	realMktemp, err := exec.LookPath("mktemp")
