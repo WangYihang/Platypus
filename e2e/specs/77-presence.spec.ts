@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { spawnAgent } from "../fixtures/agent";
-import { listProjectHosts } from "../fixtures/api";
+import { listProjectHosts, waitForCommands } from "../fixtures/api";
 import { loginAsAdmin } from "../fixtures/auth";
 import { backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
@@ -18,6 +18,7 @@ async function newAgent() {
     const before = new Set((await hosts()).map((h) => h.id));
     const agent = await spawnAgent({ projectID: project, labelForLogs: "presence" });
     const host = (await hosts()).find((h) => !before.has(h.id))!.id;
+    await waitForCommands(backendURL, adminToken(), project, host);
     return { agent, host };
 }
 
