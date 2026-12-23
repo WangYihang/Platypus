@@ -801,6 +801,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (plugins) *Packages*, reports and comparisons of Debian and Ubuntu hosts no
+  longer list packages that were removed but left their configuration files
+  ("rc" in `dpkg -l`) as installed.
 - (cli) `platypus-cli forward` says where it listens only once the tunnel is
   ready. A program that connected at once could be refused with "there is no
   tunnel at the moment".
@@ -814,6 +817,8 @@ What to do before you upgrade, and what is new, in short:
   host and the list of servers can be used without a mouse; a finger scrolls the
   terminal and opens a file, and a long press shows the file's menu. Every page
   has its own title.
+- (web) A terminal opened from a menu, such as *Open in terminal here* on a
+  folder, has the keyboard at once.
 - (agent) **A terminal no longer ends after one hour**, also while you type in
   it, and a folder download, or an upload that adds to a file, no longer after
   ten minutes. They last as long as you use them. Many open terminals or

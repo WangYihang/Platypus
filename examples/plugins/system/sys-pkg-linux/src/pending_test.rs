@@ -237,7 +237,7 @@ RLBA-2026:4 bugfix         vim-minimal-2:8.2.2637-44.el9_9.x86_64
 ",
         )
         .on(
-            "%{ARCH}\\n",
+            "%{ARCH}\\t%{SOURCERPM}\\n",
             "expat\t2.5.0-5.el9\tx86_64\nvim-minimal\t2:8.2.2637-21.el9\tx86_64\n",
         )
         .on(
