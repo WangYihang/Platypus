@@ -132,14 +132,19 @@ func (f *tunnelFixture) open(t *testing.T, caller string) *openTunnel {
 	}
 	mine, theirs := net.Pipe()
 	o := &openTunnel{Tunnel: tn, ended: make(chan string, 1)}
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		o.ended <- tn.Serve(drain.WithState(t.Context(), f.drain), theirs, func(string) { _ = theirs.Close() })
 	}()
 	o.sess, err = link.NewClientSession(mine)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = o.sess.Close() })
+	t.Cleanup(func() {
+		_ = o.sess.Close()
+		<-done // it still writes to the database, which is closed next
+	})
 	return o
 }
 
