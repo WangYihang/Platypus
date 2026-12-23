@@ -26,7 +26,7 @@ func TestServeInstallScript_BootstrapToken(t *testing.T) {
 	t.Cleanup(func() { SetEnrollment(nil) })
 
 	r := gin.New()
-	r.GET("/api/v1/install/:token", serveInstallScript)
+	r.GET("/api/v1/install/:token", (&Distributor{}).serveInstallScript)
 
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,

@@ -129,7 +129,7 @@ type BulkTasks struct {
 	ListedKey func(ctx context.Context, pluginID, version string) []byte
 	// SystemKey is the publisher key file of the server's system bundle:
 	// it signs plugins under the built-in ids as the system key does
-	// (plugin.MaySignID). Nil: the system key alone.
+	// (pluginbundle.MaySignID). Nil: the system key alone.
 	SystemKey []byte
 	// Upgrades runs the agent upgrades.
 	Upgrades *AgentUpgrades
@@ -160,11 +160,12 @@ const (
 	bulkPointStore   = "store"   // answered, about to store the outcome
 )
 
-// NewBulkTasks builds the runner of one server process.
-func NewBulkTasks(db *storage.DB, links *core.AgentLinkService) *BulkTasks {
+// NewBulkTasks builds the runner of one server process. dist has the
+// agent build that upgrades compare with; see NewAgentUpgrades.
+func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distributor) *BulkTasks {
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
-		Upgrades: NewAgentUpgrades(db, links), hosts: &Service{db: db, links: links},
+		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links},
 		pumps: map[string]chan struct{}{}, notices: map[string]bool{},
 		probe: func(string) error { return nil },
 	}

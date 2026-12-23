@@ -7,24 +7,17 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
-)
-
-// The most an agent takes of each part of a build. The server refuses a
-// larger build before it sends anything.
-const (
-	MaxManifestBytes  = 1 << 20
-	MaxWasmBytes      = 64 << 20
-	MaxSignatureBytes = 8 << 10
 )
 
 // validateInstallRequest is the cheap up-front sanity check. Caught
 // here, the failure shows up before any bytes are read off the wire.
 func validateInstallRequest(req *v2pb.PluginInstallRequest) error {
-	if !idRegexp.MatchString(req.GetPluginId()) {
+	if pluginbundle.ValidatePluginID(req.GetPluginId()) != nil {
 		return fmt.Errorf("plugin_id=%q is not a valid reverse-DNS id", req.GetPluginId())
 	}
-	if !versionRegexp.MatchString(req.GetVersion()) {
+	if pluginbundle.ValidateSemver(req.GetVersion()) != nil {
 		return fmt.Errorf("version=%q is not strict semver", req.GetVersion())
 	}
 	if len(req.GetPublisherPubkey()) == 0 {
@@ -65,11 +58,11 @@ func receiveSource(_ context.Context, stream io.Reader, req *v2pb.PluginInstallR
 // arrive in this order. wasmExpected is the size declared in the
 // install request so we can refuse a wildly oversized stream early.
 func readInlineChunks(stream io.Reader, wasmExpected uint64) (manifest, wasm, sig []byte, err error) {
-	manifest, err = readChunkSegment(stream, v2pb.PluginInstallChunk_KIND_MANIFEST, MaxManifestBytes)
+	manifest, err = readChunkSegment(stream, v2pb.PluginInstallChunk_KIND_MANIFEST, pluginbundle.MaxManifestBytes)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("manifest: %w", err)
 	}
-	maxWasm := uint64(MaxWasmBytes)
+	maxWasm := uint64(pluginbundle.MaxWasmBytes)
 	if wasmExpected > 0 && wasmExpected > maxWasm {
 		maxWasm = wasmExpected
 	}
@@ -80,7 +73,7 @@ func readInlineChunks(stream io.Reader, wasmExpected uint64) (manifest, wasm, si
 	if wasmExpected > 0 && uint64(len(wasm)) != wasmExpected {
 		return nil, nil, nil, fmt.Errorf("wasm: declared size=%d, got %d", wasmExpected, len(wasm))
 	}
-	sig, err = readChunkSegment(stream, v2pb.PluginInstallChunk_KIND_SIGNATURE, MaxSignatureBytes)
+	sig, err = readChunkSegment(stream, v2pb.PluginInstallChunk_KIND_SIGNATURE, pluginbundle.MaxSignatureBytes)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("signature: %w", err)
 	}

@@ -13,9 +13,8 @@ import (
 
 	"github.com/charmbracelet/huh"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
-
 	tmpls "github.com/WangYihang/Platypus/cmd/platypus-cli/templates"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // parseCapabilities lifts the kong []string into typed
@@ -24,17 +23,17 @@ import (
 // capability surfaces an error to the operator — every
 // downstream consumer (the YAML renderer, the README list, the
 // hint blocks) operates on the already-typed slice.
-func parseCapabilities(in []string) ([]agentplugin.CapabilityID, error) {
-	out := make([]agentplugin.CapabilityID, 0, len(in))
+func parseCapabilities(in []string) ([]pluginbundle.CapabilityID, error) {
+	out := make([]pluginbundle.CapabilityID, 0, len(in))
 	for _, raw := range in {
 		raw = strings.TrimSpace(raw)
 		if raw == "" {
 			continue
 		}
-		c, ok := agentplugin.ParseCapabilityID(raw)
+		c, ok := pluginbundle.ParseCapabilityID(raw)
 		if !ok {
-			valid := make([]string, len(agentplugin.AllCapabilityIDs))
-			for i, c := range agentplugin.AllCapabilityIDs {
+			valid := make([]string, len(pluginbundle.AllCapabilityIDs))
+			for i, c := range pluginbundle.AllCapabilityIDs {
 				valid[i] = string(c)
 			}
 			return nil, fmt.Errorf("unknown capability %q (valid: %s)", raw, strings.Join(valid, ", "))
@@ -103,10 +102,10 @@ func (c *pluginNewCmd) Run(_ *runContext) error {
 	if err != nil {
 		return err
 	}
-	if err := agentplugin.ValidatePluginID(c.ID); err != nil {
+	if err := pluginbundle.ValidatePluginID(c.ID); err != nil {
 		return err
 	}
-	if err := agentplugin.ValidateSemver(c.Version); err != nil {
+	if err := pluginbundle.ValidateSemver(c.Version); err != nil {
 		return err
 	}
 	if strings.TrimSpace(c.Name) == "" {
@@ -133,7 +132,7 @@ func (c *pluginNewCmd) Run(_ *runContext) error {
 // buildContext fills the templateContext from the kong struct +
 // the typed capabilities parsed in Run. Pure function: every input
 // is on the receiver or passed in by the caller.
-func (c *pluginNewCmd) buildContext(caps []agentplugin.CapabilityID) templateContext {
+func (c *pluginNewCmd) buildContext(caps []pluginbundle.CapabilityID) templateContext {
 	crate := strings.ReplaceAll(rightmostSegment(c.ID), ".", "-")
 	authorName := c.AuthorName
 	if authorName == "" {
@@ -335,7 +334,7 @@ func (c *pluginNewCmd) runWizard() error {
 				Title("Plugin id").
 				Description("Reverse-DNS, lowercase, hyphen-segments OK.").
 				Placeholder("com.example.my-plugin").
-				Validate(agentplugin.ValidatePluginID).
+				Validate(pluginbundle.ValidatePluginID).
 				Value(&c.ID),
 			huh.NewInput().
 				Title("Display name").
@@ -350,7 +349,7 @@ func (c *pluginNewCmd) runWizard() error {
 			huh.NewInput().
 				Title("Version").
 				Description("Strict semver MAJOR.MINOR.PATCH.").
-				Validate(agentplugin.ValidateSemver).
+				Validate(pluginbundle.ValidateSemver).
 				Value(&c.Version),
 		),
 		huh.NewGroup(

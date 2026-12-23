@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // fakeClock is a settable clock for the store.
@@ -28,8 +30,8 @@ func defaultTestLimits() browseLimits {
 }
 
 func snapCtx(store *browseStore, id string, paths ...string) *pluginCtx {
-	return &pluginCtx{id: id, browse: store, manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: paths}},
+	return &pluginCtx{id: id, browse: store, manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSRead: &pluginbundle.CapFSReadSpec{Paths: paths}},
 	}}
 }
 

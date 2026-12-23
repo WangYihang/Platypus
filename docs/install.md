@@ -146,20 +146,15 @@ For production, with your own key, automatic HTTPS and monitoring, take the
 
 ## Helm
 
-You need `helm` 3.14 or later, `git`, a default StorageClass and a cluster that gives a
-LoadBalancer an address. The chart cannot be pulled yet, so for now it comes
-from a checkout:
+You need `helm` 3.14 or later, a default StorageClass and a cluster that gives a
+LoadBalancer an address:
 
 ```bash
-git clone --depth 1 --branch v2.0.0-rc.1 https://github.com/WangYihang/Platypus
-Platypus/deploy/helm/deps.sh
-helm install platypus Platypus/deploy/helm/platypus -n platypus --create-namespace \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0-rc.1 \
+  -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false
 ```
-
-From 2.0.0-rc.2 on, which is not released yet, the first two commands go away
-and the chart is `oci://ghcr.io/wangyihang/charts/platypus`.
 
 **First admin.** Point the name at the address of the service
 (`kubectl -n platypus get service platypus`), open
@@ -175,11 +170,11 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
 Without the key the keys of the server's CA are lost, so keep a copy of it
 somewhere else.
 
-**Upgrade.** [Back up](upgrading.md) first. Then, with the chart of the new
-release:
+**Upgrade.** [Back up](upgrading.md) first. Then:
 
 ```bash
-helm upgrade platypus Platypus/deploy/helm/platypus -n platypus --reset-then-reuse-values
+helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new version> \
+  -n platypus --reset-then-reuse-values
 ```
 
 **Remove**, all data and the key included:

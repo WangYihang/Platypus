@@ -91,11 +91,14 @@
         "id": "Session ID"
     },
     "plugins": {
-        "title": "Plugin updates",
+        "title": "Plugins",
         "versionOn": "{{version}} on {{n}}",
         "behind_one": "{{version}} available · {{count}} host behind · runs {{runs}}",
         "behind_other": "{{version}} available · {{count}} hosts behind · runs {{runs}}",
-        "upgradeAll": "Upgrade all"
+        "upgradeAll": "Upgrade all",
+        "withdrawn": "Version {{version}}: {{reason}}",
+        "removeFrom": "Remove it from:",
+        "more": "and {{n}} more"
     },
     "search": "Search name, OS or IP",
     "compare": {

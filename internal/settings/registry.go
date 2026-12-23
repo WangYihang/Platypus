@@ -259,6 +259,12 @@ func (r *Registry) InventoryNeighboursRetentionDays() int {
 	return r.intSetting(KeyInventoryNeighboursRetentionDays)
 }
 
+// InventoryBackupHistoryRetentionDays bounds how long the backups that a check
+// found are kept (#585). 0 = keep forever.
+func (r *Registry) InventoryBackupHistoryRetentionDays() int {
+	return r.intSetting(KeyInventoryBackupHistoryRetention)
+}
+
 // InventoryChangesMaxPerHost caps them per host. 0 = no cap.
 func (r *Registry) InventoryChangesMaxPerHost() int {
 	return r.intSetting(KeyInventoryChangesMaxPerHost)
@@ -282,6 +288,12 @@ func (r *Registry) InventoryAccessInterval() time.Duration {
 	return time.Duration(max(r.intSetting(KeyInventoryAccessIntervalHours), 0)) * time.Hour
 }
 
+// InventoryServicesInterval is InventoryScheduleInterval for the services
+// (#583).
+func (r *Registry) InventoryServicesInterval() time.Duration {
+	return time.Duration(max(r.intSetting(KeyInventoryServicesIntervalMinutes), 0)) * time.Minute
+}
+
 // EnrollmentRequireApproval controls whether fresh agent enrollments
 // land in `pending` (true) or auto-promote to `approved` (false). The
 // per-PAT auto_approve flag overrides this — a PAT minted with
@@ -301,6 +313,12 @@ func (r *Registry) PluginsAllowUnknownPublishers() bool {
 	return r.getBool(KeyPluginsAllowUnknownPublishers, func() bool {
 		return DefaultPluginsAllowUnknownPublishers
 	})
+}
+
+// PluginsOfficialIndex reports whether the server uses the official plugin
+// directory (#552).
+func (r *Registry) PluginsOfficialIndex() bool {
+	return r.getBool(KeyPluginsOfficialIndex, func() bool { return boolDefaults[KeyPluginsOfficialIndex] })
 }
 
 // RecordingEnabled reports whether new terminal sessions are recorded

@@ -15,6 +15,7 @@ import { loadFont } from "@/lib/fonts";
 import { cssValue } from "@/lib/cssValue";
 import { readPreference } from "../lib/preferences";
 import { terminalClosedMessage } from "../lib/terminalClose";
+import { touchScroll } from "@/lib/touchScroll";
 import { tellPaneSize } from "@/terminal/paneSize";
 import { useTerminals } from "../terminal/terminals";
 import { useTransfers } from "../terminal/useTransfers";
@@ -131,7 +132,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
         fitRef.current = fit;
 
         let cancelled = false;
-        let cleanupFns: Array<() => void> = [];
+        let cleanupFns: Array<() => void> = [touchScroll(xterm, containerRef.current)];
 
         // xterm keeps the size of a cell until its font is set to another.
         void loadFont("Geist Mono").then((loaded) => {

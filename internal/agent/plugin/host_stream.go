@@ -78,6 +78,9 @@ type streamCtx struct {
 	// lastResult is the memory block of the latest host function result
 	// in typed-stream mode, 0 when there is none; see freeLastResult.
 	lastResult uint64
+
+	// clock limits how long the method computes; nil without a wasm call.
+	clock *streamClock
 }
 
 // freeLastResult frees the block the previous host call of a typed
@@ -144,6 +147,9 @@ func (pctx *pluginCtx) hostStreamRead(ctx context.Context, p *extism.CurrentPlug
 		returnEnvelope(p, stack, failed("stream_not_active"))
 		return
 	}
+	moved := false
+	s.clock.pause()
+	defer s.clock.resume(&moved)
 	if s.wire != nil {
 		var hdr [4]byte
 		if _, err := io.ReadFull(s.wire, hdr[:]); err != nil {
@@ -166,6 +172,7 @@ func (pctx *pluginCtx) hostStreamRead(ctx context.Context, p *extism.CurrentPlug
 				return
 			}
 		}
+		moved = true
 		returnEnvelope(p, stack, envelope{Ok: true, Data: rawJSONString(base64.StdEncoding.EncodeToString(body))})
 		return
 	}
@@ -176,6 +183,7 @@ func (pctx *pluginCtx) hostStreamRead(ctx context.Context, p *extism.CurrentPlug
 			returnEnvelope(p, stack, envelope{Ok: true, Data: rawJSONString("")})
 			return
 		}
+		moved = true
 		returnEnvelope(p, stack, envelope{Ok: true, Data: rawJSONString(base64.StdEncoding.EncodeToString(b))})
 	case <-ctx.Done():
 		returnEnvelope(p, stack, failed("ctx_cancelled"))
@@ -208,6 +216,9 @@ func (pctx *pluginCtx) hostStreamWrite(ctx context.Context, p *extism.CurrentPlu
 		returnEnvelope(p, stack, failed("read_bytes: "+err.Error()))
 		return
 	}
+	moved := false
+	s.clock.pause()
+	defer s.clock.resume(&moved)
 	if s.wire != nil {
 		if len(raw) > linkFrameMaxBytes {
 			returnEnvelope(p, stack, failed("frame_too_large"))
@@ -225,11 +236,13 @@ func (pctx *pluginCtx) hostStreamWrite(ctx context.Context, p *extism.CurrentPlu
 				return
 			}
 		}
+		moved = true
 		returnEnvelope(p, stack, envelope{Ok: true})
 		return
 	}
 	select {
 	case s.outbound <- raw:
+		moved = true
 		returnEnvelope(p, stack, envelope{Ok: true})
 	case <-ctx.Done():
 		returnEnvelope(p, stack, failed("ctx_cancelled"))

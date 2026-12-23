@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -36,6 +37,8 @@ import (
 // rather than an unexplained connection drop.
 func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWriteCloser, metadata []byte) error {
 	defer func() { _ = stream.Close() }()
+	// The pumps wait on the stream itself, not on ctx.
+	defer context.AfterFunc(ctx, func() { link.EndStream(stream) })()
 
 	var req v2pb.PluginStreamRequest
 	if err := proto.Unmarshal(metadata, &req); err != nil {
@@ -52,7 +55,7 @@ func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWrite
 		return wireError(stream, "plugin_disabled", req.GetPluginId())
 	}
 
-	var manifestEntry *ManifestStream
+	var manifestEntry *pluginbundle.ManifestStream
 	for i := range l.manifest.Streams {
 		if l.manifest.Streams[i].Name == req.GetStreamName() {
 			manifestEntry = &l.manifest.Streams[i]
@@ -74,7 +77,7 @@ func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWrite
 	// Take one pooled instance for the stream's whole duration
 	// (extism instances are not goroutine-safe); other calls and
 	// streams on this plugin use the pool's other instances.
-	inst, err := l.pool.acquire(ctx)
+	inst, err := l.pool.acquireStream(ctx)
 	if err != nil {
 		return wireError(stream, "instantiate", err.Error())
 	}
@@ -96,31 +99,29 @@ func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWrite
 // runStreamOnInstance runs the wasm stream method on inst with the
 // inbound / outbound pumps around it and returns once the method and
 // both pumps are done.
-func runStreamOnInstance(ctx context.Context, stream io.ReadWriter, inst *instance, method string, payload []byte) invokerResult {
+func runStreamOnInstance(ctx context.Context, stream io.ReadWriteCloser, inst *instance, method string, payload []byte) invokerResult {
 	inst.pctx.setCorrelationID(agent.CorrelationIDFromContext(ctx))
 	// runActiveStream sets the instance's active stream before the
 	// invoker runs so the host_stream_* primitives find a valid
 	// streamCtx.
 	invoker := func(ctx context.Context, methodName string, input []byte) ([]byte, error) {
-		return inst.call(ctx, methodName, input)
+		return inst.callStream(ctx, methodName, input)
 	}
-	s, doneCh := runActiveStream(ctx, inst.pctx, method, payload, invoker)
-
-	// Spawn pumps. Use a derived context so we can cancel the
-	// inbound pump (which may be blocked on link.ReadFrame) once
-	// the wasm method returns.
-	pumpCtx, cancelPumps := context.WithCancel(ctx)
-	defer cancelPumps()
+	callCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s, doneCh := runActiveStream(callCtx, inst.pctx, method, payload, invoker)
 
 	inboundDone := make(chan struct{})
 	go func() {
 		defer close(inboundDone)
-		pumpInboundFrames(pumpCtx, stream, s)
+		pumpInboundFrames(callCtx, stream, s)
 	}()
 	outboundDone := make(chan struct{})
 	go func() {
 		defer close(outboundDone)
-		pumpOutboundFrames(pumpCtx, stream, s)
+		if pumpOutboundFrames(callCtx, stream, s) != nil {
+			cancel()
+		}
 	}()
 
 	// Wait for the wasm method to return.
@@ -130,9 +131,10 @@ func runStreamOnInstance(ctx context.Context, stream io.ReadWriter, inst *instan
 	// the outbound pump emit its terminal EOF + return.
 	<-outboundDone
 
-	// Inbound pump may still be blocked on link.ReadFrame. Cancel
-	// the derived context so it exits.
-	cancelPumps()
+	// The inbound pump may still wait for the peer, or for the method
+	// to take a frame. It would hold the instance.
+	cancel()
+	endStreamRead(stream)
 	<-inboundDone
 	return res
 }

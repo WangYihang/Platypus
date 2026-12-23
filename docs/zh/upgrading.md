@@ -1,7 +1,7 @@
 # 升级服务端
 
 > **正在从 v2.0.0-rc.1 升级？** 它的 agent 证书只有 30 天有效期，而且不能续期；由安装命令启动的 agent，
-> 用 **Upgrade agents** 升级会失败。请在升级服务端以后，并且在主机注册后 30 天内，
+> 点击**升级…** 会失败。请在升级服务端以后，并且在主机注册后 30 天内，
 > [用一条命令换掉它的 agent](#v200-rc1-的-agent)。
 
 升级会中断多久，取决于服务端的运行方式：
@@ -20,7 +20,7 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 不管用哪种方式：
 
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容。如果从 v2.0.0-rc.1 升级，
-   先看[新版本有什么变化](../whats-new.md#before-you-upgrade)。
+   先看[新版本有什么变化](whats-new.md#升级之前)。
 2. 备份数据库和 KEK（[Compose](deploy-compose.md#备份和恢复)、
    [Kubernetes](deploy-kubernetes.md#备份和恢复)）。
 3. 如果某个版本的说明要求逐个版本升级，就不要跳过中间的版本（见[分两个版本修改数据库结构](#分两个版本修改数据库结构)）。
@@ -150,7 +150,7 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 
 收缩迁移会写明能在它之上运行的最旧的服务端：`-- platypus:contract requires=000052 <why>` 表示执行它以后，
 只有包含第 52 号迁移的服务端才能使用这个数据库。没有 `requires=` 时，就以这个收缩迁移自己的版本为准。
-给贡献者的规则见[数据库](../database.md#migrations-and-the-expandcontract-rule)。
+给贡献者的规则见[设计文档](../design/postgres.md#the-expandcontract-rule-438)。
 
 ## 新的存储格式
 
@@ -161,7 +161,7 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 
 因此，先升级的那部分副本可以像其他只含扩展迁移的版本一样退回：只要还有旧副本在运行，就不会写入它读不了的内容。
 更新全部完成后，数据库里就有了新格式的记录，这时要退回旧版本只能恢复备份。
-到目前为止，以这种方式切换过的格式有：压缩的环境快照（见[主机资产](../host-inventory.md#storage-lifecycle)）。
+到目前为止，以这种方式切换过的格式有：压缩的环境快照（见[主机资产](host-inventory.md#存储和清理)）。
 
 ## 新旧版本同时运行
 
@@ -172,7 +172,7 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
   这一点用模拟的旧版副本测试过（`internal/cluster/skew_test.go`）。
 * **网页界面和 REST API。** 在同一个主版本内，JSON 只会增加：只有新字段和新接口。字段不会被删除、重命名或改变含义，
   所以从新副本加载的页面能配合旧副本使用，反过来也一样。要去掉的字段会先标记为弃用（并写进更新日志），
-  在之后的主版本里才删除。完整的承诺见[使用 REST API](../api.md#what-stays-stable)。
+  在之后的主版本里才删除。完整的承诺见[使用 REST API](api.md#哪些内容保持不变)。
 * **agent。** 服务端会继续接受上一个协议版本的 agent：`MinSupportedProtocolVersion` 最多比 `ProtocolVersion` 低一，
   并且两者不会在同一个版本里一起提高（`internal/link/version.go`，由测试保证）。新的流类型和消息都是可选的：
   旧 agent 会拒绝不认识的流类型（包括收尾通知），服务端随后改用旧的做法；这样的 agent 会在连接关闭后，
@@ -183,8 +183,8 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 ## 升级 agent
 
 agent 从服务端下载新版本来升级自己。可以在主机页面升级一个，也可以批量升级多个
-（[批量操作 → 升级 agent](hosts.md#升级-agent)）；只能升级到更新的版本。批量升级不受服务端重启影响，进度在
-*Activity → Tasks* 里查看（见[批量任务](hosts.md#批量任务)）。有些旧版服务端只在内存里保存批量升级；
+（[批量操作 → 升级](hosts.md#升级-agent)）；只能升级到更新的版本。批量升级不受服务端重启影响，进度在
+*活动 → 任务*里查看（见[批量任务](hosts.md#批量任务)）。有些旧版服务端只在内存里保存批量升级；
 从这样的版本更新多个副本时，期间不要启动批量升级：旧副本看不到新副本上的批次，可能把同一个 agent 升级两次。
 
 ### v2.0.0-rc.1 的 agent
@@ -192,7 +192,7 @@ agent 从服务端下载新版本来升级自己。可以在主机页面升级�
 <!-- Read from the code of v2.0.0-rc.1; to be rehearsed with it before the release. -->
 
 **这些 agent 要用另一种方法，而且必须在注册后 30 天内完成。** 它们的证书有效期是 30 天，不能续期。由安装命令启动的
-agent 也不能升级自己，因为它删除了自己的程序文件，所以 **Upgrade agents** 会失败并显示 `install_failed`。
+agent 也不能升级自己，因为它删除了自己的程序文件，所以点击**升级…** 会失败，并显示 `install_failed`。
 在 Linux 和 macOS 上，rc.1 在每台主机上留下了一个文件，它会从服务端下载 agent 并启动。请在主机上，
 以运行 agent 的用户身份，结束旧的 agent 并运行这个文件：
 
@@ -200,7 +200,7 @@ agent 也不能升级自己，因为它删除了自己的程序文件，所以 *
 pkill platypus-agent; sh ~/.platypus/agent/reboot-command
 ```
 
-也可以用[批量操作 → 运行命令](hosts.md#运行命令)，一次处理多台 Linux 主机。这条命令必须在运行它的 agent 结束以后仍能继续：
+也可以用[批量操作 → 执行命令](hosts.md#运行命令)，一次处理多台 Linux 主机。这条命令必须在运行它的 agent 结束以后仍能继续：
 
 ```bash
 setsid sh -c 'sleep 2; pkill platypus-agent; sleep 1; sh ~/.platypus/agent/reboot-command' >/dev/null 2>&1 &
@@ -208,15 +208,15 @@ setsid sh -c 'sleep 2; pkill platypus-agent; sleep 1; sh ~/.platypus/agent/reboo
 
 每台主机会离线几秒，然后以同一台主机的身份重新上线，运行的是新 agent。从这以后，它会自己续期证书，也能自己升级。
 请先在一台主机上试。它下载 agent 的方式和当初的安装命令相同；如果你当时选了不检查证书，这次也不会检查。
-装有 cron 的 Linux 主机会在下次重启时自动这样做。在 Windows 上，请停止 agent，再运行一条新的安装命令。
+装有 cron 的 Linux 主机会在下次重启时自动这样做。在 Windows 上，请停止 agent，再以管理员身份运行一条新的安装命令，它会安装为[服务](agent-link.md#作为-windows-服务运行)。
 
-证书已经过期的主机，需要[恢复](../agent-link.md#recovering-an-agent-whose-certificate-expired)。
+证书已经过期的主机，需要[恢复](agent-link.md#恢复证书过期的-agent)。
 
 ### 服务端提供哪些 agent
 
 按下面的顺序，使用第一个存在的来源：
 
-1. 使用 S3 [对象存储](../object-storage.md)时，存储桶里的 `releases/`；
+1. 使用 S3 [对象存储](object-storage.md)时，存储桶里的 `releases/`；
 2. 数据目录里的 `releases/`；
 3. 容器镜像里自带的 agent；
 4. 完整构建里自带的 agent；
@@ -224,7 +224,7 @@ setsid sh -c 'sleep 2; pkill platypus-agent; sleep 1; sh ~/.platypus/agent/reboo
 
 镜像里有 Linux、macOS 和 Windows 的 agent，都是 amd64 和 arm64。其他平台的 agent，会在第一次需要时从同一版本的
 GitHub Release 下载，并验证签名。如果访问不了（`--release-url off`，或没有外网），这类主机会被当作不支持的平台拒绝，
-**Enroll agent** 会说明原因。
+**添加主机**会说明原因。
 
 前两个来源用于你自己发布的 agent，升级以后仍然保留。如果那里的 agent 所属的版本比服务端旧，
 服务端会使用下一个来源，并在日志里写入 `agent_releases_outdated`，注明位置和两个版本。用 Compose 从 v2.0.0-rc.1

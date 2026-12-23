@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent"
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // sourceBuiltSysFilesRead installs the sys-files-read built from
@@ -42,20 +43,20 @@ func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 	}
 
 	paths := agentplugin.NewPaths(t.TempDir())
-	sk, pk, err := agentplugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(agentplugin.HumanKeyID(pk)),
-		[]byte(agentplugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	manifest = regexp.MustCompile(`(?m)^(\s*key_id:).*$`).ReplaceAll(manifest,
-		[]byte("${1} "+agentplugin.HumanKeyID(pk)))
-	sig, err := agentplugin.SignPackage(sk, manifest, wasm)
+		[]byte("${1} "+pluginbundle.HumanKeyID(pk)))
+	sig, err := pluginbundle.SignPackage(sk, manifest, wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,12 +68,12 @@ func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 	if err := reg.InstallFromBytes(context.Background(), agentplugin.InstallParams{
 		PluginID:            "com.platypus.sys-files-read",
 		Version:             string(m[1]),
-		PublisherPubkey:     []byte(agentplugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            manifest,
 		Wasm:                wasm,
 		Signature:           sig,
 		Actor:               "test",
-		GrantedCapabilities: []agentplugin.CapabilityID{"fs.read"},
+		GrantedCapabilities: []pluginbundle.CapabilityID{"fs.read"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,7 @@
 import "@xyflow/react/dist/base.css";
 import "./graph.css";
 
-import { type FocusEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type FocusEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type EdgeTypes, type NodeTypes, ReactFlow, type ReactFlowInstance, type Viewport } from "@xyflow/react";
 
 import ZoomButtons from "@/components/ZoomButtons";
@@ -32,6 +32,8 @@ const ANY_ENDS = { source: "server", target: "server" };
 const MARGIN = 20;
 /** So that the cards are not below the zoom buttons. */
 const BUTTONS = 56;
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 2;
 
 interface Props {
     /** What the picture shows, for who cannot see it. */
@@ -85,22 +87,34 @@ function Graph({ label, tree, traffic, slug, onOpenHost, onOpenLink, pageScrolls
     const nodes = useMemo(() => nodesOf(shown, tree, traffic, slug, onOpenHost), [shown, tree, traffic, slug, onOpenHost]);
     const edges = useMemo(() => edgesOf(t, shown, tree, traffic), [t, shown, tree, traffic]);
     const all = useMemo(() => middle(shown.arranged, size), [shown, size]);
+    // Where it is, or where it is on the way to: what is asked for next starts
+    // from there, not from a place on the way.
+    const asked = useRef(all);
+    const go = useCallback((to: Viewport, duration = 0) => {
+        asked.current = to;
+        void flow.current?.setViewport(to, { duration });
+    }, []);
     useEffect(() => {
-        if (!moved.current) void flow.current?.setViewport(all);
-    }, [all]);
+        if (!moved.current) go(all);
+    }, [all, go]);
+    const onMove = (e: unknown, at: Viewport) => {
+        if (!e) return;
+        moved.current = true;
+        asked.current = at;
+    };
 
     const duration = still ? 0 : 200;
     // The keyboard may go to a card that is out of sight.
     const show = ({ target }: FocusEvent) => {
         const card = target.closest<HTMLElement>(".react-flow__node");
         const at = card && shown.arranged.cards.find((c) => c.id === card.dataset.id);
-        if (!at || !flow.current) return;
-        const { x, y, zoom } = flow.current.getViewport();
+        if (!at) return;
+        const { x, y, zoom } = asked.current;
         const { width, height } = shown.arranged.card;
         const [left, top] = [at.x * zoom + x, at.y * zoom + y];
         if (left >= 0 && top >= 0 && left + width * zoom <= size.width && top + height * zoom <= size.height) return;
         moved.current = true;
-        void flow.current.setCenter(at.x + width / 2, at.y + height / 2, { zoom, duration });
+        go({ zoom, x: size.width / 2 - (at.x + width / 2) * zoom, y: size.height / 2 - (at.y + height / 2) * zoom }, duration);
     };
 
     return (
@@ -119,16 +133,15 @@ function Graph({ label, tree, traffic, slug, onOpenHost, onOpenLink, pageScrolls
                 onInit={(instance) => {
                     flow.current = instance;
                 }}
-                onMoveStart={(e) => {
-                    if (e) moved.current = true;
-                }}
+                onMoveStart={onMove}
+                onMove={onMove}
                 onEdgeClick={(_, edge) => {
                     const link = tree.hosts.find((h) => h.id === edge.id)?.link;
                     if (link) onOpenLink(link);
                 }}
                 onFocus={show}
-                minZoom={0.2}
-                maxZoom={2}
+                minZoom={MIN_ZOOM}
+                maxZoom={MAX_ZOOM}
                 nodesDraggable={false}
                 nodesConnectable={false}
                 nodesFocusable={false}
@@ -142,11 +155,11 @@ function Graph({ label, tree, traffic, slug, onOpenHost, onOpenLink, pageScrolls
                 all={t("topology:graph.showAll")}
                 onZoom={(factor) => {
                     moved.current = true;
-                    void flow.current?.zoomTo(flow.current.getZoom() * factor, { duration });
+                    go(zoomed(asked.current, factor, size), duration);
                 }}
                 onAll={() => {
                     moved.current = false;
-                    void flow.current?.setViewport(all, { duration });
+                    go(all, duration);
                 }}
             />
         </>
@@ -155,6 +168,13 @@ function Graph({ label, tree, traffic, slug, onOpenHost, onOpenLink, pageScrolls
 
 const marginsIn = ({ width }: Size) => (width < 640 ? MARGIN : BUTTONS);
 const roomIn = (size: Size): Size => ({ width: size.width - 2 * marginsIn(size), height: size.height - 2 * MARGIN });
+
+/** The same middle, larger or smaller. */
+function zoomed({ x, y, zoom }: Viewport, factor: number, { width, height }: Size): Viewport {
+    const to = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * factor));
+    const by = to / zoom;
+    return { zoom: to, x: width / 2 - (width / 2 - x) * by, y: height / 2 - (height / 2 - y) * by };
+}
 
 /** Where all of the picture is in sight, in the middle. */
 function middle(picture: Size, size: Size): Viewport {

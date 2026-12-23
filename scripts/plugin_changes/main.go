@@ -28,7 +28,7 @@ import (
 	"slices"
 	"strings"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 const (
@@ -52,7 +52,7 @@ type change struct {
 	state state
 	why   string
 	// old is nil for a new plugin, src for one without source.
-	old, src *plugin.Manifest
+	old, src *pluginbundle.Manifest
 }
 
 func main() {
@@ -125,7 +125,7 @@ func compare(s *sources) ([]change, error) {
 	return out, nil
 }
 
-func changeOf(s *sources, dir string, src *plugin.Manifest, stagedManifest string) (change, error) {
+func changeOf(s *sources, dir string, src *pluginbundle.Manifest, stagedManifest string) (change, error) {
 	old, err := readManifest(stagedManifest)
 	if err != nil {
 		return change{}, err
@@ -147,12 +147,12 @@ func changeOf(s *sources, dir string, src *plugin.Manifest, stagedManifest strin
 }
 
 // readManifest leaves the key id out: it is set when a plugin is signed.
-func readManifest(file string) (*plugin.Manifest, error) {
+func readManifest(file string) (*pluginbundle.Manifest, error) {
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}

@@ -38,8 +38,8 @@ com.platypus.sys-config-audit  (looks in Linux paths)
 ```
 
 The last three find little or nothing outside Linux. The server does not
-install `sys-security` and `sys-config-audit` on Windows, where their pages
-are not offered.
+install `sys-security` and `sys-config-audit` on Windows: the first has
+`sys-security-windows` in its place, the page of the second is not offered.
 
 The reconciler (`internal/api/plugin_sync.go:platformMatches`)
 filters per-OS plugins against the agent's reported runtime.GOOS
@@ -59,10 +59,10 @@ tested where, and the limits, are on the website's platform page
 | --- | --- | --- | --- |
 | Open a web terminal | **sys-process**: `exec`, `open`. | the same | the same |
 | Run a command | **sys-process**: `exec`, `open`. | the same | the same |
-| Browse and move files | **sys-files-read**: `list_dir`, `stat`, `hash_files`, `file_contents`, `read`, `scan`, `archive`.<br>**sys-files-write**: `mkdir`, `chmod`, `delete`, `rename`, `write`. | the same | the same |
+| Browse and move files | **sys-files-read**: `list_dir`, `stat`, `hash_files`, `file_contents`, `newest_files`, `read`, `scan`, `archive`.<br>**sys-files-write**: `mkdir`, `chmod`, `delete`, `rename`, `write`. | the same | the same |
 | Come back after a reboot | **sys-cron-reboot-linux**: `install_reboot`. | — | — |
 | See system information | **sys-info**: `sys_info`. /proc, /sys and /etc. | the same | the same |
-| See hardware and kernel health | **sys-hardware-linux**: `collect_hardware`. CPU, memory, PCI and USB devices, disks, kernel modules and the state of the running kernel, from /proc and /sys. | — | — |
+| See hardware and kernel health | **sys-hardware-linux**: `collect_hardware`. CPU, memory, PCI and USB devices, disks with their health and arrays, kernel modules and the state of the running kernel, from /proc, /sys and the output of smartctl. | — | — |
 | See processes | **sys-procs-linux**: `process_list`. /proc. | **sys-procs-darwin**: `process_list`. The output of ps. | **sys-procs-windows**: `process_list`. Win32_Process, through PowerShell. |
 | See disk usage | **sys-disk-linux**: `list_filesystems`. The output of df. | **sys-disk-darwin**: `list_filesystems`. The output of df. | **sys-disk-windows**: `list_filesystems`. Get-PSDrive, through PowerShell. |
 | See mounts and volumes | **sys-mounts-linux**: `list_mounts`. /proc/mounts and /etc/fstab. | **sys-mounts-darwin**: `list_mounts`. The output of mount. | **sys-mounts-windows**: `list_mounts`. Get-Volume, through PowerShell. |
@@ -70,7 +70,7 @@ tested where, and the limits, are on the website's platform page
 | See local accounts | **sys-users-linux**: `list_users`. /etc/passwd, /etc/group and the sudoers files. | **sys-users-darwin**: `list_users`. dscl and the sudoers files. | **sys-users-windows**: `list_users`. Get-LocalUser and Get-LocalGroup, through PowerShell. |
 | See packages and updates | **sys-pkg-linux**: `list_installed`, `list_upgradable`, `pending_updates`, `changed_files`, `config_checksums`. The package manager of the host, one of apt, dnf, yum, zypper, pacman or apk. It never refreshes the package lists. | **sys-pkg-darwin**: `list_installed`, `list_upgradable`. Homebrew. | **sys-pkg-windows**: `list_installed`, `list_upgradable`. Get-Package and winget, through PowerShell. |
 | Read system logs | **sys-journald-linux**: `query`. The systemd journal, with journalctl. | **sys-log-darwin**: `query`. The unified log, with log show. | **sys-log-windows**: `query`. The event log, with Get-WinEvent. |
-| See and control services | **sys-systemd-linux**: `list_units`, `show_unit`, `unit_action`. systemctl. Starts, stops, restarts, enables and disables units. | **sys-services-darwin**: `list_units`, `unit_action`. launchctl. Starts, stops, enables and disables jobs. | **sys-services-windows**: `list_units`, `unit_action`. Get-Service, through PowerShell. Starts, stops, restarts, pauses and resumes services. |
+| See and control services | **sys-systemd-linux**: `list_units`, `show_unit`, `unit_action`, `collect_services`. systemctl, or rc-status on OpenRC. Says which services failed or keep restarting. Starts, stops, restarts, enables and disables units. | **sys-services-darwin**: `list_units`, `unit_action`. launchctl. Starts, stops, enables and disables jobs. | **sys-services-windows**: `list_units`, `unit_action`. Get-Service, through PowerShell. Starts, stops, restarts, pauses and resumes services. |
 | See scheduled jobs | **sys-cron-linux**: `list_cron_jobs`. The crontab files of the system and of each user. | — | **sys-tasks-windows**: `list_tasks`. Get-ScheduledTask, through PowerShell. |
 | See firewall rules | **sys-firewall-linux**: `list_firewall_rules`, `firewall_state`. nft, iptables-save, ufw or firewall-cmd, the first one there is. | **sys-firewall-darwin**: `list_firewall_rules`. The rules of pf, with pfctl. | **sys-firewall-windows**: `list_firewall_rules`. Get-NetFirewallRule, through PowerShell. |
 | Scan for security problems | **sys-security**: `security_scan`, `list_security_checks`. /proc, /sys, /etc and the usual program directories. | the same | the same |
@@ -147,6 +147,38 @@ future GitHub Actions matrix.
 The `Manifest` integration tests work everywhere (they only
 read the staged plugin.yaml + .wasm and verify parsing) — so
 each per-OS plugin still has a guaranteed-Linux-CI safety net.
+
+### Checklist for a real host
+
+The collectors of the environment and the command history were not tried on a
+real Mac or Windows host yet. Their parsers are tested on files that zsh, bash,
+fish and PowerShell wrote, and the plugins ran in the agent's runtime on Linux
+with stand-ins for `ps` and PowerShell. What is left:
+
+On a Mac, then on Windows, with an agent as root or SYSTEM:
+
+1. Open *Environment* on the host's page and install the offered plugin; the
+   same in *Command history*.
+2. In a new terminal (zsh; PowerShell on Windows) run `echo één 日本語`, then
+   type a command over several lines: `for i in 1 2; do`, `echo $i`, `done`,
+   or `1..2 | % {`, `$_`, `}`. Close the terminal.
+3. *Collect now* in *Command history*. Both commands are there once, letters
+   intact, the second one as one entry, with the right user.
+4. *Collect now* again. The number of entries has not grown.
+5. The status names nothing under *Not collected* that the agent should be
+   able to read.
+6. Set a variable: `export CHECK_TOKEN="a b"` in `~/.zshrc`, or `setx
+   CHECK_TOKEN "a b"`. *Collect now* in *Environment*: *Files* has it, with
+   the right user.
+7. macOS: start `CHECK_TOKEN=1 sleep 600` with a `sleep` that is not
+   Apple's (Homebrew's `gsleep`), collect, and look for it under
+   *Processes*. Note how many processes have variables and whether those of
+   other users do. Windows: the agent is the one process, with its `Path`.
+8. Set the project's inventory policy to `masked`: `CHECK_TOKEN` reads
+   `[redacted]`.
+9. Note how long *Collect now* takes in *Environment*, and any message in
+   the notes above the table.
+10. Remove the variable, and write down the system's version and the result.
 
 ## Adding a new cross-platform plugin
 

@@ -17,7 +17,7 @@ import (
 // cross-project denial, transfer ownership and preview grants.
 
 var (
-	fileReadOps  = []string{"fs_stat", "fs_download", "fs_archive", "fs_scan", "fs_preview_token", "list_transfers"}
+	fileReadOps  = []string{"fs_stat", "fs_download", "fs_archive", "fs_scan", "fs_preview_token", "list_transfers", "get_host_disk_space", "search_host_disk_space"}
 	fileWriteOps = []string{"fs_remove", "fs_rename", "fs_mkdir", "fs_chmod", "fs_upload", "cancel_transfer"}
 )
 
@@ -66,6 +66,10 @@ func (f *fixture) fileCall(name string, c *Caller, pid string, h *storage.Host) 
 		_, err = f.svc.FsPreviewToken.Do(ctx, c, files)
 	case "list_transfers":
 		_, err = f.svc.ListTransfers.Do(ctx, c, &ListTransfersRequest{Project: pid})
+	case "get_host_disk_space":
+		_, err = f.svc.GetHostDiskSpace.Do(ctx, c, &HostDiskSpaceRequest{HostTarget: target})
+	case "search_host_disk_space":
+		_, err = f.svc.SearchHostDiskSpace.Do(ctx, c, &SearchDiskSpaceRequest{HostTarget: target, Mountpoint: "/"})
 	case "cancel_transfer":
 		_, err = f.svc.CancelTransfer.Do(ctx, c, &CancelTransferRequest{Project: pid, Transfer: "ft-" + pid})
 	default:

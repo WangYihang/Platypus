@@ -1,18 +1,20 @@
 import { stopClock } from "./clock";
 
 import type { Locator, Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
 import * as path from "node:path";
+import sharp from "sharp";
 
 import { fakeAlerts } from "../fixtures/alerts";
 import { loginAsAdmin } from "../fixtures/auth";
-import { SCREENSHOT_DIR } from "../fixtures/env";
+import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
 import { busyProject, fakeOverview } from "../fixtures/overview";
 import { fakeTasks } from "../fixtures/tasks";
 import { fakeTransfers } from "../fixtures/transfers";
 
-// The images the docs embed, one test each. What they show is made up: never
+// The images the docs embed, one test each, in English and in Chinese. What they show is made up: never
 // open a page here whose data the fixtures do not answer, as it would show the
 // machine this runs on.
 
@@ -30,15 +32,35 @@ async function shoot(page: Page, name: string, ...content: Locator[]) {
     for (const c of content) await expect(c).toBeVisible();
     await expect(page.getByTestId("status-bar")).toContainText("Connected to");
     await page.waitForLoadState("networkidle");
+    await picture(page, path.join(SCREENSHOT_DIR, `${name}.webp`));
+    await speak(page, "zh-CN");
+    await picture(page, path.join(ZH_SCREENSHOT_DIR, `${name}.webp`));
+    await speak(page, "en-US");
+}
+
+// speak changes the language of the page as it stands, with everything the
+// test opened on it, so a test finds its way in English only.
+async function speak(page: Page, language: "en-US" | "zh-CN") {
+    await page.evaluate(async (to) => {
+        const i18n = "/src/i18n/index.ts"; // vite's dev server has it by this name
+        await ((await import(i18n)) as { setLanguage(l: string): Promise<void> }).setLanguage(to);
+    }, language);
+    await expect(page.locator("html")).toHaveAttribute("lang", language === "en-US" ? "en" : language);
+    await page.waitForLoadState("networkidle");
+}
+
+async function picture(page: Page, file: string) {
     await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({
-        path: path.join(SCREENSHOT_DIR, `${name}.png`),
+    const png = await page.screenshot({
         animations: "disabled",
         // The button of the TanStack devtools, in dev builds only, and the
         // server's answer time, which is another one every time.
-        style: `.tsqd-parent-container, [title="The server's answer time"] { display: none }`,
+        style: `.tsqd-parent-container, [data-testid=status-bar] [title] { display: none }`,
     });
+    // Without loss, and a third of the PNG.
+    mkdirSync(path.dirname(file), { recursive: true });
+    await sharp(png).webp({ lossless: true, effort: 6 }).toFile(file);
 }
 
 test("project overview", async ({ page }) => {
@@ -65,6 +87,7 @@ test("hosts map", async ({ page }) => {
 });
 
 test("hosts globe", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" }); // or it turns
     await fakeOverview(page, busyProject());
     await page.goto(`${PROJECT}/hosts/map`);
     await page.getByText("Globe", { exact: true }).click();
@@ -147,22 +170,10 @@ test("host environment", async ({ page, inventory }) => {
     await shoot(page, "host-environment", page.getByText("SENTRY_RELEASE"));
 });
 
-test("host environment, empty", async ({ page, inventory }) => {
-    await inventory.fake({ environment: "empty" });
-    await page.goto(`${HOST}/environment`);
-    await shoot(page, "host-environment-empty", page.getByText("No environment snapshot yet"));
-});
-
 test("host history", async ({ page, inventory }) => {
     await inventory.fake();
     await page.goto(`${HOST}/history`);
     await shoot(page, "host-history", page.getByText("sudo systemctl restart shop"));
-});
-
-test("host history, empty", async ({ page, inventory }) => {
-    await inventory.fake({ history: "empty" });
-    await page.goto(`${HOST}/history`);
-    await shoot(page, "host-history-empty", page.getByText("No command history recorded yet"));
 });
 
 test("alert channels", async ({ page }) => {
@@ -177,6 +188,33 @@ test("transfers", async ({ page }) => {
     await fakeTransfers(page);
     await page.goto(`${PROJECT}/activity/transfers`);
     await shoot(page, "transfers", page.getByRole("button", { name: "Choose file" }), page.getByText("Waiting for its owner"));
+});
+
+test("port forwarding", async ({ page }) => {
+    const opened = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const tunnel = (id: string, username: string, mode: string, minutes: number) =>
+        ({ id, host_id: "host-web", hostname: "web-fra-01", user_id: id, username, mode, started_at: opened(minutes) });
+    const targets = [
+        { target: "10.0.3.0/24:443,8000-8100", metadata: false },
+        { target: "db.internal:5432", metadata: false },
+        { target: "0.0.0.0/0:443", metadata: true },
+    ];
+    await page.route("**/tunnel_policy", (r) => r.fulfill({ json: { server_enabled: true, enabled: true, targets } }));
+    await page.route("**/tunnels", (r) =>
+        r.request().method() === "POST"
+            ? r.fulfill({ status: 201, json: { id: "9a3f6af4-8812-48e9-857a-24584357c095", code: "HGTCXHCEPM3FDTWO6B5M6F5ON6", expires_at: opened(-1) } })
+            : r.fulfill({ json: { tunnels: [tunnel("t1", "vera", "ports", 66), tunnel("t2", "omar", "socks", 4)] } }),
+    );
+    await page.route("**/account/mcp", (r) => r.fulfill({ json: { url: "https://platypus.example.com" } }));
+
+    await page.setViewportSize({ width: 1440, height: 1180 });
+    await page.goto(`${PROJECT}/settings/port-forwarding`);
+    await shoot(page, "port-forwarding-settings", page.getByText("0.0.0.0/0:443"), page.getByText("omar"));
+
+    await page.goto(`${HOST}/port-forwarding`);
+    await page.getByRole("textbox", { name: "Target" }).fill("db.internal:5432");
+    await page.getByRole("button", { name: "Get a code" }).click();
+    await shoot(page, "port-forwarding-host", page.getByTestId("tunnel-code"), page.getByText("omar"));
 });
 
 test("transfers on a phone", async ({ page }) => {

@@ -12,10 +12,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -28,12 +28,12 @@ import (
 // — and easy to audit if it ever needs to flip. The proto wire is
 // the only `[]string` consumer of capability lists; everywhere
 // else uses the typed CapabilityID.
-func chooseCaps(specGrants []agentplugin.CapabilityID, manifestDeclared []agentplugin.CapabilityID) []string {
+func chooseCaps(specGrants []pluginbundle.CapabilityID, manifestDeclared []pluginbundle.CapabilityID) []string {
 	chosen := specGrants
 	if len(chosen) == 0 {
 		chosen = manifestDeclared
 	}
-	return agentplugin.CapabilityIDsToStrings(chosen)
+	return pluginbundle.CapabilityIDsToStrings(chosen)
 }
 
 // mandatorySystemPlugins is the set every host gets regardless of the
@@ -61,6 +61,7 @@ var mandatorySystemPlugins = []string{
 	SysCredentialFilesPluginID,
 	SysNetSecurityPluginID,
 	SysPkgAuditPluginID,
+	SysPkgAuditWindowsPluginID,
 	SysHardwarePluginID,
 	SysDevtoolsPluginID,
 	SysGitReposPluginID,
@@ -108,6 +109,7 @@ var mandatorySystemPlugins = []string{
 
 	// Security scan and configuration audit.
 	"com.platypus.sys-security",
+	"com.platypus.sys-security-windows",
 	"com.platypus.sys-config-audit",
 }
 
@@ -144,7 +146,7 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 	oldWay := 0
 	for _, p := range catalog {
 		err := verifySystemPlugin(systemBundle, pubkeyBytes, p)
-		if errors.Is(err, agentplugin.ErrManifestNotSigned) {
+		if errors.Is(err, pluginbundle.ErrManifestNotSigned) {
 			oldWay++
 			continue
 		}
@@ -162,7 +164,7 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 
 // verifySystemPlugin checks p's files in the bundle with its key.
 func verifySystemPlugin(bundle fs.FS, pubkey []byte, p systemPluginInfo) error {
-	pk, _, err := agentplugin.LoadPublicKeyFromBytes(pubkey)
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes(pubkey)
 	if err != nil {
 		return err
 	}
@@ -170,7 +172,7 @@ func verifySystemPlugin(bundle fs.FS, pubkey []byte, p systemPluginInfo) error {
 	if err != nil {
 		return err
 	}
-	_, err = agentplugin.VerifyPackage(pk, manifest, wasm, sig)
+	_, err = pluginbundle.VerifyPackage(pk, manifest, wasm, sig)
 	return err
 }
 
@@ -397,10 +399,10 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 // no key is believed.
 func (r *systemReconcile) builtIn(p *v2pb.PluginInfo) bool {
 	keyID := p.GetPublisherKeyId()
-	if keyID == "" || keyID == agentplugin.SystemPublisherKeyID() {
+	if keyID == "" || keyID == pluginbundle.SystemPublisherKeyID() {
 		return true
 	}
-	_, own, err := agentplugin.LoadPublicKeyFromBytes(r.pubkey)
+	_, own, err := pluginbundle.LoadPublicKeyFromBytes(r.pubkey)
 	return err == nil && keyID == own
 }
 

@@ -1,7 +1,7 @@
 # Upgrading the server
 
 > **Coming from v2.0.0-rc.1?** Its agents have certificates of 30 days and
-> cannot renew them, and **Upgrade agents** fails for those that the install
+> cannot renew them, and **Upgrade…** fails for those that the install
 > command started. After the server, and within 30 days of a host's
 > enrolment, [replace its agent with one command](#agents-of-v200-rc1).
 
@@ -215,7 +215,7 @@ A contract migration names the oldest server that may run on it:
 `-- platypus:contract requires=000052 <why>` means only servers that know
 migration 52 may run on the schema once it is applied. Without
 `requires=` it is the contract migration's own version. Contributor
-rules are in [database](database.md#migrations-and-the-expandcontract-rule).
+rules are in [the design note](design/postgres.md#the-expandcontract-rule-438).
 
 ## New on-disk formats
 
@@ -285,7 +285,7 @@ agent twice.
 **These need another way, and within 30 days of their enrolment.** Their
 certificates last 30 days and they cannot renew them, and one that the
 install command started cannot upgrade itself: it deleted its own file, so
-**Upgrade agents** fails with `install_failed`. On Linux and macOS, rc.1 left
+**Upgrade…** fails with `install_failed`. On Linux and macOS, rc.1 left
 a file on every host that fetches the agent of the server and starts it. End
 the old agent and run that file, on the host as the user of the agent:
 
@@ -306,7 +306,8 @@ the new agent. From then on it renews its certificate and upgrades itself. Try
 one host first. It fetches the agent the way the install command did, without
 a check of the certificate if you chose that. A Linux host with cron does the
 same at its next reboot. On Windows, stop the agent and run a new install
-command.
+command as administrator, which makes it
+[a service](agent-link.md#as-a-windows-service).
 
 A host whose certificate has expired must be
 [recovered](agent-link.md#recovering-an-agent-whose-certificate-expired).

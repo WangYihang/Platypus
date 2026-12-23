@@ -1,0 +1,24 @@
+# Old addresses of files that are only on GitHub now. Cloudflare reads this file;
+# scripts/check-links.ts checks it.
+/docs/plugins/authors/ https://github.com/WangYihang/Platypus/blob/main/docs/plugins/AUTHORS.md 301
+/docs/plugins/authors https://github.com/WangYihang/Platypus/blob/main/docs/plugins/AUTHORS.md 301
+/docs/plugins/publishing/ https://github.com/WangYihang/Platypus/blob/main/docs/plugins/PUBLISHING.md 301
+/docs/plugins/publishing https://github.com/WangYihang/Platypus/blob/main/docs/plugins/PUBLISHING.md 301
+/docs/plugins/signing/ https://github.com/WangYihang/Platypus/blob/main/docs/plugins/SIGNING.md 301
+/docs/plugins/signing https://github.com/WangYihang/Platypus/blob/main/docs/plugins/SIGNING.md 301
+/docs/plugins/collectors/ https://github.com/WangYihang/Platypus/blob/main/docs/plugins/COLLECTORS.md 301
+/docs/plugins/collectors https://github.com/WangYihang/Platypus/blob/main/docs/plugins/COLLECTORS.md 301
+/docs/plugins/config-authoring/ https://github.com/WangYihang/Platypus/blob/main/docs/plugins/CONFIG_AUTHORING.md 301
+/docs/plugins/config-authoring https://github.com/WangYihang/Platypus/blob/main/docs/plugins/CONFIG_AUTHORING.md 301
+/docs/plugins/streaming-abi/ https://github.com/WangYihang/Platypus/blob/main/docs/design/streaming-abi.md 301
+/docs/plugins/streaming-abi https://github.com/WangYihang/Platypus/blob/main/docs/design/streaming-abi.md 301
+/docs/plugins/resumable-jobs/ https://github.com/WangYihang/Platypus/blob/main/docs/plugins/RESUMABLE_JOBS.md 301
+/docs/plugins/resumable-jobs https://github.com/WangYihang/Platypus/blob/main/docs/plugins/RESUMABLE_JOBS.md 301
+/docs/v2.0.0-rc.1/plugins/authors/ https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/AUTHORS.md 301
+/docs/v2.0.0-rc.1/plugins/authors https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/AUTHORS.md 301
+/docs/v2.0.0-rc.1/plugins/config-authoring/ https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/CONFIG_AUTHORING.md 301
+/docs/v2.0.0-rc.1/plugins/config-authoring https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/CONFIG_AUTHORING.md 301
+/docs/v2.0.0-rc.1/plugins/resumable-jobs/ https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/RESUMABLE_JOBS.md 301
+/docs/v2.0.0-rc.1/plugins/resumable-jobs https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/RESUMABLE_JOBS.md 301
+/docs/v2.0.0-rc.1/plugins/streaming-abi/ https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/STREAMING_ABI.md 301
+/docs/v2.0.0-rc.1/plugins/streaming-abi https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.1/docs/plugins/STREAMING_ABI.md 301

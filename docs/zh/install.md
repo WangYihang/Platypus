@@ -13,7 +13,7 @@
 四种方式目前装到的都是 2.0.0-rc.1，还是测试版：请先在内网试用，不要放到公网上。
 下一个版本会带来安全方面的改进。
 
-请把命令里的 `platypus.example.com` 换成你的服务器的域名或地址：浏览器和主机都要能通过它访问
+请把命令里的 `platypus.example.com` 换成你服务器的域名或地址：浏览器和主机都要能通过它访问
 9443 端口，之后每条安装 agent 的命令里也会用到它。服务端使用自己生成的证书，
 所以浏览器会提示一次证书不受信任。
 
@@ -132,19 +132,14 @@ docker compose down --volumes
 
 ## Helm
 
-需要 `helm`（3.14 或更新版本）、`git`、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群。
-目前还不能直接拉取 chart，所以要先下载源码：
+需要 `helm`（3.14 或更新版本）、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群：
 
 ```bash
-git clone --depth 1 --branch v2.0.0-rc.1 https://github.com/WangYihang/Platypus
-Platypus/deploy/helm/deps.sh
-helm install platypus Platypus/deploy/helm/platypus -n platypus --create-namespace \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0-rc.1 \
+  -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false
 ```
-
-从 2.0.0-rc.2 起（还没有发布），前两条命令就不需要了，chart 的地址是
-`oci://ghcr.io/wangyihang/charts/platypus`。
 
 **创建管理员。** 让域名指向服务的地址（用 `kubectl -n platypus get service platypus` 查看），打开
 `https://platypus.example.com:9443`，粘贴下面命令显示的密钥：
@@ -161,7 +156,8 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
 **升级。** 先[备份](upgrading.md)。然后使用新版本的 chart：
 
 ```bash
-helm upgrade platypus Platypus/deploy/helm/platypus -n platypus --reset-then-reuse-values
+helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new version> \
+  -n platypus --reset-then-reuse-values
 ```
 
 **卸载**，所有数据和密钥也会一起删除：
@@ -206,9 +202,9 @@ docker compose down --volumes --rmi all
 
 ## 添加第一台主机
 
-在网页界面打开项目，点击 **Enroll agent**，会得到一条要在主机上运行的命令。
+在网页界面打开项目，点击**添加主机**，会得到一条要在主机上运行的命令。
 agent 已经包含在 Docker 镜像里；使用单个文件或 Helm 时，服务端会在第一次需要时从 GitHub 下载。执行后，主机会出现在
-*Hosts* 里，等你点击 **Approve** 批准。
+*主机*里，等你点击**批准**。
 
 只有管理员同意后，Platypus 才会发送使用统计，内容见[单独的说明](https://platypus.execve.workers.dev/zh/usage-statistics/)。
 
@@ -219,4 +215,4 @@ agent 已经包含在 Docker 镜像里；使用单个文件或 Helm 时，服务
 docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
 ```
 
-输入 `exit` 退出后，容器会自动删除。这台主机仍在列表里，显示为离线；打开它，点击 **Archive host** 就能移出列表。
+输入 `exit` 退出后，容器会自动删除。这台主机仍在列表里，显示为离线；打开它，点击**归档主机…** 就能移出列表。

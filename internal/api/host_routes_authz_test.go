@@ -72,7 +72,7 @@ func setupHostAuthzEnv(t *testing.T) *hostAuthzEnv {
 	r := gin.New()
 	RegisterV1HostsRoutes(r, NewHostsHandler(db).WithAgentLinks(svc), f.RBAC)
 	RegisterV2AgentRPCRoutes(r, svc, f.RBAC)
-	RegisterV2BulkRPCRoutes(r, svc, f.RBAC)
+	RegisterV2BulkRPCRoutes(r, svc, f.RBAC, nil)
 	RegisterV1TopologyRoutes(r, NewTopologyHandler(db), f.RBAC)
 	RegisterV1AgentUpgradeRoutes(r, NewAgentUpgradeHandler(svc), f.RBAC)
 	RegisterV1FleetUpgradeRoutes(r, fleetHandlerForAuthzTest(db, svc), f.RBAC)

@@ -9,27 +9,31 @@ describe("host views", () => {
         expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
             ["Info", "Timeline", "Usage", "Reports"],
             ["Files", "Processes"],
-            ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
-            ["Findings", "SSH", "Logins", "Autostart", "File integrity", "Credential files", "Network security", "Neighbours", "Network", "Firewall", "File capabilities", "Config audit"],
+            ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Disk space", "Backups", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
+            ["Findings", "SSH", "Logins", "Autostart", "File integrity", "Credential files", "Network security", "Neighbours", "Network", "Port forwarding", "Firewall", "File capabilities", "Config audit"],
             ["Logs", "Command history", "Plugins"],
         ]);
     });
 
     it("leave out what the OS does not have", () => {
         expect(titles("linux")).toHaveLength(HOST_VIEWS.length);
-        for (const t of ["SSH", "Logins", "Autostart", "File integrity", "Credential files", "Network security", "Containers", "Hardware", "Developer tools", "Repositories", "File capabilities"]) {
+        for (const t of ["SSH", "Logins", "Autostart", "File integrity", "Credential files", "Network security", "Containers", "Hardware", "Disk space", "Developer tools", "Repositories", "File capabilities"]) {
             expect(titles("windows")).not.toContain(t);
             expect(titles("darwin")).not.toContain(t);
         }
         expect(titles("windows")).toContain("Scheduled tasks");
+        expect(titles("windows")).toContain("Updates & trust");
+        expect(titles("windows")).toContain("Findings");
+        expect(titles("windows")).not.toContain("Config audit");
+        expect(titles("darwin")).not.toContain("Updates & trust");
         expect(titles("windows")).not.toContain("Mounts");
         expect(titles("darwin")).not.toContain("Scheduled tasks");
         // Nobody knows yet: rather too many than hidden.
         expect(titles("")).toHaveLength(HOST_VIEWS.length);
     });
 
-    it("leave out Files for who may not read files", () => {
-        expect(titles("linux", false)).toEqual(titles("linux").filter((t) => t !== "Files"));
+    it("leave out what someone may not use", () => {
+        expect(titles("linux", false)).toEqual(titles("linux").filter((t) => !["Files", "Disk space", "Port forwarding"].includes(t)));
     });
 
     it("know which plugins are missing, per OS", () => {

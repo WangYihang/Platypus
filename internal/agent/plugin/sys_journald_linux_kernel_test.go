@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -16,7 +16,7 @@ import (
 // ignore the field.
 func TestSysJournald_Kernel(t *testing.T) {
 	const id = "com.platypus.sys-journald-linux"
-	reg := installSourceInventoryPluginCaps(t, "sys-journald-linux", id, "sys_journald_linux.wasm", []plugin.CapabilityID{"exec"})
+	reg := installSourceInventoryPluginCaps(t, "sys-journald-linux", id, "sys_journald_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	query := func(kernel bool) (programs, total int) {
 		t.Helper()
 		payload, _ := json.Marshal(map[string]any{"lines": 10_000, "kernel": kernel})

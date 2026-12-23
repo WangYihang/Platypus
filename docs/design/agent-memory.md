@@ -39,7 +39,7 @@ plugins that were loaded and never unloaded. Now it is 91 MB and 32 MB; the targ
 
 With all steps: 87 to 91 MB at most and 5.3 s for the first connect. This was measured with all
 collectors, the table without several of them; with them it was 129 MB and 8.9 s before steps 2 to 4.
-On a [busy host](../performance.md#one-agent) it is 99 MB at most.
+On a [busy host](performance.md#one-agent) it is 99 MB at most.
 
 "The same": the old agent was as slow for the first page after its start, then never again.
 

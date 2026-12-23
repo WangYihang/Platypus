@@ -4,7 +4,7 @@ Every upload and download has an entry in the drawer behind **Transfers**, at
 the bottom right, and under *Activity › Transfers*. Both show how far it is
 and have the same buttons.
 
-![The transfers of a project: an upload that waits for its file with the buttons Choose file and Cancel, one that waits for its owner, a failed one that can be started again, and two that are done](screenshots/transfers.png)
+![The transfers of a project: an upload that waits for its file with the buttons Choose file and Cancel, one that waits for its owner, a failed one that can be started again, and two that are done](screenshots/transfers.webp)
 
 ## Uploads that go on
 
@@ -45,7 +45,7 @@ file and sends it from the beginning, to the same path.
 
 ## On a phone
 
-![The transfers drawer on a phone, with an upload that waits for its file](screenshots/transfers-phone.png)
+![The transfers drawer on a phone, with an upload that waits for its file](screenshots/transfers-phone.webp)
 
 A phone stops the page while it is locked or shows another app. The upload
 goes on when you come back to the page.

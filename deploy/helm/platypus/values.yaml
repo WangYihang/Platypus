@@ -203,9 +203,9 @@ ingress:
   className: ""
   path: /
   pathType: Prefix
-  # Agent links and terminals are long-lived WebSockets. These keep
-  # ingress-nginx from closing them (its default is 60 s) and allow
-  # large uploads; other controllers ignore them. Traefik and most
+  # These let a file transfer wait for a host longer than the 60 s of
+  # ingress-nginx and allow large uploads; other controllers ignore them.
+  # WebSockets never are quiet for that long. Traefik and most
   # Gateway API implementations need nothing for WebSockets.
   annotations:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"

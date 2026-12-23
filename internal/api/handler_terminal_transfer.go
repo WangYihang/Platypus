@@ -10,6 +10,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -146,7 +147,8 @@ type terminalBridge struct {
 	caller *operations.Caller
 	host   operations.HostTarget
 
-	writeMu sync.Mutex // one frame at a time to stream
+	writeMu sync.Mutex  // one frame at a time to stream
+	reading atomic.Bool // the input pump waits for the browser
 
 	questions int // asked so far
 

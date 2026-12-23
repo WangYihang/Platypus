@@ -1,5 +1,6 @@
 # What of docs/ the website publishes, in the order of the sidebar. A file that
-# is not listed stays on GitHub, and links to it go there.
+# is not listed stays on GitHub, and links to it go there. When a file leaves the
+# list, its old addresses go into public/_redirects.
 versions:
   - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
@@ -12,10 +13,13 @@ sidebar:
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use
     zh: 使用
-    pages: [hosts.md, terminal.md, transfers.md, host-inventory.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, mcp.md, api.md]
+    pages: [hosts.md, terminal.md, transfers.md, port-forwarding.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, mcp.md, api.md]
+  - title: Host inventory
+    zh: 主机资产
+    pages: [host-inventory.md, inventory/health.md, inventory/access.md, inventory/software.md, inventory/network.md, inventory/changes.md, inventory/environment.md]
   - title: Security
     zh: 安全
     pages: [hardening.md, agent-link.md, permissions.md]
   - title: Plugins
     zh: 插件
-    pages: [plugins/USERS.md, plugins/SECURITY.md, plugins/AUTHORS.md, plugins/PUBLISHING.md, plugins/SIGNING.md, plugins/COLLECTORS.md, plugins/CONFIG_AUTHORING.md, plugins/STREAMING_ABI.md, plugins/RESUMABLE_JOBS.md]
+    pages: [plugins/USERS.md, plugins/SECURITY.md]

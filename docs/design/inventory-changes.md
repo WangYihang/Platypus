@@ -1,7 +1,7 @@
 # Inventory changes (#453)
 
 **Status: all steps are built**; it is
-described in [Changes](../host-inventory.md#changes). What appeared, went or changed on a host
+described in [Changes](../inventory/changes.md#changes). What appeared, went or changed on a host
 since the last collection, as rows the host's timeline (#468) can read.
 
 ## What exists
@@ -12,7 +12,7 @@ since the last collection, as rows the host's timeline (#468) can read.
 | Who logged in or ran sudo, when | `host_auth_events`, one row per event with its own time | nothing |
 | Which command is new | `host_command_history.first_seen_at_unix` | Reliable only while the file grows: rows are keyed by position, so a shell that trims its file makes old commands new |
 | Which file changed (content) | #466, not built: hashes against an approved baseline | the whole of #466. It is not repeated here |
-| What differs between two hosts | [Compare](../host-inventory.md#comparing-hosts) | differences in time |
+| What differs between two hosts | [Compare](../inventory/changes.md#comparing-hosts) | differences in time |
 | New program, variable, cron job, container, sshd setting | nothing: each collection replaces the last | **this design** |
 | New listening port | nothing: read live, or by *Read now* in Compare | a scheduled collection, then this design |
 | Host went on or offline | alerts of `host_offline` only. `agent_connection_events` exists but nothing writes it | left to #468 |

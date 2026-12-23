@@ -13,6 +13,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -38,7 +39,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/api"
-	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -60,6 +60,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/pluginindex"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
@@ -107,8 +108,6 @@ func main() {
 		"external_addr", cfg.ExternalAddr,
 	)
 
-	core.Ctx = app.New(cfg)
-
 	// SIGTERM starts the drain (#438); ctx, the lifetime of the
 	// server's background work (cluster heartbeat and bus, /notify, the
 	// ops listener serving /readyz), ends only once the drain is done.
@@ -145,7 +144,6 @@ func main() {
 		log.Error("%v", err)
 		os.Exit(1)
 	}
-	core.Ctx.Storage = db
 	log.Success("Storage: %s", storageLabel(db, cfg))
 	logStartupDefaults(cfg)
 	startGeo(ctx, cfg)
@@ -197,6 +195,7 @@ func main() {
 		log.L.Info("historical_session_audit_close", "rows", n,
 			"hint", "previous instance exited without graceful shutdown — audit-tail disconnected_at stamps are best-effort approximations of crash time")
 	}
+	cl.forgetTunnels(ctx, db)
 
 	// The server's agent-link static key: generated on first start,
 	// sealed at rest with the KEK, pinned by agents at install.
@@ -225,11 +224,7 @@ func main() {
 	// without a node there is no mesh route and no mDNS. On any wiring
 	// failure it is skipped with an error log; server startup never
 	// aborts over it.
-	var meshNode *mesh.Node
-	if node := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
-		core.Ctx.Mesh = node
-		meshNode = node
-	}
+	meshNode := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg)
 
 	// Public listener: the server's own TLS by default, plain HTTP
 	// behind a TLS-terminating proxy with --listen-plain. Install
@@ -463,6 +458,33 @@ func configureKEK(cfg *config.Options) error {
 	return cryptobox.Check()
 }
 
+// openPluginCatalog returns the marketplace catalog and the client that
+// fetches what it lists. With no index they answer with empty lists, so the
+// Marketplace page of a fresh deployment works.
+func openPluginCatalog(ctx context.Context, cfg *config.Options, db *storage.DB, settingsReg *settings.Registry, indexURL string, systemBundle fs.FS) (*corepluginpkg.Catalog, *http.Client) {
+	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
+	pluginHTTP := notify.NewFetchClient(cmp.Or(indexURL, pluginindex.Address()), allowed, 90*time.Second)
+	systemKey, _ := fs.ReadFile(systemBundle, "publisher.pub") // reported where it is used
+	pluginCatalog := corepluginpkg.New(db.DB, indexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey).
+		WithOfficial(pluginindex.Address(), settingsReg.PluginsOfficialIndex)
+	// Before the first request: keys that a previous index listed are not
+	// trusted any more.
+	if err := pluginCatalog.DropOthers(ctx); err != nil {
+		log.Error("%v", err)
+		os.Exit(1)
+	}
+	// Nor those of the official index, once it is turned off.
+	settingsReg.OnChange(func(key string) {
+		if key != settings.KeyPluginsOfficialIndex {
+			return
+		}
+		if err := pluginCatalog.DropOthers(ctx); err != nil {
+			log.Error("%v", err)
+		}
+	})
+	return pluginCatalog, pluginHTTP
+}
+
 // resolvePluginIndex returns the marketplace index URL: --plugin-index
 // when set, otherwise (--dev only) a file:// URL for the bundle the
 // compose publisher sidecar drops under <data-dir>.
@@ -610,18 +632,27 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
 	logHub := logingest.New(logingest.Options{}, nil)
-	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel))
+	tunnels := operations.NewTunnels(db, cl.links, settingsReg)
+	projectsH := api.NewProjectsHandler(db).WithLogForwardNotifier(api.RelayLogLevel(cl.bus, logHub.SetProjectLevel)).WithTunnels(tunnels)
+
+	// Distributor (manifest + installer): agent binaries come from
+	// <data_dir>/releases/ when an operator (or `task release:dev`)
+	// populated it, else from the container image, else from the
+	// binaries embedded in a "full" build,
+	// else lazily from the official GitHub Release of this version.
+	// See agent_releases.go.
+	dist := registerDistributor(rest, cfg, settingsReg, objects)
 
 	// Agent link service registers live v2 agents by agent_id; every
 	// downstream handler that needs to reach an agent (sessionsH's
 	// dispatch, terminal, file REST, RPC REST) looks it up here.
 	agentLinkSvc := cl.links
-	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc).WithSettings(settingsReg)
+	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc).WithSettings(settingsReg).WithDistributor(dist)
 	sessionsH := api.NewSessionsV2Handler(agentLinkSvc)
 
 	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg)
 	enrollTokensH := api.NewEnrollmentTokensHandler(db, enrollSvc)
-	enrollPresetsH := api.NewEnrollmentPresetsHandler(db)
+	enrollPresetsH := api.NewEnrollmentPresetsHandler(db, dist)
 	projectSecretsH := api.NewProjectSecretsHandler(db)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole)
@@ -632,7 +663,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// admin-minted install links copy straight into `curl -k ... | sh`.
 	distributorBase := "https://" + api.PublicAddr
 	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase).WithAllowedHosts(allowAgentHost)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
@@ -679,20 +710,13 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	activity.SetRecorder(activityRec)
 	core.SetEnrollment(enrollSvc)
 
-	// Distributor (manifest + installer): agent binaries come from
-	// <data_dir>/releases/ when an operator (or `task release:dev`)
-	// populated it, else from the container image, else from the
-	// binaries embedded in a "full" build,
-	// else lazily from the official GitHub Release of this version.
-	// See agent_releases.go.
-	registerDistributor(rest, cfg, settingsReg, objects)
-
 	// /notify: every event is delivered only to connections allowed
 	// to see it, and a socket follows its session (closed on logout
 	// or revocation, current role on each event) (#437).
 	notifyHub := api.NewNotifyHub(api.NotifyVisibility(db), tokenVerifier.Refresh)
 	tokenVerifier.OnInvalidate(notifyHub.ForgetToken)
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
+	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
 	go notifyHub.Run(ctx)
 	go func() { // a draining server closes /notify once its grace ends (#438)
 		<-cl.dr.Expired()
@@ -756,27 +780,11 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AgentUpgradeRoutes(rest, api.NewAgentUpgradeHandler(agentLinkSvc), rbac)
 	// Bulk commands, agent upgrades and bulk plugin installs share one
 	// runner (#533).
-	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac), notifyHub, objects)
+	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac, dist), notifyHub, objects)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
-	// Marketplace catalog: server-side mirror of the platypus-plugins
-	// git index repo. --plugin-index / PLATYPUS_PLUGIN_INDEX names the
-	// index; empty means "no index configured", which keeps the REST
-	// endpoints alive (returning empty results) so a fresh deployment
-	// doesn't 500 on Marketplace tab loads. docker-compose sets it to
-	// the file:// bundle its publisher sidecar writes under the data
-	// volume; --dev auto-detects that bundle (see resolvePluginIndex).
 	pluginIndexURL := resolvePluginIndex(cfg)
-	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
-	pluginHTTP := notify.NewFetchClient(pluginIndexURL, allowed, 90*time.Second)
-	systemKey, _ := fs.ReadFile(systemBundle, "publisher.pub") // reported where it is used
-	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey)
-	// Before the first request: keys that a previous index listed are not
-	// trusted any more.
-	if err := pluginCatalog.DropOthers(ctx); err != nil {
-		log.Error("%v", err)
-		os.Exit(1)
-	}
+	pluginCatalog, pluginHTTP := openPluginCatalog(ctx, cfg, db, settingsReg, pluginIndexURL, systemBundle)
 	metrics.SetPluginCatalogue(pluginCatalogue(systemBundle, pluginCatalog))
 
 	// Periodic refresh worker. Pulls indexURL on a tick so the
@@ -803,14 +811,15 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 					return api.MarketplaceRow{}, ok, err
 				}
 				return api.MarketplaceRow{
-					PluginID:        row.PluginID,
-					Version:         row.Version,
-					PublisherKeyID:  row.PublisherKeyID,
-					PublisherPubkey: row.PublisherPubkey,
-					WasmURL:         row.WasmURL,
-					SignatureURL:    row.SignatureURL,
-					ManifestURL:     row.ManifestURL,
-					WasmSHA256Hex:   row.WasmSHA256Hex,
+					PluginID:          row.PluginID,
+					Version:           row.Version,
+					PublisherKeyID:    row.PublisherKeyID,
+					PublisherPubkey:   row.PublisherPubkey,
+					WasmURL:           row.WasmURL,
+					SignatureURL:      row.SignatureURL,
+					ManifestURL:       row.ManifestURL,
+					WasmSHA256Hex:     row.WasmSHA256Hex,
+					ManifestSHA256Hex: row.ManifestSHA256Hex,
 				}, true, nil
 			}),
 			api.NewHTTPArtefactFetcher(pluginHTTP, pluginIndexURL),
@@ -896,6 +905,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	}, activityRec)
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
+	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,
@@ -905,7 +915,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	cl.wire(clusterHooks{
 		relay: api.ClusterRelay{
 			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
-			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel,
+			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel, Tunnels: tunnels,
 		},
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})
@@ -978,7 +988,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		"public_base", "https://"+api.PublicAddr,
 	)
 
-	core.Ctx.RESTful = rest
 	// recMgr escapes so the shutdown path can drain in-flight
 	// summarisers before the process exits.
 	return rest, agentLinkSvc, recMgr

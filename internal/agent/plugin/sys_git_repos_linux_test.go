@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -55,13 +56,13 @@ func collectAll(t *testing.T, reg *plugin.Registry, pluginID, method string, max
 }
 
 // sourceManifest is a plugin's plugin.yaml in the repository.
-func sourceManifest(t *testing.T, crate string) *plugin.Manifest {
+func sourceManifest(t *testing.T, crate string) *pluginbundle.Manifest {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", crate, "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func sourceManifest(t *testing.T, crate string) *plugin.Manifest {
 // TestSysGitReposLinux_Scope: the plugin cannot run anything, git included.
 func TestSysGitReposLinux_Scope(t *testing.T) {
 	m := sourceManifest(t, "sys-git-repos-linux")
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "fs.read"}) {
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "fs.read"}) {
 		t.Errorf("capabilities = %v; want fs.read, and log, which all have", got)
 	}
 }

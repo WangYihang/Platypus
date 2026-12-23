@@ -425,7 +425,17 @@
             "login": "Login",
             "needsLogin": "Needs one, which was not collected"
         },
-        "coverage": "The package lists were not refreshed, so newer updates are not seen. pacman and apk never say what fixes a security flaw. Not seen: software installed without the package manager, such as Snap, Flatpak, pip and container images, and services that still use an old library. That an update is missing does not prove that the flaw can be used. See <packages>Packages</packages> for what is installed right now."
+        "coverage": "The package lists were not refreshed, so newer updates are not seen. pacman and apk never say what fixes a security flaw. Not seen: software installed without the package manager, such as Snap, Flatpak, pip and container images, and services that still use an old library. That an update is missing does not prove that the flaw can be used. See <packages>Packages</packages> for what is installed right now.",
+        "windows": {
+            "update": "Update",
+            "source": "Source",
+            "aside": "From the last search of Windows itself",
+            "search": "Search title or KB number",
+            "searched": "Last search",
+            "installed": "Last installation",
+            "hint": "They are read when the agent connects, on a schedule, and with “Collect now”. The host searches for nothing on the network and installs nothing.",
+            "coverage": "Windows was not told to search, so updates that came out after its last search are not seen. Not counted: hidden and optional updates, drivers, and the daily definitions of the antivirus. Not seen: updates of programs that Windows Update does not deliver. That an update is missing does not prove that the flaw can be used. See <packages>Packages</packages> for what is installed right now."
+        }
     },
     "columns": {
         "service": "Service",
@@ -517,6 +527,7 @@
         "available": "Available",
         "usage": "Usage",
         "usageOf": "Usage of {{path}}",
+        "whatUses": "What uses the space",
         "none": "No file systems"
     },
     "mounts": {
@@ -691,7 +702,7 @@
         "notCollected": "The hardware was not collected yet",
         "hint": "It is read when the agent connects, on a schedule, and with “Collect now”.",
         "inContainer": "This host is a container: most of what is here is of the machine it runs on.",
-        "coverage": "Not here: the health that disks measure themselves (SMART), temperatures and fans, the firmware of devices, and details that only a vendor’s driver has. Serial numbers and memory modules can only be read as root, and a virtual machine sees what its hypervisor shows.",
+        "coverage": "What disks say about themselves (SMART) needs smartctl and root on the host. Not here: fans, the firmware of devices, and details that only a vendor’s driver has. Serial numbers and memory modules can only be read as root, and a virtual machine sees what its hypervisor shows. Arrays and the health of disks were tested with emulated disks only, not verified on a physical disk.",
         "flags": {
             "unsigned": "No valid signature",
             "diskMissing": "Disk missing",

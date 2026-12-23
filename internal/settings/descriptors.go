@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/website"
 )
 
 // SettingDescriptor is the UI-facing projection of a single setting.
@@ -179,6 +181,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete machines on the networks of the hosts, and their addresses, that no host saw for this many days, but not a machine marked as expected. 0 = keep forever.",
 	},
 	{
+		Key:         KeyInventoryBackupHistoryRetention,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Backup history retention (days)",
+		Description: "Delete what the backup checks found (path, size, time) after this many days, but not the newest of each check on a host. No backup is touched. 0 = keep forever.",
+	},
+	{
 		Key:         KeyInventoryChangesMaxPerHost,
 		Type:        typeInt,
 		Section:     "inventory",
@@ -197,14 +206,21 @@ var allDescriptors = []descriptorMeta{
 		Type:        typeInt,
 		Section:     "inventory",
 		Label:       "Scheduled collection interval (hours)",
-		Description: "Re-collect the environment and command history of connected hosts this often. 0 = collect nothing on a schedule, only on connect and on demand; that includes the SSH audit, login events and network security.",
+		Description: "Re-collect the environment and command history of connected hosts this often. 0 = collect nothing on a schedule, only on connect and on demand; that includes the SSH audit, login events, network security and hardware.",
 	},
 	{
 		Key:         KeyInventoryAccessIntervalHours,
 		Type:        typeInt,
 		Section:     "inventory",
-		Label:       "SSH audit, login and network collection interval (hours)",
-		Description: "Re-collect the SSH audit, login events and network security (listening ports, firewall, certificates) of connected hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
+		Label:       "SSH audit, login, network and hardware collection interval (hours)",
+		Description: "Re-collect the SSH audit, login events and network security (listening ports, firewall, certificates) and hardware of connected hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
+	},
+	{
+		Key:         KeyInventoryServicesIntervalMinutes,
+		Type:        typeInt,
+		Section:     "inventory",
+		Label:       "Service collection interval (minutes)",
+		Description: "Look for failed and restarting services of connected Linux hosts this often. Alerts on them can be this late. 0 = only on connect and on demand.",
 	},
 	{
 		Key:         KeyEnrollmentRequireApproval,
@@ -219,6 +235,13 @@ var allDescriptors = []descriptorMeta{
 		Section:     "plugins",
 		Label:       "Allow unknown plugin publishers",
 		Description: "When off, installing a plugin signed by a publisher key that is not trusted (Plugin publishers; the system key and keys the marketplace lists are trusted implicitly) is refused. Off on fresh deployments; deployments upgraded from before it was added start with it on.",
+	},
+	{
+		Key:         KeyPluginsOfficialIndex,
+		Type:        typeBool,
+		Section:     "plugins",
+		Label:       "Official plugin directory",
+		Description: "When on, the Marketplace page lists the plugins of the official directory, and the server asks the Platypus website for the list once a day. The website then sees the address of this server. A plugin index set with PLATYPUS_PLUGIN_INDEX is used instead.",
 	},
 	{
 		Key:         KeyRecordingsEnabled,
@@ -283,10 +306,68 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Hourly usage retention (days)",
 		Description: "Delete hourly usage older than this many days. 0 = keep forever.",
 	},
+	{
+		Key:         KeyTunnelsEnabled,
+		Type:        typeBool,
+		Section:     "tunnels",
+		Label:       "Port forwarding",
+		Description: "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
+	},
+	{
+		Key:         KeyTunnelsMaxPerUser,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Tunnels per user",
+		Description: "How many tunnels a user may have open. 0 = no limit.",
+	},
+	{
+		Key:         KeyTunnelsMaxPerHost,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Tunnels per host",
+		Description: "How many tunnels may be open through one host. 0 = no limit.",
+	},
+	{
+		Key:         KeyTunnelsMaxPerServer,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Tunnels in all",
+		Description: "How many tunnels may be open on the server. 0 = no limit.",
+	},
+	{
+		Key:         KeyTunnelsConnectionIdleMinutes,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Idle connection ends after (minutes)",
+		Description: "A forwarded connection without a byte in either direction for this long ends. 0 = never.",
+	},
+	{
+		Key:         KeyTunnelsIdleMinutes,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Unused tunnel ends after (minutes)",
+		Description: "A tunnel without a connection for this long ends. 0 = never.",
+	},
+	{
+		Key:         KeyTunnelsMaxHours,
+		Type:        typeInt,
+		Section:     "tunnels",
+		Label:       "Longest life of a tunnel (hours)",
+		Description: "A tunnel ends after this time, also in use. 0 = no limit.",
+	},
+}
+
+// descriptors are the settings there are on this server: the official plugin
+// directory needs the address of the website.
+func descriptors() []descriptorMeta {
+	if website.Address != "" {
+		return allDescriptors
+	}
+	return slices.DeleteFunc(slices.Clone(allDescriptors), func(m descriptorMeta) bool { return m.Key == KeyPluginsOfficialIndex })
 }
 
 func descriptor(key string) (descriptorMeta, bool) {
-	for _, m := range allDescriptors {
+	for _, m := range descriptors() {
 		if m.Key == key {
 			return m, true
 		}
@@ -301,7 +382,7 @@ func descriptor(key string) (descriptorMeta, bool) {
 // "yaml" if applicable).
 func (r *Registry) DescribeAll(ctx context.Context) ([]SettingDescriptor, error) {
 	out := make([]SettingDescriptor, 0, len(allDescriptors))
-	for _, m := range allDescriptors {
+	for _, m := range descriptors() {
 		d := SettingDescriptor{
 			Key:         m.Key,
 			Type:        m.Type,
@@ -340,9 +421,11 @@ var intDefaults = map[string]int{
 	KeyInventoryChangesRetentionDays:     DefaultInventoryChangesRetentionDays,
 	KeyInventoryFileVersionsRetention:    DefaultInventoryFileVersionsRetention,
 	KeyInventoryNeighboursRetentionDays:  DefaultInventoryNeighboursRetentionDays,
+	KeyInventoryBackupHistoryRetention:   DefaultInventoryBackupHistoryRetention,
 	KeyInventoryChangesMaxPerHost:        DefaultInventoryChangesMaxPerHost,
 	KeyInventoryScheduleIntervalHours:    DefaultInventoryScheduleIntervalHours,
 	KeyInventoryAccessIntervalHours:      DefaultInventoryAccessIntervalHours,
+	KeyInventoryServicesIntervalMinutes:  DefaultInventoryServicesIntervalMinutes,
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
@@ -353,6 +436,12 @@ var intDefaults = map[string]int{
 	KeyMetricsIntervalMinutes:            DefaultMetricsIntervalMinutes,
 	KeyMetricsMinutesRetentionDays:       DefaultMetricsMinutesRetentionDays,
 	KeyMetricsHoursRetentionDays:         DefaultMetricsHoursRetentionDays,
+	KeyTunnelsMaxPerUser:                 DefaultTunnelsMaxPerUser,
+	KeyTunnelsMaxPerHost:                 DefaultTunnelsMaxPerHost,
+	KeyTunnelsMaxPerServer:               DefaultTunnelsMaxPerServer,
+	KeyTunnelsConnectionIdleMinutes:      DefaultTunnelsConnectionIdleMinutes,
+	KeyTunnelsIdleMinutes:                DefaultTunnelsIdleMinutes,
+	KeyTunnelsMaxHours:                   DefaultTunnelsMaxHours,
 }
 
 // boolDefaults are the hardcoded defaults of the plain boolean
@@ -362,7 +451,9 @@ var boolDefaults = map[string]bool{
 	KeyMeshDiscoveryLAN:              DefaultMeshDiscoveryLAN,
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,
+	KeyPluginsOfficialIndex:          DefaultPluginsOfficialIndex,
 	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
+	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 }
 
 // intSetting resolves a plain-integer setting with its registered

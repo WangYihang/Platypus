@@ -1,27 +1,25 @@
 #!/usr/bin/env node
 // Runs before every build and writes what the pages and the servers read:
 //
-//   public/plugins/index.json and the packages it lists (from registry/ and .packages/)
-//   public/docs-images/<version>/                       (from docs/screenshots)
+//   public/plugins/index.json, its signature and the packages it lists (from data/plugin-index.json)
+//   public/docs-images/<version>/                       (from docs/screenshots and docs/zh/screenshots)
 //   .versions/<tag>/docs                                (from the git tags)
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
 //   .usage.json                                          (from the receiver of the usage statistics, or the copy in data/)
 //   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
 //
-// A package that fails a check stops the build, so nothing unsigned is listed.
+// A package that fails a check stops the build.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { REPO, WEB, readDocs } from "../src/lib/data.ts";
-import { EMBEDDED, readTree, readBundle, systemPlugins, verify } from "./plugins.ts";
-import { FETCHED, fetchAll, pubFile, readEntries, safe } from "./registry.ts";
+import { PLUGIN_INDEX, REPO, WEB, readDocs, readPluginIndex } from "../src/lib/data.ts";
+import { EMBEDDED, systemPlugins, verify } from "./plugins.ts";
+import { fetchAll, indexed, readEntries, safe } from "./registry.ts";
 import { prepareFigures } from "./figures.ts";
 import { preparePeople } from "./people.ts";
 import { prepareRelease } from "./release.ts";
 import { prepareUsage } from "./usage.ts";
-import { SITE } from "../site.config.ts";
 
-const PACKAGES = path.join(WEB, ".packages");
 const OUT = path.join(WEB, "public/plugins");
 
 // ---- the marketplace index ----
@@ -29,34 +27,13 @@ const OUT = path.join(WEB, "public/plugins");
 for (const p of systemPlugins()) verify(p, path.join(EMBEDDED, "publisher.pub"));
 
 rmSync(OUT, { recursive: true, force: true });
-// The site serves its own copy of each reviewed package, so its author cannot
-// change what was reviewed.
-const { entries, wrong } = readEntries();
-wrong.push(...(await fetchAll(entries)).wrong);
-if (wrong.length) { console.error(wrong.map((w) => `registry: ${safe(w)}`).join("\n")); process.exit(1); }
-
-const plugins: object[] = [];
-for (const root of [FETCHED, PACKAGES]) for (const latest of readTree(root)) {
-    for (const version of latest.versions) {
-        const p = readBundle(path.join(root, latest.id, version));
-        const v = verify(p, pubFile(root, latest.id));
-        cpSync(p.dir, path.join(OUT, p.id, version), { recursive: true });
-        const url = `${SITE}/plugins/${p.id}/${version}`;
-        const m = p.manifest;
-        plugins.push({
-            // The fields of IndexEntry in internal/core/plugin/catalog.go.
-            plugin_id: p.id, version, name: m.name, author: m.author.name, license: m.license,
-            homepage: m.homepage ?? "", description: m.description.trim(), latest_version: latest.version,
-            publisher_key_id: v.keyID, publisher_pubkey_b64: v.pubkeyB64,
-            wasm_url: `${url}/${v.wasmName}`, signature_url: `${url}/${v.sigName}`, manifest_url: `${url}/plugin.yaml`,
-            wasm_sha256_hex: v.wasmSHA256, capabilities: Object.keys(m.capabilities ?? {}),
-            // Not read by servers yet; unknown fields are ignored.
-            manifest_sha256_hex: v.manifestSHA256, os_targets: p.os,
-        });
-    }
-}
-// No package, no index: a server must not be pointed at an empty one.
-if (plugins.length) writeFileSync(path.join(OUT, "index.json"), JSON.stringify({ generated_at_unix: Math.floor(Date.now() / 1000), plugins }, null, 2) + "\n");
+// The site passes the signed index on as it is, with its own copy of each
+// package, so that its author cannot change what was reviewed.
+const index = readPluginIndex();
+const { packages, wrong } = await fetchAll(indexed(index, readEntries().entries));
+if (wrong.length) { console.error(wrong.map((w) => `plugin index: ${safe(w)}`).join("\n")); process.exit(1); }
+for (const p of [...packages.values()].flat()) cpSync(p.dir, path.join(OUT, p.id, p.version), { recursive: true });
+if (index.plugins.length) for (const end of ["", ".minisig"]) cpSync(path.join(REPO, PLUGIN_INDEX + end), path.join(OUT, `index.json${end}`));
 
 await Promise.all([prepareRelease(), prepareFigures(), preparePeople(), prepareUsage()]);
 
@@ -77,8 +54,10 @@ for (const v of versions) {
             execFileSync("tar", ["-x", "-C", dir], { input: tar });
         }
     }
-    cpSync(path.join(docs, "screenshots"), path.join(WEB, "public/docs-images", v.id, "screenshots"), { recursive: true });
+    const images = path.join(WEB, "public/docs-images", v.id);
+    rmSync(images, { recursive: true, force: true });
+    for (const dir of ["screenshots", "zh/screenshots"]) if (existsSync(path.join(docs, dir))) cpSync(path.join(docs, dir), path.join(images, dir), { recursive: true });
 }
-console.log(`index: ${plugins.length} packages; docs: ${versions.map((v) => v.id).join(", ")}`);
+console.log(`index: ${index.plugins.length} packages; docs: ${versions.map((v) => v.id).join(", ")}`);
 // A request to GitHub that was given up can keep its connection, and with it this script, open.
 process.exit(0);

@@ -26,6 +26,9 @@ on:
       - "deploy/helm/platypus/Chart.yaml"
       - "internal/utils/config/config.go"
       - "scripts/install.sh"
+      # What checks and signs the plugin index.
+      - "internal/pluginindex/**"
+      - "scripts/plugin_index/**"
       - ".github/workflows/website.yaml"
   pull_request:
     paths: *paths
@@ -111,3 +114,6 @@ jobs:
       - run: pnpm test
       - name: Check the registry
         run: pnpm check:registry ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+      - name: Verify the signed index
+        working-directory: .
+        run: go run ./scripts/plugin_index -check

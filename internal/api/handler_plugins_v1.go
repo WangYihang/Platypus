@@ -56,6 +56,9 @@ type MarketplaceRow struct {
 	SignatureURL    string
 	ManifestURL     string
 	WasmSHA256Hex   string
+	// ManifestSHA256Hex is empty when the index does not give it; the
+	// signature of the plugin covers the manifest too.
+	ManifestSHA256Hex string
 }
 
 // ArtefactFetcher is the seam install_marketplace uses to fetch the
@@ -103,7 +106,7 @@ func (h *AgentPluginsHandler) WithBulkTasks(tasks *operations.BulkTasks) *AgentP
 // the registration on startup.
 func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rbac *RBAC) {
 	if h.tasks == nil {
-		h.tasks = operations.NewBulkTasks(rbac.storage, h.svc)
+		h.tasks = operations.NewBulkTasks(rbac.storage, h.svc, nil)
 	}
 	if h.systemBundle != nil {
 		h.tasks.SystemKey, _ = fs.ReadFile(h.systemBundle, "publisher.pub")

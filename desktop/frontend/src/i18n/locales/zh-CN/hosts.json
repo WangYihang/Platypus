@@ -82,10 +82,13 @@
         "id": "会话 ID"
     },
     "plugins": {
-        "title": "插件更新",
+        "title": "插件",
         "versionOn": "{{version}}（{{n}} 台）",
         "behind_other": "新版本 {{version}} · {{count}} 台主机待升级 · 现有版本 {{runs}}",
-        "upgradeAll": "全部升级"
+        "upgradeAll": "全部升级",
+        "withdrawn": "版本 {{version}}：{{reason}}",
+        "removeFrom": "请从这些主机上卸载：",
+        "more": "以及另外 {{n}} 台"
     },
     "search": "搜索名称、操作系统或 IP",
     "compare": {

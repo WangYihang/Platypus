@@ -9,6 +9,8 @@ import (
 	"time"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // fakePool builds a pool whose instances carry no wasm (plugin nil),
@@ -42,7 +44,7 @@ func TestPoolSize_DefaultCapAndMemoryBudget(t *testing.T) {
 		{64, 16, poolMemoryBudgetMB / 64},
 	}
 	for _, c := range cases {
-		m := &Manifest{Resources: ManifestResources{MaxMemoryMB: c.mb, MaxInstances: c.maxInst}}
+		m := &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxMemoryMB: c.mb, MaxInstances: c.maxInst}}
 		got := poolSize(m)
 		if got != c.want {
 			t.Errorf("poolSize(mem=%d, max_instances=%d) = %d; want %d", c.mb, c.maxInst, got, c.want)
@@ -53,14 +55,37 @@ func TestPoolSize_DefaultCapAndMemoryBudget(t *testing.T) {
 	}
 }
 
-func TestManifestValidate_MaxInstancesCeiling(t *testing.T) {
-	r := ManifestResources{MaxMemoryMB: 16, MaxInvocationMS: 1000, MaxInstances: MaxManifestInstances + 1}
-	if errs := r.validate(); len(errs) != 1 {
-		t.Errorf("validate() = %v; want the max_instances error", errs)
+// Terminals and transfers last for hours or days. However many there are,
+// a call finds an instance.
+func TestPool_StreamsLeaveOneForCalls(t *testing.T) {
+	m := &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxMemoryMB: 16}, Streams: []pluginbundle.ManifestStream{{}}}
+	if n := poolSize(m); n != pluginbundle.MaxManifestInstances {
+		t.Errorf("poolSize with streams = %d; want %d", n, pluginbundle.MaxManifestInstances)
 	}
-	r.MaxInstances = 1
-	if errs := r.validate(); len(errs) != 0 {
-		t.Errorf("validate() = %v; want none", errs)
+	p := newFakePool(3)
+	var streams []*instance
+	for range 2 {
+		inst, err := p.acquireStream(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		streams = append(streams, inst)
+	}
+	short, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	if _, err := p.acquireStream(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("third stream = %v; want it to wait", err)
+	}
+	if err := p.do(t.Context(), func(*instance) error { return nil }); err != nil {
+		t.Errorf("a call beside the streams: %v", err)
+	}
+	p.release(streams[0], false)
+	if err := p.doStream(t.Context(), func(*instance) error { return nil }); err != nil {
+		t.Errorf("a stream after one ended: %v", err)
+	}
+	// One instance serves both.
+	if err := newFakePool(1).doStream(t.Context(), func(*instance) error { return nil }); err != nil {
+		t.Error(err)
 	}
 }
 

@@ -5,13 +5,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "cmd/platypus-agent/main.go",
-      "func": "main",
-      "score": 41
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "cmd/platypus-cli/plugin_new.go",
       "func": "render",
       "score": 18
@@ -61,14 +54,14 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/plugin/manifest_validate.go",
+      "file": "internal/pluginbundle/manifest_validate.go",
       "func": "(*Manifest).Validate",
       "score": 29
     },
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/plugin/manifest_validate.go",
+      "file": "internal/pluginbundle/manifest_validate.go",
       "func": "(ManifestCapabilities).validate",
       "score": 71
     },
@@ -78,13 +71,6 @@
       "file": "internal/agent/rpc_stream.go",
       "func": "dispatchRPCInner",
       "score": 29
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/agent/serve_link.go",
-      "func": "dispatchAgentStream",
-      "score": 21
     },
     {
       "lang": "go",
@@ -399,7 +385,7 @@
       "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/host/files/FilesChrome.tsx",
       "func": "FilesChrome",
-      "score": 20
+      "score": 18
     },
     {
       "lang": "ts",

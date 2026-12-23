@@ -1,0 +1,8 @@
+---
+import type { InferGetStaticPropsType } from "astro";
+import Blog from "../../layouts/Blog.astro";
+import { blogPaths } from "../../lib/paths.ts";
+export const getStaticPaths = () => blogPaths("en");
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+---
+<Blog {...Astro.props} />

@@ -41,13 +41,13 @@ import (
 	"github.com/jedisct1/go-minisign"
 	"gopkg.in/yaml.v3"
 
-	plugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
+	"github.com/WangYihang/Platypus/scripts/systemkey"
 )
 
 const (
 	pluginsRoot   = "examples/plugins/system"
 	stagedRoot    = "internal/server/sysplugins/embedded/system-plugins"
-	secretPath    = "scripts/.system-signing.secret"
 	publisherName = "untrusted comment: Platypus system publisher"
 )
 
@@ -69,7 +69,7 @@ func main() {
 }
 
 func run(newKey bool) error {
-	sk, err := loadKey(newKey)
+	sk, err := systemkey.Load(newKey)
 	if err != nil {
 		return err
 	}
@@ -79,7 +79,7 @@ func run(newKey bool) error {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(stagedRoot, "publisher.pub"),
-		[]byte(plugin.EncodePublicKey(pk, publisherName)), 0o644); err != nil {
+		[]byte(pluginbundle.EncodePublicKey(pk, publisherName)), 0o644); err != nil {
 		return fmt.Errorf("write publisher.pub: %w", err)
 	}
 
@@ -121,8 +121,8 @@ func run(newKey bool) error {
 		if err := os.MkdirAll(stagedDir, 0o755); err != nil {
 			return err
 		}
-		manifest := plugin.SetKeyID(raw, pk)
-		sig, err := plugin.SignPackage(sk, manifest, wasmBytes)
+		manifest := pluginbundle.SetKeyID(raw, pk)
+		sig, err := pluginbundle.SignPackage(sk, manifest, wasmBytes)
 		if err != nil {
 			return fmt.Errorf("sign %s: %w", ms.ID, err)
 		}
@@ -139,7 +139,7 @@ func run(newKey bool) error {
 		fmt.Printf("  staged %s@%s -> %s\n", ms.ID, ms.Version, stagedDir)
 		staged++
 	}
-	fmt.Printf("staged %d plugin(s) under %s with key %s\n", staged, stagedRoot, plugin.HumanKeyID(pk))
+	fmt.Printf("staged %d plugin(s) under %s with key %s\n", staged, stagedRoot, pluginbundle.HumanKeyID(pk))
 	good, err := verifyStaged(stagedRoot, pk)
 	fmt.Printf("verified: %d staged package(s) have a signature that covers wasm and plugin.yaml\n", good)
 	return err
@@ -169,7 +169,7 @@ func verifyDir(dir string, pk minisign.PublicKey) error {
 	if err != nil {
 		return err
 	}
-	m, err := plugin.ParseManifest(manifest)
+	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
 		return err
 	}
@@ -181,7 +181,7 @@ func verifyDir(dir string, pk minisign.PublicKey) error {
 	if err != nil {
 		return err
 	}
-	if _, err := plugin.VerifyPackage(pk, manifest, wasm, sig); err != nil {
+	if _, err := pluginbundle.VerifyPackage(pk, manifest, wasm, sig); err != nil {
 		return err
 	}
 	if want := filepath.Join(m.ID, m.Version); !strings.HasSuffix(dir, want) {
@@ -212,46 +212,4 @@ func pruneOtherVersions(pluginDir, keep string) error {
 		fmt.Printf("  pruned %s\n", filepath.Join(pluginDir, e.Name()))
 	}
 	return nil
-}
-
-// loadKey reads the system key. A key that is missing, unreadable or not
-// the one compiled into server and agents stops the run, so a batch is
-// never signed with a wrong key by accident; newKey allows a missing or
-// other key, and never replaces one that is there.
-func loadKey(newKey bool) (plugin.SecretKey, error) {
-	where, err := filepath.Abs(secretPath)
-	if err != nil {
-		where = secretPath
-	}
-	data, err := os.ReadFile(secretPath)
-	switch {
-	case errors.Is(err, os.ErrNotExist) && newKey:
-		return makeKey()
-	case errors.Is(err, os.ErrNotExist):
-		return plugin.SecretKey{}, fmt.Errorf("no signing key: looked for the system key %s in %s; "+
-			"copy it there, or pass --new-key to make a new one (then every server and agent has to be rebuilt)",
-			plugin.SystemPublisherKeyID(), where)
-	case err != nil:
-		return plugin.SecretKey{}, fmt.Errorf("read the signing key: %w", err)
-	}
-	sk, err := plugin.DecodeSecretKey(string(data))
-	if err != nil {
-		return plugin.SecretKey{}, fmt.Errorf("the signing key in %s is unreadable: %w", where, err)
-	}
-	if pk := sk.PublicKey(); !newKey && !plugin.IsSystemPublisherKey(pk) {
-		return plugin.SecretKey{}, fmt.Errorf("%s holds the key %s, but servers and agents have %s compiled in; pass --new-key if this is a rotation",
-			where, plugin.HumanKeyID(pk), plugin.SystemPublisherKeyID())
-	}
-	return sk, nil
-}
-
-func makeKey() (plugin.SecretKey, error) {
-	sk, _, err := plugin.GenerateKeyPair()
-	if err != nil {
-		return plugin.SecretKey{}, err
-	}
-	if err := os.MkdirAll(filepath.Dir(secretPath), 0o755); err != nil {
-		return plugin.SecretKey{}, err
-	}
-	return sk, os.WriteFile(secretPath, []byte(plugin.EncodeSecretKey(sk)), 0o600)
 }

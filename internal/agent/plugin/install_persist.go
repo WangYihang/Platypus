@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 
 	"github.com/jedisct1/go-minisign"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // persistInstallBytes writes the three artefacts atomically into
@@ -15,7 +17,7 @@ import (
 // failed install never leaves a stray .tmp tree behind. Operates on
 // already-loaded bytes so it's reusable from both the streaming
 // install path and the system-plugin bootstrap.
-func (r *Registry) persistInstallBytes(pluginID, version string, m *Manifest, manifestBytes, wasmBytes, sigBytes []byte) error {
+func (r *Registry) persistInstallBytes(pluginID, version string, m *pluginbundle.Manifest, manifestBytes, wasmBytes, sigBytes []byte) error {
 	dir := r.paths.VersionDir(pluginID, version)
 	tmp := dir + ".tmp"
 	if err := os.RemoveAll(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -66,7 +68,7 @@ func (r *Registry) persistPublisherKey(keyID string, pubkeyBytes []byte) error {
 	if keyID == "" || len(pubkeyBytes) == 0 {
 		return errors.New("empty publisher key")
 	}
-	pk, gotID, err := LoadPublicKeyFromBytes(pubkeyBytes)
+	pk, gotID, err := pluginbundle.LoadPublicKeyFromBytes(pubkeyBytes)
 	if err != nil {
 		return err
 	}
@@ -77,8 +79,8 @@ func (r *Registry) persistPublisherKey(keyID string, pubkeyBytes []byte) error {
 		return fmt.Errorf("mkdir publishers: %w", err)
 	}
 	dest := r.paths.PublisherKeyFile(keyID)
-	if stored, _, err := LoadPublicKey(dest); err == nil {
-		if sameMinisignKey(stored, pk) {
+	if stored, _, err := pluginbundle.LoadPublicKey(dest); err == nil {
+		if pluginbundle.PublicKeyLine(stored) == pluginbundle.PublicKeyLine(pk) {
 			return nil
 		}
 		return fmt.Errorf("%w: key id %s", ErrPublisherKeyConflict, keyID)
@@ -100,7 +102,7 @@ func (r *Registry) persistPublisherKey(keyID string, pubkeyBytes []byte) error {
 // writing to the catalog yet. Returning the *loaded lets the caller
 // decide whether to commit (catalog upsert + registry insert) or
 // rewind (close + remove on-disk state).
-func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *Manifest, pk minisign.PublicKey) (*loaded, error) {
+func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *pluginbundle.Manifest, pk minisign.PublicKey) (*loaded, error) {
 	stateDir := r.paths.StateDir(e.ID)
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return nil, fmt.Errorf("mkdir state: %w", err)
@@ -109,7 +111,7 @@ func (r *Registry) hotLoad(ctx context.Context, e CatalogEntry, m *Manifest, pk 
 	opts := r.options
 	opts.fillDefaults()
 
-	granted := map[CapabilityID]bool{CapLog: true}
+	granted := map[pluginbundle.CapabilityID]bool{pluginbundle.CapLog: true}
 	for _, g := range e.GrantedCapabilities {
 		granted[g] = true
 	}

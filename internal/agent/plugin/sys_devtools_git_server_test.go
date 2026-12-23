@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/devtools"
 	"github.com/WangYihang/Platypus/internal/gitrepos"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -74,7 +75,7 @@ func newHome(t *testing.T, files map[string]string) string {
 }
 
 func TestSysDevtoolsLinux_CollectedByServer(t *testing.T) {
-	reg := installSourceInventoryPluginCaps(t, "sys-devtools-linux", inventory.DeveloperToolsPluginID, "sys_devtools_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
+	reg := installSourceInventoryPluginCaps(t, "sys-devtools-linux", inventory.DeveloperToolsPluginID, "sys_devtools_linux.wasm", []pluginbundle.CapabilityID{"exec", "fs.read"})
 	home := newHome(t, map[string]string{".pyenv/versions/3.12.1/bin/": "", ".pyenv/version": "3.12.1\n"})
 	tools, found := serverCollects[devtools.Tool](t, reg, storage.InventoryKindDeveloperTools, filepath.Base(home))
 	want := devtools.Tool{Tool: "python", Version: "3.12.1", Path: home + "/.pyenv/versions/3.12.1", Source: "pyenv", User: filepath.Base(home), Default: true}

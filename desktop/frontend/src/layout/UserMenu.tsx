@@ -37,7 +37,7 @@ export default function UserMenu({ user, serverURL }: Props) {
     }
 
     const popoverContent = (
-        <PopoverContent align="end" className="w-[220px] p-1">
+        <PopoverContent align="end" aria-label={user.username} className="w-[220px] p-1">
             <div className="mb-2 pb-2 border-b border-border px-2 pt-1">
                 <div className="font-semibold text-text-primary text-sm">
                     {user.username}
@@ -81,7 +81,7 @@ export default function UserMenu({ user, serverURL }: Props) {
                     data-testid="user-menu-trigger"
                     className="rounded-full text-xs font-semibold max-md:size-9"
                 >
-                    {initials}
+                    <span aria-hidden>{initials}</span>
                 </Button>
             </PopoverTrigger>
             {popoverContent}

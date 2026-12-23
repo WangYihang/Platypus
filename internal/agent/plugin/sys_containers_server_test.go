@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -26,11 +26,11 @@ func TestSysContainersLinux_Scope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plugin.ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := m.DeclaredCapabilities(); !slices.Equal(got, []plugin.CapabilityID{"log", "exec", "fs.read"}) {
+	if got := m.DeclaredCapabilities(); !slices.Equal(got, []pluginbundle.CapabilityID{"log", "exec", "fs.read"}) {
 		t.Errorf("capabilities = %v; want exec, fs.read, and log, which all have", got)
 	}
 	want := []string{
@@ -49,7 +49,7 @@ func TestSysContainersLinux_StartsNothing(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil || os.Geteuid() != 0 {
 		t.Skip("needs the docker command, and root for sockets in /run")
 	}
-	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
+	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []pluginbundle.CapabilityID{"exec", "fs.read"})
 	var connected atomic.Int32
 	for _, path := range []string{"/run/docker.sock", "/run/cri-dockerd.sock", "/run/podman/podman.sock"} {
 		if _, err := os.Lstat(path); err == nil {
@@ -101,7 +101,7 @@ func TestSysContainersLinux_StartsNothing(t *testing.T) {
 // against the real plugin and compares it with what Docker on this
 // machine says, if there is one.
 func TestSysContainersLinux_CollectedByServer(t *testing.T) {
-	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []plugin.CapabilityID{"exec", "fs.read"})
+	reg := installSourceInventoryPluginCaps(t, "sys-containers-linux", inventory.ContainersPluginID, "sys_containers_linux.wasm", []pluginbundle.CapabilityID{"exec", "fs.read"})
 	ctx := context.Background()
 	db, host := serverWithHost(t, "agent-containers")
 	before, _ := dockerContainers() // without Docker the test ends below

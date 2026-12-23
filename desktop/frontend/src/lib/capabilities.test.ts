@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 // The agent decides which capabilities exist.
-import manifest from "../../../../internal/agent/plugin/manifest.go?raw";
+import manifest from "../../../../internal/pluginbundle/manifest.go?raw";
 import { CAPABILITY_COLLECTIONS, capabilityMeta } from "./capabilities";
 
 const families = [...manifest.matchAll(/CapabilityID = "([^"]+)"/g)].map((m) => m[1]);

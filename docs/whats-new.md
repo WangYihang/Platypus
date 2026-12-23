@@ -1,8 +1,8 @@
 # What is new since 2.0.0-rc.1
 
-What the main branch has and the release v2.0.0-rc.1 does not. It is not
-released yet. This page is the overview; every change, with its routes and
-settings, is in the [changelog](../CHANGELOG.md).
+What the next release has and v2.0.0-rc.1 does not. This page is the overview;
+every change, with its routes and settings, is in the
+[changelog](../CHANGELOG.md).
 
 **(updated agent)** marks what the agent of rc.1 cannot do.
 [Upgrade the agents](upgrading.md#agents-of-v200-rc1) of all hosts at once.
@@ -12,9 +12,13 @@ settings, is in the [changelog](../CHANGELOG.md).
 These change something you may rely on. [Upgrading](upgrading.md) has the
 steps for each deployment.
 
+- **Upgrade even if you need nothing below.** Many security problems of rc.1
+  are fixed, some of them serious; the [changelog](../CHANGELOG.md) marks them
+  with "(security)".
+- **Back up first.** Migrations only go forward: to go back you need the backup.
 - **Upgrade the agents soon after the server.** Agents enrolled with rc.1
   have certificates of 30 days that they cannot renew, and most cannot
-  upgrade themselves: **Upgrade agents** fails for them. Newer agents get 90
+  upgrade themselves: **Upgrade…** fails for them. Newer agents get 90
   days, renew them and upgrade themselves. See
   [agents of rc.1](upgrading.md#agents-of-v200-rc1).
 - **Viewers no longer read files.** Listing, previewing and downloading files
@@ -27,8 +31,17 @@ steps for each deployment.
 - **One agent per data directory.** A second one exits. To move a host to
   another server, stop its agent before you run the install command. See
   [one agent per data directory](agent-link.md#one-agent-per-data-directory).
+- **An agent that is installed again waits for approval**, as a new host. When
+  you approve it, you choose whether it takes the place of the old one. See
+  [host records and approval](agent-link.md#host-records-and-approval).
+- **Agents never go back to an older version by themselves.** To go back,
+  install the old one again.
+- **No agent for MIPS and 32-bit FreeBSD any more.** One that is there keeps
+  running and gets no new version.
 - **Scripts:** every list has pages, of 50 rows by default, and every error is
   JSON with a stable `code`. See [Using the REST API](api.md).
+  `/api/v1/auth/token` answers 410 once there is an admin: use an access token.
+  When an admin resets a password, the access tokens of that user end.
 - **Plugins:** an upgrade that asks for more permissions waits for your
   approval. A new server refuses plugins of unknown publishers; one that you
   upgrade keeps accepting them until you turn that off. See
@@ -38,6 +51,9 @@ steps for each deployment.
   keep running where they are, but no longer install: sign them again before
   you upgrade, also those in `<data-dir>/system-plugins/`. See
   [signatures](plugins/SECURITY.md).
+- **A plugin index of your own:** add `wasm_sha256_hex` to every version that
+  has none. Without it a version is listed, but no longer installs. See
+  [setting up a marketplace](plugins/USERS.md#setting-up-a-marketplace).
 - **Stored results of the configuration audit:** the upgrade masks the
   passwords in command lines in them, which cannot be undone. Backups made
   before it still contain them. With several servers, do
@@ -46,6 +62,8 @@ steps for each deployment.
 - **PostgreSQL:** the server opens at most 30 connections. Raise
   `--database-max-connections` if you need more. See
   [configuration](configuration.md).
+- **Several servers:** `PLATYPUS_REPLICA_SECRET` needs at least 32 bytes; with a
+  shorter one the server does not start.
 - **The mesh** stays on in a deployment that you upgrade and is off in a new
   one. No host needs it, so you can turn it off. See
   [the mesh](agent-link.md#the-mesh).
@@ -60,9 +78,15 @@ steps for each deployment.
   days. On Linux also what the host waited for, which services were busy, and
   which processes the kernel ended for lack of memory.
 - [Alerts](alerts.md) for a new SSH key, a login after many failed ones, a new
-  serious finding and memory that ran out (updated agent). Off at first: many
-  failed logins, a host that is offline, a disk, memory or CPU at its limit
-  (updated agent), and failing hardware.
+  serious finding, failing hardware, a failed service, a problem with a backup
+  and memory that ran out (updated agent). Off at first: many failed logins, a
+  host that is offline, and a disk, memory or CPU at its limit (updated agent).
+- [Problems](inventory/health.md#problems): what is broken on all hosts, in one
+  list. [Services](inventory/health.md#services) that failed or keep restarting,
+  [backups](inventory/health.md#backups) that are missing, too old or much smaller
+  than before, and the hardware below. What you know of can be marked as expected.
+- [Disk space](hosts.md#disk-space) (updated agent): what uses the space of a
+  file system, when you ask for it.
 - [Channels](alerts.md#channels) send them to Slack, Feishu / Lark, Telegram,
   WeCom, DingTalk, Discord, email, phones (ntfy, Gotify, Bark) or a webhook. A
   channel can also be told [when a host goes online or
@@ -77,34 +101,36 @@ steps for each deployment.
 
 All of these are for Linux hosts.
 
-- [SSH](host-inventory.md#ssh-audit): keys, settings and what is wrong with
-  them. [Logins](host-inventory.md#login-timeline): who logged in, who failed
+- [SSH](inventory/access.md#ssh-audit): keys, settings and what is wrong with
+  them. [Logins](inventory/access.md#login-timeline): who logged in, who failed
   and who used sudo.
-- [Autostart](host-inventory.md#autostart): what starts by itself. Who owns a
+- [Autostart](inventory/software.md#autostart): what starts by itself. Who owns a
   file, and the checks for that, need an updated agent.
-  [Containers](host-inventory.md#containers): what runs in Docker, Podman and
+  [Containers](inventory/software.md#containers): what runs in Docker, Podman and
   containerd, and what weakens the isolation.
-- [Network](host-inventory.md#network): the process, user, service and
+- [Network](inventory/network.md#network): the process, user, service and
   container behind each open port.
-- [Network security](host-inventory.md#network-security):
+- [Network security](inventory/network.md#network-security):
   what other hosts can reach, what the firewall closes, who answers DNS
   questions, and which certificates expire. Nothing is scanned.
-- [Credential files](host-inventory.md#credential-files): who
+- [Credential files](inventory/access.md#credential-files): who
   can read or change the files that tools keep keys and tokens in. None of
   them is opened.
-- [Hardware](host-inventory.md#hardware): processor, memory,
-  disks, devices and kernel modules, and checks for a RAID without a disk,
-  failing memory or a pending reboot.
-- [Developer tools](host-inventory.md#developer-tools): every
+- [Hardware](inventory/health.md#hardware): processor, memory,
+  disks and what they say about themselves, arrays, devices and kernel modules,
+  and checks for a failing disk, a RAID without a disk, failing memory or a
+  pending reboot. The health of disks needs `smartctl` and an agent that runs as
+  root, and was not verified on a physical disk.
+- [Developer tools](inventory/software.md#developer-tools): every
   version of Python, Node.js, Go, Java and others, and which one is used.
-  [Repositories](host-inventory.md#git-repositories): where
+  [Repositories](inventory/software.md#git-repositories): where
   Git repositories are, their branch and remote, and which have a credential
   in their configuration. No tool is started and git is not run.
-- [File integrity](host-inventory.md#file-integrity): which important files
+- [File integrity](inventory/changes.md#file-integrity): which important files
   changed, line by line, until somebody accepts it. Package updates are told
   apart, and an alert opens for the serious ones. The content of password files
   and private keys stays on the host.
-- [Machines on the networks](host-inventory.md#machines-on-the-networks) of your
+- [Machines on the networks](inventory/network.md#machines-on-the-networks) of your
   hosts, and which have no agent. Off until you switch it on. Nothing is sent
   into the network.
 - The security scan notices processes and kernel modules that are missing from
@@ -112,7 +138,7 @@ All of these are for Linux hosts.
 
 And for every host:
 
-- [Compare](host-inventory.md#comparing-hosts) up to 10 hosts, differences
+- [Compare](inventory/changes.md#comparing-hosts) up to 10 hosts, differences
   first. [Search](host-inventory.md#fleet-search-and-export) variables,
   commands, SSH keys and logins on all of them.
 - A [report](host-report.md) puts what is known about a host in one file, to
@@ -126,6 +152,13 @@ And for every host:
   install a plugin or set a tag on up to 500 hosts. A
   [bulk task](hosts.md#bulk-tasks) has a page with the outcome of each host,
   goes on when you close it, and retries what failed.
+
+## Reach services behind a host
+
+- [Port forwarding](port-forwarding.md) (updated agent): connect a port of your
+  computer to a database or an admin page in a host's network, with
+  `platypus-cli`. Off until an administrator turns it on for the server, and a
+  project turns it on and lists the targets.
 
 ## Terminal and files
 

@@ -32,6 +32,10 @@ const ANSWERS: Record<string, () => unknown> = {
     }),
     "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2 }, unknown: { hosts: 0, online: 0 }, database: true }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
+    problems: () => ({
+        problems: [], counts: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, kinds: {}, hosts: 0, expected: 0, can_mark: false,
+        coverage: [], all_kinds: ["hardware"],
+    }),
     "alerts/summary": () => ({ open: 0, by_severity: {}, failing_channels: 0 }),
     "agent_upgrades/summary": () => ({ hosts: [] }),
     "plugins/updates": () => ({ plugins: [] }),

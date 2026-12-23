@@ -18,7 +18,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
@@ -71,7 +70,6 @@ func errorOf(status int, body string) (apierror.Body, bool) {
 func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	t.Helper()
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("0123456789abcdef", 4))
-	core.Ctx = app.New(nil)
 	f := newAgentRouteFixture(t, "err-agent")
 	db, rbac, links := f.DB, f.RBAC, core.NewAgentLinkService()
 	pkiSvc := pki.New(db)
@@ -96,19 +94,20 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1AlertRoutes(r, db, rbac, func(string) {}, alerts.NewChannels(db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil))
 	RegisterV1ProjectSessionsRoutes(r, NewSessionsV2Handler(links), rbac)
 	RegisterV1EnrollmentTokenRoutes(r, NewEnrollmentTokensHandler(db, enroll), rbac)
-	RegisterV1EnrollmentPresetRoutes(r, NewEnrollmentPresetsHandler(db), rbac)
+	RegisterV1EnrollmentPresetRoutes(r, NewEnrollmentPresetsHandler(db, nil), rbac)
 	RegisterV1ProjectSecretRoutes(r, NewProjectSecretsHandler(db), rbac)
 	RegisterV1AccountPATRoutes(r, NewAccountPATHandler(db, rbac.verifier), rbac)
 	RegisterV1AdminRolesRoutes(r, NewAdminRolesHandler(db), rbac)
-	RegisterV1InstallTokenRoutes(r, NewInstallTokensHandler(db, enroll, "https://dist.test"), rbac)
+	RegisterV1InstallTokenRoutes(r, NewInstallTokensHandler(db, enroll, "https://dist.test", nil), rbac)
 	RegisterV1SystemPluginsRoutes(r, NewSystemPluginsHandler(nil), rbac)
 	RegisterV1AgentUpgradeRoutes(r, NewAgentUpgradeHandler(links), rbac)
-	RegisterV2BulkRPCRoutes(r, links, rbac)
+	RegisterV2BulkRPCRoutes(r, links, rbac, nil)
 	RegisterV1FleetUpgradeRoutes(r, fleetHandlerForAuthzTest(db, links), rbac)
 	RegisterV1AgentPluginRoutes(r, NewAgentPluginsHandler(links), rbac)
 	RegisterV1PluginPublisherRoutes(r, rbac)
 	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(catalog), rbac)
 	RegisterV2TerminalRoute(r, links, rbac, nil)
+	RegisterV1TunnelRoutes(r, rbac, operations.NewTunnels(db, links, settings.New(db, nil)))
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), rbac)
 	RegisterV2FileRoutes(r, links, rbac)
 	cancels := NewTransferCancelRegistry()

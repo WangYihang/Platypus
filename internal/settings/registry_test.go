@@ -3,12 +3,14 @@ package settings_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
+	"github.com/WangYihang/Platypus/internal/website"
 )
 
 func newTestDB(t *testing.T) *storage.DB {
@@ -169,8 +171,8 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 35 {
-		t.Fatalf("len = %d, want 35", len(descs))
+	if len(descs) != 44 {
+		t.Fatalf("len = %d, want 44", len(descs))
 	}
 
 	byKey := map[string]settings.SettingDescriptor{}
@@ -277,6 +279,31 @@ func TestRegistry_InventoryLifecycleSettings(t *testing.T) {
 	for _, d := range descs {
 		if d.Key == settings.KeyInventoryHistoryRetentionDays && (d.Effective != int64(7) || d.DefaultValue != int64(180)) {
 			t.Fatalf("descriptor = %+v", d)
+		}
+	}
+}
+
+// The official plugin directory is a setting only where the website has an
+// address, and off by default.
+func TestRegistry_PluginsOfficialIndex(t *testing.T) {
+	defer func(was string) { website.Address = was }(website.Address)
+	for address, want := range map[string]bool{"": false, "https://example.org": true} {
+		website.Address = address
+		db := newTestDB(t)
+		seedAdminUser(t, db, "admin")
+		reg := settings.New(db, nil)
+		descs, err := reg.DescribeAll(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(descs, func(d settings.SettingDescriptor) bool { return d.Key == settings.KeyPluginsOfficialIndex }); got != want {
+			t.Errorf("website %q: listed = %v", address, got)
+		}
+		if reg.PluginsOfficialIndex() {
+			t.Error("on by default")
+		}
+		if err := reg.Set(t.Context(), settings.KeyPluginsOfficialIndex, "true", "admin"); (err == nil) != want || reg.PluginsOfficialIndex() != want {
+			t.Errorf("website %q: set = %v, on = %v", address, err, reg.PluginsOfficialIndex())
 		}
 	}
 }

@@ -49,6 +49,10 @@ type rpcBucket struct {
 // names.
 var memberNameRateConfig = rpcRateConfig{burst: 20, rate: time.Minute, maxKey: 4096}
 
+// tunnelConnectRateConfig limits connecting tunnels from one address, right
+// code or not: 60 at once, then one a second.
+var tunnelConnectRateConfig = rpcRateConfig{burst: 60, rate: time.Second, maxKey: 4096}
+
 func newRPCThrottle() *rpcThrottle { return newThrottle(defaultRPCRateConfig) }
 
 func newThrottle(cfg rpcRateConfig) *rpcThrottle {

@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // inspectRequest carries the manifest of a plugin the operator built
@@ -23,13 +23,15 @@ type inspectRequest struct {
 // inspectResponse is the parsed manifest. KeyIDError is set when the
 // manifest's signature.key_id does not name the supplied public key.
 type inspectResponse struct {
-	*agentplugin.BundleInfo
+	*pluginbundle.BundleInfo
 	// Set when the manifest's key id does not name the public key.
 	KeyIDError string `json:"key_id_error,omitempty"`
 	// PublisherStatus is how the server would classify the public key
 	// in an install of this plugin (#475): system, trusted,
 	// marketplace or unknown. Absent without a usable key.
 	PublisherStatus string `json:"publisher_status,omitempty" enums:"system,trusted,marketplace,unknown"`
+	// WithdrawnReason is set if the plugin index withdrew the version.
+	WithdrawnReason string `json:"withdrawn_reason,omitempty"`
 }
 
 // InspectPluginManifest handles POST /api/v1/plugins/inspect.
@@ -40,7 +42,8 @@ type inspectResponse struct {
 // @Description them before an install from files. With publisher_pubkey, also checks
 // @Description that the manifest's signature.key_id names that key (key_id_error when
 // @Description not) and returns publisher_status, how an install would classify the key
-// @Description (system, trusted, marketplace or unknown). Touches no agent and stores
+// @Description (system, trusted, marketplace or unknown). withdrawn_reason says why the
+// @Description plugin index withdrew this version, if it did. Touches no agent and stores
 // @Description nothing; the agent verifies the signature at install time.
 // @ID          inspect_plugin
 // @Tags        plugins
@@ -73,17 +76,20 @@ func inspectManifest(c *gin.Context, ops *operations.Service) {
 		badRequest(c, "manifest_b64: %s", err)
 		return
 	}
-	info, err := agentplugin.InspectBundle(manifest, []byte(body.PublisherPubkey))
+	info, err := pluginbundle.InspectBundle(manifest, []byte(body.PublisherPubkey))
 	switch {
-	case errors.Is(err, agentplugin.ErrPublisherKeyIDMismatch):
+	case errors.Is(err, pluginbundle.ErrPublisherKeyIDMismatch):
 		c.JSON(http.StatusOK, inspectResponse{BundleInfo: info, KeyIDError: fmt.Sprintf(
 			"plugin.yaml names publisher key %s, but this public key is %s", info.ManifestKeyID, info.PublisherKeyID)})
 	case err != nil:
 		badRequest(c, "%s", err)
 	default:
 		out := inspectResponse{BundleInfo: info}
-		if ops != nil && info.PublisherKeyID != "" {
-			out.PublisherStatus = ops.PublisherKeyStatus(c.Request.Context(), []byte(body.PublisherPubkey), info.ID)
+		if ops != nil {
+			out.WithdrawnReason = ops.WithdrawnVersions(c.Request.Context(), info.ID)[info.Version]
+			if info.PublisherKeyID != "" {
+				out.PublisherStatus = ops.PublisherKeyStatus(c.Request.Context(), []byte(body.PublisherPubkey), info.ID)
+			}
 		}
 		c.JSON(http.StatusOK, out)
 	}

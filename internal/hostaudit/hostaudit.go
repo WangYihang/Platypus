@@ -35,6 +35,16 @@ type Rule struct {
 	ID, Title, Description, Remediation string
 }
 
+// Rule returns the rule with this ID, the zero one if there is none.
+func (r Ruleset) Rule(id string) Rule {
+	for _, rule := range r.Rules {
+		if rule.ID == id {
+			return rule
+		}
+	}
+	return Rule{}
+}
+
 // Hit is one place a rule applies to.
 type Hit struct{ Severity, Confidence, Evidence string }
 
@@ -109,6 +119,19 @@ func (rs Ruleset) finding(r Rule, hits []Hit) *storage.AuditFinding {
 			Title: r.Title, Description: description, Evidence: strings.Join(lines, "\n"), Remediation: r.Remediation,
 		},
 	}
+}
+
+// Problems returns a problem of item for each rule that has a hit, with the
+// evidence as its detail. name is what people call the item.
+func (rs Ruleset) Problems(item, name string, all Hits) []*storage.Problem {
+	var out []*storage.Problem
+	for _, f := range rs.Findings(all) {
+		out = append(out, &storage.Problem{
+			Item: item, Name: name, Problem: strings.TrimPrefix(f.CheckID, rs.Prefix), Severity: f.Severity, Title: f.Title,
+			Detail: strings.ReplaceAll(f.Evidence, "\n", "; "),
+		})
+	}
+	return out
 }
 
 // ConfidenceRank orders confidences, the best supported highest.

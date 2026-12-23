@@ -109,7 +109,11 @@
         "behindSomeOffline_one": "{{version}}, {{count}} host behind, {{offline}} of them offline.",
         "behindSomeOffline_other": "{{version}}, {{count}} hosts behind, {{offline}} of them offline.",
         "reviewUpgrades": "Review upgrades…",
-        "more": "{{n}} more"
+        "more": "{{n}} more",
+        "withdrawn_one": "{{count}} plugin was withdrawn",
+        "withdrawn_other": "{{count}} plugins were withdrawn",
+        "withdrawnWhy_one": "{{version}} is on {{count}} host: {{reason}}",
+        "withdrawnWhy_other": "{{version}} is on {{count}} hosts: {{reason}}"
     },
     "noHosts": {
         "title": "No hosts yet",

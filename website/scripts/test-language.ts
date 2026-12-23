@@ -188,7 +188,7 @@ const tests: Record<string, () => Promise<void>> = {
         assert.equal(await page.locator("html").getAttribute("lang"), "en");
     }),
     "The button keeps the section": () => bothWays(async ({ page, open, is, zh, what }) => {
-        for (const [url, block, below] of [["/docs/alerts/", ".md h3 >> nth=6", 150], ["/docs/deploy-kubernetes/", ".md h2 >> nth=4", 300], ["/docs/hosts/", ".md h2 >> nth=6", -60], ["/docs/terminal/", ".md h2 >> nth=1", 40], ["/platforms/", "#main .features h2", 700], ["/features/", "#main h3 >> nth=4", 30]] as const) {
+        for (const [url, block, below] of [["/docs/alerts/", ".md h3 >> nth=6", 150], ["/docs/deploy-kubernetes/", ".md h2 >> nth=4", 300], ["/docs/hosts/", ".md h2 >> nth=4", -60], ["/docs/terminal/", ".md h2 >> nth=1", 40], ["/platforms/", "#main .features h2", 700], ["/features/", "#main h3 >> nth=4", 30]] as const) {
             await open(zh + url); await read(page, block, below);
             const before = await place(page);
             assert.ok(before.y > 300 && before.section > 0, `${what} ${url}: in the middle`);
@@ -232,27 +232,30 @@ const tests: Record<string, () => Promise<void>> = {
         await is(other(`${zh}/docs/hosts/#bulk-tasks`));
     }),
     "Back and a reload after the button": () => bothWays(async ({ page, open, is, zh, what }) => {
-        await open(`${zh}/docs/alerts/`); await read(page, ".md h2 >> nth=4", 100);
-        // The browser's own work, which can be some pixels off once the font is
-        // there. After a reload it now and then misses by a few hundred, with or
-        // without the script, when the pictures come late.
-        const { y } = await place(page), same = async (y: number, step: string, off = 40) => { const now = (await place(page)).y; assert.ok(Math.abs(now - y) <= off, `${what}, ${step}: ${y} became ${now}`); };
-        await press(page); await is(other(`${zh}/docs/alerts/`));
+        await open(`${zh}/docs/deploy-kubernetes/`); await read(page, ".md h2 >> nth=4", 100);
+        // The browser itself goes back to the place, by a smooth scroll that ends about a second after loading.
+        const { y } = await place(page), same = async (y: number, step: string) => {
+            await page.waitForFunction((y) => Math.abs(scrollY - y) <= 40, y, { timeout: 10_000 }).catch(() => {});
+            await still(page);
+            const now = (await place(page)).y;
+            assert.ok(Math.abs(now - y) <= 40, `${what}, ${step}: ${y} became ${now}`);
+        };
+        await press(page); await is(other(`${zh}/docs/deploy-kubernetes/`));
         await read(page, ".md h2 >> nth=1", 0);
         const there = (await place(page)).y;
-        await page.goBack(); await is(`${zh}/docs/alerts/`); await same(y, "back");
-        await page.goForward(); await is(other(`${zh}/docs/alerts/`)); await same(there, "forward");
-        await page.reload(); await is(other(`${zh}/docs/alerts/`)); await same(there, "reload", 600);
+        await page.goBack(); await is(`${zh}/docs/deploy-kubernetes/`); await same(y, "back");
+        await page.goForward(); await is(other(`${zh}/docs/deploy-kubernetes/`)); await same(there, "forward");
+        await page.reload(); await is(other(`${zh}/docs/deploy-kubernetes/`)); await same(there, "reload");
         // The place was for one click only.
-        await open("/v1/"); await open(other(`${zh}/docs/alerts/`)); assert.equal((await place(page)).y, 0, `${what}: opened again`);
+        await open("/v1/"); await open(other(`${zh}/docs/deploy-kubernetes/`)); assert.equal((await place(page)).y, 0, `${what}: opened again`);
     }),
     "A translation with other headings opens at the top": () => bothWays(async ({ page, open, is, zh, what }) => {
-        const url = other(`${zh}/docs/alerts/`);
+        const url = other(`${zh}/docs/deploy-kubernetes/`);
         await page.route((u) => u.pathname === BASE + url, async (route) => {
             const response = await route.fetch();
             await route.fulfill({ response, body: (await response.text()).replace(/<h3 id.*?<\/h3>/s, "") });
         });
-        await open(`${zh}/docs/alerts/`); await read(page, ".md h2 >> nth=5", 40); await press(page); await is(url);
+        await open(`${zh}/docs/deploy-kubernetes/`); await read(page, ".md h2 >> nth=5", 40); await press(page); await is(url);
         assert.equal((await place(page)).y, 0, what);
     }),
     "The page is in place when it is first seen": () => bothWays(async ({ page, open, is, zh, what }) => {
@@ -262,9 +265,9 @@ const tests: Record<string, () => Promise<void>> = {
             const look = () => { if (document.body && document.documentElement.style.visibility !== "hidden") window.seen.push(Math.round(scrollY)); requestAnimationFrame(look); };
             requestAnimationFrame(look);
         });
-        await open(`${zh}/docs/alerts/`); await read(page, ".md h2 >> nth=4", 100);
+        await open(`${zh}/docs/deploy-kubernetes/`); await read(page, ".md h2 >> nth=4", 100);
         await page.route("**/*.woff2", async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue(); });
-        await press(page); await is(other(`${zh}/docs/alerts/`)); await page.waitForTimeout(600);
+        await press(page); await is(other(`${zh}/docs/deploy-kubernetes/`)); await page.waitForTimeout(600);
         const seen = await page.evaluate(() => window.seen);
         assert.ok(seen.length > 5 && Math.min(...seen) > 300, `${what}: seen at ${unique(seen)}`);
     }),
@@ -280,16 +283,16 @@ const tests: Record<string, () => Promise<void>> = {
     }),
     "The place without storage, and in a new tab": async () => {
         await visit({ languages: ["en-US"] }, async ({ context, page, open }) => {
-            await open("/docs/alerts/"); await read(page, ".md h2 >> nth=4");
+            await open("/docs/deploy-kubernetes/"); await read(page, ".md h2 >> nth=4");
             const { x, y } = must(await page.locator("a.language").boundingBox(), "the button"), before = (await place(page)).y;
             const [tab] = await Promise.all([context.waitForEvent("page"), page.mouse.click(x + 5, y + 5, { button: "middle" })]);
             await tab.waitForLoadState(); await tab.waitForTimeout(150);
-            assert.equal(tab.url(), at("/zh/docs/alerts/")); assert.equal((await place(tab)).y, 0);
+            assert.equal(tab.url(), at("/zh/docs/deploy-kubernetes/")); assert.equal((await place(tab)).y, 0);
             assert.equal((await place(page)).y, before);
         });
         await visit({ languages: ["en-US"], storage: false }, async ({ page, open, is }) => {
-            await open("/docs/alerts/"); await read(page, ".md h2 >> nth=4");
-            await press(page); await is("/zh/docs/alerts/"); assert.equal((await place(page)).y, 0);
+            await open("/docs/deploy-kubernetes/"); await read(page, ".md h2 >> nth=4");
+            await press(page); await is("/zh/docs/deploy-kubernetes/"); assert.equal((await place(page)).y, 0);
         });
     },
     "Search on a Chinese page": () => visit({ languages: ["zh-CN"] }, async ({ open, is, page }) => {
@@ -303,8 +306,9 @@ const tests: Record<string, () => Promise<void>> = {
         // Words without spaces between them, and inside of a longer sentence.
         for (const [words, url] of [["磁盘用量", "/zh/plugins/disks/"], ["防火墙规则", "/zh/plugins/firewall/"], ["恢复备份", "/zh/changelog/"], ["反向代理", "/zh/docs/quickstart/"]] as const)
             assert.ok((await search(words)).some((r) => r.url.startsWith(BASE + url)), `${words} finds ${url}`);
-        const found = await search("Helm"), first = found.findIndex((r) => r.english);
-        assert.ok(first > 0 && found.slice(first).every((r) => r.english), "Chinese pages first, then marked English ones");
+        // A page may have no Chinese yet; today every one has.
+        const found = await search("Helm"), chinese = found.filter((r) => !r.english).length;
+        assert.ok(chinese > 0 && found.slice(chinese).every((r) => r.english), "Chinese pages first, then marked English ones");
         assert.ok(found.every((r) => r.english !== r.url.startsWith(`${BASE}/zh/`)));
         assert.ok(!found.some((r) => r.url.startsWith(`${BASE}/docs/install/`)), "a page that exists in Chinese is not listed in English");
     }),

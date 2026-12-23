@@ -44,7 +44,7 @@ func FileSystemUsage() func(ctx context.Context) []*v2pb.FileSystemUsage {
 }
 
 func fileSystemUsage(ctx context.Context) []*v2pb.FileSystemUsage {
-	all := slices.DeleteFunc(fileSystems(ctx, isRemoteFS), func(d fileSystem) bool { return d.usage.Total == 0 })
+	all := slices.DeleteFunc(fileSystems(ctx, IsRemoteFS), func(d fileSystem) bool { return d.usage.Total == 0 })
 	slices.SortStableFunc(all, func(a, b fileSystem) int { return cmp.Compare(b.usage.Total, a.usage.Total) })
 	var out []*v2pb.FileSystemUsage
 	for _, d := range all[:min(len(all), maxFileSystems)] {
@@ -53,9 +53,9 @@ func fileSystemUsage(ctx context.Context) []*v2pb.FileSystemUsage {
 	return out
 }
 
-// isRemoteFS reports whether another machine or a program answers for the
+// IsRemoteFS reports whether another machine or a program answers for the
 // file system. Asking it can block for ever.
-func isRemoteFS(fstype string) bool {
+func IsRemoteFS(fstype string) bool {
 	fs := strings.ToLower(fstype)
 	switch fs {
 	case "nfs", "nfs4", "cifs", "smb3", "smbfs", "afpfs", "webdav", "ceph", "glusterfs", "9p", "afs", "lustre", "beegfs":

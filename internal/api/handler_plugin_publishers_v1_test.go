@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -77,7 +77,7 @@ func TestPluginPublishersRoutes(t *testing.T) {
 	var list pluginPublishersJSON
 	_ = json.Unmarshal(raw, &list)
 	if code != http.StatusOK || len(list.Publishers) != 2 ||
-		list.Publishers[0].KeyID != agentplugin.SystemPublisherKeyID() || list.Publishers[0].Status != "system" ||
+		list.Publishers[0].KeyID != pluginbundle.SystemPublisherKeyID() || list.Publishers[0].Status != "system" ||
 		list.Publishers[1].KeyID != pub.KeyID || list.Publishers[1].Status != "trusted" {
 		t.Fatalf("list: %d %s", code, raw)
 	}

@@ -82,6 +82,16 @@ export const Manifest = z.object({
 });
 export type Manifest = z.infer<typeof Manifest>;
 
+export const PLUGIN_INDEX = "website/data/plugin-index.json";
+/** What the site reads of the signed index; internal/pluginindex has all of it. */
+const PluginIndex = z.object({ plugins: z.array(z.object({
+    plugin_id: z.string(), version: z.string(), repository: z.string(), publisher_pubkey_b64: z.string(), tags: z.array(z.string()),
+    manifest_sha256_hex: z.string(), wasm_sha256_hex: z.string(), signature_sha256_hex: z.string(),
+})) });
+export type PluginIndex = z.infer<typeof PluginIndex>;
+/** Empty until the first one is signed. */
+export const readPluginIndex = (): PluginIndex => (existsSync(path.resolve(REPO, PLUGIN_INDEX)) ? readJson(PluginIndex, PLUGIN_INDEX) : { plugins: [] });
+
 const Probe = z.object({
     method: z.string().optional(), request: z.record(z.string(), z.unknown()).optional(), refresh: z.string().optional(), read: z.string().optional(),
     seed: z.string().optional(), expect: z.string(), contains: z.string().optional(),

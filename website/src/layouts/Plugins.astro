@@ -8,14 +8,14 @@ import { type DirectoryEntry, directory, directoryIn, levelsIn } from "../lib/di
 import { langOf } from "../lib/i18n.ts";
 import { keys, must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
-import { BASE } from "../../site.config.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const en = lang === "en";
 const entries = directoryIn(lang);
 const of = (kind: DirectoryEntry["kind"]) => entries.filter((p) => p.kind === kind);
 const builtin = of("builtin"), others = of("registry"), examples = of("example");
-const w = words("plugins", lang, { functions: builtin.length, packages: builtin.flatMap((p) => p.packages).length }), t = w.list;
+const w = words("plugins", lang, { repository: REPOSITORY, functions: builtin.length, packages: builtin.flatMap((p) => p.packages).length }), t = w.list;
 const n = (text: string, list: unknown[]) => text.replace("{n}", String(list.length));
 const categories = keys(w.categories).filter((c) => entries.some((p) => p.category === c));
 const systems = ["Linux", "macOS", "Windows"];

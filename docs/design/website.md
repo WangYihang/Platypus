@@ -34,8 +34,9 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/`, `/zh/platforms/` (Compatibility) | Does it run on my system, which versions work together, what does each feature do there | `.goreleaser.yaml`, `desktop.yaml`, `.release.json`, manifests, `platforms.yaml`, `results.json`, `since.json`; the words in `src/i18n` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
-| `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry; the words in `src/i18n` |
-| `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
+| `/blog/`, `/blog/<slug>/`, and both below `/zh/` | News, such as a release. Each language has an Atom feed, `atom.xml`. Not there, and not linked, while no post is published | `website/blog/`, see [writing a post](#writing-a-post) |
+| `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the signed index; the words in `src/i18n` |
+| `/plugins/index.json`, `.minisig` | The signed index a server reads. There is none yet | `data/plugin-index.json`, which the maintainer signs ([plugin-directory.md](plugin-directory.md)) |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
 | `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the sponsors from Open Collective |
 | `/usage-statistics/`, `/zh/usage-statistics/` | What a server sends if its administrator agrees, what the numbers show, how to delete it ([design](usage-statistics.md)) | The totals from the receiver, asked by the build, or `data/usage.json`; the fields from `internal/usage/fields.json`; the words in `src/i18n` |
@@ -57,6 +58,8 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 ## Pictures
 
 Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. A link leads to the features page, which shows other screens, so that no picture is seen twice. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
+
+A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and the English one if there is none. The same run takes both: it changes the language of the page as it stands. It needs a Chinese font on the machine; the ones in the repository were taken with Noto Sans CJK.
 
 ## The cells of the platform table
 
@@ -121,7 +124,7 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 ## Chinese
 
-The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
+The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do all docs of the main branch that `data/docs.yaml` lists, as `docs/zh/<file>`. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
 
 What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: the functions, what each plugin reads and needs, its limits, what the tests recorded, the permissions and their risk. It cannot be in `plugin.yaml`, which is signed. The text of the author stays English, and so does a plugin by somebody else.
 
@@ -135,7 +138,7 @@ The headings of the Chinese docs pages get the ids of the English ones, so a lin
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
 
-**Adding a guide.** The other guides change too often for that rule, so a translation of them may stay behind.
+**Adding a guide.** The website is for people who use Platypus. Guides for plugin authors and contributors are not in `data/docs.yaml`: they stay on GitHub, in English only. The other guides change too often for that rule, so a translation of them may stay behind.
 
 1. Translate `docs/<file>` into `docs/zh/<file>`, with the same path below it, the same headings in the same order and the same blocks of commands. The file must be in `data/docs.yaml`. Links are those that work on GitHub; the website leads them to the Chinese pages.
 2. Run `pnpm zh:done docs/zh/<file>` in `website/`. It writes the hash and the day into `zh.json`. Without it `pnpm check` fails, once, for whoever adds the guide.
@@ -143,9 +146,16 @@ The headings of the Chinese docs pages get the ids of the English ones, so a lin
 
 When the English changes later, `pnpm check` passes and lists the guide as older. Its page says at the top that the English version is newer, with a link and the day of the version it was translated from. After bringing it up to date, run step 2 again; `pnpm zh:done` without a name does not touch guides. A link to a heading that moved is listed too, and does not fail, as long as the guide at one end of it is older.
 
+## Writing a post
+
+1. Write `website/blog/<slug>.md` in English and `website/blog/zh/<slug>.md` in Chinese, with the same headings in the same order. The slug is the address: small letters, digits and hyphens. The front matter is `title`, `description`, `date`, `draft` and, if you like, `author`. The title is not repeated in the text.
+2. Links to docs and pictures are written as on GitHub, and in both languages to the English file: `../../docs/alerts.md#rules`, from `zh/` with one more `../`. The Chinese page leads to the Chinese guide. Pages of the site are `/features/`. In Chinese, bold text that ends in "…" needs a punctuation mark after it, or the asterisks stay.
+3. With `draft: true` only `pnpm dev` shows the post, marked as a draft. A build leaves it out everywhere.
+4. To publish it, set the `date` (`2026-12-31`) and `draft: false` in both files, and merge to main. The build fails when a language, the date or the description is missing. The link in the footer comes with the first post. The tabs have none, as it would take a third row on a phone.
+
 ## At a release
 
-Change `RELEASE` in `site.config.ts`, set `missing_in` on the features page to it when main goes on with something new, and run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. When rc.2 is out, the Helm way in `docs/install.md` can take the chart from the registry. In `data/changelog.yaml`, give the summary of `Unreleased` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
+The commands are in the [release checklist](../release-checklist.md). `RELEASE` in `site.config.ts` names the release. Set `missing_in` on the features page to it when main goes on with something new. After the release, run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. `scripts/set-release.sh` gives the summary of `Unreleased` in `data/changelog.yaml` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 
@@ -219,14 +229,15 @@ A real server was pointed at the draft's index and installed the Echo example th
 
 1. Done: the site keeps its own copy of every reviewed package, instead of linking to the author's files.
 2. *(done, #568)* The server refuses plugins whose signature does not cover the manifest, so it needs no `manifest_sha256_hex`.
-3. The index is signed with a key of its own, and the server verifies it. The index carries publishers' keys, so whoever can change it can make a server trust a new publisher.
+3. Done: the index is signed, and the server verifies it: [plugin-directory.md](plugin-directory.md).
 
-**Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until points 2 and 3 are done.
+**Submitting a plugin** is a pull request that adds a file to `website/registry`; [PUBLISHING.md](../plugins/PUBLISHING.md) is the guide for authors and reviewers. The registry is empty, and submissions stay closed until the website has a domain of its own.
 
 | Part | What it does |
 | --- | --- |
-| `registry/<id>.yaml`, `registry/schema.json` | The addresses and sha256 of the three files of each version, the publisher's key, the category |
-| `scripts/registry.ts` | Reads the entries, downloads, compares and verifies; used by the build and by the check |
+| `registry/<id>.yaml`, `registry/schema.json` | The addresses and sha256 of the three files of each version, the publisher's key, the category, withdrawn versions |
+| `scripts/plugin_index` (at the top of the repository) | `task plugins:index`: checks every package again with the agent's code, shows what is new, signs the index |
+| `scripts/registry.ts` | Reads the entries and the index, downloads, compares and verifies; the build takes the index, the check the entries |
 | `scripts/download.ts` | https only, public addresses only, also after a redirect; limits for size and time |
 | `scripts/check-registry.ts` | The report for the reviewer, with the difference to the version before; refuses a changed old version |
 | `scripts/inspect-plugin` | A small Go program: the agent's own code reads the manifest, verifies the signature and looks at the imports of the wasm |
@@ -249,6 +260,8 @@ The build is a folder of static files, so every option works and moving later is
 **Publishing** is a workflow that somebody starts by hand, `.github/workflows/pages.yaml`. It takes main, builds and checks it with `website.yaml` and deploys it. Before the first run, set *Settings > Pages > Source* to *GitHub Actions*.
 
 **Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
+
+**Old addresses** of guides that left the website lead to their file on GitHub, by `website/public/_redirects`. Cloudflare reads that file, GitHub Pages does not. `pnpm check` looks whether the files exist.
 
 ## Decisions
 

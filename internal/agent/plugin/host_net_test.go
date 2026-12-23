@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // TestReapNetHandles_ClosesConnsAndListeners confirms the per-plugin
@@ -110,14 +112,14 @@ signature:
   key_id: RWQTESTKEY00000000
   sig_file: tunnel.wasm.minisig
 `
-	m, err := ParseManifest([]byte(yamlSrc))
+	m, err := pluginbundle.ParseManifest([]byte(yamlSrc))
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
 	declared := m.DeclaredCapabilities()
 	var found bool
 	for _, c := range declared {
-		if c == CapNetListen {
+		if c == pluginbundle.CapNetListen {
 			found = true
 		}
 	}
@@ -125,10 +127,10 @@ signature:
 		t.Errorf("CapNetListen missing from declared: %v", declared)
 	}
 
-	if err := m.ValidateGranted([]CapabilityID{"net.listen"}); err != nil {
+	if err := m.ValidateGranted([]pluginbundle.CapabilityID{"net.listen"}); err != nil {
 		t.Errorf("ValidateGranted(net.listen): %v", err)
 	}
-	if err := m.ValidateGranted([]CapabilityID{"net.dial"}); err == nil {
+	if err := m.ValidateGranted([]pluginbundle.CapabilityID{"net.dial"}); err == nil {
 		t.Errorf("ValidateGranted(net.dial) should fail — not requested")
 	}
 }
@@ -177,7 +179,7 @@ signature:
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			yamlSrc := strings.Replace(base, "%s", tc.binds, 1)
-			_, err := ParseManifest([]byte(yamlSrc))
+			_, err := pluginbundle.ParseManifest([]byte(yamlSrc))
 			if tc.wantErr == "" {
 				if err != nil {
 					t.Errorf("unexpected: %v", err)

@@ -1,5 +1,4 @@
 import { getCollection } from "astro:content";
-import { feed } from "../../lib/changelog.ts";
-import { SITE } from "../../../site.config.ts";
+import { changelogFeed } from "../../lib/changelog.ts";
 
-export const GET = async () => new Response(feed(await getCollection("changelog"), "en", SITE), { headers: { "Content-Type": "application/atom+xml" } });
+export const GET = async () => changelogFeed(await getCollection("changelog"), "en");

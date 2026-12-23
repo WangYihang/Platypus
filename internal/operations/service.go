@@ -41,6 +41,9 @@ type Deps struct {
 	// Uploads runs uploads in parts; cancel_transfer cancels them there.
 	// Nil when the caller has none.
 	Uploads *FileUploads
+	// Tunnels are the open tunnels of this replica. Nil disables port
+	// forwarding.
+	Tunnels *Tunnels
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -49,6 +52,10 @@ type Deps struct {
 	// this Service: its tasks run, but nothing resumes them after a
 	// restart.
 	BulkTasks *BulkTasks
+	// Distributor has the current agent build, which list_hosts finds
+	// outdated hosts by. Nil: none is known. Unused with BulkTasks, which
+	// have their own.
+	Distributor *core.Distributor
 	// Marketplace is the plugin index cache. Nil disables the
 	// marketplace operations.
 	Marketplace MarketplaceIndex
@@ -147,6 +154,7 @@ type Service struct {
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
+	tunnels     *Tunnels
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
@@ -202,6 +210,10 @@ type Service struct {
 	FsScan         *Op[HostFilesRequest, HostFiles]
 	FsUpload       *Op[HostFilesRequest, HostFiles]
 	FsPreviewToken *Op[HostFilesRequest, HostGrant]
+
+	// What uses the space of a file system (#582).
+	GetHostDiskSpace    *Op[HostDiskSpaceRequest, HostDiskSpace]
+	SearchHostDiskSpace *Op[SearchDiskSpaceRequest, DiskSpaceResult]
 
 	ListTransfers    *Op[ListTransfersRequest, ListTransfersResult]
 	ListAllTransfers *Op[ListAllTransfersRequest, ListTransfersResult]
@@ -305,6 +317,19 @@ type Service struct {
 	GetHostNetworkSecurity     *Op[HostAuditRequest, HostAudit]
 	ListHostNetworkSecurity    *Op[AuditItemsRequest, HostNetworkSecurity]
 	RefreshHostNetworkSecurity *Op[RefreshRequest, AuditRefreshed]
+	// Services and timers, and which failed or keep restarting (#583).
+	GetHostServices      *Op[HostAuditRequest, HostAudit]
+	ListHostServices     *Op[AuditItemsRequest, HostServices]
+	RefreshHostServices  *Op[RefreshRequest, AuditRefreshed]
+	GetHostBackups       *Op[HostAuditRequest, HostBackups]
+	ListHostBackups      *Op[BackupFilesRequest, BackupFiles]
+	RefreshHostBackups   *Op[RefreshRequest, HostBackups]
+	ListBackupChecks     *Op[BackupChecksRequest, BackupChecks]
+	ListBackupCheckHosts *Op[BackupCheckHostsRequest, BackupCheckHosts]
+	PreviewBackupCheck   *Op[PreviewBackupCheckRequest, BackupCheckPreview]
+	CreateBackupCheck    *Op[SaveBackupCheckRequest, storage.BackupCheck]
+	UpdateBackupCheck    *Op[SaveBackupCheckRequest, storage.BackupCheck]
+	DeleteBackupCheck    *Op[BackupCheckRequest, Done]
 	// Hardware, kernel modules and boot health (#449).
 	GetHostHardware       *Op[HostAuditRequest, HostAudit]
 	ListHostHardwareItems *Op[AuditItemsRequest, HostHardwareItems]
@@ -344,6 +369,9 @@ type Service struct {
 	RefreshHostNeighbours *Op[RefreshRequest, AuditRefreshed]
 	ListNetworkMachines   *Op[NetworkMachinesRequest, NetworkMachines]
 	MarkNetworkMachine    *Op[MarkNetworkMachineRequest, Done]
+	ListProblems          *Op[ProblemsRequest, Problems]
+	ExpectProblem         *Op[ExpectProblemRequest, Done]
+	UnexpectProblem       *Op[UnexpectProblemRequest, Done]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
@@ -427,6 +455,13 @@ type Service struct {
 	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
+
+	OpenTunnel      *Op[OpenTunnelRequest, NewTunnel]
+	ConnectTunnel   *Op[ConnectTunnelRequest, Tunnel]
+	ListTunnels     *Op[ProjectRequest, TunnelList]
+	EndTunnel       *Op[TunnelRequest, Done]
+	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
+	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
 
 	ListRecordings       *Op[ListRecordingsRequest, RecordingPage]
 	GetRecording         *Op[RecordingRequest, RecordingView]
@@ -516,7 +551,7 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, uploads: d.Uploads, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
@@ -527,7 +562,7 @@ func New(d Deps) *Service {
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
 	if s.bulk == nil {
-		s.bulk = NewBulkTasks(d.DB, d.Links)
+		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)
 	}
 	s.upg = s.bulk.Upgrades
 	s.chain = s.defaultChain()
@@ -536,6 +571,7 @@ func New(d Deps) *Service {
 	s.registerFiles()
 	s.registerFileRPCs()
 	s.registerFileStreams()
+	s.registerDiskSpace()
 	s.registerTransfers()
 	s.registerExec()
 	s.registerAgentRPCs()
@@ -573,6 +609,7 @@ func New(d Deps) *Service {
 	s.registerRoles()
 	s.registerSessions()
 	s.registerTerminal()
+	s.registerTunnels()
 	s.registerRecordings()
 
 	s.registerAuth()

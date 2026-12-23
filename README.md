@@ -15,7 +15,7 @@ through one central control plane.
 
 A project opens on what needs attention, next to the state of its fleet:
 
-![Project overview: security findings, a host awaiting approval, offline hosts and pending updates, with the fleet's figures, sessions by hour and recent activity](docs/screenshots/project-overview.png)
+![Project overview: security findings, a host awaiting approval, offline hosts and pending updates, with the fleet's figures, sessions by hour and recent activity](docs/screenshots/project-overview.webp)
 
 More pictures are where the feature is described: the
 [host list, host page and bulk tasks](docs/hosts.md) and the
@@ -29,7 +29,7 @@ Platypus ships as three binaries plus a standalone desktop client:
 |---|---|
 | `platypus-server`  | Daemon. One TLS port for the web UI, the REST + WebSocket API, agent connections and agent binaries for distribution. |
 | `platypus-agent`   | The process that runs on each managed host. Dials back to the server over TLS + protobuf. |
-| `platypus-cli`     | Command line for plugin authors: scaffold, sign, verify and install plugins. |
+| `platypus-cli`     | Command line: forward ports through a host; scaffold, sign, verify and install plugins. |
 | `platypus-desktop` | Native (Wails v2) desktop GUI with the pages of the web UI, for one or more servers. See [`desktop/`](./desktop/). |
 
 The web UI is built into the server: open its address in a browser.
@@ -205,8 +205,8 @@ main listener. Prometheus metrics are on a separate ops listener,
 disables it), next to Go pprof profiles under `/debug/pprof/`.
 OpenTelemetry tracing (standard `OTEL_*` variables) and a Pyroscope
 profile push (`--pyroscope-url`) are off by default. See
-[`docs/observability.md`](./docs/observability.md) for the probe
-contract, every metric, span and setting.
+[`docs/observability.md`](./docs/observability.md) for the health
+checks, every metric and the settings.
 
 ### Production caveats
 
@@ -284,6 +284,7 @@ terminal, files and what the plugins collect.
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
+* [Port forwarding](./docs/port-forwarding.md): reach a service in a host's network from your own computer ([中文](./docs/zh/port-forwarding.md))
 * [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
 * [Host timeline](./docs/host-timeline.md): logins, commands, changes, alerts and what was done through Platypus, by time
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention

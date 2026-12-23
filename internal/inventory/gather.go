@@ -132,6 +132,15 @@ func keep[T any](g *gathered, raw json.RawMessage, to *[]*T, limit int, what str
 	return true, appendItem(raw, to)
 }
 
+// pageTimeoutMS is the time for one page. Windows can need more to go through
+// what it knows about updates, and answers in a single one.
+func pageTimeoutMS(pluginID string) uint32 {
+	if pluginID == PackageAuditWindowsPluginID {
+		return 90_000
+	}
+	return pluginCallTimeoutMS
+}
+
 // gather asks the plugin's method for all pages. each, if not nil, gets
 // every answer as it is.
 func (g *gathered) gather(
@@ -143,19 +152,21 @@ func (g *gathered) gather(
 	stopped, err := walkPages("", g.limits.pages, g.limits.budget, func(cursor string) (string, bool, error) {
 		var raw json.RawMessage
 		req := map[string]any{"cursor": cursor, "max_items": gatherPageMaxItems, "max_bytes": pageMaxBytes}
-		if err := CallPluginJSON(ctx, svc, agentID, pluginID, method, req, &raw); err != nil {
-			return "", false, err
+		if err := callPluginJSON(ctx, svc, agentID, pluginID, method, pageTimeoutMS(pluginID), req, &raw); err != nil {
+			return "", false, oldPlugin(pluginID, err)
 		}
 		var pg gatherPage
 		err := json.Unmarshal(raw, &pg)
 		if err == nil {
 			err = g.addPage(&pg)
 		}
-		if err == nil && each != nil {
-			err = each(raw)
-		}
 		if err != nil {
 			return "", false, fmt.Errorf("decode %s: %w", method, err)
+		}
+		if each != nil {
+			if err := each(raw); err != nil {
+				return "", false, err
+			}
 		}
 		if g.seenBytes > 2*g.limits.bytes && !pg.Done {
 			tooMuch = fmt.Sprintf("stopped at more than %d MiB", 2*g.limits.bytes>>20)

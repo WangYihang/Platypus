@@ -26,7 +26,10 @@ function rewrite(target: string, file: string, v: Version): string {
     const anchor = hash ? `#${hash}` : "";
     if (has(v, inDocs)) return urlOf(v, inDocs) + anchor;
     if (inDocs.startsWith("zh/") && has(v, inDocs.slice(3))) return inLang(ZH, urlOf(v, inDocs.slice(3))) + anchor;
-    if (inDocs.startsWith("screenshots/") && /\.(png|webp|svg)$/.test(inDocs)) return `/docs-images/${v.id}/${inDocs}`;
+    // A Chinese page shows the Chinese picture, docs/zh/screenshots/<name>, if there is one.
+    const picture = inDocs.replace(/^zh\//, "");
+    if (picture.startsWith("screenshots/") && /\.(png|webp|svg)$/.test(picture))
+        return `/docs-images/${v.id}/${existsSync(path.join(rootOf(v), "docs", inDocs)) ? inDocs : picture}`;
     const abs = path.join(REPO, inRepo);
     const kind = existsSync(abs) && statSync(abs).isDirectory() ? "tree" : "blob";
     return `${REPOSITORY}/${kind}/${v.tag ?? "main"}/${inRepo}${anchor}`;
@@ -44,10 +47,10 @@ export const links = (text: string, file: string, v: Version) =>
 
 // A line break in Markdown shows as a space, which Chinese does not have
 // between its characters or beside its punctuation.
-const joined = (text: string) =>
+export const joined = (text: string) =>
     text
         .replace(/(\p{Script=Han})\n *(?=\p{Script=Han})/gu, "$1")
-        .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|```)/g, "$1")
+        .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|\* |\d+\. |```)/g, "$1")
         .replace(/(\S)\n *(?=[\u3000-\u303f\uff00-\uffef])/g, "$1");
 
 /** A page of docs/, of one version and in one language. */
@@ -83,7 +86,7 @@ const demoOf = (text: string): Page["demo"] => {
 // GitHub makes from the Chinese headings; `ids` has the English ones for them,
 // by the address of the page.
 const ids = new Map<string, Map<string, string>>();
-function sameIds(html: string, mine: MarkdownHeading[], english: MarkdownHeading[], url: string) {
+export function sameIds(html: string, mine: MarkdownHeading[], english: MarkdownHeading[], url: string) {
     const same = mine.map((h) => h.depth).join() === english.map((h) => h.depth).join();
     const here = new Map(same ? mine.map((h, i) => [h.slug, english[i]?.slug ?? h.slug]) : []);
     ids.set(url, here);
@@ -113,7 +116,9 @@ export const docsLoader = {
             if (lang === ZH) rendered.html = sameIds(rendered.html, headings, english.get(file) ?? [], urlOf(v, file));
             else if (!v.tag) english.set(file, headings);
             // A box of a task list has no name of its own.
-            rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box: string, done: string | undefined) => `${box} aria-label="${done ? "Done" : "Not done"}"`);
+            rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box: string, done: string | undefined) => `${box} aria-label="${done ? "Done" : "Not done"}"`)
+                // A corner of a table heads nothing.
+                .replace(/<th([^>]*)><\/th>/g, "<td$1></td>");
             const data: Page = {
                 title, file, lang, source: `docs/${source}`, version: v.id, url: inLang(lang, urlOf(v, file)),
                 ways: file === INSTALL ? waysOf(text, headings) : [],

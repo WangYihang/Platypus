@@ -12,9 +12,9 @@ agent A, the server can call the plugin's exported methods on A;
 calls to agent B that doesn't have it return `plugin_not_installed`.
 
 Each plugin runs in a WebAssembly sandbox, can only do what its
-manifest declared (and what you confirmed at install time), and
-counts every call against a fuel + memory budget defined by the
-plugin author. A misbehaving plugin can't break out — worst case it
+manifest declared (and what you confirmed at install time). The
+plugin author also sets a limit for the time and the memory of each
+call. A misbehaving plugin can't break out — worst case it
 returns errors or burns its own per-call deadline.
 
 ## Trusting a publisher
@@ -214,9 +214,9 @@ can't grant more than the plugin asked for, only less.
 
 ## Setting up a marketplace
 
-There is no public plugin index yet, and a new server has none
-configured: its **Marketplace** page says so. You do not need one for
-the built-in plugins, which hosts get automatically, nor for a plugin
+The [official directory](#the-official-directory) is not open yet, and a new
+server has no plugin index: its **Marketplace** page says so. You do not need
+one for the built-in plugins, which hosts get automatically, nor for a plugin
 you [install from files](#web-ui).
 
 To list your own plugins there, publish an index and start the server
@@ -255,12 +255,65 @@ in an index that is itself a `file://`, for files in its directory. An
 index may be 16 MiB. Behind an `HTTPS_PROXY` the server checks the
 addresses it can resolve and leaves other names to the proxy.
 
+An index needs `wasm_sha256_hex` for each version; without it the version is
+listed, but not installed. With `manifest_sha256_hex` the server compares
+`plugin.yaml` as well. Addresses may be relative to that of the index.
+
+The page says whether the index is signed. Yours need not be, and a signature
+with a key of your own does not count. But when a server once got an index
+signed by Platypus from an address, it takes only signed ones from there.
+
 The keys an index lists are trusted for its plugins
 ([publisher trust](SECURITY.md#server-publisher-trust)), so use one you
 control. That ends when the server starts with another index or none: it
 then forgets what the previous one listed. Installed plugins run on; to
 install or upgrade them, an admin trusts their key, or the new index lists
 it.
+
+### The official directory
+
+It lists plugins by other people that somebody has reviewed
+([how](PUBLISHING.md#for-the-reviewer)), which is no promise that they are
+harmless. It is not open yet, and servers do not offer it until it is. Then:
+
+- It is off until a server admin presses **Use the official directory** on the
+  **Marketplace** page. The setting is `plugins.official_index`.
+- The server then asks the Platypus website for the list once a day, and for
+  the files of a plugin when you install it. The website sees the server's
+  address, the time, and which plugin it is. No id, name or version is sent.
+- Turning the setting off removes the list, and with it the trust in the keys
+  it named. Installed plugins run on.
+- The server takes the list only when Platypus has signed it and when it is not
+  older than the last one. Otherwise the page says what is wrong, and the
+  server keeps the list it had.
+- An index set with `PLATYPUS_PLUGIN_INDEX` is used instead.
+
+### Withdrawn versions
+
+An index can withdraw a version, for example because it does harm. A server
+that uses the index then stops offering the version and says why it was
+withdrawn:
+
+- on the **Overview**, for those who may manage plugins;
+- above the list of **Hosts**, with links to the hosts that run it;
+- on the host's **Plugins** tab, with a button to remove it;
+- before you install it from files.
+
+Nothing is removed by itself, and the plugin runs until you remove it. The
+marks go away when the index is turned off. In an index of your own, add:
+
+```json
+"withdrawn": [{"plugin_id": "com.example.hello", "version": "1.0.0", "reason": "sends data away"}]
+```
+
+Plugins that come with Platypus cannot be withdrawn this way.
+
+### A copy without internet
+
+A server without internet can use a copy: put `index.json`,
+`index.json.minisig` and the directories of the packages beside each other, on
+a host inside or in a directory of the server, and set `PLATYPUS_PLUGIN_INDEX`
+to the address of `index.json`. The signature is checked in the same way.
 
 ## Installing on many agents
 
@@ -412,7 +465,7 @@ scope change, widening lines first (unknown previous scope, publisher
 change, newly granted families, entries a family reaches more). A
 widening change needs the **I reviewed this change…** box ticked before
 the upgrade is sent, with the change's digest. The fleet **Hosts** view
-shows a **Plugin updates** panel (from `GET .../plugins/updates`) with
+shows a **Plugins** panel (from `GET .../plugins/updates`) with
 **Upgrade all** per plugin: it opens the bulk dialog with the hosts
 behind, asks for confirmation and leads to the page of the
 [bulk task](../hosts.md#bulk-tasks). Hosts whose change needs approval
@@ -452,7 +505,7 @@ is the read-only `list_plugins` tool, paged, and `plugin_updates`
 lists a project's updates; MCP cannot install, upgrade or trust
 anything ([MCP tools](../mcp.md)).
 
-System plugins (those baked into the agent build) appear in the same
+System plugins (those that come with Platypus) appear in the same
 list but are tagged differently in the desktop UI; they refuse to
 uninstall.
 
@@ -483,8 +536,8 @@ state currently lives inside the install dir so it's removed either
 way; `purge_state` is wired through for forward compatibility).
 
 System plugins return HTTP 400 + `plugin: cannot uninstall system
-plugin` — the bundled bootstrap would reinstall them on the next
-agent boot anyway.
+plugin` — the server would reinstall them the next time the agent
+connects anyway.
 
 ## Reading plugin logs
 
@@ -518,7 +571,8 @@ log + per-plugin log buffer.
 Every plugin install / uninstall / enable / invoke is recorded in the
 agent's structured log with `plugin_id`, `granted_capabilities`,
 `fuel_used`, `mem_peak_bytes`, `correlation_id`, and the operator
-who triggered the action (`actor`). The server's activity log mirrors
+who triggered the action (`actor`). `fuel_used` and `mem_peak_bytes`
+are not measured yet and always 0. The server's activity log mirrors
 the install / uninstall / enable rows for fleet-wide forensics.
 
 ## Troubleshooting

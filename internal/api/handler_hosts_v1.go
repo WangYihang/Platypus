@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	_ "github.com/WangYihang/Platypus/pkg/proto/v2" // v2pb, in the annotations
@@ -25,6 +26,7 @@ type HostsHandler struct {
 	svc      *core.AgentLinkService
 	hostJobs HostJobCanceller
 	settings *settings.Registry
+	dist     *core.Distributor
 	// ops serves the routes migrated to the operation layer.
 	ops *operations.Service
 }
@@ -42,7 +44,7 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 
 // buildOps rebuilds the operation layer after a dependency changes.
 func (h *HostsHandler) buildOps() {
-	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings})
+	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings, Distributor: h.dist})
 }
 
 // WithAgentLinks attaches the live-link registry so GetSysInfo can
@@ -58,6 +60,14 @@ func (h *HostsHandler) WithAgentLinks(svc *core.AgentLinkService) *HostsHandler 
 // reports and usage are kept. Optional.
 func (h *HostsHandler) WithSettings(reg *settings.Registry) *HostsHandler {
 	h.settings = reg
+	h.buildOps()
+	return h
+}
+
+// WithDistributor attaches what knows the current agent build, by which
+// the list finds outdated hosts. Optional.
+func (h *HostsHandler) WithDistributor(dist *core.Distributor) *HostsHandler {
+	h.dist = dist
 	h.buildOps()
 	return h
 }
@@ -107,6 +117,9 @@ type hostResponse struct {
 	// twice, or a copied data directory) and have kept cutting each other's
 	// link in the last minutes. Single host only, not in the list.
 	DuplicateAgent bool `json:"duplicate_agent,omitempty"`
+	// ForwardsPorts: the agent is new enough for port forwarding and was
+	// not started with --no-forwarding.
+	ForwardsPorts bool `json:"forwards_ports"`
 
 	// A new host is pending unless its enrollment token approves by itself.
 	ApprovalStatus    string     `json:"approval_status" enums:"pending,approved,rejected"`
@@ -206,6 +219,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 		publicV6Info = &info
 	}
 	return hostResponse{
+		ForwardsPorts:       plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureTCPConnect),
 		ID:                  h.ID,
 		ProjectID:           h.ProjectID,
 		MachineID:           h.MachineID,

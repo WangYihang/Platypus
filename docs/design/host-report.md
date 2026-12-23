@@ -137,7 +137,7 @@ sections:
 | At the limits: 3 000 processes with 40 variables, 20 000 entries, 5 000 packages, 50 000 commands | 0.24 s | 2.2 s | 13 ms | 497 KB | 121 KB | 154 KB |
 
 The login summary comes on top: about 0.3 s with 500 000 events
-([measured](../host-inventory.md#limits-and-scaling)). So there is no
+([measured](performance.md#the-host-inventory-480)). So there is no
 background task.
 
 **Space.** 1 000 hosts with a report a week are 52 000 a year: 1.9 GB for

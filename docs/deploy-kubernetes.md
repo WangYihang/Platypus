@@ -74,10 +74,7 @@ You need:
      existingSecret: platypus-kek
    ```
 
-3. Install and wait until it is ready. The chart can be pulled from
-   2.0.0-rc.2 on, which is not released yet; until then run
-   `deploy/helm/deps.sh` in a checkout and give `deploy/helm/platypus` in
-   place of the `oci://` address and `--version`:
+3. Install and wait until it is ready:
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
@@ -231,9 +228,10 @@ ingress:
 
 ingress-nginx closes proxied connections that are idle for 60 s. The
 chart's default `ingress.annotations` set `proxy-read-timeout` and
-`proxy-send-timeout` to an hour, for terminals and file transfers.
-They also allow request bodies of up to 256 MiB. Agent links send a
-keepalive every 30 s. WebSocket upgrades need nothing else.
+`proxy-send-timeout` to an hour, for file transfers that wait for a host.
+They also allow request bodies of up to 256 MiB. Agent links, terminals,
+forwarded ports and live updates send something at least once a minute, so
+WebSockets need no longer timeout and no other setting.
 
 ### Traefik
 

@@ -94,7 +94,7 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
+	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), serviceTools(ops), backupTools(ops), problemTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), diskSpaceTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
 }
 
 // pluginTools are the read-only plugin tools (#475): what a host has
@@ -103,7 +103,7 @@ func tools(ops *operations.Service) []Tool {
 func pluginTools(ops *operations.Service) []Tool {
 	return []Tool{
 		toolFor(ops.ListPlugins,
-			"List the plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its status (system, trusted by a server admin, marketplace: listed by the configured marketplace index, or unknown). Paginated: pass next_cursor back as cursor. The host must be online."+untrusted,
+			"List the plugins installed on a host: version, enabled, granted capabilities, declared scope, and the key that signed each with its status (system, trusted by a server admin, marketplace: listed by the configured marketplace index, or unknown). withdrawn_reason says why the index withdrew the installed version. Paginated: pass next_cursor back as cursor. The host must be online."+untrusted,
 			func(_ *operations.PluginsRequest, r *operations.PluginList) string {
 				unknown := 0
 				for _, p := range r.Plugins {
@@ -114,7 +114,7 @@ func pluginTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("%d plugins (%d signed by an unknown publisher)%s", len(r.Plugins), unknown, more(r.NextCursor))
 			}),
 		toolMapped(ops.PluginUpdates,
-			"List the plugins a project's hosts run, as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace index lists signed by the same key, and how many hosts run an older one. Paginated by plugin id: pass next_cursor back as cursor."+untrusted,
+			"List the plugins a project's hosts run, as they last reported them: per plugin and signing key, the versions installed and on how many hosts, the newest version the marketplace index lists signed by the same key, and how many hosts run an older one. withdrawn_reason marks a version that the index withdrew, withdrawn_hosts are hosts that run one. Paginated by plugin id: pass next_cursor back as cursor."+untrusted,
 			func(_ *operations.PluginUpdatesRequest, r *operations.PluginUpdates) *operations.PluginUpdates {
 				out := &operations.PluginUpdates{Plugins: make([]operations.PluginUpdate, 0, len(r.Plugins)), NextCursor: r.NextCursor}
 				for _, u := range r.Plugins {
@@ -401,10 +401,10 @@ func inventoryTools(ops *operations.Service) []Tool {
 				return fmt.Sprintf("usage of %s: %d points of %d s", r.HostID, len(r.Points), r.StepSeconds)
 			}),
 		toolFor(ops.GetHostHardware,
-			"Show what the last collection of a host's hardware and kernel covers: number of parts by type (types), and findings about its health, such as failing memory, a RAID without a disk or a pending reboot, with severity, confidence and evidence. They are not security findings. incomplete and incomplete_reasons say what is missing. Use list_host_hardware for the parts."+untrusted,
+			"Show what the last collection of a host's hardware and kernel covers: number of parts by type (types), and findings about its health, such as failing memory or a failing disk, a RAID or pool without a disk or a pending reboot, with severity, confidence and evidence. They are not security findings. incomplete and incomplete_reasons say what is missing. Use list_host_hardware for the parts."+untrusted,
 			auditText("hardware")),
 		toolFor(ops.ListHostHardwareItems,
-			fmt.Sprintf("List the hardware, kernel modules and boot state of a host, optionally by type (%s), flag or substring of the name: machine and firmware, processors with their weaknesses, memory and its modules, PCI and USB devices, disks and RAIDs, loaded modules with parameters, and the running kernel. Paginated: pass next_cursor back as cursor. Serial numbers, UUIDs, module parameters and the kernel command line are values.", strings.Join(hardware.Types(), ", "))+masked+untrusted,
+			fmt.Sprintf("List the hardware, kernel modules and boot state of a host, optionally by type (%s), flag or substring of the name: machine and firmware, processors with their weaknesses, memory and its modules, PCI and USB devices, disks with what they say about themselves (SMART; health.missing says why nothing is known, which is not healthy), arrays (RAID, Btrfs, ZFS), loaded modules with parameters, and the running kernel. Paginated: pass next_cursor back as cursor. Serial numbers, UUIDs, module parameters and the kernel command line are values.", strings.Join(hardware.Types(), ", "))+masked+untrusted,
 			func(_ *operations.AuditItemsRequest, r *operations.HostHardwareItems) string {
 				return fmt.Sprintf("%d of %d parts of %s%s, redaction %s%s", len(r.Items), r.Total, r.HostID, partial(r.InventoryHead), r.Redaction, more(r.NextCursor))
 			}),

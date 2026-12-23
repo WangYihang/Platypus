@@ -37,6 +37,9 @@ func collectOnConnect(db *storage.DB, svc *core.AgentLinkService, agentID, proje
 	}
 	ctx, stop := context.WithTimeout(context.Background(), Timeout)
 	defer stop()
+	if !Wanted(ctx, db, host.ID, kind) {
+		return
+	}
 	if err := Refresh(ctx, svc, db, host, kind, storage.InventoryTriggerConnect); err != nil && !PluginUnavailable(err) {
 		log.L.Warn("host inventory: "+kind+" collection failed",
 			"host_id", host.ID, "agent_id", agentID, "error", err.Error())

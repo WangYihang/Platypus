@@ -5,10 +5,14 @@ import (
 	"encoding/json"
 	"os"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/hostservices"
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -30,19 +34,19 @@ func installSysSystemd(t *testing.T) *plugin.Registry {
 
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(paths.PublisherKeyFile(plugin.HumanKeyID(pk)),
-		[]byte(plugin.EncodePublicKey(pk, "")), 0o600); err != nil {
+	if err := os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
+	manifestStr := rewriteManifestKeyID(string(manifestBytes), pluginbundle.HumanKeyID(pk))
+	sig, err := pluginbundle.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,12 +59,12 @@ func installSysSystemd(t *testing.T) *plugin.Registry {
 	if err := reg.InstallFromBytes(context.Background(), plugin.InstallParams{
 		PluginID:            id,
 		Version:             ver,
-		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
+		PublisherPubkey:     []byte(pluginbundle.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
 		Signature:           sig,
 		Actor:               "test",
-		GrantedCapabilities: []plugin.CapabilityID{"exec"},
+		GrantedCapabilities: []pluginbundle.CapabilityID{"exec"},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +76,7 @@ func installSysSystemd(t *testing.T) *plugin.Registry {
 // must declare os_targets=[linux] and lang=rust.
 func TestSysSystemd_Manifest_OSTargetsLinux(t *testing.T) {
 	manifestBytes := stagedManifestBytes(t, "com.platypus.sys-systemd-linux", stagedVersion(t, "com.platypus.sys-systemd-linux"))
-	m, err := plugin.ParseManifest(manifestBytes)
+	m, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -92,7 +96,7 @@ func TestSysSystemd_Manifest_OSTargetsLinux(t *testing.T) {
 		}
 	}
 	if m.Capabilities.Exec == nil ||
-		len(m.Capabilities.Exec.Commands) != 2 {
+		!slices.Equal(m.Capabilities.Exec.Commands, []string{"/usr/bin/systemctl", "/bin/systemctl", "/bin/rc-status"}) {
 		t.Errorf("exec capability mis-declared: %+v", m.Capabilities.Exec)
 	}
 }
@@ -248,6 +252,36 @@ func TestSysSystemdLinux_TypedBridge_RoundTrip(t *testing.T) {
 	}
 	if got != "" {
 		t.Logf("bridge returned %q (expected in non-systemd containers)", got)
+	}
+}
+
+// collect_services through the agent's plugin host. Where systemd or OpenRC
+// runs it reads the services of this machine, elsewhere it has to say so.
+func TestSysSystemd_CollectServices(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("sys-systemd-linux is linux-only by os_targets")
+	}
+	reg := installSourceInventoryPluginCaps(t, "sys-systemd-linux", inventory.ServicesPluginID, "sys_systemd_linux.wasm", []pluginbundle.CapabilityID{"exec"})
+	var all []hostservices.State
+	var page hostservices.Page
+	for cursor := ""; !page.Done; cursor = page.NextCursor {
+		page = hostservices.Page{}
+		invokePluginJSON(t, reg, inventory.ServicesPluginID, "collect_services", map[string]any{"cursor": cursor, "max_items": 20}, &page)
+		if !page.Done && page.NextCursor <= cursor {
+			t.Fatalf("the cursor did not move from %q to %q", cursor, page.NextCursor)
+		}
+		all = append(all, page.Items...)
+	}
+	if (page.Manager == "") != (page.Unavailable != "") || (page.Manager == "") != (len(all) == 0) {
+		t.Fatalf("%d services, manager %q, unavailable %q", len(all), page.Manager, page.Unavailable)
+	}
+	t.Logf("%d services, manager %q, unavailable %q", len(all), page.Manager, page.Unavailable)
+	for _, s := range all {
+		if s.Name == "" || s.Active == "" {
+			t.Errorf("not a service: %+v", s)
+		}
+		line, _ := json.Marshal(s)
+		t.Logf("%s", line)
 	}
 }
 

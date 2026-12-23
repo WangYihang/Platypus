@@ -11,7 +11,8 @@ import (
 )
 
 // Pending is what the package manager answers (sys-pkg-linux,
-// pending_updates), from the lists the host already has.
+// pending_updates), from the lists the host already has. On Windows the
+// collector itself has it.
 type Pending struct {
 	Manager string `json:"manager"`
 	// Unknown says why the updates are not known.
@@ -25,8 +26,23 @@ type Pending struct {
 	Keys            []struct {
 		PublicKey string `json:"public_key"`
 	} `json:"keys"`
-	KeysUnknown string            `json:"keys_unknown"`
-	Settings    map[string]string `json:"settings"`
+	KeysUnknown   string            `json:"keys_unknown"`
+	Settings      map[string]string `json:"settings"`
+	InstalledUnix int64             `json:"installed_unix"`
+}
+
+// managerWindows is Pending.Manager of a Windows host.
+const managerWindows = "windows"
+
+// Answered is the answer about updates that the collector gave itself, nil if
+// there is none.
+func Answered(items []*storage.AuditItem) *Pending {
+	for _, it := range items {
+		if p, ok := it.Item.(*Pending); ok {
+			return p
+		}
+	}
+	return nil
 }
 
 // Complete joins what the files say with what the package manager says, flags
@@ -75,7 +91,7 @@ func Complete(items []*storage.AuditItem, p Pending, now time.Time) []*storage.A
 
 // numbers never turns what is not known into a zero.
 func (p *Pending) numbers() *Updates {
-	u := &Updates{Manager: p.Manager, Unknown: p.Unknown, Security: NotKnown}
+	u := &Updates{Manager: p.Manager, Unknown: p.Unknown, Security: NotKnown, InstalledUnix: p.InstalledUnix}
 	if p.Unknown != "" {
 		return u
 	}
@@ -178,6 +194,8 @@ func automatic(p Pending, settings []Setting) *Automatic {
 		state = NotKnown
 	case p.Manager == "apt":
 		state = automaticAPT(p.Settings, has)
+	case p.Manager == managerWindows:
+		state = automaticWindows(has)
 	}
 	return &Automatic{State: state, Settings: settings}
 }
@@ -210,4 +228,21 @@ func automaticAPT(settings, has map[string]string) string {
 		return NotKnown
 	}
 	return Off
+}
+
+// automaticWindows: a service that is turned off (4) does nothing, whatever
+// the notification level says, which follows the policy of a domain.
+func automaticWindows(has map[string]string) string {
+	if has["wuauserv.Start"] == "4" {
+		return Off
+	}
+	switch has["NotificationLevel"] {
+	case "1":
+		return Off
+	case "2", "3":
+		return ListsOnly
+	case "4":
+		return On
+	}
+	return NotKnown
 }

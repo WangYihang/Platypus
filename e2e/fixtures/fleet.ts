@@ -6,6 +6,10 @@ import { fileIntegrity } from "./file_integrity";
 import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
+import { fakeDiskSpace } from "./disk_space";
+import { fakeBackups } from "./backups";
+import { fakeProblems } from "./problems";
+import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
 // A made-up fleet, answered in the browser: hosts in every state (online,
@@ -24,7 +28,7 @@ const sys = (...names: string[]) => names.map((n) => `com.platypus.sys-${n}`);
 const INSTALLED = sys(
     "info", "files-read", "files-write", "procs-linux", "process", "systemd-linux", "pkg-linux", "cron-linux",
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
-    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
+    "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "security-windows", "pkg-audit-windows", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
 
 type FakeTag = { key: string; value?: string };
@@ -58,6 +62,7 @@ function hosts(): FakeHost[] {
         first_seen_at: iso(120 * DAY),
         approval_status: "approved",
         online: true,
+        forwards_ports: true,
         last_seen_at: iso(2),
     };
     return [
@@ -645,6 +650,87 @@ function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", c
     return { items, total: items.length };
 }
 
+const windowsFindings = () =>
+    [
+        ["windows.firewall", "off", "network", "medium", "The Windows firewall is off", "public: EnableFirewall = 0"],
+        ["windows.administrators", "everybody", "accounts", "high", "Nearly everybody is an administrator", "Domain Users (S-1-5-21-9-9-9-513)"],
+    ].map(([check, name, category, severity, title, evidence]) => ({
+        id: `row-${name}`,
+        finding_id: `${check}.${name}`,
+        check_id: check,
+        category,
+        severity,
+        title,
+        evidence,
+        description: "What it means.",
+        remediation: "What to do.",
+    }));
+
+/** The checks of sys-security-windows, one of which could not be read. */
+const windowsChecks = () =>
+    [
+        ["windows.defender", "system", "error", "Defender is not running. If another antivirus protects this host, that is right; Windows Server does not say which one does"],
+        ["windows.firewall", "network", "ok"],
+        ["windows.rdp", "network", "ok"],
+        ["windows.administrators", "accounts", "ok"],
+        ["windows.bitlocker", "system", "skipped"],
+    ].map(([id, category, status, error]) => ({
+        id,
+        category,
+        status,
+        error,
+        elapsed_ms: 0,
+        finding_count: windowsFindings().filter((f) => f.check_id === id).length,
+    }));
+
+function windowsScan(host: string) {
+    return {
+        id: "scan-ad",
+        host_id: host,
+        project_id: "p",
+        started_at_unix: now() - HOUR,
+        elapsed_ms: 9000,
+        checks: windowsChecks(),
+        findings: windowsFindings(),
+        severity_counts: { critical: 0, high: 1, medium: 1, low: 0, info: 0 },
+    };
+}
+
+// Windows has updates and no package manager.
+function windowsUpdates() {
+    const finding = (flag: string, severity: string, title: string, evidence: string, remediation: string) => ({
+        check_id: `package_audit.${flag}`, severity, confidence: "high", title, evidence, remediation,
+    });
+    return {
+        ...packageAudit(),
+        host_id: "host-ad",
+        items_total: 6,
+        types: { updates: 1, automatic_updates: 1, restart: 1, update: 3 },
+        findings: [
+            finding("security_updates_pending", "medium", "Security updates are not installed", "pending updates that fix a security flaw: 2 of 3\n2026-12 Cumulative Update for Microsoft server operating system version 24H2 for x64-based Systems (KB5072033), Critical, KB5072033", "On Windows under Settings, Windows Update."),
+            finding("restart_needed", "medium", "The host needs a restart to finish an update", "The system asks for it, running Windows 26100.7171", "Restart the host when it suits."),
+        ],
+    };
+}
+
+function windowsUpdateItems(params: URLSearchParams) {
+    const update = (name: string, security: string, severity: string, advisory: string) => ({
+        type: "update", update: { name, available: "", repository: "WSUS wsus.example.com:8531", security, severity, advisory },
+        flags: security === "yes" ? [{ flag: "security_updates_pending", severity: "medium" }] : [],
+    });
+    const all = [
+        { type: "updates", updates: { manager: "windows", total: 3, listed: 3, security: "known", security_total: 2, refreshed_unix: now() - 5 * HOUR, installed_unix: now() - 40 * DAY }, flags: [] },
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "NotificationLevel", value: "3" }, { name: "WUServer", value: "wsus.example.com:8531" }] }, flags: [] },
+        { type: "restart", restart: { state: "needed", reason: "The system asks for it.", running: "Windows 26100.7171" }, flags: [{ flag: "restart_needed", severity: "medium" }] },
+        update("2026-12 Cumulative Update for Microsoft server operating system version 24H2 for x64-based Systems (KB5072033)", "yes", "Critical", "KB5072033"),
+        update("2026-12 Cumulative Update for .NET Framework 3.5 and 4.8.1 (KB5071999)", "yes", "Important", "KB5071999"),
+        update("Windows Malicious Software Removal Tool x64 - v5.138 (KB890830)", "no", "", "KB890830"),
+    ];
+    const [q, types, flag] = [params.get("q") ?? "", params.getAll("type"), params.get("flag")];
+    const items = all.filter((i) => JSON.stringify(i).includes(q) && (!types.length || types.includes(i.type)) && (!flag || i.flags.some((x) => x.flag === flag)));
+    return { items, total: items.length };
+}
+
 function containers() {
     return {
         host_id: "host-web",
@@ -833,6 +919,9 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
+    const diskSpace = fakeDiskSpace();
+    const problems = fakeProblems({ role, empty });
+    const backups = fakeBackups({ role, empty });
     const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
@@ -873,6 +962,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
                 kind("file_integrity", sys("files-read")[0], noCollectors),
                 { ...kind("neighbours", "", false), auto_collect: neighbours },
+                kind("services", sys("systemd-linux")[0], noCollectors),
+                kind("backups", sys("files-read")[0], noCollectors),
             ],
         };
     };
@@ -971,9 +1062,17 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, credentialFileList(url.searchParams));
             case "/credential-files/refresh":
                 return reply(route, { items: 7, findings: { critical: 0, high: 2, medium: 1, low: 1, info: 0 } });
+            case "/security-checks":
+                if (host.os !== "windows") return route.fallback();
+                return reply(route, { checks: windowsChecks().map((c) => ({ id: c.id, category: c.category, applicable: true })) });
+            case "/security-scan":
+                if (host.os !== "windows") return route.fallback();
+                return reply(route, windowsScan(host.id));
             case "/package-audit":
+                if (host.os === "windows") return reply(route, windowsUpdates());
                 return reply(route, nothing ? { ...packageAudit(), collected: false, incomplete: false, items_total: 0 } : packageAudit(filesChecked));
             case "/package-audit/items":
+                if (host.os === "windows") return reply(route, windowsUpdateItems(url.searchParams));
                 return reply(route, packageAuditItems(url.searchParams, options.packages, filesChecked));
             case "/package-audit/check-files":
                 filesChecked = true;
@@ -986,12 +1085,28 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, networkSecurityItems(url.searchParams));
             case "/network-security/refresh":
                 return reply(route, { items: 18, findings: { critical: 0, high: 1, medium: 2, low: 2, info: 0 } });
+            case "/disk-space":
+                return reply(route, diskSpace.get(url.searchParams));
+            case "/disk-space/search":
+                return route.fulfill({ contentType: "application/x-ndjson", body: diskSpace.search() });
             case "/hardware":
                 return reply(route, nothing ? { ...hardware(), collected: false, incomplete: false, items_total: 0 } : hardware());
             case "/hardware/items":
                 return reply(route, hardwareItems(url.searchParams, hidden));
             case "/hardware/refresh":
-                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 1, medium: 1, low: 2, info: 0 } });
+                return reply(route, { items: hardware().items_total, findings: { critical: 0, high: 2, medium: 1, low: 2, info: 0 } });
+            case "/services":
+                return reply(route, hostServices(!nothing));
+            case "/services/items":
+                return reply(route, failedServices());
+            case "/services/refresh":
+                return reply(route, { items: 87, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/backups":
+            case "/backups/refresh":
+                return reply(route, backups.ofHost(host.id));
+            case "/backups/dump":
+            case "/backups/config":
+                return reply(route, backups.files(url.pathname.split("/").pop()!));
             case "/timeline":
                 return reply(route, hostTimeline(url.searchParams, role, nothing));
             case "/developer-tools":
@@ -1027,7 +1142,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         if (url.pathname.endsWith("/agents/bulk/plugin_call")) {
             const call = route.request().postDataJSON() as { plugin_id: string; payload: string };
             if (!call.plugin_id.endsWith("sys-journald-linux")) return reply(route, { results: [{ ok: true }] });
-            const answer = kernelLog(JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery);
+            const asked = JSON.parse(Buffer.from(call.payload, "base64").toString()) as JournalQuery;
+            const answer = asked.unit ? serviceLog(asked.unit) : kernelLog(asked);
             return reply(route, { results: [{ ok: true, payload: Buffer.from(JSON.stringify(answer)).toString("base64") }] });
         }
         const [, scope, id, rest = ""] = url.pathname.match(/\/(hosts|agents)(?:\/([^/]+)(\/.*)?)?$/) ?? [];
@@ -1093,6 +1209,22 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         const mac = decodeURIComponent(url.pathname.split("/").pop()!);
         calls.push(`PUT /network-machines/${mac}`);
         machines.mark(mac, route.request().postDataJSON() as { expected: boolean; note: string });
+        return route.fulfill({ status: 204 });
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/backup-check/, (route) => {
+        const [method, url] = [route.request().method(), new URL(route.request().url())];
+        const path = url.pathname.split("/inventory/")[1];
+        if (method !== "GET") calls.push(`${method} /inventory/${path}`);
+        const answer = backups.project(method, path, url.searchParams, method === "GET" || method === "DELETE" ? undefined : route.request().postDataJSON());
+        return method === "DELETE" ? route.fulfill({ status: 204 }) : reply(route, answer);
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/problems(\/|\?|$)/, (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const method = route.request().method();
+        if (method === "GET") return reply(route, problems.list(params));
+        calls.push(`${method} /problems/expected`);
+        if (method === "PUT") problems.expect(route.request().postDataJSON() as Parameters<typeof problems.expect>[0]);
+        else problems.unexpect(params);
         return route.fulfill({ status: 204 });
     });
     const compare = fakeCompare();

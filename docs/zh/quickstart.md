@@ -48,11 +48,13 @@ platypus-server
 
 ## 3. 添加主机
 
-在网页界面点击 **Enroll agent**，会得到一行 `curl … | sh` 命令。在主机上执行后，它会出现在
-*Hosts* 里，等你点击 **Approve** 批准；如果你事先允许它跳过批准，就不用等。
+在网页界面点击**添加主机**，会得到一行 `curl … | sh` 命令。在主机上执行后，它会出现在
+*主机*里，等你点击**批准**；如果你事先允许它跳过批准，就不用等。
+Windows 主机请把目标平台选为 Windows，并在“以管理员身份运行”的 PowerShell 里执行命令：agent 会安装为
+[服务](agent-link.md#作为-windows-服务运行)，随系统启动。
 
-安装链接默认只能用一次。要批量安装，可以在生成命令时调大 **Max URL uses** 和
-**Expires in**，得到一个有效期更长、可以重复使用的 `curl … | sh` 链接（每次获取仍会生成一个
+安装链接默认只能用一次。要批量安装，可以在生成命令时调大**链接最多使用次数**和
+**有效期**，得到一个有效期更长、可以重复使用的 `curl … | sh` 链接（每次获取仍会生成一个
 新的一次性注册令牌）。
 
 它安装的 agent 与服务端来自同一个 GitHub Release（容器镜像里已经带有常见平台的 agent）。
@@ -86,7 +88,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 - 密钥加密密钥（KEK）生成在 `/etc/platypus/ca.kek`，只有 root 能读，通过 systemd credential
   传给服务，所以数据目录里不会有能解开 CA 私钥的密钥；
 - 其他配置以 `PLATYPUS_*` 变量的形式写在 `/etc/platypus/platypus.env`
-  （见[配置参考](../configuration.md)）。
+  （见[配置参考](configuration.md)）。
 
 加上 `--dry-run` 就只显示服务文件和要执行的步骤，不做改动。这个命令只支持 Linux；在其他系统上，
 请用你自己的服务管理工具运行 `platypus-server`，或者使用容器镜像。
@@ -103,14 +105,14 @@ sudo platypus-server install --external-addr platypus.example.com:9443
   所有 CA 私钥。直接运行 `platypus-server` 时，KEK 在 `./data/ca.kek`，日志里会有警告
   （`ca_kek_in_data_dir`）。
 - 先停止服务端，再备份 `/var/lib/platypus`（或 `./data`）；KEK 要另外单独备份。
-- 如果前面有终止 TLS 的反向代理，见[配置参考](../configuration.md)里的 `--listen-plain`；指标和
-  健康检查见[可观测性](../observability.md)。
+- 如果前面有终止 TLS 的反向代理，见[配置参考](configuration.md)里的 `--listen-plain`；指标和
+  健康检查见[可观测性](observability.md)。
 
 ## 其他运行方式
 
 - **容器镜像**：`ghcr.io/wangyihang/platypus-server` 和
   `ghcr.io/wangyihang/platypus-agent`（linux/amd64、linux/arm64），标签就是版本号；`latest`
-  只跟随正式版。agent 镜像和 Helm chart 要从 v2.0.0-rc.2 起才能拉取，该版本还没有发布。
+  只跟随正式版。
   用 [Docker Compose](deploy-compose.md) 可以运行服务端镜像，还可以选配可观测性组件和反向代理。
 - **Kubernetes**：Helm chart 是 `oci://ghcr.io/wangyihang/charts/platypus`（或源码里的
   `deploy/helm/platypus`），可以选装集群内的可观测性组件，另有 Argo CD 示例和 kustomize 基础配置，

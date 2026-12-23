@@ -27,7 +27,12 @@ type agentServer struct {
 
 func newAgentServer(t *testing.T) *agentServer {
 	t.Helper()
-	s := &agentServer{accessServer: newAccessServer(t)}
+	return newAccessServer(t).listen(t)
+}
+
+func (a *accessServer) listen(t *testing.T) *agentServer {
+	t.Helper()
+	s := &agentServer{accessServer: a}
 	var err error
 	s.key, err = linkkey.New(s.db).Ensure(t.Context())
 	must(t, err)

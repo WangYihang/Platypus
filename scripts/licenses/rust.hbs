@@ -1,0 +1,6 @@
+{{#each licenses}}
+
+## {{#each used_by}}{{#unless @first}}, {{/unless}}{{crate.name}}{{/each}} ({{id}})
+
+{{{text}}}
+{{/each}}

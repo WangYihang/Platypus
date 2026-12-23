@@ -13,6 +13,8 @@
         "oom_kill": "Out of memory",
         "item_new": "New on a host",
         "host_health": "Host health",
+        "service_failed": "Failed service",
+        "backup_problem": "Backup problem",
         "file_changed": "Watched file changed"
     },
     "when": {
@@ -26,7 +28,9 @@
         "host_offline_other": "A host has not been seen for {{count}} minutes.",
         "oom_kill": "The kernel of a Linux host ends a process for lack of memory. The alert ends after 24 hours without another.",
         "item_new": "A collection finds a new {{items}} on a host. More than 10 of a kind at once open one alert.",
-        "host_health": "The collection of hardware finds a new problem on a host, of {{severity}}, such as a RAID without a disk or failing memory.",
+        "host_health": "The collection of hardware finds a new problem on a host, of {{severity}}, such as a RAID without a disk. Each thing has its own alert, which ends when the thing is well again or somebody marks it as expected.",
+        "service_failed": "A service or timed job on a Linux host fails (high) or restarts by itself 3 times within 15 minutes (medium), of {{severity}}. Each has its own alert, which ends when it runs again or somebody marks it as expected.",
+        "backup_problem": "A backup check of the project finds that a backup is missing, too old or empty (high), or much smaller than before (medium), of {{severity}}. Also at the first look of a new check. Each check has one alert on a host, which ends when the backup is good again or somebody marks it as expected.",
         "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone."
     },
     "usageWhen": {
@@ -204,7 +208,7 @@
     "editNamed": "Edit {{name}}",
     "test": {
         "do": "Send test",
-        "doFor": "Send a test to {{name}}",
+        "doFor": "Send test to {{name}}",
         "arrived": "“{{name}}” took the test message",
         "notArrived": "The test message did not arrive: {{error}}",
         "notSent": "Could not send a test message: {{error}}"
@@ -266,6 +270,8 @@
             "usage_other": "{{count}} alerts now{{where}}",
             "findings_one": "{{count}} finding of that severity now{{where}}",
             "findings_other": "{{count}} findings of that severity now{{where}}",
+            "problems_one": "{{count}} problem of that severity now{{where}}",
+            "problems_other": "{{count}} problems of that severity now{{where}}",
             "items_one": "{{count}} new in the last 7 days{{where}}",
             "items_other": "{{count}} new in the last 7 days{{where}}",
             "files_one": "{{count}} open change of that severity now{{where}}",
@@ -279,6 +285,7 @@
             "offline": "Hosts that went offline before the rule was turned on open no alert.",
             "usage": "After the rule is turned on it takes as many minutes as it says before the first one opens.",
             "findings": "These are the baseline and open no alerts, only later ones do.",
+            "problems": "These open no alerts, only later ones do. More than 10 in one collection open one alert.",
             "items": "More than 10 of a kind in one collection open one alert.",
             "files": "These open no alerts, only later ones do. More than 10 in one scan open one alert.",
             "keys": "These are the baseline and open no alerts, only later ones do. Earlier audits are not stored, so the past cannot be replayed.",
@@ -299,10 +306,10 @@
     },
     "freshness": {
         "title": "What to expect",
-        "hourly": "Logins, the SSH audit and network security are collected every hour, so an alert on them can be that late.",
-        "every": "Logins, the SSH audit and network security are collected every {{time}}, so an alert on them can be that late.",
-        "off": "Scheduled collection is off: logins, the SSH audit and network security are only collected when an agent connects or someone asks.",
-        "rest": "Autostart, containers, credential files and Git repositories are collected less often, once a day by default. A full security scan runs only when someone starts it.",
+        "hourly": "Logins, the SSH audit, network security and hardware are collected every hour, so an alert on them can be that late.",
+        "every": "Logins, the SSH audit, network security and hardware are collected every {{time}}, so an alert on them can be that late.",
+        "off": "Scheduled collection is off: logins, the SSH audit, network security and hardware are only collected when an agent connects or someone asks.",
+        "rest": "Autostart, containers, credential files and Git repositories are collected less often, once a day by default. Services are looked at every 5 minutes by default, backups once an hour. A full security scan runs only when someone starts it.",
         "once": "A security finding is one per host and problem: a second container that runs privileged opens no further alert.",
         "baseline": "The first result of a host is only a baseline: the keys and findings it came with open no alerts.",
         "newChecks": "Checks that are new after an upgrade join the baseline too. What they find the first time is under Security but opens no alert."

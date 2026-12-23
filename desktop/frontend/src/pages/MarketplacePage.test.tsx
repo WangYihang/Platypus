@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -7,20 +7,20 @@ vi.mock("../lib/api/marketplace", async (orig) => ({
     ...(await orig<typeof import("../lib/api/marketplace")>()),
     searchPlugins: vi.fn(async () => []),
     marketplaceStatus: vi.fn(),
+    turnOnOfficialDirectory: vi.fn(async () => 1),
 }));
+vi.mock("../lib/useAccess", async () => {
+    const { toAccess } = await import("../lib/permissions");
+    return { useAccess: () => toAccess([{ slug: "admin:settings", description: "", held: held.settings }]) };
+});
+const held = vi.hoisted(() => ({ settings: true }));
 
-import { type MarketplaceStatus, marketplaceStatus } from "../lib/api/marketplace";
+import { type MarketplaceStatus, marketplaceStatus, turnOnOfficialDirectory } from "../lib/api/marketplace";
 import MarketplacePage from "./MarketplacePage";
 
 const synced = { index_url: "https://x", last_fetched_unix: 1, last_status: "ok", plugin_count: 0 } as const;
 
-it.each<[string, MarketplaceStatus, string, boolean]>([
-    ["no index", { configured: false, status: "never_synced" }, "No plugin marketplace is set up", false],
-    ["an index removed again", { configured: false, status: synced }, "No plugin marketplace is set up", false],
-    ["never synced", { configured: true, status: "never_synced" }, "Not synced yet", true],
-    ["failed", { configured: true, status: { ...synced, last_status: "http_error", last_error: "fetch: HTTP 404" } }, "fetch: HTTP 404", true],
-    ["synced and empty", { configured: true, status: synced }, "No plugins yet", true],
-])("says why it is empty: %s", async (_name, status, text, refresh) => {
+function show(status: MarketplaceStatus) {
     vi.mocked(marketplaceStatus).mockResolvedValue(status);
     render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -29,6 +29,34 @@ it.each<[string, MarketplaceStatus, string, boolean]>([
             </MemoryRouter>
         </QueryClientProvider>,
     );
+}
+
+it.each<[string, MarketplaceStatus, string, boolean]>([
+    ["no index", { configured: false, official: false, official_available: false, status: "never_synced" }, "No plugin marketplace is set up", false],
+    ["an index removed again", { configured: false, official: false, official_available: false, status: synced }, "No plugin marketplace is set up", false],
+    ["never synced", { configured: true, official: false, official_available: false, status: "never_synced" }, "Not synced yet", true],
+    ["failed", { configured: true, official: false, official_available: false, status: { ...synced, last_status: "http_error", last_error: "fetch: HTTP 404" } }, "fetch: HTTP 404", true],
+    [
+        "not signed",
+        { configured: true, official: true, official_available: true, status: { ...synced, last_status: "signature_error", last_error: "minisign: x" } },
+        "The plugin index is not signed by Platypus, or somebody changed it. The server keeps the list it had.",
+        true,
+    ],
+    ["synced and empty", { configured: true, official: false, official_available: false, status: synced }, "No plugins yet", true],
+])("says why it is empty: %s", async (_name, status, text, refresh) => {
+    show(status);
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryAllByRole("button", { name: "Sync index" })).toHaveLength(refresh ? 1 : 0);
+});
+
+it.each([true, false])("offers the official directory to those who may turn it on: %s", async (may) => {
+    held.settings = may;
+    show({ configured: false, official: false, official_available: true, status: "never_synced" });
+    expect(await screen.findByText(/The official directory lists plugins by other people/)).toBeInTheDocument();
+    const button = screen.queryByRole("button", { name: "Use the official directory" });
+    expect(button !== null).toBe(may);
+    expect(screen.queryAllByText("A server admin can turn it on here.")).toHaveLength(may ? 0 : 1);
+    if (!button) return;
+    fireEvent.click(button);
+    await waitFor(() => expect(turnOnOfficialDirectory).toHaveBeenCalledOnce());
 });

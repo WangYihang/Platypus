@@ -26,6 +26,7 @@ import { listAllPluginUpdates } from "@/lib/api/agents/plugins";
 import { hostName } from "@/lib/hostName";
 import { counted, spaced } from "@/lib/nouns";
 import { useAlertsSummary } from "@/lib/queries/alerts";
+import { useUrgentProblems } from "@/lib/queries/problems";
 import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
 
@@ -135,6 +136,7 @@ function useOverview(projectID: string) {
         refetchInterval: POLL_MS,
     });
     const alerts = useAlertsSummary(projectID);
+    const problems = useUrgentProblems(projectID, access.can("inventory:read"));
     const agents = useAgentUpgradeSummary(access.can("hosts:upgrade") ? projectID : "");
     const plugins = useQuery({
         queryKey: qk.pluginUpdates(projectID),
@@ -148,7 +150,7 @@ function useOverview(projectID: string) {
     });
     const info = useQuery({ queryKey: qk.serverInfo(), queryFn: getServerInfo });
 
-    return { sources: { access, hosts, findings, alerts, agents, plugins }, stats, info };
+    return { sources: { access, hosts, findings, problems, alerts, agents, plugins }, stats, info };
 }
 
 // Loaded is a part of the page once its source has answered, and says so

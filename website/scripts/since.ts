@@ -27,6 +27,9 @@ const CORE: Record<string, Need> = {
     files: { methods: { "sys-files-read": ["list_dir", "read"], "sys-files-write": ["write", "rename", "delete"] } },
     usage: { file: "internal/agent/usage/usage.go" },
     reboot: { methods: { "sys-cron-reboot-linux": ["install_reboot"] } },
+    "disk-space": { file: "internal/agent/diskspace/diskspace.go" },
+    "port-forwarding": { file: "internal/forward/dial.go" },
+    backups: { methods: { "sys-files-read": ["newest_files"] } },
     "file-integrity": { methods: { "sys-files-read": ["hash_files", "file_contents"] } },
     // Agents before this error asked for a path that no server had.
     upgrade: { file: "internal/agent/upgrade_stream.go", text: "artifact_not_a_binary" },

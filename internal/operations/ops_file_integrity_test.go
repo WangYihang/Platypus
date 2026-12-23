@@ -44,7 +44,7 @@ func TestFileGroups(t *testing.T) {
 		return out
 	}
 	got := groups()
-	if raw, _ := json.Marshal(got); got.Total != 1 || len(got.Groups) != 1 || got.Groups[0].HostsTotal != 1 || got.Groups[0].Hosts[0].HostID != f.dbA.ID || strings.Contains(string(raw), "ccc") {
+	if raw, _ := json.Marshal(got); got.Total != 1 || len(got.Groups) != 1 || got.Groups[0].HostsTotal != 1 || got.Groups[0].Hosts[0].HostID != f.dbA.ID || strings.Contains(string(raw), strings.Repeat("c", 16)) {
 		t.Fatalf("groups = %s", raw)
 	}
 	accept := &AcceptFileGroupRequest{Project: "A", Path: "/etc/sudoers", StateHash: "other"}
