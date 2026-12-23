@@ -118,7 +118,7 @@
 | `platypus_cluster_forward_open_seconds` | histogram | `kind` | 在 agent 所连接的副本上打开一个转发流所用的时间。 |
 | `platypus_cluster_bus_events_total` | counter | `direction` = `in`、`out`；`result` = `ok`、`error`、`dropped` | 副本之间传递的总线事件。 |
 | `platypus_cluster_replicas_live` | gauge | | 最近有心跳的副本。 |
-| `platypus_inventory_stored_rows` | gauge | `kind` = `env_snapshot`、`command_history`、`ssh_audit`、`ssh_key`、`auth_event`、`autostart_entry`、`container`、`container_image`、`credential_files`、`network_security`、`package_audit`、`hardware`、`developer_tools`、`git_repositories`、`file_version`、`file_content`、`neighbours`、`services`、`backups` | 保存的[主机资产](host-inventory.md)行数，数字来自最近一次清理（只有主副本有）。 |
+| `platypus_inventory_stored_rows` | gauge | `kind` = `env_snapshot`、`command_history`、`ssh_audit`、`ssh_key`、`auth_event`、`autostart_entry`、`container`、`container_image`、`credential_files`、`network_security`、`package_audit`、`hardware`、`developer_tools`、`git_repositories`、`file_version`、`file_content`、`neighbours`、`services`、`backups` | 保存的[主机资产](host-inventory.md#存储和清理)行数，数字来自最近一次清理（只有主副本有）。 |
 | `platypus_inventory_stored_bytes` | gauge | `kind` = `env_snapshot`、`env_snapshot_raw`、`command_history`、`ssh_audit`、`ssh_key`、`auth_event`、`autostart_entry`、`container`、`container_image`、`credential_files`、`network_security`、`package_audit`、`hardware`、`developer_tools`、`git_repositories`、`file_version`、`file_content`、`neighbours`、`services`、`backups` | 保存的主机资产内容的字节数；`env_snapshot_raw` 是这些环境快照压缩前的大小。 |
 | `platypus_inventory_gc_duration_seconds` | histogram | | 清理一次主机资产所用的时间。 |
 | `platypus_inventory_gc_deleted_total` | counter | `reason` = `retention`、`per_host_cap`、`unused` | 清理时删除的主机资产行数；`unused` 是受监控的文件里已经没有任何版本使用的内容。 |

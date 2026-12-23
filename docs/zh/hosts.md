@@ -170,7 +170,7 @@ agent 会测量主机的资源用量，每分钟发送一次：CPU、内存、sw
 | `metrics.hours_retention_days` | 0 | 每小时的记录保留多少天。`0` 表示永久保留。 |
 
 可以让某个项目或某台主机不记录：在项目的*设置 → 数据采集*里关闭*用量*，或者在
-[策略](host-inventory.md)里写 `"collect": {"metrics": false}`。修改会在一分钟内传到 agent。
+[策略](host-inventory.md#策略)里写 `"collect": {"metrics": false}`。修改会在一分钟内传到 agent。
 
 在 Linux 上，记录还会说明缺的是什么资源，以及原因：
 
@@ -345,7 +345,7 @@ MCP 的 `list_hosts` 工具用 `tags` 接受同样的筛选（`["env=prod", "rol
 会立刻重新加载当前页面上的所有内容；鼠标停在按钮上，会显示页面是多久以前的。筛选、滚动位置、勾选的行、没有保存的输入和终端都不受影响。
 
 - 在主机的实时视图上，例如*服务*、*文件*和*进程*，会重新向主机查询。
-- 在[*主机资产*](host-inventory.md) 上，会重新搜索一次，并像其他搜索一样留下审计记录。
+- 在[*主机资产*](host-inventory.md#跨主机搜索和导出) 上，会重新搜索一次，并像其他搜索一样留下审计记录。
 - 地图停在你移动到的位置，只更新数量和地点。
 - 主机列表里的延迟，仍可能是最多 [2 分钟](#延迟)以前的。主机页面上的最新。
 - 服务端保存的数据，例如环境变量或安全扫描的结果，只是重新读取。要让主机重新报告，请点击**立即采集**或**全部重新运行**；
@@ -463,7 +463,7 @@ curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
 |---|---|
 | `queued`、`running` | 还没开始；已经开始 |
 | `succeeded` | 命令以 0 退出；或 agent 已安装新版本，正在重启；或插件已安装，包括原来就是这个版本（`up_to_date`） |
-| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 返回错误（`agent_error`）。如果是其他代码，说明什么也没有执行：`not_sent`（没有发出；也包括插件文件没有完整送达，这样的插件 agent 不会安装）、`request_unreadable`（保存的请求读不出来，因为 [KEK](configuration.md) 换了，或插件文件已经不在）、`busy`（另一个批次正在升级这个 agent）、`needs_approval`、`incompatible`、`plugin_not_installed`、`publisher_not_trusted`、`publisher_key_conflict` 或 `manifest_not_signed` |
+| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 返回错误（`agent_error`）。如果是其他代码，说明什么也没有执行：`not_sent`（没有发出；也包括插件文件没有完整送达，这样的插件 agent 不会安装）、`request_unreadable`（保存的请求读不出来，因为 [KEK](configuration.md#ca-的密钥加密密钥kek) 换了，或插件文件已经不在）、`busy`（另一个批次正在升级这个 agent）、`needs_approval`、`incompatible`、`plugin_not_installed`、`publisher_not_trusted`、`publisher_key_conflict` 或 `manifest_not_signed` |
 | `offline` | agent 没有连接，什么也没有发送 |
 | `cancelled` | 什么也没有发送，因为任务被取消，创建者失去了权限（`forbidden`），或者主机被归档、拒绝或移走 |
 | `unknown` | 请求可能已经发出，但随后服务端停止了（`server_stopped`），或者连接中断或超时（`no_reply`）。**命令可能已经运行；升级或安装可能仍会完成。** |
@@ -478,10 +478,10 @@ curl -X POST -H "$H" "$API/agents/bulk/exec" -d '{
   带有环境变量值的命令不能重试，因为这些值已经删除，只能重新发送。插件任务会再次发送同一份插件文件。
 - **批准并重试。** 对于插件任务，`{"confirm_scope_change": true, "scope_digest": "…"}` 会批准这一种 scope change，
   并且只对等待它的主机重新执行。digest 就是状态为 `needs_approval` 的主机里的 `plugin.scope_change.digest`。
-- **保存哪些内容。** 请求（例如命令、参数和工作目录）用 [KEK](configuration.md) 加密保存。
+- **保存哪些内容。** 请求（例如命令、参数和工作目录）用 [KEK](configuration.md#ca-的密钥加密密钥kek) 加密保存。
   `env` 里的值也加密，任务结束时删除，任何接口都不会返回这些值，只返回名称（`env_names`）。没有 KEK 时，批量调用会返回 503。
-  **输出按主机发来的原样保存，不脱敏，也不加密**，`stdout` 和 `stderr` 各最多 16 KiB，所以不要在命令里打印密钥。
-  插件任务用到的文件（清单、wasm、签名和发布者公钥，不记录下载地址）在[对象存储](object-storage.md)里只存一份；
+  **输出按主机发来的原样保存，不脱敏，也不加密**，`stdout` 和 `stderr` 各最多 16 KiB，所以不要在命令里打印机密信息。
+  插件任务用到的文件（清单、wasm、签名和发布者公钥，不记录下载地址）在[对象存储](object-storage.md#键的结构)里只存一份；
   使用它的最后一个任务删除后，大约两小时内清除。
 - **默认永久保留。** 要自动删除，在 *管理 → 服务端设置*里设置 `bulk_tasks.retention_days`：
   任务结束这么多天后，连同输出一起删除（0 = 从不删除）。每小时清理一次。

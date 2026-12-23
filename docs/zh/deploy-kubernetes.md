@@ -26,7 +26,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 * [安装](#安装)
 * [配置项](#配置项)
 * [对外开放服务端](#对外开放服务端)：Ingress、cert-manager、Gateway API、LoadBalancer
-* [KEK 和其他密钥](#kek-和其他密钥)
+* [KEK 和其他机密信息](#kek-和其他机密信息)
 * [多副本](#多副本)
 * [升级](#升级)
 * [备份和恢复](#备份和恢复)
@@ -45,7 +45,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 * 如果要从集群外访问服务端，还需要 Ingress 控制器或 Gateway API 的某个实现。cert-manager 可选。
 
 1. 创建 KEK。请自己创建，并保存一份副本，不要和数据卷的备份放在一起。
-   （也可以让 chart 生成，见 [KEK 和其他密钥](#kek-和其他密钥)。）
+   （也可以让 chart 生成，见 [KEK 和其他机密信息](#kek-和其他机密信息)。）
 
    ```bash
    kubectl create namespace platypus
@@ -102,7 +102,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 | `server.trustedProxies` | `auto` | 信任哪些代理用 `X-Forwarded-For` 给出的客户端地址（`--trusted-proxy`）。见[客户端地址](#客户端地址)。 |
 | `config` | `{log-level: info}` | 服务端的[配置文件](configuration.md)，例如 `plugin-index`、`release-url`、`llm-base-url`。 |
 | `kek.existingSecret`、`kek.secretKey` | `""`、`ca.kek` | 存放 KEK 的 Secret。 |
-| `secrets.existingSecret`、`secrets.llmApiKey`、`secrets.pyroscopePassword` | | 其他密钥。 |
+| `secrets.existingSecret`、`secrets.llmApiKey`、`secrets.pyroscopePassword` | | 其他机密信息。 |
 | `objectStorage.backend`、`objectStorage.s3.*`、`objectStorage.presignTTL` | `local` | 把录像、agent 程序和插件文件存到兼容 S3 的存储桶；凭据来自 `objectStorage.s3.existingSecret` 或 pod 的 AWS 角色。见[对象存储](object-storage.md)。 |
 | `persistence.size`、`.storageClass`、`.existingClaim` | `10Gi` | 数据卷。删除 StatefulSet 时，它的 claim 会保留（`persistence.retentionPolicy`）。 |
 | `service.type` | `ClusterIP` | `LoadBalancer` 会直接对外开放服务端。 |
@@ -125,7 +125,7 @@ pod 以 uid/gid 65532 运行，根文件系统只读，只有 `/app/data` 和 64
 * `startupProbe` 访问 `/livez`，给迁移留 30 分钟；
 * `livenessProbe` 访问 `/livez`；
 * `readinessProbe` 访问 `/readyz`，检查数据库、迁移和数据目录，使用 S3 时还检查存储桶
-  （见[可观测性](observability.md)）。
+  （见[可观测性](observability.md#健康检查)）。
 
 有些设置由 chart 通过环境变量给出：`PLATYPUS_LISTEN`、`PLATYPUS_LISTEN_PLAIN`、`PLATYPUS_METRICS_LISTEN`、
 `PLATYPUS_DATA_DIR`、`PLATYPUS_EXTERNAL_ADDR`、`PLATYPUS_AGENT_HOSTNAMES`、`PLATYPUS_CA_KEK_FILE`，
@@ -266,7 +266,7 @@ externalAddr: platypus.example.com:9443   # the name or IP of the load balancer
 
 运维端口不会出现在这个 Service 里。
 
-## KEK 和其他密钥
+## KEK 和其他机密信息
 
 所有项目 CA 的私钥都用 KEK 加密：
 
@@ -296,7 +296,7 @@ LLM 的 API key（用于生成录像摘要）和 Pyroscope 密码的用法相同
   （没有的键会跳过）；
 * 用 `secrets.llmApiKey` 和 `secrets.pyroscopePassword`，把它们写进 `<release>-secrets`。
 
-其他密钥请用 `server.env` 加 `valueFrom`。
+其他机密信息请用 `server.env` 加 `valueFrom`。
 
 ## 多副本
 
@@ -509,7 +509,7 @@ chart 不带 Alertmanager，所以这些告警只显示在 Prometheus 和 Grafan
 Argo CD 用 `helm template` 渲染 chart，所以：
 
 * 先创建 KEK Secret，并设置 `kek.existingSecret`。让 chart 生成的话，每次同步 KEK 都会变
-  （见 [KEK 和其他密钥](#kek-和其他密钥)）。
+  （见 [KEK 和其他机密信息](#kek-和其他机密信息)）。
 * 自带的 Grafana 也会在每次同步时重新生成管理员密码。请像示例那样设置 `grafana.admin.existingSecret`。
 * `ServerSideApply=true` 可以避开注解的大小限制；用客户端 apply 时，仪表盘 ConfigMap 会超过这个限制。
 
