@@ -16,12 +16,8 @@ import (
 // MCPPath is where the MCP server answers.
 const MCPPath = "/api/v1/mcp"
 
-// RegisterMCPRoutes mounts the MCP server (Streamable HTTP,
-// stateless) at /api/v1/mcp. The route only authenticates — the same
-// bearer check as every other API route, so personal access tokens
-// work — and hands the caller to the MCP adapter; authorization, rate
-// limits and the activity log are the operation layer's, as for the
-// HTTP routes.
+// RegisterMCPRoutes mounts the MCP server at /api/v1/mcp. The route only
+// authenticates, with the same tokens as the API; the operations do the rest.
 func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, reg *settings.Registry, opts mcpserver.Options) {
 	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Settings: reg, Marketplace: marketplaceCache(rbac.storage)})
 	h := mcpserver.NewHandler(ops, opts)

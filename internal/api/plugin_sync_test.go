@@ -692,14 +692,8 @@ func TestReconcileSystemPlugins_EmptyAgentOSAllowsAll(t *testing.T) {
 	}
 }
 
-// TestReconcileSystemPlugins_ForwardsConfigJsonFromHostSpecs: the
-// rich-shape entry point picks up per-plugin config_overrides +
-// granted_capabilities + schema_version from the host's stored
-// PluginSpec rows and threads them into the wire request. This is
-// the property that makes the whole rich-PluginSpec edifice
-// load-bearing — without it, all the storage / API / enrollment
-// plumbing in PR 3.1 would still be silently dropped at the
-// agent-link reconciler.
+// The config, the grants and the schema version that the operator chose for a
+// host reach the agent in the install request.
 func TestReconcileSystemPlugins_ForwardsConfigJsonFromHostSpecs(t *testing.T) {
 	dataDir := t.TempDir()
 	root := filepath.Join(dataDir, "system-plugins")

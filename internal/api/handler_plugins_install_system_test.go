@@ -92,14 +92,8 @@ func TestInstallFromSystem_HappyPath(t *testing.T) {
 			if string(install.GetPublisherPubkey()) == "" {
 				t.Errorf("publisher pubkey not threaded through (empty)")
 			}
-			// install_system inlines the wasm bytes into the same
-			// chunk-pump the marketplace path uses, so the agent
-			// drains 3 chunks (manifest, wasm, sig).
-			// install_system inlines the wasm bytes into the same
-			// 3-chunk pump the marketplace path uses (manifest +
-			// wasm + signature, each frame carries last=true). We
-			// drain all three and assert the wasm one matches
-			// what stageSystemBundle wrote.
+			// The plugin arrives as three chunks: manifest, wasm and
+			// signature. The wasm must be what stageSystemBundle wrote.
 			seenWasm := false
 			for i := 0; i < 3; i++ {
 				var c v2pb.PluginInstallChunk

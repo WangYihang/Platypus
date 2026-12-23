@@ -12,14 +12,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// installRequest is the POST body for inline-source installs. The
-// three artefacts are passed as base64 to keep JSON happy. URL-source
-// installs (Phase 2) will accept {url:{wasm_url, signature_url, ...}}
-// instead of the inline triple.
-//
-// granted_capabilities mirrors the operator-confirmed dialog: the
-// agent enforces this set on every host-function call regardless of
-// what the manifest claims, so under-grant is the safe default.
+// installRequest is an install with the three files inline, as base64. The
+// agent enforces granted_capabilities whatever the manifest says.
 type installRequest struct {
 	PluginID            string                      `json:"plugin_id" binding:"required"`
 	Version             string                      `json:"version" binding:"required"`
@@ -143,12 +137,10 @@ func inlineBuildFrom(body *installRequest) (*operations.PluginBuild, error) {
 	}, nil
 }
 
-// install runs the install_plugin operation with the build resolve
-// fetches once the caller is authorized, and renders the progression:
-// 200 when the agent reached a terminal phase, 202 when the stream
-// ended before one ("we don't know how this finished, poll the audit
-// log", as the upgrade route answers). resolve also reads the body's
-// scope approval.
+// install runs install_plugin with the build that resolve fetches once the
+// caller is authorized. 200 when the agent reached an end, 202 when the stream
+// ended before: then only the activity log tells the outcome. resolve also
+// reads the approval of wider scopes from the body.
 func (h *AgentPluginsHandler) install(c *gin.Context, source string,
 	resolve func(context.Context) (*operations.PluginBuild, operations.ScopeApproval, error),
 ) {

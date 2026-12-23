@@ -88,13 +88,9 @@ func (s *PreviewSigner) Verify(projectID, agentID, path string, exp int64, token
 	return true
 }
 
-// canonicalPreviewString centralises the field-ordering / delimiter
-// choice so Sign and Verify can never disagree. The pipe is safe
-// because none of the fields can legitimately contain one (project
-// ids are UUIDs, agent ids are lowercase hex, exp is a number; path
-// can technically contain pipes but the entire string is HMAC'd as
-// raw bytes so collisions only matter cross-field, which the leading
-// length-stable fields prevent in practice).
+// canonicalPreviewString is what Sign and Verify hash. Only the path can
+// contain the separator; the project and agent ids before it cannot, so no two
+// inputs give the same string.
 func canonicalPreviewString(projectID, agentID, path string, exp int64) string {
 	return projectID + "|" + agentID + "|" + path + "|" + strconv.FormatInt(exp, 10)
 }

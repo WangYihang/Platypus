@@ -10,13 +10,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 )
 
-// RecordingsHandler exposes the per-project terminal recording APIs.
-// Each route is a thin adapter over an operation (internal/operations)
-// that authorizes the caller, checks the recording belongs to :pid
-// and reads or changes it. The cast files live in the object store
-// (recMgr.Store()); the DB row carries summary metadata (size,
-// duration, status) that the UI list page uses to render cards
-// without touching the store.
+// RecordingsHandler serves the terminal recordings of a project. Each route
+// calls an operation, which checks the caller and that the recording is in the
+// project. The cast is in the object store, its metadata in the database.
 type RecordingsHandler struct {
 	recMgr *recording.Manager
 	// presignTTL > 0 enables DownloadURL when the store can sign.

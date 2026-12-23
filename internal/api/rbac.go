@@ -39,12 +39,9 @@ func NewRBAC(db *storage.DB, verifier *TokenVerifier) *RBAC {
 	return &RBAC{storage: db, verifier: verifier}
 }
 
-// AccessClaims is the legacy claim shape kept on gin.Context for
-// backward compat with handlers that haven't migrated to
-// PrincipalFromContext. It's not a JWT claim set anymore; the auth
-// middleware populates it directly from the verified Principal so
-// existing `claims.UserID` / `claims.Role` reads keep working without
-// each handler being rewritten.
+// AccessClaims is the user and role of the request, for handlers that do not
+// use PrincipalFromContext yet. The middleware fills it from the Principal; it
+// has nothing to do with JWT.
 type AccessClaims struct {
 	UserID   string
 	Username string

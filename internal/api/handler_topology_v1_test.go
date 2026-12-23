@@ -66,12 +66,8 @@ func TestTopologyV1_EmptyProjectStillEmitsServerNode(t *testing.T) {
 	}
 }
 
-// TestTopologyV1_LiveAgentAddsNodeAndLink covers the case the
-// graph view actually exists for: an agent has enrolled AND its
-// link.Session is currently registered. The snapshot must surface
-// (1) the host as a machine compound, (2) an "agent" node for
-// it, and (3) a server↔agent link so the view actually shows
-// reachability.
+// A connected agent shows as a machine, an agent node and a link to the
+// server.
 func TestTopologyV1_LiveAgentAddsNodeAndLink(t *testing.T) {
 	a := newAgentRouteFixture(t, "topology-live-agent")
 

@@ -26,14 +26,12 @@ const (
 	knownUserFor = 30 * 24 * time.Hour
 )
 
-// The per-username backoff ignores the client address, so spreading
-// guesses over many addresses does not buy more of them. The first
-// userFreeFailures consecutive failures cost nothing; each one after
-// locks the username for userBaseLock, doubling up to userMaxLock.
-// Attempts refused while locked do not count, so the lock never grows
-// past userMaxLock and an attacker must keep guessing to keep a user
-// out. A failure streak is forgotten userForgetAfter after its last
-// failure, and at once on a successful sign-in.
+// The delay per user name ignores the address, so that many addresses do not
+// give more guesses. The first userFreeFailures in a row are free; each one
+// after locks the name for userBaseLock, doubled up to userMaxLock. Attempts
+// while it is locked do not count, so keeping a user out takes constant
+// guessing. A success ends the count, as does userForgetAfter without a
+// failure.
 const (
 	userFreeFailures = 10
 	userBaseLock     = 30 * time.Second

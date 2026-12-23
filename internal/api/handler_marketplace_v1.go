@@ -124,12 +124,10 @@ func (h *MarketplaceHandler) Refresh(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"plugin_count": res.Count})
 }
 
-// RegisterV1MarketplaceRoutes mounts the four endpoints and the
-// project's plugin updates, with
-// authentication only: the operations authorize. Browsing (search,
-// versions, status) needs nothing more; refresh hits the network and
-// rebuilds rows for the whole server, so it needs plugins:manage on
-// the server (a global role holding every permission of admin).
+// RegisterV1MarketplaceRoutes mounts the marketplace and the plugin updates of
+// a project. The routes only authenticate. Browsing needs nothing more; a
+// refresh goes to the network and changes the index for the whole server, so
+// it needs plugins:manage on the server.
 func RegisterV1MarketplaceRoutes(engine *gin.Engine, h *MarketplaceHandler, rbac *RBAC) {
 	deps := operations.Deps{DB: rbac.storage}
 	if h.catalog != nil {

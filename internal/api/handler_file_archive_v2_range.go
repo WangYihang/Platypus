@@ -26,12 +26,9 @@ const (
 	rangeKindSuffix                         // bytes=-N (last N bytes)
 )
 
-// byteRangeSpec is the decoded form of a single-range Range header.
-// For rangeKindSuffix only `n` is meaningful; for the other two
-// `start`/`end` are. We deliberately do not implement
-// multipart/byteranges (rarely used by browsers and adds significant
-// response-shaping complexity) — the parser returns ok=false on a
-// multi-range header and the caller falls back to a full 200.
+// byteRangeSpec is a Range header with one range; for rangeKindSuffix only n
+// counts. multipart/byteranges is not implemented: the parser returns ok=false
+// and the caller sends the whole file.
 type byteRangeSpec struct {
 	kind  byteRangeKind
 	start int64
@@ -82,14 +79,9 @@ func parseSingleByteRange(h string) (byteRangeSpec, bool) {
 	return byteRangeSpec{kind: rangeKindBoth, start: start, end: end}, true
 }
 
-// serveFsReadRange serves a single-range Range request as a 206
-// Partial Content. It opens an agent stream with the appropriate
-// (offset, length), reads the FileReadResponse to learn the file's
-// real size, and either streams the requested slice or — for ranges
-// that fall entirely past EOF — returns 416 with `Content-Range:
-// */<size>` per RFC 7233. TransferRecorder is intentionally bypassed:
-// Range hits would otherwise flood the file_transfers drawer with
-// dozens of rows for a single seek-heavy media preview.
+// serveFsReadRange answers a request for one range: 206 with the slice, or 416
+// with the real size when it begins past the end (RFC 7233). It is not
+// recorded as a transfer, as a media player asks for dozens.
 func serveFsReadRange(
 	c *gin.Context,
 	files *operations.HostFiles,

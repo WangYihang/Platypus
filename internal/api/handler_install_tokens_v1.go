@@ -14,12 +14,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// InstallTokensHandler serves the admin side of the "download link →
-// embedded PAT" bootstrap flow. Links are one-shot by default and can
-// be made reusable with max_uses; each fetch still mints a fresh PAT.
-// The public counterpart lives on the Distributor
-// (core.CreateDistributorServer); this handler only mints, lists, and
-// revokes.
+// InstallTokensHandler creates, lists and revokes install links. A link works
+// once unless max_uses says more, and each use creates a new PAT. The
+// distributor serves the links (internal/core).
 type InstallTokensHandler struct {
 	db     *storage.DB
 	enroll *enrollment.Service
@@ -310,13 +307,9 @@ func (h *InstallTokensHandler) renderInstallCommands(
 	return renderCommandsForURLs(insecureURL, url, targetOS, false, "")
 }
 
-// renderBundleCommands is the bundle-shape sibling — same registry,
-// same flavours, but each command runs `platypus-agent` on the
-// fetched pinst_ token instead of piping it to a shell. The bundle
-// URL uses `?format=bundle` so the distributor returns the bare
-// pinst_ token instead of the install script. The os hint is
-// orthogonal: bundle responses are OS-agnostic (the agent CLI parses
-// the token).
+// renderBundleCommands is the same for bundles: `?format=bundle` returns only
+// the pinst_ token, and the command gives that to platypus-agent instead of
+// piping a script to a shell. A bundle is the same for every system.
 func (h *InstallTokensHandler) renderBundleCommands(
 	req *http.Request, token, targetOS string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {

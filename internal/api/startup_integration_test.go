@@ -21,17 +21,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// TestStartupFlow is a cross-layer regression test for the four fixes
-// that together make `docker compose down -v && docker compose up`
-// work out of the box: KEK auto-generation, seed of the system user
-// and default project, the server's own certificate (reason="admin"), and the Count
-// filter that keeps the seeded system user from flipping the bootstrap
-// "already initialised" check.
-//
-// If any one of those pieces regresses — a renamed constant, a
-// tightened CHECK constraint, a dropped fallback — this test fails
-// loudly at the seam rather than each layer quietly still passing its
-// own unit tests.
+// What a first start with an empty volume needs, together: a KEK is made, the
+// system user and the default project exist, the server gets its certificate,
+// and the system user does not count as the first admin.
 func TestStartupFlow(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

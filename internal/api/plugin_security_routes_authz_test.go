@@ -10,12 +10,9 @@ import (
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 )
 
-// The plugin, marketplace, config-audit and security routes carry
-// authentication only; their operations decide (#441 batch 3). These
-// tests pin that the decisions and denial bodies for the builtin roles
-// are the ones the removed middleware (RequireProjectRole,
-// RequireGlobalRole) gave: TestPluginSecurityRoutes_DenialsMatchMiddleware
-// passes against the code from before the migration too.
+// These routes only authenticate; their operations decide. The decisions and
+// the refusals of the builtin roles must stay those of the role checks that
+// the routes had before.
 
 // setupPluginSecurityAuthzEnv is setupHostAuthzEnv's project, members
 // and second project, with the batch-3 routes mounted. No agent is

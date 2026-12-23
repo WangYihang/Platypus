@@ -67,12 +67,9 @@ func trigger(ops *operations.Service) gin.HandlerFunc {
 			writeError(c, err)
 			return
 		}
-		// Status-code policy: 200 for every outcome where the REST
-		// layer itself succeeded (the upgrade flow ran end-to-end and
-		// we have a terminal phase, even if that phase is FAILED). The
-		// body's `status` field carries the operational outcome;
-		// clients branch on it. 202 when the drain timed out with the
-		// agent still mid-flow; 502 for an unknown phase.
+		// 200 whenever the upgrade reached an end, also a failed one: clients
+		// go by `status`. 202 when the agent was still at it, 502 for an
+		// unknown phase.
 		switch resp.Status {
 		case "in_progress":
 			c.JSON(http.StatusAccepted, resp)

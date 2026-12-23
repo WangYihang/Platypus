@@ -313,14 +313,8 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	}
 }
 
-// TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens pins the new
-// RBAC behaviour: a PAT's effective scope set is computed against
-// the current state of the issuer's role at every Verify, not
-// frozen at issue time. After an admin edits the role's permissions
-// (e.g. adds enrollment:issue to the operator role) any active PAT
-// issued under that role gains the new permission on its next
-// Verify. This is the "permissions are live, not snapshotted" rule
-// that lets RBAC edits roll out without reissuing every PAT.
+// A token has the permissions that the role of its owner has now, not those at
+// its creation: an edit of the role needs no new tokens.
 func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 	t.Parallel()
 

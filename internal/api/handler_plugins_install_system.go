@@ -118,12 +118,9 @@ func (h *AgentPluginsHandler) systemBuild(c *gin.Context) (*operations.PluginBui
 	}, nil
 }
 
-// readSystemBundle pulls plugin.yaml + the wasm + the minisig off
-// the system bundle at <plugin_id>/<version>/. The wasm filename
-// comes from the manifest's runtime.entry — we parse the manifest
-// first to learn it. Errors carry enough context for the operator
-// to find the gap (missing entry vs. bad manifest vs. missing
-// artefact). Works against any fs.FS — disk override or embed.
+// readSystemBundle reads the manifest, the wasm that it names and the
+// signature from <plugin_id>/<version>/. Errors name the file that is missing
+// or wrong.
 func readSystemBundle(fsys fs.FS, pluginID, version string) (manifest, wasm, sig []byte, err error) {
 	dir := path.Join(pluginID, version)
 	manifest, err = fs.ReadFile(fsys, path.Join(dir, "plugin.yaml"))

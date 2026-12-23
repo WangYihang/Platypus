@@ -80,12 +80,8 @@ func (h *HostsHandler) WithHostJobs(c HostJobCanceller) *HostsHandler {
 	return h
 }
 
-// hostResponse is the JSON shape of a Host on the wire. Keeps the internal
-// HostIdentity fields out of the response and stamps booleans in the
-// underscore_case expected by the frontend. Extended fields (arch,
-// kernel, CPU, memory, etc.) come from the last SysInfo snapshot the
-// agent shared with the server — they're populated at enrollment and
-// refreshed on every agent reconnect.
+// hostResponse is a Host in the API, without the fields that are only for the
+// server. System and hardware are from the last SysInfo of the agent.
 type hostResponse struct {
 	ID                  string    `json:"id"`
 	ProjectID           string    `json:"project_id"`
@@ -900,12 +896,9 @@ func (h *HostsHandler) Restore(c *gin.Context) {
 	hostDecision(c, h.ops.RestoreHost, "restored")
 }
 
-// RegisterV1HostsRoutes mounts the per-project host routes under
-// /api/v1/projects/:pid/hosts. The routes served by operations carry
-// authentication only: the operation authorizes (hosts:read for the
-// reads, hosts:exec to rotate the control proof, hosts:manage for
-// approve / reject / archive / restore / replace). The inventory and security
-// scan routes keep their project-role middleware until they move too.
+// RegisterV1HostsRoutes mounts the hosts of a project. Routes of an operation
+// only authenticate, the operation decides; those of the inventory and the
+// security scans still check the project role here.
 func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	hosts := engine.Group("/api/v1/projects/:pid/hosts")
 	hosts.Use(rbac.RequireAuth())

@@ -133,14 +133,10 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 	return insecure, strict, insecureDefault, strictDefault
 }
 
-// --- per-tool render helpers ---
-//
-// Pattern for unix tools: build the bare "fetch + print to stdout"
-// command, then wrap it in `| sh` (script) or `platypus-agent "$(...)"`
-// (bundle). Pattern for PowerShell tools: build the inner Command
-// string with the SecurityProtocol force + (when insecure) the cert
-// callback, then either pipe to `| iex` or substitute into a
-// platypus-agent.exe invocation.
+// Unix tools print to stdout, and the output goes to `| sh` or into
+// `platypus-agent "$(…)"`. For PowerShell the inner command sets the protocol,
+// and with --insecure the certificate callback, and ends in `| iex` or in the
+// arguments of platypus-agent.exe.
 
 // quoted keeps the shell from reading the "?" of the URL as a pattern. zsh, the
 // shell of macOS, stops at a pattern that matches no file. The URL is made of

@@ -137,12 +137,11 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 		defer func() { _ = stream.Close() }()
-		// The stream ends with streamCtx, which aborts an in-flight
-		// read of the ack or the result. Closing the request body does
-		// the same for a read of the upload.
+		// The stream ends with streamCtx, which also aborts a read of the ack
+		// or the result; closing the body does so for a read of the upload.
 		//
-		// body is taken here: gin gives c to the next request once this
-		// one is served, and the goroutine may still have to run then.
+		// body is taken here: gin reuses c for the next request, and the
+		// goroutine may still run then.
 		body := c.Request.Body
 		go func() {
 			<-streamCtx.Done()
@@ -164,13 +163,9 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 
 		result := awaitWriteResult(stream)
 
-		// Stream the body to the agent in fileUploadChunkSize blocks,
-		// ticking progress on size+time triggers along the way. Body
-		// reads run in a small pump goroutine so a cancel mid-Read
-		// can abort the loop without waiting for the underlying conn
-		// to deliver more bytes — net/http's Body.Close() doesn't
-		// unblock an in-flight Read, so we need select-on-channel
-		// instead of polling streamCtx between Reads.
+		// Send the body to the agent in blocks. A goroutine reads it, so that
+		// a cancel ends the loop at once: closing the body does not interrupt
+		// a Read that waits.
 		type readResult struct {
 			data []byte
 			err  error
@@ -204,12 +199,9 @@ func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			case <-streamCtx.Done():
 				finalizeUpload(deps, ft, storage.TransferStatusCanceled, bytesIn,
 					endReason(streamCtx, streamCtx.Err()), dstPath)
-				// Connection: close + Hijack the conn so the client
-				// sees the response immediately rather than waiting
-				// for net/http to drain the still-flowing request
-				// body. Without this, an HTTP/1.1 keep-alive client
-				// blocks on Do() because the server can't free the
-				// connection until the body is fully consumed.
+				// Hijack and close the connection, so that the client sees the
+				// answer at once. Else net/http would first read the rest of
+				// the body.
 				c.Header("Connection", "close")
 				writeCut(c, apierror.CodeCanceled, "canceled")
 				if hj, ok := c.Writer.(http.Hijacker); ok {

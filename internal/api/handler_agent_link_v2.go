@@ -118,12 +118,8 @@ func (h *AgentLinkHandler) WithAnnouncedKeys(fn func(context.Context) ([]string,
 	return h
 }
 
-// WithSystemBundle wires the system-plugin bundle resolved at server
-// boot — the operator's <data-dir>/system-plugins/ override, or the
-// server binary's prebuilt embed.FS when the override is absent. On
-// every successful agent connect the handler spawns a reconciliation
-// goroutine that pushes any plugins missing from the agent's runtime
-// catalog. nil = sync disabled.
+// WithSystemBundle sets the system plugins that a connecting agent gets when
+// it lacks them. nil turns that off.
 func (h *AgentLinkHandler) WithSystemBundle(bundle fs.FS) *AgentLinkHandler {
 	h.systemBundle = bundle
 	return h
@@ -175,14 +171,12 @@ func (h *AgentLinkHandler) operations() *operations.Service {
 	return h.ops
 }
 
-// Handle is the Gin handler: WebSocket upgrade, Noise handshake,
-// identity checks, encrypted welcome, then the yamux accept loop. A
-// refused agent learns why from the welcome; nothing about the
-// refusal travels in clear.
+// Handle serves the agent link: WebSocket, Noise handshake, identity checks,
+// encrypted welcome, then the streams. A refused agent learns the reason from
+// the welcome, never in clear.
 //
-// The handshake and certificate authenticate the agent
-// (authn.AgentVerifier); letting it in is operations'
-// accept_agent_link, called as that agent, which also runs the link.
+// The handshake and the certificate authenticate the agent
+// (authn.AgentVerifier); accept_agent_link decides and runs the link.
 func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	linkStart := time.Now()
 	if h.draining != nil && h.draining() {

@@ -21,13 +21,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// chooseCaps prefers the operator-authored grant set on a PluginSpec
-// over the manifest's full declared set, then projects to the
-// `[]string` shape protobuf's PluginInstallRequest expects. Sharing
-// one helper keeps the "operator authority wins" rule in one place
-// — and easy to audit if it ever needs to flip. The proto wire is
-// the only `[]string` consumer of capability lists; everywhere
-// else uses the typed CapabilityID.
+// chooseCaps returns the operator's grants if there are any, else all that the
+// manifest declares.
 func chooseCaps(specGrants []pluginbundle.CapabilityID, manifestDeclared []pluginbundle.CapabilityID) []string {
 	chosen := specGrants
 	if len(chosen) == 0 {
@@ -108,12 +103,9 @@ var mandatorySystemPlugins = []string{
 // that all is well without having looked at anything.
 var notOnWindows = []string{"com.platypus.sys-security", "com.platypus.sys-config-audit"}
 
-// systemPluginCatalog is the enumerate-once snapshot of a system
-// bundle: the latest staged version of each plugin, and the publisher
-// public key. It depends only on the bundle, which is fixed at boot,
-// so the agent link enumerates it once (via the gate) and reuses it on
-// every connect instead of walking + parsing every manifest per
-// connect (#436).
+// systemPluginCatalog has the latest version of each system plugin and the
+// publisher's key. The bundle is fixed at the start, so it is read once and
+// not at every connect.
 type systemPluginCatalog struct {
 	latestByID map[string]systemPluginInfo
 	pubkey     []byte
@@ -462,12 +454,9 @@ func installOneViaMgmt(
 			Source: &v2pb.PluginInstallRequest_Inline{Inline: &v2pb.PluginInlineSource{
 				WasmSizeBytes: uint64(len(wasmBytes)),
 			}},
-			// Capability source-of-truth: when the host's PluginSpec
-			// carries an explicit grant set (the operator authored it
-			// via the wizard / preset), trust that. Falls back to the
-			// manifest's declared full set when the spec is empty —
-			// the legacy "system-plugin trust boundary is publisher
-			// signing key" posture, preserved for un-migrated specs.
+			// The operator's grants if there are any, else all that the
+			// manifest declares: the signature of the system publisher vouches
+			// for those.
 			GrantedCapabilities: chooseCaps(spec.GrantedCapabilities, info.Capabilities),
 			Actor:               "system:reconcile",
 			ConfigJson:          spec.ConfigOverrides,

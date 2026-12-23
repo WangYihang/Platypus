@@ -218,14 +218,9 @@ type scanRequestBody struct {
 	FollowSymlinks bool     `json:"follow_symlinks,omitempty"`
 }
 
-// RegisterV2FileArchiveRoutes mounts:
-//
-//	POST /fs/scan      — walk paths, return totals (used to size progress)
-//	POST /fs/archive   — stream a tar/tar.gz archive of paths
-//
-// scan is viewer-tier (read), archive is also viewer-tier (it's a
-// download); cancellation lives under the operator-tier API for
-// /transfers/:id.
+// RegisterV2FileArchiveRoutes mounts POST /fs/scan, which returns totals for
+// the progress bar, and POST /fs/archive, which streams a tar of the paths.
+// Both only read. Cancelling is at /transfers/:id.
 func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	if deps.IDGenerator == nil {
 		deps.IDGenerator = uuid.NewString
@@ -262,13 +257,11 @@ func RegisterV2FileArchiveRoutes(engine *gin.Engine, deps FileArchiveDeps) {
 	registerFileUploads(authed, deps)
 }
 
-// openHostFiles runs op, one of the streaming file operations, for
-// the route's host. On failure it has written the response: a refusal
-// as the JSON body of the middleware it replaced, anything else (the
-// agent not connected) as text. The caller's access is checked again
-// until the request ends: when it is over, the request's context ends
-// with operations.ErrAccessEnded, and the agent's streams with it.
-// The caller calls done once it no longer uses files.
+// openHostFiles runs op, a streaming file operation, for the route's host. On
+// failure it has written the response. The caller's access is checked again
+// until the request ends: when it is over, the context ends with
+// operations.ErrAccessEnded, and the agent's streams with it. Call done once
+// files is no longer used.
 func openHostFiles(c *gin.Context, op *operations.Op[operations.HostFilesRequest, operations.HostFiles], caller *operations.Caller, path string) (files *operations.HostFiles, done func(), ok bool) {
 	return openHost(c, op, caller, &operations.HostFilesRequest{HostTarget: restAgentTarget(c), Path: path})
 }
@@ -420,13 +413,9 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 			userIDStr = claims.UserID
 		}
 
-		// Pre-scan to size the progress bar. The agent walks the
-		// requested roots once and reports their uncompressed
-		// content size; FileChunk.source_bytes_so_far is in the
-		// same units, so progress = source/total is a real
-		// percentage even for tar.gz downloads. A scan
-		// failure is non-fatal — the transfer just degrades to
-		// indeterminate progress until the chunks start arriving.
+		// Ask for the total size first, for the progress bar. It counts in the
+		// same unit as FileChunk.source_bytes_so_far, so the percentage is
+		// right for tar.gz too. Without it the progress has no percentage.
 		var totalBytes int64
 		if scanResp, err := runScan(c.Request.Context(), files, scanRequestBody{
 			Paths: body.Paths, FollowSymlinks: body.FollowSymlinks,
@@ -503,14 +492,9 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		c.Status(http.StatusOK)
 		c.Writer.Flush()
 
-		// Two counters tick together while we stream chunks:
-		//   wireBytes   — bytes written to the HTTP response (post-
-		//                 gzip / deflate). Drives compression-ratio
-		//                 and network-speed display.
-		//   sourceBytes — uncompressed bytes the agent has read off
-		//                 disk by the time it stamped this chunk;
-		//                 carried in FileChunk.source_bytes_so_far.
-		//                 Drives the progress percentage.
+		// Two counters: wireBytes is what was sent, after compression, for the
+		// speed and the ratio; sourceBytes is what the agent has read
+		// (FileChunk.source_bytes_so_far), for the percentage.
 		var wireBytes int64
 		var sourceBytes int64
 		lastFlushWire := int64(0)
@@ -681,13 +665,9 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 
-		// Range branch: a single `bytes=A-B` / `bytes=A-` / `bytes=-N`
-		// request is served as 206 Partial Content and bypasses the
-		// TransferRecorder — otherwise a single video preview that
-		// seeks 50 times would explode the file_transfers drawer
-		// into 50 rows. Multi-range or malformed Range headers fall
-		// through to the full 200 path so badly-behaved clients
-		// still get bytes (the response just isn't ranged).
+		// A request for one range gets 206 and is not recorded: a video that
+		// seeks 50 times would fill the list of transfers. Several or
+		// malformed ranges get the whole file.
 		if rngHdr := c.GetHeader("Range"); rngHdr != "" {
 			if spec, ok := parseSingleByteRange(rngHdr); ok {
 				serveFsReadRange(c, files, c.Param("agent_id"), path, spec)
@@ -768,12 +748,8 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		c.Status(http.StatusOK)
 
-		// Single-file downloads pass through unchanged — no
-		// compression on top of FileChunk frames — so wire bytes
-		// equal source bytes (and equal what the client receives).
-		// We track one counter and report it as both fields so the
-		// frontend's compression-ratio + speed math degrades to
-		// 1.0× with no special-casing.
+		// A single file is not compressed, so what was read is what was sent,
+		// and one counter serves for both.
 		var bytesOut int64
 		lastFlushBytes := int64(0)
 		lastFlushAt := time.Now()

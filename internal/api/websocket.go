@@ -19,13 +19,10 @@ func RegisterWebSocketRoutes(engine *gin.Engine, auth *Auth, hub *NotifyHub) {
 	engine.GET("/notify", wsAuthMiddleware(auth), hub.handle)
 }
 
-// wsAuthMiddleware gates a WebSocket route on either a Bearer header
-// OR a valid one-shot ticket in the ?ticket= query. Both paths 401 on
-// failure so a WS upgrade is never attempted for unauthenticated
-// clients. A user's session token (or a ticket minted with one) puts
-// that principal on the context; the legacy single-secret token
-// names no user, and NotifyHub sends such a connection only events
-// that carry no project data.
+// wsAuthMiddleware lets a WebSocket in with a bearer header or a one-time
+// ?ticket=, and answers 401 before the upgrade otherwise. The token of the
+// bootstrap secret names no user, so NotifyHub sends such a connection no data
+// of projects.
 func wsAuthMiddleware(auth *Auth) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Bearer header path (native clients that can set headers).

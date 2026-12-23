@@ -151,14 +151,10 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 	}
 }
 
-// openShellWithFallback opens the first shell in chain that the agent
-// can start. open runs one candidate: it returns the live stream and
-// the agent's open-ack error ("" on success). A transport error (open's
-// third return) aborts at once — the link is gone, not the shell. An
-// agent open error (a missing binary on a bash-less host) closes that
-// stream and tries the next candidate; the last candidate's error is
-// returned when none start. chain is never empty (resolveShells
-// guarantees it).
+// openShellWithFallback opens the first shell of chain that the agent can
+// start. If the agent says that it cannot, as for bash on a host without it,
+// the next one is tried; an error of the link ends it at once. The last error
+// of the agent is returned. chain is not empty (resolveShells).
 func openShellWithFallback(chain []string, open func(shell string) (io.ReadWriteCloser, string, error)) (io.ReadWriteCloser, string, error) {
 	var lastAgentErr string
 	for _, sh := range chain {

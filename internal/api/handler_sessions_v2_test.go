@@ -252,13 +252,9 @@ func TestSessionsV2_Dispatch_NoLiveSessions_EmptyResults(t *testing.T) {
 	}
 }
 
-// A "live" sessions row whose agent isn't registered in the
-// in-memory AgentLinkService is an audit-tail leak — typically a
-// previous server instance crashed before stamping disconnected_at.
-// Dispatch silently skips the row rather than producing a confusing
-// "session runtime missing" error: the SSOT model says liveness is
-// owned by AgentLinkService, and an unregistered agent simply isn't
-// live, regardless of what the DB still has open.
+// A session that is live in the database but has no agent connected is a
+// leftover of a server that crashed. Dispatch leaves it out: only
+// AgentLinkService says who is connected.
 func TestSessionsV2_Dispatch_AuditTailRow_SilentlySkipped(t *testing.T) {
 	r, db, _ := sessionsV2TestSetup(t)
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)

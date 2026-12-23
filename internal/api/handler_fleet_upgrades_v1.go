@@ -136,12 +136,10 @@ func getBatch(ops *operations.Service) gin.HandlerFunc {
 	}
 }
 
-// RegisterV1FleetUpgradeRoutes mounts the project-level upgrade
-// endpoints. They carry authentication only: the operations authorize.
-// The summary needs hosts:read, like the host list it annotates;
-// starting and polling a bulk upgrade need hosts:upgrade, as the
-// single-host upgrade does, and starting one also spends the
-// principal's RPC rate-limit budget, after authorization.
+// RegisterV1FleetUpgradeRoutes mounts the upgrades of a project. The routes
+// only authenticate. The summary needs hosts:read; starting and polling an
+// upgrade need hosts:upgrade, and starting one costs the caller a token of the
+// RPC limit.
 func RegisterV1FleetUpgradeRoutes(engine *gin.Engine, h *FleetUpgradesHandler, rbac *RBAC) {
 	ops := operations.New(operations.Deps{
 		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), BulkTasks: h.tasks,
