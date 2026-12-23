@@ -782,3 +782,19 @@ func TestDistributorInstallPlatforms(t *testing.T) {
 		t.Fatalf("distributorFromContext() = %p, want %p", gotD, d)
 	}
 }
+
+// The arm build is for ARMv6. An older processor is told so before anything is
+// downloaded.
+func TestRenderInstallScript_RefusesOldARM(t *testing.T) {
+	binDir := prepareFakeScriptEnv(t)
+	script := renderInstallScript(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false)
+	for _, machine := range []string{"armv5tel", "armv5tejl", "armv4l"} {
+		out, err := runGeneratedScript(t, script, binDir, map[string]string{"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": machine})
+		if err == nil || strings.Contains(out, "DOWNLOAD_URL=") {
+			t.Errorf("%s is not refused:\n%s", machine, out)
+		}
+		if want := "unsupported platform: linux/" + machine + " (the arm agent needs ARMv6 or newer)"; !strings.Contains(out, want) {
+			t.Errorf("%s: output missing %q:\n%s", machine, want, out)
+		}
+	}
+}

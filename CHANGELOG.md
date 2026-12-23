@@ -426,6 +426,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (enrollment) The install dialog also offers `fetch` for FreeBSD and `ftp` for
+  OpenBSD and NetBSD, which have none of the other tools at first (#489).
 - (web) The web UI is in Chinese as well as English. It starts in the language
   of the browser, or of the system in the desktop app. It can be changed on the
   login page and under *Preferences*, and the choice is remembered. Security
@@ -625,6 +627,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (agent) The install script refuses ARMv5 and older with a clear message. It
+  installed the agent for ARMv6, which stops there with "Illegal instruction"
+  (#489).
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory

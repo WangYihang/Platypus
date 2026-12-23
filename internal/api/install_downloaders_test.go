@@ -35,6 +35,9 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 		{name: "python3", insecureMarker: "_create_unverified_context", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(python3 `},
 		{name: "php", insecureMarker: "verify_peer'=>false", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(php `},
 		{name: "ruby", insecureMarker: "ssl_verify_mode: 0", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ruby `},
+		{name: "fetch", insecureMarker: "--no-verify-peer --no-verify-hostname", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(fetch `},
+		{name: "ftp-openbsd", insecureMarker: "-S dont", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ftp `},
+		{name: "ftp-netbsd", insecureMarker: "FTPSSLNOVERIFY=1", scriptSuffix: "| sh", bundleMarker: `ftp -Vo - `},
 		{name: "powershell", insecureMarker: "ServerCertificateValidationCallback", scriptSuffix: "| iex\"", bundleMarker: "& platypus-agent.exe (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
 		{name: "pwsh", insecureMarker: "-SkipCertificateCheck", scriptSuffix: "| iex\"", bundleMarker: "& platypus-agent.exe (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
 	}
@@ -108,7 +111,7 @@ func TestRenderInstallCommandsFor_FamilyFiltering(t *testing.T) {
 
 	t.Run("unix", func(t *testing.T) {
 		insecure, strict, insecureDef, strictDef := renderInstallCommandsFor(url, "linux")
-		want := []string{"curl", "wget", "python3", "php", "ruby"}
+		want := []string{"curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"}
 		assertKeys(t, insecure, want)
 		assertKeys(t, strict, want)
 		if !strings.HasPrefix(insecureDef, "curl ") {
@@ -127,7 +130,7 @@ func TestRenderInstallCommandsFor_FamilyFiltering(t *testing.T) {
 		// downloader picker is to give macOS users an alternative
 		// when their LibreSSL curl is broken.
 		insecure, strict, _, _ := renderInstallCommandsFor(url, "darwin")
-		want := []string{"curl", "wget", "python3", "php", "ruby"}
+		want := []string{"curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"}
 		assertKeys(t, insecure, want)
 		assertKeys(t, strict, want)
 	})
@@ -137,7 +140,7 @@ func TestRenderInstallCommandsFor_FamilyFiltering(t *testing.T) {
 		// distributor falls back to the auto-detecting POSIX script,
 		// so we surface unix downloaders.
 		insecure, strict, _, _ := renderInstallCommandsFor(url, "")
-		want := []string{"curl", "wget", "python3", "php", "ruby"}
+		want := []string{"curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"}
 		assertKeys(t, insecure, want)
 		assertKeys(t, strict, want)
 	})

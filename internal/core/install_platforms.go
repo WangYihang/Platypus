@@ -85,9 +85,6 @@ var unameArchAliases = []unameArchAlias{
 	{Uname: "armv7", GOARCH: "arm"},
 	{Uname: "armv6l", GOARCH: "arm"},
 	{Uname: "armv6", GOARCH: "arm"},
-	{Uname: "armv5tel", GOARCH: "arm"},
-	{Uname: "armv5l", GOARCH: "arm"},
-	{Uname: "armv4l", GOARCH: "arm"},
 	{Uname: "arm", GOARCH: "arm"},
 	{Uname: "i686", GOARCH: "386"},
 	{Uname: "i586", GOARCH: "386"},
@@ -201,6 +198,8 @@ func posixPlatformDetectionLines(targets []agentTarget) []string {
 	)
 	lines = append(lines, emitShellCases(archAliasPairs(unameArchAliases), "ARCH", "  ")...)
 	lines = append(lines,
+		// The arm build is for ARMv6: older processors stop with "Illegal instruction".
+		"  armv[2-5]*) unsupported_platform \"$OS_RAW/$ARCH_RAW (the arm agent needs ARMv6 or newer)\" ;;",
 		"  *) unsupported_platform \"$OS_RAW/$ARCH_RAW\" ;;",
 		"esac",
 		"case \" $SUPPORTED_TARGETS \" in",

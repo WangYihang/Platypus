@@ -68,6 +68,10 @@ var installDownloaders = []downloader{
 	{name: "python3", osFamily: osFamilyUnix, render: renderPython3},
 	{name: "php", osFamily: osFamilyUnix, render: renderPHP},
 	{name: "ruby", osFamily: osFamilyUnix, render: renderRuby},
+	// What the BSDs have without a package.
+	{name: "fetch", osFamily: osFamilyUnix, render: renderFetch},
+	{name: "ftp-openbsd", osFamily: osFamilyUnix, render: renderFtpOpenBSD},
+	{name: "ftp-netbsd", osFamily: osFamilyUnix, render: renderFtpNetBSD},
 
 	// --- windows ---
 	{name: "powershell", osFamily: osFamilyWindows, render: renderPowerShell},
@@ -204,6 +208,33 @@ func renderRuby(url string, opts renderOpts) string {
 		fetch = "ruby -ropen-uri -e \"puts URI.open('" + url + "').read\""
 	}
 	return wrapUnix(fetch, opts)
+}
+
+// renderFetch is for FreeBSD.
+func renderFetch(url string, opts renderOpts) string {
+	flag := ""
+	if opts.insecure {
+		flag = "--no-verify-peer --no-verify-hostname "
+	}
+	return wrapUnix("fetch -qo - "+flag+url, opts)
+}
+
+// The ftp of OpenBSD and that of NetBSD are different programs: they turn the
+// check of the certificate off in different ways.
+func renderFtpOpenBSD(url string, opts renderOpts) string {
+	flag := ""
+	if opts.insecure {
+		flag = "-S dont "
+	}
+	return wrapUnix("ftp -VMo - "+flag+url, opts)
+}
+
+func renderFtpNetBSD(url string, opts renderOpts) string {
+	env := ""
+	if opts.insecure {
+		env = "FTPSSLNOVERIFY=1 "
+	}
+	return wrapUnix(env+"ftp -Vo - "+url, opts)
 }
 
 func renderPowerShell(url string, opts renderOpts) string {

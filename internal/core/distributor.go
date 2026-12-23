@@ -793,7 +793,7 @@ var posixDownloadFunc = []string{
 	"  fi",
 	"  if command -v fetch >/dev/null 2>&1; then",
 	"    _flag=\"\"",
-	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-verify-peer\"",
+	"    [ \"$TLS_MODE\" = insecure ] && _flag=\"--no-verify-peer --no-verify-hostname\"",
 	"    [ \"$TLS_MODE\" = ca ] && _flag=\"--ca-cert=$CA_FILE\"",
 	"    if fetch -q $_flag -o \"$_out\" \"$_url\" 2>/dev/null; then return 0; fi",
 	"  fi",
