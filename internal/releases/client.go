@@ -26,12 +26,11 @@ import (
 	"time"
 )
 
-// PublicKey is the base64 Ed25519 release-signing public key, baked in
-// at link time:
+// PublicKey is the release key in base64, set when linking:
 //
 //	-X github.com/WangYihang/Platypus/internal/releases.PublicKey=<base64>
 //
-// Empty in dev builds, which then cannot fetch release assets.
+// Dev builds have none and cannot fetch release files.
 var PublicKey string
 
 // DefaultBaseURL is where GitHub serves release assets; the tag is
