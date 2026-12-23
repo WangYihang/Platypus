@@ -174,6 +174,8 @@ The mesh Platypus had goes before v2.0.0, all but
 the table `mesh_link_stats`, which a later release drops.
 
 0. `internal/relay`, without an agent that uses it. Done.
+   Then the agent (`internal/agent/ways`) and the server, with the switches in the API
+   only: steps 1 and 3, and of step 4 the search. Done.
 1. The agent notices a dead link in about 10 s, not 37. Useful for every host.
 2. The agent keeps an address given at install and uses it as next hop: one hop, named
    by hand.
@@ -185,7 +187,8 @@ the table `mesh_link_stats`, which a later release drops.
 **Tests.** Every CI run: rules and limits in one process with a clock of its own and
 hostile neighbours, some seconds. Each night, and when the relay, the link or the lab
 change: `relaylab heal -small`, 13 hosts in networks of their own and one round, 2.5
-minutes. Still to come, each night: 30 hosts, all cases five times, the last released
+minutes. At the same times `scripts/relay_nettest`: the real server and agents in
+containers, with hosts taken off its network. Still to come, each night: 30 hosts, all cases five times, the last released
 agent among them. By hand before a release: 24 hours of
 random failures, Windows and FreeBSD.
 

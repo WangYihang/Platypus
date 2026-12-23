@@ -1,7 +1,8 @@
 # What a host in between can learn and do (#595)
 
 For the security review of [hosts that find their own way](mesh.md), which starts
-here. It is about `internal/relay` as it is now. No agent uses it yet.
+here. It is about `internal/relay`, `internal/agent/ways` and `internal/operations/relay.go`
+as they are now. All of it is off by default.
 
 Terms: **A** has no way of its own, **B** carries it, **G** is the last host before the
 server. B and G may be the same. The attacker has root on B, so B's certificate and
@@ -72,6 +73,10 @@ Four things that this does not say:
   answer to the search is not proven: a machine in the local network can make a host
   *that has no way* open a TCP connection to any port of a sender in the same network
   and send the start of a TLS handshake. Nothing more, as no certificate follows.
+- **The addresses in the server's list come from the hosts themselves.** The server takes
+  only the relay's port, 7420, and no loopback or link-local address. So a host that was
+  taken over can make others of its project open a TCP connection to that port of any
+  machine they reach, and start a TLS handshake that fails there.
 - **B itself, taken over, reaches what its network lets it reach**, with or without
   this. New is that the relay ports of other hosts must be open for it.
 
@@ -89,6 +94,13 @@ Four things that this does not say:
 All hosts behind G come from **G's address**. What the server decides or shows by address
 then means G: limits for wrong tokens, the address of a host, the activity log. The
 agent id is proven as before.
+
+## Revoked and rejected
+
+The list names the hosts that the server refuses (archived, rejected) and the serials of
+revoked certificates. Neighbours refuse both, and end what they carry for such a host. For
+a revoked certificate of a host that has a newer one, they end nothing: the server ends
+that link itself. A host hears of a change after 13 s at most, if it has a link.
 
 ## Open before the review
 
