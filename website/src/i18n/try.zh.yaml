@@ -17,8 +17,18 @@ login:
   p: 下面的命令会显示用户名和密码。密码是第一次启动时随机生成的：
   open: '打开 <a href="https://localhost:9443" rel="nofollow">https://localhost:9443</a>。服务端使用自己生成的证书，所以浏览器会提示证书不受信任，选择继续访问即可。然后点击 <strong>Get started</strong> 和 <strong>Continue</strong>，输入用户名和密码登录。'
   see: 有一个名为 Default 的项目，它的 <strong>Hosts</strong> 页面里列出了 web-1、db-1 和 cache-1，三台都在线。
-  look: 点击一台主机，上方是它的文件，下方会自动打开终端。左边的图标分别对应进程、软件包、用户等页面。
   own: 页面上的 CPU、内存和磁盘是你自己电脑的数据，因为容器和电脑共用这些资源。容器里没有 systemd，所以服务和日志页面是空的。容器的权限受到限制（见下文），所以在终端里即使是 root，有些操作也会被拒绝。
+look:
+  h: 可以看什么
+  p: '点击一台主机，上方是它的文件，下方会自动打开终端。左边的图标对应其他页面，鼠标移上去会显示名称。在这个演示里，web-1 是一家网店的 Web 服务器，db-1 是它的数据库，cache-1 是它的缓存。里面的配置错误、密码、密钥和名字全部是编造的。'
+  items:
+    - 'web-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：网店的 <code>.env</code> 里写着 API 密钥，有一个 SSH 私钥所有用户都能读取，命令历史里还留着密码。'
+    - 'db-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：PostgreSQL 的配置允许其他主机不输密码就连接。'
+    - 'cache-1 的 <strong>Security</strong> 页面，点击 <strong>Run scan</strong>：SSH 接受空密码，<code>/usr/local/bin</code> 里的程序任何用户都能替换。'
+    - 'web-1 的 <strong>Cron</strong> 页面：每天夜里的备份任务把数据库密码直接写在了命令里。'
+    - 'cache-1 的 <strong>Users</strong> 页面，切换到 <strong>Sudoers</strong> 标签：用户 deploy 不用输密码就能取得 root 权限。'
+    - '页面顶部导航栏里的 <strong>Security</strong>：把各台主机点击 <strong>Run scan</strong> 得到的结果汇总在一张列表里。'
+  real: 有两类结果不是编造的：sysctl.posture 这一项检查反映的是你电脑的内核设置（使用 Docker Desktop 时，是它的虚拟机的内核设置）；cache-1 上带 setgid 权限的程序是 Ubuntu 镜像自带的。
 end:
   h: 删除
   p: 在同一个目录里运行下面的命令，会删除容器、网络和所有数据：

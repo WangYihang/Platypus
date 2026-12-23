@@ -34,8 +34,13 @@ const { start, password, remove, images } = (await getEntry("docs", `main/${lang
         <Command text={password} />
         <p set:html={t.login.open} />
         <p class="see"><b>{t.see}</b><span set:html={t.login.see} /></p>
-        <p>{t.login.look}</p>
         <p class="small soft">{t.login.own}</p>
+      </section>
+      <section>
+        <h2>{t.look.h}</h2>
+        <p>{t.look.p}</p>
+        <ul>{t.look.items.map((item) => <li set:html={item} />)}</ul>
+        <p class="small soft">{t.look.real}</p>
       </section>
       <section>
         <h2>{t.end.h}</h2>

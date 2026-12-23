@@ -103,9 +103,11 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 - One container on the internal network fetches the agent and the invitation from the server. So the hosts need no download tool and no internet, and are the plain images of Debian, Rocky Linux and Ubuntu. That first request does not check the certificate, as there is nothing yet to check it against; only the containers of the demo are on that network. All hosts need `bash`: the terminal of 2.0.0-rc.1 does not open without it, for example on Alpine.
 - The hosts run the agent as root without any capability. Files, terminal, processes, packages and users work with that.
 - `internal` takes the route to the internet from the hosts, and `isolated`, which needs Docker 28, the address of the computer on that network. The server cannot be on an internal network alone, as Docker publishes no port there. Its other network has no masquerading, so no answer from the internet reaches it, and it can look up no names. It can still reach services of the computer that listen on all addresses.
+- The hosts hold invented mistakes, so that a visitor finds something. The scripts for them are at the end of the file, as inline `configs`. They run at every start, because the file systems of the hosts begin anew after `down`. A mistake that needs a capability, for example a file with one, is left out. The invented secrets have the form of no provider's keys, as other people's scanners read this repository. The processes with the names of a web server, a database and a cache accept connections and have nothing behind them.
+- Some mistakes are there for the release after 2.0.0-rc.1, which finds more by itself: the sudo rule, the cron line that downloads a script, and the certificate about to expire. The page lists only what the pinned release shows. That release has no setting that starts a scan, so the page names the buttons.
 - LAN discovery of the mesh is off in the agents. In the server it is a setting of the web UI, and its multicasts stay on the two networks.
 
-`check-install.mjs` compares the protections with this list, and `deploy/compose/demo/smoke-test.sh` starts the demo twice and removes it. Run it at a release.
+`check-install.mjs` compares the protections with this list, and `deploy/compose/demo/smoke-test.sh` starts the demo twice, looks for the expected findings on each host and removes it. Run it at a release: it fails when a rule or a title changed, and then the list on the page needs a look too.
 
 ## Chinese
 

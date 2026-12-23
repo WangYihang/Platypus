@@ -18,8 +18,18 @@ login:
   p: 'This shows the username and the password, which was made at random when you started it:'
   open: 'Open <a href="https://localhost:9443" rel="nofollow">https://localhost:9443</a>. The browser warns you about the certificate, because the server made it itself. Continue to the page, click <strong>Get started</strong> and <strong>Continue</strong>, and log in.'
   see: A project called Default. Its <strong>Hosts</strong> page lists web-1, db-1 and cache-1, all online.
-  look: Click a host. Its files are at the top and a terminal opens below. The icons on the left lead to processes, packages, users and more.
   own: CPU, memory and disk show the figures of your own computer, because containers share them. Services and logs stay empty, as there is no systemd in these containers. For the same reason as below, root cannot do everything there either.
+look:
+  h: What to look at
+  p: 'Click a host. Its files are at the top and a terminal opens below. The icons on the left lead to its other pages; point at one to see its name. web-1 plays the web server of a shop, db-1 its database and cache-1 its cache. Their mistakes, passwords, keys and names are all invented.'
+  items:
+    - '<strong>Config</strong> on web-1, after a click on <strong>Run audit</strong>: an API key in the shop’s <code>.env</code>, an SSH key that every user can read, and passwords in the shell history.'
+    - '<strong>Config</strong> on db-1, after <strong>Run audit</strong>: a PostgreSQL setting that lets other hosts in without a password.'
+    - '<strong>Security</strong> on cache-1, after <strong>Run scan</strong>: SSH accepts empty passwords, and every user can replace the programs in <code>/usr/local/bin</code>.'
+    - '<strong>Cron</strong> on web-1: a nightly backup with the database password in its command.'
+    - '<strong>Users</strong> on cache-1, tab <strong>Sudoers</strong>: the user deploy becomes root without a password.'
+    - '<strong>Security</strong> in the bar at the top: the results of <strong>Run scan</strong> on all hosts in one list.'
+  real: Two kinds of findings are not invented. Those of the check sysctl.posture describe the kernel of your computer, or of the virtual machine that Docker Desktop runs. The setgid programs on cache-1 come with the image of Ubuntu.
 end:
   h: Remove it
   p: 'Run this in the same folder. It removes the containers, the networks and all data:'
