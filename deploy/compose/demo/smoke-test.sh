@@ -32,8 +32,9 @@ api() { curl --silent --show-error --fail --insecure --noproxy '*' "https://127.
 # Prints the names of the hosts that are online, sorted.
 online() { api projects/default/hosts -H "Authorization: Bearer $token" | jq -r '[.hosts[] | select(.online) | .hostname] | sort | join(" ")'; }
 # Runs both scans on a host and fails unless each finding given as "title: place"
-# is among the results. Shortly after a host came online its scans are empty,
-# because the plugins that do them are still being installed: hence the retries.
+# is among the results. Shortly after a host came online its scans fail (in
+# v2.0.0-rc.1: are empty), because the plugins that do them are still being
+# installed: hence the retries.
 finds() {
 	local host=$1 id found missing
 	shift
@@ -41,7 +42,7 @@ finds() {
 	for _ in $(seq 1 20); do
 		found=$(for scan in security-scan config-audit; do
 			api "projects/default/hosts/$id/$scan" -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{}' |
-				jq -r '(.findings // .leaks // [])[] | "\(.title): \(.evidence // .location)"'
+				jq -r '(.findings // .leaks // [])[] | "\(.title): \(.evidence // .location)"' || true
 		done)
 		missing=$(for wanted in "$@"; do grep -qF -- "$wanted" <<<"$found" || echo "$wanted"; done)
 		if [ -z "$missing" ]; then

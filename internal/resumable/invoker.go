@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/inventory"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -193,6 +194,16 @@ var resultMarshal = protojson.MarshalOptions{UseProtoNames: true}
 // round-trips both through protojson, so no agent change is needed.
 type ConfigAuditAdapter struct{}
 
+// MaskConfigAudit masks the secrets in what an audit found. The plugin does
+// that on the host; earlier versions of it left some command lines as they
+// were.
+func MaskConfigAudit(ca *v2pb.ConfigAuditResponse) {
+	red := inventory.NewRedactor(inventory.StrictPolicy(nil), true)
+	for _, l := range ca.GetLeaks() {
+		l.Match, l.Location = red.Command(l.GetMatch()), red.Command(l.GetLocation())
+	}
+}
+
 // BuildRequest implements TypedAdapter.
 func (ConfigAuditAdapter) BuildRequest(req []byte, token string) (*v2pb.RpcRequest, error) {
 	var ca v2pb.ConfigAuditRequest
@@ -220,6 +231,7 @@ func (ConfigAuditAdapter) ParseResponse(resp *v2pb.RpcResponse) (*SegmentResult,
 	if ca.GetError() != "" && len(ca.GetAuditors()) == 0 && len(ca.GetLeaks()) == 0 && ca.GetContinuation() == nil {
 		return nil, &PluginError{Msg: ca.GetError()}
 	}
+	MaskConfigAudit(ca)
 	b, err := resultMarshal.Marshal(ca)
 	if err != nil {
 		return nil, fmt.Errorf("config_audit: marshal result: %w", err)

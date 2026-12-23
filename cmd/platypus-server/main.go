@@ -138,15 +138,11 @@ func main() {
 	// Open the persistent store before anything else that needs it
 	// (enrollment, PKI, install tokens). Distributor / REST / agent
 	// all share the same handle.
-	dsn := cfg.DatabaseDSN()
-	storage.WarnOpenDataDir(cfg.DataDir)
-	storage.SecureSQLiteFiles(dsn)
-	db, err := storage.OpenURL(dsn)
+	db, err := openStorage(ctx, cfg)
 	if err != nil {
-		log.Error("open database: %v", err)
+		log.Error("%v", err)
 		os.Exit(1)
 	}
-	db.LimitConnections(cfg.DatabaseMaxConnections)
 	core.Ctx.Storage = db
 	log.Success("Storage: %s", storageLabel(db, cfg))
 	logStartupDefaults(cfg)
@@ -342,6 +338,27 @@ type serverCLI struct {
 
 type configCmd struct {
 	Print struct{} `cmd:"" help:"Print the effective configuration as YAML, secrets redacted, then validate it."`
+}
+
+// openStorage opens the database and finishes what a migration leaves to
+// the server.
+func openStorage(ctx context.Context, cfg *config.Options) (*storage.DB, error) {
+	dsn := cfg.DatabaseDSN()
+	storage.WarnOpenDataDir(cfg.DataDir)
+	storage.SecureSQLiteFiles(dsn)
+	db, err := storage.OpenURL(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	db.LimitConnections(cfg.DatabaseMaxConnections)
+	n, err := operations.MaskStoredConfigAudits(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("mask stored configuration audits: %w", err)
+	}
+	if n > 0 {
+		log.L.Info("config_audits_masked", "results", n)
+	}
+	return db, nil
 }
 
 // storageLabel is a human-readable description of the opened store for the
