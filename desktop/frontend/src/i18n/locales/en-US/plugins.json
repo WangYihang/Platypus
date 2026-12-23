@@ -161,7 +161,20 @@
         "versions_one": "{{count}} plugin version",
         "versions_other": "{{count}} plugin versions",
         "error": "error: {{error}}",
-        "noAuthor": "unknown"
+        "noAuthor": "unknown",
+        "official": {
+            "subtitle": "Plugins by other people, from the official directory. Install them from a host's Plugins view.",
+            "what": "The official directory lists plugins by other people. Somebody has looked at what each of them may do, but nobody promises that they are harmless.",
+            "asks": "If you turn it on, the server asks the Platypus website for the list once a day, and for each plugin you install. The website sees the server's address and which plugin it is. You can turn this off again in the server settings.",
+            "who": "A server admin can turn it on here.",
+            "use": "Use the official directory"
+        },
+        "failure": {
+            "signature_error": "The plugin index is not signed by Platypus, or somebody changed it. The server keeps the list it had.",
+            "older_index": "The server got an older plugin index than the one it has, and keeps the newer one."
+        },
+        "signed": "signed by Platypus on {{time}}",
+        "unsigned": "not signed"
     },
     "detail": {
         "what": "this plugin",
