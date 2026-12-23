@@ -28,6 +28,7 @@ export default function RelayCard({ project }: { project: { id: string; slug: st
     const [saving, setSaving] = useState(false);
     const [turningOff, setTurningOff] = useState(false);
     const { data: policy, error, refetch } = useQuery({ queryKey: qk.relayPolicy(project.id), queryFn: () => getRelayPolicy(project.id) });
+    const never = policy ? [...new Set([...policy.never_hosts, ...policy.refusing_hosts])] : [];
     if (!policy) return error ? <Card header={t("settings:relay.title")}><InlineError error={error} onRetry={refetch} /></Card> : null;
 
     async function turn(on: boolean) {
@@ -65,7 +66,7 @@ export default function RelayCard({ project }: { project: { id: string; slug: st
                 label={t("settings:relay.switch")}
                 description={t("settings:relay.what")}
                 htmlFor="relay"
-                borderless={policy.never_hosts.length === 0}
+                borderless={never.length === 0}
             >
                 <Switch
                     id="relay"
@@ -74,7 +75,7 @@ export default function RelayCard({ project }: { project: { id: string; slug: st
                     onCheckedChange={(on) => (on ? void turnOn() : setTurningOff(true))}
                 />
             </SettingRow>
-            {policy.never_hosts.length > 0 && <NeverHosts project={project} ids={policy.never_hosts} canChange={canChange} />}
+            {never.length > 0 && <NeverHosts project={project} ids={never} refusing={policy.refusing_hosts} canChange={canChange} />}
             <ConfirmDialog
                 open={turningOff}
                 onOpenChange={setTurningOff}
@@ -88,7 +89,14 @@ export default function RelayCard({ project }: { project: { id: string; slug: st
     );
 }
 
-function NeverHosts({ project, ids, canChange }: { project: { id: string; slug: string }; ids: readonly string[]; canChange: boolean }) {
+interface NeverHostsProps {
+    project: { id: string; slug: string };
+    ids: readonly string[];
+    refusing: readonly string[]; // by themselves: nobody can allow it here
+    canChange: boolean;
+}
+
+function NeverHosts({ project, ids, refusing, canChange }: NeverHostsProps) {
     const t = useT();
     const queryClient = useQueryClient();
     const { data: hosts = [] } = useQuery({ queryKey: qk.hosts(project.id), queryFn: () => listHosts(project.id) });
@@ -113,7 +121,8 @@ function NeverHosts({ project, ids, canChange }: { project: { id: string; slug: 
                     return (
                         <li key={id} className="flex items-center justify-between gap-2 py-1.5">
                             <Link className="min-w-0 truncate hover:underline" to={hostHref(project.slug, id)}>{name}</Link>
-                            {canChange && (
+                            {refusing.includes(id) && <span className="text-muted-foreground">{t("settings:relay.refuses")}</span>}
+                            {canChange && !refusing.includes(id) && (
                                 <Button size="sm" variant="ghost" aria-label={t("settings:relay.allowNamed", { host: name })} onClick={() => void allow(id, name)}>
                                     {t("settings:relay.allow")}
                                 </Button>

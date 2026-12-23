@@ -222,6 +222,7 @@ function RelayItem({ host }: { host: Host }) {
     const queryKey = qk.relayPolicy(host.project_id);
     const { data: policy } = useQuery({ queryKey, queryFn: () => getRelayPolicy(host.project_id) });
     if (!policy) return <DropdownMenuItem disabled>{t("common:state.loadingShort")}</DropdownMenuItem>;
+    if (policy.enabled && policy.server_enabled && policy.refusing_hosts.includes(host.id)) return <DropdownMenuItem disabled><Waypoints />{t("host:relay.refuses")}</DropdownMenuItem>;
     const never = policy.never_hosts.includes(host.id);
     if (!(policy.enabled && policy.server_enabled) && !never) return null;
 

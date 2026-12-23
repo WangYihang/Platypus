@@ -8,7 +8,7 @@ One server, and hosts that all enroll where they reach it. Then a and b are
 taken from its network, and c from theirs too, so that c needs two others.
 The times are from the change until the host answers a question. Last n, which
 never reached the server, enrolls through g2 by its install command, and is
-upgraded and removed.
+upgraded and removed, and g2 refuses to carry others.
 
 With --replicas there are two servers with one PostgreSQL and MinIO. g2 reaches
 only the second one, all others and this script only the first. With --old there
@@ -305,6 +305,22 @@ def newcomer(p, releases):
     print("  n rejected, and gone", flush=True)
 
 
+def refusing(p):
+    """g2, the only gateway left, is started again with --no-relay."""
+    for h in "abc":
+        wait(h, lambda h=h: p.works(h))
+    docker("rm", "-f", "prelay-g2")
+    p.env["PLATYPUS_AGENT_NO_RELAY"] = "true"
+    p.agent("g2", f"{ROOT}/build")
+    wait("g2", lambda: p.works("g2"))
+    g2 = next(h["id"] for h in p.hosts() if h["hostname"] == "g2")
+    assert p.call("GET", f"{p.project}/relay_policy")["refusing_hosts"] == [g2]
+    for _ in range(15):
+        assert not carries("g2") and not any(p.works(h) for h in "abc"), "a host is there by one that refuses"
+        time.sleep(1)
+    print("  g2 refuses, and nobody goes through it", flush=True)
+
+
 def main():
     cleanup()
     with tempfile.TemporaryDirectory() as data, tempfile.TemporaryDirectory() as keys:
@@ -315,6 +331,7 @@ def main():
             p = Platypus(data)
             check(p)
             newcomer(p, releases)
+            refusing(p)
             print("ok")
         except Exception:
             for h in ("server", *["server-2"] * REPLICAS, *HOSTS):

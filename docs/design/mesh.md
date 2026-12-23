@@ -139,7 +139,8 @@ behind them.
 **Limits.** 512 connections carried, 128 for one neighbour with all behind it, 8 hops,
 4 KiB and 10 s for a request. Who is full says so and the next is taken, unless somebody
 else takes much more: then one of those connections ends. A mark on a host says that it
-never carries others.
+never carries others. The host itself can refuse too (`--no-relay`): then its agent does
+not open the port, whatever the server sends.
 
 **Return of the server.** Each host waits a random time, up to 20 s, before it tries
 again. With thousands of hosts behind others the server has to send a longer one; not

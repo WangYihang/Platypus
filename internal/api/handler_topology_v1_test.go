@@ -207,7 +207,7 @@ func TestTopologyV1_ThroughAnotherHost(t *testing.T) {
 		if err := a.DB.Hosts().TouchLastSeen(ctx, id, time.Now(), nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := a.DB.Relay().SetReported(ctx, id, nil, next, time.Now()); err != nil {
+		if err := a.DB.Relay().SetReported(ctx, id, storage.RelayReport{Next: next}, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

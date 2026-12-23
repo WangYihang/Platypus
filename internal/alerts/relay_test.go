@@ -16,7 +16,7 @@ func (w *world) behind(host, next *storage.Host) {
 	if next != nil {
 		id = next.AgentID
 	}
-	w.must(w.db.Relay().SetReported(w.Context(), host.AgentID, nil, id, w.now))
+	w.must(w.db.Relay().SetReported(w.Context(), host.AgentID, storage.RelayReport{Next: id}, w.now))
 }
 
 func newRelayWorld(t *testing.T, hosts int) *world {

@@ -14,7 +14,7 @@ type RelayHost struct {
 	AgentID string
 	Addrs   []string // host:port where it carries others
 	Next    string   // agent id of the host its link goes through, "" if none
-	Never   bool     // a person said that it carries nobody
+	Never   bool     // it carries nobody: a person said so, or its agent
 }
 
 // RelayProject is what the hosts of a project are to know.
@@ -126,25 +126,38 @@ func (r *RelayRepo) SetNever(ctx context.Context, hostID string, never bool) err
 	return expectOneRow(res)
 }
 
-// NeverHosts returns the ids of the hosts that carry nobody.
-func (r *RelayRepo) NeverHosts(ctx context.Context, projectID string) ([]string, error) {
-	return relayColumn[string](ctx, r.db,
-		`SELECT h.id FROM hosts h JOIN host_relay r ON r.host_id = h.id
-		  WHERE h.project_id = ? AND r.never <> 0 AND h.archived_at IS NULL ORDER BY h.id`, projectID)
+// NeverHosts returns the ids of the hosts that a person marked to carry nobody,
+// and of those whose agents refuse to.
+func (r *RelayRepo) NeverHosts(ctx context.Context, projectID string) (marked, refusing []string, err error) {
+	const q = `SELECT h.id FROM hosts h JOIN host_relay r ON r.host_id = h.id
+		  WHERE h.project_id = ? AND h.archived_at IS NULL AND `
+	if marked, err = relayColumn[string](ctx, r.db, q+`r.never <> 0 ORDER BY h.id`, projectID); err != nil {
+		return nil, nil, err
+	}
+	refusing, err = relayColumn[string](ctx, r.db, q+`r.refuses <> 0 ORDER BY h.id`, projectID)
+	return marked, refusing, err
 }
 
-// SetReported stores what an agent said when it connected. It writes nothing
+// RelayReport is what an agent said when it connected.
+type RelayReport struct {
+	Addrs   []string
+	Next    string // agent id, "" for directly
+	Refuses bool   // to carry others
+}
+
+// SetReported stores what an agent said. It writes nothing
 // if that is what is stored, as all agents connect at once after a restart.
-func (r *RelayRepo) SetReported(ctx context.Context, agentID string, addrs []string, next string, now time.Time) error {
-	b, err := json.Marshal(append([]string{}, addrs...))
+func (r *RelayRepo) SetReported(ctx context.Context, agentID string, said RelayReport, now time.Time) error {
+	b, err := json.Marshal(append([]string{}, said.Addrs...))
 	if err != nil {
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO host_relay (host_id, addrs, next_agent_id, since_unix) SELECT id, ?, ?, ? FROM hosts WHERE agent_id = ?
-		ON CONFLICT (host_id) DO UPDATE SET addrs = excluded.addrs, next_agent_id = excluded.next_agent_id,
+		INSERT INTO host_relay (host_id, addrs, refuses, next_agent_id, since_unix) SELECT id, ?, ?, ?, ? FROM hosts WHERE agent_id = ?
+		ON CONFLICT (host_id) DO UPDATE SET addrs = excluded.addrs, refuses = excluded.refuses, next_agent_id = excluded.next_agent_id,
 		       since_unix = CASE WHEN host_relay.next_agent_id = excluded.next_agent_id THEN host_relay.since_unix ELSE excluded.since_unix END
-		 WHERE host_relay.addrs <> excluded.addrs OR host_relay.next_agent_id <> excluded.next_agent_id`, string(b), next, now.Unix(), agentID)
+		 WHERE host_relay.addrs <> excluded.addrs OR host_relay.refuses <> excluded.refuses
+		    OR host_relay.next_agent_id <> excluded.next_agent_id`, string(b), boolToInt(said.Refuses), said.Next, now.Unix(), agentID)
 	return err
 }
 
@@ -231,7 +244,7 @@ func (r *RelayRepo) Gateways(ctx context.Context, projectID string, since time.T
 	}, `
 		SELECT h.id, h.hostname, r.addrs FROM hosts h JOIN host_relay r ON r.host_id = h.id
 		 WHERE h.project_id = ? AND h.archived_at IS NULL AND h.approval_status = 'approved'
-		   AND r.never = 0 AND r.addrs <> '[]' AND h.last_seen_at > ?
+		   AND r.never = 0 AND r.refuses = 0 AND r.addrs <> '[]' AND h.last_seen_at > ?
 		 ORDER BY CASE r.next_agent_id WHEN '' THEN 0 ELSE 1 END, h.hostname, h.id LIMIT ?`, projectID, since.UTC(), most)
 }
 
@@ -245,7 +258,7 @@ func (r *RelayRepo) hosts(ctx context.Context, projectID string, since time.Time
 		h.Never = never != 0
 		return h, err
 	}, `
-		SELECT h.agent_id, r.addrs, r.next_agent_id, r.never FROM hosts h JOIN host_relay r ON r.host_id = h.id
+		SELECT h.agent_id, r.addrs, r.next_agent_id, r.never + r.refuses FROM hosts h JOIN host_relay r ON r.host_id = h.id
 		 WHERE h.project_id = ? AND h.archived_at IS NULL AND h.approval_status = 'approved'
 		   AND h.agent_id IS NOT NULL AND h.agent_id <> '' AND h.last_seen_at > ? ORDER BY h.agent_id`, projectID, since.UTC())
 }

@@ -44,6 +44,7 @@
         "what": "It drops out of the fleet list and the approval queue. Its terminal recordings, security scans and config audits are kept, and you can restore it from Hosts, Archived. If the agent reconnects, the host comes back on its own."
     },
     "relay": {
+        "refuses": "Its agent refuses to connect other hosts",
         "forbid": "Connect no other hosts through it",
         "allow": "Allow other hosts to connect through it",
         "forbidden": "No other host connects through {{host}} now",

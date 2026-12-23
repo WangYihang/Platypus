@@ -23,7 +23,7 @@ vi.mock("@/pages/host/HostTags", () => ({ default: () => null }));
 import HostHeader from "@/pages/host/HostHeader";
 import RelayCard from "./RelayCard";
 
-const policy = (more: Partial<RelayPolicy> = {}): RelayPolicy => ({ server_enabled: true, enabled: true, never_hosts: [], ...more });
+const policy = (more: Partial<RelayPolicy> = {}): RelayPolicy => ({ server_enabled: true, enabled: true, never_hosts: [], refusing_hosts: [], ...more });
 const host = { id: "h1", project_id: "p1", hostname: "web-1", os: "linux", online: true, approval_status: "approved", last_seen_at: new Date().toISOString() } as Host;
 
 beforeEach(async () => {
@@ -76,6 +76,18 @@ it("marks a host in its menu, where the project has it on", async () => {
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Connect no other hosts through it" }));
     expect(api.setHostRelay).toHaveBeenCalledWith("p1", "h1", true);
+});
+
+it("says that a host refuses by itself, which nobody can lift here", async () => {
+    api.getRelayPolicy.mockResolvedValue(policy({ never_hosts: ["h1"], refusing_hosts: ["h1"] }));
+    const { unmount } = card();
+    expect(await screen.findByText(/started with --no-relay/)).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /Allow/ })).toBeNull();
+    unmount();
+    header();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Its agent refuses to connect other hosts" })).toHaveAttribute("aria-disabled", "true");
 });
 
 it("has nothing to mark where it is off", async () => {

@@ -15,13 +15,26 @@ It is off until both are on:
 2. **For the project**: *Settings → General → Hosts without a way to the server*
    (permission `projects:settings`).
 
-Every host of the project then listens on **TCP and UDP port 7420**. Allow it
+Every host of the project that is not left out then listens on **TCP and UDP port 7420**. Allow it
 between your hosts in their firewalls, but not from the internet. On Windows the
 firewall needs a rule for it; without one the host can connect through others, but
 none through it.
 
 **To leave a host out**, open the menu on its page and choose *Connect no other hosts
 through it*.
+
+Whoever runs a host can refuse too, whatever the server says: start its agent with
+`--no-relay`. For the [Windows service](agent-link.md#as-a-windows-service), run this in
+the same PowerShell before the install command:
+
+```powershell
+$env:PLATYPUS_AGENT_NO_RELAY = 'true'
+```
+
+The service keeps the option when you run a later install command without it. The project's
+settings list such a host with this reason, and nobody can lift it there. In both cases TCP
+port 7420 stays closed; UDP is only used to look for other hosts, and the host may still
+connect through them.
 
 Turning it off closes the ports. Hosts that do not reach the server themselves
 **go offline and cannot be managed** until it is on again.

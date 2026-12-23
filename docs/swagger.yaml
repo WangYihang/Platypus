@@ -7083,7 +7083,12 @@ definitions:
       enabled:
         type: boolean
       never_hosts:
-        description: NeverHosts are the ids of the hosts that carry nobody.
+        description: NeverHosts are the ids of the hosts marked to carry nobody.
+        items:
+          type: string
+        type: array
+      refusing_hosts:
+        description: RefusingHosts are those whose agent was started with --no-relay.
         items:
           type: string
         type: array
@@ -7093,6 +7098,7 @@ definitions:
     required:
     - enabled
     - never_hosts
+    - refusing_hosts
     - server_enabled
     type: object
   github_com_WangYihang_Platypus_internal_operations.ReportCommand:

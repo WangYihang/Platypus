@@ -314,6 +314,22 @@ func TestWays(t *testing.T) {
 	}
 	b.stop()
 
+	// A host that refuses carries nobody, though the server says so.
+	portR := freePort(t)
+	r, err := New(Options{Root: b.root, Server: l.addr, TLSCAPEM: l.caPEM, Port: portR, NoCarry: true, Log: slog.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Take(list)
+	if h := r.Hello(); open(portR) || !h.Refuses || len(h.Addrs) != 0 {
+		t.Errorf("it refuses, but says %+v, open: %v", h, open(portR))
+	}
+	r.o.NoCarry = false
+	if r.Take(list); !open(portR) || r.Hello().Refuses {
+		t.Error("closed for another reason")
+	}
+	r.off()
+
 	// Off: a cannot get through any more, and nothing is left.
 	l.tell(&v2pb.RelayHosts{})
 	until(t, "the ports are closed", func() bool { return !open(portG) && !open(portA) })

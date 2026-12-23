@@ -166,7 +166,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	tlsCAPEM := agent.ResolveTLSCA(identityDir, opts.TLSCAPEM)
 
 	reach, err := ways.New(ways.Options{
-		Root: identityDir, Server: endpoint, TLSCAPEM: tlsCAPEM, Port: ways.Port, Log: logger, Through: opts.EnrollThrough,
+		Root: identityDir, Server: endpoint, TLSCAPEM: tlsCAPEM, Port: ways.Port, Log: logger, Through: opts.EnrollThrough, NoCarry: opts.NoRelay,
 	})
 	if err != nil {
 		printUsage(fmt.Errorf("--enroll-through: %w", err))

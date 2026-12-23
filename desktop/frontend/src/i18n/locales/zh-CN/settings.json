@@ -97,6 +97,7 @@
         "turnOffButton": "关闭",
         "never": "不为其他主机转接的主机",
         "allow": "允许",
+        "refuses": "它的 agent 启动时加了 --no-relay，拒绝转接",
         "allowNamed": "允许其他主机经由 {{host}} 连接"
     }
 }

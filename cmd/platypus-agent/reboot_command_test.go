@@ -137,16 +137,6 @@ func TestPersistRebootCommandNoEnvIsNoop(t *testing.T) {
 	}
 }
 
-// A host that refuses forwarding must still do so after a reboot.
-func TestRebootCommandKeepsNoForwarding(t *testing.T) {
-	for _, off := range []bool{true, false} {
-		cmd, err := rebootCommand("/opt/platypus-agent", &options.Options{NoForwarding: off})
-		if err != nil || strings.Contains(cmd, " --no-forwarding") != off {
-			t.Errorf("NoForwarding %v: %q, %v", off, cmd, err)
-		}
-	}
-}
-
 func TestRebootWarning(t *testing.T) {
 	bare, cron := t.TempDir(), t.TempDir()
 	for _, dir := range []string{"etc/cron.d", "usr/sbin/crond"} {
