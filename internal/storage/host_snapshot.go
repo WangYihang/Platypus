@@ -68,6 +68,10 @@ func encodeSnapshotPayload(raw []byte, compress bool) (string, string, error) {
 	if !compress || len(raw) < snapshotCompressMin {
 		return string(raw), snapshotEncodingPlain, nil
 	}
+	return gzipPayload(raw)
+}
+
+func gzipPayload(raw []byte) (string, string, error) {
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	if _, err := zw.Write(raw); err != nil {

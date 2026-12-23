@@ -5,13 +5,15 @@ needs: [a container runtime]
 probe:
   # A container that is created but not started, from an image with one file.
   seed: |
-    if podman info 2>&1 | grep -q "Cgroups v1 not supported"; then
-      echo "skip: Podman 6 does not start on the test machine, which has cgroups v1"
-      exit
-    fi
+    case $(podman info 2>&1) in
+      *"Cgroups v1 not supported"*) echo "skip: Podman 6 does not start on the test machine, which has cgroups v1"; exit ;;
+      *"libpod_lock: operation not supported"*) echo "skip: Podman does not start in the emulator"; exit ;;
+    esac
     tar -cf /tmp/matrix.tar -C /etc hostname
     podman import /tmp/matrix.tar localhost/matrix
     podman create --name matrix-box localhost/matrix /none
   method: collect_containers
-  expect: items
+  refresh: containers/refresh
+  read: containers/list
+  expect: containers
   contains: matrix-box

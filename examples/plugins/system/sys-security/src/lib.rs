@@ -49,6 +49,7 @@ extern "ExtismHost" {
     fn host_fs_read(path: String) -> Json<Envelope>;
     fn host_fs_listdir_page(req: String) -> Json<Envelope>;
     fn host_fs_stat(path: String) -> Json<Envelope>;
+    fn host_fs_readlink(path: String) -> Json<Envelope>;
 }
 
 // ---- host logging ----
@@ -653,14 +654,10 @@ fn check_fs_path_writable() -> (Vec<SecurityFinding>, bool) {
     // Read /proc/1/environ to discover the live PATH (host's PID 1).
     // Falls back to the static fallback set if /proc/1 isn't readable.
     let mut paths: Vec<String> = parse_path_env(&read_string("/proc/1/environ").unwrap_or_default());
-    for p in PATH_FALLBACK {
-        if !paths.iter().any(|x| x == p) {
-            paths.push((*p).to_string());
-        }
-    }
+    paths.extend(PATH_FALLBACK.iter().map(|p| p.to_string()));
 
     let mut findings = Vec::new();
-    for d in &paths {
+    for d in &distinct_dirs(paths, read_link) {
         let entry = match stat_entry(d) {
             Some(e) => e,
             None => continue,
@@ -742,6 +739,51 @@ fn stat_entry(path: &str) -> Option<DirEntryJSON> {
     serde_json::from_value(env.data).ok()
 }
 
+// read_link returns the target of a symlink, None for anything else.
+#[cfg(target_arch = "wasm32")]
+fn read_link(path: &str) -> Option<String> {
+    let env: Envelope = unsafe { host_fs_readlink(path.to_string()).ok()?.0 };
+    Some(env.data.get("target")?.as_str()?.to_string())
+}
+
+// distinct_dirs follows the symlinks among dirs and returns each directory
+// once: /sbin is /usr/sbin on most distributions, and /usr/sbin is
+// /usr/bin on some.
+fn distinct_dirs(
+    dirs: impl IntoIterator<Item = String>,
+    read_link: impl Fn(&str) -> Option<String>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for mut dir in dirs {
+        // The limit ends a loop of links.
+        for _ in 0..8 {
+            let Some(target) = read_link(&dir) else { break };
+            dir = link_target(&dir, &target);
+        }
+        if !out.contains(&dir) {
+            out.push(dir);
+        }
+    }
+    out
+}
+
+// link_target is the absolute path that a symlink at path points to.
+fn link_target(path: &str, target: &str) -> String {
+    let parent = path.rsplit_once('/').map_or("", |(parent, _)| parent);
+    let full = if target.starts_with('/') { target.to_string() } else { format!("{parent}/{target}") };
+    let mut parts: Vec<&str> = Vec::new();
+    for part in full.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            _ => parts.push(part),
+        }
+    }
+    format!("/{}", parts.join("/"))
+}
+
 // ============================================================
 // fs.suid_outliers
 // ============================================================
@@ -808,8 +850,8 @@ fn check_fs_suid_outliers() -> (Vec<SecurityFinding>, bool) {
     let mut findings = Vec::new();
     let mut visited: usize = 0;
 
-    'outer: for root in SUID_SCAN_ROOTS {
-        let mut stack: Vec<String> = vec![(*root).to_string()];
+    'outer: for root in &distinct_dirs(SUID_SCAN_ROOTS.iter().map(|r| r.to_string()), read_link) {
+        let mut stack: Vec<String> = vec![root.clone()];
         while let Some(dir) = stack.pop() {
             if visited >= SUID_SCAN_CAP {
                 break 'outer;
@@ -1273,6 +1315,25 @@ PermitRootLogin no  # but this is fine
     }
 
     // ---- suid_outlier_finding --------------------------------
+
+    #[test]
+    fn distinct_dirs_follows_links() {
+        let scan = |links: &[(&str, &str)]| {
+            distinct_dirs(SUID_SCAN_ROOTS.iter().map(|r| r.to_string()), |p| {
+                links.iter().find(|(from, _)| *from == p).map(|(_, to)| to.to_string())
+            })
+        };
+        assert_eq!(scan(&[]), SUID_SCAN_ROOTS);
+        let merged = ["/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin", "/opt"];
+        assert_eq!(scan(&[("/bin", "usr/bin"), ("/sbin", "/usr/sbin/")]), merged);
+        // Fedora: /sbin -> usr/sbin -> bin.
+        assert_eq!(
+            scan(&[("/bin", "usr/bin"), ("/sbin", "usr/sbin"), ("/usr/sbin", "bin"), ("/usr/local/sbin", "../local/./bin")]),
+            ["/usr/bin", "/usr/local/bin", "/opt"]
+        );
+        // A loop of links ends.
+        assert_eq!(scan(&[("/opt", "/opt")]).last().unwrap(), "/opt");
+    }
 
     #[test]
     fn suid_findings_sorted_by_path() {

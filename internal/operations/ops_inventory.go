@@ -150,6 +150,7 @@ func (s *Service) registerInventory() {
 	s.registerDeveloperTools()
 	s.registerInventoryChanges()
 	s.registerGitRepositories()
+	s.registerFileIntegrity()
 	s.registerNeighbours()
 	s.registerInventoryCompare()
 	s.registerHostReport()

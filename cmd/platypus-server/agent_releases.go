@@ -139,7 +139,7 @@ func outdated(ctx context.Context, store artifact.Store, channel, where string) 
 // releaseClient returns a client for this version's GitHub Release, or
 // nil and why downloads are not possible.
 func releaseClient(cfg *config.Options) (*releases.Client, string) {
-	hint := "publish agent binaries under " + cfg.ReleasesDir() + " (task release:dev)"
+	hint := "publish agent binaries under " + cfg.ReleasesDir() + " (task release:dev) and restart the server"
 	if cfg.ReleaseURL == "" || cfg.ReleaseURL == "off" {
 		return nil, "release downloads are off (--release-url); " + hint
 	}

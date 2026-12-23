@@ -49,6 +49,7 @@ const (
 	KeyInventoryChangesRetentionDays     = "inventory.changes_retention_days"
 	KeyInventoryNeighboursRetentionDays  = "inventory.neighbours_retention_days"
 	KeyInventoryChangesMaxPerHost        = "inventory.changes_max_per_host"
+	KeyInventoryFileVersionsRetention    = "inventory.file_versions_retention_days"
 	KeyInventoryScheduleIntervalHours    = "inventory.schedule_interval_hours"
 	KeyInventoryAccessIntervalHours      = "inventory.access_interval_hours"
 	// Plugin publisher trust (#475).
@@ -136,6 +137,9 @@ const (
 	// Changes between collections (#453) are pruned as command history is.
 	DefaultInventoryChangesRetentionDays = 180
 	DefaultInventoryChangesMaxPerHost    = 20000
+	// Versions of watched files (#466) are kept forever unless an admin
+	// sets a limit.
+	DefaultInventoryFileVersionsRetention = 0
 	// Machines on the networks of the hosts (#490) are kept forever unless an
 	// admin sets a limit.
 	DefaultInventoryNeighboursRetentionDays = 0

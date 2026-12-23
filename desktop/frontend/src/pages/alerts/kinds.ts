@@ -106,6 +106,14 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { min_severity: "high" },
         severity: "high",
     },
+    file_changed: {
+        label: "Watched file changed",
+        view: "file-integrity",
+        when: (p) =>
+            `A watched file changes on a host, of ${orWorse(p.min_severity)}, and no package delivers it like that. The alert ends when the change is accepted or undone.`,
+        params: { min_severity: "high" },
+        severity: "high",
+    },
 };
 
 /** What a channel can be told of beside alerts, in the words of its form. */

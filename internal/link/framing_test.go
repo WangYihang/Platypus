@@ -2,8 +2,10 @@ package link
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"io"
+	"math"
 	"slices"
 	"testing"
 	"testing/iotest"
@@ -68,19 +70,14 @@ func TestReadFrame_EnforcesMaxSize(t *testing.T) {
 	// underlying reader could in theory supply those bytes, we refuse
 	// on the header alone — attacker-controlled large frames must not
 	// get to io.ReadFull'd into RAM.
-	oversized := FrameMaxBytes + 1
-	hdr := []byte{
-		byte(oversized >> 24), byte(oversized >> 16),
-		byte(oversized >> 8), byte(oversized),
-	}
-	buf := bytes.NewBuffer(hdr)
-	var h v2pb.StreamHeader
-	err := ReadFrame(buf, &h)
-	if err == nil {
-		t.Fatal("ReadFrame accepted oversized frame")
-	}
-	if !errors.Is(err, ErrFrameTooLarge) {
-		t.Fatalf("err = %v; want ErrFrameTooLarge", err)
+	//
+	// The second length does not fit the int of a 32-bit system.
+	for _, oversized := range []uint32{FrameMaxBytes + 1, math.MaxUint32} {
+		buf := bytes.NewBuffer(binary.BigEndian.AppendUint32(nil, oversized))
+		var h v2pb.StreamHeader
+		if err := ReadFrame(buf, &h); !errors.Is(err, ErrFrameTooLarge) {
+			t.Errorf("%d bytes: err = %v; want ErrFrameTooLarge", oversized, err)
+		}
 	}
 }
 

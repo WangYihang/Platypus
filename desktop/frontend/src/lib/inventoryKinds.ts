@@ -15,6 +15,7 @@ export const INVENTORY_KINDS = [
     { kind: "hardware", label: "Hardware" },
     { kind: "developer_tools", label: "Developer tools" },
     { kind: "git_repositories", label: "Git repositories" },
+    { kind: "file_integrity", label: "File integrity" },
     { kind: "neighbours", label: "Neighbours" },
 ] as const;
 

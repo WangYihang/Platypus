@@ -3,5 +3,6 @@ feature: home-proof
 reads: Nothing. It writes a token to ~/.platypus/proof.json, so that you can check that a host is the one you think.
 probe:
   method: write_proof
-  request: { token: platform-test, issued_at: "2026-01-01T00:00:00Z", written_at: "2026-01-01T00:00:00Z", host_id: matrix }
+  refresh: control-proof/rotate
+  read: control-proof
   expect: path

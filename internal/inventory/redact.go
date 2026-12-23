@@ -65,8 +65,8 @@ func ValidatePatterns(patterns []string) error {
 }
 
 // secretDetectors find secrets by shape, whatever the variable is
-// called. Each match is replaced by Mask; a group named "keep" is kept
-// (the scheme and user of a URL).
+// called. Each match is replaced by Mask; the groups "keep" before it
+// (the scheme and user of a URL) and "end" after it are kept.
 var secretDetectors = []*regexp.Regexp{
 	regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)`),
 	regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`),
@@ -78,8 +78,20 @@ var secretDetectors = []*regexp.Regexp{
 	// Platypus tokens are <prefix>_<id>.<secret>: mask both parts.
 	regexp.MustCompile(`\b(pat|pst|plt)_[A-Za-z0-9_-]{16,}(\.[A-Za-z0-9_-]+)?\b`),
 	regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`),
-	regexp.MustCompile(`(?P<keep>[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:)[^/\s@]+@`),
+	regexp.MustCompile(`(?P<keep>[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]*:)[^/\s]+(?P<end>@)`),
 }
+
+// shortFlags finds the passwords that tools take in a flag of one letter,
+// which names nothing: -p is a port or a path elsewhere.
+var shortFlags = func() *regexp.Regexp {
+	const args = `\b(?:[^|;&\n"']|"[^"]*"|'[^']*')*?\s`
+	return regexp.MustCompile(`(?P<keep>\b(?:` + strings.Join([]string{
+		`(?:mysql|mariadb)[\w-]*` + args + `-p`, // a space would end it
+		`curl` + args + `(?:-[A-Za-z]*[uU]\s*|--(?:proxy-)?user[ =]\s*)`,
+		`(?:sshpass|mongo\w*|(?:docker|podman|nerdctl|buildah|helm)` + args + `login)` + args + `-p\s*`,
+		`redis-cli` + args + `-a\s*`,
+	}, "|") + `))(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s;&|]+)`)
+}()
 
 // assignment finds a name that a value follows in a command line; argument
 // finds the end of the value. The groups are the names, a form each: those of
@@ -234,19 +246,21 @@ func (r *Redactor) Value(name, value string) string {
 
 // detect masks secrets found by shape inside s.
 func (r *Redactor) detect(s string) string {
-	out := s
 	for _, re := range secretDetectors {
-		keep := re.SubexpIndex("keep")
-		out = re.ReplaceAllStringFunc(out, func(m string) string {
-			r.masked++
-			if keep < 0 {
-				return Mask
-			}
-			sub := re.FindStringSubmatch(m)
-			return sub[keep] + Mask + "@"
-		})
+		s = r.replace(re, s)
 	}
-	return out
+	return s
+}
+
+// replace masks what re finds in s, but for its groups "keep" and "end". A
+// group that re lacks is empty.
+func (r *Redactor) replace(re *regexp.Regexp, s string) string {
+	n := len(re.FindAllStringIndex(s, -1))
+	if n == 0 {
+		return s
+	}
+	r.masked += n
+	return re.ReplaceAllString(s, "${keep}"+Mask+"${end}")
 }
 
 // Command masks secrets in a recorded command line: values assigned
@@ -260,6 +274,8 @@ func (r *Redactor) Command(cmd string) string {
 	if !r.policy {
 		return cmd
 	}
+	// First: -pmy-password would be the name of a flag below.
+	cmd = r.replace(shortFlags, cmd)
 	var out strings.Builder
 	args := arguments{gone: map[string]bool{}}
 	for {

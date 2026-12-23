@@ -2,6 +2,7 @@
 //
 //   list_dir + stat (RPCs)        ← was sys-listdir
 //   read (stream pump)            ← was sys-file-read     (FILE_READ)
+//   hash_files, file_contents     file integrity (integrity.rs)
 //   scan (stream pump)            ← was sys-file-scan     (FILE_SCAN)
 //   archive (stream pump)         ← was sys-file-archive  (FILE_ARCHIVE)
 //
@@ -31,6 +32,9 @@ use flate2::write::GzEncoder;
 use flate2::Compression;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
+
+mod integrity;
+mod secrets;
 
 // ============================================================
 // Shared host-fn declarations
@@ -118,6 +122,9 @@ struct StatRespFull {
     mode: u32,
     #[serde(default, rename = "mtime_unix")]
     mtime_unix: i64,
+    // Only of a link that leads nowhere: stat follows the others.
+    #[serde(default)]
+    link_target: String,
     #[serde(default, rename = "name")]
     _name: String,
 }
@@ -162,12 +169,54 @@ struct ReadRangeResp {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn call_stat_full(path: &str) -> Option<StatRespFull> {
-    let env: Envelope = unsafe { host_fs_stat(path.to_string()).ok()?.0 };
+fn call_stat_full(path: &str) -> Result<StatRespFull, String> {
+    let env: Envelope = unsafe { host_fs_stat(path.to_string()) }
+        .map_err(|e| e.to_string())?
+        .0;
     if !env.ok {
-        return None;
+        return Err(env.error);
     }
-    serde_json::from_value(env.data).ok()
+    serde_json::from_value(env.data).map_err(|e| e.to_string())
+}
+
+// Missing is what a walk could not read, so that it never ends short
+// without saying so.
+#[derive(Default)]
+struct Missing {
+    count: usize,
+    lines: Vec<String>,
+}
+
+const MAX_MISSING_LINES: usize = 1000;
+
+impl Missing {
+    fn add(&mut self, path: &str, why: &str) {
+        self.count += 1;
+        if self.lines.len() < MAX_MISSING_LINES {
+            self.lines.push(format!("{}: {}", path.escape_debug(), why.escape_debug()));
+        }
+    }
+
+    // summary is one line, empty when nothing is missing.
+    fn summary(&self) -> String {
+        match self.lines.first() {
+            None => String::new(),
+            Some(first) if self.count == 1 => format!("incomplete: {first}"),
+            Some(first) => format!("incomplete: {first}, and {} more", self.count - 1),
+        }
+    }
+
+    fn report(&self) -> String {
+        let mut out = String::from("This archive is incomplete. Not in it, or only in part:\n\n");
+        for l in &self.lines {
+            out.push_str(l);
+            out.push('\n');
+        }
+        if self.count > self.lines.len() {
+            out.push_str(&format!("and {} more\n", self.count - self.lines.len()));
+        }
+        out
+    }
 }
 
 // ---------- paginated directory listing ----------
@@ -271,6 +320,7 @@ fn walk_dir_pages_from<T>(
         }
         let page = fetch(&cursor, limit)?;
         streaming = page.order == ORDER_FS;
+        let empty = page.entries.is_empty();
         for e in page.entries.into_iter().take(limit) {
             seen += 1;
             if !visit(e) {
@@ -278,10 +328,16 @@ fn walk_dir_pages_from<T>(
                 return Ok(String::new());
             }
         }
-        // An empty or unchanged cursor ends the walk; the second guards
-        // against looping forever on a cursor that does not advance.
-        if page.next_cursor.is_empty() || page.next_cursor == cursor {
+        // Only an empty cursor means the end. In filesystem order it names
+        // the open listing, and agents before the fix of this give every
+        // page the same one; entries show that the listing goes on. A
+        // listing that does not is an error, never a quiet end.
+        if page.next_cursor.is_empty() {
             return Ok(String::new());
+        }
+        if page.next_cursor == cursor && (empty || !streaming) {
+            release_listing(&mut fetch, &cursor, streaming);
+            return Err("the listing stopped before its end".to_string());
         }
         cursor = page.next_cursor;
     }
@@ -706,6 +762,20 @@ pub fn stat(req: Json<StatRequest>) -> FnResult<Json<StatResponse>> {
     }))
 }
 
+#[cfg(target_arch = "wasm32")]
+#[plugin_fn]
+pub fn hash_files(req: Json<integrity::HashRequest>) -> FnResult<String> {
+    let files = integrity::hash_files(&collector::wasm::WasmHost, &req.0).map_err(Error::msg)?;
+    Ok(serde_json::to_string(&files)?)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[plugin_fn]
+pub fn file_contents(req: Json<integrity::ContentRequest>) -> FnResult<String> {
+    let files = integrity::file_contents(&collector::wasm::WasmHost, &req.0);
+    Ok(serde_json::to_string(&files)?)
+}
+
 // ============================================================
 // read (stream)
 // ============================================================
@@ -853,6 +923,23 @@ fn write_read_header(size: i64, mode: u32, error: &str) -> Result<(), Error> {
 // source_bytes_so_far=4:int64).
 #[cfg(target_arch = "wasm32")]
 fn write_file_chunk(data: &[u8], eof: bool, error: &str, source_bytes_so_far: i64) -> Result<(), Error> {
+    write_frame(&file_chunk(data, eof, error, source_bytes_so_far))
+}
+
+// write_last_chunk ends an archive; incomplete=5:string says what is
+// missing in it.
+#[cfg(target_arch = "wasm32")]
+fn write_last_chunk(error: &str, incomplete: &str, source_bytes_so_far: i64) -> Result<(), Error> {
+    let mut buf = file_chunk(&[], true, error, source_bytes_so_far);
+    if !incomplete.is_empty() {
+        write_tag(&mut buf, 5, WIRE_LEN);
+        write_varint(&mut buf, incomplete.len() as u64);
+        buf.extend_from_slice(incomplete.as_bytes());
+    }
+    write_frame(&buf)
+}
+
+fn file_chunk(data: &[u8], eof: bool, error: &str, source_bytes_so_far: i64) -> Vec<u8> {
     let mut buf = Vec::with_capacity(data.len() + 32);
     if !data.is_empty() {
         write_tag(&mut buf, 1, WIRE_LEN);
@@ -872,7 +959,7 @@ fn write_file_chunk(data: &[u8], eof: bool, error: &str, source_bytes_so_far: i6
         write_tag(&mut buf, 4, WIRE_VARINT);
         write_varint(&mut buf, source_bytes_so_far as u64);
     }
-    write_frame(&buf)
+    buf
 }
 
 // ============================================================
@@ -907,10 +994,11 @@ pub fn scan(input: Vec<u8>) -> FnResult<()> {
     }
 
     let mut counts = ScanCounts::default();
+    let mut missing = Missing::default();
     for root in &req.paths {
         let root_stat = match call_stat_full(root) {
-            Some(s) => s,
-            None => {
+            Ok(s) => s,
+            Err(_) => {
                 write_scan_response(0, 0, 0, &format!("stat {}: not found", root))?;
                 return Ok(());
             }
@@ -921,9 +1009,9 @@ pub fn scan(input: Vec<u8>) -> FnResult<()> {
             continue;
         }
         counts.dirs += 1;
-        scan_walk(root, &mut counts);
+        scan_walk(root, &mut counts, &mut missing);
     }
-    write_scan_response(counts.files, counts.dirs, counts.bytes, "")?;
+    write_scan_response(counts.files, counts.dirs, counts.bytes, &missing.summary())?;
     Ok(())
 }
 
@@ -932,11 +1020,10 @@ pub fn scan(input: Vec<u8>) -> FnResult<()> {
 // recursive impl on an adversarially-deep tree could OOM. Iterative
 // + a Vec<String> queue stays safe.
 #[cfg(target_arch = "wasm32")]
-fn scan_walk(root: &str, counts: &mut ScanCounts) {
+fn scan_walk(root: &str, counts: &mut ScanCounts, missing: &mut Missing) {
     let mut stack: Vec<String> = vec![root.to_string()];
     while let Some(dir) = stack.pop() {
-        // Unreadable directories are skipped, as before paging.
-        let _ = for_each_dir_entry(&dir, ORDER_FS, "", usize::MAX, |e| {
+        let listed = for_each_dir_entry(&dir, ORDER_FS, "", usize::MAX, |e| {
             if e.is_dir {
                 counts.dirs += 1;
                 stack.push(join_child(&dir, &e.name));
@@ -946,6 +1033,9 @@ fn scan_walk(root: &str, counts: &mut ScanCounts) {
             }
             true
         });
+        if let Err(why) = listed {
+            missing.add(&dir, &why);
+        }
     }
 }
 
@@ -1072,12 +1162,12 @@ impl FrameBuffer {
         }
         Ok(())
     }
-    fn flush_partial_and_terminate(&mut self, error: &str) -> Result<(), Error> {
+    fn flush_partial_and_terminate(&mut self, error: &str, incomplete: &str) -> Result<(), Error> {
         if !self.buf.is_empty() {
             let chunk: Vec<u8> = std::mem::take(&mut self.buf);
             write_file_chunk(&chunk, false, "", self.source_bytes_so_far)?;
         }
-        write_file_chunk(&[], true, error, self.source_bytes_so_far)?;
+        write_last_chunk(error, incomplete, self.source_bytes_so_far)?;
         Ok(())
     }
 }
@@ -1121,7 +1211,7 @@ pub fn archive(input: Vec<u8>) -> FnResult<()> {
     }
 
     for p in &req.paths {
-        if call_stat_full(p).is_none() {
+        if call_stat_full(p).is_err() {
             write_archive_header(&format!("stat {}: not found", p))?;
             write_file_chunk(&[], true, "", 0)?;
             return Ok(());
@@ -1131,13 +1221,14 @@ pub fn archive(input: Vec<u8>) -> FnResult<()> {
     write_archive_header("")?;
 
     let mut buf = FrameBuffer::new();
+    let mut missing = Missing::default();
     let walk_err = match req.format {
-        ARCHIVE_FORMAT_TAR => write_tar(&req.paths, &mut buf),
+        ARCHIVE_FORMAT_TAR => write_tar(&req.paths, &mut buf, &mut missing),
         ARCHIVE_FORMAT_TAR_GZ => {
             let level = clamp_gz_level(req.compression_level);
             let enc_buf = std::mem::take(&mut buf);
             let mut enc = GzEncoder::new(enc_buf, Compression::new(level));
-            let r = write_tar(&req.paths, &mut enc);
+            let r = write_tar(&req.paths, &mut enc, &mut missing);
             buf = match enc.finish() {
                 Ok(b) => b,
                 Err(e) => {
@@ -1155,7 +1246,7 @@ pub fn archive(input: Vec<u8>) -> FnResult<()> {
         Ok(()) => String::new(),
         Err(e) => e.to_string(),
     };
-    buf.flush_partial_and_terminate(&final_err)?;
+    buf.flush_partial_and_terminate(&final_err, &missing.summary())?;
     Ok(())
 }
 
@@ -1170,69 +1261,92 @@ fn clamp_gz_level(req_level: i32) -> u32 {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn write_tar<W: Write>(paths: &[String], out: &mut W) -> Result<(), Error> {
+fn write_tar<W: Write>(paths: &[String], out: &mut W, missing: &mut Missing) -> Result<(), Error> {
     for root in paths {
         let stat = match call_stat_full(root) {
-            Some(s) => s,
-            None => continue,
+            Ok(s) => s,
+            Err(why) => {
+                missing.add(root, &why);
+                continue;
+            }
         };
         let basename = path_basename(root);
         if !stat.is_dir {
-            emit_tar_file(out, root, &basename, &stat)?;
+            emit_tar_file(out, root, &basename, &stat, missing)?;
             continue;
         }
         emit_tar_dir(out, &basename, &stat)?;
-        walk_tar_dir(out, root, &basename)?;
+        walk_tar_dir(out, root, &basename, missing)?;
     }
-    let zeros = [0u8; TAR_BLOCK];
-    out.write_all(&zeros).map_err(|e| Error::msg(format!("tar trailer: {e}")))?;
-    out.write_all(&zeros).map_err(|e| Error::msg(format!("tar trailer: {e}")))?;
-    Ok(())
+    if missing.count > 0 {
+        let report = missing.report();
+        let mut hdr = TarHeader::default();
+        hdr.set_name(INCOMPLETE_FILE);
+        hdr.size = report.len() as u64;
+        hdr.mode = 0o644;
+        hdr.typeflag = b'0';
+        hdr.write(out)?;
+        write_padded(out, report.as_bytes())?;
+    }
+    write_zeros(out, 2 * TAR_BLOCK as u64)
 }
 
+// INCOMPLETE_FILE lists what is missing in an archive, in the archive:
+// whoever has only the archive sees it too.
+const INCOMPLETE_FILE: &str = "PLATYPUS-INCOMPLETE.txt";
+
 #[cfg(target_arch = "wasm32")]
-fn walk_tar_dir<W: Write>(out: &mut W, abs_dir: &str, name_prefix: &str) -> Result<(), Error> {
+fn walk_tar_dir<W: Write>(out: &mut W, abs_dir: &str, name_prefix: &str, missing: &mut Missing) -> Result<(), Error> {
     let mut stack: Vec<(String, String)> = vec![(abs_dir.to_string(), name_prefix.to_string())];
     while let Some((cur_abs, cur_prefix)) = stack.pop() {
         // Entries are written as each page arrives, so a huge
         // directory never sits in memory whole. A failed tar write
-        // stops the walk; an unreadable directory is skipped.
+        // stops the walk.
         let mut write_err: Option<Error> = None;
-        let _ = for_each_dir_entry(&cur_abs, ORDER_FS, "", usize::MAX, |e| {
+        let listed = for_each_dir_entry(&cur_abs, ORDER_FS, "", usize::MAX, |e| {
             let abs_child = join_child(&cur_abs, &e.name);
             let arc_child = if cur_prefix.is_empty() {
                 e.name.clone()
             } else {
                 format!("{}/{}", cur_prefix, e.name)
             };
-            if e.is_dir {
+            let written = if e.is_dir {
                 let stat = call_stat_full(&abs_child).unwrap_or(StatRespFull {
                     is_dir: true,
                     size: 0,
                     mode: 0o755,
                     mtime_unix: e.mtime_unix,
-                    _name: String::new(),
+                    ..Default::default()
                 });
-                if let Err(err) = emit_tar_dir(out, &arc_child, &stat) {
-                    write_err = Some(err);
-                    return false;
-                }
+                let written = emit_tar_dir(out, &arc_child, &stat);
                 stack.push((abs_child, arc_child));
+                written
             } else {
-                let stat = call_stat_full(&abs_child).unwrap_or(StatRespFull {
-                    is_dir: false,
-                    size: e.size,
-                    mode: 0o644,
-                    mtime_unix: e.mtime_unix,
-                    _name: String::new(),
-                });
-                // A file that fails mid-copy is skipped, as before.
-                let _ = emit_tar_file(out, &abs_child, &arc_child, &stat);
-            }
-            true
+                match call_stat_full(&abs_child) {
+                    // A link to a file is archived as the file, any other
+                    // as the link.
+                    Ok(stat) if !stat.is_dir && stat.link_target.is_empty() => {
+                        emit_tar_file(out, &abs_child, &arc_child, &stat, missing)
+                    }
+                    _ if !e.link_target.is_empty() => emit_tar_link(out, &arc_child, &e),
+                    Ok(_) => {
+                        missing.add(&abs_child, "a link to a folder, or to nothing");
+                        Ok(())
+                    }
+                    Err(why) => {
+                        missing.add(&abs_child, &why);
+                        Ok(())
+                    }
+                }
+            };
+            write_err = written.err();
+            write_err.is_none()
         });
         if let Some(err) = write_err {
             return Err(err);
+        }
+        if let Err(why) = listed {
+            missing.add(&cur_abs, &format!("not all of this folder could be listed: {why}"));
         }
     }
     Ok(())
@@ -1245,69 +1359,127 @@ fn emit_tar_dir<W: Write>(out: &mut W, name: &str, stat: &StatRespFull) -> Resul
     hdr.mode = if stat.mode != 0 { stat.mode & 0o7777 } else { 0o755 };
     hdr.mtime = stat.mtime_unix;
     hdr.typeflag = b'5';
-    let block = hdr.encode();
-    out.write_all(&block).map_err(|e| Error::msg(format!("tar dir header: {e}")))?;
-    Ok(())
+    hdr.write(out)
+}
+
+fn emit_tar_link<W: Write>(out: &mut W, name: &str, e: &ListEntryFull) -> Result<(), Error> {
+    let mut hdr = TarHeader::default();
+    hdr.set_name(name);
+    hdr.link = e.link_target.clone();
+    hdr.mode = 0o777;
+    hdr.mtime = e.mtime_unix;
+    hdr.typeflag = b'2';
+    hdr.write(out)
 }
 
 #[cfg(target_arch = "wasm32")]
-fn emit_tar_file<W: Write>(out: &mut W, abs_path: &str, name: &str, stat: &StatRespFull) -> Result<(), Error> {
+fn read_piece(path: &str, offset: u64, want: u64) -> Result<Vec<u8>, String> {
+    let env = call_read_range(path, offset as i64, want as i64);
+    if !env.ok {
+        return Err(env.error);
+    }
+    let resp: ReadRangeResp = serde_json::from_value(env.data).map_err(|e| e.to_string())?;
+    let mut bytes = STANDARD.decode(&resp.data).map_err(|e| format!("base64 decode: {e}"))?;
+    bytes.truncate(want as usize);
+    Ok(bytes)
+}
+
+// emit_tar_file writes a file of the size that stat gave: the header has
+// it before the content is read. A file that cannot be read is left out,
+// one that ends early is filled up with zeros; both are missing.
+#[cfg(target_arch = "wasm32")]
+fn emit_tar_file<W: Write>(
+    out: &mut W,
+    abs_path: &str,
+    name: &str,
+    stat: &StatRespFull,
+    missing: &mut Missing,
+) -> Result<(), Error> {
+    let size = stat.size.max(0) as u64;
+    let piece = |at: u64| read_piece(abs_path, at, (size - at).min(FLUSH_BYTES as u64));
+    let mut next = if size > 0 { piece(0) } else { Ok(Vec::new()) };
+    if let Err(why) = &next {
+        missing.add(abs_path, why);
+        return Ok(());
+    }
+
     let mut hdr = TarHeader::default();
     hdr.set_name(name);
-    hdr.size = stat.size as u64;
+    hdr.size = size;
     hdr.mode = if stat.mode != 0 { stat.mode & 0o7777 } else { 0o644 };
     hdr.mtime = stat.mtime_unix;
     hdr.typeflag = b'0';
-    let block = hdr.encode();
-    out.write_all(&block).map_err(|e| Error::msg(format!("tar file header: {e}")))?;
+    hdr.write(out)?;
 
-    let mut offset: i64 = 0;
     let mut written: u64 = 0;
-    while written < stat.size as u64 {
-        let want = (stat.size as u64 - written).min(FLUSH_BYTES as u64) as i64;
-        let env = call_read_range(abs_path, offset, want);
-        if !env.ok {
-            let pad = (stat.size as u64 - written) as usize;
-            let zeros = vec![0u8; pad];
-            out.write_all(&zeros).map_err(|e| Error::msg(format!("tar file pad: {e}")))?;
-            written = stat.size as u64;
-            break;
-        }
-        let resp: ReadRangeResp = serde_json::from_value(env.data).unwrap_or_default();
-        let bytes = STANDARD
-            .decode(&resp.data)
-            .map_err(|e| Error::msg(format!("base64 decode: {e}")))?;
-        out.write_all(&bytes).map_err(|e| Error::msg(format!("tar file data: {e}")))?;
-        offset += bytes.len() as i64;
-        written += bytes.len() as u64;
-        if bytes.is_empty() || resp.eof {
-            break;
-        }
+    while written < size {
+        let why = match next {
+            Ok(bytes) if !bytes.is_empty() => {
+                out.write_all(&bytes).map_err(|e| Error::msg(format!("tar file data: {e}")))?;
+                written += bytes.len() as u64;
+                next = if written < size { piece(written) } else { Ok(Vec::new()) };
+                continue;
+            }
+            Ok(_) => "it became shorter while it was read".to_string(),
+            Err(why) => why,
+        };
+        missing.add(abs_path, &format!("only the first {written} of {size} bytes, then zeros: {why}"));
+        write_zeros(out, size - written)?;
+        break;
     }
-    let pad = (TAR_BLOCK - (written as usize % TAR_BLOCK)) % TAR_BLOCK;
-    if pad > 0 {
-        let zeros = vec![0u8; pad];
-        out.write_all(&zeros).map_err(|e| Error::msg(format!("tar pad: {e}")))?;
+    write_zeros(out, tar_padding(size))
+}
+
+fn tar_padding(size: u64) -> u64 {
+    let block = TAR_BLOCK as u64;
+    (block - size % block) % block
+}
+
+fn write_zeros<W: Write>(out: &mut W, mut n: u64) -> Result<(), Error> {
+    let zeros = [0u8; 4096];
+    while n > 0 {
+        let now = n.min(zeros.len() as u64);
+        out.write_all(&zeros[..now as usize]).map_err(|e| Error::msg(format!("tar padding: {e}")))?;
+        n -= now;
     }
     Ok(())
+}
+
+fn write_padded<W: Write>(out: &mut W, data: &[u8]) -> Result<(), Error> {
+    out.write_all(data).map_err(|e| Error::msg(format!("tar data: {e}")))?;
+    write_zeros(out, tar_padding(data.len() as u64))
 }
 
 #[derive(Default)]
 struct TarHeader {
     name: String,
+    link: String,
     mode: u32,
     size: u64,
     mtime: i64,
     typeflag: u8,
 }
 
+// TAR_NAME is the space for a name in a header.
+const TAR_NAME: usize = 100;
+
 impl TarHeader {
     fn set_name(&mut self, n: &str) {
-        self.name = if n.len() > 100 {
-            n.chars().take(100).collect()
-        } else {
-            n.to_string()
-        };
+        self.name = n.to_string();
+    }
+    // write puts names that are too long for the header into entries before
+    // it, as GNU tar does.
+    fn write<W: Write>(&self, out: &mut W) -> Result<(), Error> {
+        for (text, typeflag) in [(&self.link, b'K'), (&self.name, b'L')] {
+            if text.len() < TAR_NAME {
+                continue;
+            }
+            let data = [text.as_bytes(), b"\0"].concat();
+            let long = TarHeader { name: "././@LongLink".to_string(), size: data.len() as u64, typeflag, ..Default::default() };
+            out.write_all(&long.encode()).map_err(|e| Error::msg(format!("tar name: {e}")))?;
+            write_padded(out, &data)?;
+        }
+        out.write_all(&self.encode()).map_err(|e| Error::msg(format!("tar header: {e}")))
     }
     fn encode(&self) -> [u8; 512] {
         let mut buf = [0u8; 512];
@@ -1315,12 +1487,20 @@ impl TarHeader {
         write_tar_octal(&mut buf[100..108], self.mode as u64, 7);
         write_tar_octal(&mut buf[108..116], 0, 7);
         write_tar_octal(&mut buf[116..124], 0, 7);
-        write_tar_octal(&mut buf[124..136], self.size, 11);
-        write_tar_octal(&mut buf[136..148], self.mtime as u64, 11);
+        if self.size >> 33 == 0 {
+            write_tar_octal(&mut buf[124..136], self.size, 11);
+        } else {
+            // 8 GiB and more do not fit in 11 octal digits; GNU tar writes
+            // them in binary.
+            buf[124] = 0x80;
+            buf[128..136].copy_from_slice(&self.size.to_be_bytes());
+        }
+        write_tar_octal(&mut buf[136..148], self.mtime.max(0) as u64, 11);
         for b in buf[148..156].iter_mut() {
             *b = b' ';
         }
         buf[156] = if self.typeflag == 0 { b'0' } else { self.typeflag };
+        write_tar_field(&mut buf[157..257], self.link.as_bytes());
         buf[257..263].copy_from_slice(b"ustar\0");
         buf[263..265].copy_from_slice(b"00");
         let sum: u32 = buf.iter().map(|&b| b as u32).sum();
@@ -1637,14 +1817,22 @@ mod tests {
         let mut hdr = TarHeader::default();
         let long_name: String = "x".repeat(150);
         hdr.set_name(&long_name);
-        // set_name caps to 100 chars; encode's write_tar_field writes
-        // only dst.len() - 1 = 99 bytes into the 100-byte slot,
-        // leaving byte 99 as a null terminator.
+        // write_tar_field writes only dst.len() - 1 = 99 bytes into the
+        // 100-byte slot, leaving byte 99 as a null terminator; write puts
+        // the whole name before the header.
         let block = hdr.encode();
         for (i, b) in block[..99].iter().enumerate() {
             assert_eq!(*b, b'x', "byte {} = {}", i, b);
         }
         assert_eq!(block[99], 0u8, "byte 99 must be null terminator");
+    }
+
+    #[test]
+    fn tar_header_of_8_gib_and_more_is_binary() {
+        let hdr = TarHeader { size: 1 << 33, ..Default::default() };
+        assert_eq!(&hdr.encode()[124..136], &[0x80, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]);
+        let hdr = TarHeader { size: (1 << 33) - 1, ..Default::default() };
+        assert_eq!(&hdr.encode()[124..136], b"77777777777\0");
     }
 
     #[test]
@@ -1914,22 +2102,62 @@ mod listdir_page_tests {
     }
 
     #[test]
-    fn stuck_cursor_ends_walk() {
-        let mut calls = 0;
+    fn a_stuck_cursor_is_an_error() {
+        // The host sends the same cursor for ever, with entries and without.
+        for (order, entries) in [("", 1), ("", 0), (ORDER_FS, 0)] {
+            let mut calls = 0;
+            let walked = walk_dir_pages(
+                usize::MAX,
+                |_, l| {
+                    calls += usize::from(l > 0);
+                    Ok(ListdirPage {
+                        entries: vec!["x"; entries],
+                        next_cursor: "same".to_string(),
+                        order: order.to_string(),
+                    })
+                },
+                |_| true,
+            );
+            assert!(walked.is_err());
+            assert_eq!(calls, 2);
+        }
+    }
+
+    // Agents before the fix give every page of a listing the same cursor.
+    #[test]
+    fn fs_order_goes_on_with_the_same_cursor() {
+        let mut left = 5;
+        let mut seen = 0;
         walk_dir_pages(
             usize::MAX,
             |_, _| {
-                calls += 1;
-                Ok(ListdirPage::<String> {
-                    entries: Vec::new(),
-                    next_cursor: "same".to_string(),
-                    order: String::new(),
+                left -= 1;
+                Ok(ListdirPage {
+                    entries: vec!["x"; 10],
+                    next_cursor: if left > 0 { "same".to_string() } else { String::new() },
+                    order: ORDER_FS.to_string(),
                 })
             },
-            |_| true,
+            |_| {
+                seen += 1;
+                true
+            },
         )
         .unwrap();
-        assert_eq!(calls, 2);
+        assert_eq!(seen, 50);
+    }
+
+    #[test]
+    fn missing_is_one_line_and_a_list() {
+        let mut m = Missing::default();
+        assert_eq!(m.summary(), "");
+        m.add("/a\nb", "permission denied");
+        assert_eq!(m.summary(), "incomplete: /a\\nb: permission denied");
+        for i in 0..MAX_MISSING_LINES + 4 {
+            m.add(&format!("/{i}"), "gone");
+        }
+        assert_eq!(m.summary(), format!("incomplete: /a\\nb: permission denied, and {} more", MAX_MISSING_LINES + 4));
+        assert!(m.report().ends_with("and 5 more\n"));
     }
 
     #[test]

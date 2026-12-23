@@ -1,5 +1,5 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import { palette } from "../../layout/theme";
 import type { SeverityCounts } from "../../lib/api";
@@ -30,7 +30,7 @@ interface Props {
 // pre-feature builds, so adopting persistence doesn't make every
 // existing card sprout a "no data" pill on first load.
 export default function SecurityBadge({ counts, scannedAtUnix, compact = false }: Props) {
-    const { t } = useTranslation("security");
+    const t = useT();
 
     if (!counts) return null;
 
@@ -44,8 +44,8 @@ export default function SecurityBadge({ counts, scannedAtUnix, compact = false }
         // Scanned, clean. Keep the pill small + green so it reads as a
         // pass at a glance.
         const tip = [
-            t("indicator.clean"),
-            scannedAt ? t("lastScanned", { when: fromNow(scannedAt) }) : null,
+            t("security:indicator.clean"),
+            scannedAt ? t("security:lastScanned", { when: fromNow(scannedAt) }) : null,
         ]
             .filter(Boolean)
             .join(" — ");
@@ -66,12 +66,12 @@ export default function SecurityBadge({ counts, scannedAtUnix, compact = false }
     }
 
     const tip = [
-        t("indicator.tooltip", {
+        t("security:indicator.tooltip", {
             critical: counts.critical,
             high: counts.high,
             medium: counts.medium,
         }),
-        scannedAt ? t("lastScanned", { when: fromNow(scannedAt) }) : null,
+        scannedAt ? t("security:lastScanned", { when: fromNow(scannedAt) }) : null,
     ]
         .filter(Boolean)
         .join(" — ");

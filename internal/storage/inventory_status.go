@@ -35,6 +35,8 @@ const (
 	InventoryKindDeveloperTools = "developer_tools"
 	// InventoryKindGitRepositories: Git repositories and their remotes (#448).
 	InventoryKindGitRepositories = "git_repositories"
+	// InventoryKindFileIntegrity: changes of watched files (#466).
+	InventoryKindFileIntegrity = "file_integrity"
 	// InventoryKindNeighbours: the machines on the host's networks (#490).
 	InventoryKindNeighbours = "neighbours"
 )

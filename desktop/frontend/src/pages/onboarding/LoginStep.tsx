@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useT } from "@/i18n";
 
 import { space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
@@ -31,13 +31,12 @@ export default function LoginStep({
     onBack,
     onSubmit,
 }: Props) {
-    const { t } = useTranslation("onboarding");
-    const { t: tc } = useTranslation("common");
+    const t = useT();
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
-            <ConfirmedBanner url={url} hint={t("login.title")} />
-            <StepHeading title={t("login.title")} subtitle={t("login.subtitle")} />
-            <Field label={tc("labels.username")}>
+            <ConfirmedBanner url={url} hint={t("onboarding:login.title")} />
+            <StepHeading title={t("onboarding:login.title")} subtitle={t("onboarding:login.subtitle")} />
+            <Field label={t("common:labels.username")}>
                 <Input
                     autoFocus
                     value={username}
@@ -45,7 +44,7 @@ export default function LoginStep({
                     data-testid="onboarding-username"
                 />
             </Field>
-            <Field label={tc("labels.password")} error={wrongLogin && tc("errors.wrongCredentials")}>
+            <Field label={t("common:labels.password")} error={wrongLogin && t("common:errors.wrongCredentials")}>
                 <Input
                     type="password"
                     value={password}
@@ -56,7 +55,7 @@ export default function LoginStep({
             </Field>
             <div style={{ display: "flex", gap: space[2] }}>
                 <Button variant="outline" onClick={onBack}>
-                    {tc("actions.back")}
+                    {t("common:actions.back")}
                 </Button>
                 <Button
                     onClick={onSubmit}
@@ -64,7 +63,7 @@ export default function LoginStep({
                     style={{ marginLeft: "auto" }}
                     data-testid="onboarding-login"
                 >
-                    {tc("actions.logIn")}
+                    {t("common:actions.logIn")}
                 </Button>
             </div>
         </div>

@@ -227,6 +227,8 @@ tasks:
         task lint     plugin wasm builds (warnings are errors) first, as some Go
                       integration tests load them; vet, golangci-lint, tsc,
                       oxlint, docs typecheck, complexity ratchet
+        task build:targets  Go for four of the platforms of a release; all of
+                      them, as CI does it, is `task build:targets` alone
         task test     cargo test, go test -race, desktop Go, vitest
         web UI        production bundle (vite build), and the desktop app's
         vulns         known vulnerabilities in the dependencies (see vulns)
@@ -241,6 +243,10 @@ tasks:
     cmds:
       - task: lint
         vars: { SCOPES: '{{.SCOPES}}', FROM_CHECK: '1' }
+      # One 32-bit system and one of each other kind; CI compiles all.
+      - task: build:targets
+        vars: { ARGS: 'linux/386 windows/amd64 darwin/arm64 freebsd/amd64' }
+        if: '{{has "go" (splitList " " .SCOPES)}}'
       - task: test
         vars: { SCOPES: '{{.SCOPES}}', FROM_CHECK: '1' }
       - task: _web:bundle
@@ -639,6 +645,17 @@ tasks:
       - cp internal/ipinfo/data/*.xdb internal/bundled/payload/geo/ 2>/dev/null || echo "no ip2region data (task data -- v6); the full build ships without geo"
       - task: _build:bin
         vars: { BIN: platypus-server, OUT: platypus-server-full, TAGS: '-tags full' }
+
+  build:targets:
+    desc: 'Compile every program for every platform of a release, keeping nothing  [-- linux/386 …]'
+    summary: |
+      Reads the systems and processors from .goreleaser.yaml and compiles and
+      links the server, the CLI and the agent for each (scripts/build_targets).
+      It goes on after a failure and lists all platforms that failed. The first
+      run fills Go's build cache, which takes about 15 minutes on 4 cores;
+      after that only what changed is compiled, in less than a minute. Arguments pick platforms.
+    cmds:
+      - '{{.GO}} run ./scripts/build_targets {{.ARGS}}'
 
   release:dev:
     desc: Signed local-dev agent release tree under data/releases/ (mints a dev key once)

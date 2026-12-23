@@ -63,7 +63,8 @@ img { display: block; max-width: 100%; height: auto; }
 
 /* The four answers of the matrix differ in shape, not only in colour. */
 .mark { display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: -3px; }
-.mark.tested { color: var(--color-success); }
+.mark:is(.tested, .emulated) { color: var(--color-success); }
+.mark.fails { color: var(--color-danger); }
 .mark.limited { color: var(--color-warning); }
 .mark.expected { color: var(--color-text-secondary); }
 .mark.none { color: var(--color-text-muted); }

@@ -95,6 +95,7 @@ var registry = []KindSpec{
 	hardwareAudit.spec(),
 	developerTools.spec(),
 	gitRepositories.spec(),
+	fileIntegritySpec(),
 	hostNeighbours.spec(),
 }
 

@@ -43,15 +43,16 @@ func TestPayloadAt(t *testing.T) {
 	}
 }
 
-type fakeGCSettings struct{ days, max, authDays, authMax, changeDays, changeMax, neighbourDays int }
+type fakeGCSettings struct{ days, max, authDays, authMax, changeDays, changeMax, fileDays, neighbourDays int }
 
-func (f fakeGCSettings) InventoryHistoryRetentionDays() int     { return f.days }
-func (f fakeGCSettings) InventoryHistoryMaxEntriesPerHost() int { return f.max }
-func (f fakeGCSettings) InventoryAuthEventsRetentionDays() int  { return f.authDays }
-func (f fakeGCSettings) InventoryAuthEventsMaxPerHost() int     { return f.authMax }
-func (f fakeGCSettings) InventoryNeighboursRetentionDays() int  { return f.neighbourDays }
-func (f fakeGCSettings) InventoryChangesRetentionDays() int     { return f.changeDays }
-func (f fakeGCSettings) InventoryChangesMaxPerHost() int        { return f.changeMax }
+func (f fakeGCSettings) InventoryHistoryRetentionDays() int      { return f.days }
+func (f fakeGCSettings) InventoryHistoryMaxEntriesPerHost() int  { return f.max }
+func (f fakeGCSettings) InventoryAuthEventsRetentionDays() int   { return f.authDays }
+func (f fakeGCSettings) InventoryAuthEventsMaxPerHost() int      { return f.authMax }
+func (f fakeGCSettings) InventoryNeighboursRetentionDays() int   { return f.neighbourDays }
+func (f fakeGCSettings) InventoryChangesRetentionDays() int      { return f.changeDays }
+func (f fakeGCSettings) InventoryChangesMaxPerHost() int         { return f.changeMax }
+func (f fakeGCSettings) InventoryFileVersionsRetentionDays() int { return f.fileDays }
 
 // seedInventoryChanges records n changes that were seen at.
 func seedInventoryChanges(t *testing.T, db *storage.DB, host *storage.Host, at int64, n int) {

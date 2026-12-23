@@ -1,7 +1,7 @@
 api_version: 1
 id: com.platypus.sys-files-read
 name: Filesystem read (system)
-version: 1.0.5
+version: 1.1.0
 author:
   name: Platypus
   email: dev@example.com
@@ -13,6 +13,11 @@ description: |
 
     - RPC list_dir    — replaces sys-listdir's list_dir
     - RPC stat        — replaces sys-listdir's stat
+    - RPC hash_files  — owner, mode and checksum of the files of a list
+                        that the server sends, for file integrity
+    - RPC file_contents — the same with the content, up to 256 KiB a
+                        file; never that of a password file or a private
+                        key, which stay on the host
     - stream read     — replaces sys-file-read (STREAM_TYPE_FILE_READ)
     - stream scan     — replaces sys-file-scan (STREAM_TYPE_FILE_SCAN)
     - stream archive  — replaces sys-file-archive (STREAM_TYPE_FILE_ARCHIVE)
@@ -32,6 +37,8 @@ rpc:
   - name: stat
     request:  { proto: StatRequest }
     response: { proto: StatResponse }
+  - name: hash_files
+  - name: file_contents
 
 streams:
   - name: read

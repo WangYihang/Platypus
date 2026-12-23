@@ -31,7 +31,7 @@ func TestRegistry_Complete(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindNeighbours}) {
+	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours}) {
 		t.Fatalf("Kinds = %v", Kinds)
 	}
 	if PluginFor("nope", "linux") != "" {
@@ -58,5 +58,17 @@ func TestRefresh_PanicIsAFailedCollection(t *testing.T) {
 	}
 	if st := statuses[k.Kind]; st.ConsecutiveFailures != 1 || !strings.Contains(st.LastError, k.Kind) {
 		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestDefaultPolicy_OnlyNeighboursAreOff(t *testing.T) {
+	var none *storage.InventoryPolicy
+	for _, kind := range Kinds {
+		if on := none.On(kind); on != (kind != storage.InventoryKindNeighbours) {
+			t.Errorf("%s is on without a policy: %v", kind, on)
+		}
+	}
+	if !none.On(storage.InventoryKindFileIntegrity) {
+		t.Error("file integrity is off without a policy")
 	}
 }

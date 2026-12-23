@@ -1,27 +1,36 @@
 {
-    "source.system": "System log",
-    "source.agent": "Agent and plugins",
-    "source.offline": "The system log is read from the host",
-    "source.offlineHint": "Nothing of it is stored. It is here again when the host is back online.",
-    "view.title": "Agent and plugin logs",
-    "view.description": "Most recent lines this host's agent forwarded to the server. Refreshes every {{seconds}}s.",
-    "view.pluginDescription": "Most recent lines this plugin logged on the agent, as forwarded to the server. Refreshes every {{seconds}}s.",
-    "view.empty": "No forwarded log lines yet.",
-    "view.unsupported": "This host's agent does not forward logs. Reinstall the agent to see its logs here.",
-    "view.notStreaming": "The agent is not connected; showing the lines received before it disconnected.",
-    "view.off": "Log forwarding is off for this project. Change it in the project settings.",
-    "view.level": "Forwarding {{level}} and above",
-    "filter.all": "All sources",
-    "filter.agent": "Agent",
-    "filter.plugin": "Plugins",
-    "settings.title": "Log forwarding",
-    "settings.label": "Forward agent and plugin logs at",
-    "settings.note": "Agents send their own and their plugins' log lines at or above this level to the server over the encrypted agent link. The server writes them to its log output (and OTLP when configured) and keeps the most recent lines per host for the host page. Changes apply to connected agents immediately.",
-    "settings.saved": "Log forwarding set to {{level}}",
-    "settings.error": "Could not change log forwarding: {{error}}",
-    "level.off": "Off",
-    "level.error": "Error",
-    "level.warn": "Warning",
-    "level.info": "Info",
-    "level.debug": "Debug"
+    "source": {
+        "system": "System log",
+        "agent": "Agent and plugins",
+        "offline": "The system log is read from the host",
+        "offlineHint": "Nothing of it is stored. It is here again when the host is back online."
+    },
+    "view": {
+        "title": "Agent and plugin logs",
+        "pluginDescription": "Most recent lines this plugin logged on the agent, as forwarded to the server. Refreshes every {{seconds}}s.",
+        "empty": "No forwarded log lines yet.",
+        "unsupported": "This host's agent does not forward logs. Reinstall the agent to see its logs here.",
+        "notStreaming": "The agent is not connected; showing the lines received before it disconnected.",
+        "off": "Log forwarding is off for this project. Change it in the project settings.",
+        "level": "Forwarding {{level}} and above"
+    },
+    "filter": {
+        "all": "All sources",
+        "agent": "Agent",
+        "plugin": "Plugins"
+    },
+    "settings": {
+        "title": "Log forwarding",
+        "label": "Forward agent and plugin logs at",
+        "note": "Agents send their own and their plugins' log lines at or above this level to the server over the encrypted agent link. The server writes them to its log output (and OTLP when configured) and keeps the most recent lines per host for the host page. Changes apply to connected agents immediately.",
+        "saved": "Log forwarding set to {{level}}",
+        "error": "Could not change log forwarding: {{error}}"
+    },
+    "level": {
+        "off": "Off",
+        "error": "Error",
+        "warn": "Warning",
+        "info": "Info",
+        "debug": "Debug"
+    }
 }

@@ -90,7 +90,7 @@ If the server cannot reach github.com, install links answer with an
 explicit error (HTTP 503 naming the cause). Then either set
 `--release-url` to a mirror with GitHub's layout, use a "full" build
 (below), or publish agent binaries under `./data/releases/`
-(`task release:dev` in a checkout).
+(`task release:dev` in a checkout) and restart the server.
 
 ## 4. Keep it running (Linux)
 

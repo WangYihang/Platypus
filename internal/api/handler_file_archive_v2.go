@@ -388,7 +388,9 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 // @Summary     Download files and directories as an archive
 // @Description Listed as a transfer; its ID is in the header X-Transfer-Id. X-Total-Bytes
 // @Description is the size of the files, not of the archive. format is tar, tar.gz or
-// @Description zip. Needs files:read.
+// @Description zip. What the agent cannot read is left out: the transfer's error_message
+// @Description then starts with "incomplete", and PLATYPUS-INCOMPLETE.txt in the archive
+// @Description lists it. Needs files:read.
 // @ID          fs_archive
 // @Tags        files
 // @Accept      json
@@ -442,7 +444,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 		var totalBytes int64
 		if scanResp, err := runScan(c.Request.Context(), files, scanRequestBody{
 			Paths: body.Paths, FollowSymlinks: body.FollowSymlinks,
-		}); err == nil && scanResp != nil && scanResp.Error == "" {
+		}); err == nil {
 			totalBytes = scanResp.TotalBytes
 		}
 
@@ -558,7 +560,7 @@ func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 				}
 			}
 			if ch.Eof {
-				finalizeTransfer(deps, ft, storage.TransferStatusDone, sourceBytes, wireBytes, "", body.Paths)
+				finalizeTransfer(deps, ft, storage.TransferStatusDone, sourceBytes, wireBytes, ch.Incomplete, body.Paths)
 				c.Writer.Flush()
 				return
 			}

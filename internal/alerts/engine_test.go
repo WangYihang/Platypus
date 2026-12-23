@@ -918,7 +918,7 @@ func TestChangedRule(t *testing.T) {
 
 	own := NewRule(w.host.ProjectID, KindOf(storage.AlertHostOffline), Params{OfflineMin: 5}, storage.AlertScope{})
 	own.Enabled = true
-	w.must(w.db.Alerts().CreateRule(t.Context(), &own, nil, 10, "u-scale", w.now))
+	w.must(w.db.Alerts().CreateRule(t.Context(), &own, nil, 20, "u-scale", w.now))
 	w.seen(w.host, w.now)
 	w.timer(6 * time.Minute)
 	w.want(w.titles(storage.AlertOpen), "Host is offline", "b")

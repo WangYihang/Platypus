@@ -18,7 +18,7 @@ programs:
     p: 服务端自带网页界面和数据库，只需要装一份，所有 agent 都连到它。
   agent:
     h: Agent
-    p: '每台要管理的主机上都要运行 agent。在服务端的网页里点 <strong>Enroll agent</strong> 会得到一条安装命令，它会自动下载对应的文件。agent 在哪些系统上测试过，见<a href="/platforms/">平台支持表</a>。'
+    p: '每台要管理的主机上都要运行 agent。在服务端的网页里点 <strong>Enroll agent</strong> 会得到一条安装命令，它会自动下载对应的文件。agent 在哪些系统和处理器上测试过，见<a href="/platforms/">兼容性</a>。'
   cli:
     h: 命令行工具
     p: 'platypus-cli 是给插件作者用的，用来创建、签名、验证和安装插件。用法见<a href="/docs/plugins/authors/">插件开发指南</a>。'

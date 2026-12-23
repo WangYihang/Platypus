@@ -320,6 +320,18 @@ type Service struct {
 	ListHostGitRepositories    *Op[AuditItemsRequest, HostGitRepositories]
 	RefreshHostGitRepositories *Op[RefreshRequest, AuditRefreshed]
 
+	// Watched files (#466).
+	GetHostFileIntegrity     *Op[HostAuditRequest, HostFileIntegrity]
+	ListWatchedFiles         *Op[WatchedFilesRequest, WatchedFiles]
+	ListFileChanges          *Op[FileChangesRequest, FileChanges]
+	DiffFileChange           *Op[FileDiffRequest, FileDiff]
+	RefreshHostFileIntegrity *Op[RefreshRequest, HostFileIntegrity]
+	AcceptFileChanges        *Op[AcceptFileChangesRequest, FileChangesAccepted]
+	ListFileGroups           *Op[FileGroupsRequest, FileGroups]
+	AcceptFileGroup          *Op[AcceptFileGroupRequest, FileChangesAccepted]
+	GetFileWatch             *Op[FileWatchRequest, FileWatchView]
+	PutFileWatch             *Op[PutFileWatchRequest, FileWatchView]
+
 	// Machines on the networks of the hosts (#490).
 	GetHostNeighbours     *Op[HostAuditRequest, HostAudit]
 	ListHostNeighbours    *Op[AuditItemsRequest, HostNeighbours]

@@ -23,7 +23,8 @@ import (
 //
 // The first request (no cursor) opens the directory and keeps the
 // handle in the current plugin call's dirStreamTable. Each page is read
-// straight from readdir, and next_cursor is a token naming that handle,
+// straight from readdir, and next_cursor is a token naming that handle
+// and the page (plugins took an unchanged cursor for the end),
 // so a full walk reads every entry once: O(n) time, O(limit) memory.
 // The page carries "order": "fs" so the plugin can tell it got this
 // mode; an agent without it ignores the request field and answers in
@@ -66,6 +67,8 @@ type dirStream struct {
 	// peek holds the entry read ahead to learn whether another page
 	// follows; it is returned first on the next page.
 	peek []fs.DirEntry
+	// pages counts the pages served, to make each cursor a new one.
+	pages uint64
 }
 
 // dirStreamTable holds the open handles of the call in flight on one
@@ -127,8 +130,8 @@ func (t *dirStreamTable) openCount() int {
 	return len(t.open)
 }
 
-func (t *dirStreamTable) encodeCursor(id uint64) string {
-	raw := streamCursorPrefix + strconv.FormatUint(t.callID, 10) + ":" + strconv.FormatUint(id, 10)
+func (t *dirStreamTable) encodeCursor(id, page uint64) string {
+	raw := fmt.Sprintf("%s%d:%d:%d", streamCursorPrefix, t.callID, id, page)
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
@@ -140,12 +143,12 @@ func (t *dirStreamTable) decodeCursor(cursor string) (uint64, error) {
 	if err != nil || !strings.HasPrefix(string(b), streamCursorPrefix) {
 		return 0, bad
 	}
-	call, id, ok := strings.Cut(string(b[len(streamCursorPrefix):]), ":")
-	if !ok {
+	parts := strings.Split(string(b[len(streamCursorPrefix):]), ":")
+	if len(parts) != 3 {
 		return 0, bad
 	}
-	callID, err1 := strconv.ParseUint(call, 10, 64)
-	handle, err2 := strconv.ParseUint(id, 10, 64)
+	callID, err1 := strconv.ParseUint(parts[0], 10, 64)
+	handle, err2 := strconv.ParseUint(parts[1], 10, 64)
 	if err1 != nil || err2 != nil {
 		return 0, bad
 	}
@@ -181,7 +184,8 @@ func (pctx *pluginCtx) streamPage(req fsListdirPageRequest) (fsListdirPage, erro
 	}
 	page.Order = listdirOrderFS
 	if !done {
-		page.NextCursor = t.encodeCursor(id)
+		s.pages++
+		page.NextCursor = t.encodeCursor(id, s.pages)
 	}
 	return page, nil
 }

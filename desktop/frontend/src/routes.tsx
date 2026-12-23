@@ -11,41 +11,42 @@ import RequireAuth from "./layout/RequireAuth";
 import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
+import { type Namespace, withTexts } from "@/i18n";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
 import { Button } from "@/components/ui/button";
-import { sayReloaded } from "@/lib/staleCode";
 
 // Every page component is code-split into its own chunk. The app shell
 // (RequireAuth + ProjectShell + layout primitives) stays eagerly
 // loaded — Suspense below paints a full-viewport spinner while the
 // page chunk streams in, which on LAN / same-origin is a 50-200ms blip.
-const LoginRoute = page(() => import("./routes/LoginRoute"));
-const Onboarding = page(() => import("./pages/Onboarding"));
+const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
+const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"));
 const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"));
 const HostsShell = page(() => import("./pages/HostsShell"));
-const SecurityPage = page(() => import("./pages/SecurityPage"));
-const SecurityShell = page(() => import("./pages/SecurityShell"));
+const SecurityPage = page(() => import("./pages/SecurityPage"), "security");
+const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
 const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"));
 const InspectionPage = page(() => import("./pages/inspections/InspectionPage"));
 const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"));
 const InventoryShell = page(() => import("./pages/InventoryShell"));
 const InventorySearchPage = page(() => import("./pages/InventorySearchPage"));
+const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"));
 const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"));
 const HostComparePage = page(() => import("./pages/inventory/HostComparePage"));
-const HostsView = page(() => import("./pages/fleet/HostsView"));
+const HostsView = page(() => import("./pages/fleet/HostsView"), "security");
 const MapPanel = page(() => import("./pages/fleet/MapPanel"));
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"));
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"));
-const HostViewRoute = page(() => import("./routes/HostViewRoute"));
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "files", "logs", "security");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"));
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"));
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"));
 const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"));
 const ActivityShell = page(() => import("./pages/ActivityShell"));
 const SessionsPanel = page(() => import("./pages/fleet/SessionsPanel"));
-const ActivitiesPage = page(() => import("./pages/ActivitiesPage"));
+const ActivitiesPage = page(() => import("./pages/ActivitiesPage"), "activities");
 const RecordingsPage = page(() => import("./pages/RecordingsPage"));
 const TasksPage = page(() => import("./pages/tasks/TasksPage"));
 const TaskPage = page(() => import("./pages/tasks/TaskPage"));
@@ -57,8 +58,8 @@ const PATPanel = page(() => import("./pages/enrollment/tokens/PATPanel"));
 const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
 const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"));
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"));
-const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"));
-const Preferences = page(() => import("./pages/Preferences"));
+const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "logs");
+const Preferences = page(() => import("./pages/Preferences"), "preferences");
 const Account = page(() => import("./pages/Account"));
 const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"));
 const AdminUsers = page(() => import("./pages/admin/AdminUsers"));
@@ -69,12 +70,13 @@ const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublis
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"));
 const AdminServer = page(() => import("./pages/admin/AdminServer"));
 const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
-const Servers = page(() => import("./pages/Servers"));
+const Servers = page(() => import("./pages/Servers"), "layout", "onboarding");
 
-// page is a route whose component comes in a chunk of its own, with a
-// spinner until it is there. handle.load lets fetchPages ask for the chunk
+// page is a route whose component comes in a chunk of its own, with its
+// texts, and a spinner until they are there. handle.load lets fetchPages ask for the chunk
 // before the route renders.
-function page(load: () => Promise<{ default: ComponentType }>) {
+function page(code: () => Promise<{ default: ComponentType }>, ...texts: Namespace[]) {
+    const load = withTexts(code, ...texts);
     const Page = lazyPart(load);
     return {
         element: (
@@ -236,6 +238,7 @@ export const routeTree: RouteObject[] = [
                                 children: [
                                     { index: true, ...InventorySearchPage },
                                     { path: "compare", ...HostComparePage },
+                                    { path: "file-changes", ...FileChangesPage },
                                     { path: "machines", ...NetworkMachinesPage },
                                 ],
                             },
@@ -281,4 +284,3 @@ let fetched: Promise<unknown>;
 export const pageCode = () => fetched;
 fetchPages(window.location);
 router.subscribe(({ location }) => fetchPages(location));
-sayReloaded();

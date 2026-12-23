@@ -6,5 +6,7 @@ limits:
     text: The pending updates come from sys-pkg-linux.
 probe:
   method: collect_package_audit
+  refresh: package-audit/refresh
+  read: package-audit/items
   expect: items
   contains: repository

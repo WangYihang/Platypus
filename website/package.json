@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro dev",
-    "build": "node scripts/prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro build && pagefind --site dist",
+    "build": "node scripts/prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro build && mv dist/zh/404/index.html dist/zh/404.html && pagefind --site dist",
     "preview": "astro preview",
     "check": "node scripts/check-data.mjs && node scripts/zh.mjs && node scripts/check-install.mjs && node scripts/check-links.mjs && node scripts/release.mjs --check",
     "zh:done": "node scripts/zh.mjs --done",
@@ -12,6 +12,7 @@
     "figures:save": "node scripts/figures.mjs --save",
     "people:save": "node scripts/people.mjs --save",
     "release:save": "node scripts/release.mjs --save",
+    "test:language": "node scripts/test-language.mjs",
     "test:platforms": "node scripts/test-platforms.mjs",
     "check:registry": "node scripts/check-registry.mjs",
     "test": "node --test scripts/*.test.mjs",
