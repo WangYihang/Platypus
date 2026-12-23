@@ -86,8 +86,9 @@ type InspectionRunView struct {
 	Hosts int `json:"hosts"`
 	// HostsFailed have at least one check that failed. Absent while it
 	// runs, and when some checks are hidden.
-	HostsFailed *int                 `json:"hosts_failed,omitempty"`
-	Checks      []InspectionRunCheck `json:"checks"`
+	HostsFailed *int `json:"hosts_failed,omitempty"`
+	// Their counts are absent while it runs.
+	Checks []InspectionRunCheck `json:"checks"`
 	// HiddenChecks are left out, because the caller may not read what they
 	// judge.
 	HiddenChecks int `json:"hidden_checks" jsonschema:"Checks left out because you may not read what they judge."`
@@ -118,7 +119,7 @@ type InspectionRunDetail struct {
 	InspectionRunView
 	PreviousStartedAtMs int64 `json:"previous_started_at_ms,omitempty"`
 	// GoneChecks were in the run before.
-	GoneChecks []string `json:"gone_checks,omitempty"`
+	GoneChecks []string `json:"gone_checks,omitempty" enums:"ssh_logins,ssh_keys,ssh_server,sudo,persistence,containers,credential_files,exposed_services,certificates,allowed_ports,disk,hardware,updates,package_sources,changed_files"`
 	// GoneHosts are the first names of the GoneHostsTotal hosts that were in
 	// the run before.
 	GoneHosts      []string `json:"gone_hosts,omitempty"`
@@ -209,7 +210,7 @@ type InspectionResultView struct {
 	HostID string `json:"host_id"`
 	// Hostname is what the host was called then.
 	Hostname string `json:"hostname"`
-	Check    string `json:"check"`
+	Check    string `json:"check" enums:"ssh_logins,ssh_keys,ssh_server,sudo,persistence,containers,credential_files,exposed_services,certificates,allowed_ports,disk,hardware,updates,package_sources,changed_files"`
 	Result   string `json:"result" enums:"passed,failed,warning,unknown,not_applicable"`
 	// Reason says why it is not known, or why there may be more.
 	Reason string `json:"reason,omitempty"`
@@ -223,7 +224,7 @@ type InspectionResultView struct {
 	CollectedAtMs int64 `json:"collected_at_ms,omitempty"`
 	// Previous is the result of the run before; absent when that had not
 	// this check or host.
-	Previous string `json:"previous,omitempty"`
+	Previous string `json:"previous,omitempty" enums:"passed,failed,warning,unknown,not_applicable"`
 	Change   string `json:"change,omitempty" enums:"newly_failed,still_failing,fixed,no_longer_known,first"`
 }
 

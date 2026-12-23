@@ -1,46 +1,19 @@
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
 // Wired off /api/v1/admin/{permissions,roles}. Every route is gated
 // server-side by RequireGlobalRole(admin); the UI hides the page from
 // non-admins via getSessionUser().role.
 
-export interface RBACPermission {
-    slug: string;
-    resource: string;
-    description: string;
-}
+export type RBACPermission = api.PermissionDTO;
 
-export interface RBACRoleSummary {
-    slug: string;
-    name: string;
-    description?: string;
-    is_builtin: boolean;
-    is_global: boolean;
-    is_project: boolean;
-    created_at: string;
-    updated_at: string;
-}
+export type RBACRoleSummary = Omit<api.RoleDTO, "permissions">;
 
-export interface RBACRole extends RBACRoleSummary {
-    permissions: string[];
-}
+export type RBACRole = api.RoleDTO;
 
-export interface CreateRBACRoleRequest {
-    slug: string;
-    name: string;
-    description?: string;
-    is_global: boolean;
-    is_project: boolean;
-    permissions: string[];
-}
+export type CreateRBACRoleRequest = api.CreateRoleRequest;
 
-export interface UpdateRBACRoleRequest {
-    name?: string;
-    description?: string;
-    is_global?: boolean;
-    is_project?: boolean;
-    permissions?: string[];
-}
+export type UpdateRBACRoleRequest = api.UpdateRoleRequest;
 
 export async function listRBACPermissions(): Promise<RBACPermission[]> {
     const j = await authJSON<{ permissions: RBACPermission[] }>(`/api/v1/admin/permissions`);

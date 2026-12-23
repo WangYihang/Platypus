@@ -210,19 +210,20 @@ type scanSummaryResponse struct {
 }
 
 type findingResponse struct {
-	ID            string   `json:"id"`         // storage row id
-	FindingID     string   `json:"finding_id"` // stable id like "ssh.permitrootlogin"
-	CheckID       string   `json:"check_id"`
-	Category      string   `json:"category"`
-	Severity      string   `json:"severity"`
-	Title         string   `json:"title"`
-	Description   string   `json:"description"`
-	Evidence      string   `json:"evidence"`
-	Remediation   string   `json:"remediation"`
-	References    []string `json:"references,omitempty"`
-	HostID        string   `json:"host_id,omitempty"`
-	HostName      string   `json:"host_name,omitempty"`
-	ScannedAtUnix int64    `json:"scanned_at_unix,omitempty"`
+	ID          string   `json:"id"`         // storage row id
+	FindingID   string   `json:"finding_id"` // stable id like "ssh.permitrootlogin"
+	CheckID     string   `json:"check_id"`
+	Category    string   `json:"category"`
+	Severity    string   `json:"severity" enums:"critical,high,medium,low,info"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Evidence    string   `json:"evidence"`
+	Remediation string   `json:"remediation"`
+	References  []string `json:"references,omitempty"`
+	// Only in lists across hosts.
+	HostID        string `json:"host_id,omitempty"`
+	HostName      string `json:"host_name,omitempty"`
+	ScannedAtUnix int64  `json:"scanned_at_unix,omitempty"`
 }
 
 func toFindingResponse(f *storage.SecurityFinding, includeContext bool) findingResponse {

@@ -271,7 +271,7 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                         marginTop: space[1],
                     }}
                 >
-                    {plugin.capabilities.map((c) => (
+                    {plugin.capabilities?.map((c) => (
                         <span
                             key={c}
                             style={{

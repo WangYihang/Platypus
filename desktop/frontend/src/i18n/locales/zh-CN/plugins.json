@@ -111,6 +111,7 @@
         "state": {
             "running": "正在运行",
             "paused": "已暂停",
+            "waiting": "等待主机上线",
             "done": "已完成",
             "failed": "失败",
             "cancelled": "已取消"

@@ -8,55 +8,16 @@
 // bulk task (bulk.ts), a few at a time.
 
 import { authJSON } from "../auth";
-import type { PluginInstallBlock } from "./agents/plugins";
 import { postJSON } from "./bulk";
+import type * as api from "./schema.gen";
 
-export interface HeldBackPlugin {
-    plugin_id: string;
-    /** The version held back (not the one installed). */
-    version: string;
-    /** Number of hosts it is held back on. */
-    hosts: number;
-    reasons: string[];
-}
+export type HeldBackPlugin = api.HeldBackPlugin;
 
-export interface AgentUpgradeHost {
-    host_id: string;
-    agent_id: string;
-    hostname: string;
-    online: boolean;
-    build_version: string;
-    /** The agent never advertised what it can run (built before #406). */
-    legacy_agent: boolean;
-    /** Older than latest_agent_version. */
-    outdated: boolean;
-    /** At least one plugin version waits for an agent upgrade. */
-    held_back: boolean;
-    blocks: PluginInstallBlock[];
-}
+export type AgentUpgradeHost = api.UpgradeSummaryHost;
 
-export interface AgentUpgradeSummary {
-    /** "" when the distributor publishes no agent build. */
-    latest_agent_version: string;
-    affected_hosts: number;
-    online_affected_hosts: number;
-    held_back_hosts: number;
-    outdated_hosts: number;
-    /** Distinct plugins held back on at least one host. */
-    held_back_plugin_count: number;
-    held_back_plugins: HeldBackPlugin[];
-    /** Affected hosts only. */
-    hosts: AgentUpgradeHost[];
-}
+export type AgentUpgradeSummary = api.UpgradeSummary;
 
-export interface BulkAgentUpgradeRequest {
-    agent_ids?: string[];
-    all_affected?: boolean;
-    target_version?: string;
-    channel?: string;
-    /** How the agents were chosen (e.g. "tag:env=prod"); activity log only. */
-    selector?: string;
-}
+export type BulkAgentUpgradeRequest = api.StartUpgradeBatchRequest;
 
 const base = (pid: string) =>
     `/api/v1/projects/${encodeURIComponent(pid)}/agent_upgrades`;

@@ -1,23 +1,15 @@
 import { authJSON } from "../auth";
 import type { HostTag } from "./hosts";
+import type * as api from "./schema.gen";
 
 // Host notes and tags (#487, UI #501). Reading needs hosts:read,
 // editing hosts:annotate; the server enforces both and validates the
 // note length and tag keys/values. Notes and tags are user content:
 // render them as plain text.
 
-export interface HostNote {
-    note: string;
-    updated_by?: string;
-    updated_at_unix?: number;
-}
+export type HostNote = api.HostNoteView;
 
-export interface HostAnnotations {
-    note: HostNote;
-    tags: HostTag[];
-    // Whether the caller holds hosts:annotate on this host.
-    can_edit: boolean;
-}
+export type HostAnnotations = api.HostAnnotationsResult;
 
 // Server limits, mirrored only as hints for the form; the server's
 // answer is what counts.

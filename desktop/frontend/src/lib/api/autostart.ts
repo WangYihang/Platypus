@@ -1,62 +1,18 @@
 import { authJSON } from "../auth";
-import type { InventoryPolicyMode, Severity, SeverityCounts } from "./hosts";
-import type { InventoryFinding, InventoryHead, InventoryWarning, ValueRedaction } from "./inventory_views";
-import { type Page, pagePath } from "./paging";
+import { type PageOf, pagePath } from "./paging";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
 // What starts by itself on a host, and its sudoers rules (#443). Collected
 // by an agent plugin and stored.
 
-export type AutostartKind = "cron" | "at" | "systemd" | "init" | "preload" | "shell" | "ssh" | "desktop" | "sudo";
+export type AutostartKind = api.AutostartEntry["kind"];
 
-export interface HostAutostart extends InventoryHead {
-    entries_total: number;
-    kinds: Partial<Record<AutostartKind, number>>;
-    users: string[];
-    findings: InventoryFinding[];
-    // Left out on purpose, by reason.
-    counts: Record<string, number>;
-    // Files and lines that could not be read or understood.
-    warnings: InventoryWarning[];
-    // The agent is too old to report who owns a file.
-    owners_missing?: boolean;
-    policy_mode: InventoryPolicyMode;
-}
+export type HostAutostart = Refine<api.HostAutostart, { kinds: Partial<Record<AutostartKind, number>> }>;
 
-export interface AutostartEntry {
-    seq: number;
-    kind: AutostartKind;
-    // user: from the user's own files.
-    scope: "system" | "user";
-    // Who it runs as, empty for each user; for sudo, who may use it.
-    user: string;
-    name: string;
-    path: string;
-    line?: number;
-    trigger: string;
-    schedule?: string;
-    // When an at job runs.
-    at_unix?: number;
-    enabled: boolean;
-    // None for startup files and scripts: their text stays on the host.
-    commands: { directive: string; command: string }[];
-    mtime_unix: number;
-    size: number;
-    mode: number;
-    uid?: number;
-    gid?: number;
-    // Drop-ins, and the service of a timer.
-    other_files?: string[];
-    // count is of all lines, lines has the first ones.
-    flags?: { flag: string; severity: Severity; lines?: number[]; count?: number }[];
-    truncated?: boolean;
-}
+export type AutostartEntry = api.AutostartEntry;
 
-export interface AutostartPage extends Page<AutostartEntry>, ValueRedaction {
-    // Matching rows over all pages.
-    total: number;
-    // False: commands are masked, so the search does not look into them.
-    commands_searched: boolean;
-}
+export type AutostartPage = PageOf<api.HostAutostartEntries, "entries">;
 
 export interface AutostartFilter {
     kind?: readonly string[];
@@ -81,17 +37,13 @@ export async function listHostAutostart(
 ): Promise<AutostartPage> {
     const params = new URLSearchParams((kind ?? []).map((k) => ["kind", k]));
     for (const [k, v] of Object.entries(filter)) if (v) params.set(k, String(v));
-    const { entries, ...page } = await authJSON<Omit<AutostartPage, "items"> & { entries: AutostartEntry[] }>(
+    const { entries, ...page } = await authJSON<api.HostAutostartEntries>(
         pagePath(`${hostPath(pid, hid)}/entries?${params}`, { cursor }),
     );
     return { items: entries, ...page };
 }
 
-export interface AutostartRefreshed {
-    entries: number;
-    findings: SeverityCounts;
-    warnings?: string[];
-}
+export type AutostartRefreshed = api.AutostartRefreshed;
 
 export function refreshHostAutostart(pid: string, hid: string): Promise<AutostartRefreshed> {
     return authJSON<AutostartRefreshed>(`${hostPath(pid, hid)}/refresh`, { method: "POST" });

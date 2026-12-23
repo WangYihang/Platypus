@@ -81,7 +81,7 @@ type RecordingView struct {
 	SizeBytes    int64      `json:"size_bytes"`
 	DurationMs   int64      `json:"duration_ms"`
 	FrameCount   int64      `json:"frame_count"`
-	Status       string     `json:"status"`
+	Status       string     `json:"status" enums:"recording,completed,failed"`
 	ErrorMessage string     `json:"error_message,omitempty"`
 	StartedAt    time.Time  `json:"started_at"`
 	EndedAt      *time.Time `json:"ended_at,omitempty"`

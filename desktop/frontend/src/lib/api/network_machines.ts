@@ -1,60 +1,24 @@
 import { authFetch, authJSON } from "../auth";
 import { auditAPI } from "./audits";
-import { type Page, pagePath } from "./paging";
+import { type PageOf, pagePath } from "./paging";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
-export type MachineState = "agent" | "expected" | "on_server" | "router" | "host_address" | "no_agent";
+export type MachineState = NonNullable<api.NetworkMachine["state"]>;
 
-export interface MachineAddress {
-    address: string;
-    last_seen_unix: number;
-}
+export type MachineAddress = api.Address;
 
 /** What the project knows of a MAC (#490). */
-export interface KnownMachine {
-    // Software chose the MAC: it may have another one tomorrow.
-    made_up?: boolean;
-    // Absent when the project no longer keeps the machine.
-    state?: MachineState;
-    // The host with its MAC, or for host_address with its address.
-    host_id?: string;
-    host_name?: string;
-    note?: string;
-}
+export type KnownMachine = Pick<api.Neighbour, "made_up" | "state" | "host_id" | "host_name" | "note">;
 
 /** A machine as one host sees it through one of its cards. */
-export interface HostNeighbour extends KnownMachine {
-    mac: string;
-    interface: string;
-    addresses: MachineAddress[];
-    router?: boolean;
-    last_seen_unix: number;
-}
+export type HostNeighbour = api.Neighbour;
 
 export const hostNeighbours = auditAPI<HostNeighbour>("neighbours", "items");
 
-export interface NetworkMachine extends KnownMachine {
-    mac: string;
-    addresses: MachineAddress[];
-    router?: boolean;
-    first_seen_unix: number;
-    last_seen_unix: number;
-    // First the host that saw it last; some of seen_by_total.
-    seen_by: { id: string; name?: string }[];
-    seen_by_total: number;
-    marked_by?: string;
-    marked_at_unix?: number;
-}
+export type NetworkMachine = api.NetworkMachine;
 
-export interface NetworkMachinesPage extends Page<NetworkMachine> {
-    // Machines by state, with the search but not the states.
-    counts: Partial<Record<MachineState, number>>;
-    // All the project keeps, of limit.
-    kept: number;
-    limit: number;
-    // A host of the project collects them.
-    collecting: boolean;
-    can_mark: boolean;
-}
+export type NetworkMachinesPage = Refine<PageOf<api.NetworkMachines, "machines">, { counts: Partial<Record<MachineState, number>> }>;
 
 export interface NetworkMachinesQuery {
     state: readonly string[];

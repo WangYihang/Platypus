@@ -28,6 +28,7 @@ function host(extra: Partial<Host> = {}): Host {
         first_seen_at: new Date().toISOString(),
         last_seen_at: new Date().toISOString(),
         approval_status: "pending",
+        online: false,
         ...extra,
     };
 }
@@ -42,6 +43,7 @@ const victim: Host = {
     first_seen_at: new Date().toISOString(),
     last_seen_at: new Date().toISOString(),
     approval_status: "approved",
+    online: true,
 };
 
 function renderPending(h: Host, onApprove = vi.fn()) {

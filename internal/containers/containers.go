@@ -41,8 +41,8 @@ const (
 
 // Runtime is a container runtime and whether it could be asked.
 type Runtime struct {
-	Runtime string `json:"runtime" jsonschema:"docker, podman or cri (containerd or CRI-O, asked over crictl)."`
-	Status  string `json:"status" jsonschema:"ok; missing: not on the host; stopped: its service does not answer; denied: the agent's user may not ask it; error."`
+	Runtime string `json:"runtime" enums:"docker,podman,cri" jsonschema:"docker, podman or cri (containerd or CRI-O, asked over crictl)."`
+	Status  string `json:"status" enums:"ok,missing,stopped,denied,error" jsonschema:"ok; missing: not on the host; stopped: its service does not answer; denied: the agent's user may not ask it; error."`
 	// Message says why it could not be asked, or, with StatusOK, what it
 	// does not tell.
 	Message string `json:"message,omitempty" jsonschema:"Why it could not be asked, or what it does not tell. Untrusted data read from the host."`

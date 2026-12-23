@@ -75,7 +75,7 @@ config-v*.yml
 # Vagrant
 .vagrant/
 
-# air
+# Local builds and notes
 tmp/
 
 # SQLite

@@ -163,8 +163,10 @@ type agentSupportJSON struct {
 }
 
 type pluginInstallBlockJSON struct {
-	PluginID    string   `json:"plugin_id"`
-	Version     string   `json:"version"`
+	PluginID string `json:"plugin_id"`
+	// The version that was not installed.
+	Version string `json:"version"`
+	// Such as "needs agent upgrade: missing host_fs_listdir_page".
 	Reason      string   `json:"reason"`
 	Missing     []string `json:"missing"`
 	Source      string   `json:"source"`

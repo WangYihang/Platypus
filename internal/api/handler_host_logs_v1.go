@@ -43,7 +43,7 @@ type hostLogForwarding struct {
 	// Streaming is true while the agent has its log stream open.
 	Streaming bool `json:"streaming"`
 	// Level is the project's forwarding level.
-	Level string `json:"level"`
+	Level string `json:"level" enums:"off,error,warn,info,debug"`
 }
 
 type hostLogsResponse struct {

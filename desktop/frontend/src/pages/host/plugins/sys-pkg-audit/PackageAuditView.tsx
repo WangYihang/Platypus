@@ -289,8 +289,8 @@ function SecurityUpdates({ updates: u }: { updates?: PendingUpdates }) {
 
 function RepositoryDetails({ row: { repository: r } }: { row: RepositoryRow }) {
     const t = useT();
-    const left = r.urls_total - r.urls.length;
-    const urls = r.urls.join(", ") || t("system:shared.none");
+    const left = r.urls_total - (r.urls?.length ?? 0);
+    const urls = r.urls?.join(", ") || t("system:shared.none");
     return (
         <DataList
             items={[
@@ -311,7 +311,7 @@ function RepositoryDetails({ row: { repository: r } }: { row: RepositoryRow }) {
                     ),
                 },
                 { label: t("system:columns.signature"), value: r.setting ? `${signedLabel(r)}: ${r.setting}` : signedLabel(r) },
-                { label: t("system:packageAudit.details.keys"), value: <span className="font-mono wrap-anywhere">{r.keys.join(", ") || t("system:packageAudit.details.anyKey")}</span> },
+                { label: t("system:packageAudit.details.keys"), value: <span className="font-mono wrap-anywhere">{r.keys?.join(", ") || t("system:packageAudit.details.anyKey")}</span> },
                 { label: t("system:packageAudit.details.login"), value: t(r.login ? "system:packageAudit.details.needsLogin" : "system:shared.none") },
             ]}
         />

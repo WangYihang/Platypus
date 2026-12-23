@@ -39,7 +39,7 @@ type AutostartCommand struct {
 // AutostartFlag is something suspicious about an entry.
 type AutostartFlag struct {
 	Flag     string `json:"flag"`
-	Severity string `json:"severity"`
+	Severity string `json:"severity" enums:"critical,high,medium,low,info"`
 	// Lines of the file it was seen in, the first ones; Count is of all.
 	Lines []int64 `json:"lines,omitempty"`
 	Count int64   `json:"count,omitempty"`
@@ -47,13 +47,15 @@ type AutostartFlag struct {
 
 // AutostartDetails is what an entry has that no query needs.
 type AutostartDetails struct {
+	// When an at job runs.
 	AtUnix    int64  `json:"at_unix,omitempty"`
 	MtimeUnix int64  `json:"mtime_unix"`
 	Size      int64  `json:"size"`
 	Mode      uint32 `json:"mode"`
 	// UID and GID are missing when the agent does not report owners.
-	UID        *uint32         `json:"uid,omitempty"`
-	GID        *uint32         `json:"gid,omitempty"`
+	UID *uint32 `json:"uid,omitempty"`
+	GID *uint32 `json:"gid,omitempty"`
+	// Drop-ins, and the service of a timer.
 	OtherFiles []string        `json:"other_files,omitempty"`
 	Flags      []AutostartFlag `json:"flags,omitempty"`
 	// Truncated: the collector cut the commands or left some out.
@@ -64,18 +66,20 @@ type AutostartDetails struct {
 // sudoers rule.
 type AutostartEntry struct {
 	// Seq orders a host's entries as collected.
-	Seq   int64  `json:"seq"`
-	Kind  string `json:"kind"`
-	Scope string `json:"scope"`
+	Seq  int64  `json:"seq"`
+	Kind string `json:"kind" enums:"cron,at,systemd,init,preload,shell,ssh,desktop,sudo"`
+	// user: from the user's own files.
+	Scope string `json:"scope" enums:"system,user"`
 	// User it runs as, empty for each user; for a sudoers rule, who may
 	// use sudo.
-	User     string             `json:"user"`
-	Name     string             `json:"name"`
-	Path     string             `json:"path"`
-	Line     int64              `json:"line,omitempty"`
-	Trigger  string             `json:"trigger"`
-	Schedule string             `json:"schedule,omitempty"`
-	Enabled  bool               `json:"enabled"`
+	User     string `json:"user"`
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	Line     int64  `json:"line,omitempty"`
+	Trigger  string `json:"trigger"`
+	Schedule string `json:"schedule,omitempty"`
+	Enabled  bool   `json:"enabled"`
+	// None for startup files and scripts: their text stays on the host.
 	Commands []AutostartCommand `json:"commands"`
 	AutostartDetails
 }

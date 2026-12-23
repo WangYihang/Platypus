@@ -51,6 +51,8 @@ describe("<EnvActivity>", () => {
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",
             project_id: "p1",
+            policy_mode: "full",
+            redaction: "none",
             collected_at_unix: 1700000000,
             snapshot: {
                 collected_at_unix: 1700000000,
@@ -96,6 +98,8 @@ describe("<EnvActivity>", () => {
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",
             project_id: "p1",
+            policy_mode: "full",
+            redaction: "none",
             collected_at_unix: 1700000000,
             snapshot: {
                 collected_at_unix: 1700000000,
@@ -112,6 +116,8 @@ describe("<EnvActivity>", () => {
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",
             project_id: "p1",
+            policy_mode: "full",
+            redaction: "none",
             collected_at_unix: 1700000000,
             snapshot: {
                 collected_at_unix: 1700000000,
@@ -138,6 +144,8 @@ describe("<EnvActivity>", () => {
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",
             project_id: "p1",
+            policy_mode: "full",
+            redaction: "none",
             collected_at_unix: 1700000000,
             snapshot: {
                 collected_at_unix: 1700000000,
@@ -165,6 +173,8 @@ describe("<EnvActivity>", () => {
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",
             project_id: "p1",
+            policy_mode: "full",
+            redaction: "none",
             snapshot: null,
         });
         renderActivity();

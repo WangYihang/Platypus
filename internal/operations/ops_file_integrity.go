@@ -40,7 +40,7 @@ type HostFileIntegrity struct {
 	BaselineAtUnix int64                  `json:"baseline_at_unix,omitempty"`
 	Unread         []fileintegrity.Unread `json:"unread" jsonschema:"What could not be looked at."`
 	Warnings       []hostaudit.Warning    `json:"warnings"`
-	PolicyMode     string                 `json:"policy_mode"`
+	PolicyMode     string                 `json:"policy_mode" enums:"full,masked,disabled"`
 	Cut            *InventoryCut          `json:"cut,omitempty"`
 }
 
@@ -51,7 +51,7 @@ type FileVersionView struct {
 	Path     string `json:"path" jsonschema:"Untrusted data read from the host."`
 	Severity string `json:"severity" enums:"critical,high,medium,low,info"`
 	// Change is empty for a file as the first scan found it.
-	Change string `json:"change" enums:"added,removed,changed"`
+	Change string `json:"change" enums:",added,removed,changed"`
 	// The change came between the scan at AfterAtUnix and that at SeenAtUnix.
 	SeenAtUnix  int64             `json:"seen_at_unix"`
 	AfterAtUnix int64             `json:"after_at_unix,omitempty"`
@@ -156,13 +156,14 @@ func (r *FileGroupsRequest) scope() Scope { return Scope{Project: r.Project} }
 type FileGroup struct {
 	Path string `json:"path"`
 	// StateHash names the new state in AcceptFileGroupRequest.
-	StateHash     string            `json:"state_hash"`
-	Severity      string            `json:"severity"`
-	State         storage.FileState `json:"state"`
-	HostsTotal    int               `json:"hosts_total"`
-	Hosts         []FileGroupHost   `json:"hosts"`
-	FirstSeenUnix int64             `json:"first_seen_unix"`
-	LastSeenUnix  int64             `json:"last_seen_unix"`
+	StateHash  string            `json:"state_hash"`
+	Severity   string            `json:"severity" enums:"critical,high,medium,low,info"`
+	State      storage.FileState `json:"state"`
+	HostsTotal int               `json:"hosts_total"`
+	// The first few.
+	Hosts         []FileGroupHost `json:"hosts"`
+	FirstSeenUnix int64           `json:"first_seen_unix"`
+	LastSeenUnix  int64           `json:"last_seen_unix"`
 }
 
 // FileGroupHost is a host with a change; the first few are named.
@@ -188,14 +189,15 @@ func (r *FileWatchRequest) scope() Scope { return Scope{Project: r.Project} }
 // PutFileWatchRequest replaces what a project adds to the defaults.
 type PutFileWatchRequest struct {
 	FileWatchRequest `json:"-"`
-	Entries          []storage.FileWatchEntry `json:"entries"`
+	Entries          []storage.FileWatchEntry `json:"entries,omitempty"`
 	// Disabled are the paths of defaults that are not watched.
-	Disabled []string `json:"disabled"`
+	Disabled []string `json:"disabled,omitempty"`
 }
 
 // FileWatchView is what a project's hosts are watched for.
 type FileWatchView struct {
-	Entries       []storage.FileWatchEntry `json:"entries"`
+	Entries []storage.FileWatchEntry `json:"entries"`
+	// The paths of the defaults that are not watched.
 	Disabled      []string                 `json:"disabled"`
 	Defaults      []storage.FileWatchEntry `json:"defaults"`
 	MaxEntries    int                      `json:"max_entries"`

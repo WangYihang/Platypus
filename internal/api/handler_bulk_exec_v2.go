@@ -43,16 +43,18 @@ type BulkExecRequest struct {
 // *_truncated says whether it was clipped and *_bytes is the size of
 // the full output.
 type BulkExecResult struct {
-	AgentID         string `json:"agent_id"`
-	Ok              bool   `json:"ok"`
-	ExitCode        int32  `json:"exit_code,omitempty"`
+	AgentID  string `json:"agent_id"`
+	Ok       bool   `json:"ok"`
+	ExitCode int32  `json:"exit_code,omitempty"`
+	// Base64, as Go encodes []byte, each cut to 16 KiB.
 	Stdout          []byte `json:"stdout,omitempty" swaggertype:"string" format:"base64"`
 	Stderr          []byte `json:"stderr,omitempty" swaggertype:"string" format:"base64"`
 	StdoutTruncated bool   `json:"stdout_truncated,omitempty"`
 	StderrTruncated bool   `json:"stderr_truncated,omitempty"`
-	StdoutBytes     int    `json:"stdout_bytes,omitempty"`
-	StderrBytes     int    `json:"stderr_bytes,omitempty"`
-	Error           string `json:"error,omitempty"`
+	// Size of the full output.
+	StdoutBytes int    `json:"stdout_bytes,omitempty"`
+	StderrBytes int    `json:"stderr_bytes,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 type BulkExecResponse struct {

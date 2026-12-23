@@ -6,6 +6,8 @@ import { statusParts } from "./CollectionStatus";
 function status(over: Partial<InventoryKindStatus>): InventoryKindStatus {
     return {
         kind: "environment",
+        plugin_id: "",
+        interval_seconds: 86400,
         auto_collect: true,
         last_attempt_unix: 0,
         last_success_unix: 0,

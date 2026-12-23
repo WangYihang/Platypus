@@ -241,7 +241,7 @@ type MarkNetworkMachineRequest struct {
 	Expected bool `json:"expected"`
 	// Note says what it is, at most 500 bytes. One that is not expected has
 	// none.
-	Note string `json:"note"`
+	Note string `json:"note,omitempty"`
 }
 
 func (r *MarkNetworkMachineRequest) scope() Scope { return Scope{Project: r.Project} }

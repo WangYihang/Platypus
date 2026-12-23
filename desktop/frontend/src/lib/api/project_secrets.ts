@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
 // Project-scoped, AES-256-GCM-encrypted secret store. Plugin
 // configs reference these by id (see PluginSpec.config_overrides
@@ -10,25 +11,9 @@ import { authFetch, authJSON } from "../auth";
 // subsequent path returns the redacted view; the only place the
 // plaintext lives is inside the install pipeline's resolver.
 
-export interface ProjectSecretRedacted {
-    secret_id: string;
-    project_id: string;
-    name: string;
-    description?: string;
-    created_by_user?: string;
-    created_at: string;
-    last_used_at?: string;
-    revoked: boolean;
-    revoked_at?: string;
-}
+export type ProjectSecretRedacted = api.ProjectSecretItem;
 
-export interface CreateProjectSecretRequest {
-    name: string;
-    description?: string;
-    // Plaintext supplied once at create time. The FE should clear
-    // its copy as soon as the request resolves.
-    value: string;
-}
+export type CreateProjectSecretRequest = api.CreateProjectSecretRequest;
 
 export async function listProjectSecrets(
     pid: string,

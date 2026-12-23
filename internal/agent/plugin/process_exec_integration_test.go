@@ -111,6 +111,21 @@ func TestProcessExec_NonZeroExit(t *testing.T) {
 	}
 }
 
+// TestProcessExec_TimeoutSaysSo: the exit code of a command killed at its
+// timeout (1 on Windows, -1 elsewhere) does not tell why it ended.
+func TestProcessExec_TimeoutSaysSo(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sleep not available on windows")
+	}
+	reg := installSysProcess(t, []plugin.CapabilityID{"exec"})
+	resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
+		Command: "sleep", Args: []string{"30"}, TimeoutMs: 300,
+	})
+	if got := string(resp.GetStderr()) + resp.GetError(); !strings.Contains(got, "timed out after 300 ms") {
+		t.Errorf("a timeout is reported as exit %d, %q", resp.GetExitCode(), got)
+	}
+}
+
 // TestProcessExec_DeniedWithoutCapability: granting only `process`
 // (not `exec`) means the host rejects exec calls with capability
 // denied. Different families = independent grants, mirroring the

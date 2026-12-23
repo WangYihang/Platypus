@@ -1,13 +1,8 @@
 import { findingTexts, translated, word } from "@/i18n";
 
+import type { Sentence } from "./api/schema.gen";
 import { findingText } from "./findingText";
 import { severityLabel } from "./severity";
-
-/** A sentence that the server wrote in English, by code and values. */
-export interface Sentence {
-    code: string;
-    values?: Record<string, string>;
-}
 
 /** The names of values that are words themselves. */
 const WORDS: Record<string, (id: string) => string> = {

@@ -1,8 +1,8 @@
 // Fleet-wide inventory search and export (#464).
 import { authFetch, authJSON } from "../auth";
 
-import type { HostCommandHistoryEntry, InventoryRedaction } from "./hosts";
-import type { Page } from "./paging";
+import type { PageOf } from "./paging";
+import type * as api from "./schema.gen";
 
 export interface EnvSearchOpts {
     name?: string;
@@ -14,23 +14,9 @@ export interface EnvSearchOpts {
     cursor?: string;
 }
 
-export interface EnvMatch {
-    host_id: string;
-    hostname: string;
-    source: "process" | "file";
-    pid?: number;
-    process?: string;
-    path?: string;
-    user?: string;
-    name: string;
-    value: string;
-    collected_at_unix: number;
-}
+export type EnvMatch = api.EnvMatch;
 
-export interface EnvSearchPage extends Page<EnvMatch> {
-    hosts_scanned: number;
-    redaction: InventoryRedaction;
-}
+export type EnvSearchPage = PageOf<api.EnvSearchResult, "matches">;
 
 export interface HistorySearchOpts {
     q?: string;
@@ -43,17 +29,9 @@ export interface HistorySearchOpts {
     offset?: number;
 }
 
-export interface HistoryMatch extends HostCommandHistoryEntry {
-    hostname: string;
-}
+export type HistoryMatch = api.HistoryMatch;
 
-export interface HistorySearchPage extends Page<HistoryMatch> {
-    /** Every match, but for those of this page that were withheld. */
-    total: number;
-    /** Matches of this page on hosts that are archived. */
-    withheld?: number;
-    redaction: InventoryRedaction;
-}
+export type HistorySearchPage = PageOf<Omit<api.HistorySearchResult, "limit">, "entries">;
 
 export type ExportFormat = "csv" | "json";
 export type InventoryExport = "env" | "command-history" | "auth-events" | "compare";
@@ -90,7 +68,7 @@ export function historySearchParams(opts: HistorySearchOpts): URLSearchParams {
 const base = (pid: string) => `/api/v1/projects/${pid}/inventory`;
 
 export async function searchProjectEnvironment(pid: string, opts: EnvSearchOpts): Promise<EnvSearchPage> {
-    const { matches, ...page } = await authJSON<Omit<EnvSearchPage, "items"> & { matches: EnvMatch[] }>(
+    const { matches, ...page } = await authJSON<api.EnvSearchResult>(
         `${base(pid)}/env/search?${envSearchParams(opts)}`,
     );
     return { items: matches, ...page };
@@ -103,9 +81,7 @@ export async function searchProjectCommandHistory(
     cursor?: string,
 ): Promise<HistorySearchPage> {
     const offset = Number(cursor ?? 0);
-    const { entries, limit, ...page } = await authJSON<
-        Omit<HistorySearchPage, "items"> & { entries: HistoryMatch[]; limit: number }
-    >(`${base(pid)}/command-history/search?${historySearchParams({ ...opts, offset })}`);
+    const { entries, limit, ...page } = await authJSON<api.HistorySearchResult>(`${base(pid)}/command-history/search?${historySearchParams({ ...opts, offset })}`);
     const next = offset + limit;
     return {
         items: entries,
