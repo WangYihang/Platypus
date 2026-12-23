@@ -185,6 +185,14 @@ to revert.
 
 ## Tests
 
+While you work, `task test:quick` runs the tests for what changed since
+`main`, committed or not; `-- <commit>` compares with another commit. Go
+keeps the results of packages the change does not reach, so do not add
+`-count=1`. It takes one to two minutes for most changes, longer for the
+storage, the agent and the plugins. At the end it says what it did not run,
+such as the race detector, PostgreSQL and the browser: `task check` and
+`task e2e:run` do that before you push.
+
 New behaviour needs a test. Bug fixes need one that fails without the
 fix; if you can't write one, say so in the PR and explain why.
 

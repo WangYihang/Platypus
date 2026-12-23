@@ -190,6 +190,11 @@ tasks:
         task: '_test:{{.ITEM}}'
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
+  test:quick:
+    desc: 'The tests for the change at hand, in one to three minutes; says what it did not run  [-- <commit>]'
+    cmds:
+      - scripts/test-quick.sh {{.CLI_ARGS}}
+
   lint:
     desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs python complexity]'
     summary: |
