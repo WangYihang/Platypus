@@ -122,7 +122,7 @@
 | `platypus_inventory_stored_bytes` | gauge | `kind` = `env_snapshot`、`env_snapshot_raw`、`command_history`、`ssh_audit`、`ssh_key`、`auth_event`、`autostart_entry`、`container`、`container_image`、`credential_files`、`network_security`、`package_audit`、`hardware`、`developer_tools`、`git_repositories`、`file_version`、`file_content`、`neighbours`、`services`、`backups` | 保存的主机资产内容的字节数；`env_snapshot_raw` 是这些环境快照压缩前的大小。 |
 | `platypus_inventory_gc_duration_seconds` | histogram | | 清理一次主机资产所用的时间。 |
 | `platypus_inventory_gc_deleted_total` | counter | `reason` = `retention`、`per_host_cap`、`unused` | 清理时删除的主机资产行数；`unused` 是受监控的文件里已经没有任何版本使用的内容。 |
-| `platypus_db_query_duration_seconds` | histogram | `query` = `ping`、`schema_version`、`agents_enrolled`、`resumable_jobs` | 服务端为健康检查和指标执行的查询的延迟，可以用来粗略判断数据库的延迟。 |
+| `platypus_db_query_duration_seconds` | histogram | `query` = `ping`、`schema_version`、`agents_enrolled`、`resumable_jobs` | 服务端为健康检查和指标执行的查询的延迟，可以大致看出数据库的延迟。 |
 | `go_sql_*{db_name="platypus"}` | 多种 | `db_name` | `database/sql` 连接池的统计（`collectors.NewDBStatsCollector`）：打开、使用中和空闲的连接，等待的次数和时间，以及关闭连接的计数。 |
 | `go_*` | 多种 | | Go 运行时（goroutine、GC、内存）。 |
 | `process_*` | 多种 | | 进程的 CPU、内存、文件描述符和启动时间。 |
