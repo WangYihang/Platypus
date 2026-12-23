@@ -593,9 +593,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui) Large host lists react faster, and need much less work while many hosts
   reconnect (#562).
 - (ui) The topology is new: the server, and below it a card for each host in
-  even columns, always at the same place, with its state and latency, and a
-  thicker line while much is copied to or from it. When not all fit, one card
-  counts the rest; a large fleet no longer freezes the page (#562).
+  even columns, always at the same place, with its state, latency, CPU and
+  memory use, and a thicker line while much is copied to or from it. When not
+  all fit, one card counts the rest; a large fleet no longer freezes the page
+  (#562).
 - (link) File transfers no longer slow down terminals on the same host, and a
   single transfer over a long distance is up to five times as fast. Both need
   the new version on the server and the agent.

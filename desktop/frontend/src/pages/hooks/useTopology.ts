@@ -3,12 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchTopologySnapshot, fetchTopologyTraffic } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 
+/** What the hosts use is recorded once a minute. */
+const USAGE_MS = 60_000;
+
 /** The hosts, mesh nodes and links between them. useLiveHosts reads them
  *  again when the hosts change. */
 export function useTopology(projectId: string) {
     return useQuery({
         queryKey: qk.topology(projectId),
         queryFn: () => fetchTopologySnapshot(projectId),
+        refetchInterval: USAGE_MS,
         refetchOnWindowFocus: false,
     });
 }

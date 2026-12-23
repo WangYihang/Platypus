@@ -26,7 +26,7 @@ const machine = (id: string, more: Partial<TopologyMachine> = {}) =>
     }) as TopologyMachine;
 const link = (a: string, b: string, ms: number) => ({ a, b, up: true, rtt_ns: ms * 1e6, bytes_in: 0, bytes_out: 0, msgs_in: 0, msgs_out: 0 }) as TopologyLink;
 
-function show(machines: TopologyMachine[], links: TopologyLink[] = []) {
+function show(machines: TopologyMachine[], links: TopologyLink[] = [], pageScrolls = false) {
     vi.mocked(fetchTopologySnapshot).mockResolvedValue({
         machines,
         mesh_nodes: [{ node_id: "s", kind: "self" }, ...machines.map((m) => ({ node_id: m.hostname, kind: "agent", host_id: m.host_id }))],
@@ -34,7 +34,7 @@ function show(machines: TopologyMachine[], links: TopologyLink[] = []) {
     } as TopologySnapshot);
     renderWithQueryClient(
         <MemoryRouter>
-            <HostTopology project={{ id: "p1", slug: "shop" }} />
+            <HostTopology project={{ id: "p1", slug: "shop" }} pageScrolls={pageScrolls} />
         </MemoryRouter>,
     );
     return userEvent.setup();
@@ -90,6 +90,36 @@ it("says how much goes over a connection, unless it is quiet", async () => {
     const host = screen.getByRole("dialog", { name: "gw" });
     expect(host).toHaveTextContent("To the host12 MiB/s");
     expect(host).toHaveTextContent("From the host1 KiB/s");
+});
+
+const usage = (cpu?: number, memory?: number, disk?: number) => ({ usage: { at: 0, cpu, memory, disk, disk_mount: "/data" } });
+
+it("says what a host uses, and of its disks only that one is nearly full", async () => {
+    const user = show(
+        [machine("a", usage(0, 41.4, 79)), machine("b", usage(12, 85, 94)), machine("c"), machine("d", { ...usage(50, 50), online: false })],
+    );
+    expect(await card("a, Linux, Online, CPU 0%, Mem 41%")).toHaveTextContent(/CPU0%Mem41%$/);
+    const full = await card("b, Linux, Online, CPU 12%, Mem 85%, Disk 94%");
+    expect(within(full).getByText("Disk").parentElement).toHaveClass("text-warning");
+    expect(within(full).getByText("CPU").parentElement).not.toHaveClass("text-warning");
+    await card("c, Linux, Online");
+    await card("d, Linux, Offline, 2h ago");
+    (await card(/^a,/)).focus();
+    await user.keyboard("{Enter}");
+    const host = screen.getByRole("dialog", { name: "a" });
+    expect(within(host).getByRole("progressbar", { name: "Fullest disk" })).toHaveAttribute("aria-valuenow", "79");
+    expect(host).toHaveTextContent("79%/data");
+});
+
+it("leaves out what a narrow card has no room for, but says it", async () => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(358);
+    show([machine("a", usage(12, 85, 94))]);
+    expect(await card("a, Linux, Online, CPU 12%, Mem 85%, Disk 94%")).toHaveTextContent(/OnlineMem85%Disk94%$/);
+});
+
+it("does not show the usage on the overview, where it could not be read", async () => {
+    show([machine("a", usage(12, 85))], [], true);
+    expect(await card("a, Linux, Online")).toHaveTextContent(/Online$/);
 });
 
 it("counts the hosts that do not fit, with the way to the list", async () => {

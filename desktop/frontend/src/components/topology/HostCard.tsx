@@ -5,13 +5,17 @@ import { Layers, Server } from "lucide-react";
 
 import { OsIcon } from "@/components/OsName";
 import StatusDot from "@/components/StatusDot";
-import { useT } from "@/i18n";
+import UsageBar from "@/components/UsageBar";
+import { type T, useT } from "@/i18n";
 import { hostHref, projectHref } from "@/layout/nav";
+import type { TopologyMachine } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
 import { osName } from "@/lib/os";
 import { fromNowPrecise, hostState } from "@/lib/time";
+import { isHighUsage } from "@/lib/usage";
 
+import { LOW, SMALL_WIDTH } from "./arrange";
 import type { TreeHost } from "./hostTree";
 import { isSlow, rttText, type Traffic, trafficText } from "./quality";
 
@@ -41,9 +45,19 @@ function Name({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     );
 }
 
+/** What a host uses, as far as it is known; a disk only if it is nearly
+ *  full. */
+function usageOf(t: T, { cpu, memory, disk }: NonNullable<TopologyMachine["usage"]>) {
+    return [
+        { label: t("topology:usage.cpu"), percent: cpu },
+        { label: t("topology:usage.memory"), percent: memory },
+        { label: t("topology:usage.disk"), percent: disk !== undefined && isHighUsage(disk) ? disk : undefined },
+    ].flatMap(({ label, percent }) => (percent === undefined ? [] : [{ label, percent, text: `${Math.round(percent)}%` }]));
+}
+
 /** A host. It is a link to it; a plain click shows its details beside the
  *  graph instead. */
-export const HostCard = memo(function HostCard({ data: { host, through, traffic, slug, onOpen } }: NodeProps<HostNode>) {
+export const HostCard = memo(function HostCard({ data: { host, through, traffic, slug, onOpen }, width, height = LOW }: NodeProps<HostNode>) {
     const t = useT();
     const { id, name, state, machine, link } = host;
     const os = { ...machine.sys_info, os: machine.os };
@@ -51,7 +65,13 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
     const rtt = state === "online" ? link?.rtt_ns : undefined;
     const more = state === "offline" ? fromNowPrecise(machine.last_seen_at) : rttText(rtt);
     const rate = trafficText(traffic);
-    const spoken = [name, osName(os), label, more, rate, through && t("topology:graph.through", { host: through })];
+    const roomy = height > LOW;
+    const usage = roomy && state === "online" && machine.usage ? usageOf(t, machine.usage) : [];
+    const used = usage.map((u) => `${u.label} ${u.text}`);
+    // A narrow card has no room for three: the least of them is left out.
+    const least = width === SMALL_WIDTH && usage.length === 3 ? Math.min(...usage.map((u) => u.percent)) : -1;
+    const seen = usage.filter((u) => u.percent !== least);
+    const spoken = [name, osName(os), label, more, rate, ...used, through && t("topology:graph.through", { host: through })];
     return (
         <>
             {ENDS}
@@ -80,6 +100,20 @@ export const HostCard = memo(function HostCard({ data: { host, through, traffic,
                     <span className={cn("truncate tabular-nums", !rate && "ml-auto", isSlow(rtt) && "text-warning")}>{more}</span>
                     {rate && <span className="ml-auto shrink-0 text-text-primary tabular-nums">{rate}</span>}
                 </span>
+                {/* Its room stays when nothing is known. */}
+                {roomy && (
+                    <span aria-hidden className="mt-1 flex h-5 gap-2 text-[11px] leading-3.5">
+                        {seen.map(({ label, percent, text }) => (
+                            <span key={label} className="flex min-w-0 flex-1 flex-col justify-between">
+                                <span className={cn("flex justify-between whitespace-nowrap tabular-nums", isHighUsage(percent) && "text-warning")}>
+                                    <span>{label}</span>
+                                    {text}
+                                </span>
+                                <UsageBar value={percent} width="100%" showText={false} style={{ width: "100%" }} />
+                            </span>
+                        ))}
+                    </span>
+                )}
             </Link>
         </>
     );

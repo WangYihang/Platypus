@@ -386,6 +386,11 @@ The cards stay large enough to read. When not all hosts fit, those that are
 wait for approval come first, then those that went offline last, and the last
 card counts the rest and leads to the host list. A larger window shows more.
 
+On the Hosts page, the card of an online host also has its CPU and memory use
+of the last minute [recorded](#usage), and a disk that is 80 % full or more.
+From 80 % on they are amber. The details have the fullest disk in any case.
+They are missing when usage is not recorded.
+
 The line is thicker while more than 16 KiB a second go over the connection
 of the host with the server, as when data is collected, and thickest above
 128 KiB, as when a file is copied; the card then says how much. A terminal

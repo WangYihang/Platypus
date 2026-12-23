@@ -71,6 +71,13 @@
         "links": "连接",
         "noLinks": "没有连接。",
         "toHost": "发往主机",
-        "fromHost": "来自主机"
+        "fromHost": "来自主机",
+        "memoryUsed": "内存使用率",
+        "disk": "最满的磁盘"
+    },
+    "usage": {
+        "cpu": "CPU",
+        "memory": "内存",
+        "disk": "磁盘"
     }
 }

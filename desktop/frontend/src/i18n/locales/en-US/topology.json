@@ -77,6 +77,13 @@
         "links": "Connections",
         "noLinks": "Not connected.",
         "toHost": "To the host",
-        "fromHost": "From the host"
+        "fromHost": "From the host",
+        "memoryUsed": "Memory used",
+        "disk": "Fullest disk"
+    },
+    "usage": {
+        "cpu": "CPU",
+        "memory": "Mem",
+        "disk": "Disk"
     }
 }

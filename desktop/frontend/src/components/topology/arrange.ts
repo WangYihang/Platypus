@@ -30,10 +30,13 @@ export interface Arranged extends Size {
     card: Size;
 }
 
-/** A card, and a smaller one where there is little room, as on a phone. */
-const CARD = { width: 204, height: 56 };
-const SMALL_CARD = { width: 156, height: 56 };
+/** A card, and a narrower one where there is little room, as on a phone. */
+const WIDTH = 204;
+export const SMALL_WIDTH = 156;
 const NARROW = 480;
+/** Of the server's card, and of all if they do not say what is used. */
+export const LOW = 56;
+const HIGH = 80;
 
 /** Between two cards above each other, and between two columns. */
 const ROW_GAP = 14;
@@ -52,10 +55,11 @@ const SMALL_GAP = 66;
  * arrange puts the server at the top and the hosts below it in columns from
  * top to bottom, in the order of items. Those behind another host are below
  * and to the right of it. Of all heights of the columns it takes the one
- * that makes the picture largest in the room there is.
+ * that makes the picture largest in the room there is. usage: the cards have
+ * room for what a host uses.
  */
-export function arrange(items: readonly Item[], room: Size): Arranged {
-    const card = room.width < NARROW ? SMALL_CARD : CARD;
+export function arrange(items: readonly Item[], room: Size, usage: boolean): Arranged {
+    const card = { width: room.width < NARROW ? SMALL_WIDTH : WIDTH, height: usage ? HIGH : LOW };
     const behind = new Map<string, string[]>();
     for (const { id, parent } of items) {
         const known = behind.get(parent);
@@ -73,7 +77,7 @@ export function arrange(items: readonly Item[], room: Size): Arranged {
     return best!;
 }
 
-const stubOf = (card: Size) => (card === SMALL_CARD ? SMALL_STUB : STUB);
+const stubOf = (card: Size) => (card.width === SMALL_WIDTH ? SMALL_STUB : STUB);
 
 /** By how much a picture has to be made smaller to fit; never larger. */
 export const scaleOf = (picture: Size, room: Size) => Math.min(1, room.width / picture.width, room.height / picture.height);
@@ -85,16 +89,16 @@ interface Block extends Size {
 
 function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Size): Arranged {
     const columns = inColumns(blocksOf(behind, SERVER, rows, card), rows, card);
-    const gap = card === SMALL_CARD ? SMALL_GAP : SERVER_GAP;
-    const top = card.height + gap;
-    const bus = card.height + SERVER_GAP / 2;
+    const gap = card.width === SMALL_WIDTH ? SMALL_GAP : SERVER_GAP;
+    const top = LOW + gap;
+    const bus = LOW + SERVER_GAP / 2;
     // In a single row the lines come from above, else from the side.
     const single = columns.every((c) => c.length === 1);
     const cards: Arranged["cards"] = [];
     const lines: Line[] = [];
     const starts: ((from: number) => void)[] = [];
     let x = 0;
-    let height = card.height;
+    let height = LOW;
     const alone = columns.flat().length === 1;
     for (const column of columns) {
         const left = x + (single ? 0 : stubOf(card));
@@ -107,7 +111,7 @@ function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Siz
             starts.push((from) => {
                 const middle = at.x + card.width / 2;
                 const corner = single ? { x: middle, y: bus } : { x: spine, y: at.y + card.height / 2 };
-                const way = [{ x: from, y: card.height }, { x: from, y: bus }, ...(single ? [] : [{ x: spine, y: bus }]), corner];
+                const way = [{ x: from, y: LOW }, { x: from, y: bus }, ...(single ? [] : [{ x: spine, y: bus }]), corner];
                 lines.push(lineTo(to, way, single ? { x: middle, y: at.y } : { x: at.x, y: corner.y }, alone));
             });
             y += block.height + ROW_GAP;

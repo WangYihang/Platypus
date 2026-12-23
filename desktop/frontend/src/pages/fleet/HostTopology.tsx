@@ -68,7 +68,6 @@ function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot:
                     })}
                     tree={tree}
                     traffic={traffic}
-                    openHost={openHost}
                     slug={project.slug}
                     pageScrolls={pageScrolls}
                     onOpenHost={setOpenHost}

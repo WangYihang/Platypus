@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import DataList from "@/components/DataList";
 import OsName from "@/components/OsName";
 import StatusDot from "@/components/StatusDot";
+import UsageBar from "@/components/UsageBar";
 import { Button } from "@/components/ui/button";
 import {
     Sheet,
@@ -40,6 +41,16 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLi
     const sys = machine?.sys_info;
     const links = host ? linksOf(tree, host) : [];
     const live = machine?.sessions.length ?? 0;
+    const { cpu, memory, disk, disk_mount } = machine?.usage ?? {};
+    const bar = (label: string, percent: number | undefined, of?: string) => ({
+        label,
+        value: percent === undefined ? undefined : (
+            <span className="flex items-center gap-2">
+                <UsageBar value={percent} label={label} />
+                <span className="truncate font-mono text-text-secondary">{of}</span>
+            </span>
+        ),
+    });
     return (
         <Sheet open={!!host} onOpenChange={(open) => !open && onClose()}>
             <SheetContent className="w-[420px] sm:max-w-[420px] overflow-y-auto">
@@ -96,6 +107,9 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLi
                                             label: t("topology:machine.memory"),
                                             value: sys?.mem_total_bytes ? `${(sys.mem_total_bytes / 1024 ** 3).toFixed(1)} GiB` : undefined,
                                         },
+                                        bar(t("topology:usage.cpu"), cpu),
+                                        bar(t("topology:machine.memoryUsed"), memory),
+                                        bar(t("topology:machine.disk"), disk, disk_mount),
                                         { label: t("topology:machine.sessions"), value: live },
                                         { label: t("topology:machine.lastSeen"), value: fromNowPrecise(machine.last_seen_at) },
                                     ]}

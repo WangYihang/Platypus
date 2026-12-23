@@ -18,6 +18,8 @@ interface Sample {
     /** The host it is connected through; directly if there is none. */
     through?: string;
     ms?: number;
+    /** What it uses, if it is online; null if that is not recorded. */
+    usage?: { cpu: number; memory: number; disk: number } | null;
 }
 
 const ago = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
@@ -33,6 +35,7 @@ export function topologyOf(hosts: Sample[], also: [string, string, number][] = [
         name: h.name ?? `${ROLES[i % 10]}-${PLACES[Math.floor(i / 10) % 5]}-${String(Math.floor(i / 50) + 1).padStart(2, "0")}`,
         state: h.state ?? "online",
         ms: h.ms ?? RTT_MS[i % RTT_MS.length],
+        usage: h.usage === undefined ? { cpu: (i * 37) % 71, memory: 20 + ((i * 23) % 58), disk: 30 + ((i * 13) % 45) } : h.usage,
     }));
     const node = (name?: string) => (name ? `n-${name}` : "server");
     const online = named.filter((h) => h.state === "online");
@@ -40,7 +43,7 @@ export function topologyOf(hosts: Sample[], also: [string, string, number][] = [
         generated_at: ago(0),
         project_id: "p",
         mesh_enabled: also.length > 0 || hosts.some((h) => h.through),
-        machines: named.map(({ name, state }, i) => {
+        machines: named.map(({ name, state, usage }, i) => {
             const { os, ...system } = SYSTEMS[i % SYSTEMS.length];
             return {
                 host_id: hostID(name),
@@ -54,6 +57,7 @@ export function topologyOf(hosts: Sample[], also: [string, string, number][] = [
                 last_seen_at: ago(state === "offline" ? 7200 * (i + 1) : 5),
                 sys_info: { ...system, kernel_version: "6.12.1", mem_total_bytes: 16 * 1024 ** 3 },
                 sessions: [],
+                ...(state === "online" && usage && { usage: { at: Math.floor(Date.now() / 1000), ...usage, disk_mount: "/var/lib" } }),
             };
         }),
         mesh_nodes: [

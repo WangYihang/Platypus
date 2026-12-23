@@ -22,9 +22,9 @@ export interface Picture {
  * are offline, the last to go first, each with what it is connected through,
  * and one card counts the rest.
  */
-export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size): Picture {
+export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: boolean): Picture {
     if (hosts.length <= MOST) {
-        const all = arrange(hosts, room);
+        const all = arrange(hosts, room, usage);
         if (scaleOf(all, room) >= SMALLEST || hosts.length <= 2) return { arranged: all, rest: [] };
     }
     const of = (state: TreeHost["state"]) => hosts.filter((h) => h.state === state);
@@ -33,7 +33,7 @@ export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size): Picture
     const first = withParents(inOrder);
     const cut = (n: number) => {
         const some = new Set(first.slice(0, n));
-        return arrange([...inOrder.filter((h) => some.has(h)), { id: MORE, parent: SERVER }], room);
+        return arrange([...inOrder.filter((h) => some.has(h)), { id: MORE, parent: SERVER }], room, usage);
     };
     let shown = 1;
     let tooMany = Math.min(hosts.length, MOST);
