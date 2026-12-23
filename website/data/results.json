@@ -1295,11 +1295,10 @@
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
-      "packed": true,
       "collection": {
-        "seconds": 18.6,
-        "peak_mb": 180,
-        "held_mb": 147
+        "seconds": 13.3,
+        "peak_mb": 178,
+        "held_mb": 111
       },
       "results": {
         "core.link": {
@@ -1455,7 +1454,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "20 % memory"
+          "detail": "6 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1472,7 +1471,7 @@
       "environment": "container",
       "arch": "386",
       "date": "2026-12-23",
-      "commit": "1d316c53f1d8",
+      "commit": "7a49e13fcb1b",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/amd64": {
@@ -1845,11 +1844,10 @@
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
-      "packed": true,
       "collection": {
-        "seconds": 103.8,
-        "peak_mb": 311,
-        "held_mb": 236
+        "seconds": 85.7,
+        "peak_mb": 264,
+        "held_mb": 199
       },
       "results": {
         "core.link": {
@@ -2005,7 +2003,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "21 % memory"
+          "detail": "6 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -2022,7 +2020,7 @@
       "environment": "container",
       "arch": "arm64",
       "date": "2026-12-23",
-      "commit": "1d316c53f1d8",
+      "commit": "7a49e13fcb1b",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/loong64": {
@@ -2211,11 +2209,10 @@
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
-      "packed": true,
       "collection": {
-        "seconds": 79.4,
-        "peak_mb": 252,
-        "held_mb": 202
+        "seconds": 78.3,
+        "peak_mb": 259,
+        "held_mb": 176
       },
       "results": {
         "core.link": {
@@ -2388,7 +2385,7 @@
       "environment": "container",
       "arch": "ppc64le",
       "date": "2026-12-23",
-      "commit": "1d316c53f1d8",
+      "commit": "7a49e13fcb1b",
       "by": "website/scripts/test-platforms.mjs"
     },
     "linux/riscv64": {
