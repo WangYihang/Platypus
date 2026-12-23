@@ -140,12 +140,9 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	defer pluginRegistry.Close(ctx)
 	go pluginRegistry.RunUploadCleanup(ctx)
 
-	// No local system-plugin bootstrap. The server is the single
-	// source of truth: on every successful agent_link connect it
-	// reconciles the catalog by pushing any missing plugins from
-	// its data-dir bundle. Until the first reconcile finishes,
-	// RPCs that need plugins return plugin_not_installed and the
-	// UI shows a friendly install prompt.
+	// No plugins are installed from here: at each connect the server pushes
+	// those that are missing. Until then what needs them answers
+	// plugin_not_installed.
 
 	// Reconnect delays: exponential with full jitter, and a random
 	// delay within the bound a draining server sends (#438), so the
@@ -198,15 +195,10 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 			slog.Int("attempt", connectAttempt),
 			slog.Duration("dial_elapsed", time.Since(dialStart)),
 		)
-		// Every RPC handler dispatches through a bridge wrapper that
-		// proxies to the matching system plugin. Stream-type
-		// dispatch goes through pluginRegistry.DispatchStream below
-		// — the wasm system plugins (sys-files-read [file_read +
-		// file_scan + file_archive], sys-files-write [file_write],
-		// sys-process [process_open], sys-tunnel-pull) claim the
-		// corresponding STREAM_TYPE_* and
-		// serve every wire frame in-sandbox. The one Go-resident file
-		// stream is FILE_UPLOAD (internal/agent/plugin/upload.go).
+		// The RPC handlers call the matching system plugin through a bridge.
+		// The stream types that plugins claim in their manifests go through
+		// pluginRegistry.DispatchStream; only FILE_UPLOAD is served by Go code
+		// (internal/agent/plugin/upload.go).
 		serveErr := agent.ServeLink(ctx, sess, agent.AgentHandlerDeps{
 			RPC: agent.AgentRPCHandlers{
 				Exec:               pluginbridge.Exec(pluginRegistry),
@@ -250,12 +242,8 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) {
 	}
 
 	notify := func(err error, next time.Duration) {
-		// Without this, every connect/enroll failure gets swallowed
-		// by backoff and the operator sees nothing but repeating
-		// "agent connect (v2)" lines — the exact reason several
-		// recent debugging sessions had to resort to server-side
-		// packet captures. Log one line per failure with the actual
-		// error string and the retry delay.
+		// One line per failure with the error and the delay: otherwise the
+		// operator sees only repeated attempts to connect.
 		logger.Warn("agent connect failed, retrying",
 			slog.String("error", err.Error()),
 			slog.Duration("next_retry_in", next),
@@ -319,15 +307,11 @@ func whileLinked(ctx context.Context, what string, serve func(ctx context.Contex
 	}
 }
 
-// expiryGuard handles an agent whose own certificate has expired. It
-// cannot renew itself, but re-running the install command recovers it:
-// that process enrolls again with its token (on its first connect
-// only, or while that enrollment fails to reach the server). An agent
-// process without that chance stays (and its @reboot job with it) and
-// looks again every hour, until another agent process re-enrolls the
-// host: the identity on disk then has a new key and this process stops
-// instead of competing for the new identity's link. It gives the
-// instance lock up while it waits, so that the other process can start.
+// expiryGuard handles an agent whose certificate has expired. It cannot renew
+// itself; running the install command again enrolls the host anew. So the
+// agent stays, looks every hour, and stops once another process has enrolled:
+// the identity on disk then has a new key. While it waits it gives up the
+// instance lock, so that the other process can start.
 type expiryGuard struct {
 	root     string
 	logger   *slog.Logger
@@ -503,18 +487,10 @@ func installAndroidDNS(logger *slog.Logger) {
 	}
 }
 
-// buildUpgradeHandler wires an UpgradeRunner against this binary's
-// resolved path, the outer-TLS trust (system roots + optional extra
-// CA), and the baked-in signing
-// pubkey. Returns a UpgradeHandler closure suitable for
-// AgentHandlerDeps.Upgrade.
-//
-// The returned handler is nil — and therefore answers
-// STREAM_TYPE_AGENT_UPGRADE with StreamReject{"unsupported_type"} —
-// only when self-upgrade can't run safely on this binary: empty
-// pubkey (release pipeline didn't sign), or os.Executable failed.
-// Both cases are logged once at startup so operators see the
-// degraded mode without trawling the wire.
+// buildUpgradeHandler returns the handler of self-upgrades, nil when this
+// binary cannot do them safely: it has no signing key, or its own path is
+// unknown. Both are logged once at the start, and the server gets
+// "unsupported_type".
 func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string) agent.UpgradeHandler {
 	if agent.SigningPublicKey == "" {
 		logger.Warn("self-upgrade disabled: AGENT_SIGNING_PUBKEY not baked into this build (build with -ldflags '-X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=<base64-pubkey>')")
@@ -544,14 +520,10 @@ func buildUpgradeHandler(logger *slog.Logger, opts *options.Options, distributor
 	return runner.Handle
 }
 
-// newDistributorHTTPClient uses ordinary HTTPS trust — system roots
-// plus the optional extra CA — like the rest of the agent's outer
-// hop. Authenticity of what it downloads rests on the manifest and
-// artifact signatures (SigningPublicKey), not on the TLS peer, so the
-// download works through any TLS-terminating proxy. Generous timeout
-// because artifact downloads can run minutes on slow links. Reused
-// across all phases of one upgrade so the manifest, signature, and
-// artifact GETs share a single TLS handshake.
+// newDistributorHTTPClient returns the client for downloads of an upgrade. It
+// trusts the system roots and the extra CA, so that any proxy may end TLS:
+// what is downloaded is authenticated by the signature of the manifest. The
+// timeout is long for slow links.
 func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client {
 	tlsCfg, err := agent.OuterTLSConfig(tlsCAPEM)
 	if err != nil {
@@ -583,12 +555,9 @@ func agentIDFromURIs(uris []*url.URL) string {
 	return ""
 }
 
-// expandInstallBundle inspects opts.Token for the `pinst_` prefix
-// and, when present, replaces opts.Token with the bundle's PAT and
-// fills opts.RemoteHost / RemotePort, opts.ServerKey and opts.TLSCAPEM
-// from the bundle where the operator didn't set them explicitly.
-//
-// No-op (nil error) when no bundle was supplied.
+// expandInstallBundle replaces a `pinst_` bundle in opts.Token by the PAT in
+// it, and fills the server's address, key and CA from it where they are not
+// set. Without a bundle it does nothing.
 func expandInstallBundle(opts *options.Options) error {
 	if !installbundle.Looks(opts.Token) {
 		return nil
