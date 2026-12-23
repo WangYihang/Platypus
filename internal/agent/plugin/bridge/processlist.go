@@ -10,16 +10,8 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// procsPluginIDByOS maps the agent's runtime.GOOS to the per-OS
-// plugin id that owns the ProcessList RPC. Renamed from a single
-// flat `com.platypus.sys-procs` constant in Sprint 2's M0 to align
-// with the per-OS naming convention; M1a/M1b will populate the
-// darwin/windows entries with their own /proc / ps / Get-Process
-// shell-out plugins.
-//
-// The plugin's response is already in protojson form (its wasm
-// marshals v2pb.ProcessListResponse straight through), so the
-// bridge only does protojson.Unmarshal — no intermediate JSON struct.
+// procsPluginIDByOS is the plugin that lists the processes, by runtime.GOOS.
+// Its answer is protojson of ProcessListResponse already.
 var procsPluginIDByOS = map[string]string{
 	"linux":   "com.platypus.sys-procs-linux",
 	"darwin":  "com.platypus.sys-procs-darwin",
