@@ -124,16 +124,8 @@
     },
     "form": {
         "required": "必填",
-        "removeItem": "移除第 {{n}} 项"
-    },
-    "secret": {
-        "select": "选择项目密钥",
-        "none": "这个项目还没有保存密钥。",
-        "create": "新建密钥…",
-        "clear": "清除选择",
-        "name": "名称",
-        "value": "值",
-        "failed": "无法创建"
+        "removeItem": "移除第 {{n}} 项",
+        "storedInClear": "以明文保存和显示：请不要填写密码或令牌。"
     },
     "market": {
         "synced_other": "插件市场已同步，共 {{count}} 个插件版本",

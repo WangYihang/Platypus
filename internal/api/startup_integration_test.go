@@ -54,7 +54,7 @@ func TestStartupFlow(t *testing.T) {
 	ctx := context.Background()
 
 	// Mount the full auth router (auth endpoints + admin-gated
-	// /api/v1/users) the same way cmd/platypus-server/main.go does,
+	// /api/v1/users) the same way internal/server/engine.go does,
 	// so the bootstrap → login → users-list path we exercise is the
 	// production surface, not a test-only subset.
 	const bootstrapSecretValue = "startup-integration-secret"

@@ -149,7 +149,7 @@ async function startStack(env: StackEnv, stack: number): Promise<void> {
 
     // After /auth/login starts answering, the secret should be readable.
     // Preferred path: <data-dir>/bootstrap.secret, written 0600 on first
-    // boot when the users table is empty (cmd/platypus-server/main.go).
+    // boot when the users table is empty (internal/server/firstrun.go).
     // Fallback: scan stdout for a legacy "bootstrap_secret":"<hex>" line
     // in case we're running against an older binary.
     const bootstrapSecretFile = path.join(tmpdir, "bootstrap.secret");

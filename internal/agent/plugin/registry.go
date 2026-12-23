@@ -56,8 +56,6 @@ type AuditRecord struct {
 	Method              string
 	CorrelationID       string
 	GrantedCapabilities []pluginbundle.CapabilityID
-	FuelUsed            uint64
-	MemPeakBytes        uint64
 	ElapsedMS           int64
 	Error               string
 }
@@ -70,8 +68,6 @@ func DefaultAuditor(rec AuditRecord) {
 		"method", rec.Method,
 		"correlation_id", rec.CorrelationID,
 		"granted_capabilities", rec.GrantedCapabilities,
-		"fuel_used", rec.FuelUsed,
-		"mem_peak_bytes", rec.MemPeakBytes,
 		"elapsed_ms", rec.ElapsedMS,
 		"error", rec.Error,
 	)

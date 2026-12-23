@@ -120,7 +120,8 @@ To change
 
 - **what the server does**: the three files of one area, for hosts
   `internal/operations/ops_hosts.go` (the rule), `internal/storage/hosts.go`
-  (the data) and `internal/api/handler_hosts_v1.go` (the route). See
+  (the data) and `internal/api/handler_hosts_v1.go` (the route);
+  `internal/server/engine.go` mounts the routes. See
   [Adding an operation](docs/contributing/operations.md).
 - **a page**: `desktop/frontend/src/pages`, the web UI of the server as well
   as of the desktop app.
@@ -145,6 +146,8 @@ At the top:
 
 In `internal`, besides `agent`:
 
+- the whole server: `server` puts it together, `server/access` tests who may
+  do what on it; `cmd/platypus-server` has the flags and subcommands
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
@@ -157,8 +160,8 @@ In `internal`, besides `agent`:
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
-  permissions, for both sides; `internal/agent/plugin` runs it), `server`,
-  `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
+  permissions, for both sides; `internal/agent/plugin` runs it),
+  `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)

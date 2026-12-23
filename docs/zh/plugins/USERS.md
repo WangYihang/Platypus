@@ -415,7 +415,7 @@ GET /api/v1/projects/:pid/agents/:agent_id/plugins/com.acme.disk-monitor/logs?ta
 ## 审计
 
 每次安装、卸载、启用和调用插件，agent 都会写入自己的结构化日志，包括 `plugin_id`、`granted_capabilities`、
-`fuel_used`、`mem_peak_bytes`、`correlation_id`，以及操作的人（`actor`）。目前还没有测量 `fuel_used` 和 `mem_peak_bytes`，它们始终是 0。
+`correlation_id`，以及操作的人（`actor`）。
 服务端的活动日志里也有安装、卸载和启用的记录，可以用来查看所有主机的情况。
 
 ## 排查问题

@@ -25,7 +25,7 @@ import (
 // with a clear 503 rather than crash, since a dev build has neither
 // geo data nor agent binaries nor a release to fetch them from.
 func TestSingleFileFirstRun(t *testing.T) {
-	t.Parallel() // with TestTerminalEndsWithTheAccess, which mostly waits
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("builds and runs the server binary")
 	}

@@ -231,7 +231,7 @@ func TestSpec_SeesEveryRegistration(t *testing.T) {
 	}
 	mounts := read("errors_test.go", "spec_test.go")
 	source := read("*.go", "../core/*.go", "../webui/*.go")
-	server := read("../../cmd/platypus-server/*.go")
+	server := read("../server/*.go")
 	for _, m := range regexp.MustCompile(`(?m)^func (Register\w*Routes?)\(`).FindAllStringSubmatch(source, -1) {
 		if !strings.Contains(server+source, "."+m[1]+"(") && !strings.Contains(source, "\t"+m[1]+"(") {
 			t.Errorf("nothing calls %s", m[1])

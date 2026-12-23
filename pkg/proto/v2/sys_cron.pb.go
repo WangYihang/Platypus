@@ -133,11 +133,10 @@ func (x *CronListResponse) GetError() string {
 type CronJob struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Where the entry came from. One of:
-	//
-	//	"/etc/crontab", "/etc/cron.d/<file>",
-	//	"/var/spool/cron/crontabs/<user>", "/var/spool/cron/<user>",
-	//	"/etc/cron.daily" (and friends),
-	//	"/etc/anacrontab".
+	//   "/etc/crontab", "/etc/cron.d/<file>",
+	//   "/var/spool/cron/crontabs/<user>", "/var/spool/cron/<user>",
+	//   "/etc/cron.daily" (and friends),
+	//   "/etc/anacrontab".
 	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
 	// The user that owns the schedule. Empty when the source doesn't
 	// carry a user field and we couldn't infer one.

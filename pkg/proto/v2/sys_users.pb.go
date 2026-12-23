@@ -24,11 +24,9 @@ const (
 type UserListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When false (default), system / built-in accounts are filtered:
-	//
-	//	linux:   UID < 1000 (the conventional human-user threshold)
-	//	darwin:  UID < 500
-	//	windows: SIDs in the well-known system range
-	//
+	//   linux:   UID < 1000 (the conventional human-user threshold)
+	//   darwin:  UID < 500
+	//   windows: SIDs in the well-known system range
 	// Set true to see every account.
 	IncludeSystem bool `protobuf:"varint,1,opt,name=include_system,json=includeSystem,proto3" json:"include_system,omitempty"`
 	unknownFields protoimpl.UnknownFields

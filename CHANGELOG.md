@@ -702,6 +702,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Changed
 
+- (web) The form for a plugin's settings in the enrollment wizard no longer
+  offers project secrets, because a plugin never received their value; the API
+  for project secrets stays as it is.
 - (alerts) The rule *Host health* is on, unless somebody edited it, and opens
   an alert for each thing: a second RAID that loses a disk is a second alert.
   Open alerts of the rule end at the next collection; what they were about is

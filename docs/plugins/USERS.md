@@ -570,9 +570,8 @@ log + per-plugin log buffer.
 
 Every plugin install / uninstall / enable / invoke is recorded in the
 agent's structured log with `plugin_id`, `granted_capabilities`,
-`fuel_used`, `mem_peak_bytes`, `correlation_id`, and the operator
-who triggered the action (`actor`). `fuel_used` and `mem_peak_bytes`
-are not measured yet and always 0. The server's activity log mirrors
+`correlation_id`, and the operator
+who triggered the action (`actor`). The server's activity log mirrors
 the install / uninstall / enable rows for fleet-wide forensics.
 
 ## Troubleshooting

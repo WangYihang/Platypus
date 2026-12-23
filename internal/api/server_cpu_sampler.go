@@ -12,7 +12,7 @@ import (
 
 // CPUPercent is the package-level hook the /api/v1/info handler reads
 // to populate `cpu_percent`. Production wires this to a sampler's
-// Percent method from cmd/platypus-server/main.go; tests that don't
+// Percent method from internal/server/engine.go; tests that don't
 // care leave the default no-op (returns 0) so the response shape
 // stays stable.
 //

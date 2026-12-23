@@ -125,16 +125,8 @@
     },
     "form": {
         "required": "required",
-        "removeItem": "Remove item {{n}}"
-    },
-    "secret": {
-        "select": "Select a secret",
-        "none": "No saved secrets in this project yet.",
-        "create": "Create new secret…",
-        "clear": "Clear selection",
-        "name": "name",
-        "value": "value",
-        "failed": "create failed"
+        "removeItem": "Remove item {{n}}",
+        "storedInClear": "Stored and shown in clear: do not enter a password or token."
     },
     "market": {
         "synced_one": "Marketplace synced: {{count}} plugin version",

@@ -17,10 +17,8 @@ import (
 // admin-facing identity / management surface for those rows.
 //
 // Plaintext only flows through this surface inbound on Create. Once
-// the value is sealed under the project KEK, no API path will ever
-// surface it again — the resolver path uses storage.Reveal directly,
-// inside the install pipeline, so there's no "fetch this secret's
-// value" REST endpoint by design.
+// the value is sealed under the project KEK, no API path surfaces it
+// again, by design.
 //
 // The routes carry authentication only; the operations decide
 // (projects:secrets, the secret in the project; #441).
@@ -169,9 +167,8 @@ func (h *ProjectSecretsHandler) Delete(c *gin.Context) {
 
 // RegisterV1ProjectSecretRoutes mounts the secret CRUD. The routes
 // carry authentication only; managing secrets needs projects:secrets.
-// The install / preset paths consume secrets via the resolver, never
-// via this REST surface — there is deliberately no "reveal" endpoint
-// because surfacing plaintext over HTTP defeats the at-rest sealing.
+// There is deliberately no "reveal" endpoint: plaintext over HTTP would
+// defeat the sealing at rest.
 func RegisterV1ProjectSecretRoutes(engine *gin.Engine, h *ProjectSecretsHandler, rbac *RBAC) {
 	grp := engine.Group("/api/v1/projects/:pid/secrets")
 	grp.Use(rbac.RequireAuth())

@@ -35,7 +35,7 @@
       "metric": "cognitive",
       "file": "internal/agent/plugin/host_process.go",
       "func": "relayPTY",
-      "score": 28
+      "score": 26
     },
     {
       "lang": "go",
@@ -162,13 +162,6 @@
       "file": "internal/api/rpc_rate.go",
       "func": "(*rpcThrottle).Allow",
       "score": 16
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/core/plugin/secret_resolver.go",
-      "func": "resolveValue",
-      "score": 17
     },
     {
       "lang": "go",
@@ -323,13 +316,6 @@
       "file": "desktop/frontend/src/components/RemoteAddr.tsx",
       "func": "RemoteAddrTooltipBody",
       "score": 17
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
-      "file": "desktop/frontend/src/components/SchemaForm.tsx",
-      "func": "LeafField",
-      "score": 16
     },
     {
       "lang": "ts",
