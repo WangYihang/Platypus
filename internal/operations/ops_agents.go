@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -54,8 +53,9 @@ func (s *Service) registerAgents() {
 }
 
 // enrollAgent issues the agent's certificate from its CSR and records
-// its host. The token is used already; the caller gives it back when
-// this fails, and a retry gets a new agent id.
+// its host; without the host's row there is no certificate. The token is
+// used already; the caller gives it back when this fails, and a retry gets
+// a new agent id.
 func (s *Service) enrollAgent(ctx context.Context, c *Call, req *EnrollAgentRequest) (*Enrolled, error) {
 	svc, err := s.needPKI()
 	if err != nil {
@@ -68,16 +68,28 @@ func (s *Service) enrollAgent(ctx context.Context, c *Call, req *EnrollAgentRequ
 	})
 	if err != nil {
 		log.Error("enroll: IssueAgentLeafFromCSR: agent=%s project=%s err=%v", red.AgentID, red.ProjectID, err)
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "enroll: issue cert: " + err.Error(), Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "enroll: issue cert", Err: err}
 	}
-	// The hosts row lets the web UI show the machine before its first
-	// link. Best effort: the link's own refresh catches up.
+	// The host's row carries the approval, and lets the web UI show the
+	// machine before its first link.
 	if s.db != nil {
 		if err := UpsertEnrolledHost(ctx, s.db, red, req.Enroll, s.initialApproval(red)); err != nil {
-			log.Warn("enroll: host upsert failed: agent=%s err=%v", red.AgentID, err)
+			log.Error("enroll: host upsert failed: agent=%s project=%s err=%v", red.AgentID, red.ProjectID, err)
+			s.withdrawCert(ctx, red, issued.Serial)
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "enroll: the host could not be recorded", Err: err}
 		}
 	}
 	return &Enrolled{Cert: issued}, nil
+}
+
+// withdrawCert revokes a certificate that is not handed out after all.
+func (s *Service) withdrawCert(ctx context.Context, red *enrollment.RedeemResult, serial int64) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	err := s.db.IssuedCerts().Revoke(ctx, red.ProjectID, serial, "", "enrollment failed", time.Now().UTC())
+	if err != nil {
+		log.Warn("enroll: revoke cert of a failed enrollment: agent=%s serial=%d err=%v", red.AgentID, serial, err)
+	}
 }
 
 // initialApproval: an auto-approving token, or approval not required,
@@ -118,6 +130,10 @@ func AgentSupportFromProto(p *v2pb.AgentSupport) *plugincompat.Advertisement {
 // checked against the same claim, so it is no security boundary
 // either: it keeps an honest agent from redeeming a token meant for
 // another machine.
+//
+// The error is that of the row itself. What is stored on it afterwards
+// is made up for later (the agent support by the link's refresh) or has a
+// default (the plugins), so a failure there is only logged.
 func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.RedeemResult, req *v2pb.EnrollRequest, approval storage.HostApprovalStatus) error {
 	host, err := db.Hosts().Upsert(ctx, enrolledHostIdentity(red, req, approval))
 	if err != nil {
@@ -128,7 +144,7 @@ func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.Red
 	// the first link's refresh.
 	if host.AgentID != "" {
 		if err := db.Hosts().SetAgentSupport(ctx, host.AgentID, AgentSupportFromProto(req.GetAgentSupport())); err != nil {
-			return fmt.Errorf("set agent support: %w", err)
+			log.Warn("enroll: store agent support failed: agent=%s err=%v", red.AgentID, err)
 		}
 	}
 	// The operator's system-plugin baseline, for the link's reconciler;
@@ -136,7 +152,7 @@ func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.Red
 	// bundled plugins.
 	if len(red.PluginSpecs) > 0 {
 		if err := db.Hosts().SetPluginSpecs(ctx, host.ID, red.PluginSpecs); err != nil {
-			return fmt.Errorf("set plugin specs: %w", err)
+			log.Warn("enroll: store plugin specs failed: agent=%s err=%v", red.AgentID, err)
 		}
 	}
 	return nil
@@ -201,22 +217,42 @@ func (r *AcceptAgentLinkRequest) scope() Scope {
 
 // acceptAgentLink applies the approval gate: the certificate proves
 // the agent enrolled, but a leaked token can clear that bar, so the
-// host must have been approved. A host not recorded yet is let in (its
-// enrollment's upsert is still settling; the link's refresh records
-// it).
-func (s *Service) acceptAgentLink(_ context.Context, c *Call, req *AcceptAgentLinkRequest) (*AgentLink, error) {
+// host must have been approved. Enrollment records the host before it
+// hands out the certificate; an agent without a row gets a pending one
+// here, so an admin sees it.
+func (s *Service) acceptAgentLink(ctx context.Context, c *Call, req *AcceptAgentLinkRequest) (*AgentLink, error) {
 	l := &AgentLink{
 		s: s, agent: authz.Agent{AgentID: req.AgentID, ProjectID: req.Project},
 		caller: c.Caller, cert: req.Cert, Welcome: link.Welcome{Status: link.WelcomeOK},
 	}
-	if c.Host == nil {
+	if s.db == nil {
 		return l, nil
 	}
-	switch c.Host.ApprovalStatus {
+	status := storage.HostApprovalPending
+	if c.Host != nil {
+		status = c.Host.ApprovalStatus
+	} else {
+		s.recordUnknownHost(ctx, l.agent)
+	}
+	switch status {
 	case storage.HostApprovalRejected:
 		l.Welcome = link.Welcome{Status: link.WelcomeRejected, Message: "enrollment rejected by administrator"}
 	case storage.HostApprovalPending:
 		l.Welcome = link.Welcome{Status: link.WelcomePending, Message: "awaiting admin approval; retry later"}
 	}
 	return l, nil
+}
+
+// recordUnknownHost gives an agent whose host is not recorded a pending
+// row under its agent id. The refresh after its approval fills in the
+// rest.
+func (s *Service) recordUnknownHost(ctx context.Context, ag authz.Agent) {
+	_, err := s.db.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: ag.ProjectID, AgentID: ag.AgentID, Hostname: ag.AgentID, Fingerprint: "fp-agent-" + ag.AgentID,
+		SeenAt: time.Now().UTC(), InitialApproval: storage.HostApprovalPending,
+	})
+	log.L.Warn("link.host_not_recorded", "agent_id", ag.AgentID, "project_id", ag.ProjectID, "recorded_pending", err == nil)
+	if err != nil {
+		log.Warn("agent link: record host failed: agent=%s err=%v", ag.AgentID, err)
+	}
 }

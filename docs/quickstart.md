@@ -10,14 +10,18 @@ file, with nothing else installed.
 curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 ```
 
+This gives you 2.0.0-rc.1, which is a test version: try it on a private
+network and keep it off the open internet. The next release brings security
+improvements.
+
 The script picks `platypus-server_<os>_<arch>` (linux or macOS, amd64
 or arm64) from the newest v2 release, checks its sha256 against the
 release's `checksums.txt` and, with OpenSSL 3, the Ed25519 signature
-on that file, then installs it to `/usr/local/bin`. Set
-`PLATYPUS_VERSION=v2.0.0-rc.1` for a given release and
-`PLATYPUS_RELEASE_PUBKEY` (the contents of
-[`scripts/release-signing.pub`](../scripts/release-signing.pub)) to pin
-the signing key.
+on that file against the project's key, then installs it to
+`/usr/local/bin`. Without OpenSSL 3 (macOS has LibreSSL) it installs and
+ends with a warning; `PLATYPUS_REQUIRE_SIGNATURE=1` makes it refuse
+instead. Set `PLATYPUS_VERSION=v2.0.0-rc.1` for a given release, and for
+a fork's releases `PLATYPUS_REPO` and its `PLATYPUS_RELEASE_PUBKEY`.
 
 Or download it yourself from the
 [Releases page](https://github.com/WangYihang/Platypus/releases)

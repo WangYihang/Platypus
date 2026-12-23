@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -62,7 +61,7 @@ var dirStreamCallSeq atomic.Uint64
 
 // dirStream is one open directory.
 type dirStream struct {
-	f    *os.File
+	dir  *fsDir
 	path string // the request path, as the plugin sent it
 	// peek holds the entry read ahead to learn whether another page
 	// follows; it is returned first on the next page.
@@ -109,14 +108,14 @@ func (t *dirStreamTable) end() {
 
 func (t *dirStreamTable) closeAllLocked() {
 	for id, s := range t.open {
-		_ = s.f.Close()
+		_ = s.dir.Close()
 		delete(t.open, id)
 	}
 }
 
 func (t *dirStreamTable) closeLocked(id uint64) {
 	if s, ok := t.open[id]; ok {
-		_ = s.f.Close()
+		_ = s.dir.Close()
 		delete(t.open, id)
 	}
 }
@@ -156,24 +155,20 @@ func (t *dirStreamTable) decodeCursor(cursor string) (uint64, error) {
 	return handle, nil
 }
 
-// streamPage serves one filesystem-order page. check is the allowlist
-// check, run when a handle is opened. Outside a dispatched call (no
+// streamPage serves one filesystem-order page. The allowlist check runs
+// when a handle is opened. Outside a dispatched call (no
 // scope to close handles in) it falls back to a name-order page.
 func (pctx *pluginCtx) streamPage(req fsListdirPageRequest) (fsListdirPage, error) {
 	t := &pctx.dirStreams
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if !t.active {
-		clean, err := pctx.checkFSReadPath(req.Path)
-		if err != nil {
-			return fsListdirPage{}, err
-		}
-		return listDirPage(clean, req.Cursor, req.Limit)
+		return pctx.namePage(req.Path, req.Cursor, req.Limit)
 	}
 	if req.Close {
 		return t.releaseLocked(req)
 	}
-	id, s, err := t.streamForLocked(req, pctx.checkFSReadPath)
+	id, s, err := t.streamForLocked(req, pctx.openFSDir)
 	if err != nil {
 		return fsListdirPage{}, err
 	}
@@ -210,7 +205,7 @@ func (t *dirStreamTable) releaseLocked(req fsListdirPageRequest) (fsListdirPage,
 
 // streamForLocked returns the handle a request continues, or opens a
 // new one when it has no cursor.
-func (t *dirStreamTable) streamForLocked(req fsListdirPageRequest, check func(string) (string, error)) (uint64, *dirStream, error) {
+func (t *dirStreamTable) streamForLocked(req fsListdirPageRequest, open func(string) (*fsDir, string, error)) (uint64, *dirStream, error) {
 	if req.Cursor != "" {
 		id, err := t.decodeCursor(req.Cursor)
 		if err != nil {
@@ -228,19 +223,15 @@ func (t *dirStreamTable) streamForLocked(req fsListdirPageRequest, check func(st
 	if len(t.open) >= listdirMaxOpenStreams {
 		return 0, nil, fmt.Errorf("too_many_open_listings: max=%d per plugin call", listdirMaxOpenStreams)
 	}
-	clean, err := check(req.Path)
+	dir, _, err := open(req.Path)
 	if err != nil {
 		return 0, nil, err
-	}
-	f, err := os.Open(clean)
-	if err != nil {
-		return 0, nil, fmt.Errorf("readdir: %w", err)
 	}
 	if t.open == nil {
 		t.open = map[uint64]*dirStream{}
 	}
 	t.nextID++
-	s := &dirStream{f: f, path: req.Path}
+	s := &dirStream{dir: dir, path: req.Path}
 	t.open[t.nextID] = s
 	return t.nextID, s, nil
 }
@@ -252,21 +243,21 @@ func (t *dirStreamTable) nextPageLocked(s *dirStream, limit int) (fsListdirPage,
 	entries := s.peek
 	s.peek = nil
 	for len(entries) < limit {
-		batch, err := s.f.ReadDir(min(limit-len(entries), listdirReadBatch))
+		batch, err := s.dir.f.ReadDir(min(limit-len(entries), listdirReadBatch))
 		t.entriesRead += uint64(len(batch))
 		entries = append(entries, batch...)
 		if errors.Is(err, io.EOF) || (err == nil && len(batch) == 0) {
-			return fsListdirPage{Entries: dirEntriesToList(s.f.Name(), entries)}, true, nil
+			return fsListdirPage{Entries: s.dir.list(entries)}, true, nil
 		}
 		if err != nil {
 			return fsListdirPage{}, true, err
 		}
 	}
-	peek, err := s.f.ReadDir(1)
+	peek, err := s.dir.f.ReadDir(1)
 	t.entriesRead += uint64(len(peek))
 	if err != nil && !errors.Is(err, io.EOF) {
 		return fsListdirPage{}, true, err
 	}
 	s.peek = peek
-	return fsListdirPage{Entries: dirEntriesToList(s.f.Name(), entries)}, len(peek) == 0, nil
+	return fsListdirPage{Entries: s.dir.list(entries)}, len(peek) == 0, nil
 }

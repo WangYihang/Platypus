@@ -81,6 +81,10 @@ type Options struct {
 
 	TrustedProxies []string `name:"trusted-proxy" env:"PLATYPUS_TRUSTED_PROXIES" placeholder:"CIDR" help:"Reverse proxies (IP or CIDR, e.g. 10.0.0.0/8) whose X-Forwarded-For / X-Real-IP headers name the client. The client address drives the login throttle, audit rows and enrollment records. Empty (the default) trusts no proxy: the address of the TCP peer is the client, and forwarded headers are ignored. Set it to the address range of your Ingress controller or load balancer, never to 0.0.0.0/0. Repeatable; comma-separated in the environment."`
 
+	AllowInternalAddress []string `name:"allow-internal-address" env:"PLATYPUS_ALLOW_INTERNAL_ADDRESS" placeholder:"CIDR|HOST" help:"Internal addresses (IP or CIDR, e.g. 10.0.5.20 or 10.0.5.0/24) that the server may connect to for the alert channels of projects, also over plain http://, and for the builds that the plugin index lists. Project admins choose the URL of a channel and the request leaves from the server's network, so by default loopback, private, link-local and other addresses that are not public are refused. Allow the receivers only, not the whole network. With --alert-channel-proxy also full host names, e.g. chat.example.com, that the proxy may be asked for; without a proxy a name does nothing. Repeatable; comma-separated in the environment. See docs/alerts.md."`
+
+	MaxRequestSize int `name:"max-request-size" env:"PLATYPUS_MAX_REQUEST_SIZE" default:"1" placeholder:"MIB" help:"Largest body, in MiB, of a request to the API, from 1 to 1024. A larger one is refused with 413 before it is read. The server holds a body in memory while it works on it. Files written to a host have no limit, as they are passed on as they come; signing in (16 KiB), enrolling an agent and installing a plugin (96 MiB) have limits of their own."`
+
 	AgentHostnames []string `name:"agent-hostname" env:"PLATYPUS_AGENT_HOSTNAMES" placeholder:"HOST" help:"Extra hostnames agents may use to reach this server, besides the host of --external-addr and the loopback names. Agents bind the hostname they dial into the link handshake, and the server refuses hostnames it does not answer for. Repeatable; comma-separated in the environment."`
 
 	// --- External notifications ---------------------------------------
@@ -95,9 +99,7 @@ type Options struct {
 
 	WebURL string `name:"web-url" env:"PLATYPUS_WEB_URL" placeholder:"URL" help:"Public base URL of the Web UI, used for one-click host links in external notifications, e.g. https://platypus.example.com. Empty: https://<external-addr>. Set it explicitly behind a TLS-terminating proxy or when the browser URL differs from --external-addr."`
 
-	AlertChannelAllow []string `name:"alert-channel-allow" env:"PLATYPUS_ALERT_CHANNEL_ALLOW" placeholder:"CIDR|HOST" help:"Internal addresses (IP or CIDR, e.g. 10.0.5.0/24) that the alert channels of projects may reach, also over plain http://. Project admins choose the URL of a channel and the request leaves from the server's network, so by default loopback, private, link-local and other addresses that are not public are refused. Allow the receivers only, not the whole network. With --alert-channel-proxy also full host names, e.g. chat.example.com, that the proxy may be asked for; without a proxy a name does nothing. Repeatable; comma-separated in the environment. See docs/alerts.md."`
-
-	AlertChannelProxy string `name:"alert-channel-proxy" env:"PLATYPUS_ALERT_CHANNEL_PROXY" secret:"true" placeholder:"[KIND=]URL,..." help:"Proxy that the alert channels of projects send through: http://, https:// or socks5://[user:password@]host:port, for all channels or, as kind=URL, for one kind. Comma-separated. The proxy is asked only for the hosts of known services and for the names in --alert-channel-allow; allowed internal addresses are reached directly, and nothing is sent directly when the proxy fails. Empty connects directly: HTTPS_PROXY is not used. See docs/alerts.md."`
+	AlertChannelProxy string `name:"alert-channel-proxy" env:"PLATYPUS_ALERT_CHANNEL_PROXY" secret:"true" placeholder:"[KIND=]URL,..." help:"Proxy that the alert channels of projects send through: http://, https:// or socks5://[user:password@]host:port, for all channels or, as kind=URL, for one kind. Comma-separated. The proxy is asked only for the hosts of known services and for the names in --allow-internal-address; allowed internal addresses are reached directly, and nothing is sent directly when the proxy fails. Empty connects directly: HTTPS_PROXY is not used. See docs/alerts.md."`
 
 	AlertChannelProxyFile string `name:"alert-channel-proxy-file" env:"PLATYPUS_ALERT_CHANNEL_PROXY_FILE" placeholder:"PATH" help:"Read --alert-channel-proxy from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --alert-channel-proxy."`
 
@@ -165,7 +167,7 @@ type Options struct {
 
 	// --- Plugin marketplace -------------------------------------------
 
-	PluginIndex string `name:"plugin-index" env:"PLATYPUS_PLUGIN_INDEX" placeholder:"URL" help:"Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace page says so."`
+	PluginIndex string `name:"plugin-index" env:"PLATYPUS_PLUGIN_INDEX" placeholder:"URL" help:"Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace page says so. It may be on an internal host; what it lists has to be on the same host, at public addresses or at ones in --allow-internal-address, or, for a file:// index, in its directory."`
 
 	PluginIndexRefreshInterval time.Duration `name:"plugin-index-refresh-interval" env:"PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL" default:"15m" placeholder:"DURATION" help:"How often the marketplace index is re-fetched. 0 disables the periodic refresh (manual refresh keeps working)."`
 

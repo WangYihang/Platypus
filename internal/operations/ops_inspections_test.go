@@ -243,3 +243,12 @@ func TestInspectionEventNeeds(t *testing.T) {
 		}
 	}
 }
+
+func TestInspectionRunsAreRateLimited(t *testing.T) {
+	f, i, _ := inspected(t)
+	f.svc = New(Deps{DB: f.db, Limiter: &countingLimiter{}})
+	_, err := f.svc.RunInspection.Do(context.Background(), f.callers["operator"], &InspectionRequest{Project: "A", ID: i.ID})
+	if KindOf(err) != apierror.CodeRateLimited {
+		t.Errorf("run: %v", err)
+	}
+}

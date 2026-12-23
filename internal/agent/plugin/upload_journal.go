@@ -132,11 +132,7 @@ func (r *Registry) uploads() []*upload {
 // dropUpload deletes the part file, if it is still the agent's own, and
 // then the entry. The entry stays when the part file cannot be deleted.
 func (r *Registry) dropUpload(u *upload) error {
-	info, err := os.Lstat(u.PartFile)
-	if err == nil && u.owns(u.PartFile, info) {
-		err = os.Remove(u.PartFile)
-	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := u.removePart(); err != nil && !errors.Is(err, fs.ErrNotExist) && !leadsElsewhere(err) {
 		return err
 	}
 	if err := os.Remove(r.uploadFile(u.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -145,10 +141,25 @@ func (r *Registry) dropUpload(u *upload) error {
 	return nil
 }
 
-// owns reports whether info, of the file at path, is the part file the
-// agent created.
-func (u *upload) owns(path string, info fs.FileInfo) bool {
-	return info.Mode().IsRegular() && (u.PartID == "" || fileID(path, info) == u.PartID)
+func (u *upload) removePart() error {
+	// Its random name tells enough where a folder cannot be checked.
+	d, err := openUploadDir(u.PartFile, func(string) bool { return true })
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	name := filepath.Base(u.PartFile)
+	info, err := d.lstat(name)
+	if err != nil || !u.owns(d, info) {
+		return err
+	}
+	return d.remove(name)
+}
+
+// owns reports whether info, of a file in d, is the part file the agent
+// created.
+func (u *upload) owns(d *uploadDir, info fs.FileInfo) bool {
+	return info.Mode().IsRegular() && (u.PartID == "" || d.fileID(info) == u.PartID)
 }
 
 // lastActive is when the upload last got a part, or its entry changed.

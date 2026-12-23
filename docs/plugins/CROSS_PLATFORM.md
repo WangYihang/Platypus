@@ -114,6 +114,9 @@ POST /api/v1/projects/:pid/agents/bulk/plugin_call
 }
 ```
 
+The call needs `rpc:invoke` and what the method's own operation needs
+([permissions](../permissions.md#calling-a-plugin-by-id-and-method)).
+
 A future operator UI may auto-pick the per-OS plugin from a
 unified "list services on all hosts" button by partitioning the
 agent_ids by their host.OS column.

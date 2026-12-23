@@ -1207,9 +1207,12 @@ func (x *StatRequest) GetPath() string {
 }
 
 type StatResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entry         *FileEntry             `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Entry *FileEntry             `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	Error string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	// When the path itself is a link to something that exists: what an
+	// upload to the path would write. Empty where uploads are not allowed.
+	LinkTo        string `protobuf:"bytes,3,opt,name=link_to,json=linkTo,proto3" json:"link_to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1254,6 +1257,13 @@ func (x *StatResponse) GetEntry() *FileEntry {
 func (x *StatResponse) GetError() string {
 	if x != nil {
 		return x.Error
+	}
+	return ""
+}
+
+func (x *StatResponse) GetLinkTo() string {
+	if x != nil {
+		return x.LinkTo
 	}
 	return ""
 }
@@ -1754,10 +1764,11 @@ const file_rpc_proto_rawDesc = "" +
 	"\ttoo_large\x18\v \x01(\bR\btooLarge\x12\x19\n" +
 	"\bhas_more\x18\f \x01(\bR\ahasMore\"!\n" +
 	"\vStatRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"R\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"k\n" +
 	"\fStatResponse\x12,\n" +
 	"\x05entry\x18\x01 \x01(\v2\x16.platypus.v2.FileEntryR\x05entry\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"A\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x12\x17\n" +
+	"\alink_to\x18\x03 \x01(\tR\x06linkTo\"A\n" +
 	"\rDeleteRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1c\n" +
 	"\trecursive\x18\x02 \x01(\bR\trecursive\"&\n" +

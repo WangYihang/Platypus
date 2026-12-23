@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -18,9 +19,13 @@ import (
 // The agent's side of an upload in parts (#565): one stream per step,
 // see proto/v2/file_upload.proto.
 
+// UploadPartSize is how many bytes a part has, but for the last one.
+const UploadPartSize = 8 << 20
+
 const (
-	uploadPartSize  = 8 << 20
 	uploadChunkSize = 256 << 10
+	// maxUploadReason cuts what an agent says about a failure.
+	maxUploadReason = 1 << 10
 	// uploadAbortWait is how long a cancel waits for the agent.
 	uploadAbortWait = 10 * time.Second
 )
@@ -62,7 +67,7 @@ func uploadStepError(err error) error {
 		return Errorf(apierror.CodeNoSpace, "no room on the host: %s", msg)
 	case "target_exists":
 		return Errorf(apierror.CodeAlreadyExists, "%s", msg)
-	case "target_unsupported":
+	case "target_unsupported", "broken_link":
 		return Errorf(apierror.CodeConflict, "%s", msg)
 	case "unsupported_type":
 		return uploadNeedsUpgrade()
@@ -77,12 +82,54 @@ func uploadNeedsUpgrade() *Error {
 		plugincompat.NeedsUpgradePrefix, plugincompat.FeatureFileUploadParts)
 }
 
+// openUploadStep opens the stream of a step. ctx ends the opening only: a
+// refusal by the agent must still be read when it is over, see
+// sendUploadPart, so the caller ends what it does with the stream.
 func openUploadStep(ctx context.Context, files *HostFiles, req *v2pb.FileUploadRequest) (io.ReadWriteCloser, error) {
 	meta, err := proto.Marshal(req)
 	if err != nil {
 		return nil, err
 	}
-	return files.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD, meta, "fs-upload-"+req.GetUploadId())
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
+	streamCtx, end := context.WithCancel(context.WithoutCancel(ctx))
+	opened := context.AfterFunc(ctx, end)
+	stream, err := files.OpenContext(streamCtx, v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD, meta, "fs-upload-"+req.GetUploadId())
+	if err != nil {
+		end()
+		return nil, err
+	}
+	if !opened() {
+		_ = stream.Close()
+		return nil, context.Cause(ctx)
+	}
+	return &uploadStream{ReadWriteCloser: stream, end: end}, nil
+}
+
+// uploadStream releases its context when it is closed.
+type uploadStream struct {
+	io.ReadWriteCloser
+	end func()
+}
+
+func (s *uploadStream) Close() error {
+	defer s.end()
+	return s.ReadWriteCloser.Close()
+}
+
+func (s *uploadStream) SetReadDeadline(t time.Time) error {
+	if d, ok := s.ReadWriteCloser.(interface{ SetReadDeadline(time.Time) error }); ok {
+		return d.SetReadDeadline(t)
+	}
+	return errors.ErrUnsupported
+}
+
+func (s *uploadStream) SetWriteDeadline(t time.Time) error {
+	if d, ok := s.ReadWriteCloser.(interface{ SetWriteDeadline(time.Time) error }); ok {
+		return d.SetWriteDeadline(t)
+	}
+	return errors.ErrUnsupported
 }
 
 // uploadStep runs a step that sends nothing and returns its last answer.
@@ -111,6 +158,8 @@ func readUploadReply(stream io.Reader) (*v2pb.FileUploadReply, error) {
 		return nil, err
 	}
 	if r.GetError() != "" {
+		CleanReported(r)
+		r.Message, _ = logfwd.Truncate(r.GetMessage(), maxUploadReason)
 		return nil, &uploadReplyError{r}
 	}
 	return r, nil
@@ -251,7 +300,7 @@ func UploadWhole(ctx context.Context, files *HostFiles, w WholeUpload, body Uplo
 		return ErrOldWrite
 	}
 	_, err := uploadStep(ctx, files, &v2pb.FileUploadRequest{UploadId: w.ID, Step: &v2pb.FileUploadRequest_Open{
-		Open: &v2pb.FileUploadOpen{Path: w.Path, Size: w.Size, PartSize: uploadPartSize, Mkdirs: w.Mkdirs, Replace: true, KeepSeconds: 3600},
+		Open: &v2pb.FileUploadOpen{Path: w.Path, Size: w.Size, PartSize: UploadPartSize, Mkdirs: w.Mkdirs, Replace: true, KeepSeconds: 3600},
 	}})
 	switch replyCode(err) {
 	case "unsupported_type", "target_unsupported", "io":
@@ -271,8 +320,8 @@ func UploadWhole(ctx context.Context, files *HostFiles, w WholeUpload, body Uplo
 
 func sendWhole(ctx context.Context, files *HostFiles, w WholeUpload, body UploadBody) error {
 	chain := make([]byte, sha256.Size)
-	for off := int64(0); off < w.Size; off += uploadPartSize {
-		sum, err := sendUploadPart(ctx, files, uploadPart{id: w.ID, offset: off, size: min(uploadPartSize, w.Size-off),
+	for off := int64(0); off < w.Size; off += UploadPartSize {
+		sum, err := sendUploadPart(ctx, files, uploadPart{id: w.ID, offset: off, size: min(UploadPartSize, w.Size-off),
 			progress: func(sent int64) { w.Progress(off + sent) }}, body)
 		if err != nil {
 			return err

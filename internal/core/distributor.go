@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -148,7 +149,9 @@ func (d *Distributor) serveSigned(c *gin.Context, keyFmt, contentType, what stri
 		apierror.Write(c, apierror.CodeInvalidArgument, "channel is required")
 		return
 	}
-	ctx, store := c.Request.Context(), d.Store
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	defer cancel()
+	store := d.Store
 	if osName, arch := c.Query("os"), c.Query("arch"); osName != "" && arch != "" {
 		// Not found, or no manifest at all: the main store's answer says so.
 		if a, err := d.findAgent(ctx, channel, osName, arch); err == nil {
@@ -262,7 +265,61 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
-	c.DataFromReader(http.StatusOK, size, contentType, reader, nil)
+	c.Header("Content-Type", contentType)
+	if size >= 0 {
+		c.Header("Content-Length", strconv.FormatInt(size, 10))
+	} else {
+		size = art.Size
+	}
+	c.Status(http.StatusOK)
+	if err := sendArtifact(c.Writer, reader, size, defaultDownloadPace); err != nil {
+		log.Debug("distributor: artifact %s was not sent whole: %s", art.Key, err)
+	}
+}
+
+// downloadPace is how slow a download may be.
+type downloadPace struct {
+	// stall is the longest wait for the client to take the next piece.
+	stall time.Duration
+	// start and bytesPerSecond give the time for the whole of it.
+	start          time.Duration
+	bytesPerSecond int64
+}
+
+// The route is public, and each download keeps a connection and a reader of
+// the store. An agent has some 30 MB: this gives it half an hour.
+var defaultDownloadPace = downloadPace{stall: time.Minute, start: 2 * time.Minute, bytesPerSecond: 16 << 10}
+
+// sendArtifact copies size bytes of r to w, no slower than pace. The deadline is
+// that of the connection, or of the stream with HTTP/2.
+func sendArtifact(w http.ResponseWriter, r io.Reader, size int64, pace downloadPace) error {
+	rc := http.NewResponseController(w)
+	end := time.Now().Add(pace.start + time.Duration(size/pace.bytesPerSecond)*time.Second)
+	for buf := make([]byte, 32<<10); ; {
+		n, err := r.Read(buf)
+		if n > 0 {
+			next := time.Now().Add(pace.stall)
+			if next.After(end) {
+				next = end
+			}
+			// Not every ResponseWriter has deadlines (tests).
+			_ = rc.SetWriteDeadline(next)
+			if _, err := w.Write(buf[:n]); err != nil {
+				return err
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err := rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	_ = rc.SetWriteDeadline(time.Time{}) // the connection serves more requests
+	return nil
 }
 
 // storeError answers a failed store read. A store without any source

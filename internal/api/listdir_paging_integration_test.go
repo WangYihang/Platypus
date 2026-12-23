@@ -55,7 +55,7 @@ func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 	}
 	manifest = regexp.MustCompile(`(?m)^(\s*key_id:).*$`).ReplaceAll(manifest,
 		[]byte("${1} "+agentplugin.HumanKeyID(pk)))
-	sig, err := agentplugin.Sign(sk, wasm, agentplugin.DefaultTrustedComment("sys_files_read.wasm"))
+	sig, err := agentplugin.SignPackage(sk, manifest, wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 		PublisherPubkey:     []byte(agentplugin.EncodePublicKey(pk, "")),
 		Manifest:            manifest,
 		Wasm:                wasm,
-		Signature:           []byte(agentplugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: []agentplugin.CapabilityID{"fs.read"},
 	}, nil); err != nil {

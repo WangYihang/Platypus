@@ -84,6 +84,9 @@ type UploadStatus struct {
 type UploadTarget struct {
 	Size       int64  `json:"size"`
 	ModifiedAt string `json:"modified_at"`
+	// LinkTo is set when the path itself is a link: the file it leads to,
+	// which is the one that is replaced.
+	LinkTo string `json:"link_to,omitempty"`
 }
 
 func msTime(ms int64) string { return time.UnixMilli(ms).UTC().Format(time.RFC3339) }
@@ -164,14 +167,14 @@ func (m *FileUploads) Start(ctx context.Context, files *HostFiles, userID string
 	}
 	keep := m.policy.UploadKeep()
 	_, err := uploadStep(ctx, files, &v2pb.FileUploadRequest{UploadId: ft.ID, Step: &v2pb.FileUploadRequest_Open{
-		Open: &v2pb.FileUploadOpen{Path: req.Path, Size: req.Size, PartSize: uploadPartSize,
+		Open: &v2pb.FileUploadOpen{Path: req.Path, Size: req.Size, PartSize: UploadPartSize,
 			Mkdirs: req.Mkdirs, Replace: req.Replace, KeepSeconds: int64(keep / time.Second)},
 	}})
 	if err != nil {
 		return nil, m.startFailed(ctx, ft, err)
 	}
 	u := &storage.FileUpload{
-		FileName: cutName(req.FileName), PartSize: uploadPartSize,
+		FileName: cutName(req.FileName), PartSize: UploadPartSize,
 		Chain: hex.EncodeToString(make([]byte, sha256.Size)), Keep: keep,
 	}
 	if err := m.db.FileUploads().Create(ctx, ft, u, maxOpenUploads, m.now()); err != nil {
@@ -193,7 +196,7 @@ func (m *FileUploads) startFailed(ctx context.Context, ft *storage.FileTransfer,
 	if errors.As(err, &re) && re.reply.GetError() == "target_exists" {
 		t := re.reply.GetTarget()
 		return &Error{Kind: apierror.CodeAlreadyExists, Msg: out.Error(), Err: &UploadTargetExists{UploadTarget{
-			Size: t.GetSize(), ModifiedAt: msTime(t.GetMtimeUnixNano() / int64(time.Millisecond))}}}
+			Size: t.GetSize(), ModifiedAt: msTime(t.GetMtimeUnixNano() / int64(time.Millisecond)), LinkTo: t.GetLinkTo()}}}
 	}
 	ctx = context.WithoutCancel(ctx)
 	m.setOutcome(ft, storage.TransferStatusFailed, out.Error())
@@ -388,14 +391,24 @@ func (m *FileUploads) Finish(ctx context.Context, files *HostFiles, userID, id s
 	if began {
 		u.State, u.Error = storage.UploadFinishing, ""
 		m.changed(ft, u)
-		go m.finish(context.WithoutCancel(ctx), files, ft, u, finishStep(id, chain, replace))
+		ft, u := clone(ft), clone(u)
+		go func() {
+			_ = log.Guard("the finish of an upload", func() error {
+				m.finish(context.WithoutCancel(ctx), files, ft, u, finishStep(id, chain, replace))
+				return nil
+			})
+		}()
 	}
 	return m.Status(ctx, files.Host, userID, id)
 }
 
+// finish runs step and stores its outcome. It outlives the request, so it
+// has its own watch on the caller's access: when that is over, the agent
+// stops and the upload stays as it was before.
 func (m *FileUploads) finish(ctx context.Context, files *HostFiles, ft *storage.FileTransfer, u *storage.FileUpload, step *v2pb.FileUploadRequest) {
-	ft, u = clone(ft), clone(u)
-	ctx, cancel := context.WithCancel(ctx)
+	watched, unwatch := files.WatchAccess(ctx)
+	defer unwatch()
+	ctx, cancel := context.WithCancel(watched)
 	defer cancel()
 	// Beside the agent's progress, which waits for a slow disk.
 	go m.beat(ctx, cancel, u)
@@ -419,6 +432,8 @@ func (m *FileUploads) finish(ctx context.Context, files *HostFiles, ft *storage.
 		u.State = storage.UploadTargetChanged
 		u.TargetSize = re.reply.GetTarget().GetSize()
 		u.TargetMTimeMs = re.reply.GetTarget().GetMtimeUnixNano() / int64(time.Millisecond)
+	case AccessEnded(watched):
+		u.State, u.Error = storage.UploadOpen, ErrAccessEnded.Error()
 	default:
 		u.State, u.Error = storage.UploadOpen, uploadStepError(err).Error()
 	}

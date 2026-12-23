@@ -31,9 +31,10 @@ const (
 var errCutShort = errors.New("the agent ended the stream early; the data is incomplete")
 
 // chunkStream is an agent stream of FileChunks. Reads fail once ctx, that
-// of openChunks, ends.
+// of openChunks, ends. The stream itself lasts until close is done with it.
 type chunkStream struct {
 	io.ReadWriteCloser
+	end     context.CancelFunc // ends the stream at once
 	stopCut func() bool
 	cut     chan struct{}
 	ended   bool // the agent is done with the stream
@@ -44,15 +45,24 @@ type chunkStream struct {
 
 func openChunks(ctx context.Context, files *operations.HostFiles, typ v2pb.StreamType, req proto.Message, tag string) (*chunkStream, error) {
 	meta, _ := proto.Marshal(req)
-	stream, err := files.Open(typ, meta, tag)
+	// The stream outlives ctx, for close to read the rest; until it is
+	// open, ctx ends it.
+	streamCtx, end := context.WithCancel(context.WithoutCancel(ctx))
+	opened := context.AfterFunc(ctx, end)
+	stream, err := files.OpenContext(streamCtx, typ, meta, tag)
+	if err == nil && !opened() {
+		_ = stream.Close()
+		err = context.Cause(ctx)
+	}
 	if err != nil {
+		end()
 		return nil, upstream("open stream", err)
 	}
-	s := &chunkStream{ReadWriteCloser: stream, cut: make(chan struct{}), stopsOnClose: files.StopsOnClose}
+	s := &chunkStream{ReadWriteCloser: stream, end: end, cut: make(chan struct{}), stopsOnClose: files.StopsOnClose}
 	s.stopCut = context.AfterFunc(ctx, func() {
 		defer close(s.cut)
 		if !s.setReadDeadline(time.Now().Add(-time.Second)) {
-			_ = stream.Close()
+			end()
 		}
 	})
 	return s, nil
@@ -94,9 +104,11 @@ func (s *chunkStream) close() {
 	}
 	if s.ended || s.stopsOnClose || !s.setReadDeadline(time.Now().Add(drainTime)) {
 		_ = s.Close()
+		s.end()
 		return
 	}
 	go func() {
+		defer s.end()
 		_, _ = io.CopyN(io.Discard, s, drainBytes)
 		_ = s.Close()
 	}()
@@ -127,8 +139,8 @@ func openFileRead(ctx context.Context, files *operations.HostFiles, path, tag st
 		return nil, err
 	}
 	r.size, r.end = size, size
-	if length > 0 {
-		r.end = min(size, offset+length)
+	if length > 0 && length < size-offset {
+		r.end = offset + length
 	}
 	return r, nil
 }
@@ -167,6 +179,9 @@ func (r *fileRead) next() ([]byte, error) {
 		}
 		if len(ch.Data) > 0 {
 			r.pos += int64(len(ch.Data))
+			if r.pos > r.pieceEnd {
+				return nil, errors.New("the agent sent more than was asked for")
+			}
 			return ch.Data, nil
 		}
 	}

@@ -236,6 +236,22 @@ func TestFindingsAreCut(t *testing.T) {
 	}
 }
 
+// What a host chooses the length of is kept in part.
+func TestResultTextsAreCut(t *testing.T) {
+	w := newWorld(t, 1)
+	long := strings.Repeat("é", 50_000)
+	w.collected(w.hosts[0], snapshot{kind: storage.InventoryKindNetworkSecurity, incomplete: long, listeners: []networksecurity.Listener{
+		{Proto: "tcp", Address: "0.0.0.0" + long, Port: 4444, Scope: networksecurity.ScopeAll},
+	}})
+	r := w.results(w.run(w.inspection(storage.InspectionCheck{Check: AllowedPorts, Ports: []string{"22"}})), storage.InspectionFilter{})[" "+AllowedPorts]
+	if r == nil || len(r.Findings) != 1 {
+		t.Fatalf("result: %+v", r)
+	}
+	if len(r.Reason) > maxText+3 || len(r.Findings[0].Title) > maxText+3 || !strings.HasPrefix(r.Findings[0].Title, "tcp 0.0.0.0") {
+		t.Errorf("reason of %d bytes, title of %d", len(r.Reason), len(r.Findings[0].Title))
+	}
+}
+
 func TestAllowedPortsAndDisk(t *testing.T) {
 	w := newWorld(t, 3)
 	listener := func(proto, scope string, port uint16) networksecurity.Listener {

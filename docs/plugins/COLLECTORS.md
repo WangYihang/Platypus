@@ -209,13 +209,16 @@ Whatever drives yours should bound the loop the same way:
 ### Trying a page by hand
 
 `POST /api/v1/projects/{pid}/agents/bulk/plugin_call` (`rpc:invoke`)
-calls one method; `payload` is base64 in both directions:
+calls one method; `payload` is base64 in both directions. It refuses the
+collectors of the system plugins, whose results the inventory policy
+masks ([permissions](../permissions.md#calling-a-plugin-by-id-and-method)),
+so install the build you are trying under an `id` of your own:
 
 ```sh
 req=$(printf '{"cursor":"","max_entries":50,"max_bytes":65536}' | base64 -w0)
 curl -s -X POST -H "Authorization: Bearer $PLATYPUS_TOKEN" \
   "$API/agents/bulk/plugin_call" \
-  -d '{"agent_ids":["'$AGENT'"],"plugin_id":"com.platypus.sys-command-history-linux",
+  -d '{"agent_ids":["'$AGENT'"],"plugin_id":"com.example.my-history",
        "method":"collect_history","payload":"'$req'","timeout_ms":30000}' |
   jq -r '.results[0].payload' | base64 -d |
   jq '{next_cursor, done, truncated, n: (.entries | length), errors}'
@@ -467,9 +470,11 @@ refreshes its timestamps.
 2. `scripts/task test -- rust` runs every plugin crate's tests;
    `scripts/task lint -- rust` builds them for wasm32 with warnings as
    errors.
-3. Try it against a real agent with the `plugin_call` loop above,
-   including a page budget small enough to force many pages, a host
-   with an unreadable file and one with a huge item.
+3. Try it against a real agent with the `plugin_call` loop above
+   (under an id of your own), including a page budget small enough to
+   force many pages, a host with an unreadable file and one with a huge
+   item. A method of a system plugin also goes into `systemPluginRules`
+   (`internal/operations/plugin_calls.go`), marked as masked.
 4. Bump `version` in `plugin.yaml`; the agent only replaces a plugin
    with a newer version.
 5. Sign and ship:

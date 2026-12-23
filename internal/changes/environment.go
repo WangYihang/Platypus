@@ -121,8 +121,10 @@ func programsOf(processes []inventory.EnvProcess) []*program {
 		if proc.Executable == "" && len(proc.Cmdline) == 0 {
 			continue
 		}
-		// An executable that was replaced by an update is the same program.
-		executable := cmp.Or(strings.TrimSuffix(proc.Executable, " (deleted)"), first(proc.Cmdline), proc.Name)
+		// An executable that was replaced by an update is the same program. One
+		// that is not known goes by its first argument, unless the process
+		// wrote something else there.
+		executable := cmp.Or(strings.TrimSuffix(proc.Executable, " (deleted)"), plain(first(proc.Cmdline)), proc.Name)
 		id := [3]string{executable, script(executable, proc), cmp.Or(proc.User, "uid "+strconv.Itoa(proc.UID))}
 		p := at[id]
 		if p == nil {

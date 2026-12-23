@@ -286,7 +286,7 @@ func TestTerminalActivityRows(t *testing.T) {
 	if term.Host.ID != f.dbA.ID {
 		t.Fatalf("terminal on %s, want %s", term.Host.ID, f.dbA.ID)
 	}
-	stream, err := term.OpenShell(&v2pb.ProcessOpenRequest{Command: "/bin/sh", Pty: true})
+	stream, err := term.OpenShell(ctx, &v2pb.ProcessOpenRequest{Command: "/bin/sh", Pty: true})
 	if err != nil {
 		t.Fatalf("open shell: %v", err)
 	}

@@ -136,7 +136,7 @@ func (w *WebhookClient) route(ctx context.Context, u *url.URL) (route, error) {
 		return route{anywhere: true}, nil
 	}
 	if w.proxy == nil {
-		return route{allowedOnly: plain, refusal: refusedAddress(plain)}, nil
+		return route{allowedOnly: plain, refusal: refusedAddress(plain, u.Hostname())}, nil
 	}
 	host := cleanHost(u.Hostname())
 	fixed := slices.Contains(w.fixed, host) && (u.Port() == "" || u.Port() == "443")
@@ -144,7 +144,7 @@ func (w *WebhookClient) route(ctx context.Context, u *url.URL) (route, error) {
 		return route{proxy: w.proxy}, nil
 	}
 	refusal := &SendError{Reason: "this server sends through a proxy, which it asks only for the hosts of known services. The server's operator can allow this one with " +
-		AllowFlag + " <host name>, or <address or CIDR range> if it is internal"}
+		AllowFlag + " " + host + ", or with its address if it is internal"}
 	if len(w.allowed.Ranges) == 0 {
 		return route{}, refusal
 	}

@@ -99,3 +99,15 @@ func TestRecheckLinksAt_UnknownExpiryKept(t *testing.T) {
 		t.Fatalf("recheck closed %d links with unknown expiry", n)
 	}
 }
+
+// The link of an agent whose host row is gone is closed.
+func TestRecheckLinks_HostNotRecorded(t *testing.T) {
+	f := newFixture(t)
+	links := core.NewAgentLinkService()
+	kept := trackLink(t, f, links, 0, time.Time{})
+	gone := &countingCloser{}
+	t.Cleanup(links.Track(core.LinkCredential{AgentID: "ag-gone", ProjectID: "A"}, gone))
+	if n := RecheckLinks(context.Background(), f.db, links); n != 1 || !gone.closed() || kept.closed() {
+		t.Fatalf("recheck closed %d links (gone %v, kept %v)", n, gone.closed(), kept.closed())
+	}
+}

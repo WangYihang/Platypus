@@ -144,16 +144,46 @@ Symlink follow-through is the subtle one. A plugin manifest with
 to /etc/shadow: the resolved path falls outside the allowlist and is
 rejected. Tested in `host_fs_test.go`.
 
+The file that is opened, listed or changed is the one that was checked:
+the resolved path is walked without following links again
+(`host_fs_at.go`). A path that does not resolve is reported as missing
+and not opened; `host_fs_stat` and `host_fs_readlink` still describe
+such a link itself. FIFOs, sockets and devices are refused with
+`not_regular_file`.
+
 ## Command allowlist semantics (`exec`)
 
-`capabilities.exec.commands` is a list of absolute paths to executable
-files. Exact match required — wildcards, prefixes, basename matching
-are NOT supported by design. A plugin asking to run `/usr/sbin/nginx`
-gets exactly that binary; if the operator wants the plugin to run
-`/usr/local/sbin/nginx` they must add a separate entry.
+`capabilities.exec.commands` (and `capabilities.process.commands`, with
+the same rules) lists what a plugin may run. Entries are absolute paths:
 
-Arguments and environment variables are passed through as-is. The
-agent does not sanitize them: a plugin allowed to run
+- A plain path allows exactly that path, links included: a plugin asking
+  to run `/usr/sbin/nginx` gets what the host has there. If the operator
+  wants the plugin to run `/usr/local/sbin/nginx` they must add a
+  separate entry. There is no prefix or basename matching. Prefer this
+  form.
+- An entry with `*`, `**` or `?` is a glob (`*` and `?` stay within one
+  path component, `**` crosses directories). The requested command must
+  be an absolute path without `.`, `..` or doubled separators. Links are
+  then followed, the program they lead to must be in the allowlist too,
+  and that program is what runs. So `/opt/tool/**` does not cover
+  `/opt/tool/sh -> /bin/sh`; list such a command by its own path.
+- `*` alone allows every command, bare names looked up in `PATH`
+  included. It is meant for the bundled terminal plugin (`sys-process`).
+
+Use a glob only for a directory that only administrators can write to.
+
+Unless `*` is listed, the environment a plugin gives a command must not
+change what program or library code runs: variables of the dynamic loader
+(`LD_*`, `DYLD_*`, `GCONV_PATH`, `GLIBC_TUNABLES`) and of shell startup
+(`BASH_ENV`, `ENV`, exported functions) are refused, and `PATH` may name
+the system's own directories only. Grant an interpreter only to a plugin
+that you trust to run any code.
+
+A command's timeout also ends the wait for children it leaves behind: five
+seconds after it exits or is killed, their output is no longer read.
+
+Arguments are passed through as-is. The agent does not sanitize them: a
+plugin allowed to run
 `/usr/bin/awk` can run any awk script, which is full code execution.
 The reason exec is an opt-in capability is precisely that fact.
 
@@ -206,9 +236,9 @@ the plugin is not loaded and the agent logs why; its files stay where
 they are.
 
 **Signed the old way.** Up to v2.0.0-rc.1 the signature covered the wasm
-only. Such plugins still install, with a warning in the log of the server
-and the agent; **a later version refuses them** (`manifest_not_signed`).
-Those already installed keep running; the agent names them once at start
+only. The CLI, the server and the agent refuse to install such a plugin
+(`manifest_not_signed`); its author has to sign it again. Those already
+installed keep running; the agent names them once at start
 (`plugin.load.manifest_not_signed`). Agents of v2.0.0-rc.1 run plugins
 signed the new way, but do not compare the manifest: the server does it
 for them.

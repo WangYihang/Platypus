@@ -152,33 +152,12 @@ func (t turns) take(ctx context.Context, do func()) bool {
 // startHostBookkeeping launches the per-link background work and
 // returns the function that ends it.
 func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session, peer AgentLinkPeer) func() {
-	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
-	// Refresh the host row from a fresh sys-info snapshot first: it
-	// stores the agent's runtime advertisement (#406), which the
-	// plugin reconciler must judge, not last connect's.
-	// Every step waits for its turn: after a restart all agents come at
-	// once. One turn for one step, so slow hosts do not hold up the
-	// others for all their steps. A link that ends stops waiting; the
-	// next connect queues again.
 	linkCtx, endLink := context.WithCancel(ctx)
 	go func() {
-		var host *storage.Host
-		if !l.s.refreshing.take(linkCtx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
-			return
-		}
-		fn := l.s.agentLinks.SystemPlugins
-		if fn == nil {
-			return
-		}
-		collect := func(do func()) bool { return l.s.collecting.take(linkCtx, do) }
-		if collect(func() {
-			l.reconcile(sess, host, fn)
-			hooks := NewHostHooks(l.s.db, l.s.links)
-			hooks.WriteControlProof(agentID, projectID)
-			hooks.InstallCronReboot(agentID, projectID)
-		}) {
-			inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID, collect)
-		}
+		_ = log.Guard("the work after an agent's connect", func() error {
+			l.afterConnect(linkCtx, sess)
+			return nil
+		})
 	}()
 	// Keep hosts.last_seen_at and the latency fresh for the whole of a
 	// quiet link.
@@ -199,6 +178,36 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}
 }
 
+// afterConnect refreshes what is known about the host. The host row
+// comes first, from a fresh sys-info snapshot: it stores the agent's
+// runtime advertisement (#406), which the plugin reconciler must judge,
+// not last connect's.
+//
+// Every step waits for its turn: after a restart all agents come at
+// once. One turn for one step, so slow hosts do not hold up the others
+// for all their steps. When ctx, the link's, ends, it stops waiting; the
+// next connect queues again.
+func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
+	var host *storage.Host
+	if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
+		return
+	}
+	fn := l.s.agentLinks.SystemPlugins
+	if fn == nil {
+		return
+	}
+	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
+	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
+	if collect(func() {
+		l.reconcile(sess, host, fn)
+		hooks := NewHostHooks(l.s.db, l.s.links)
+		hooks.WriteControlProof(agentID, projectID)
+		hooks.InstallCronReboot(agentID, projectID)
+	}) {
+		inventory.CollectOnConnect(l.s.db, l.s.links, agentID, projectID, collect)
+	}
+}
+
 // pluginSyncTimeout bounds one connect's plugin reconcile.
 const pluginSyncTimeout = 5 * time.Minute
 
@@ -212,8 +221,6 @@ func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(co
 			if !errors.Is(err, storage.ErrNotFound) {
 				log.L.Warn("plugin sync: lookup host", "agent_id", l.agent.AgentID, "error", err.Error())
 			}
-			// Not found: the enrollment's upsert has not settled; the
-			// next connect catches up.
 			return
 		}
 		host = h
@@ -221,19 +228,73 @@ func (l *AgentLink) reconcile(sess *link.Session, host *storage.Host, fn func(co
 	fn(ctx, sess, host)
 }
 
-// acceptStreams runs the stream accept loop until the link ends.
+const (
+	// maxAgentStreams is how many streams of its own an agent may have
+	// open on one link; what is not read of each can be 2 MiB. Agents open
+	// one of a kind at a time, of three kinds so far: log forwarding,
+	// certificate renewal and the questions about arrivals.
+	maxAgentStreams = 8
+	// streamPlaceWait is how long one more may wait: the end of a stream
+	// that the agent closed is noticed a little later.
+	streamPlaceWait = time.Second
+	// streamHeaderTimeout is how long the header of such a stream may
+	// take to arrive. Agents send it right after opening the stream.
+	streamHeaderTimeout = 30 * time.Second
+)
+
+// acceptStreams runs the stream accept loop until the link ends. An
+// agent that opens more than maxAgentStreams ends it: refusing the
+// stream alone would keep it, and what was sent on it, until the agent
+// closes it too.
 func (l *AgentLink) acceptStreams(ctx context.Context, sess *link.Session, linkSessionID string, start time.Time) {
+	open := make(chan struct{}, maxAgentStreams)
 	for {
-		hdr, stream, err := sess.Accept()
+		stream, err := sess.AcceptRaw()
+		if err == nil {
+			select {
+			case open <- struct{}{}:
+			case <-time.After(streamPlaceWait):
+				err = fmt.Errorf("the agent opened more than %d streams", maxAgentStreams)
+			}
+		}
 		if err != nil {
 			l.logLinkEnd(ctx, linkSessionID, start, err)
 			return
 		}
-		log.L.Debug("link.stream_accept", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID,
-			"link_session_id", linkSessionID, "stream_type", hdr.GetType().String(),
-			"correlation_id", hdr.GetCorrelationId())
-		go l.dispatchStream(ctx, hdr, stream)
+		go func() {
+			defer func() { <-open }()
+			_ = log.Guard("an agent's stream", func() error {
+				l.serveStream(ctx, sess, stream, linkSessionID, streamHeaderTimeout)
+				return nil
+			})
+		}()
 	}
+}
+
+// serveStream reads the header of a stream the agent opened, within
+// headerTimeout, and serves it. It returns once the stream is gone:
+// closed by the agent as well, or given up by the multiplexer.
+func (l *AgentLink) serveStream(ctx context.Context, sess *link.Session, stream net.Conn, linkSessionID string, headerTimeout time.Duration) {
+	defer func() {
+		_ = stream.Close()
+		_ = stream.SetReadDeadline(time.Time{})
+		_, _ = io.Copy(io.Discard, stream)
+	}()
+	fields := []any{"agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID, "link_session_id", linkSessionID}
+	_ = stream.SetReadDeadline(time.Now().Add(headerTimeout))
+	hdr, budgeted, err := sess.Begin(stream)
+	if err != nil {
+		log.L.Debug("link.stream_header_failed", append(fields, "error", err.Error())...)
+		return
+	}
+	_ = stream.SetReadDeadline(time.Time{})
+	log.L.Debug("link.stream_accept", append(fields,
+		"stream_type", hdr.GetType().String(), "correlation_id", hdr.GetCorrelationId())...)
+	if link.IsArrivals(hdr) {
+		link.ServeArrivals(stream)
+		return
+	}
+	l.dispatchStream(ctx, hdr, budgeted)
 }
 
 func (l *AgentLink) logLinkEnd(ctx context.Context, linkSessionID string, start time.Time, err error) {
@@ -354,8 +415,7 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 			return sessionID
 		}
 		err := l.s.db.Hosts().TouchLastSeen(ctx, l.agent.AgentID, time.Now(), latency)
-		// Not found: a fresh enrollment's upsert may still be in
-		// flight; the next tick tries again.
+		// Not found: the re-check of live links ends this one.
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)
 		}
@@ -455,6 +515,7 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	if s == nil {
 		return nil
 	}
+	CleanReported(s)
 	host, err := l.s.db.Hosts().Upsert(ctx, sysInfoIdentity(agentID, projectID, s))
 	if err != nil {
 		log.Warn("agent link: host upsert failed: agent=%s err=%v", agentID, err)
@@ -471,13 +532,30 @@ func (l *AgentLink) refreshHost() *storage.Host {
 	return host
 }
 
-// admitted applies the approval gate to the host row the refresh
-// wrote. A link is accepted without one when the agent's enrollment
-// recorded none; if the refresh then records the agent on a row that
-// is not approved (a new row, or one conflicting with another agent's
-// host), the link closes, as accept_agent_link would have refused it.
+// admitted applies the approval gate again after the refresh. host is
+// the row it wrote, nil when it wrote none (an agent that cannot answer,
+// for one): then the stored row counts. The link closes when there is no
+// row or it is not approved, as accept_agent_link would have refused it;
+// the row can have been removed since then, and the refresh then recorded
+// the agent anew.
 func (l *AgentLink) admitted(sess *link.Session, host *storage.Host) bool {
-	if host == nil || host.ApprovalStatus == storage.HostApprovalApproved {
+	if host == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		h, err := l.s.db.Hosts().GetByAgentID(ctx, l.agent.AgentID)
+		switch {
+		case errors.Is(err, storage.ErrNotFound):
+			log.L.Warn("link.closed_unrecorded", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID)
+			_ = sess.Close()
+			return false
+		case err != nil:
+			// The re-check of live links looks again.
+			log.L.Warn("link.host_lookup_failed", "agent_id", l.agent.AgentID, "error", err.Error())
+			return true
+		}
+		host = h
+	}
+	if host.ApprovalStatus == storage.HostApprovalApproved {
 		return true
 	}
 	log.L.Warn("link.closed_unapproved", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID,

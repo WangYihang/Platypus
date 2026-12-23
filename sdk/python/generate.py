@@ -1,0 +1,110 @@
+"""Generates platypus_client/_generated from docs/swagger.json.
+
+Needs Java 11 or newer. Run it with `scripts/task gen -- python`.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from packaging.version import Version
+
+HERE = Path(__file__).resolve().parent
+SPEC = HERE.parent.parent / "docs" / "swagger.json"
+OUT = HERE / "platypus_client" / "_generated"
+
+# Words that Python reserves, or that the generator renames otherwise.
+NAMES = ["async=async_", "from=from_"]
+
+
+def spec_hash() -> str:
+    """What the generated code depends on: the API and this script."""
+    return hashlib.sha256(SPEC.read_bytes() + Path(__file__).read_bytes()).hexdigest()
+
+
+def short_names(definitions: dict[str, Any]) -> dict[str, str]:
+    """internal_api.hostResponse becomes HostResponse. Where two packages
+    have the same name, both get the package in front."""
+    parts = {full: re.split(r"[./_]", full) for full in definitions}
+    camel = {full: p[-1][0].upper() + p[-1][1:] for full, p in parts.items()}
+    lower = [n.lower() for n in camel.values()]
+    return {
+        full: parts[full][-2].capitalize() + name if lower.count(name.lower()) > 1 else name
+        for full, name in camel.items()
+    }
+
+
+def prepare(spec: dict[str, Any]) -> dict[str, Any]:
+    names = short_names(spec["definitions"])
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, list):
+            return [walk(n) for n in node]
+        if not isinstance(node, dict):
+            return node
+        # The API may answer with new values at any time (docs/api.md);
+        # the generated code would refuse them.
+        node = {k: walk(v) for k, v in node.items() if k != "enum" or "in" in node}
+        if isinstance(ref := node.get("$ref"), str):
+            node["$ref"] = "#/definitions/" + names[ref.removeprefix("#/definitions/")]
+        # A field of any type; the generator would take it for an object.
+        for field in node.get("properties", {}).values():
+            if not field.keys() & {"type", "$ref", "allOf"}:
+                field["$ref"] = "#/definitions/AnyValue"
+        for key in ("items", "additionalProperties"):
+            if node.get(key) in ({}, True):
+                node[key] = {"$ref": "#/definitions/AnyValue"}
+        return node
+
+    spec["paths"] = walk(spec["paths"])
+    spec["definitions"] = {names[k]: walk(v) for k, v in spec["definitions"].items()}
+    spec["definitions"]["AnyValue"] = {}
+    # One class with every operation: their names are unique.
+    for path in spec["paths"].values():
+        for operation in path.values():
+            operation["tags"] = ["Generated"]
+            # An export is CSV unless asked for JSON: the caller gets the bytes.
+            if "text/csv" in operation.get("produces", []):
+                operation["responses"]["200"]["schema"] = {"type": "file"}
+    return spec
+
+
+def generate(version: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        prepared = Path(tmp, "spec.json")
+        prepared.write_text(json.dumps(prepare(json.loads(SPEC.read_text()))))
+        command = [
+            str(Path(sys.executable).with_name("openapi-generator-cli")), "generate",
+            "-g", "python", "-i", str(prepared), "-o", tmp + "/out",
+            "--global-property", "apis,models,supportingFiles,apiDocs=false,modelDocs=false,apiTests=false,modelTests=false",
+            "--additional-properties",
+            f"packageName=platypus_client._generated,packageVersion={version},hideGenerationTimestamp=true",
+            "--name-mappings", ",".join(NAMES),
+            "--parameter-name-mappings", ",".join(NAMES),
+            "--schema-mappings", "AnyValue=object",
+            "--operation-id-name-mappings", "exec=exec_",
+        ]
+        done = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "TZ": "UTC"})
+        if done.returncode != 0:
+            sys.exit(done.stdout + done.stderr)
+        shutil.rmtree(OUT, ignore_errors=True)
+        shutil.copytree(Path(tmp, "out", "platypus_client", "_generated"), OUT)
+    # "as X" says that the names are meant to be imported from here.
+    models = OUT / "models" / "__init__.py"
+    models.write_text(re.sub(r"import (\w+)$", r"import \1 as \1", models.read_text(), flags=re.M))
+    (OUT / "spec_hash.py").write_text(f'SPEC_HASH = "{spec_hash()}"\n')
+    print(f"generated {sum(1 for _ in OUT.rglob('*.py'))} files, version {version}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", default="0.0.0.dev0", help="version of the package, such as v2.0.0-rc.1")
+    generate(str(Version(parser.parse_args().version)))

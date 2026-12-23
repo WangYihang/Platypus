@@ -9,6 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -100,7 +101,7 @@ func recordAttempt(db *storage.DB, host *storage.Host, kind, trigger string, err
 	}
 	msg := ""
 	if err != nil {
-		msg = err.Error()
+		msg = hostaudit.OneLine(err.Error()) // with what the agent answered
 	}
 	// A failure that is not recorded is not retried, so try again when the
 	// database is busy.

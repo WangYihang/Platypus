@@ -29,6 +29,8 @@ export interface UploadStatus {
 export interface UploadTarget {
     size: number;
     modified_at: string;
+    /** The path is a link, and this is the file that would be replaced. */
+    link_to?: string;
 }
 
 export interface ReplaceQuestion {
@@ -64,6 +66,31 @@ export function fsPath(c: { projectId: string; agentId: string }, suffix: string
 async function call(c: Unsent, suffix: string, init: RequestInit = {}): Promise<UploadStatus> {
     const r = await authFetchOn(c.serverId, fsPath(c, suffix), { ...init, signal: c.signal });
     return (await r.json()) as UploadStatus;
+}
+
+/** The file at the path. Where the host does not tell, the write will: that
+ *  also refuses a link that leads to no file, of which stat has the target. */
+export async function existingFile(c: Unsent): Promise<UploadTarget | undefined> {
+    try {
+        const r = await authFetchOn(c.serverId, fsPath(c, `stat?path=${encodeURIComponent(c.path)}`), { signal: c.signal });
+        const { entry, link_to } = (await r.json()) as {
+            entry?: { size?: number; mtime_unix_nano?: number; symlink_target?: string };
+            link_to?: string;
+        };
+        if (!entry || entry.symlink_target) return undefined;
+        const target = { size: entry.size ?? 0, modified_at: new Date((entry.mtime_unix_nano ?? 0) / 1e6).toISOString() };
+        return link_to ? { ...target, link_to } : target;
+    } catch {
+        c.signal?.throwIfAborted();
+        return undefined;
+    }
+}
+
+/** Whether to replace a file that appeared or changed during the upload. */
+async function confirmChanged(c: Unsent, target?: UploadTarget): Promise<boolean> {
+    if (!c.confirmReplace) return true;
+    const link_to = (await existingFile(c))?.link_to;
+    return c.confirmReplace({ path: c.path, target: target && link_to ? { ...target, link_to } : target, changed: true });
 }
 
 const uploadURL = (id: string) => `uploads/${encodeURIComponent(id)}`;
@@ -161,7 +188,7 @@ async function drive(c: Unsent, st: UploadStatus, sender: Sender): Promise<boole
             return status();
         }
         if (st.state === "target_changed") {
-            if (!c.confirmReplace || (await c.confirmReplace({ path: c.path, target: st.target, changed: true }))) return finish(true);
+            if (await confirmChanged(c, st.target)) return finish(true);
             const project = `/api/v1/projects/${encodeURIComponent(c.projectId)}`;
             await authFetchOn(c.serverId, `${project}/transfers/${encodeURIComponent(st.transfer_id)}/cancel`, { method: "POST" });
             kept = true;

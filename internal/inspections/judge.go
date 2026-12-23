@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -16,6 +17,17 @@ import (
 
 // maxFindings is how many findings a result keeps; it counts all.
 const maxFindings = 5
+
+// maxText is how much of a reason or of the title of a finding is kept: a
+// run has them of every host, and hosts choose some of them.
+const maxText = 500
+
+func cut(s string) string {
+	if short, more := logfwd.Truncate(s, maxText); more {
+		return short + "..."
+	}
+	return s
+}
 
 // judge judges the hosts of one run.
 type judge struct {
@@ -64,7 +76,10 @@ func (j *judge) host(h *storage.InspectedHost) storage.InspectionHost {
 			out.Collected[c.Kind] = at
 		}
 		r := j.check(c, p, h, policy, at)
-		r.Check = p.Check
+		r.Check, r.Reason = p.Check, cut(r.Reason)
+		for i := range r.Findings {
+			r.Findings[i].ID, r.Findings[i].Title = cut(r.Findings[i].ID), cut(r.Findings[i].Title)
+		}
 		out.Results = append(out.Results, r)
 	}
 	return out

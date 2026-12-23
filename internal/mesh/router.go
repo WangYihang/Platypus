@@ -23,6 +23,9 @@ const (
 	// Per-origin LSA TTL — new advertisements supersede anything older,
 	// but after this we purge stale state for nodes that left quietly.
 	lsaExpiry = 15 * time.Minute
+	// maxLinkCost is the greatest cost an advertised link may have.
+	// Every release so far advertises 1.
+	maxLinkCost = 1000
 )
 
 // LSDB is the Link-State DataBase: one entry per origin, keyed by the
@@ -38,8 +41,8 @@ func newLSDB() *LSDB {
 }
 
 // Ingest stores lsa if its seq is strictly greater than the current
-// value for its origin, and its signature verifies. Returns true if
-// the LSDB changed.
+// value for its origin, its signature verifies and no link costs more
+// than maxLinkCost. Returns true if the LSDB changed.
 //
 // trustedCAs may be nil. When non-nil AND lsa.OriginCertPem is
 // populated, the LSA's cert is chain-verified against the pool and
@@ -53,6 +56,11 @@ func (db *LSDB) Ingest(lsa *v2pb.MeshLSA, trustedCAs *x509.CertPool) (bool, erro
 	}
 	if len(lsa.Pubkey) != ed25519.PublicKeySize {
 		return false, fmt.Errorf("bad pubkey")
+	}
+	for _, l := range lsa.Links {
+		if l.GetCost() > maxLinkCost {
+			return false, fmt.Errorf("link cost %d is above %d", l.GetCost(), maxLinkCost)
+		}
 	}
 	if err := verifyGossipOrigin("lsa", lsa.OriginCertPem, lsa.Pubkey, lsa.OriginNodeId, trustedCAs); err != nil {
 		return false, err
@@ -154,7 +162,7 @@ func (rt *RouteTable) Snapshot() map[string]string {
 func computeRoutes(selfID string, lsdb *LSDB, directPeers map[string]struct{}) map[string]string {
 	graph := buildGraph(selfID, lsdb, directPeers)
 	// Dijkstra from selfID.
-	dist := map[string]uint32{selfID: 0}
+	dist := map[string]uint64{selfID: 0}
 	prev := map[string]string{}
 	pq := &distHeap{}
 	heap.Init(pq)
@@ -166,7 +174,7 @@ func computeRoutes(selfID string, lsdb *LSDB, directPeers map[string]struct{}) m
 			continue
 		}
 		for _, edge := range graph[cur.id] {
-			alt := cur.d + edge.cost
+			alt := cur.d + uint64(edge.cost)
 			if d, ok := dist[edge.to]; !ok || alt < d {
 				dist[edge.to] = alt
 				prev[edge.to] = cur.id
@@ -180,24 +188,29 @@ func computeRoutes(selfID string, lsdb *LSDB, directPeers map[string]struct{}) m
 		if dst == selfID {
 			continue
 		}
-		// Walk back from dst until predecessor is selfID; that predecessor's
-		// successor (the node whose predecessor == self) is the next hop.
-		cur := dst
-		for prev[cur] != selfID {
-			next, ok := prev[cur]
-			if !ok {
-				// Disconnected — should not happen because dist has it, but be safe.
-				cur = ""
-				break
-			}
-			cur = next
+		if hop := firstHop(prev, selfID, dst); hop != "" {
+			routes[dst] = hop
 		}
-		if cur == "" {
-			continue
-		}
-		routes[dst] = cur
 	}
 	return routes
+}
+
+// firstHop walks back from dst until the predecessor is selfID: that
+// node is the next hop. "" when the walk does not get there.
+func firstHop(prev map[string]string, selfID, dst string) string {
+	cur := dst
+	// A way without a repeated node is no longer than prev.
+	for range len(prev) {
+		from, ok := prev[cur]
+		if !ok {
+			return ""
+		}
+		if from == selfID {
+			return cur
+		}
+		cur = from
+	}
+	return ""
 }
 
 type edge struct {
@@ -220,6 +233,9 @@ func buildGraph(selfID string, lsdb *LSDB, directPeers map[string]struct{}) map[
 			continue // our own advertised view is less trustworthy than our local state
 		}
 		for _, l := range lsa.Links {
+			if l.NodeId == origin {
+				continue // a link to itself leads nowhere
+			}
 			cost := l.Cost
 			if cost == 0 {
 				cost = 1
@@ -233,7 +249,7 @@ func buildGraph(selfID string, lsdb *LSDB, directPeers map[string]struct{}) map[
 // distNode and distHeap implement container/heap for Dijkstra.
 type distNode struct {
 	id string
-	d  uint32
+	d  uint64
 }
 
 type distHeap []*distNode

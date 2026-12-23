@@ -40,10 +40,10 @@ role lost [reading files](#reading-files).
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools and Git repositories; [machines on the networks](host-inventory.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](host-inventory.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
-| `rpc:invoke` | Bulk sysinfo and bulk plugin calls; cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
+| `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
 | `hosts:scan` | Run security scans and config audits; start [inspections](inspections.md) | | ✓ | ✓ |
 | `recordings:manage` | Rename and delete recordings | | ✓ | ✓ |
 | `inventory:secrets` | See environment values, commands in the SSH audit, in autostart entries and of containers, and names in failed logins that may be passwords | | ✓ | ✓ |
@@ -95,6 +95,41 @@ and changes nothing else:
   files; an operator's does.
 - To let viewers read files again, give `files:read` back to the role under
   *Admin → Access control*, or better, make a role for those who need it.
+
+## Calling a plugin by id and method
+
+`POST .../agents/bulk/plugin_call` and
+[resumable jobs](plugins/RESUMABLE_JOBS.md) with their schedules name a
+plugin and a method. They need `rpc:invoke`, which is enough for a plugin
+of your own. A method of a system plugin (`com.platypus.sys-*`) also
+needs the permission of the matching operation:
+
+| Method | Needs beside `rpc:invoke` |
+|---|---|
+| `sys-process`: `exec` | `hosts:exec` |
+| `sys-systemd-linux`, `sys-services-*`: `unit_action` | `hosts:exec` |
+| `sys-files-read`: `list_dir`, `stat` | `files:read` |
+| `sys-files-write`: `mkdir`, `chmod`, `rename` | `files:write` |
+| `sys-files-write`: `delete` | `files:delete` |
+| `sys-security`: `security_scan`; `sys-config-audit`: `config_audit` | `hosts:scan` |
+| `sys-pkg-linux`: `pending_updates` | `inventory:read` |
+| `sys-info`, `sys-procs-*`; `list_security_checks`, `list_config_auditors` | `hosts:read` |
+| The lists of services, packages, listening ports, connections, disks, mounts, firewall rules, file capabilities and users, cron jobs, scheduled tasks, the system log | nothing more |
+| The inventory collectors (`collect_*`), `show_unit`; `sys-pkg-linux`: `changed_files` | refused: the server judges what they return, and the inventory policy masks it; use the operation of that inventory |
+| `sys-home-proof`, `sys-cron-reboot-linux` | refused: only the server calls them |
+| Any method this server does not know | refused |
+
+In the answers, the commands of cron jobs, scheduled tasks and sudo rules are
+masked as in [autostart](host-inventory.md#autostart): in full without
+`inventory:secrets`, and by a `masked` policy for everyone. A `masked`
+policy also masks secrets in system log messages and in the arguments of the
+processes behind listening ports. None of these can run as a job, which would
+store the answer unmasked.
+
+The activity row names the plugin and the method. One that runs a
+command, controls a service or touches files is recorded as that, for
+example `command.exec.bulk`, `service.control.bulk` or
+`file.delete.bulk` (without `.bulk` for a job).
 
 ## Give someone one project
 

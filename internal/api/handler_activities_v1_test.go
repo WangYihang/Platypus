@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -207,5 +208,26 @@ func TestActivities_ActorName(t *testing.T) {
 	last := len(rows[0]) - 1
 	if rows[0][last] != "actor_name" || rows[0][last-1] != "last_at" || rows[1][last] != "admin" || rows[1][4] != adminID {
 		t.Errorf("csv = %v", rows)
+	}
+}
+
+func TestActivities_ExportQuotesFormulas(t *testing.T) {
+	r, db, adminID, pid := activitiesTestSetup(t)
+	if err := db.Activities().Record(context.Background(), &storage.Activity{
+		At: time.Now().UTC(), ProjectID: &pid, ActorType: storage.ActorTypeUser, ActorUser: adminID, ActorUA: "@SUM(1)",
+		Category: "test", Action: "csv.cells", TargetLabel: `=HYPERLINK("x")`, Outcome: storage.OutcomeError, Error: "-1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w := probeReqWithPath(r, "GET", "/api/v1/projects/"+pid+"/activities/export?format=csv&action=csv.cells",
+		mintBearerForUserID(t, db, adminID, user.RoleAdmin), nil)
+	rows, err := csv.NewReader(w.Body).ReadAll()
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("csv: %v, %v", rows, err)
+	}
+	for col, want := range map[string]string{"actor_ua": "'@SUM(1)", "target_label": `'=HYPERLINK("x")`, "error": "'-1"} {
+		if got := rows[1][slices.Index(rows[0], col)]; got != want {
+			t.Errorf("%s = %q, want %q", col, got, want)
+		}
 	}
 }

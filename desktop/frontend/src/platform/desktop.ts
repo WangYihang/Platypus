@@ -12,6 +12,7 @@ export function openLinksInBrowser() {
         const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[target=_blank]");
         if (!link) return;
         e.preventDefault();
-        open(link.href);
+        // Another scheme would start whatever program is registered for it.
+        if (/^https?:$/.test(link.protocol)) open(link.href);
     });
 }

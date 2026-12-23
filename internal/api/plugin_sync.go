@@ -135,19 +135,21 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 	// enumerateSystemPlugins sorts by (id asc, version asc); the last
 	// row for any id is the highest staged version.
 	latestByID := make(map[string]systemPluginInfo, len(catalog))
-	notSigned := 0
+	oldWay := 0
 	for _, p := range catalog {
 		err := verifySystemPlugin(systemBundle, pubkeyBytes, p)
 		if errors.Is(err, agentplugin.ErrManifestNotSigned) {
-			notSigned++
-		} else if err != nil {
+			oldWay++
+			continue
+		}
+		if err != nil {
 			log.Error("system plugins: %s@%s is left out: %v", p.ID, p.Version, err)
 			continue
 		}
 		latestByID[p.ID] = p
 	}
-	if notSigned > 0 {
-		log.Warn("system plugins: the signatures of %d of %d do not cover plugin.yaml; a later version refuses them", notSigned, len(catalog))
+	if oldWay > 0 {
+		log.Error("system plugins: %d of %d are left out, because their signatures do not cover plugin.yaml: hosts keep those they have, new hosts do not get them. Sign them again with `platypus-cli plugin sign`, or in the source with `task plugins:stage`", oldWay, len(catalog))
 	}
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
 }
@@ -418,7 +420,7 @@ func platformMatches(targets []string, value string) bool {
 // a link session. Defined as an interface so tests can substitute a
 // fake without standing up yamux.
 type pluginSyncSession interface {
-	Open(streamType v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
+	OpenContext(ctx context.Context, streamType v2pb.StreamType, metadata []byte, correlationID string) (io.ReadWriteCloser, error)
 }
 
 func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID string) ([]*v2pb.PluginInfo, error) {
@@ -427,7 +429,7 @@ func listInstalledViaMgmt(ctx context.Context, sess pluginSyncSession, agentID s
 	if err != nil {
 		return nil, fmt.Errorf("marshal list: %w", err)
 	}
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, "plugin-sync-list-"+agentID)
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, "plugin-sync-list-"+agentID)
 	if err != nil {
 		return nil, fmt.Errorf("open list stream: %w", err)
 	}
@@ -482,7 +484,7 @@ func installOneViaMgmt(
 	if err != nil {
 		return fmt.Errorf("marshal install: %w", err)
 	}
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta,
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta,
 		"plugin-sync-install-"+agentID+"-"+info.ID)
 	if err != nil {
 		return fmt.Errorf("open install stream: %w", err)

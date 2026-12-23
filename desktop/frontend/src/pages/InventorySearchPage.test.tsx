@@ -139,7 +139,7 @@ describe("<InventorySearchPage>", () => {
         expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
     });
 
-    it("counts commands withheld by a masking policy over the pages loaded", async () => {
+    it("counts commands of archived hosts over the pages loaded", async () => {
         historySearch.mockImplementation(async (_pid, _opts, cursor) =>
             cursor
                 ? { items: [command(2, "secret b")], total: 3, withheld: 1, redaction: "policy" }

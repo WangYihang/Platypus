@@ -21,6 +21,12 @@ selects the backend:
   the pgx driver.
 - **`sqlite:/path/to.db`** or **`file:…`** — SQLite at an explicit path.
 
+The SQLite files (`platypus.db`, `-wal`, `-shm`) are readable and writable by
+the server's user only (`0600`). At every start the server takes group and
+other access from existing ones that it owns, and warns about those it does
+not own and about a data directory open to every user. So a backup job
+needs to run as the server's user or root. Windows has no such modes.
+
 Because the Postgres URL carries a password, use the `_FILE` secret variant in
 containers: `--database-url-file` / `PLATYPUS_DATABASE_URL_FILE` reads the URL
 from a mounted file (Docker/Kubernetes secret). The server never logs the URL;

@@ -35,7 +35,7 @@ func RunLinkRecheck(ctx context.Context, db *storage.DB, links *core.AgentLinkSe
 
 // RecheckLinks closes the live links this replica holds whose
 // certificate has expired, is revoked or is unknown, or whose host is
-// rejected or archived, and returns how many it closed. A lookup that
+// not recorded, rejected or archived, and returns how many it closed. A lookup that
 // fails keeps the link: the next pass tries again.
 func RecheckLinks(ctx context.Context, db *storage.DB, links *core.AgentLinkService) int {
 	return RecheckLinksAt(ctx, db, links, time.Now())
@@ -92,10 +92,11 @@ func linkRevoked(ctx context.Context, db *storage.DB, cred core.LinkCredential, 
 		}
 	}
 	h, err := db.Hosts().GetByAgentID(ctx, cred.AgentID)
-	if err != nil {
-		return "", false
-	}
 	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return "host not recorded", false
+	case err != nil:
+		return "", false
 	case h.ApprovalStatus == storage.HostApprovalRejected:
 		return "host rejected", false
 	case h.ArchivedAt != nil:

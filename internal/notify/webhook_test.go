@@ -51,8 +51,8 @@ func TestWebhookCheckURL(t *testing.T) {
 		{"https://8.8.8.8/services/T0/secret", Allowed{}, "8.8.8.8", ""},
 		{"https://8.8.8.8:8443/x?token=secret", Allowed{}, "8.8.8.8:8443", ""},
 		{"http://10.0.5.9:8080/secret", open, "10.0.5.9:8080", ""},
-		{"https://10.0.5.9/secret", Allowed{}, "", AllowFlag},
-		{"https://localhost/secret", Allowed{}, "", AllowFlag},
+		{"https://10.0.5.9/secret", Allowed{}, "", AllowFlag + " 10.0.5.9"},
+		{"https://localhost/secret", Allowed{}, "", AllowFlag + " <address of localhost>"},
 		{"http://8.8.8.8/secret", Allowed{}, "", "https://"},
 		{"http://8.8.8.8/secret", open, "", AllowFlag},
 		{"https://user:secret@8.8.8.8/", Allowed{}, "", "user name"},
@@ -99,8 +99,12 @@ func TestWebhookPost(t *testing.T) {
 		if !errors.As(err, &failed) {
 			t.Fatalf("not a SendError: %v", err)
 		}
+		told := err.Error()
+		if strings.Contains(url, "127.0.0.1") { // who wrote an address may read which one to allow
+			told = strings.Replace(told, AllowFlag+" 127.0.0.1", "", 1)
+		}
 		for _, private := range []string{"secret", "127.0.0.1", "private"} {
-			if strings.Contains(err.Error(), private) {
+			if strings.Contains(told, private) {
 				t.Errorf("the error tells %q: %v", private, err)
 			}
 		}

@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,6 +51,8 @@ type uploadEnv struct {
 	servers []*httptest.Server
 	// before, when set, runs before the agent serves a step.
 	before atomic.Pointer[func(*v2pb.FileUploadRequest)]
+	// refuse, when set, is the code the agent refuses uploads in parts with.
+	refuse atomic.Pointer[string]
 	mu     sync.Mutex
 	ends   []*link.Session // both of the link
 }
@@ -120,6 +123,7 @@ func newUploadEnv(t *testing.T) *uploadEnv {
 		agentRouteFixture: newAgentRouteFixture(t, "agent-uploads"), t: t, dir: dir,
 		links: core.NewAgentLinkService(), reg: writePlugin(t), policy: &testUploadPolicy{keep: time.Hour},
 	}
+	e.RBAC.accessRecheck = 50 * time.Millisecond
 	adv := agentplugin.Advertisement()
 	if err := e.DB.Hosts().SetAgentSupport(context.Background(), e.AgentID, &adv); err != nil {
 		t.Fatal(err)
@@ -172,6 +176,11 @@ func (e *uploadEnv) connect() {
 					var req v2pb.FileUploadRequest
 					_ = proto.Unmarshal(hdr.GetMetadata(), &req)
 					(*before)(&req)
+				}
+				if code := e.refuse.Load(); code != nil && hdr.GetType() == v2pb.StreamType_STREAM_TYPE_FILE_UPLOAD {
+					_ = link.WriteFrame(stream, &v2pb.FileUploadReply{Error: *code, Message: "not here"})
+					_ = stream.Close()
+					return
 				}
 				_, _ = e.reg.DispatchStream(context.Background(), hdr.GetType(), stream, hdr.GetMetadata())
 			}()
@@ -620,6 +629,16 @@ func TestFileUploads_Target(t *testing.T) {
 	if a.Target == nil || a.Target.Size != 3 || a.Target.ModifiedAt == "" {
 		t.Fatalf("target: %+v", a.Target)
 	}
+	if a.Target.LinkTo != "" {
+		t.Fatalf("a plain file leads to %q", a.Target.LinkTo)
+	}
+	if err := os.Symlink("f", filepath.Join(e.dir, "link")); err == nil {
+		code, a = e.start("link", 10, false)
+		wantCode(t, "a link to a file", code, a, http.StatusConflict, "already_exists")
+		if real, _ := filepath.EvalSymlinks(target); a.Target.LinkTo != real {
+			t.Fatalf("the link leads to %q, want %q", a.Target.LinkTo, real)
+		}
+	}
 	if n := len(e.transfers()); n != 0 {
 		t.Fatalf("the question left %d transfers", n)
 	}
@@ -710,6 +729,69 @@ func TestFileUploads_Access(t *testing.T) {
 	if u, err := e.DB.FileUploads().Get(ctx, st.TransferID); err != nil || u.Received != 0 {
 		t.Fatalf("something was taken: %+v, %v", u, err)
 	}
+}
+
+// loseAccess signs the fixture's admin out.
+func (e *uploadEnv) loseAccess() { accessLosses["session revoked"](e.t, e.agentRouteFixture) }
+
+// A part on its way when the access ends does not count, and the upload
+// can go on after signing in again.
+func TestFileUploads_AccessEndsDuringPart(t *testing.T) {
+	e := newUploadEnv(t)
+	data := uploadData(1000)
+	st := e.mustStart("f", data)
+	pr, pw := io.Pipe()
+	defer func() { _ = pw.Close() }()
+	go func() {
+		_, _ = pw.Write(data[:10]) // then nothing
+		e.loseAccess()
+	}()
+	req, _ := http.NewRequest(http.MethodPut, e.servers[0].URL+e.URL(partURL(st)), pr)
+	req.Header.Set("Authorization", "Bearer "+e.Token)
+	req.ContentLength = int64(len(data))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestTimeout || !strings.Contains(string(b), "access ended") {
+		t.Fatalf("answer %d %s, want 408 with the reason", resp.StatusCode, b)
+	}
+	u, err := e.DB.FileUploads().Get(context.Background(), st.TransferID)
+	if err != nil || u.Received != 0 || u.State != storage.UploadOpen {
+		t.Fatalf("upload: %+v, %v", u, err)
+	}
+}
+
+// A finish runs on after its request; it ends with the access all the
+// same, and the upload waits as before.
+func TestFileUploads_AccessEndsDuringFinish(t *testing.T) {
+	e := newUploadEnv(t)
+	data := uploadData(1000)
+	st := e.sendAll(e.mustStart("f", data), data)
+	resume := make(chan struct{})
+	before := func(req *v2pb.FileUploadRequest) {
+		if req.GetFinish() != nil {
+			<-resume
+			runtime.Goexit() // the agent never served it
+		}
+	}
+	e.before.Store(&before)
+	if code, a := e.finish(st.TransferID, false); code != http.StatusAccepted {
+		t.Fatalf("finish: %d %+v", code, a)
+	}
+	e.loseAccess()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		u, err := e.DB.FileUploads().Get(context.Background(), st.TransferID)
+		if err == nil && u.State == storage.UploadOpen && u.Error == operations.ErrAccessEnded.Error() {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("upload: %+v, %v", u, err)
+		}
+	}
+	close(resume)
 }
 
 func (e *uploadEnv) cancel(id string) (int, uploadAnswer) {
@@ -1003,20 +1085,35 @@ func TestFileUpload_WholeRefused(t *testing.T) {
 // What a rename cannot replace is still written in place.
 func TestFileUpload_WholeFallsBack(t *testing.T) {
 	e := newUploadEnv(t)
-	link := filepath.Join(e.dir, "dangling")
-	if err := os.Symlink("behind", link); err != nil {
+	put := func(name, content string) (int, string) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPut, e.servers[0].URL+e.URL("/fs/upload?path="+filepath.Join(e.dir, name)), strings.NewReader(content))
+		req.Header.Set("Authorization", "Bearer "+e.Token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		return resp.StatusCode, string(b)
+	}
+	for _, code := range []string{"target_unsupported", "io", "unsupported_type"} {
+		e.refuse.Store(&code)
+		if status, b := put("f", code); status != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", code, status, b)
+		}
+		e.wantFile("f", []byte(code))
+	}
+	e.refuse.Store(nil)
+
+	// A link that leads to no file is no name for a new one.
+	if err := os.Symlink("behind", filepath.Join(e.dir, "dangling")); err != nil {
 		t.Skip(err)
 	}
-	req, _ := http.NewRequest(http.MethodPut, e.servers[0].URL+e.URL("/fs/upload?path="+link), strings.NewReader("abc"))
-	req.Header.Set("Authorization", "Bearer "+e.Token)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
+	if status, b := put("dangling", "abc"); status != http.StatusConflict || !strings.Contains(b, "leads to no file") {
+		t.Fatalf("status %d: %s", status, b)
 	}
-	b, _ := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status %d: %s", resp.StatusCode, b)
+	if _, err := os.Lstat(filepath.Join(e.dir, "behind")); !os.IsNotExist(err) {
+		t.Fatalf("behind: %v", err)
 	}
-	e.wantFile("behind", []byte("abc"))
 }

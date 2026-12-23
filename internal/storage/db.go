@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"sort"
 	"strconv"
@@ -81,6 +82,7 @@ func Open(path string) (*DB, error) { return openWith(path, migrationsFS) }
 // openWith is Open with the migration files taken from files (tests
 // simulate another release with their own set).
 func openWith(path string, files fs.FS) (*DB, error) {
+	createPrivate(path)
 	connector, err := newSQLiteConnector(buildDSN(path))
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)
@@ -95,6 +97,18 @@ func openWith(path string, files fs.FS) (*DB, error) {
 		return nil, closeWith(raw, err)
 	}
 	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+}
+
+// createPrivate creates a new database file as 0600: SQLite would take the
+// umask's mode, and gives the -wal and -shm files that of the database. An
+// existing file keeps its mode. On an error SQLite reports the better one.
+func createPrivate(path string) {
+	if path == ":memory:" || strings.HasPrefix(path, "file:") {
+		return
+	}
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600); err == nil { //nolint:gosec // G304: operator-given path
+		_ = f.Close()
+	}
 }
 
 // OpenURL opens the database named by a configuration URL and runs every

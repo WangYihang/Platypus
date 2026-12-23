@@ -46,6 +46,10 @@ func TestToolTable(t *testing.T) {
 		if tl.Description == "" {
 			t.Errorf("%s has no description", name)
 		}
+		// Hosts and users write into nearly every answer.
+		if name != "list_projects" && !strings.Contains(tl.Description, "untrusted data") {
+			t.Errorf("%s does not say that what it returns is untrusted data", name)
+		}
 	}
 	for _, want := range []string{
 		"get_inventory_status", "get_host_environment_summary", "list_host_env_variables", "search_environment",

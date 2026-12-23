@@ -463,6 +463,8 @@ func TestTruncateCloseReason(t *testing.T) {
 type terminalOnLink struct {
 	svc  *core.AgentLinkService
 	sess *link.Session
+	fix  *agentRouteFixture
+	cut  chan struct{} // closed when the shell's stream ends
 	dr   *drain.State
 	ws   *websocket.Conn
 	ctx  context.Context
@@ -471,6 +473,8 @@ type terminalOnLink struct {
 func newTerminalOnLink(t *testing.T, agentID string) *terminalOnLink {
 	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)
+	fixture.RBAC.accessRecheck = 10 * time.Millisecond
+	cut := make(chan struct{})
 	svc := core.NewAgentLinkService()
 	clientConn, serverConn := net.Pipe()
 	peerCh := make(chan *link.Session, 1)
@@ -492,6 +496,11 @@ func newTerminalOnLink(t *testing.T, agentID string) *terminalOnLink {
 				return
 			}
 			_ = link.WriteFrame(stream, &v2pb.ProcessOpenResponse{Pid: 1}) // then a silent shell
+			go func() {
+				for link.ReadFrame(stream, &v2pb.ProcessFrame{}) == nil {
+				}
+				close(cut)
+			}()
 		}
 	}()
 	gin.SetMode(gin.TestMode)
@@ -507,7 +516,7 @@ func newTerminalOnLink(t *testing.T, agentID string) *terminalOnLink {
 	if _, _, err := c.Read(ctx); err != nil { // the shell started
 		t.Fatal(err)
 	}
-	return &terminalOnLink{svc: svc, sess: agentSess, dr: dr, ws: c, ctx: ctx}
+	return &terminalOnLink{svc: svc, sess: agentSess, fix: fixture, cut: cut, dr: dr, ws: c, ctx: ctx}
 }
 
 func (l *terminalOnLink) wantClose(t *testing.T, code websocket.StatusCode, reason string) {

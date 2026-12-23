@@ -1173,7 +1173,9 @@ sources of the timeline of their own.
 - An edited cron line is one change. When several lines of a file change at
   once they are listed as removed and added.
 - A collection brings at most 200 changes per type of item, the worst first,
-  and one row with the number of the rest. A text is kept up to 1 KiB.
+  and one row with the number of the rest. A text is kept up to 1 KiB, a path
+  up to 4 KiB. Of what could not be read again, up to 8 MiB per area are kept to
+  compare with; what goes beyond that and is seen again counts as added.
 
 Commands, key options, serial numbers and settings that run commands are masked as in their
 own views (`inventory:secrets`, [policy](#policy)); the search looks at
@@ -1506,8 +1508,8 @@ spreadsheet would read as a formula are prefixed with `'`.
 The same redaction applies as on the host's views, per host and before
 matching: a caller without `inventory:secrets` matches environment
 values against the mask only, and a `masked` policy hides secrets from
-value searches. A history entry that the query matched only inside a
-masked part is left out of the page and counted in `withheld`.
+value searches and searches of the command history. Entries of archived
+hosts are left out of the page and counted in `withheld`.
 
 ## Comparing hosts
 
@@ -1708,10 +1710,9 @@ truncation tests run in `task test`.
 
 ## Limitations
 
-- In `masked` mode the per-host history search (`q`) still matches the
-  stored, unmasked commands, so a search for a secret's exact text
-  reveals that a matching command exists (the command itself is shown
-  masked). The fleet search leaves such entries out, but its `total`
-  still counts those of other pages.
+- In `masked` mode a search of the command history reads every command that
+  has the text, to leave out those that have it only where it is masked. A
+  search for something common over many hosts takes longer than in `full`
+  mode.
 - The fleet search has no host-tag filter, no regular expressions, and
   no background export: an export is one bounded response.

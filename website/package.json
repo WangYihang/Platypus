@@ -6,7 +6,8 @@
     "dev": "node scripts/prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "build": "node scripts/prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro build && pagefind --site dist",
     "preview": "astro preview",
-    "check": "node scripts/check-data.mjs && node scripts/check-links.mjs",
+    "check": "node scripts/check-data.mjs && node scripts/zh.mjs && node scripts/check-links.mjs",
+    "zh:done": "node scripts/zh.mjs --done",
     "test:platforms": "node scripts/test-platforms.mjs",
     "check:registry": "node scripts/check-registry.mjs",
     "test": "node --test scripts/*.test.mjs",
@@ -15,6 +16,7 @@
   "devDependencies": {
     "ajv": "^8.20.0",
     "astro": "^7.5.3",
+    "d3-geo": "^3.1.2",
     "geist": "^1.10.0",
     "js-yaml": "^5.6.1",
     "pagefind": "^1.6.0"

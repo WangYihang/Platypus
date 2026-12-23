@@ -20,8 +20,15 @@ const (
 	// maxRows is how many changes of one item type a collection may bring;
 	// the rest is one row with their number.
 	maxRows = 200
-	// maxText is how much of a value is kept.
+	// maxText is how much of a value, a title or a name is kept.
 	maxText = 1024
+	// maxPlace is how much of a path is kept: the longest that Linux opens.
+	maxPlace = 4096
+	// maxKey is the longest key that is kept as it is.
+	maxKey = 256
+	// maxKept bounds the texts of the items that a baseline keeps although
+	// they were not collected again. Each collection could add others.
+	maxKept = 8 << 20
 	// maxItems is how many items of a host are compared.
 	maxItems = 50_000
 	// An item that Comes is gone after misses collections without it. Until
@@ -108,6 +115,11 @@ type value struct {
 	Info    bool   `json:"i,omitempty"`
 }
 
+// equal compares the whole values.
+func (v value) equal(other value) bool {
+	return v.Digest == other.Digest && (v.Digest != "" || v.Text == other.Text)
+}
+
 // known is an item in a baseline.
 type known struct {
 	Title  string           `json:"title"`
@@ -124,6 +136,14 @@ type known struct {
 	SeenAt int64 `json:"seen_at,omitempty"`
 	// Back is when it was there again after it was called gone.
 	Back int64 `json:"back,omitempty"`
+}
+
+func (i known) size(key string) int {
+	n := len(key) + len(i.Title) + len(i.User) + len(i.Place) + len(i.Source) + len(i.Group) + len(i.Parent)
+	for name, v := range i.Fields {
+		n += len(name) + len(v.Text) + len(v.Digest)
+	}
+	return n
 }
 
 // baseline is what was known of a host after a collection.
@@ -166,6 +186,12 @@ func (s Stamp) Same(k Key, old storage.SourceItems) bool {
 // There is no change without an old one that can be compared: one that is
 // damaged is replaced, since failing would hold up the alerts of the source.
 func Compare(key Key, old storage.SourceItems, c *Collection, now Stamp) (*storage.SourceItems, []storage.InventoryChange, error) {
+	for i := range c.Items {
+		key.bound(&c.Items[i])
+	}
+	for i, s := range c.Unread.Sources {
+		c.Unread.Sources[i], _ = cutText(s, maxText) // as bound does
+	}
 	next := key.baseline(c)
 	out := &storage.SourceItems{Tag: now.comparable(key) + now.Hash, At: now.At}
 	var rows []storage.InventoryChange
@@ -183,6 +209,27 @@ func Compare(key Key, old storage.SourceItems, c *Collection, now Stamp) (*stora
 	var err error
 	out.State, err = json.Marshal(next)
 	return out, rows, err
+}
+
+// bound cuts what identifies and names an item: it comes from the host, and is
+// in each of its changes.
+func (k Key) bound(it *Item) {
+	it.Key, it.Group = k.short(it.Key), k.short(it.Group)
+	if typ, key, ok := strings.Cut(it.Parent, "|"); ok {
+		it.Parent = ref(typ, k.short(key))
+	}
+	it.Title, _ = cutText(it.Title, maxText)
+	it.User, _ = cutText(it.User, maxText)
+	it.Source, _ = cutText(it.Source, maxText)
+	it.Place, _ = cutText(it.Place, maxPlace)
+}
+
+// short is a key, or the digest of one that is too long to keep.
+func (k Key) short(key string) string {
+	if len(key) <= maxKey {
+		return key
+	}
+	return "digest:" + k.Digest(key)
 }
 
 func (k Key) baseline(c *Collection) *baseline {
@@ -210,6 +257,11 @@ func (k Key) values(fields []Field) map[string]value {
 		case len(v.Text) > maxText:
 			v.Digest = k.Digest(v.Text)
 			v.Text, _ = cutText(v.Text, maxText)
+			// Whoever may see only a part of it gets it masked by its words: the
+			// start of one may not be known for what it is.
+			if i := strings.LastIndexAny(v.Text, " \t\n"); f.Private && i > 0 {
+				v.Text = v.Text[:i]
+			}
 		}
 		out[f.Name] = v
 	}
@@ -240,6 +292,8 @@ type differ struct {
 	here map[string]bool
 	// waiting: something is missing that is not yet called gone.
 	waiting bool
+	// kept is the size of the items kept although they were not collected.
+	kept int
 }
 
 // group is what an item without a key that lasts may be the edited form of
@@ -255,9 +309,10 @@ func (d *differ) diff(c *Collection) []storage.InventoryChange {
 	d.match(c.Items)
 	// What an item is part of comes first, as that decides about the item.
 	for _, parts := range []bool{false, true} {
-		for typ, items := range d.was.Items {
-			for key, old := range items {
-				if (old.Parent != "") == parts && !d.here[ref(typ, key)] {
+		for _, typ := range slices.Sorted(maps.Keys(d.was.Items)) {
+			items := d.was.Items[typ]
+			for _, key := range slices.Sorted(maps.Keys(items)) {
+				if old := items[key]; (old.Parent != "") == parts && !d.here[ref(typ, key)] {
 					d.missing(typ, key, old, c.Unread)
 				}
 			}
@@ -297,7 +352,8 @@ func (d *differ) match(items []Item) {
 func (d *differ) forgotten(old known) bool { return old.Missed > 0 && d.now-old.SeenAt > forget }
 
 // missing decides about an item that was not collected now: it is gone, or
-// kept because it may still exist.
+// kept because it may still exist. Over maxKept it is forgotten without a
+// change: one that is seen again may then be older.
 func (d *differ) missing(typ, key string, old known, unread Unread) {
 	switch {
 	case d.forgotten(old), d.unknownPart(old):
@@ -315,7 +371,7 @@ func (d *differ) missing(typ, key string, old known, unread Unread) {
 		d.gone[g] = append(d.gone[g], key)
 		return
 	}
-	if d.next.size() < maxItems {
+	if d.kept += old.size(key); d.kept <= maxKept && d.next.size() < maxItems {
 		d.waiting = d.waiting || old.Missed > 0 && old.Missed < misses
 		d.next.put(typ, key, old)
 	}
@@ -433,7 +489,7 @@ func details(before, after map[string]value) []storage.ChangeDetail {
 		_, known := after[name]
 		both := before != nil && after != nil
 		secret := a.Secret || b.Secret
-		if both && (!known || a.Info) || !both && secret || a.Text == b.Text && a.Digest == b.Digest {
+		if both && (!known || a.Info) || !both && secret || a.equal(b) {
 			continue
 		}
 		out = append(out, storage.ChangeDetail{

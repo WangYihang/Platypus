@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
@@ -37,7 +38,7 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 		t.Fatal(err)
 	}
 	manifestStr := rewriteManifestKeyID(string(manifestBytes), plugin.HumanKeyID(pk))
-	sig, err := plugin.Sign(sk, wasm, plugin.DefaultTrustedComment("sys_process.wasm"))
+	sig, err := plugin.SignPackage(sk, []byte(manifestStr), wasm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func installSysProcess(t *testing.T, granted []plugin.CapabilityID) *plugin.Regi
 		PublisherPubkey:     []byte(plugin.EncodePublicKey(pk, "")),
 		Manifest:            []byte(manifestStr),
 		Wasm:                wasm,
-		Signature:           []byte(plugin.EncodeSignature(sig)),
+		Signature:           sig,
 		Actor:               "test",
 		GrantedCapabilities: granted,
 	}, nil); err != nil {
@@ -158,5 +159,38 @@ func TestProcessExec_StderrCapture(t *testing.T) {
 	}
 	if !strings.Contains(string(resp.GetStderr()), "ERR") {
 		t.Errorf("stderr = %q; want to contain ERR", resp.GetStderr())
+	}
+}
+
+// TestProcessExec_ChildKeepsOutputOpen: a child that a command leaves
+// behind with its output open does not hold the call, whether the command
+// ended by itself or at its timeout.
+func TestProcessExec_ChildKeepsOutputOpen(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs /bin/sh")
+	}
+	reg := installSysProcess(t, []plugin.CapabilityID{"exec"})
+	for name, tc := range map[string]struct {
+		script string
+		ok     bool
+	}{
+		"ended":     {"echo hello; sleep 40 & exit 0", true},
+		"timed out": {"echo hello; sleep 40 & sleep 40", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			start := time.Now()
+			resp := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{
+				Command: "/bin/sh", Args: []string{"-c", tc.script}, TimeoutMs: 1000,
+			})
+			if took := time.Since(start); took > 25*time.Second {
+				t.Errorf("took %v", took)
+			}
+			if ok := resp.GetError() == "" && resp.GetExitCode() == 0; ok != tc.ok {
+				t.Errorf("exit %d, error %q", resp.GetExitCode(), resp.GetError())
+			}
+			if tc.ok && !strings.Contains(string(resp.GetStdout()), "hello") {
+				t.Errorf("stdout = %q", resp.GetStdout())
+			}
+		})
 	}
 }

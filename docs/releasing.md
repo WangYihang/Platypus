@@ -45,7 +45,9 @@ A dedicated Ed25519 key, separate from the system-plugin key, signs
 `checksums.txt` and `agent-manifest.json`. Its public half is baked
 into the server (to verify what it downloads from the release: agent
 binaries, geo data) and into the agents (to verify the manifest before
-every self-upgrade), and `install.sh` can check it.
+every self-upgrade), and `install.sh` holds a copy to check downloads
+with. When the key changes, change `RELEASE_PUBKEY` there too; a test
+compares the two.
 
 ### Create it once
 
@@ -134,6 +136,30 @@ If a step after the GitHub Release fails (say the image push), fix the
 cause and re-run just that part by hand; the commands are in
 `scripts/release.sh`. Re-running the whole task would fail on the
 existing GitHub Release.
+
+### The Python client
+
+`platypus-client` goes to PyPI with a workflow that is started by hand, after
+the release: **Actions → Publish the Python client → Run workflow**, and under
+*Use workflow from* the tag, such as `v2.0.0`. It checks and builds
+[`sdk/python`](../sdk/python/README.md) with the version of the tag, and waits for
+your approval before it uploads. A version on PyPI cannot be replaced, only
+followed by another one.
+
+PyPI trusts the workflow itself (*trusted publishing*), so no token is stored
+anywhere. Once, before the first time:
+
+1. On GitHub, **Settings → Environments → New environment**, name `pypi`. Add
+   yourself under *Required reviewers*, and under *Deployment branches and tags*
+   allow only tags `v2.*`.
+2. On [pypi.org](https://pypi.org), make an account with two-factor
+   authentication.
+3. There, open **Publishing** in the sidebar of your account and add a pending
+   publisher for GitHub: project `platypus-client`, owner `WangYihang`,
+   repository `Platypus`, workflow `pypi.yaml`, environment `pypi`.
+
+A pending publisher does not reserve the name: that happens with the first
+upload.
 
 ### Try it first
 

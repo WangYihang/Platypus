@@ -84,7 +84,7 @@ func openBoth(t *testing.T, server *Session, atAgent chan net.Conn) (net.Conn, n
 	if err != nil {
 		t.Fatal(err)
 	}
-	return st.(net.Conn), <-atAgent
+	return st.(*boundStream).ReadWriteCloser.(net.Conn), <-atAgent
 }
 
 // settled waits until nothing is under way any more.

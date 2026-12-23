@@ -1149,7 +1149,7 @@ const docTemplate = `{
                         }
                     },
                     "429": {
-                        "description": "too many failed attempts; Retry-After says how long to wait",
+                        "description": "too many attempts; Retry-After says how long to wait",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -1224,6 +1224,12 @@ const docTemplate = `{
                         "description": "the current password is wrong",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong passwords; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -2727,7 +2733,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Dispatches the same plugin_call to every agent_id in parallel.\nPer-agent failures (offline / app error) appear in the corresponding\nresult row's ` + "`" + `error` + "`" + ` field; the HTTP status is 200 unless the request\nbody itself was malformed (400) or one of the listed agents is not in\nthe project (403).",
+                "description": "Dispatches the same plugin_call to every agent_id in parallel.\nPer-agent failures (offline / app error) appear in the corresponding\nresult row's ` + "`" + `error` + "`" + ` field; the HTTP status is 200 unless the request\nbody itself was malformed (400) or one of the listed agents is not in\nthe project (403).\nNeeds rpc:invoke, and for a method of a system plugin the permission of\nthe matching operation too (docs/permissions.md). A method whose result\nthe inventory policy masks, or that only the server calls, is a 403.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2771,7 +2777,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "agent not in project",
+                        "description": "agent not in project, a missing permission, or a method that cannot be called generically",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -3097,6 +3103,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "408": {
+                        "description": "the caller's access ended while it ran",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3618,6 +3630,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "408": {
+                        "description": "the caller's access ended while it ran",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "416": {
                         "description": "the range is not in the file",
                         "schema": {
@@ -3881,6 +3899,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "408": {
+                        "description": "the caller's access ended while it ran",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "502": {
                         "description": "the agent failed, for example because there is no such file",
                         "schema": {
@@ -3897,7 +3921,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs files:read.",
+                "description": "Needs files:read. The entry is what the path leads to; link_to, set when the path\nitself is a link, is the file that an upload to it would replace.",
                 "produces": [
                     "application/json"
                 ],
@@ -3937,6 +3961,9 @@ const docTemplate = `{
                             "properties": {
                                 "entry": {
                                     "$ref": "#/definitions/internal_api.RestFileEntry"
+                                },
+                                "link_to": {
+                                    "type": "string"
                                 }
                             }
                         }
@@ -4071,7 +4098,7 @@ const docTemplate = `{
                         }
                     },
                     "408": {
-                        "description": "canceled with cancel_transfer",
+                        "description": "canceled with cancel_transfer, or the caller's access ended",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -4348,6 +4375,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "408": {
+                        "description": "the caller's access ended while it ran; the part does not count",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "409": {
                         "description": "the upload is at another position, or was given other bytes (code upload_position)",
                         "schema": {
@@ -4356,6 +4389,12 @@ const docTemplate = `{
                     },
                     "410": {
                         "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "413": {
+                        "description": "larger than any part",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -4554,6 +4593,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "408": {
+                        "description": "the caller's access ended while it ran",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -5629,7 +5674,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the\nsettings of the kind are required; it starts on. The settings are stored encrypted and never\nreturned. A URL must be https:// and lead to a public address, or to one that the\nserver's operator allowed with --alert-channel-allow. A project may have 20.",
+                "description": "Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the\nsettings of the kind are required; it starts on. The settings are stored encrypted and never\nreturned. A URL must be https:// and lead to a public address, or to one that the\nserver's operator allowed with --allow-internal-address. A project may have 20.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14611,6 +14656,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -15461,7 +15512,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Matches command history over the project's live hosts, newest first,\nunder inventory:history and each host's redaction. Entries matched\nonly inside a masked part are withheld and excluded from the total.",
+                "description": "Matches command history over the project's live hosts, newest first,\nunder inventory:history and each host's redaction. Text that is masked\nis not searched.",
                 "produces": [
                     "application/json"
                 ],
@@ -17417,7 +17468,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Starts a fresh job (a new round) when due: once, hourly, daily or\nweekly, for one agent or (agent_id \"\") every approved host in the\nproject. A firing is skipped for an agent whose previous job is\nstill active.",
+                "description": "Starts a fresh job (a new round) when due: once, hourly, daily or\nweekly, for one agent or (agent_id \"\") every approved host in the\nproject. A firing is skipped for an agent whose previous job is\nstill active. Needs what starting the job needs.",
                 "consumes": [
                     "application/json"
                 ],
@@ -17461,7 +17512,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "agent not in project",
+                        "description": "agent not in project, a missing permission, or a method that cannot run as a job",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -17605,7 +17656,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Starts a server-driven, segmented plugin job on one agent. The server\ninvokes the plugin repeatedly, passing the continuation token the\nprevious segment returned, until a segment returns no continuation.\nAt most one running/paused job may exist per (agent, plugin, method).",
+                "description": "Starts a server-driven, segmented plugin job on one agent. The server\ninvokes the plugin repeatedly, passing the continuation token the\nprevious segment returned, until a segment returns no continuation.\nAt most one running/paused job may exist per (agent, plugin, method).\nNeeds rpc:invoke, and for a method of a system plugin the permission of\nthe matching operation too (docs/permissions.md).",
                 "consumes": [
                     "application/json"
                 ],
@@ -17649,7 +17700,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "agent not in project",
+                        "description": "agent not in project, a missing permission, or a method that cannot run as a job",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -19226,6 +19277,7 @@ const docTemplate = `{
                 "not_found",
                 "offline",
                 "canceled",
+                "request_timeout",
                 "conflict",
                 "gone",
                 "too_large",
@@ -19243,6 +19295,7 @@ const docTemplate = `{
                 "publisher_not_trusted",
                 "publisher_key_conflict",
                 "scope_change_needs_approval",
+                "manifest_not_signed",
                 "plugin_not_installed",
                 "upload_position",
                 "no_space"
@@ -19256,6 +19309,7 @@ const docTemplate = `{
                 "CodeGone": "It existed and was removed for good.",
                 "CodeInternal": "The server failed. Its log says why.",
                 "CodeInvalidArgument": "The request is malformed or a value is not allowed.",
+                "CodeManifestNotSigned": "The plugin's signature does not cover plugin.yaml.",
                 "CodeNeedsAgentUpgrade": "The agent is too old for this plugin or job (missing).",
                 "CodeNoSpace": "The host's disk has no room for it.",
                 "CodeNotConfigured": "The server is not set up for this.",
@@ -19266,6 +19320,7 @@ const docTemplate = `{
                 "CodePublisherNotTrusted": "The server does not trust the plugin's publisher (key_id).",
                 "CodeRangeNotSatisfiable": "The requested byte range is outside the file.",
                 "CodeRateLimited": "Too many requests.",
+                "CodeRequestTimeout": "The request body did not arrive in time.",
                 "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
                 "CodeTimeout": "No answer in time.",
                 "CodeTooLarge": "The request is larger than the server accepts.",
@@ -19284,6 +19339,7 @@ const docTemplate = `{
                 "It does not exist, or the caller may not know that it does.",
                 "The host's agent is not connected.",
                 "Somebody canceled the transfer.",
+                "The request body did not arrive in time.",
                 "The current state does not allow this.",
                 "It existed and was removed for good.",
                 "The request is larger than the server accepts.",
@@ -19301,6 +19357,7 @@ const docTemplate = `{
                 "The server does not trust the plugin's publisher (key_id).",
                 "The server knows this key id with another key (key_id).",
                 "The plugin asks for more than before (scope_change).",
+                "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it."
@@ -19313,6 +19370,7 @@ const docTemplate = `{
                 "CodeNotFound",
                 "CodeOffline",
                 "CodeCanceled",
+                "CodeRequestTimeout",
                 "CodeConflict",
                 "CodeGone",
                 "CodeTooLarge",
@@ -19330,6 +19388,7 @@ const docTemplate = `{
                 "CodePublisherNotTrusted",
                 "CodePublisherKeyConflict",
                 "CodeScopeChangeNeedsApproval",
+                "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
                 "CodeUploadPosition",
                 "CodeNoSpace"
@@ -19373,17 +19432,11 @@ const docTemplate = `{
                     }
                 },
                 "config_defaults": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "config_schema": {
                     "description": "ConfigSchema, ConfigDefaults, ConfigSecretFields, and\nConfigSchemaVersion surface the manifest's config block so the\nFE can render a schema-driven editor and so server-side\nvalidation has the schema available without re-fetching the\nmanifest. All four are absent for plugins that don't declare a\nconfig block — the FE renders no config form in that case and\nthe validator allows empty configs only.\n\nSchema and Defaults are pass-through json.RawMessage. The\ncatalog ingester normalises the YAML into JSON; the FE feeds\nthese into ajv / RJSF directly.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "config_schema_version": {
                     "type": "integer"
@@ -23198,10 +23251,7 @@ const docTemplate = `{
                     ]
                 },
                 "snapshot": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "updated_at_unix": {
                     "type": "integer"
@@ -26713,6 +26763,10 @@ const docTemplate = `{
         "github_com_WangYihang_Platypus_internal_operations.UploadTarget": {
             "type": "object",
             "properties": {
+                "link_to": {
+                    "description": "LinkTo is set when the path itself is a link: the file it leads to,\nwhich is the one that is replaced.",
+                    "type": "string"
+                },
                 "modified_at": {
                     "type": "string"
                 },
@@ -28089,10 +28143,7 @@ const docTemplate = `{
             "properties": {
                 "config_overrides": {
                     "description": "ConfigOverrides holds the operator's deltas over the manifest's\nschema defaults. json.RawMessage so we never round-trip through\na Go-typed AST: the schema is plugin-author-controlled, so the\nserver passes the bytes through and validates against the schema\nelsewhere.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "granted_capabilities": {
                     "description": "GrantedCapabilities uses the typed CapabilityID so the\ncompiler catches unknown families everywhere a PluginSpec\nis constructed in Go. The on-the-wire JSON shape is the\nsame ` + "`" + `[\"fs.read\", ...]` + "`" + ` array — encoding/json marshals\nstring-derived types as plain strings, so existing\nconsumers see no diff.",
@@ -28857,10 +28908,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "stderr": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "stderr_bytes": {
                     "type": "integer"
@@ -28869,10 +28918,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "stdout": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "stdout_bytes": {
                     "type": "integer"
@@ -28898,10 +28945,8 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "payload": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 },
                 "plugin_id": {
                     "type": "string"
@@ -28935,10 +28980,8 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "payload": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string",
+                    "format": "base64"
                 }
             }
         },
@@ -29475,7 +29518,7 @@ const docTemplate = `{
                     "description": "Auditors travels as the raw JSON the storage layer keeps; the\nshape (id/category/status/error/elapsed_ms/leak_count/coverage,\nsee configAuditorRow) matches the agent's AuditorResult proto.",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "type": "object"
                     }
                 },
                 "elapsed_ms": {
@@ -31743,7 +31786,7 @@ const docTemplate = `{
                     "description": "Checks travels as the raw JSON array stored on the row — the\nshape (id/category/status/error/elapsed_ms/finding_count)\nmatches the agent's CheckResult proto and the UI consumes it\ndirectly. We use json.RawMessage so the server doesn't pay\nthe unmarshal/remarshal cost on a payload it doesn't touch.",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "type": "object"
                     }
                 },
                 "elapsed_ms": {
@@ -32643,7 +32686,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Platypus API",
-	Description:      "REST API for managing agent sessions, file transfer, and tunnels.\nAuthenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.\nErrors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal.",
+	Description:      "REST API for managing agent sessions, file transfer, and tunnels.\nAuthenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.\nErrors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal, and one that takes a body 413 too_large or 408 request_timeout.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

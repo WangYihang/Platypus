@@ -68,6 +68,24 @@ describe("uploadFile", () => {
         expect(server.files.get("/d/a +b.bin")).toHaveLength(5);
     });
 
+    it.each([5, 9 * MiB])("says which file a link leads to, for %i bytes", async (size) => {
+        server.links.set("/d/a +b.bin", "/etc/real");
+        server.files.set("/etc/real", new Uint8Array(3));
+        const confirmReplace = vi.fn().mockResolvedValue(true);
+        expect(await uploadFile({ ...opts(size), confirmReplace })).toBe(true);
+        expect(confirmReplace).toHaveBeenCalledTimes(1);
+        expect(confirmReplace.mock.calls[0][0]).toMatchObject({ path: "/d/a +b.bin", target: { link_to: "/etc/real" } });
+        expect(server.files.get("/etc/real")).toHaveLength(size);
+    });
+
+    it.each([5, 9 * MiB])("fails without a question when a link leads to no file, for %i bytes", async (size) => {
+        server.links.set("/d/a +b.bin", "/etc/gone");
+        const confirmReplace = vi.fn();
+        await expect(uploadFile({ ...opts(size), confirmReplace })).rejects.toThrow();
+        expect(confirmReplace).not.toHaveBeenCalled();
+        expect(server.files.size).toBe(0);
+    });
+
     it("does not ask when nothing is there", async () => {
         const confirmReplace = vi.fn();
         await uploadFile({ ...opts(5), confirmReplace });

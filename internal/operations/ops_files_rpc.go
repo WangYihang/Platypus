@@ -28,6 +28,9 @@ type FsStatResult struct {
 	Entry FileEntry `json:"entry"`
 	// Raw is the agent's entry as the HTTP API renders it.
 	Raw *v2pb.FileEntry `json:"-"`
+	// LinkTo is the file that an upload would write, when the path itself
+	// is a link to one.
+	LinkTo string `json:"-"`
 }
 
 // FsRemoveRequest deletes a path on a host.
@@ -138,7 +141,7 @@ func (s *Service) fsStat(ctx context.Context, c *Call, req *FsStatRequest) (*FsS
 		}
 		return nil, err
 	}
-	return &FsStatResult{Entry: fileEntry(st.GetEntry()), Raw: st.GetEntry()}, nil
+	return &FsStatResult{Entry: fileEntry(st.GetEntry()), Raw: st.GetEntry(), LinkTo: st.GetLinkTo()}, nil
 }
 
 func (s *Service) fsRemove(ctx context.Context, c *Call, req *FsRemoveRequest) (*Done, error) {

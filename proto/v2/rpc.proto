@@ -178,6 +178,9 @@ message StatRequest  { string path = 1; }
 message StatResponse {
   FileEntry entry = 1;
   string error = 2;
+  // When the path itself is a link to something that exists: what an
+  // upload to the path would write. Empty where uploads are not allowed.
+  string link_to = 3;
 }
 
 message DeleteRequest  { string path = 1; bool recursive = 2; }

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"slices"
 	"testing"
+	"testing/iotest"
 
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -96,5 +98,51 @@ func TestWriteFrame_RejectsOversizedMessage(t *testing.T) {
 	}
 	if buf.Len() != 0 {
 		t.Fatalf("WriteFrame emitted %d bytes despite error", buf.Len())
+	}
+}
+
+// firstReads notes the sizes a reader is asked for.
+type firstReads struct {
+	r     io.Reader
+	sizes []int
+}
+
+func (f *firstReads) Read(p []byte) (int, error) {
+	f.sizes = append(f.sizes, len(p))
+	return f.r.Read(p)
+}
+
+// Room for a frame is made as it arrives, whatever length it announces.
+func TestReadFrame_GrowsWithWhatArrives(t *testing.T) {
+	const length = FrameMaxBytes
+	for _, sent := range []int{0, 10, 40 << 10, 200 << 10} {
+		r := &firstReads{r: io.MultiReader(
+			bytes.NewReader([]byte{length >> 24, length >> 16 & 0xff, length >> 8 & 0xff, length & 0xff}),
+			bytes.NewReader(make([]byte, sent)))}
+		if err := ReadFrame(r, &v2pb.StreamHeader{}); !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("%d bytes sent: %v", sent, err)
+		}
+		if most := max(2*sent, 32<<10); slices.Max(r.sizes) > most {
+			t.Errorf("%d bytes sent: made room for %d, want at most %d", sent, slices.Max(r.sizes), most)
+		}
+	}
+}
+
+// Frames of every size arrive whole, also in small pieces.
+func TestReadFrame_Sizes(t *testing.T) {
+	for _, n := range []int{0, 1, 32<<10 - 10, 32 << 10, 64<<10 + 1, 700_000, FrameMaxBytes - 16} {
+		in := &v2pb.StreamHeader{Metadata: bytes.Repeat([]byte("ab"), n/2)}
+		var buf bytes.Buffer
+		if err := WriteFrame(&buf, in); err != nil {
+			t.Fatal(err)
+		}
+		buf.WriteString("next")
+		var out v2pb.StreamHeader
+		if err := ReadFrame(iotest.HalfReader(&buf), &out); err != nil || !bytes.Equal(out.Metadata, in.Metadata) {
+			t.Errorf("%d bytes: got %d, %v", len(in.Metadata), len(out.Metadata), err)
+		}
+		if buf.String() != "next" {
+			t.Errorf("%d bytes: %d bytes left", n, buf.Len())
+		}
 	}
 }

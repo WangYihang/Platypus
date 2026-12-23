@@ -129,8 +129,12 @@ collapse into one.
 
 ## REST API
 
-Reads need the project viewer role. Starting, cancelling and managing
-schedules need the operator role.
+Reads need `hosts:read`. Cancelling a job and deleting a schedule need
+`rpc:invoke`. Starting a job and creating a schedule need it too and, for
+a method of a system plugin, the permission of the matching operation
+([permissions](../permissions.md#calling-a-plugin-by-id-and-method)):
+`hosts:scan` for `config_audit`. A schedule whose creator no longer
+holds them is disabled when it fires.
 
 | Method   | Path                                                 | Purpose                                            |
 |----------|------------------------------------------------------|----------------------------------------------------|

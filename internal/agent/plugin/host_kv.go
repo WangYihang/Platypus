@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	extism "github.com/extism/go-sdk"
 )
@@ -15,7 +16,8 @@ import (
 // store on disk, scoped to <stateDir>/kv/<key>. Sufficient for caching
 // last-seen state across invocations or keeping rolling counters; not
 // a database. Backed by a plain file-per-key layout — atomic on rename,
-// no compaction, no eviction.
+// no compaction, no eviction. A plugin may keep maxKVKeys keys and
+// maxKVBytes in all.
 //
 // Capability gate: CapKV. The validKVKey check is what keeps a
 // malicious plugin from escaping the per-plugin namespace via
@@ -75,11 +77,60 @@ func (pctx *pluginCtx) hostKVPut(_ context.Context, p *extism.CurrentPlugin, sta
 		returnEnvelope(p, stack, failed("mkdir: "+err.Error()))
 		return
 	}
+	kvMu.Lock()
+	defer kvMu.Unlock()
+	if err := kvRoom(dir, key, int64(len(val)), maxKVKeys, maxKVBytes); err != nil {
+		returnEnvelope(p, stack, failed(err.Error()))
+		return
+	}
 	if err := writeKVFile(dir, key, val); err != nil {
 		returnEnvelope(p, stack, failed(err.Error()))
 		return
 	}
 	returnEnvelope(p, stack, envelope{Ok: true})
+}
+
+const (
+	maxKVKeys  = 1024
+	maxKVBytes = 64 << 20
+)
+
+// kvMu makes counting and writing one step: calls of a plugin run at
+// once. Puts are rare and small, so all plugins share it.
+var kvMu sync.Mutex
+
+// kvRoom says why a value of size bytes for key does not fit in dir
+// anymore. A plugin that is over a limit may still replace a value by
+// one that is not larger.
+func kvRoom(dir, key string, size int64, maxKeys int, maxBytes int64) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("read_dir: %w", err)
+	}
+	keys, total, old := 0, int64(0), int64(-1)
+	for _, e := range entries {
+		fi, err := e.Info()
+		if err != nil {
+			continue
+		}
+		total += fi.Size()
+		if strings.HasPrefix(e.Name(), ".") {
+			continue // a write under way, or one that a crash left
+		}
+		keys++
+		if e.Name() == key {
+			old = fi.Size()
+		}
+	}
+	switch {
+	case size <= old:
+		return nil
+	case old < 0 && keys >= maxKeys:
+		return fmt.Errorf("store_full: max %d keys", maxKeys)
+	case total-max(old, 0)+size > maxBytes:
+		return fmt.Errorf("store_full: max %d bytes in all", maxBytes)
+	}
+	return nil
 }
 
 // writeKVFile replaces dir/key with val atomically. The temp file

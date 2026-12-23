@@ -189,7 +189,12 @@ func TestUpload_ACLThatCannotBeKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
-	if err := takeAttrs(f, h.path("src")); !errors.Is(err, unix.ENOTSUP) {
+	d, err := openUploadDir(h.path("src"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if err := takeAttrs(f, d, "src"); !errors.Is(err, unix.ENOTSUP) {
 		t.Fatalf("got %v, want ENOTSUP", err)
 	}
 }

@@ -50,8 +50,8 @@ for (const width of [1440, 390]) {
         const view = page.getByTestId("hosts-view-switch");
         const sub = page.getByRole("navigation", { name: "Hosts pages" });
         await expect(page.getByTestId("hosts-table").getByText("web-fra-01").first()).toBeVisible();
-        // The font comes after the page and is a little narrower.
-        await page.waitForFunction(() => [...document.fonts].some((f) => f.family.replaceAll(`"`, "") === "Geist" && f.status === "loaded"));
+        // The fonts come after the data and change widths a little.
+        await page.waitForFunction(() => [...document.fonts].some((f) => /^"?Geist"?$/.test(f.family) && f.status === "loaded"));
         const at = await view.boundingBox();
         await expect(view.getByRole("tab", { name: "List" })).toHaveAttribute("aria-selected", "true");
         // Neither the snapshot nor the graph library.

@@ -178,7 +178,7 @@ type scanResponse struct {
 	// matches the agent's CheckResult proto and the UI consumes it
 	// directly. We use json.RawMessage so the server doesn't pay
 	// the unmarshal/remarshal cost on a payload it doesn't touch.
-	ChecksRaw json.RawMessage `json:"checks"`
+	ChecksRaw json.RawMessage `json:"checks" swaggertype:"array,object"`
 }
 
 type scanSummaryResponse struct {

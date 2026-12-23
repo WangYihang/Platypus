@@ -72,15 +72,10 @@ func registerFileUploads(routes *gin.RouterGroup, deps FileArchiveDeps) {
 
 // uploadHost is openHostFiles for a request of an upload that goes on:
 // the caller's access is checked again each time.
-func uploadHost(c *gin.Context, deps FileArchiveDeps) (*operations.HostFiles, string, bool) {
+func uploadHost(c *gin.Context, deps FileArchiveDeps) (files *operations.HostFiles, userID string, done func(), ok bool) {
 	caller := restCaller(c)
-	files, err := deps.ops.FsUpload.Do(c.Request.Context(), caller,
-		&operations.HostFilesRequest{HostTarget: restAgentTarget(c), GoesOn: true})
-	if err != nil {
-		writeError(c, err)
-		return nil, "", false
-	}
-	return files, caller.UserID, true
+	files, done, ok = openHost(c, deps.ops.FsUpload, caller, &operations.HostFilesRequest{HostTarget: restAgentTarget(c), GoesOn: true})
+	return files, caller.UserID, done, ok
 }
 
 // startFileUpload handles POST /fs/uploads.
@@ -109,10 +104,11 @@ func uploadHost(c *gin.Context, deps FileArchiveDeps) (*operations.HostFiles, st
 func startFileUpload(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller := restCaller(c)
-		files, ok := openHostFiles(c, deps.ops.FsUpload, caller, "")
+		files, done, ok := openHostFiles(c, deps.ops.FsUpload, caller, "")
 		if !ok {
 			return
 		}
+		defer done()
 		var req uploadStartBody
 		if err := c.ShouldBindJSON(&req); err != nil {
 			badRequest(c, "invalid body: %s", err)
@@ -122,7 +118,7 @@ func startFileUpload(deps FileArchiveDeps) gin.HandlerFunc {
 			ID: deps.IDGenerator(), Path: req.Path, FileName: req.FileName, Size: req.Size, Mkdirs: req.Mkdirs, Replace: req.Replace,
 		})
 		if err != nil {
-			writeError(c, err)
+			writeCutError(c, err)
 			return
 		}
 		c.JSON(http.StatusCreated, st)
@@ -147,10 +143,11 @@ func startFileUpload(deps FileArchiveDeps) gin.HandlerFunc {
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id} [get]
 func fileUploadStatus(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, userID, ok := uploadHost(c, deps)
+		files, userID, done, ok := uploadHost(c, deps)
 		if !ok {
 			return
 		}
+		defer done()
 		st, err := deps.Uploads.Status(c.Request.Context(), files.Host, userID, c.Param("id"))
 		if err != nil {
 			writeError(c, err)
@@ -181,8 +178,10 @@ func fileUploadStatus(deps FileArchiveDeps) gin.HandlerFunc {
 // @Failure     400 {object} errorJSON "wrong length, or the bytes do not match Content-Digest"
 // @Failure     403 {object} deniedJSON "missing files:write, or somebody else's upload"
 // @Failure     404 {object} errorJSON "no such upload to this host, or the agent is offline"
+// @Failure     408 {object} errorJSON "the caller's access ended while it ran; the part does not count"
 // @Failure     409 {object} uploadPositionJSON "the upload is at another position, or was given other bytes (code upload_position)"
 // @Failure     410 {object} errorJSON "the upload has ended"
+// @Failure     413 {object} errorJSON "larger than any part"
 // @Failure     502 {object} errorJSON "the agent failed"
 // @Failure     504 {object} errorJSON "nothing was sent for a minute"
 // @Failure     507 {object} errorJSON "no room on the host; make room and send the part again"
@@ -190,10 +189,11 @@ func fileUploadStatus(deps FileArchiveDeps) gin.HandlerFunc {
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id} [put]
 func fileUploadPart(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, userID, ok := uploadHost(c, deps)
+		files, userID, done, ok := uploadHost(c, deps)
 		if !ok {
 			return
 		}
+		defer done()
 		offset, err := strconv.ParseInt(c.Query("offset"), 10, 64)
 		if err != nil {
 			badRequest(c, "offset must be a number")
@@ -208,7 +208,7 @@ func fileUploadPart(deps FileArchiveDeps) gin.HandlerFunc {
 			ID: c.Param("id"), Offset: offset, Chain: c.Query("chain"), Length: c.Request.ContentLength, Digest: digest,
 		}, newUploadBody(c))
 		if err != nil {
-			writeError(c, err)
+			writeCutError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, st)
@@ -239,10 +239,11 @@ func fileUploadPart(deps FileArchiveDeps) gin.HandlerFunc {
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/uploads/{id}/finish [post]
 func finishFileUpload(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, userID, ok := uploadHost(c, deps)
+		files, userID, done, ok := uploadHost(c, deps)
 		if !ok {
 			return
 		}
+		defer done()
 		var req uploadFinishBody
 		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
 			badRequest(c, "invalid body: %s", err)
@@ -355,12 +356,15 @@ func uploadWhole(ctx context.Context, c *gin.Context, deps FileArchiveDeps, file
 		return true
 	}
 	status := storage.TransferStatusFailed
-	switch operations.KindOf(err) {
-	case apierror.CodeCanceled, apierror.CodeInvalidArgument: // the client stopped sending
+	switch kind := operations.KindOf(err); {
+	case kind == apierror.CodeCanceled, kind == apierror.CodeInvalidArgument, // the client stopped sending
+		operations.AccessEnded(ctx), errors.Is(err, context.Canceled):
 		status = storage.TransferStatusCanceled
 	}
-	finalizeUpload(deps, ft, status, sent, err.Error(), dst)
-	writeError(c, err)
+	// Not statusFromCtx: the HTTP server ends the context also when the
+	// agent's refusal stops the reading of the body.
+	finalizeUpload(deps, ft, status, sent, endReason(ctx, err), dst)
+	writeCutError(c, err)
 	return true
 }
 

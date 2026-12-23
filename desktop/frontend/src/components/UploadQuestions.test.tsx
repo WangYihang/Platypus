@@ -21,6 +21,25 @@ it("asks one question after another", async () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
+it("names the file that a link leads to, for each file", async () => {
+    render(<UploadQuestions />);
+    const target = { size: 2048, modified_at: "2026-12-01T00:00:00Z" };
+    const first = askReplace({ path: "/d/config", target: { ...target, link_to: "/etc/app/config.yml" }, changed: false });
+    const second = askReplace({ path: "/d/hosts", target: { ...target, link_to: "/etc/hosts" }, changed: true });
+    const plain = askReplace({ path: "/d/plain", target, changed: false });
+    expect(await screen.findByRole("alertdialog", { name: "Replace config?" })).toHaveTextContent(
+        "/d/config is a link: this replaces /etc/app/config.yml (2.0 KiB",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Replace" }));
+    expect(await first).toBe(true);
+    expect(await screen.findByRole("alertdialog", { name: /hosts changed during/ })).toHaveTextContent("this replaces /etc/hosts");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await second).toBe(false);
+    expect(await screen.findByRole("alertdialog", { name: "Replace plain?" })).not.toHaveTextContent("is a link");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await plain).toBe(false);
+});
+
 it("asks before the page is left while an upload runs, and only then", async () => {
     const leave = () => {
         const e = new Event("beforeunload", { cancelable: true });

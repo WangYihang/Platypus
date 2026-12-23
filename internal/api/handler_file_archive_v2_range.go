@@ -111,7 +111,7 @@ func serveFsReadRange(
 	if spec.kind == rangeKindSuffix {
 		peek, err := openFileRead(c.Request.Context(), files, path, "fs-read-peek-"+agentID, 0, 1)
 		if err != nil {
-			writeError(c, err)
+			writeCutError(c, err)
 			return
 		}
 		peek.close()
@@ -143,7 +143,7 @@ func serveFsReadRange(
 
 	file, err := openFileRead(c.Request.Context(), files, path, "fs-read-range-"+agentID, offset, length)
 	if err != nil {
-		writeError(c, err)
+		writeCutError(c, err)
 		return
 	}
 	defer file.close()

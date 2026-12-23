@@ -16,30 +16,33 @@ const (
 	attrMaxSize = 64 << 10 // the kernel's limit
 )
 
-// takeAttrs gives f the SELinux label and the ACL of the file at
-// target: without them a service may no longer read its own file.
+// takeAttrs gives f the SELinux label and the ACL of the file called name
+// in d: without them a service may no longer read its own file.
 // Capabilities stay behind, as setuid does (see dress).
-func takeAttrs(f *os.File, target string) error {
+func takeAttrs(f *os.File, d *uploadDir, name string) error {
+	// There is no call for a name in an open folder, but this path leads
+	// through it.
+	target := fmt.Sprintf("/proc/self/fd/%d/%s", d.fd, name)
 	fd := int(f.Fd())
-	for _, name := range []string{attrSELinux, attrACL} {
-		want, err := readAttr(func(b []byte) (int, error) { return unix.Lgetxattr(target, name, b) })
+	for _, attr := range []string{attrSELinux, attrACL} {
+		want, err := readAttr(func(b []byte) (int, error) { return unix.Lgetxattr(target, attr, b) })
 		if err != nil {
-			return fmt.Errorf("read %s: %w", name, err)
+			return fmt.Errorf("read %s: %w", attr, err)
 		}
-		have, err := readAttr(func(b []byte) (int, error) { return unix.Fgetxattr(fd, name, b) })
+		have, err := readAttr(func(b []byte) (int, error) { return unix.Fgetxattr(fd, attr, b) })
 		if err != nil {
-			return fmt.Errorf("read %s: %w", name, err)
+			return fmt.Errorf("read %s: %w", attr, err)
 		}
 		switch {
 		case bytes.Equal(want, have):
 		case want != nil:
-			err = unix.Fsetxattr(fd, name, want, 0)
-		case name == attrACL:
+			err = unix.Fsetxattr(fd, attr, want, 0)
+		case attr == attrACL:
 			// Inherited from the folder; the old file had none.
-			err = unix.Fremovexattr(fd, name)
+			err = unix.Fremovexattr(fd, attr)
 		}
 		if err != nil {
-			return fmt.Errorf("set %s: %w", name, err)
+			return fmt.Errorf("set %s: %w", attr, err)
 		}
 	}
 	return nil
@@ -59,11 +62,11 @@ func readAttr(get func([]byte) (int, error)) ([]byte, error) {
 	return b[:n], nil
 }
 
-// stableInodes reports whether a file at path keeps its inode number.
+// stableInodes reports whether files in d keep their inode numbers.
 // FUSE and SMB mounts may make up a new one each time they look.
-func stableInodes(path string) bool {
+func (d *uploadDir) stableInodes() bool {
 	var st unix.Statfs_t
-	if err := unix.Statfs(path, &st); err != nil {
+	if err := unix.Fstatfs(d.fd, &st); err != nil {
 		return false
 	}
 	// The field's type differs between architectures.

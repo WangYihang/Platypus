@@ -22,15 +22,15 @@ func TestFSListEntry_Owner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := newFSListEntry(path, info)
+	e := newFSListEntry(info, nil)
 	if e.UID == nil || e.GID == nil || int(*e.UID) != os.Getuid() || int(*e.GID) != os.Getgid() {
 		t.Fatalf("owner = %v/%v, want %d/%d", e.UID, e.GID, os.Getuid(), os.Getgid())
 	}
-	entries, err := os.ReadDir(dir)
+	page, err := listDirPageAt(dir, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := dirEntriesToList(dir, entries)
+	list := page.Entries
 	if len(list) != 1 || list[0].UID == nil || *list[0].UID != *e.UID {
 		t.Fatalf("listdir entry = %+v", list)
 	}

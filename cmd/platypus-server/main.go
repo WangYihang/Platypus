@@ -4,7 +4,7 @@
 // @version         1.0
 // @description     REST API for managing agent sessions, file transfer, and tunnels.
 // @description     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.
-// @description     Errors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal.
+// @description     Errors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal, and one that takes a body 413 too_large or 408 request_timeout.
 // @BasePath        /
 // @securityDefinitions.apikey BearerAuth
 // @in   header
@@ -98,6 +98,7 @@ func main() {
 		log.L.Warn("log_file_open_failed", "path", cfg.LogFile, "error", logFileErr.Error())
 	}
 	api.SetDevMode(cfg.Dev)
+	api.SetMaxRequestSize(int64(cfg.MaxRequestSize) << 20)
 	log.L.Info("server_starting", "version", version.Version,
 		"data_dir", cfg.DataDir,
 		"listen", cfg.Listen,
@@ -138,6 +139,8 @@ func main() {
 	// (enrollment, PKI, install tokens). Distributor / REST / agent
 	// all share the same handle.
 	dsn := cfg.DatabaseDSN()
+	storage.WarnOpenDataDir(cfg.DataDir)
+	storage.SecureSQLiteFiles(dsn)
 	db, err := storage.OpenURL(dsn)
 	if err != nil {
 		log.Error("open database: %v", err)
@@ -511,7 +514,7 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *clu
 // newAlertChannels builds the sender of alert channels. config.Options.Check
 // has checked the settings.
 func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
-	allowed, _ := notify.ParseAllowed(cfg.AlertChannelAllow)
+	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress)
 	proxies, _ := notify.ParseProxies(cfg.AlertChannelProxy)
 	channels := alerts.NewChannels(db, notify.NewWebhookClient(allowed), cfg.WebURL, log.L)
 	channels.Proxies, channels.ServerBot, channels.TelegramAPI = proxies, cfg.FeishuWebhook, cfg.TelegramAPIURL
@@ -522,7 +525,7 @@ func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
 	if len(proxies) > 0 {
 		log.L.Info("alert_channel_proxy_enabled", "channels", proxies.String())
 	} else if len(allowed.Names) > 0 {
-		log.L.Warn("alert_channel_allow_names_unused", "names", allowed.Names,
+		log.L.Warn("allow_internal_address_names_unused", "names", allowed.Names,
 			"hint", "a host name in "+notify.AllowFlag+" does nothing without "+notify.ProxyFlag+"; allow the address instead")
 	}
 	return channels
@@ -579,6 +582,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
 		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
+	cl.sharedLogins(authH, db)
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
 	// response goes out (#439).
@@ -744,7 +748,9 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// the file:// bundle its publisher sidecar writes under the data
 	// volume; --dev auto-detects that bundle (see resolvePluginIndex).
 	pluginIndexURL := resolvePluginIndex(cfg)
-	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL)
+	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
+	pluginHTTP := notify.NewFetchClient(pluginIndexURL, allowed, 90*time.Second)
+	pluginCatalog := corepluginpkg.New(db.DB, pluginIndexURL).WithHTTPClient(pluginHTTP)
 	metrics.SetPluginCatalogue(pluginCatalogue(systemBundle, pluginCatalog))
 
 	// Periodic refresh worker. Pulls indexURL on a tick so the
@@ -783,7 +789,7 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 					WasmSHA256Hex:   row.WasmSHA256Hex,
 				}, true, nil
 			}),
-			api.NewHTTPArtefactFetcher(),
+			api.NewHTTPArtefactFetcher(pluginHTTP, pluginIndexURL),
 		).
 		// System bundle: per-host plugin install for the wasm
 		// system plugins. Resolved above to either the operator's

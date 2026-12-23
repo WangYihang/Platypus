@@ -141,7 +141,7 @@ Under `/api/v1/projects/{project_id}`, described in full in
 | `POST /inspections` | `name`, `checks` and optionally `scope` (`tag`, `not_tag`), `schedule` and `only_new_failures` |
 | `PATCH /inspections/{id}` | The same fields. `checks`, `scope` and `schedule` are replaced as a whole |
 | `DELETE /inspections/{id}` | With its runs |
-| `POST /inspections/{id}/run` | Starts a run. 409 while one is running |
+| `POST /inspections/{id}/run` | Starts a run, rate limited as collections are. 409 while one is running |
 | `GET /inspections/{id}/runs` | The latest first, with the number of hosts by result |
 | `GET /inspection_runs/{id}` | One run, with what is gone since the one before |
 | `GET /inspection_runs/{id}/results` | By host and check; filter by `result`, `check`, `change`, `host_id` and `q` (name of the host) |

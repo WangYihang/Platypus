@@ -506,6 +506,17 @@ func TestRunner_TransientErrorsRetryThenFail(t *testing.T) {
 	}
 }
 
+func TestRunner_PanicIsAFailedSegment(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, 1)
+	f.inv.fail = func(int, Segment) error { panic("unexpected answer") }
+	j := f.start(t)
+	f.step()
+	if got := f.job(t, j.ID); got.State != storage.ResumableStatePaused || got.ConsecutiveFailures != 1 {
+		t.Fatalf("job = %+v", got)
+	}
+}
+
 func TestRunner_MaxSegmentsGuard(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, 1000)

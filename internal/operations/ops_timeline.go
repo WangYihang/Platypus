@@ -51,7 +51,7 @@ type HostTimelineRequest struct {
 	HostTarget
 	Sources    []string `json:"sources,omitempty" jsonschema:"Only these: changes, logins, failed_logins, commands, connections, alerts, platypus (what people did through Platypus). Default: all you may read but failed_logins."`
 	Severities []string `json:"severities,omitempty" jsonschema:"critical, high, medium, low or info. Leaves only changes and alerts."`
-	Kinds      []string `json:"change_kinds,omitempty" jsonschema:"Only changes of these inventory kinds: autostart, containers, environment, ssh_audit."`
+	Kinds      []string `json:"change_kinds,omitempty" jsonschema:"Only changes of these inventory kinds: autostart, containers, credential_files, developer_tools, environment, git_repositories, hardware, network_security, package_audit, ssh_audit."`
 	Changes    []string `json:"changes,omitempty" jsonschema:"Only changes of these: added, removed, changed, many (more than are listed)."`
 	User       string   `json:"user,omitempty" jsonschema:"Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts."`
 	Query      string   `json:"query,omitempty" jsonschema:"Case-insensitive substring. Looks at the 30 days before until unless since_unix is given."`
@@ -197,6 +197,10 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	if err != nil {
 		return nil, err
 	}
+	pol, err := s.redactionPolicy(ctx, c, c.Host)
+	if err != nil {
+		return nil, err
+	}
 	actor := storage.ActivityFilter{ActorUser: req.User}
 	if err := s.findActor(ctx, &actor); err != nil {
 		return nil, err
@@ -206,7 +210,7 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 		SinceUs: since * 1_000_000, UntilUs: until * 1_000_000, Severities: req.Severities,
 		ChangeKinds: req.Kinds, Changes: req.Changes,
 		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee,
-		NotActions: s.timelineNotActions(), PageOpts: page,
+		NotActions: s.timelineNotActions(), Visible: visibleMatches(req.Query, pol, false), PageOpts: page,
 	}, nil
 }
 

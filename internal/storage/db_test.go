@@ -1,6 +1,9 @@
 package storage_test
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -72,4 +75,35 @@ func TestOpen_EnforcesForeignKeys(t *testing.T) {
 	if on != 1 {
 		t.Fatalf("foreign_keys pragma = %d; want 1", on)
 	}
+}
+
+// A new SQLite database is readable by its owner only, whatever the umask;
+// one that exists keeps the mode its operator gave it.
+func TestOpen_DatabaseFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no POSIX modes")
+	}
+	path := filepath.Join(t.TempDir(), "platypus.db")
+	mode := func(want os.FileMode) {
+		t.Helper()
+		db, err := storage.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = db.Close() }()
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			st, err := os.Stat(path + suffix)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := st.Mode().Perm(); got != want {
+				t.Errorf("platypus.db%s: mode %o, want %o", suffix, got, want)
+			}
+		}
+	}
+	mode(0o600)
+	if err := os.Chmod(path, 0o640); err != nil { //nolint:gosec // G302: the point of the test
+		t.Fatal(err)
+	}
+	mode(0o640)
 }

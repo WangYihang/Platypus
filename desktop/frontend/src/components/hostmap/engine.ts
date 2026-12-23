@@ -45,7 +45,7 @@ export class MapEngine {
     size: Size = { width: 0, height: 0 };
     /** The globe turns by itself until something else moves it. */
     private turning = false;
-    private move: { from: View; to: View; start?: number } | null = null;
+    private move: { from: View; to: View; ms: number; start?: number } | null = null;
     private frame = 0;
     private last = 0;
     private labelling = 0;
@@ -96,10 +96,10 @@ export class MapEngine {
         this.set(view);
     }
 
-    flyTo(to: View) {
+    flyTo(to: View, ms = MOVE_MS) {
         this.turning = false;
         if (this.still) return this.show(to);
-        this.move = { from: this.view, to };
+        this.move = { from: this.view, to, ms };
         this.wake();
     }
 
@@ -186,9 +186,9 @@ export class MapEngine {
         const elapsed = this.last === 0 ? 0 : now - this.last;
         this.last = now;
         if (this.move) {
-            const { from, to } = this.move;
+            const { from, to, ms } = this.move;
             const start = (this.move.start ??= now);
-            const t = clamp((now - start) / MOVE_MS, 0, 1);
+            const t = clamp((now - start) / ms, 0, 1);
             if (t === 1) this.move = null;
             this.set(t === 1 ? to : between(from, to, ease(t)));
         } else if (this.turning) {

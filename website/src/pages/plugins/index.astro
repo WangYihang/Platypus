@@ -22,7 +22,7 @@ const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.fla
       <span class="soft small" role="status"></span>
     </form>
 
-    <details class="risk" id="risk" open>
+    <details class="risk" id="risk">
       <summary>What the risk means</summary>
       <p>It is the highest risk of the permissions a plugin asks for, in the words the web interface uses when you grant them. It says what a hostile plugin could do with such a permission, not that this one is dangerous. “See disk usage” is high because it runs commands: df on Linux and macOS, PowerShell on Windows. The page of each plugin names every command and path it may use.</p>
       <dl>{levels.map((l) => <><dt><span class={`badge ${l.level}`}>{l.label}</span></dt><dd>{l.permissions.join(", ")}</dd></>)}</dl>
@@ -68,6 +68,11 @@ const text = (p) => [p.title, ...p.sources.map((s) => s.text), ...p.packages.fla
     form.addEventListener("submit", (e) => e.preventDefault());
     none.querySelector("button")!.addEventListener("click", () => { for (const f of fields) f.value = ""; apply(); fields[0].focus(); });
     apply();
+
+    // The page of a plugin links to the explanation.
+    const unfold = () => { if (location.hash === "#risk") document.querySelector<HTMLDetailsElement>("#risk")!.open = true; };
+    addEventListener("hashchange", unfold);
+    unfold();
   </script>
 </Base>
 <style>

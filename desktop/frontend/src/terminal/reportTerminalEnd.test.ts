@@ -62,6 +62,14 @@ describe("a terminal that lost its link", () => {
         );
     });
 
+    it("says that the user's access ended", () => {
+        reportTerminalEnd("access_ended", entry);
+        expect(toastError).toHaveBeenCalledWith(
+            "Terminal closed: your access to web-1 ended",
+            expect.objectContaining({ duration: 20_000, description: expect.stringContaining("signed out") }),
+        );
+    });
+
     it("shows one toast for all the terminals a break ends", () => {
         reportTerminalEnd("agent_reconnected", entry);
         reportTerminalEnd("agent_reconnected", { ...entry, shell: "/bin/zsh" });

@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -460,6 +461,86 @@ func TestUpgradeRunner_PlatformUnsupportedRefuses(t *testing.T) {
 // _ = tls is here so a future add of a TLS-cert assertion test
 // already has the import without a churn-y diff.
 var _ = tls.VersionTLS12
+
+// TestUpgradeRunner_OneAtATime: a second upgrade is refused while one
+// runs, the first still installs, and what an earlier one left is removed.
+func TestUpgradeRunner_OneAtATime(t *testing.T) {
+	fd, pub, _ := buildFakeRelease(t, "1.6.0")
+	started, release := make(chan struct{}), make(chan struct{})
+	inner := fd.handler()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v1/artifacts/") {
+			close(started)
+			<-release
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "platypus-agent")
+	for _, name := range []string{"platypus-agent", "platypus-agent.new", "platypus-agent.123.new", "platypus-agent.conf.new"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("OLD"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runner := &UpgradeRunner{
+		DistributorBaseURL: srv.URL, HTTPClient: srv.Client(), SigningPublicKeyB64: pub,
+		BinaryPath: bin, Restart: func() error { return nil },
+	}
+	handle := func() error {
+		stream := &readWriteCloser{Writer: &threadSafeWriter{w: &bytes.Buffer{}}, Reader: &bytes.Buffer{}}
+		return runner.Handle(context.Background(), stream, &v2pb.AgentUpgradeRequest{})
+	}
+	first := make(chan error, 1)
+	go func() { first <- handle() }()
+	select {
+	case <-started:
+	case err := <-first:
+		t.Fatalf("ended before the download: %v", err)
+	}
+	second := handle()
+	close(release)
+	var ue *upgradeError
+	if !errors.As(second, &ue) || ue.Code != "upgrade_in_progress" {
+		t.Errorf("second upgrade: %v", second)
+	}
+	if err := <-first; err != nil {
+		t.Fatalf("first upgrade: %v", err)
+	}
+	if got, err := os.ReadFile(bin); err != nil || !bytes.Contains(got, []byte("fake-agent-1.6.0")) {
+		t.Errorf("installed %q, %v", got, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if want := []string{"platypus-agent", "platypus-agent.bak", "platypus-agent.conf.new"}; !slices.Equal(names, want) {
+		t.Errorf("files %v, want %v", names, want)
+	}
+}
+
+// TestUpgradeRunner_OtherBinaryRefuses: a download that is not what the
+// manifest names is not installed and leaves no file.
+func TestUpgradeRunner_OtherBinaryRefuses(t *testing.T) {
+	fd, pub, _ := buildFakeRelease(t, "1.6.0")
+	fd.binary = bytes.Repeat([]byte("x"), len(fd.binary))
+	_, bin, restarted, err := runUpgrade(t, fd, pub, &v2pb.AgentUpgradeRequest{})
+	var ue *upgradeError
+	if !errors.As(err, &ue) || ue.Code != "sha256_mismatch" || restarted {
+		t.Fatalf("err %v, restarted %v", err, restarted)
+	}
+	if got, _ := os.ReadFile(bin); string(got) != "OLD" {
+		t.Errorf("binary = %q", got)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(bin)); len(entries) != 1 {
+		t.Errorf("files left: %v", entries)
+	}
+}
 
 // What can go wrong after the checks must leave the host with a running
 // agent and a whole binary: the old one.

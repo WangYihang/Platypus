@@ -1,15 +1,20 @@
 ---
 import "../styles/site.css";
 import { tokens } from "../lib/tokens.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { TRANSLATED, ZH, inLang, langOf, ui } from "../lib/i18n.mjs";
+import { BASE, REPOSITORY, SITE } from "../../site.config.mjs";
 
 const { title, description, crumb, index = true } = Astro.props;
 const path = Astro.url.pathname.slice(BASE.length);
-const tabs = [["/", "Overview"], ["/platforms/", "Platforms"], ["/plugins/", "Plugins"], ["/docs/quickstart/", "Docs"]];
-const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${href.split("/")[1]}/`));
+const lang = langOf(path);
+const t = ui(lang);
+const page = path.replace(/^\/zh/, ""); // its English address
+const languages = TRANSLATED.includes(page) && [["en", "English"], [ZH, "中文"]];
+const tabs = ["/", "/platforms/", "/plugins/", "/docs/quickstart/"];
+const current = (href) => (href === "/" ? page === "/" : page.startsWith(`/${href.split("/")[1]}/`));
 ---
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -18,51 +23,54 @@ const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${hre
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {index ? <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} /> : <meta name="robots" content="noindex" />}
+    {languages && languages.map(([l]) => <link rel="alternate" hreflang={l} href={SITE + inLang(l, page)} />)}
+    {languages && <link rel="alternate" hreflang="x-default" href={SITE + page} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <style is:inline set:html={tokens} />
   </head>
   <body>
-    <a class="skip" href="#main">Skip to the content</a>
+    <a class="skip" href="#main">{t.skip}</a>
     <header class="site-header">
       <div class="wrap">
         <div class="bar">
-          <a class="brand" href="/">
+          <a class="brand" href={inLang(lang, "/")}>
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M10 2.2 17.8 10 10 17.8 2.2 10z" stroke-linejoin="round" /></svg>
             Platypus
           </a>
           {crumb && <span class="crumb">{crumb}</span>}
           <div class="end">
-            <button class="btn" type="button" id="search-open" hidden>Search <kbd>/</kbd></button>
+            <button class="btn" type="button" id="search-open" hidden>{t.search} <kbd>/</kbd></button>
+            {languages && languages.filter(([l]) => l !== lang).map(([l, name]) => <a class="btn" href={inLang(l, page)} lang={l} hreflang={l}>{name}</a>)}
             <a class="btn wide" href={REPOSITORY}>GitHub</a>
           </div>
         </div>
-        <nav class="tabs" aria-label="Main">
-          {tabs.map(([href, label]) => <a href={href} aria-current={current(href) ? "page" : undefined}>{label}</a>)}
+        <nav class="tabs" aria-label={t.main}>
+          {tabs.map((href, i) => <a href={inLang(lang, href)} aria-current={current(href) ? "page" : undefined}>{t.tabs[i]}</a>)}
         </nav>
       </div>
     </header>
-    <main id="main" data-pagefind-body={index ? "" : undefined}><slot /></main>
+    <main id="main" data-pagefind-body={index && lang === "en" ? "" : undefined}><slot /></main>
     <footer class="site-footer">
       <div class="wrap">
-        <span>Platypus is free software under the LGPL. No trackers on this site.</span>
-        <a href={REPOSITORY}>Source</a>
-        <a href={`${REPOSITORY}/releases`}>Releases</a>
-        <a href={`${REPOSITORY}/blob/main/CHANGELOG.md`}>Changelog</a>
-        <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>Report a vulnerability</a>
-        <a href="/v1/">Version 1</a>
+        <span>{t.foot[0]}</span>
+        <a href={REPOSITORY}>{t.foot[1]}</a>
+        <a href={`${REPOSITORY}/releases`}>{t.foot[2]}</a>
+        <a href={`${REPOSITORY}/blob/main/CHANGELOG.md`}>{t.foot[3]}</a>
+        <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>{t.foot[4]}</a>
+        <a href="/v1/">{t.foot[5]}</a>
       </div>
     </footer>
-    <dialog class="search" id="search" aria-label="Search">
-      <input type="search" placeholder="Search the docs and plugins" aria-label="Search the docs and plugins" autocomplete="off" />
+    <dialog class="search" id="search" aria-label={t.search} data-found={t.found} data-broken={t.noIndex}>
+      <input type="search" placeholder={t.searchLabel} aria-label={t.searchLabel} autocomplete="off" />
       <ul></ul>
-      <p role="status">Type to search. The index is part of this site.</p>
+      <p role="status">{t.searchHint}</p>
     </dialog>
     <script>
       for (const b of document.querySelectorAll<HTMLButtonElement>("[data-copy]"))
         b.addEventListener("click", async () => {
           await navigator.clipboard.writeText(b.dataset.copy!);
           const old = b.innerHTML;
-          b.textContent = "Copied";
+          b.textContent = b.dataset.copied!;
           setTimeout(() => (b.innerHTML = old), 1500);
         });
 
@@ -74,7 +82,7 @@ const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${hre
       const show = () => {
         dialog.showModal();
         const base = import.meta.env.BASE_URL;
-        index ??= import(/* @vite-ignore */ `${base}pagefind/pagefind.js`).then(async (p) => (await p.options({ baseUrl: base }), p)).catch(() => { status.textContent = "Search needs a full build: pnpm build."; });
+        index ??= import(/* @vite-ignore */ `${base}pagefind/pagefind.js`).then(async (p) => (await p.options({ baseUrl: base }), p)).catch(() => { status.textContent = dialog.dataset.broken!; });
       };
       open.addEventListener("click", show);
       document.addEventListener("keydown", (e) => {
@@ -95,7 +103,7 @@ const current = (href) => (href === "/" ? path === "/" : path.startsWith(`/${hre
           a.append(text); li.append(a);
           return li;
         }));
-        status.textContent = input.value ? `${found.results.length} pages found` : "";
+        status.textContent = input.value ? `${found.results.length} ${dialog.dataset.found}` : "";
       });
     </script>
   </body>

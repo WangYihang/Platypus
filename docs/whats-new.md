@@ -35,7 +35,8 @@ steps for each deployment.
   [trusting a publisher](plugins/USERS.md#trusting-a-publisher).
 - **Plugins of your own:** a signature now covers `plugin.yaml` too, and
   `platypus-cli plugin sign` needs `--manifest`. Plugins signed the old way
-  still install, with a warning in the server's log. See
+  keep running where they are, but no longer install: sign them again before
+  you upgrade, also those in `<data-dir>/system-plugins/`. See
   [signatures](plugins/SECURITY.md).
 - **PostgreSQL:** the server opens at most 30 connections. Raise
   `--database-max-connections` if you need more. See

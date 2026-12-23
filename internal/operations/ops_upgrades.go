@@ -633,7 +633,7 @@ func (u *AgentUpgrades) run(
 
 	ctx, cancel := context.WithTimeout(ctx, upgradeStreamTimeout)
 	defer cancel()
-	stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
+	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE, metaBytes, "upgrade-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.upgrade: open stream agent=%s err=%v", agentID, err)
 		end.write("failed", "stream_open_failed", err.Error())

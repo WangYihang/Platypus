@@ -1,9 +1,7 @@
 package api
 
 import (
-	"encoding/csv"
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -87,8 +85,8 @@ func (h *HostsHandler) SearchEnvironment(c *gin.Context) {
 //
 // @Summary     Search command history across a project
 // @Description Matches command history over the project's live hosts, newest first,
-// @Description under inventory:history and each host's redaction. Entries matched
-// @Description only inside a masked part are withheld and excluded from the total.
+// @Description under inventory:history and each host's redaction. Text that is masked
+// @Description is not searched.
 // @ID          search_command_history
 // @Tags        inventory
 // @Produce     json
@@ -258,33 +256,4 @@ func unixRFC3339(sec int64) string {
 		return ""
 	}
 	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
-}
-
-// writeCSV writes rows as text/csv. Cells that a spreadsheet would
-// evaluate as a formula are prefixed with a quote: exported commands
-// and values come from the hosts, not from the operator.
-func writeCSV(c *gin.Context, rows [][]string) {
-	c.Header("Content-Type", "text/csv; charset=utf-8")
-	c.Status(http.StatusOK)
-	w := csv.NewWriter(c.Writer)
-	for i, row := range rows {
-		if i > 0 {
-			csvSafeRow(row)
-		}
-		_ = w.Write(row)
-	}
-	w.Flush()
-}
-
-func csvSafeRow(row []string) {
-	for i := range row {
-		row[i] = csvSafe(row[i])
-	}
-}
-
-func csvSafe(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
 }
