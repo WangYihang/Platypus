@@ -313,6 +313,8 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
 	GET /api/v1/projects/:pid/network-machines
 	GET /api/v1/projects/:pid/problems
+	GET /api/v1/projects/:pid/vulnerabilities
+	GET /api/v1/projects/:pid/vulnerabilities/hosts
 inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/auth-events/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
@@ -325,6 +327,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/backups/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/vulnerabilities/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/services/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
@@ -449,6 +452,8 @@ inventory:read
 	list_host_neighbours
 	list_network_machines
 	list_problems
+	list_vulnerabilities
+	list_vulnerability_hosts
 	list_inventory_changes
 	list_host_hardware
 	list_backup_check_hosts
@@ -480,6 +485,7 @@ inventory:refresh
 	refresh_host_hardware
 	refresh_host_backups
 	refresh_host_services
+	refresh_host_vulnerabilities
 	refresh_host_network_security
 	refresh_host_package_audit
 	refresh_host_ssh_audit

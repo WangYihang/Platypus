@@ -58,7 +58,7 @@ func (r *ProblemsRequest) scope() Scope { return Scope{Project: r.Project} }
 type ProblemKey struct {
 	// HostID is empty for the problem on every host of the project.
 	HostID  string `json:"host_id,omitempty"`
-	Kind    string `json:"kind" enums:"hardware,services,backups"`
+	Kind    string `json:"kind" enums:"hardware,services,backups,vulnerabilities"`
 	Item    string `json:"item"`
 	Problem string `json:"problem"`
 }
@@ -181,10 +181,15 @@ func problemView(p *storage.Problem) *Problem {
 		Description: rule.Description, Remediation: rule.Remediation,
 		FirstSeenUnix: p.FirstSeen, CheckedAtUnix: p.SeenAt,
 	}
-	if e := p.Expected; e != nil {
-		out.Expected = &ProblemExpected{Everywhere: e.HostID == "", Note: e.Note, MarkedBy: e.MarkedBy, MarkedAtUnix: e.MarkedAt}
-	}
+	out.Expected = expectedView(p.Expected)
 	return out
+}
+
+func expectedView(e *storage.ExpectedProblem) *ProblemExpected {
+	if e == nil {
+		return nil
+	}
+	return &ProblemExpected{Everywhere: e.HostID == "", Note: e.Note, MarkedBy: e.MarkedBy, MarkedAtUnix: e.MarkedAt}
 }
 
 // ExpectProblemRequest says that a problem is known and no reason to act.

@@ -54,7 +54,8 @@ type InventoryKindStatus struct {
 	Warnings []string `json:"warnings,omitempty"`
 	// NextRunUnix is when the scheduler next collects this kind while
 	// the host stays online; 0 when it is not scheduled (scheduling
-	// off, kind off by policy, collector held back, no backup check applies).
+	// off, kind off by policy, collector held back, no backup check applies, comparison with known
+	// vulnerabilities turned off).
 	NextRunUnix int64 `json:"next_run_unix"`
 	// PluginID is the system plugin that collects this kind.
 	PluginID string `json:"plugin_id"`

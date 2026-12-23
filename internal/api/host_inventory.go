@@ -354,5 +354,6 @@ func registerInventoryRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 	registerGitRepositoriesRoutes(g, h)
 	registerNetworkMachinesRoutes(g, h)
 	registerProblemsRoutes(g, h)
+	registerVulnerabilitiesRoutes(g, h)
 	registerAuthEventRoutes(g, h)
 }

@@ -85,6 +85,9 @@ const (
 	KeyTunnelsConnectionIdleMinutes = "tunnels.connection_idle_minutes"
 	KeyTunnelsIdleMinutes           = "tunnels.idle_minutes"
 	KeyTunnelsMaxHours              = "tunnels.max_hours"
+	// Known vulnerabilities of installed packages (#603).
+	KeyVulnerabilitiesEnabled  = "vulnerabilities.enabled"
+	KeyVulnerabilitiesDownload = "vulnerabilities.download"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -136,6 +139,10 @@ const (
 	DefaultMetricsIntervalMinutes      = 1
 	DefaultMetricsMinutesRetentionDays = 7
 	DefaultMetricsHoursRetentionDays   = 0
+	// The comparison with known vulnerabilities is off until an admin turns it on:
+	// it downloads from others.
+	DefaultVulnerabilitiesEnabled  = false
+	DefaultVulnerabilitiesDownload = true
 	// Port forwarding is off until an admin turns it on. A tunnel in use
 	// has no longest life; 0 = no limit in each of the numbers.
 	DefaultTunnelsEnabled               = false

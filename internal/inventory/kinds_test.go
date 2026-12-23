@@ -10,8 +10,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// defaultKinds are collected without a policy.
-var defaultKinds = slices.DeleteFunc(slices.Clone(Kinds), storage.OptIn)
+// defaultKinds are collected without a policy or a setting.
+var defaultKinds = slices.DeleteFunc(slices.Clone(Kinds), func(kind string) bool {
+	return storage.OptIn(kind) || kind == storage.InventoryKindVulnerabilities
+})
 
 // TestRegistry_Complete: every registered kind has a policy switch, a
 // default collector and its collectors among the held-back checks.
@@ -31,7 +33,7 @@ func TestRegistry_Complete(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours, storage.InventoryKindServices, storage.InventoryKindBackups}) {
+	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours, storage.InventoryKindServices, storage.InventoryKindBackups, storage.InventoryKindVulnerabilities}) {
 		t.Fatalf("Kinds = %v", Kinds)
 	}
 	if PluginFor("nope", "linux") != "" {

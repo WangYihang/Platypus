@@ -9,11 +9,34 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // matches reads records as the file of a source has them, and says what is
 // found of packages in a release, as "CVE package installed severity fixed pro".
-func matches(t *testing.T, source, release string, records map[string]string, packages ...Package) ([]string, int) {
+func matches(t *testing.T, source, name string, records map[string]string, packages ...Package) ([]string, int) {
+	t.Helper()
+	s := SourceOf(source)
+	data, err := s.Read(context.Background(), zipOf(t, records), func(r string) bool { return r == name })
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := release{Source: s, name: name, entries: func(p string) []Entry { return data[name][p] }, known: map[string]*storage.VulnerablePackage{}}
+	list, unknown := s.judged(packages)
+	found := of.match(list)
+	var out []string
+	for _, p := range found {
+		for _, v := range p.Found {
+			out = append(out, fmt.Sprintf("%s %s %s %s %s %s", v.ID, p.Package, p.Installed, cmp.Or(v.Severity, "-"), cmp.Or(v.Fixed, "-"), cmp.Or(v.Pro, "-")))
+		}
+	}
+	slices.Sort(out)
+	return out, unknown
+}
+
+// zipOf is a file with the records, by their ids.
+func zipOf(t *testing.T, records map[string]string) string {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "all.zip")
 	f, err := os.Create(file)
@@ -28,18 +51,7 @@ func matches(t *testing.T, source, release string, records map[string]string, pa
 	if err := cmp.Or(z.Close(), f.Close()); err != nil {
 		t.Fatal(err)
 	}
-	s := SourceOf(source)
-	data, err := s.Read(context.Background(), file, func(r string) bool { return r == release })
-	if err != nil {
-		t.Fatal(err)
-	}
-	found, unknown := s.Match(packages, func(name string) []Entry { return data[release][name] })
-	var out []string
-	for _, m := range found {
-		out = append(out, fmt.Sprintf("%s %s %s %s %s %s", m.ID, m.Package, m.Installed, cmp.Or(m.Severity, "-"), cmp.Or(m.Fixed, "-"), cmp.Or(m.Pro, "-")))
-	}
-	slices.Sort(out)
-	return out, unknown
+	return file
 }
 
 // affected is a record of one CVE and one package.

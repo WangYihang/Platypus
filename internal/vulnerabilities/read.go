@@ -38,6 +38,9 @@ type Entry struct {
 	// Pro is the repair that needs a subscription to Ubuntu Pro.
 	Pro      string `json:"p,omitempty"`
 	Severity string `json:"s,omitempty"`
+	// Since is when the server first knew of it, or of its repair; 0: from the
+	// start.
+	Since int64 `json:"n,omitempty"`
 }
 
 // Data has the vulnerabilities of a source by release and package.

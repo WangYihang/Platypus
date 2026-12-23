@@ -235,6 +235,8 @@ type fleet struct {
 	held     map[string]bool
 	// backups is when the checks of each host that has some were changed.
 	backups map[string]int64
+	// vulnerabilities: the packages are compared with them.
+	vulnerabilities bool
 }
 
 func loadFleet(ctx context.Context, db *storage.DB) (f fleet, err error) {
@@ -247,6 +249,7 @@ func loadFleet(ctx context.Context, db *storage.DB) (f fleet, err error) {
 	if f.backups, err = db.Backups().Hosts(ctx, ""); err != nil {
 		return f, err
 	}
+	f.vulnerabilities = Wanted(ctx, db, "", storage.InventoryKindVulnerabilities)
 	f.held, err = heldBackAgents(ctx, db)
 	return f, err
 }
@@ -266,6 +269,9 @@ func (f *fleet) dueSooner(h *storage.AgentInventory, kind string, due int64) int
 // upgraded; it reconnects then and collects on connect.
 func (f *fleet) collects(agentID string, h *storage.AgentInventory, kind string) bool {
 	if _, checks := f.backups[h.HostID]; kind == storage.InventoryKindBackups && !checks {
+		return false
+	}
+	if kind == storage.InventoryKindVulnerabilities && !f.vulnerabilities {
 		return false
 	}
 	return f.policies.Effective(h.ProjectID, h.HostID).AutoCollects(kind) && canAsk(kind, h.OS) && !f.held[agentID+"/"+PluginFor(kind, h.OS)]
