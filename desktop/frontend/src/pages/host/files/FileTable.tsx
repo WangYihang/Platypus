@@ -38,6 +38,7 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 import type { Density } from "./useDensity";
 import { formatMode, hasModes } from "./paths";
 import { humanize } from "../../../lib/format";
+import { spaced } from "../../../lib/nouns";
 import { useT } from "@/i18n";
 
 // v9 tree-shakes features: register only what this table uses.
@@ -84,6 +85,7 @@ interface FileRowProps {
     isSelected: boolean;
     isDropTarget: boolean;
     onRowClick: (entry: FileEntryDTO, ev: React.MouseEvent) => void;
+    onRowKey: (entry: FileEntryDTO, ev: React.KeyboardEvent) => void;
     onToggle: (entry: FileEntryDTO) => void;
     onOpen: (entry: FileEntryDTO) => void;
 }
@@ -94,9 +96,11 @@ const FileRow = memo(function FileRow({
     isSelected,
     isDropTarget,
     onRowClick,
+    onRowKey,
     onToggle,
     onOpen,
 }: FileRowProps) {
+    const t = useT();
     const drag = useDraggable({
         id: `row:${entry.name}`,
         data: { entry },
@@ -115,11 +119,13 @@ const FileRow = memo(function FileRow({
             )}
             onClick={(e) => onRowClick(entry, e)}
             onDoubleClick={() => onOpen(entry)}
+            tabIndex={0}
+            onKeyDown={(e) => onRowKey(entry, e)}
             {...drag.listeners}
-            {...drag.attributes}
         >
             <TableCell>
                 <Checkbox
+                    aria-label={t("common:table.selectRow", { row: spaced(entry.name) })}
                     checked={isSelected}
                     onCheckedChange={() => onToggle(entry)}
                     onClick={(ev) => ev.stopPropagation()}
@@ -175,7 +181,7 @@ export default function FileTable({
 }: Props) {
     const t = useT();
     const dropTarget = useRowDropTarget(onInternalMove);
-    const { onRowClick, onToggle, onOpenEntry } = useSelectionCallbacks(
+    const { onRowClick, onRowKey, onToggle, onOpenEntry } = useSelectionCallbacks(
         selectedNames,
         setSelectedNames,
         onOpen,
@@ -338,6 +344,7 @@ export default function FileTable({
                         isSelected={selectedNames.has(e.name)}
                         isDropTarget={dropTarget === e.name}
                         onRowClick={onRowClick}
+                        onRowKey={onRowKey}
                         onToggle={onToggle}
                         onOpen={onOpenEntry}
                     />

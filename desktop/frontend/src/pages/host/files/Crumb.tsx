@@ -24,7 +24,7 @@ export default function Crumb({ path, label, onClick, isLast }: Props) {
             type="button"
             onClick={onClick}
             className={cn(
-                "font-mono text-sm hover:underline",
+                "min-h-6 min-w-6 font-mono text-sm hover:underline",
                 isLast ? "text-foreground" : "text-muted-foreground",
                 isOver && "rounded bg-accent px-1",
             )}
