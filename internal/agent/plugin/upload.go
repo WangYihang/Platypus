@@ -540,6 +540,7 @@ func (r *Registry) checkUpload(ctx context.Context, u *upload, f *os.File, info 
 		return err
 	}
 	if !bytes.Equal(got, chain) {
+		_ = f.Close() // Windows cannot delete an open file.
 		return errors.Join(uploadErr("checksum", "the file on the host is not what was sent"), r.dropUpload(u))
 	}
 	u.Checked = &checkedFile{Chain: chain, MTime: mtime}
