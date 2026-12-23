@@ -23,7 +23,7 @@ More pictures are where the feature is described: the
 
 ## Architecture
 
-Platypus ships as three binaries plus a standalone desktop client:
+Platypus is three binaries, plus a desktop client that you [build yourself](#build-the-desktop-app) for now:
 
 | Binary | Role |
 |---|---|

@@ -20,7 +20,7 @@ trap 'rm -f "$tmp"' EXIT
 	# The chart version label changes with every release; leave labels
 	# that name Helm out of plain manifests.
 	"$HELM" template platypus deploy/helm/platypus --namespace platypus \
-		-f deploy/kustomize/values.yaml 2>/dev/null |
+		-f deploy/kustomize/values.yaml |
 		grep -v -e '^ *helm.sh/chart:' -e '^ *app.kubernetes.io/managed-by:' |
 		# Helm 4 puts an empty line before each "---", Helm 3 does not.
 		awk '/^$/ { held = held "\n"; next } /^---$/ { held = "" } { printf "%s", held; held = ""; print }'

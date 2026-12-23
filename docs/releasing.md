@@ -2,7 +2,8 @@
 
 For the maintainer. A release is cut from a tagged commit on the
 maintainer's machine with one command, `task release`; GitHub Actions is
-not needed for it, and no workflow holds the signing key. When the release is
+not needed for it ([what is different without](release-checklist.md#when-github-actions-does-not-run)),
+and no workflow holds the signing key. When the release is
 public, `desktop.yaml` adds the desktop packages to it; they are not signed
 and not in `checksums.txt`. v2.0.0 follows once the release candidates have
 been checked on real hosts.
@@ -113,11 +114,13 @@ accept manifests signed with the key they were built with.
    linux/arm64 with `docker buildx`, tagged `VERSION` (plus `latest`
    for a final release);
 6. pushes the chart;
-7. makes the GitHub Release public. That starts `desktop.yaml`.
+7. makes the GitHub Release public. That starts `desktop.yaml`, if Actions runs.
 
 When a step fails, fix the cause and run the same command again. Until step 7
 it replaces what the attempt before has left: the draft, the images and the
-chart. After step 7 it refuses, as people may have downloaded the files.
+chart. After step 7 it refuses, as people may have downloaded the files. The
+images and the chart are on `ghcr.io` for everybody from steps 5 and 6 on, though
+nothing names them yet.
 
 The version is named in many files: Compose files, chart, kustomize base,
 install commands, website. `scripts/set-release.sh VERSION` changes all of

@@ -26,6 +26,7 @@ BEFORE="$before" OLD="${old#v}" NEW="${new#v}" \
 sed -i "s/^## Unreleased\$/## $new ($(date +%F))/" CHANGELOG.md
 sed -i -e "s/^  - heading: Unreleased\$/  - heading: $new/" -e "s/^    slug: next\$/    slug: $new/" website/data/changelog.yaml
 sed -i "s/^What the next release has/What $new has/" docs/whats-new.md
+sed -i "s/^这里列出下一个版本有、/这里列出 $new 有、/" docs/zh/whats-new.md
 scripts/task gen -- helm
 
 echo "$old is $new now. Still named $old in the same files:"

@@ -12,10 +12,17 @@
 - **即使用不到下面的新功能，也请升级。** rc.1 的很多安全问题已经修复，其中一些很严重；
   [更新日志](../../CHANGELOG.md)里用 "(security)" 标明。
 - **先备份。** 数据库迁移不能撤销，要退回旧版本只能靠备份。
+- **第一次启动可能要几分钟**，主机和登录记录越多越久。期间不要停止它。如果你复制过旧的 Compose 文件，请调大其中的 `start_period`。
+  见[耗时较长的迁移](upgrading.md#耗时较长的迁移)。
 - **升级服务端以后，尽快升级 agent。** 用 rc.1 注册的 agent，证书只有 30 天有效期，而且不能续期。它们大多也不能升级自己：
   在网页界面里升级（**升级…**）会失败。新版 agent 的证书有效期是 90 天，会自己续期，也能自己升级。
   见 [rc.1 的 agent](upgrading.md#v200-rc1-的-agent)。
 - **Viewer 不能再读取文件。** 现在至少要有 Operator 角色，才能列出、预览和下载文件。见[读取文件](permissions.md#读取文件)。
+- **采集的内容更多了**，每台 Linux 主机都会自动装上新的采集插件：SSH 密钥和设置、登录记录、凭据文件的权限、容器、网络安全、服务等。
+  命令和设置按原样保存，包括其中的密码。所有能查看主机的角色（包括自定义角色）都能查看这些内容，其中的密码会脱敏。可以在项目的[策略](host-inventory.md#策略)里关闭某一类。
+  见[数据和隐私](host-inventory.md#数据和隐私)。
+- **带有 `rpc:invoke` 的自定义角色和令牌**，按 ID 调用系统插件时，还需要相应的权限，例如 `hosts:exec` 或 `hosts:scan`。
+  见[权限](permissions.md#按-id-和方法调用插件)。
 - **使用反向代理时，要写明它的地址。** 服务端只信任 `--trusted-proxy` 里列出的代理；没有列出时，会把代理的地址当成客户端的地址。
   Helm chart 在启用 Ingress 时会自动设置。见[配置参考](configuration.md)。
 - **一个数据目录只能有一个 agent。** 第二个会退出。要把主机换到另一个服务端，请先停止它的 agent，再运行安装命令。
@@ -30,14 +37,19 @@
   直到你关闭这一项。见[信任发布者](plugins/USERS.md#信任发布者)。
 - **自己开发的插件：** 签名现在也包括 `plugin.yaml`，`platypus-cli plugin sign` 必须加上 `--manifest`。用旧方式签名的插件，
   已经安装的会继续运行，但不能再安装：请在升级之前重新签名，包括 `<data-dir>/system-plugins/` 里的插件。
+  如果这些插件是用你自己的密钥签名的，服务端必须加上 `--system-plugins-custom-key` 才会启动。以 `com.platypus.` 开头的 ID 是保留的；
+  `platypus-cli plugin install --server` 只接受 `https`。
   见[签名](plugins/SECURITY.md)。
 - **你自己的插件索引：** 请给每个还没有 `wasm_sha256_hex` 的版本加上它。没有时，这个版本仍会列出，但不能再安装。
+  如果插件文件和索引不在同一台内网主机上，要用 `--allow-internal-address` 允许它的地址。
   见[设置插件市场](plugins/USERS.md#设置插件市场)。
 - **以前保存的配置审计结果：** 升级时会把其中命令行里的密码脱敏，不能撤销。升级之前的备份里仍然有这些密码。
   如果有多个服务端，新旧版本同时运行期间，请不要运行配置审计：旧服务端收到的结果不会脱敏。
 - **PostgreSQL：** 服务端最多打开 30 个连接。需要更多时，请调大 `--database-max-connections`。见[配置参考](configuration.md)。
 - **多个服务端：** `PLATYPUS_REPLICA_SECRET` 至少要有 32 字节，太短时服务端不会启动。
-- **mesh 网络**及其设置已移除。没有主机用过它，你不需要做什么。
+- **mesh 网络**已移除，没有主机用过它。如果你设置过 `--mesh-project`，它现在叫 `--server-cert-project`；旧名称在下一个版本里仍然可用。
+- **Helm：** 要读取其他命名空间里的 Grafana 仪表盘，需要设置 `grafana.rbac.create: true`。
+- **暂时没有可以下载的桌面客户端。** 请使用网页界面，或者用源代码[自己构建](../../README.md#build-the-desktop-app)。
 - **你自己的 TLS 证书：** 如果数据目录里的 `cert.pem` 没有同时包含 `localhost`，rc.1 会用自己的证书替换它。
   请检查服务端用的是不是你的证书。
 
@@ -50,6 +62,8 @@
 - [故障](inventory/health.md#故障)：在一个列表里显示所有主机上出了问题的东西。包括失败或反复重启的[服务](inventory/health.md#服务)，
   缺失、太旧或比以前小很多的[备份](inventory/health.md#备份)，以及下面的硬件。已经知道的故障可以标记为预期内。
 - [磁盘空间](hosts.md#磁盘空间)（需要新版 agent）：在你需要时，查看文件系统的空间被什么占用。
+- [巡检](inspections.md)：对一些主机做一组检查，手动或定时运行，并显示和上一次相比新出现和已修复的问题。
+- 主机的[时间线](host-timeline.md)：把登录、命令、变化和告警放在一个列表里，查看某个时刻前后发生了什么。
 - [渠道](alerts.md#渠道)可以把告警发到 Slack、飞书 / Lark、Telegram、企业微信、钉钉、Discord、邮件、手机（ntfy、Gotify、Bark）或 webhook。
   渠道还可以通知[主机上线和离线](alerts.md#主机上线和离线)，以及[其他事件](alerts.md#其他事件)，
   例如有主机等待批准、有人打开终端、批量任务结束。
@@ -58,7 +72,7 @@
 
 ## 了解主机上有什么
 
-下面这些都只用于 Linux 主机。
+下面这些用于 Linux 主机；Windows 在下面单独说明。
 
 - [SSH](inventory/access.md#ssh-审计)：密钥、设置，以及其中的问题。[登录记录](inventory/access.md#登录时间线)：谁登录过、谁登录失败、谁用过 sudo。
 - [自启动项](inventory/software.md#自启动项)：哪些东西会自己启动。文件属于谁，以及与此有关的检查，需要新版 agent。
@@ -68,6 +82,7 @@
 - [凭据文件](inventory/access.md#凭据文件)：各种工具用来保存密钥和令牌的文件，谁能读取或修改。不会打开任何一个文件。
 - [硬件](inventory/health.md#硬件)：处理器、内存、磁盘和它们自己报告的状况、阵列、设备和内核模块；并检查磁盘是否将要损坏、RAID 是否缺盘、
   内存是否出错、是否需要重启。读取磁盘的健康状况需要 `smartctl`，agent 也要以 root 运行；这一项还没有在真实的磁盘上验证过。
+- [更新和软件包信任](inventory/software.md#更新和软件包信任)：缺少哪些更新、更新是否会自动安装、信任哪些软件源，以及哪些程序和软件包里的不一样。
 - [开发工具](inventory/software.md#开发工具)：Python、Node.js、Go、Java 等工具的每个版本，以及用的是哪一个。
   [代码仓库](inventory/software.md#git-仓库)：Git 仓库在哪里、它们的分支和远程地址，以及哪些仓库的配置里有凭据。不会启动任何工具，也不会运行 git。
 - [文件完整性](inventory/changes.md#文件完整性)：哪些重要的文件变了，逐行显示，直到有人接受。软件包更新带来的变化会区分开，严重的变化会产生告警。
@@ -79,6 +94,11 @@
 
 - [对比](inventory/changes.md#对比主机)最多 10 台主机，先显示不同之处。在所有主机上[搜索](host-inventory.md#跨主机搜索和导出)环境变量、命令、SSH 密钥和登录记录。
 - [报告](host-report.md)把一台主机的已知情况写进一个文件，可以打印或交给别人。
+
+## Windows
+
+- 由管理员安装时，agent 作为[服务](agent-link.md#作为-windows-服务运行)运行，随主机一起启动。
+- 检查 Windows 自身设置的[安全检查](hosts.md#windows-上的安全检查)，以及缺少的[更新](inventory/software.md#windows-的更新)。
 
 ## 同时处理多台主机
 
@@ -108,6 +128,8 @@
 
 ## 运行服务端
 
+- 网页界面除了英文，还有中文。
+- REST API 的 [Python 客户端](../../sdk/python/README.md)，从源代码安装。
 - [安全加固](hardening.md)：服务端接入你不信任的网络之前，需要做什么。
 - [让某人只使用一个项目](permissions.md#让某人只使用一个项目)：在一个对话框里就能完成，同时选好角色。
 - [性能](performance.md)：管理 100 台和 1,000 台主机时，服务端需要多少资源，以及怎样自己测试。
