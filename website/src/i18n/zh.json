@@ -1,5 +1,5 @@
 {
-  "website/src/i18n/landing.zh.yaml": "b8f683912b979f31",
+  "website/src/i18n/landing.zh.yaml": "cc39e933744cc4a8",
   "website/src/i18n/features.zh.yaml": "6f155d462bcbb311",
   "website/src/i18n/download.zh.yaml": "5ffe0e8ba6d3bfff",
   "website/src/i18n/quickstart.zh.yaml": "37c783affddd1a52",
@@ -8,8 +8,8 @@
   "website/src/i18n/plugins.zh.yaml": "0ba1810ef92d0096",
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
-  "docs/zh/install.md": "ea81afb28cb71568",
-  "docs/zh/quickstart.md": "0d03d37979b711c2",
+  "docs/zh/install.md": "4118b440cf9d3246",
+  "docs/zh/quickstart.md": "fcb5599282208cd4",
   "website/data/changelog.yaml#zh": "479768f282fa585a",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
@@ -260,7 +260,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/whats-new.md": {
-    "hash": "04ab80ace4f69ea8",
+    "hash": "df31c2b89dbe82ee",
     "date": "2026-12-23"
   }
 }
