@@ -2,13 +2,19 @@
 """Hosts behind hosts (#595) with the real server and agents in containers.
 
     scripts/task build -- go
-    python3 scripts/relay_nettest/run.py
+    python3 scripts/relay_nettest/run.py [--replicas] [--old DIR] [--keep]
 
 One server, and hosts that all enroll where they reach it. Then a and b are
 taken from its network, and c from theirs too, so that c needs two others.
 The times are from the change until the host answers a question. Last n, which
 never reached the server, enrolls through g2 by its install command, and is
-upgraded and removed. Needs Docker, Go and openssl; everything it starts has the
+upgraded and removed.
+
+With --replicas there are two servers with one PostgreSQL and MinIO. g2 reaches
+only the second one, all others and this script only the first. With --old there
+are the platypus-server and platypus-agent of an earlier release in DIR. All start with
+those, and then the server is replaced, and the agents one after the other.
+Needs Docker, Go and openssl; everything it starts has the
 prefix prelay- and is removed at the end.
 """
 import base64
@@ -16,6 +22,7 @@ import json
 import os
 import pathlib
 import platform
+import shutil
 import ssl
 import subprocess
 import sys
@@ -25,9 +32,19 @@ import urllib.error
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPLICAS = "--replicas" in sys.argv
+OLD = str(pathlib.Path(sys.argv[sys.argv.index("--old") + 1]).resolve()) if "--old" in sys.argv else ""
 IMAGE = "python:3.13-slim"
 CURL_IMAGE = "curlimages/curl:8.17.0"
 FRONT, INNER, DEEP = NETS = ("prelay-front", "prelay-inner", "prelay-deep")
+BACK = "prelay-back"
+MINIO = "pgsty/minio:RELEASE.2026-08-04T00-00-00Z"  # as internal/objstore/objstoretest
+CLUSTER = {
+    "PLATYPUS_CLUSTER": "1", "PLATYPUS_REPLICA_SECRET": "only-for-this-test-" * 3, "PLATYPUS_CA_KEK": "00" * 32,
+    "PLATYPUS_DATABASE_URL": "postgres://postgres:test@prelay-postgres:5432/postgres?sslmode=disable",
+    "PLATYPUS_OBJECTS_BACKEND": "s3", "PLATYPUS_OBJECTS_S3_ENDPOINT": "http://prelay-minio:9000", "PLATYPUS_OBJECTS_S3_BUCKET": "platypus",
+    "PLATYPUS_OBJECTS_S3_PATH_STYLE": "1", "PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID": "minioadmin", "PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY": "minioadmin",
+}
 HOSTS = {"g1": [FRONT, INNER], "g2": [FRONT, INNER], "a": [FRONT, INNER], "b": [FRONT, INNER, DEEP], "c": [FRONT, DEEP]}
 
 
@@ -39,8 +56,9 @@ def docker(*args, check=True):
 
 
 def cleanup():
-    docker("rm", "-f", "-v", "prelay-server", "prelay-n", *("prelay-" + h for h in HOSTS), check=False)
-    docker("network", "rm", *NETS, check=False)
+    docker("rm", "-f", "-v", "prelay-server", "prelay-server-2", "prelay-postgres", "prelay-minio", "prelay-n", *("prelay-" + h for h in HOSTS), check=False)
+    docker("network", "rm", *NETS, BACK, check=False)
+    docker("volume", "rm", *("prelay-" + h for h in HOSTS), check=False)
 
 
 def wait(what, f, seconds=90):
@@ -60,6 +78,7 @@ class Releases:
     """What the server offers as agents, signed with a key of its own."""
 
     def __init__(self, data, keys):
+        self.data = data
         self.key = pathlib.Path(keys) / "key.pem"
         subprocess.run(["openssl", "genpkey", "-algorithm", "ed25519", "-out", self.key], check=True)
         public = subprocess.run(["openssl", "pkey", "-in", self.key, "-pubout", "-outform", "DER"], check=True, capture_output=True).stdout
@@ -69,45 +88,115 @@ class Releases:
 
     def publish(self, version):
         subprocess.run(["bash", "scripts/release-publish.sh"], cwd=ROOT, env={**self.env, "VERSION": version}, check=True, capture_output=True)
+        if REPLICAS:
+            shutil.copytree(f"{self.data}/releases", f"{self.data}/2/releases", dirs_exist_ok=True)
 
 
 class Platypus:
     def __init__(self, data):
-        self.token = None
+        self.token, self.data = None, data
         for n in NETS:
             docker("network", "create", *([] if n == FRONT else ["--internal"]), n)
-        env = {"PLATYPUS_EXTERNAL_ADDR": "server:9443", "PLATYPUS_LISTEN": "0.0.0.0:9443", "PLATYPUS_DATA_DIR": "/data", "PLATYPUS_DEV": "1"}
-        docker("run", "-d", "--name", "prelay-server", "--network", FRONT, "--network-alias", "server", "-p", "127.0.0.1::9443",
-               "-v", f"{ROOT}/build:/build:ro", "-v", f"{data}:/data", *(a for k, v in env.items() for a in ("-e", f"{k}={v}")),
-               IMAGE, "/build/platypus-server")
-        address = docker("inspect", "-f", f'{{{{(index .NetworkSettings.Networks "{FRONT}").IPAddress}}}}', "prelay-server")
-        port = docker("port", "prelay-server", "9443").rsplit(":", 1)[1]
-        self.base = f"https://127.0.0.1:{port}/api/v1"
+        if REPLICAS:
+            docker("network", "create", BACK)
+            docker("run", "-d", "--name", "prelay-postgres", "--network", BACK, "-e", "POSTGRES_PASSWORD=test", "postgres:16")
+            docker("run", "-d", "--name", "prelay-minio", "--network", BACK, "--entrypoint", "sh", MINIO, "-c",
+                   "mkdir -p /data/platypus && exec minio server /data")
+            wait("postgres", lambda: "accepting" in docker("exec", "prelay-postgres", "pg_isready", "-h", "127.0.0.1", check=False))
+        programs = OLD or f"{ROOT}/build"
+        self.server("prelay-server", data, programs)
         secret = pathlib.Path(data) / "bootstrap.secret"
         wait("bootstrap secret", lambda: secret.read_text().strip())
         wait("server", self.up)
+        servers = dict.fromkeys(HOSTS, "prelay-server")
+        if REPLICAS:
+            self.server("prelay-server-2", f"{data}/2", programs)
+            servers["g2"] = "prelay-server-2"
+            time.sleep(3)
         self.token = self.call("POST", "/auth/bootstrap", {"secret": secret.read_text().strip(), "username": "root", "password": "correct horse 42"})["session_token"]
         self.project = "/projects/" + self.call("GET", "/projects")["projects"][0]["id"]
         trust = self.call("GET", "/install/trust")
         enroll = self.call("POST", f"{self.project}/pat-tokens", {"description": "t", "ttl_seconds": 3600, "max_uses": 9})["token"]
-        for name, nets in HOSTS.items():
-            # Its name server is in the network that it loses.
-            docker("create", "--name", "prelay-" + name, "--hostname", name, "--network", nets[0], "--add-host", f"server:{address}",
-                   "-v", f"{ROOT}/build:/build:ro", "-e", f"PLATYPUS_SERVER_KEY={trust['server_key']}",
-                   "-e", "PLATYPUS_TLS_CA=" + base64.b64encode(trust["tls_ca_pem"].encode()).decode(), "-e", f"PLATYPUS_INSTALL_TOKEN={enroll}",
-                   IMAGE, "/build/platypus-agent", "--server", "server:9443", "--data-dir", "/agent")
-            for n in nets[1:]:
-                docker("network", "connect", n, "prelay-" + name)
-            docker("start", "prelay-" + name)
+        self.env = {"PLATYPUS_SERVER_KEY": trust["server_key"], "PLATYPUS_INSTALL_TOKEN": enroll,
+                    "PLATYPUS_TLS_CA": base64.b64encode(trust["tls_ca_pem"].encode()).decode()}
+        self.address = {h: docker("inspect", "-f", f'{{{{(index .NetworkSettings.Networks "{FRONT}").IPAddress}}}}', s) for h, s in servers.items()}
+        for name in HOSTS:
+            self.agent(name, programs)
         wait("hosts", lambda: len(self.hosts()) == len(HOSTS))
         hosts = self.hosts()
         self.agents = {h["hostname"]: h["agent_id"] for h in hosts}
         for h in hosts:
             self.call("POST", f"{self.project}/hosts/{h['id']}/approve")
+        self.all_work()
+        if OLD:
+            self.upgrade(["prelay-server"] + ["prelay-server-2"] * REPLICAS)
+
+    def all_work(self):
         for h in HOSTS:
             wait(h, lambda h=h: self.works(h))
 
+    def server(self, name, data, programs):
+        env = {"PLATYPUS_EXTERNAL_ADDR": "server:9443", "PLATYPUS_LISTEN": "0.0.0.0:9443", "PLATYPUS_DATA_DIR": "/data", "PLATYPUS_DEV": "1"}
+        if REPLICAS:
+            env |= CLUSTER | {"PLATYPUS_REPLICA_ID": name, "PLATYPUS_REPLICA_ADVERTISE": f"{name}:9444"}
+        docker("create", "--name", name, "--network", FRONT, "-p", "127.0.0.1::9443", "-v", f"{programs}:/build:ro", "-v", f"{data}:/data",
+               *(a for k, v in env.items() for a in ("-e", f"{k}={v}")), IMAGE, "/build/platypus-server")
+        if REPLICAS:
+            docker("network", "connect", BACK, name)
+        docker("start", name)
+
+    def agent(self, name, programs):
+        nets = HOSTS[name]
+        # Its name server is in the network that it loses.
+        docker("create", "--name", "prelay-" + name, "--hostname", name, "--network", nets[0], "--add-host", f"server:{self.address[name]}",
+               "-v", f"{programs}:/build:ro", "-v", f"prelay-{name}:/agent", *(a for k, v in self.env.items() for a in ("-e", f"{k}={v}")),
+               IMAGE, "/build/platypus-agent", "--server", "server:9443", "--data-dir", "/agent")
+        for n in nets[1:]:
+            docker("network", "connect", n, "prelay-" + name)
+        docker("start", "prelay-" + name)
+
+    def upgrade(self, servers):
+        """From the programs in OLD to those of build, as an admin does it."""
+        for s in servers:  # keeps its address, as all others keep theirs
+            docker("rm", "-f", s)
+            self.server(s, self.data if s == "prelay-server" else f"{self.data}/2", f"{ROOT}/build")
+        wait("server", self.up)
+        self.all_work()
+        print("  old agents at the new server: ok", flush=True)
+        self.call("PUT", "/admin/settings/relay.enabled", {"value": True})
+        self.switch(True)
+        for h in ("g1", "a"):
+            docker("rm", "-f", "prelay-" + h)
+            self.agent(h, f"{ROOT}/build")
+        wait("ports", lambda: carries("g1") and carries("a"))
+        self.all_work()
+        assert not any(carries(h) for h in ("g2", "b", "c")), "an old agent listens"
+        docker("network", "disconnect", FRONT, "prelay-a")
+        print(f"  a through g1, beside old agents: {wait('a', lambda: self.works('a')):.1f} s", flush=True)
+        assert all(self.works(h) for h in ("g2", "b", "c")), "an old agent is gone"
+
+        # Back to the old server: a still goes through g1.
+        for s in servers:
+            docker("rm", "-f", s)
+            self.server(s, self.data if s == "prelay-server" else f"{self.data}/2", OLD)
+        wait("server", self.up)
+        self.all_work()
+        print("  new and old agents at the old server: ok", flush=True)
+        docker("network", "connect", FRONT, "prelay-a")
+        for s in servers:
+            docker("rm", "-f", s)
+            self.server(s, self.data if s == "prelay-server" else f"{self.data}/2", f"{ROOT}/build")
+        wait("server", self.up)
+        for h in ("g2", "b", "c"):
+            docker("rm", "-f", "prelay-" + h)
+            self.agent(h, f"{ROOT}/build")
+        self.all_work()
+        self.switch(False)
+        wait("ports closed", lambda: not any(carries(h) for h in HOSTS))
+
     def up(self):
+        port = docker("port", "prelay-server", "9443").rsplit(":", 1)[1]
+        self.base = f"https://127.0.0.1:{port}/api/v1"
         try:
             self.call("GET", "/projects")
         except urllib.error.HTTPError:
@@ -185,7 +274,7 @@ def newcomer(p, releases):
     assert "server" not in docker("exec", "prelay-n", "cat", "/etc/hosts"), "n knows the server"
     begin = time.time()
     r = subprocess.run(["docker", "exec", "prelay-n", "sh", "-c", command], capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 0 and "curl:" not in r.stderr, r.stderr
     n = {}
 
     def there():
@@ -220,6 +309,7 @@ def main():
     cleanup()
     with tempfile.TemporaryDirectory() as data, tempfile.TemporaryDirectory() as keys:
         try:
+            (pathlib.Path(data) / "2").mkdir()
             releases = Releases(data, keys)
             releases.publish("0.1.0")
             p = Platypus(data)
@@ -227,7 +317,7 @@ def main():
             newcomer(p, releases)
             print("ok")
         except Exception:
-            for h in ("server", *HOSTS):
+            for h in ("server", *["server-2"] * REPLICAS, *HOSTS):
                 print(f"--- {h}\n" + subprocess.run(["docker", "logs", "--tail", "30", "prelay-" + h], capture_output=True, text=True).stderr[-3000:])
             raise
         finally:

@@ -79,5 +79,6 @@ func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequ
 	if res.OldAgentID != "" && s.links != nil {
 		s.links.RevokeAgent(res.OldAgentID)
 	}
+	s.db.Relay().Notify()
 	return &HostReplaced{Host: res.Host, RemovedHostID: res.RemovedHostID, RevokedCerts: res.RevokedCerts}, nil
 }

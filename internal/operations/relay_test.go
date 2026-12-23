@@ -192,6 +192,20 @@ func TestEnrollThrough(t *testing.T) {
 	awaitList(t, web, "that it carries nobody", func(h *v2pb.RelayHosts) bool { return h.GetOn() && !h.GetCarry() && len(h.GetTickets()) == 0 })
 }
 
+// The others hear of a rejected host at once, as it may be carried by them.
+func TestRejectHost_IsNews(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	changed := f.db.Relay().Changed()
+	if _, err := f.svc.RejectHost.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{HostTarget: HostTarget{HostID: f.dbA.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-changed:
+	default:
+		t.Error("nobody is told")
+	}
+}
+
 // A database that does not answer switches nothing off.
 func TestRelayHosts_Error(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))

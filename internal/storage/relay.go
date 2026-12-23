@@ -48,11 +48,12 @@ type RelayRepo struct {
 
 func (db *DB) Relay() *RelayRepo { return &RelayRepo{db: db.DB, news: db.relayNews} }
 
-// relayNews tells the links of this server at once what it wrote itself.
-// Those of other replicas find it at their next look.
+// relayNews tells the links at once what a person changed. The bus takes it to
+// the other replicas; without it they find it at their next look.
 type relayNews struct {
-	mu sync.Mutex
-	ch chan struct{}
+	mu     sync.Mutex
+	ch     chan struct{}
+	others func()
 }
 
 // Changed returns a channel that is closed at the next change a person makes.
@@ -65,8 +66,26 @@ func (r *RelayRepo) Changed() <-chan struct{} {
 	return r.news.ch
 }
 
+// OnNotify sets what tells the other replicas. Set once at startup.
+func (r *RelayRepo) OnNotify(others func()) {
+	r.news.mu.Lock()
+	defer r.news.mu.Unlock()
+	r.news.others = others
+}
+
 // Notify is for changes that are not made here, as of an install link.
 func (r *RelayRepo) Notify() {
+	r.NotifyLocal()
+	r.news.mu.Lock()
+	others := r.news.others
+	r.news.mu.Unlock()
+	if others != nil {
+		others()
+	}
+}
+
+// NotifyLocal is Notify for what another replica wrote.
+func (r *RelayRepo) NotifyLocal() {
 	r.news.mu.Lock()
 	defer r.news.mu.Unlock()
 	if r.news.ch != nil {

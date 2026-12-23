@@ -471,6 +471,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		relay: api.ClusterRelay{
 			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
 			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel, Tunnels: tunnels,
+			Hosts: db.Relay(),
 		},
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})

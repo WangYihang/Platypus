@@ -146,10 +146,13 @@ cut off at that moment does not hear it, and searches on until it has a link aga
 
 **Behind a proxy.** A host with a proxy in its environment has a way, and takes no part.
 
-**Old and new.** An old agent is not offered as next hop, and can use one by
-`https_proxy`. **Upgrades** go from the outside in, a host that carries others last.
-**Replicas:** nothing to do. **Windows:** a firewall rule for the port, else a host
-can use others but not carry them.
+**Old and new.** An agent or server without this goes on as before, beside others that
+have it; the old agent is not offered as next hop. A server that is put back to the
+release before does not know the switch: hosts that were on stay on, with the list they
+have, until a newer one says otherwise. **Upgrades** go from the outside in, a host that
+carries others last. **Replicas** tell each other of a switch, a ticket or a rejection
+at once; if that fails, the others find it in the database after 13 s. **Windows:** a
+firewall rule for the port, else a host can use others but not carry them.
 
 **The UI** shows the way each host really has (each next hop adds its name), its time,
 "12 hosts go through b1", and one alert for the host that broke, not one for each
@@ -171,7 +174,8 @@ func (r *Relay) Search(ctx, port) error                     // in the local netw
 
 1,600 lines and 1,100 of tests. Server: a switch for
 the deployment, one for the project, a mark on the host, and the list as a stream
-type of its own, sent when a link begins and at most 13 s after a change. An agent hears
+type of its own, sent when a link begins, and at once when a person changes something (at
+most 13 s after any other change). An agent hears
 of 256 hosts at most: those of its own networks first, then those that others go through.
 The mesh Platypus had goes before v2.0.0, all but
 the table `mesh_link_stats`, which a later release drops.

@@ -144,6 +144,7 @@ func (s *Service) revokeCert(ctx context.Context, c *Call, req *RevokeCertReques
 	for _, serial := range serials {
 		s.endCertLinks(ctx, req.Project, serial)
 	}
+	s.db.Relay().Notify()
 	return &Done{}, nil
 }
 
