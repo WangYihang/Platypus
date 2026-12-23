@@ -41,6 +41,22 @@ const (
 	maxTunnelHostConns = 256 // through one host
 	maxTunnelHeader    = 4 << 10
 	tunnelConnsPerSec  = 50
+
+	// The streams of one tunnel, from when they come until both ends have
+	// closed them. yamux keeps up to 256 KiB of each, in a buffer of up to
+	// twice that: 96 MiB for all 192. The accepted ones are the connections and some that are refused or
+	// end; if the CLI leaves those open, it gets no others.
+	maxTunnelStreams = maxTunnelUserConns + 32
+	maxTunnelWaiting = 32 // not accepted yet
+	// tunnelCloseWait is how long the CLI may take to close a stream that
+	// the server has closed. Longer than any queue: yamux gives up a write
+	// after 10 s.
+	tunnelCloseWait = 30 * time.Second
+	// maxTunnelLeftOpen is how many streams it may leave open, and
+	// tunnelLeftOpenEvery how often one more.
+	maxTunnelLeftOpen   = 64
+	tunnelLeftOpenEvery = time.Minute
+
 	// tunnelConnectWait is longer than an agent takes to give up, so that
 	// its answer arrives.
 	tunnelConnectWait = 15 * time.Second
@@ -57,6 +73,7 @@ const (
 	TunnelOverLimit        = "too_many_tunnels"
 	TunnelIdle             = "idle"
 	TunnelTimeLimit        = "time_limit"
+	TunnelLeftOpen         = "streams_left_open" // by the CLI, again and again
 	TunnelLinkLost         = "link_lost"
 	TunnelAgentReconnected = "agent_reconnected"
 )
@@ -375,7 +392,7 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 	defer t.ts.remove(t)
 	t.recheck() // what changed since it was opened had nobody to tell
 
-	t.accept(ctx, conn, func() {
+	t.accept(ctx, conn, moved, func() {
 		if AccessEnded(ctx) {
 			end()
 		}
@@ -388,10 +405,11 @@ func (t *Tunnel) Serve(ctx context.Context, conn net.Conn, onEnd func(reason str
 	return reason
 }
 
-// accept serves the streams of conn until it ends. closing is called before
-// it closes conn, which then waits for the streams.
-func (t *Tunnel) accept(ctx context.Context, conn net.Conn, closing func()) {
-	sess, err := link.NewServerSession(conn)
+// accept serves the streams of conn until it ends. It calls fail to end the
+// tunnel, and closing before it closes conn, which then waits for the
+// streams.
+func (t *Tunnel) accept(ctx context.Context, conn net.Conn, fail context.CancelCauseFunc, closing func()) {
+	sess, err := link.NewLimitedServerSession(conn, maxTunnelWaiting, tunnelCloseWait)
 	if err != nil {
 		_ = conn.Close()
 		return
@@ -405,16 +423,38 @@ func (t *Tunnel) accept(ctx context.Context, conn net.Conn, closing func()) {
 		streams.Wait()
 	}()
 	pace := rate.NewLimiter(tunnelConnsPerSec, tunnelConnsPerSec)
+	leftOpen := rate.NewLimiter(rate.Every(tunnelLeftOpenEvery), maxTunnelLeftOpen)
+	room := make(chan struct{}, maxTunnelStreams)
 	for {
+		select {
+		case room <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
 		raw, err := sess.AcceptRaw()
 		if err != nil {
 			return
 		}
-		if pace.Wait(ctx) != nil {
-			return
-		}
-		streams.Go(func() { t.serveStream(ctx, sess, raw) })
+		streams.Go(func() {
+			defer func() { <-room }()
+			if pace.Wait(ctx) == nil {
+				t.serveStream(ctx, sess, raw)
+			}
+			if !closeTunnelStream(raw) && !leftOpen.Allow() {
+				fail(&tunnelEnd{TunnelLeftOpen})
+			}
+		})
 	}
+}
+
+// closeTunnelStream closes stream and waits until it is gone, with what the
+// CLI still sends. It reports whether the CLI closed it too, and in time.
+func closeTunnelStream(stream net.Conn) bool {
+	_ = stream.Close()
+	_ = stream.SetReadDeadline(time.Time{})
+	start := time.Now()
+	_, _ = io.Copy(io.Discard, stream)
+	return time.Since(start) < tunnelCloseWait/2 // serveStream may have closed it before
 }
 
 // finish records the end of a tunnel whose streams have all ended.
@@ -619,7 +659,7 @@ func (t *Tunnel) arrived(ctx context.Context, c *tunnelConn, address string) (to
 	ok := c.allowedBy(*t.targets.Load()) // they may have changed meanwhile
 	t.mu.Unlock()
 	if !ok {
-		return to, &forward.Refusal{Code: forward.CodeNotAllowed, Message: "the project does not allow " + c.target() + " any more"}
+		return to, &forward.Refusal{Code: forward.CodeNotAllowed, Message: "the project does not allow where " + c.target() + " leads"}
 	}
 	if t.log.connected(ctx, c, to.Addr()) != nil {
 		return to, &forward.Refusal{Code: forward.CodeBusy, Message: "the connection cannot be recorded, so it is refused"}

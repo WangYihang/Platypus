@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,8 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -741,6 +744,85 @@ func TestTunnel_AnswersLater(t *testing.T) {
 	if m := tunnelMeta(t, rows[0]); m["failures"] != 1.0 || m["connections"] != 1.0 {
 		t.Errorf("%v", m)
 	}
+}
+
+// Where the agent says that it connected to has to be on the list too.
+func TestTunnel_JudgesTheAnswer(t *testing.T) {
+	f := newTunnelFixture(t, storagetest.OpenDB(t))
+	tn := f.open(t, "operator")
+	for _, to := range []string{"192.0.2.1:80", "127.0.0.1:80", "169.254.169.254:80"} {
+		f.address = func(string) string { return to }
+		var r *forward.Refusal
+		if _, err := tn.dial("10.0.0.1"); !errors.As(err, &r) || r.Code != forward.CodeNotAllowed {
+			t.Errorf("10.0.0.1 leads to %s: %v", to, err)
+		}
+	}
+}
+
+// The streams of a tunnel take no more memory than the limits say, and a
+// tunnel whose CLI does not close them ends.
+func TestTunnel_StreamsLeftOpen(t *testing.T) {
+	heap := func() int {
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		return int(m.HeapAlloc)
+	}
+	onFakeClock(t, func(t *testing.T, f *tunnelFixture) {
+		tn := f.open(t, "operator")
+		before := heap()
+		data := make([]byte, 256<<10-4)
+		binary.BigEndian.PutUint32(data, maxTunnelHeader+1)
+		var opened atomic.Int64
+		for range 4 * (maxTunnelStreams + maxTunnelWaiting) {
+			go func() {
+				s, err := tn.sess.OpenRaw()
+				if err != nil {
+					return
+				}
+				opened.Add(1)
+				_, _ = s.Write(data)
+			}()
+			time.Sleep(time.Second / 50)
+		}
+		// 256 KiB a stream, as much again for how buffers grow, and 16 MiB
+		// for all else, such as the CLI's end.
+		const most = (maxTunnelStreams+maxTunnelWaiting)*512<<10 + 16<<20
+		top := 0
+		for start := time.Now(); time.Since(start) < 10*time.Minute; time.Sleep(5 * time.Second) {
+			used := heap() - before
+			if top = max(top, used); used > most {
+				t.Fatalf("%d MiB after %s, want at most %d", used>>20, time.Since(start), most>>20)
+			}
+			select {
+			case why := <-tn.ended:
+				if why != TunnelLeftOpen {
+					t.Errorf("ended because of %q", why)
+				}
+				t.Logf("%d streams were opened, at most %d MiB, ended after %s", opened.Load(), top>>20, time.Since(start))
+				return
+			default:
+			}
+		}
+		t.Error("the tunnel goes on")
+	})
+}
+
+// Connections that both ends close do not count, however many there are.
+func TestTunnel_ManyStreams(t *testing.T) {
+	onFakeClock(t, func(t *testing.T, f *tunnelFixture) {
+		tn := f.open(t, "operator")
+		for range 3 * maxTunnelStreams {
+			if _, err := tn.dial("192.0.2.7"); err == nil {
+				t.Fatal("connected to a target that is not listed")
+			}
+			c := tn.mustDial(t, "10.0.0.1")
+			if err := echo(c); err != nil {
+				t.Fatal(err)
+			}
+			_ = c.Close()
+		}
+	})
 }
 
 // A server that stops tells its tunnels to connect elsewhere.

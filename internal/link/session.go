@@ -164,6 +164,17 @@ func NewServerSession(conn net.Conn) (*Session, error) {
 	return newSession(conn, yamux.Server)
 }
 
+// NewLimitedServerSession is NewServerSession for a peer that is not
+// trusted with memory: at most waiting of its streams wait to be accepted,
+// and one that this side has closed is dropped after closing if the peer
+// does not close it too.
+func NewLimitedServerSession(conn net.Conn, waiting int, closing time.Duration) (*Session, error) {
+	return newSession(conn, func(conn io.ReadWriteCloser, cfg *yamux.Config) (*yamux.Session, error) {
+		cfg.AcceptBacklog, cfg.StreamCloseTimeout = waiting, closing
+		return yamux.Server(conn, cfg)
+	})
+}
+
 func newSession(conn net.Conn, mux func(io.ReadWriteCloser, *yamux.Config) (*yamux.Session, error)) (*Session, error) {
 	cfg := yamux.DefaultConfig()
 	cfg.LogOutput = io.Discard // silence yamux's periodic info logs

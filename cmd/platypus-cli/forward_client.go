@@ -193,6 +193,7 @@ var tunnelEnds = map[string]string{
 	"too_many_tunnels":  "fewer tunnels are allowed now than were open",
 	"idle":              "it had no connection for too long",
 	"time_limit":        "it reached the longest time that the server allows",
+	"streams_left_open": "too many of its connections were not closed",
 	"link_lost":         "the host is not connected to the server any more",
 	"agent_reconnected": "the host connected to the server again",
 	"connection_moved":  "the server is stopping or starting again",
