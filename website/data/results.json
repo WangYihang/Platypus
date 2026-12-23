@@ -99,7 +99,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -108,13 +108,13 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "3 connections, 1 listeners",
-          "version": "1.1.0"
+          "detail": "4 connections, 1 listeners",
+          "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
           "result": "pass",
           "detail": "5 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
@@ -153,13 +153,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "10 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "18dc78ff6902",
+      "commit": "db97aad6912c",
       "by": "website/scripts/test-platforms.mjs"
     },
     "alpine": {
@@ -261,7 +261,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -271,12 +271,12 @@
         "com.platypus.sys-net-linux": {
           "result": "pass",
           "detail": "2 connections, 1 listeners",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
           "result": "pass",
           "detail": "7 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
@@ -315,13 +315,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "10 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "18dc78ff6902",
+      "commit": "db97aad6912c",
       "by": "website/scripts/test-platforms.mjs"
     },
     "rhel": {
@@ -423,7 +423,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -432,13 +432,13 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "4 connections, 1 listeners",
-          "version": "1.1.0"
+          "detail": "2 connections, 1 listeners",
+          "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
           "result": "pass",
           "detail": "7 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
@@ -477,13 +477,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "9 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "18dc78ff6902",
+      "commit": "db97aad6912c",
       "by": "website/scripts/test-platforms.mjs"
     },
     "fedora": {
@@ -585,7 +585,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -595,12 +595,12 @@
         "com.platypus.sys-net-linux": {
           "result": "pass",
           "detail": "4 connections, 1 listeners",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
           "result": "pass",
           "detail": "7 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
@@ -639,13 +639,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "9 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "18dc78ff6902",
+      "commit": "db97aad6912c",
       "by": "website/scripts/test-platforms.mjs"
     },
     "suse": {
@@ -747,7 +747,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -757,12 +757,12 @@
         "com.platypus.sys-net-linux": {
           "result": "pass",
           "detail": "4 connections, 1 listeners",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
           "result": "pass",
           "detail": "6 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
@@ -776,7 +776,7 @@
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
-          "detail": "23 processes",
+          "detail": "25 processes",
           "version": "2.1.3"
         },
         "com.platypus.sys-security": {
@@ -801,13 +801,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "6 % memory"
+          "detail": "5 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "18dc78ff6902",
+      "commit": "db97aad6912c",
       "by": "website/scripts/test-platforms.mjs"
     },
     "ubuntu": {
@@ -909,7 +909,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -919,12 +919,12 @@
         "com.platypus.sys-net-linux": {
           "result": "pass",
           "detail": "4 connections, 1 listeners",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
           "result": "pass",
           "detail": "5 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
@@ -963,13 +963,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "10 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "18dc78ff6902",
+      "commit": "db97aad6912c",
       "by": "website/scripts/test-platforms.mjs"
     },
     "arch": {
@@ -1032,7 +1032,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "2 processes",
+          "detail": "1 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -1071,7 +1071,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1080,13 +1080,13 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "3 connections, 1 listeners",
-          "version": "1.1.0"
+          "detail": "4 connections, 1 listeners",
+          "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
           "result": "pass",
           "detail": "8 items",
-          "version": "1.0.0"
+          "version": "1.0.1"
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
@@ -1125,13 +1125,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "10 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "18dc78ff6902",
+      "commit": "db97aad6912c",
       "by": "website/scripts/test-platforms.mjs"
     }
   }
