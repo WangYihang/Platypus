@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import Base from "./Base.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
-import { langOf } from "../lib/i18n.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { langOf } from "../lib/i18n.ts";
+import { words } from "../lib/words.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repository: REPOSITORY });
 const { sponsors } = JSON.parse(readFileSync(".people.json", "utf8"));

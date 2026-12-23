@@ -1,12 +1,12 @@
 ---
 // /plugins/ in both languages; the words are in src/i18n/plugins.*.yaml, and
-// those about each plugin come from src/lib/directory.mjs.
+// those about each plugin come from src/lib/directory.ts.
 import Base from "./Base.astro";
 import Risk from "../components/Risk.astro";
-import { directory, directoryIn, levelsIn, short } from "../lib/directory.mjs";
-import { langOf } from "../lib/i18n.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE } from "../../site.config.mjs";
+import { directory, directoryIn, levelsIn, short } from "../lib/directory.ts";
+import { langOf } from "../lib/i18n.ts";
+import { words } from "../lib/words.ts";
+import { BASE } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const en = lang === "en";

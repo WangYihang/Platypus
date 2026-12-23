@@ -5,9 +5,9 @@ import { getEntry } from "astro:content";
 import Base from "./Base.astro";
 import Block from "../components/Block.astro";
 import Command from "../components/Command.astro";
-import { inLang, langOf, ZH } from "../lib/i18n.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE, RELEASE, REPOSITORY } from "../../site.config.mjs";
+import { inLang, langOf, ZH } from "../lib/i18n.ts";
+import { words } from "../lib/words.ts";
+import { BASE, RELEASE, REPOSITORY } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const t = words("try", lang, { release: RELEASE.slice(1), file: `${REPOSITORY}/blob/main/deploy/compose/demo/compose.yaml`, quickstart: inLang(lang, "/quickstart/") });

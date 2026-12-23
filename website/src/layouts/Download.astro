@@ -1,13 +1,13 @@
 ---
 // The download page in both languages; its words are in src/i18n/, its files
-// in .release.json, which scripts/release.mjs writes before every build.
+// in .release.json, which scripts/release.ts writes before every build.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import Base from "./Base.astro";
 import Command from "../components/Command.astro";
-import { langOf, ui } from "../lib/i18n.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { langOf, ui } from "../lib/i18n.ts";
+import { words } from "../lib/words.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const read = (f) => readFileSync(path.join(process.cwd(), f), "utf8");
 const release = JSON.parse(read(".release.json"));

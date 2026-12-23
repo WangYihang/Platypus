@@ -1,7 +1,7 @@
 node_modules/
 dist/
 .astro/
-# Written by scripts/prepare.mjs and scripts/example-packages.sh
+# Written by scripts/prepare.ts and scripts/example-packages.sh
 .packages/
 .registry/
 .versions/

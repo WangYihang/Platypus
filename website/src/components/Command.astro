@@ -1,6 +1,6 @@
 ---
-import { langOf, ui } from "../lib/i18n.mjs";
-import { BASE } from "../../site.config.mjs";
+import { langOf, ui } from "../lib/i18n.ts";
+import { BASE } from "../../site.config.ts";
 
 const { text } = Astro.props;
 const t = ui(langOf(Astro.url.pathname.slice(BASE.length)));

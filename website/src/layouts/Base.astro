@@ -1,8 +1,8 @@
 ---
 import "../styles/site.css";
-import { tokens } from "../lib/tokens.mjs";
-import { ZH, inLang, isTranslated, langOf, ui } from "../lib/i18n.mjs";
-import { BASE, REPOSITORY, SITE } from "../../site.config.mjs";
+import { tokens } from "../lib/tokens.ts";
+import { ZH, inLang, isTranslated, langOf, ui } from "../lib/i18n.ts";
+import { BASE, REPOSITORY, SITE } from "../../site.config.ts";
 
 const { title, description, crumb, index = true } = Astro.props;
 const path = Astro.url.pathname.slice(BASE.length);

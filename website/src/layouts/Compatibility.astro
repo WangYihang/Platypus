@@ -1,16 +1,16 @@
 ---
 // /platforms/ in both languages. The words are in src/i18n/compatibility.*.yaml,
-// the tables of systems and versions in src/lib/compatibility.mjs, that of the
-// features in src/lib/matrix.mjs.
+// the tables of systems and versions in src/lib/compatibility.ts, that of the
+// features in src/lib/matrix.ts.
 import Base from "./Base.astro";
 import Mark from "../components/Mark.astro";
-import { lines, texts, words as sentences } from "../lib/cells.mjs";
-import { parts, programCell, versionCell, versions } from "../lib/compatibility.mjs";
-import { pageOf, textsIn } from "../lib/directory.mjs";
-import { langOf } from "../lib/i18n.mjs";
-import { OS, STATUS, count, groups, runs, short, targets } from "../lib/matrix.mjs";
-import { fill, words } from "../lib/words.mjs";
-import { BASE } from "../../site.config.mjs";
+import { lines, texts, words as sentences } from "../lib/cells.ts";
+import { parts, programCell, versionCell, versions } from "../lib/compatibility.ts";
+import { pageOf, textsIn } from "../lib/directory.ts";
+import { langOf } from "../lib/i18n.ts";
+import { OS, STATUS, count, groups, runs, short, targets } from "../lib/matrix.ts";
+import { fill, words } from "../lib/words.ts";
+import { BASE } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const t = words("compatibility", lang), { status, features, plugins, ...others } = textsIn(lang), own = texts(t, others);

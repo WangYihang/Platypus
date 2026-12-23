@@ -1,7 +1,7 @@
 ---
 import Doc from "../../../layouts/Doc.astro";
 import { docPaths } from "../../../lib/paths";
-import { ZH } from "../../../lib/i18n.mjs";
+import { ZH } from "../../../lib/i18n.ts";
 export const getStaticPaths = () => docPaths(ZH);
 ---
 <Doc {...Astro.props} />

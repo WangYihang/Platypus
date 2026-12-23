@@ -2,9 +2,9 @@
 // The changelog in one language. The full lists are English in both.
 import { getCollection } from "astro:content";
 import Base from "./Base.astro";
-import { langOf } from "../lib/i18n.mjs";
-import { readLog } from "../lib/changelog.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { langOf } from "../lib/i18n.ts";
+import { readLog } from "../lib/changelog.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const en = lang === "en";

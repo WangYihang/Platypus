@@ -303,7 +303,7 @@ func TestPackageWithUpstreamMinisign(t *testing.T) {
 	run("-V", "-p", "ours.pub", "-m", "noop.wasm")
 }
 
-// The format is what website/scripts/plugins.mjs and authors write too.
+// The format is what website/scripts/plugins.ts and authors write too.
 func TestPackageCommentFormat(t *testing.T) {
 	got := packageComment(&Manifest{ID: "a.b", Version: "1.2.3"}, nil)
 	want := "platypus-plugin:1 a.b@1.2.3 manifest-sha256:" + hex.EncodeToString([]byte{

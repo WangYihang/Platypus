@@ -1,9 +1,9 @@
 ---
 // What users wrote about version 1. The pictures come with the build
-// (scripts/people.mjs); who is left out there is left out here.
+// (scripts/people.ts); who is left out there is left out here.
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
-import { REPOSITORY } from "../../site.config.mjs";
+import { REPOSITORY } from "../../site.config.ts";
 const { t, lang } = Astro.props;
 const { commenters } = JSON.parse(readFileSync(".people.json", "utf8"));
 const comments = load(readFileSync("data/comments.yaml", "utf8")).flatMap((c) => {

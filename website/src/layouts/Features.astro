@@ -3,10 +3,10 @@
 import { Image } from "astro:assets";
 import { readFileSync } from "node:fs";
 import Base from "./Base.astro";
-import { langOf } from "../lib/i18n.mjs";
-import { runs, targets } from "../lib/matrix.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE } from "../../site.config.mjs";
+import { langOf } from "../lib/i18n.ts";
+import { runs, targets } from "../lib/matrix.ts";
+import { words } from "../lib/words.ts";
+import { BASE } from "../../site.config.ts";
 // The first page shows the other screens.
 import terminal from "../../../docs/screenshots/transfers.png";
 import information from "../../../docs/screenshots/host-info.png";
