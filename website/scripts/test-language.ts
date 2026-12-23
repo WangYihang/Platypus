@@ -303,8 +303,9 @@ const tests: Record<string, () => Promise<void>> = {
         // Words without spaces between them, and inside of a longer sentence.
         for (const [words, url] of [["磁盘用量", "/zh/plugins/disks/"], ["防火墙规则", "/zh/plugins/firewall/"], ["恢复备份", "/zh/changelog/"], ["反向代理", "/zh/docs/quickstart/"]] as const)
             assert.ok((await search(words)).some((r) => r.url.startsWith(BASE + url)), `${words} finds ${url}`);
-        const found = await search("Helm"), first = found.findIndex((r) => r.english);
-        assert.ok(first > 0 && found.slice(first).every((r) => r.english), "Chinese pages first, then marked English ones");
+        // A page may have no Chinese yet; today every one has.
+        const found = await search("Helm"), chinese = found.filter((r) => !r.english).length;
+        assert.ok(chinese > 0 && found.slice(chinese).every((r) => r.english), "Chinese pages first, then marked English ones");
         assert.ok(found.every((r) => r.english !== r.url.startsWith(`${BASE}/zh/`)));
         assert.ok(!found.some((r) => r.url.startsWith(`${BASE}/docs/install/`)), "a page that exists in Chinese is not listed in English");
     }),

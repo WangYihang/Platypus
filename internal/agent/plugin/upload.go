@@ -22,6 +22,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -131,7 +132,7 @@ func (r *Registry) uploadTarget(path string) (string, allowFunc, error) {
 		return "", nil, uploadErr("denied", "plugin_not_installed: %s", uploadPluginID)
 	case !l.entry.Enabled:
 		return "", nil, uploadErr("denied", "plugin %s is disabled", uploadPluginID)
-	case !l.pctx.granted[CapFSWrite]:
+	case !l.pctx.granted[pluginbundle.CapFSWrite]:
 		return "", nil, uploadErr("denied", "plugin %s may not write files", uploadPluginID)
 	}
 	target, err := l.pctx.checkFSWritePath(path)

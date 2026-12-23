@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // SystemPluginsHandler exposes the catalogue of system-eligible
@@ -52,7 +52,7 @@ type systemPluginInfo struct {
 	// time safety against unknown families. The TS-side
 	// SystemPlugin.capabilities continues to receive the same
 	// `["fs.read", ...]` shape.
-	Capabilities []plugin.CapabilityID `json:"capabilities"`
+	Capabilities []pluginbundle.CapabilityID `json:"capabilities"`
 	// Streams reflects which v2pb.StreamType values this plugin
 	// claims. Useful for the picker to surface "this plugin owns
 	// file_read" without needing the wizard to know the manifest
@@ -134,7 +134,7 @@ func enumerateSystemPlugins(fsys fs.FS) ([]systemPluginInfo, error) {
 			if err != nil {
 				continue
 			}
-			m, err := plugin.ParseManifest(data)
+			m, err := pluginbundle.ParseManifest(data)
 			if err != nil {
 				continue
 			}

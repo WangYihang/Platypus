@@ -17,6 +17,7 @@ import (
 	extism "github.com/extism/go-sdk"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -96,7 +97,7 @@ func (pctx *pluginCtx) nextProcessHandleID() uint32 {
 // touching the OS if the manifest's allowlist doesn't include the
 // requested command (mirrors host_exec's check).
 func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapProcess] {
+	if !pctx.granted[pluginbundle.CapProcess] {
 		returnEnvelope(p, stack, denied("process"))
 		return
 	}
@@ -184,7 +185,7 @@ func (pctx *pluginCtx) hostProcessSpawn(_ context.Context, p *extism.CurrentPlug
 // (DispatchLegacyWasmStream) sets it to the underlying agent stream.
 // Returns when the child exits OR the wire closes.
 func (pctx *pluginCtx) hostProcessRelay(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapProcess] {
+	if !pctx.granted[pluginbundle.CapProcess] {
 		returnEnvelope(p, stack, denied("process"))
 		return
 	}
@@ -231,7 +232,7 @@ func (pctx *pluginCtx) hostProcessRelay(ctx context.Context, p *extism.CurrentPl
 // relay is the normal happy-path exit; kill is for the wasm panicking
 // or wanting an early termination.
 func (pctx *pluginCtx) hostProcessKill(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapProcess] {
+	if !pctx.granted[pluginbundle.CapProcess] {
 		returnEnvelope(p, stack, denied("process"))
 		return
 	}

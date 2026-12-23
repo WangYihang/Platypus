@@ -7,6 +7,8 @@ import (
 
 	extism "github.com/extism/go-sdk"
 	"github.com/tetratelabs/wazero"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // startsForever is a module whose start function never returns.
@@ -23,7 +25,7 @@ func TestInstantiate_Ends(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
-			l := &loaded{manifest: &Manifest{Resources: ManifestResources{MaxInvocationMS: 200}}, pctx: &pluginCtx{}}
+			l := &loaded{manifest: &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxInvocationMS: 200}}, pctx: &pluginCtx{}}
 			compiled, err := extism.NewCompiledPlugin(ctx, extism.Manifest{
 				Wasm: []extism.Wasm{extism.WasmData{Data: []byte(startsForever)}}, Timeout: l.manifest.Resources.MaxInvocationMS,
 			}, extism.PluginConfig{RuntimeConfig: runtime}, nil)

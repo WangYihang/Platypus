@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/fileintegrity"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -22,8 +22,8 @@ import (
 func TestSysFilesRead_WatchedByServer(t *testing.T) {
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("ab", 32))
 	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-files-read", inventory.FilesPluginID, "sys_files_read.wasm", []plugin.CapabilityID{"fs.read"})
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", "com.platypus.sys-pkg-linux", "sys_pkg_linux.wasm", []plugin.CapabilityID{"exec"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-files-read", inventory.FilesPluginID, "sys_files_read.wasm", []pluginbundle.CapabilityID{"fs.read"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", "com.platypus.sys-pkg-linux", "sys_pkg_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	// Not named as a key: the plugin has to see what is in it.
 	const key = "-----BEGIN OPENSSH PRIVATE KEY-----\nc2VjcmV0\n-----END OPENSSH PRIVATE KEY-----\n"
 	home := newHome(t, map[string]string{"app.conf": "a=1\nb=2\n", "deploy.txt": key, "sub/x": "x\n", "big": strings.Repeat("0123456789abcde\n", 20000)})

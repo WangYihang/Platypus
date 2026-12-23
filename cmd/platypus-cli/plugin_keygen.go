@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginKeygenCmd writes a new ed25519 keypair as two files:
@@ -33,30 +33,30 @@ func (c *pluginKeygenCmd) Run(_ *runContext) error {
 		}
 	}
 
-	sk, pk, err := plugin.GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		return fmt.Errorf("keygen: %w", err)
 	}
 
 	// Write secret first (mode 0600); if that fails we don't leak a
 	// pubkey for which there's no recoverable secret key.
-	if err := os.WriteFile(c.OutSecret, []byte(plugin.EncodeSecretKey(sk)), 0o600); err != nil {
+	if err := os.WriteFile(c.OutSecret, []byte(pluginbundle.EncodeSecretKey(sk)), 0o600); err != nil {
 		return fmt.Errorf("write secret: %w", err)
 	}
 	// 0644 is deliberate: this is the *public* half, meant to be
 	// distributed and read by anyone verifying a plugin. The secret
 	// key is written 0600 above.
-	if err := os.WriteFile(c.OutPublic, []byte(plugin.EncodePublicKey(pk, "")), 0o644); err != nil { //nolint:gosec // G306: public key, published by design
+	if err := os.WriteFile(c.OutPublic, []byte(pluginbundle.EncodePublicKey(pk, "")), 0o644); err != nil { //nolint:gosec // G306: public key, published by design
 		// Best-effort cleanup of the orphaned secret so the operator
 		// isn't left with a half-written keypair on disk.
 		_ = os.Remove(c.OutSecret)
 		return fmt.Errorf("write public: %w", err)
 	}
 
-	fmt.Printf("Generated keypair %s\n", plugin.HumanKeyID(pk))
+	fmt.Printf("Generated keypair %s\n", pluginbundle.HumanKeyID(pk))
 	fmt.Printf("  secret: %s (mode 0600)\n", c.OutSecret)
 	fmt.Printf("  public: %s\n", c.OutPublic)
-	fmt.Printf("\nPut %s in plugin.yaml as signature.key_id. The public key goes with\n", plugin.HumanKeyID(pk))
+	fmt.Printf("\nPut %s in plugin.yaml as signature.key_id. The public key goes with\n", pluginbundle.HumanKeyID(pk))
 	fmt.Printf("every install (platypus-cli plugin install --pubkey %s, or Install\n", c.OutPublic)
 	fmt.Printf("from files in the web UI); each agent pins it to this key id on first use.\n")
 	return nil

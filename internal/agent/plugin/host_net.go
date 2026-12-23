@@ -10,6 +10,8 @@ import (
 	"time"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // host_net_* gives plugins raw outbound TCP. Framework primitive
@@ -71,7 +73,7 @@ func (pctx *pluginCtx) nextNetHandleID() uint32 {
 // hostNetDial validates + dials. Returns {handle, resolved_addr} on
 // success.
 func (pctx *pluginCtx) hostNetDial(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapNetDial] {
+	if !pctx.granted[pluginbundle.CapNetDial] {
 		returnEnvelope(p, stack, denied("net.dial"))
 		return
 	}
@@ -146,7 +148,7 @@ const defaultNetDialTimeout = 10 * time.Second
 // hostNetRelay splices the dialed conn ↔ the active stream's wire
 // raw bytes until either side closes. Pure byte splice — no framing.
 func (pctx *pluginCtx) hostNetRelay(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapNetDial] {
+	if !pctx.granted[pluginbundle.CapNetDial] {
 		returnEnvelope(p, stack, denied("net.dial"))
 		return
 	}
@@ -213,7 +215,7 @@ func (pctx *pluginCtx) hostNetRelay(ctx context.Context, p *extism.CurrentPlugin
 // trust-symmetric (the plugin is just disposing of a resource it
 // already created legitimately).
 func (pctx *pluginCtx) hostNetClose(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapNetDial] && !pctx.granted[CapNetListen] {
+	if !pctx.granted[pluginbundle.CapNetDial] && !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.dial or net.listen"))
 		return
 	}
@@ -260,7 +262,7 @@ type netListenResponse struct {
 // that want to publish their bound address back to the operator
 // (e.g. a SOCKS5 server announcing where to connect) read this.
 func (pctx *pluginCtx) hostNetListen(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapNetListen] {
+	if !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.listen"))
 		return
 	}
@@ -339,7 +341,7 @@ type netAcceptResponse struct {
 // uint32 handle as a JSON number string (not an envelope). Keeps
 // the SDK's shape uniform across the net family.
 func (pctx *pluginCtx) hostNetAccept(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[CapNetListen] {
+	if !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.listen"))
 		return
 	}

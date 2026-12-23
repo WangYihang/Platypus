@@ -10,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -54,7 +55,7 @@ func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWrite
 		return wireError(stream, "plugin_disabled", req.GetPluginId())
 	}
 
-	var manifestEntry *ManifestStream
+	var manifestEntry *pluginbundle.ManifestStream
 	for i := range l.manifest.Streams {
 		if l.manifest.Streams[i].Name == req.GetStreamName() {
 			manifestEntry = &l.manifest.Streams[i]

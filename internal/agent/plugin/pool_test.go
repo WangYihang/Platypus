@@ -9,6 +9,8 @@ import (
 	"time"
 
 	extism "github.com/extism/go-sdk"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // fakePool builds a pool whose instances carry no wasm (plugin nil),
@@ -42,7 +44,7 @@ func TestPoolSize_DefaultCapAndMemoryBudget(t *testing.T) {
 		{64, 16, poolMemoryBudgetMB / 64},
 	}
 	for _, c := range cases {
-		m := &Manifest{Resources: ManifestResources{MaxMemoryMB: c.mb, MaxInstances: c.maxInst}}
+		m := &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxMemoryMB: c.mb, MaxInstances: c.maxInst}}
 		got := poolSize(m)
 		if got != c.want {
 			t.Errorf("poolSize(mem=%d, max_instances=%d) = %d; want %d", c.mb, c.maxInst, got, c.want)
@@ -56,9 +58,9 @@ func TestPoolSize_DefaultCapAndMemoryBudget(t *testing.T) {
 // Terminals and transfers last for hours or days. However many there are,
 // a call finds an instance.
 func TestPool_StreamsLeaveOneForCalls(t *testing.T) {
-	m := &Manifest{Resources: ManifestResources{MaxMemoryMB: 16}, Streams: []ManifestStream{{}}}
-	if n := poolSize(m); n != MaxManifestInstances {
-		t.Errorf("poolSize with streams = %d; want %d", n, MaxManifestInstances)
+	m := &pluginbundle.Manifest{Resources: pluginbundle.ManifestResources{MaxMemoryMB: 16}, Streams: []pluginbundle.ManifestStream{{}}}
+	if n := poolSize(m); n != pluginbundle.MaxManifestInstances {
+		t.Errorf("poolSize with streams = %d; want %d", n, pluginbundle.MaxManifestInstances)
 	}
 	p := newFakePool(3)
 	var streams []*instance
@@ -84,17 +86,6 @@ func TestPool_StreamsLeaveOneForCalls(t *testing.T) {
 	// One instance serves both.
 	if err := newFakePool(1).doStream(t.Context(), func(*instance) error { return nil }); err != nil {
 		t.Error(err)
-	}
-}
-
-func TestManifestValidate_MaxInstancesCeiling(t *testing.T) {
-	r := ManifestResources{MaxMemoryMB: 16, MaxInvocationMS: 1000, MaxInstances: MaxManifestInstances + 1}
-	if errs := r.validate(); len(errs) != 1 {
-		t.Errorf("validate() = %v; want the max_instances error", errs)
-	}
-	r.MaxInstances = 1
-	if errs := r.validate(); len(errs) != 0 {
-		t.Errorf("validate() = %v; want none", errs)
 	}
 }
 

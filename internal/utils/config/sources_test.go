@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -298,6 +299,48 @@ func TestReferenceDocUpToDate(t *testing.T) {
 	if string(got) != config.Markdown() {
 		t.Fatalf("%s is stale; regenerate with: go generate ./internal/utils/config", path)
 	}
+}
+
+// The Chinese reference is written by hand: without this, a new option
+// or a changed default would be missing there unnoticed.
+func TestChineseReferenceHasEveryOption(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "docs", "zh", "configuration.md")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	got, want := optionRows(string(raw)), optionRows(config.Markdown())
+	for i := range max(len(got), len(want)) {
+		g, w := "nothing", "nothing"
+		if i < len(got) {
+			g = got[i]
+		}
+		if i < len(want) {
+			w = want[i]
+		}
+		if g != w {
+			t.Fatalf("%s, option %d: has %s, want %s (flag, variable, default)", path, i+1, g, w)
+		}
+	}
+}
+
+var codeSpan = regexp.MustCompile("`[^`]*`")
+
+// optionRows returns the flag, variable and default of every row, without
+// the words around them, which are translated.
+func optionRows(doc string) []string {
+	var rows []string
+	for line := range strings.Lines(doc) {
+		if !strings.HasPrefix(line, "| `") {
+			continue
+		}
+		cells := strings.SplitN(line, "|", 5)[1:4]
+		for i, c := range cells {
+			cells[i] = codeSpan.FindString(c)
+		}
+		rows = append(rows, strings.Join(cells, " | "))
+	}
+	return rows
 }
 
 // --metrics-listen defaults to loopback; an empty value or "off" from

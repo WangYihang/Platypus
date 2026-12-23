@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -19,7 +19,7 @@ import (
 func TestSysPkgLinux_Pending(t *testing.T) {
 	const id = "com.platypus.sys-pkg-linux"
 	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", id, "sys_pkg_linux.wasm", []plugin.CapabilityID{"exec"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", id, "sys_pkg_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	call := func(method string, out any) {
 		t.Helper()
 		started := time.Now()
@@ -94,7 +94,7 @@ func TestSysPkgLinux_Pending(t *testing.T) {
 func TestSysPkgLinux_ChangedFiles(t *testing.T) {
 	const id = "com.platypus.sys-pkg-linux"
 	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", id, "sys_pkg_linux.wasm", []plugin.CapabilityID{"exec"})
+	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", id, "sys_pkg_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	started := time.Now()
 	resp := reg.Invoke(context.Background(), &v2pb.PluginCallRequest{PluginId: id, Method: "changed_files", Payload: []byte(`{}`)})
 	if resp.GetError() != "" {

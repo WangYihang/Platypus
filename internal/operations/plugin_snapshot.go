@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -24,7 +24,7 @@ func reportedPlugin(p *v2pb.PluginInfo) storage.ReportedPlugin {
 		Granted: p.GetCapabilities(), Enabled: p.GetEnabled(),
 	}
 	if ds := p.GetDeclaredScopes(); len(ds) > 0 {
-		r.Scopes = plugin.ScopesFromProto(ds)
+		r.Scopes = pluginbundle.ScopesFromProto(ds)
 	}
 	if p.GetInstallUnix() > 0 {
 		r.InstalledAt = time.Unix(int64(p.GetInstallUnix()), 0)
@@ -56,7 +56,7 @@ func snapshotInstalled(ctx context.Context, db *storage.DB, hostID string, build
 		PluginID: build.PluginID, Version: build.Version, PublisherKeyID: keyID,
 		Granted: build.GrantedCapabilities, Enabled: was == nil || was.GetEnabled(),
 	}
-	if m, err := plugin.ParseManifest(build.Manifest); err == nil {
+	if m, err := pluginbundle.ParseManifest(build.Manifest); err == nil {
 		r.Scopes = m.CapabilityScopes()
 	}
 	if err := db.HostPlugins().RecordReported(context.WithoutCancel(ctx), hostID, r, time.Now()); err != nil {

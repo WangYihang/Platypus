@@ -31,7 +31,7 @@ groups:
         h: Security checks
         p: A scan looks for security problems on a host, such as secrets in configuration files, and lists what it finds.
         new: The checks also cover SSH settings and keys, ports that other hosts can reach, and certificates that expire. A timeline shows logins, failed logins and the use of sudo.
-        more: '<a href="/docs/host-inventory/#ssh-audit">SSH audit</a>, <a href="/docs/host-inventory/#login-timeline">logins</a>, <a href="/docs/host-inventory/#network-security">network security</a>'
+        more: '<a href="/docs/inventory/access/#ssh-audit">SSH audit</a>, <a href="/docs/inventory/access/#login-timeline">logins</a>, <a href="/docs/inventory/network/#network-security">network security</a>'
         alt: "The logins of a host: how many there were and how many failed, the addresses with the most failures, and a timeline"
       - id: forwarding
         h: Port forwarding
@@ -48,7 +48,7 @@ groups:
       - id: alerts
         h: Usage, problems and alerts
         new: "Each host records its CPU, memory, disk and network usage once a minute. One list shows what is broken on all hosts: services that failed, backups that are missing or too old, RAIDs without a disk and failing disks. The health of disks was not tried on a physical disk yet. You can be alerted to these problems, a new SSH key, a suspicious login, a serious security problem, a full disk or a process that ran out of memory. Alerts go to Slack, Telegram, Discord, Feishu, email, a phone or a webhook."
-        more: '<a href="/docs/hosts/#usage">Usage</a>, <a href="/docs/host-inventory/#problems">problems</a>, <a href="/docs/alerts/">alerts</a>'
+        more: '<a href="/docs/hosts/#usage">Usage</a>, <a href="/docs/inventory/health/#problems">problems</a>, <a href="/docs/alerts/">alerts</a>'
         alt: "The channels alerts are sent to: Slack, a ticket system and Feishu"
   - h: Installation and extensions
     small:

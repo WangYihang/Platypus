@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginSignCmd signs a plugin: one detached .minisig over the .wasm
@@ -25,7 +25,7 @@ func (c *pluginSignCmd) Run(_ *runContext) error {
 	if err != nil {
 		return fmt.Errorf("read key: %w", err)
 	}
-	sk, err := plugin.DecodeSecretKey(string(skBytes))
+	sk, err := pluginbundle.DecodeSecretKey(string(skBytes))
 	if err != nil {
 		return fmt.Errorf("parse key: %w", err)
 	}
@@ -43,16 +43,16 @@ func (c *pluginSignCmd) Run(_ *runContext) error {
 		return err
 	}
 	if c.SetKeyID {
-		manifest = plugin.SetKeyID(manifest, sk.PublicKey())
+		manifest = pluginbundle.SetKeyID(manifest, sk.PublicKey())
 	}
-	m, err := plugin.ParseManifest(manifest)
+	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
 		return fmt.Errorf("%s: %w", c.Manifest, err)
 	}
 	if m.Runtime.Entry != filepath.Base(c.Wasm) {
 		return fmt.Errorf("%s is for %s (runtime.entry), not %s", c.Manifest, m.Runtime.Entry, filepath.Base(c.Wasm))
 	}
-	sig, err := plugin.SignPackage(sk, manifest, wasm)
+	sig, err := pluginbundle.SignPackage(sk, manifest, wasm)
 	if err != nil {
 		return fmt.Errorf("sign: %w", err)
 	}

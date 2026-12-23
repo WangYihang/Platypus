@@ -4,15 +4,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // The server collects the services of this machine from the real plugin: they
 // are stored, or it says that nothing manages services here.
 func TestSysSystemd_CollectedByServer(t *testing.T) {
-	reg := installSourceInventoryPluginCaps(t, "sys-systemd-linux", inventory.ServicesPluginID, "sys_systemd_linux.wasm", []plugin.CapabilityID{"exec"})
+	reg := installSourceInventoryPluginCaps(t, "sys-systemd-linux", inventory.ServicesPluginID, "sys_systemd_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	const agent = "agent-services"
 	db, host := serverWithHost(t, agent)
 	snapshot, _, err := inventory.RefreshAudit(t.Context(), serveRegistry(t, reg, agent), db, host, storage.InventoryKindServices, storage.InventoryTriggerManual)

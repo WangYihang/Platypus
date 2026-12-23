@@ -31,8 +31,8 @@ import (
 	"strings"
 	"time"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // base64Std is a tiny alias kept readable at the call site —
@@ -102,7 +102,7 @@ func (c *Catalog) WithHTTPClient(client *http.Client) *Catalog {
 }
 
 // WithSystemKey lets the index list built-in ids signed with key, the key
-// file of the server's system bundle (plugin.MaySignID).
+// file of the server's system bundle (pluginbundle.MaySignID).
 func (c *Catalog) WithSystemKey(key []byte) *Catalog {
 	c.systemKey = key
 	return c
@@ -266,13 +266,13 @@ func (e *IndexEntry) pubkey() []byte {
 }
 
 // reservedID reports, and logs, that e has an id its key may not sign
-// (plugin.MaySignID).
+// (pluginbundle.MaySignID).
 func (c *Catalog) reservedID(e IndexEntry) bool {
-	if !strings.HasPrefix(e.PluginID, agentplugin.ReservedIDPrefix) {
+	if !strings.HasPrefix(e.PluginID, pluginbundle.ReservedIDPrefix) {
 		return false // whatever the key: an install says what is wrong with it
 	}
-	pk, _, err := agentplugin.LoadPublicKeyFromBytes(e.pubkey())
-	if err == nil && agentplugin.MaySignID(e.PluginID, pk, c.systemKey) {
+	pk, _, err := pluginbundle.LoadPublicKeyFromBytes(e.pubkey())
+	if err == nil && pluginbundle.MaySignID(e.PluginID, pk, c.systemKey) {
 		return false
 	}
 	log.L.Warn("plugin catalog: entry ignored: its id is reserved for the plugins that come with Platypus",

@@ -42,18 +42,19 @@ import (
 // come from source 4 beside it, with a manifest and signature of their own.
 //
 // With none of them the routes still answer, with 503 and the reason.
-func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *settings.Registry, objects objstore.Store) {
+func registerDistributor(rest *gin.Engine, cfg *config.Options, settingsReg *settings.Registry, objects objstore.Store) *core.Distributor {
 	store, source := agentReleaseStore(cfg, objects, settingsReg.DistributorChannel())
 	args := core.DistributorArgs{Settings: settingsReg, Store: store}
 	if source == imageReleasesDir() {
 		args.Fallback, _ = officialRelease(cfg, objects)
 	}
-	core.RegisterDistributorRoutes(rest, args)
+	dist := core.RegisterDistributorRoutes(rest, args)
 	if u, ok := store.(artifact.Unavailable); ok {
 		log.L.Warn("distributor_no_agent_binaries", "reason", u.Reason)
-		return
+		return dist
 	}
 	log.L.Info("distributor_enabled", "source", source)
+	return dist
 }
 
 func agentReleaseStore(cfg *config.Options, objects objstore.Store, channel string) (artifact.Store, string) {

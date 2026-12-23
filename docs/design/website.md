@@ -34,6 +34,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/try/`, `/zh/try/` | Look at Platypus in containers, without installing anything | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/platforms/`, `/zh/platforms/` (Compatibility) | Does it run on my system, which versions work together, what does each feature do there | `.goreleaser.yaml`, `desktop.yaml`, `.release.json`, manifests, `platforms.yaml`, `results.json`, `since.json`; the words in `src/i18n` |
 | `/changelog/`, `/zh/changelog/` | What changed in each version, and what to do when upgrading. Each has an Atom feed of the releases, `atom.xml` | `CHANGELOG.md`, and the summaries in `data/changelog.yaml` |
+| `/blog/`, `/blog/<slug>/`, and both below `/zh/` | News, such as a release. Each language has an Atom feed, `atom.xml`. Not there, and not linked, while no post is published | `website/blog/`, see [writing a post](#writing-a-post) |
 | `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the registry; the words in `src/i18n` |
 | `/plugins/index.json` | The marketplace index a server reads. Written only when there are packages, so not published yet | The same packages |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
@@ -120,7 +121,7 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 ## Chinese
 
-The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
+The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do all docs of the main branch that `data/docs.yaml` lists, as `docs/zh/<file>`. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
 
 What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: the functions, what each plugin reads and needs, its limits, what the tests recorded, the permissions and their risk. It cannot be in `plugin.yaml`, which is signed. The text of the author stays English, and so does a plugin by somebody else.
 
@@ -134,13 +135,20 @@ The headings of the Chinese docs pages get the ids of the English ones, so a lin
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
 
-**Adding a guide.** The other guides change too often for that rule, so a translation of them may stay behind.
+**Adding a guide.** The website is for people who use Platypus. Guides for plugin authors and contributors are not in `data/docs.yaml`: they stay on GitHub, in English only. The other guides change too often for that rule, so a translation of them may stay behind.
 
 1. Translate `docs/<file>` into `docs/zh/<file>`, with the same path below it, the same headings in the same order and the same blocks of commands. The file must be in `data/docs.yaml`. Links are those that work on GitHub; the website leads them to the Chinese pages.
 2. Run `pnpm zh:done docs/zh/<file>` in `website/`. It writes the hash and the day into `zh.json`. Without it `pnpm check` fails, once, for whoever adds the guide.
 3. Nothing else: the page, the menu, the language button and the links to it follow from the file.
 
 When the English changes later, `pnpm check` passes and lists the guide as older. Its page says at the top that the English version is newer, with a link and the day of the version it was translated from. After bringing it up to date, run step 2 again; `pnpm zh:done` without a name does not touch guides. A link to a heading that moved is listed too, and does not fail, as long as the guide at one end of it is older.
+
+## Writing a post
+
+1. Write `website/blog/<slug>.md` in English and `website/blog/zh/<slug>.md` in Chinese, with the same headings in the same order. The slug is the address: small letters, digits and hyphens. The front matter is `title`, `description`, `date`, `draft` and, if you like, `author`. The title is not repeated in the text.
+2. Links to docs and pictures are written as on GitHub, and in both languages to the English file: `../../docs/alerts.md#rules`, from `zh/` with one more `../`. The Chinese page leads to the Chinese guide. Pages of the site are `/features/`. In Chinese, bold text that ends in "…" needs a punctuation mark after it, or the asterisks stay.
+3. With `draft: true` only `pnpm dev` shows the post, marked as a draft. A build leaves it out everywhere.
+4. To publish it, set the `date` (`2026-12-31`) and `draft: false` in both files, and merge to main. The build fails when a language, the date or the description is missing. The link in the footer comes with the first post. The tabs have none, as it would take a third row on a phone.
 
 ## At a release
 
@@ -248,6 +256,8 @@ The build is a folder of static files, so every option works and moving later is
 **Publishing** is a workflow that somebody starts by hand, `.github/workflows/pages.yaml`. It takes main, builds and checks it with `website.yaml` and deploys it. Before the first run, set *Settings > Pages > Source* to *GitHub Actions*.
 
 **Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
+
+**Old addresses** of guides that left the website lead to their file on GitHub, by `website/public/_redirects`. Cloudflare reads that file, GitHub Pages does not. `pnpm check` looks whether the files exist.
 
 ## Decisions
 

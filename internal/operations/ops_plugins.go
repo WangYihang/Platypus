@@ -7,11 +7,11 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -61,7 +61,7 @@ type InstalledPlugin struct {
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
-	DeclaredScopes []plugin.CapabilityScope `json:"declared_scopes,omitempty"`
+	DeclaredScopes []pluginbundle.CapabilityScope `json:"declared_scopes,omitempty"`
 }
 
 // PluginList is one page of the agent's installed plugins, in the
@@ -251,7 +251,7 @@ func installedPlugin(p *v2pb.PluginInfo) InstalledPlugin {
 		out.GrantedCapabilities = []string{}
 	}
 	if ds := p.GetDeclaredScopes(); len(ds) > 0 {
-		out.DeclaredScopes = plugin.ScopesFromProto(ds)
+		out.DeclaredScopes = pluginbundle.ScopesFromProto(ds)
 	}
 	return out
 }

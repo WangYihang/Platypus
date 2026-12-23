@@ -10,6 +10,7 @@ import (
 	extism "github.com/extism/go-sdk"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // Instance pool (#429).
@@ -55,10 +56,9 @@ import (
 // still running then have their child processes and connections
 // reaped and the runtime closed under them.
 const (
-	defaultMaxInstances  = 4 // of a plugin without streams
-	MaxManifestInstances = 16
-	poolMemoryBudgetMB   = 512
-	poolDrainTimeout     = 30 * time.Second
+	defaultMaxInstances = 4 // of a plugin without streams
+	poolMemoryBudgetMB  = 512
+	poolDrainTimeout    = 30 * time.Second
 )
 
 // errPoolClosed is returned by acquire once the plugin is being
@@ -71,10 +71,10 @@ var PoolWaitBuckets = []float64{.0001, .001, .01, .05, .1, .5, 1, 5, 30}
 
 // poolSize is the instance cap for a manifest: max_instances (or the
 // default), lowered to fit the memory budget, never below 1.
-func poolSize(m *Manifest) int {
+func poolSize(m *pluginbundle.Manifest) int {
 	n := defaultMaxInstances
 	if len(m.Streams) > 0 {
-		n = MaxManifestInstances
+		n = pluginbundle.MaxManifestInstances
 	}
 	if m.Resources.MaxInstances > 0 {
 		n = int(m.Resources.MaxInstances)

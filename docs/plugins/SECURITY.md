@@ -68,11 +68,17 @@ Every plugin instance is a fresh wazero runtime with:
 ## Capability model
 
 Capabilities are a small, fixed set defined in
-`internal/agent/plugin/manifest.go`:
+`internal/pluginbundle/manifest.go`:
 
 ```
-log     kv     sysinfo     exec     fs.read     net.http
+log         kv          sysinfo     exec        fs.read
+fs.write    net.http    process     net.dial    net.listen
 ```
+
+`fs.write`, `process`, `net.dial` and `net.listen` let a plugin change
+files, run commands connected to a terminal, open connections and accept
+them. `net.http` can be declared and granted, but does not work yet:
+every request is refused.
 
 Plugins **cannot invent new capabilities**. Adding a new one means
 shipping a new agent build with the matching host function +
@@ -82,7 +88,8 @@ Capability lifecycle:
 
 1. **Declared.** The manifest lists each capability the plugin needs,
    with per-cap parameters (`exec.commands`, `fs.read.paths`,
-   `net.http.hosts`).
+   `fs.write.paths`, `process.commands`, `net.dial.targets`,
+   `net.listen.binds`, `net.http.hosts`).
 2. **Granted.** At install time the operator confirms a subset (via
    the desktop UI dialog or the REST endpoint's
    `granted_capabilities`). The granted set is the **enforced** set;
@@ -205,7 +212,7 @@ journal of a root agent, not only the entries of sshd, sudo and su that
 the plugin asks for. What it returns can hold a password someone typed as
 a user name: `user_known: false` marks those, and a consumer of
 `collect_auth_events` other than the server has to hide them itself
-([names that may be passwords](../host-inventory.md#names-that-may-be-passwords)).
+([names that may be passwords](../inventory/access.md#names-that-may-be-passwords)).
 
 ## Signature verification
 
@@ -225,7 +232,7 @@ trusted comment: platypus-plugin:1 com.example.disk@1.2.0 manifest-sha256:<64 he
 So the id, the version and the permissions are the publisher's: any
 change to `plugin.yaml`, also of one space, needs a new signature. The
 CLI, the server, the agent and the check of the website use the same
-function for this, `VerifyPackage` in `internal/agent/plugin/package.go`.
+function for this, `VerifyPackage` in `internal/pluginbundle/package.go`.
 
 Verification happens three times in the lifecycle:
 
@@ -257,7 +264,7 @@ signed wasm, so a signature on its own only proves the plugin is what
 the server vouches for. The agent pins keys by key id:
 
 - **System publisher key.** Compiled into the agent
-  (`SystemPublisherKey` in `internal/agent/plugin/publisher_pin.go`,
+  (`SystemPublisherKey` in `internal/pluginbundle/system_publisher.go`,
   the same key as the server's
   `internal/server/sysplugins/embedded/system-plugins/publisher.pub`;
   a test keeps them equal). An install presenting another key under
@@ -428,14 +435,15 @@ Every Invoke records into the agent's structured log:
 
 - `plugin_id`, `method`, `correlation_id`
 - `granted_capabilities` (the set the call actually ran under)
-- `fuel_used`, `mem_peak_bytes`, `elapsed_ms`
+- `elapsed_ms`, and `fuel_used` and `mem_peak_bytes`, which are always
+  0 because nothing measures them yet
 - `error` (empty on success, `capability_denied: …` etc. otherwise)
 
 The server's activity log mirrors install / uninstall / enable
 events. Together these give a complete forensic record: which
 operator installed which plugin signed by which key, what the plugin
-was granted to do, every time it was called, and how much it
-consumed each call.
+was granted to do, every time it was called, and how long each call
+took.
 
 ## What an attacker has to do
 

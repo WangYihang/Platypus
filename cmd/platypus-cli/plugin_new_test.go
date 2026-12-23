@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	coreplugin "github.com/WangYihang/Platypus/internal/core/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // scaffoldArgs centralises the non-interactive flag set used by the
@@ -59,7 +59,7 @@ func TestPluginNew_GeneratesValidProject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
-	if _, err := agentplugin.ParseManifest(manifestBytes); err != nil {
+	if _, err := pluginbundle.ParseManifest(manifestBytes); err != nil {
 		t.Fatalf("scaffolded manifest fails validator: %v", err)
 	}
 }
@@ -77,7 +77,7 @@ func TestPluginNew_WithConfig_ProducesValidSchema(t *testing.T) {
 	runScaffold(t, args)
 
 	manifestBytes, _ := os.ReadFile(filepath.Join(dir, "plugin.yaml"))
-	manifest, err := agentplugin.ParseManifest(manifestBytes)
+	manifest, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse manifest: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestPluginNew_WithoutConfig_OmitsConfigBlock(t *testing.T) {
 	runScaffold(t, args)
 
 	manifestBytes, _ := os.ReadFile(filepath.Join(dir, "plugin.yaml"))
-	manifest, err := agentplugin.ParseManifest(manifestBytes)
+	manifest, err := pluginbundle.ParseManifest(manifestBytes)
 	if err != nil {
 		t.Fatalf("parse manifest: %v", err)
 	}
@@ -160,7 +160,7 @@ func TestPluginNew_WithCapabilities_RendersAllowlists(t *testing.T) {
 				t.Fatalf("capability %q missing from manifest:\n%s",
 					c.family, string(yaml))
 			}
-			if _, err := agentplugin.ParseManifest(yaml); err != nil {
+			if _, err := pluginbundle.ParseManifest(yaml); err != nil {
 				t.Fatalf("manifest with %q fails validator: %v",
 					c.family, err)
 			}
@@ -229,13 +229,13 @@ func TestPluginNew_PluginIDValidation(t *testing.T) {
 // half-wired surfaces a clear failure here in CI rather than at
 // `platypus-cli` startup time on someone's workstation.
 func TestPluginNew_CapabilityRegistries_CoverAllFamilies(t *testing.T) {
-	registries := map[string]map[agentplugin.CapabilityID]string{
+	registries := map[string]map[pluginbundle.CapabilityID]string{
 		"capYAMLEntries":  capYAMLEntries,
 		"capHints":        capHints,
 		"capDescriptions": capDescriptions,
 	}
 	for name, m := range registries {
-		for _, c := range agentplugin.AllCapabilityIDs {
+		for _, c := range pluginbundle.AllCapabilityIDs {
 			if _, ok := m[c]; !ok {
 				t.Errorf("registry %s missing capability %q",
 					name, c)

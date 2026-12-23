@@ -20,6 +20,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -33,7 +34,7 @@ const (
 )
 
 // installLimited installs a staged system plugin with testLimit.
-func installLimited(t *testing.T, id, entry string, granted ...plugin.CapabilityID) *plugin.Registry {
+func installLimited(t *testing.T, id, entry string, granted ...pluginbundle.CapabilityID) *plugin.Registry {
 	t.Helper()
 	version := stagedVersion(t, id)
 	manifest := regexp.MustCompile(`max_invocation_ms: \d+`).

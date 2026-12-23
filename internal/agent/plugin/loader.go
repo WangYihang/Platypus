@@ -14,6 +14,7 @@ import (
 	"github.com/tetratelabs/wazero"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // loaded is the live representation of one installed plugin: its
@@ -26,7 +27,7 @@ import (
 // instances only instantiate.
 type loaded struct {
 	id       string
-	manifest *Manifest
+	manifest *pluginbundle.Manifest
 	entry    CatalogEntry
 	pubKey   minisign.PublicKey
 	stateDir string
@@ -47,7 +48,7 @@ type loaded struct {
 
 // initRuntime builds the plugin-wide host context and the (empty)
 // instance pool. Shared by loadOne and hotLoad.
-func (l *loaded) initRuntime(granted map[CapabilityID]bool, opts LoadOptions) {
+func (l *loaded) initRuntime(granted map[pluginbundle.CapabilityID]bool, opts LoadOptions) {
 	l.pctx = &pluginCtx{
 		id:              l.id,
 		manifest:        l.manifest,
@@ -98,7 +99,7 @@ func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (com
 	// trusts the agent must also trust that nothing edited the files
 	// out from under it between installs.
 	_, wasm, err := verifyInstalled(l.pubKey, l.dir)
-	if err != nil && !errors.Is(err, ErrManifestNotSigned) {
+	if err != nil && !errors.Is(err, pluginbundle.ErrManifestNotSigned) {
 		return nil, fmt.Errorf("plugin: re-verify on load: %w", err)
 	}
 
@@ -229,24 +230,24 @@ func LoadAll(ctx context.Context, paths Paths, cat *Catalog, pubResolver Publish
 // verifyInstalled checks the package in dir and returns its manifest
 // and the wasm that was checked. Like VerifyPackage it returns them
 // with ErrManifestNotSigned too: what was installed keeps running.
-func verifyInstalled(pk minisign.PublicKey, dir string) (*Manifest, []byte, error) {
+func verifyInstalled(pk minisign.PublicKey, dir string) (*pluginbundle.Manifest, []byte, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, "plugin.yaml"))
 	if err != nil {
 		return nil, nil, fmt.Errorf("read manifest: %w", err)
 	}
-	m, err := ParseManifest(raw)
+	m, err := pluginbundle.ParseManifest(raw)
 	if err != nil {
 		return nil, nil, err
 	}
-	wasm, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry))
+	wasm, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry)) //nolint:gosec // G703: ParseManifest takes a plain file name only
 	if err != nil {
 		return nil, nil, fmt.Errorf("read wasm: %w", err)
 	}
-	sig, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry+".minisig"))
+	sig, err := os.ReadFile(filepath.Join(dir, m.Runtime.Entry+".minisig")) //nolint:gosec // G703: ParseManifest takes a plain file name only
 	if err != nil {
 		return nil, nil, fmt.Errorf("read signature: %w", err)
 	}
-	m, err = VerifyPackage(pk, raw, wasm, sig)
+	m, err = pluginbundle.VerifyPackage(pk, raw, wasm, sig)
 	return m, wasm, err
 }
 
@@ -292,10 +293,10 @@ type PublisherResolver func(keyID string) (minisign.PublicKey, error)
 // whatever is on disk.
 func FilesystemPublisherResolver(paths Paths) PublisherResolver {
 	return func(keyID string) (minisign.PublicKey, error) {
-		if sys, sysID := systemPublisher(); keyID == sysID {
+		if sys, sysID := pluginbundle.SystemPublisher(); keyID == sysID {
 			return sys, nil
 		}
-		pk, _, err := LoadPublicKey(paths.PublisherKeyFile(keyID))
+		pk, _, err := pluginbundle.LoadPublicKey(paths.PublisherKeyFile(keyID))
 		if errors.Is(err, os.ErrNotExist) {
 			return minisign.PublicKey{}, os.ErrNotExist
 		}
@@ -313,7 +314,7 @@ func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve Publisher
 
 	dir := paths.VersionDir(e.ID, e.Version)
 	m, _, err := verifyInstalled(pk, dir)
-	notSigned := errors.Is(err, ErrManifestNotSigned)
+	notSigned := errors.Is(err, pluginbundle.ErrManifestNotSigned)
 	if err != nil && !notSigned {
 		return nil, err
 	}
@@ -326,11 +327,11 @@ func loadOne(ctx context.Context, paths Paths, e CatalogEntry, resolve Publisher
 		return nil, fmt.Errorf("mkdir state: %w", err)
 	}
 
-	granted := map[CapabilityID]bool{}
+	granted := map[pluginbundle.CapabilityID]bool{}
 	for _, g := range e.GrantedCapabilities {
 		granted[g] = true
 	}
-	granted[CapLog] = true // always
+	granted[pluginbundle.CapLog] = true // always
 
 	l := &loaded{
 		id:       e.ID,

@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -57,7 +57,7 @@ type ScopeChange struct {
 	// Granted is the grant the build is installed with.
 	Granted []string `json:"granted_capabilities"`
 	// Scopes is the new manifest's scope of the granted families.
-	Scopes []plugin.CapabilityScope `json:"scopes"`
+	Scopes []pluginbundle.CapabilityScope `json:"scopes"`
 	// Widens: the change needs approval (unknown, another publisher,
 	// a family added or an entry widened).
 	Widens bool `json:"widens"`
@@ -101,12 +101,12 @@ func needsApproval(ch *ScopeChange) error {
 }
 
 // alwaysGranted is the family every plugin has, granted or not.
-const alwaysGranted = string(plugin.CapLog)
+const alwaysGranted = string(pluginbundle.CapLog)
 
 // upgradeGrants is the grant of an upgrade: the installed grants the
 // new manifest still requests, plus requested, which must all be
 // requested by the manifest.
-func upgradeGrants(current, requested []string, m *plugin.Manifest) ([]string, error) {
+func upgradeGrants(current, requested []string, m *pluginbundle.Manifest) ([]string, error) {
 	declared := capStrings(m.DeclaredCapabilities())
 	var bad []string
 	for _, r := range requested {
@@ -126,7 +126,7 @@ func upgradeGrants(current, requested []string, m *plugin.Manifest) ([]string, e
 	return out, nil
 }
 
-func capStrings(ids []plugin.CapabilityID) []string {
+func capStrings(ids []pluginbundle.CapabilityID) []string {
 	out := make([]string, 0, len(ids))
 	for _, id := range ids {
 		out = append(out, string(id))
@@ -136,7 +136,7 @@ func capStrings(ids []plugin.CapabilityID) []string {
 
 // computeScopeChange compares the installed plugin with build m,
 // signed by keyID, installed with granted.
-func computeScopeChange(installed *v2pb.PluginInfo, m *plugin.Manifest, keyID string, granted []string) *ScopeChange {
+func computeScopeChange(installed *v2pb.PluginInfo, m *pluginbundle.Manifest, keyID string, granted []string) *ScopeChange {
 	current := installed.GetCapabilities()
 	newScopes := m.CapabilityScopes()
 	ch := &ScopeChange{
@@ -158,8 +158,8 @@ func computeScopeChange(installed *v2pb.PluginInfo, m *plugin.Manifest, keyID st
 		}
 	}
 	if ch.Known {
-		oldScopes := plugin.ScopesFromProto(installed.GetDeclaredScopes())
-		d := plugin.DiffScopes(oldScopes, newScopes, plugin.CapabilityIDsFromStrings(ch.Granted))
+		oldScopes := pluginbundle.ScopesFromProto(installed.GetDeclaredScopes())
+		d := pluginbundle.DiffScopes(oldScopes, newScopes, pluginbundle.CapabilityIDsFromStrings(ch.Granted))
 		ch.NewlyDeclared = d.AddedFamilies
 		ch.Widened = pickFamilies(d.Widened, func(f string) bool { return slices.Contains(ch.Granted, f) && slices.Contains(current, f) })
 		ch.Narrowed = pickFamilies(d.Narrowed, func(f string) bool { return slices.Contains(ch.Granted, f) })
@@ -196,8 +196,8 @@ func pickFamilies(m map[string][]string, keep func(string) bool) map[string][]st
 }
 
 // scopesOf is the scopes of the families in granted (log always).
-func scopesOf(scopes []plugin.CapabilityScope, granted []string) []plugin.CapabilityScope {
-	out := []plugin.CapabilityScope{}
+func scopesOf(scopes []pluginbundle.CapabilityScope, granted []string) []pluginbundle.CapabilityScope {
+	out := []pluginbundle.CapabilityScope{}
 	for _, s := range scopes {
 		if s.Family == alwaysGranted || slices.Contains(granted, s.Family) {
 			out = append(out, s)

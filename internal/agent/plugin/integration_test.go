@@ -11,6 +11,7 @@ import (
 	"github.com/jedisct1/go-minisign"
 
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -68,7 +69,7 @@ func TestEndToEnd_InstallAndInvoke(t *testing.T) {
 	root := t.TempDir()
 	paths := NewPaths(root)
 
-	sk, pk, err := GenerateKeyPair()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatalf("keygen: %v", err)
 	}
@@ -76,12 +77,12 @@ func TestEndToEnd_InstallAndInvoke(t *testing.T) {
 		t.Fatalf("write pubkey: %v", err)
 	}
 
-	manifestBytes := []byte(strings.Replace(noopManifestTmpl, "PLACEHOLDER", HumanKeyID(pk), 1))
-	sig, err := SignPackage(sk, manifestBytes, noopWasm)
+	manifestBytes := []byte(strings.Replace(noopManifestTmpl, "PLACEHOLDER", pluginbundle.HumanKeyID(pk), 1))
+	sig, err := pluginbundle.SignPackage(sk, manifestBytes, noopWasm)
 	if err != nil {
 		t.Fatalf("sign: %v", err)
 	}
-	pubBytes := []byte(EncodePublicKey(pk, ""))
+	pubBytes := []byte(pluginbundle.EncodePublicKey(pk, ""))
 
 	reg, err := New(Options{Paths: paths})
 	if err != nil {
@@ -170,15 +171,15 @@ func TestEndToEnd_BadSignatureRejected(t *testing.T) {
 	root := t.TempDir()
 	paths := NewPaths(root)
 
-	sk, pk, _ := GenerateKeyPair()
+	sk, pk, _ := pluginbundle.GenerateKeyPair()
 	if err := writePubkeyFile(paths, pk); err != nil {
 		t.Fatalf("write pubkey: %v", err)
 	}
 
-	manifestBytes := []byte(strings.Replace(noopManifestTmpl, "PLACEHOLDER", HumanKeyID(pk), 1))
+	manifestBytes := []byte(strings.Replace(noopManifestTmpl, "PLACEHOLDER", pluginbundle.HumanKeyID(pk), 1))
 	// Sign one body; ship a different one.
-	sig, _ := SignPackage(sk, manifestBytes, []byte("not the wasm we ship"))
-	pubBytes := []byte(EncodePublicKey(pk, ""))
+	sig, _ := pluginbundle.SignPackage(sk, manifestBytes, []byte("not the wasm we ship"))
+	pubBytes := []byte(pluginbundle.EncodePublicKey(pk, ""))
 
 	reg, _ := New(Options{Paths: paths})
 	defer reg.Close(context.Background())
@@ -274,6 +275,6 @@ func writePubkeyFile(paths Paths, pk minisign.PublicKey) error {
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(paths.PublisherKeyFile(HumanKeyID(pk)),
-		[]byte(EncodePublicKey(pk, "")), 0o600)
+	return os.WriteFile(paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)),
+		[]byte(pluginbundle.EncodePublicKey(pk, "")), 0o600)
 }

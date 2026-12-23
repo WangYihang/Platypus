@@ -6,15 +6,15 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // makeManifest is a tiny test helper that parses a YAML snippet into
 // a Manifest. Tests construct the snippet inline to exercise the
 // validator against representative schemas.
-func makeManifest(t *testing.T, src string) *agentplugin.Manifest {
+func makeManifest(t *testing.T, src string) *pluginbundle.Manifest {
 	t.Helper()
-	var m agentplugin.Manifest
+	var m pluginbundle.Manifest
 	if err := yaml.Unmarshal([]byte(src), &m); err != nil {
 		t.Fatalf("unmarshal manifest: %v", err)
 	}

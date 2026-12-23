@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // The file plugins declare "/": on Windows that is every drive, while a
@@ -14,8 +16,8 @@ func TestFSAllowlist_PosixEntriesOnWindows(t *testing.T) {
 		t.Fatal(err)
 	}
 	scoped := func(p string) *pluginCtx {
-		return &pluginCtx{manifest: &Manifest{Capabilities: ManifestCapabilities{
-			FSRead: &CapFSReadSpec{Paths: []string{p}}, FSWrite: &CapFSWriteSpec{Paths: []string{p}},
+		return &pluginCtx{manifest: &pluginbundle.Manifest{Capabilities: pluginbundle.ManifestCapabilities{
+			FSRead: &pluginbundle.CapFSReadSpec{Paths: []string{p}}, FSWrite: &pluginbundle.CapFSWriteSpec{Paths: []string{p}},
 		}}}
 	}
 	for _, p := range []string{file, `C:\`, `C:\Windows\System32\drivers\etc\hosts`} {

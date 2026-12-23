@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // seedDir creates n empty files named f00000.. in a fresh temp dir and
@@ -309,8 +311,8 @@ func TestListDirPage_MissingDir(t *testing.T) {
 
 // listDirPageAt opens dir and returns one name-order page of it.
 func listDirPageAt(dir, cursor string, limit int) (fsListdirPage, error) {
-	pctx := &pluginCtx{manifest: &Manifest{
-		Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: []string{dir}}},
+	pctx := &pluginCtx{manifest: &pluginbundle.Manifest{
+		Capabilities: pluginbundle.ManifestCapabilities{FSRead: &pluginbundle.CapFSReadSpec{Paths: []string{dir}}},
 	}}
 	return pctx.namePage(dir, cursor, limit)
 }

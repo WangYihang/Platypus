@@ -54,14 +54,14 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/plugin/manifest_validate.go",
+      "file": "internal/pluginbundle/manifest_validate.go",
       "func": "(*Manifest).Validate",
       "score": 29
     },
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/agent/plugin/manifest_validate.go",
+      "file": "internal/pluginbundle/manifest_validate.go",
       "func": "(ManifestCapabilities).validate",
       "score": 71
     },

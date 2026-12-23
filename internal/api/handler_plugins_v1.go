@@ -103,7 +103,7 @@ func (h *AgentPluginsHandler) WithBulkTasks(tasks *operations.BulkTasks) *AgentP
 // the registration on startup.
 func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rbac *RBAC) {
 	if h.tasks == nil {
-		h.tasks = operations.NewBulkTasks(rbac.storage, h.svc)
+		h.tasks = operations.NewBulkTasks(rbac.storage, h.svc, nil)
 	}
 	if h.systemBundle != nil {
 		h.tasks.SystemKey, _ = fs.ReadFile(h.systemBundle, "publisher.pub")

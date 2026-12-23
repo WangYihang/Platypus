@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -34,7 +34,7 @@ func TestInventoryChanges_RealCollectors(t *testing.T) {
 		{"sys-git-repos-linux", inventory.PluginFor(storage.InventoryKindGitRepositories, "linux"), "sys_git_repos_linux.wasm"},
 		{"sys-pkg-audit-linux", inventory.PluginFor(storage.InventoryKindPackageAudit, "linux"), "sys_pkg_audit_linux.wasm"},
 	} {
-		addSourceInventoryPlugin(t, reg, paths, p.crate, p.id, p.wasm, []plugin.CapabilityID{"fs.read"})
+		addSourceInventoryPlugin(t, reg, paths, p.crate, p.id, p.wasm, []pluginbundle.CapabilityID{"fs.read"})
 	}
 	const agent = "agent-changes"
 	db, host := serverWithHost(t, agent)

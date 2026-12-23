@@ -1,0 +1,62 @@
+---
+// The list of posts, or one of them, in one language.
+import "../styles/md.css";
+import { render } from "astro:content";
+import Base from "./Base.astro";
+import { type Post } from "../lib/blog.ts";
+import { dayIn, inLang, langOf, ui } from "../lib/i18n.ts";
+import type { blogPaths } from "../lib/paths.ts";
+import { BASE } from "../../site.config.ts";
+
+type Props = Awaited<ReturnType<typeof blogPaths>>[number]["props"];
+const { posts, post } = Astro.props;
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const en = lang === "en";
+const { blog } = ui(lang);
+const t = en ? { title: "Platypus blog", description: "News about Platypus and its releases.", feed: "Atom feed", all: "All posts", draft: "Draft" }
+  : { title: "Platypus 博客", description: "Platypus 的动态和版本发布。", feed: "Atom 订阅", all: "全部文章", draft: "草稿" };
+const Content = post && (await render(post)).Content;
+const home = inLang(lang, "/blog/"), feed = `${home}atom.xml`;
+// The date of a draft may still be a placeholder.
+const day = ({ date, draft }: Post) => (draft && isNaN(Date.parse(date)) ? date : dayIn(lang, date));
+---
+<Base title={post ? `${post.data.title}${en ? ", " : "，"}${t.title}` : t.title} description={post?.data.description ?? t.description} crumb={blog} feed={feed}>
+  <div class="wrap page blog">
+    {post && Content ? (
+      <article>
+        <div class="page-head">
+          <h1>{post.data.title}</h1>
+          <p class="soft"><time datetime={post.data.date}>{day(post.data)}</time>{post.data.author && <span>{post.data.author}</span>}{post.data.draft && <span class="badge medium">{t.draft}</span>}</p>
+        </div>
+        <div class="md"><Content /></div>
+        <p class="end"><a href={home}>{t.all}</a></p>
+      </article>
+    ) : (
+      <>
+        <div class="page-head">
+          <h1>{blog}</h1>
+          <p class="lead">{t.description}</p>
+          <p class="small"><a href={feed}>{t.feed}</a></p>
+        </div>
+        <ul>
+          {posts.map((p) => (
+            <li>
+              <h2><a href={p.url}>{p.title}</a></h2>
+              <p class="soft small"><time datetime={p.date}>{day(p)}</time>{p.draft && <span class="badge medium">{t.draft}</span>}</p>
+              <p>{p.description}</p>
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+  </div>
+</Base>
+<style>
+  .blog { max-width: 760px; }
+  .soft { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+  ul { list-style: none; padding: 0; }
+  li { display: grid; gap: 8px; padding-block: 28px; border-top: 1px solid var(--color-border); }
+  h2 a { text-decoration: none; }
+  h2 a:hover { text-decoration: underline; }
+  .end { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--color-border); }
+</style>
