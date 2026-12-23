@@ -22,25 +22,26 @@ devices, kernel modules, and how the system started.
 
 | Check (`hardware.…`) | Severity |
 |---|---|
-| `disk_failing` (the disk says that it fails, an NVMe disk warns, or its spare blocks are below their limit) | critical |
-| `disk_unreadable_sectors` (sectors that cannot be read, or wait to be read again; attributes 197 and 198) | high |
-| `disk_media_errors` (errors of an NVMe disk that it could not correct, when they grew) | high |
-| `memory_uncorrected` (memory errors that ECC could not correct) | high |
-| `raid_degraded` (a software RAID misses a disk or is broken) | high |
-| `pool_degraded` (a Btrfs file system misses a device, or a ZFS pool is not `ONLINE`) | high |
-| `disk_offline` (the kernel took a disk offline) | high |
-| `machine_check`, `kernel_oops` (an error of the processor or of the kernel since the start) | high |
-| `memory_corrected` | medium |
-| `crash_dump` (in `/sys/fs/pstore` or `/var/crash`) | medium |
-| `cpu_vulnerable` | medium |
-| `disk_reallocated_sectors` (sectors replaced, attribute 5, when they grew) | medium |
-| `disk_worn` (more than 100 % of the writes it is made for) | medium |
-| `oom_kills` | low |
-| `raid_rebuilding` (with progress; a check that runs is none) | low |
-| `disk_cable_errors` (attribute 199, when they grew) | low |
-| `disk_hot` (hotter than the limit the disk names) | low |
-| `reboot_pending` | low |
-| `module_unsigned` | low |
+| A disk says that it is failing `disk_failing`; also a warning of an NVMe disk, or too few spare blocks | critical |
+| A disk has sectors that cannot be read `disk_unreadable_sectors`: attributes 197 and 198 | high |
+| A disk could not read or write data `disk_media_errors`: on an NVMe disk, when the number grew | high |
+| Memory had errors that could not be corrected `memory_uncorrected` | high |
+| A RAID is missing a disk `raid_degraded` | high |
+| A Btrfs or ZFS pool is missing a device `pool_degraded`: for ZFS, it is not `ONLINE` | high |
+| A disk is offline `disk_offline` | high |
+| The processor reported a hardware error `machine_check` | high |
+| The kernel had an internal error `kernel_oops`: since the start | high |
+| Memory had errors that were corrected `memory_corrected` | medium |
+| The kernel crashed before `crash_dump`: there is a dump in `/sys/fs/pstore` or `/var/crash` | medium |
+| A weakness of the processor is not mitigated `cpu_vulnerable` | medium |
+| A disk replaced bad sectors `disk_reallocated_sectors`: attribute 5, when it grew | medium |
+| A disk is worn out `disk_worn`: more than 100 % of the writes it is made for | medium |
+| The kernel killed programs because memory ran out `oom_kills` | low |
+| A RAID is being rebuilt `raid_rebuilding`: a check that runs does not count | low |
+| Data was damaged on the way to a disk `disk_cable_errors`: attribute 199, when it grew | low |
+| A disk is hotter than its limit `disk_hot`: the limit that the disk names | low |
+| The host waits for a reboot `reboot_pending` | low |
+| A kernel module without a valid signature is loaded `module_unsigned` | low |
 
 **These checks are about health, not security.** They are in
 [problems](#problems), and the rule [host health](../alerts.md#rules) opens an
@@ -94,8 +95,8 @@ host; you can start, stop and restart them there.
 
 | Check (`services.…`) | Severity | When |
 |---|---|---|
-| `service_failed` | high | systemd says `failed`: by exit code, signal, timeout, lack of memory, or because it was started too often. With OpenRC: `crashed`. A stopped service is no problem |
-| `service_looping` | medium | it was restarted automatically 3 or more times within 15 minutes, and until 15 minutes pass without a restart or somebody stops it |
+| Service failed `service_failed` | high | systemd says `failed`: by exit code, signal, timeout, lack of memory, or because it was started too often. With OpenRC: `crashed`. A stopped service is no problem |
+| Service keeps restarting `service_looping` | medium | it was restarted automatically 3 or more times within 15 minutes, and until 15 minutes pass without a restart or somebody stops it |
 
 A scheduled job that failed is fine again after its next good run. These are
 [problems](#problems) and open the [alert](../alerts.md) *Failed service*.
@@ -137,10 +138,10 @@ project). A check has:
 
 | Problem (`backups.…`) | Severity | When |
 |---|---|---|
-| `backup_missing` | high | the directory is missing, no file matches, or systemd does not know the unit |
-| `backup_old` | high | the newest file, or the last good run, is older than the maximum age |
-| `backup_empty` | high | the newest file is empty or below the minimum size |
-| `backup_small` | medium | it has less than half of the median size of up to 5 files before it; from the 4th file on |
+| Backup missing `backup_missing` | high | the directory is missing, no file matches, or systemd does not know the unit |
+| Backup too old `backup_old` | high | the newest file, or the last good run, is older than the maximum age |
+| Backup empty or too small `backup_empty` | high | the newest file is empty or below the minimum size |
+| Backup much smaller than before `backup_small` | medium | it has less than half of the median size of up to 5 files before it; from the 4th file on |
 
 Checks run every hour, and within a minute after you change one. A check has one
 problem at a time on a host, the first that fits. The size

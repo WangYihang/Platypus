@@ -151,9 +151,9 @@ and versions of files add up. Once an hour it deletes:
 | `inventory.file_versions_retention_days` | 0 (off) | versions of [watched files](inventory/changes.md#file-integrity) older than this many days, except the accepted and the current one |
 | `inventory.backup_history_retention_days` | 0 (off) | what [backup checks](inventory/health.md#backups) saw more than this many days ago, except the last of each check on a host |
 
-`0` means no limit. A command that is still in the history file of the host
-comes back at the next collection, so keep the limit per host above the size
-of those files. On the space used, see the
+`0` means no limit. Keep the limit of commands per host above the number in
+its history files: a command that is still in a file comes back at the next
+collection. On the space used, see the
 [metrics](observability.md#server-metrics) `platypus_inventory_*`.
 
 ## Findings

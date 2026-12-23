@@ -82,9 +82,8 @@ permissions.
 
 - **The content of password files and private keys never leaves the host**, and
   their hash is not shown.
-- **Other files can have secrets too**, such as a password in a configuration.
-  They are then in the database and its backups. Choose *Only owner and
-  mode* for such a path.
+- **Choose *Only owner and mode* for files with secrets**, such as a password in
+  a configuration. Otherwise their content is in the database and its backups.
 - Content and hashes need `files:read`. Alerts, exports, the activity log and
   MCP tools never have the content. Each look at the changed lines is logged.
 - Versions are kept for good, or as long as you

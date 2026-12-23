@@ -36,17 +36,17 @@ and the rules of `nft` and `iptables-save`.
 
 | Check (`network_security.…`) | Severity |
 |---|---|
-| `data_service_exposed` (the port of the Docker API, Redis, Memcached, MongoDB, Elasticsearch, etcd, CouchDB, ZooKeeper or the read-only kubelet) | high; medium behind `default_deny` |
-| `database_exposed` (MySQL, PostgreSQL, SQL Server, Oracle, Cassandra) | medium; low behind `default_deny` |
-| `cleartext_service_exposed` (Telnet, FTP, TFTP, rsh, rlogin, rexec) | medium; low behind `default_deny` |
-| `no_firewall` (nothing is dropped, and something listens for others) | medium |
-| `ipv6_not_filtered` (`default_deny` for IPv4 only, with a public IPv6 address) | medium |
-| `firewall_allows_the_rest` (`partial`, and something listens for others) | low |
-| `certificate_expired` | medium |
-| `certificate_expires_soon` (under a quarter of its lifetime left, and at most 30 days) | low; medium from 14 days |
-| `weak_certificate` (RSA under 2048 bits, or signed with MD5 or SHA-1 by another) | medium |
-| `resolver_file_writable` (by every user) | high |
-| `resolver_unknown` (a public server that is not a well-known one) | low |
+| A service that often has no login can be reached from other hosts `data_service_exposed`: the port of the Docker API, Redis, Memcached, MongoDB, Elasticsearch, etcd, CouchDB, ZooKeeper or the read-only kubelet | high; medium behind `default_deny` |
+| A database can be reached from other hosts `database_exposed`: MySQL, PostgreSQL, SQL Server, Oracle, Cassandra | medium; low behind `default_deny` |
+| A service that sends passwords unencrypted can be reached `cleartext_service_exposed`: Telnet, FTP, TFTP, rsh, rlogin, rexec | medium; low behind `default_deny` |
+| No firewall on this host filters what comes in `no_firewall`: nothing is dropped, and something listens for others | medium |
+| The firewall filters IPv4 but not IPv6 `ipv6_not_filtered`: `default_deny` for IPv4 only, with a public IPv6 address | medium |
+| The firewall only blocks some of what comes in `firewall_allows_the_rest`: `partial`, and something listens for others | low |
+| A certificate has expired `certificate_expired` | medium |
+| A certificate expires soon `certificate_expires_soon`: under a quarter of its lifetime left, and at most 30 days | low; medium from 14 days |
+| A certificate uses weak cryptography `weak_certificate`: RSA under 2048 bits, or signed with MD5 or SHA-1 by another | medium |
+| Any user can change who answers this host's DNS questions `resolver_file_writable` | high |
+| The host asks a public DNS server that is not a well-known one `resolver_unknown` | low |
 
 - *Exposed* means: listening on all addresses, or on a public or private one.
   The port says only what usually runs there, so the confidence is medium.
@@ -74,9 +74,9 @@ shows this for a host, *Inventory → Network machines* for the project.
 talked to: mostly gateways, databases and hypervisors, not every device.
 
 **It is off by default.** Switch it on in *Settings → Data collection*, or for
-one host with the [policy](../host-inventory.md#policy) in the API. In an office network the list
-also has the phones of people, and when they were there: set how long to keep
-it [first](../host-inventory.md#storage-lifecycle).
+one host with the [policy](../host-inventory.md#policy) in the API. In an office network, set
+first [how long to keep the list](../host-inventory.md#storage-lifecycle): it also has
+the phones of people, and when they were there.
 
 | Stored | Until |
 |---|---|

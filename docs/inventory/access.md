@@ -16,21 +16,45 @@ others) and the settings that name a command are masked.
 
 | Check (`ssh_audit.…`) | Severity |
 |---|---|
-| `permit_empty_passwords` | critical; medium while password login is off |
-| `protocol_1` | critical |
-| `root_password_login`, `strict_modes_off` | high |
-| `config_file_permissions`, `private_key_in_config`, `weak_host_key`, `shared_host_key` | high |
-| `host_private_key_permissions` | high; info if only a group may read it |
-| `weak_authorized_key` | high |
-| `authorized_keys_permissions`, `ssh_dir_permissions`, `private_key_permissions` | high; medium if only a group has the access |
-| `password_authentication`, `hostbased_authentication`, `permit_user_environment`, `gateway_ports`, `login_grace_time_unlimited` | medium |
-| `home_dir_permissions`, `unencrypted_private_key` | medium |
-| `weak_ciphers`, `weak_kex`, `weak_macs`, `weak_signature_algorithms` | medium or low by algorithm (`weak_macs` also info) |
-| `root_login` | medium; info when keys or forced commands only |
-| `keyboard_interactive`, `max_auth_tries`, `permit_tunnel`, `x11_forwarding`, `log_level_quiet` | low |
-| `cert_authority_without_principals`, `key_from_matches_everyone`, `key_sets_environment`, `unknown_key_option`, `invalid_key_lines` | low |
-| `shared_authorized_key_users` (one key, several users of a host) | low |
-| `shared_authorized_key_hosts` (one key, several hosts), `external_key_sources`, `root_key_unrestricted` | info |
+| sshd accepts empty passwords `permit_empty_passwords` | critical; medium while password login is off |
+| sshd offers SSH protocol 1 `protocol_1` | critical |
+| root can log in with a password `root_password_login` | high |
+| sshd does not check file permissions `strict_modes_off` | high |
+| The sshd configuration can be changed by others `config_file_permissions` | high |
+| A configuration file holds a private key `private_key_in_config` | high |
+| A host key is weak `weak_host_key` | high |
+| The host key is also on other hosts `shared_host_key` | high |
+| A private host key is open to others `host_private_key_permissions` | high; info if only a group may read it |
+| A weak key is authorized `weak_authorized_key` | high |
+| Others can change an authorized keys file `authorized_keys_permissions` | high; medium if only a group has the access |
+| Others can write to a .ssh directory `ssh_dir_permissions` | high; medium if only a group has the access |
+| A private key is open to others `private_key_permissions` | high; medium if only a group has the access |
+| sshd accepts passwords `password_authentication` | medium |
+| sshd trusts other hosts to authenticate users `hostbased_authentication` | medium |
+| Users can set environment variables for their login `permit_user_environment` | medium |
+| Forwarded ports are open to the network `gateway_ports` | medium |
+| Unauthenticated connections are never closed `login_grace_time_unlimited` | medium |
+| Others can write to a home directory `home_dir_permissions` | medium |
+| A private key has no passphrase `unencrypted_private_key` | medium |
+| sshd offers weak ciphers `weak_ciphers` | medium or low, by algorithm |
+| sshd offers weak key exchange `weak_kex` | medium or low, by algorithm |
+| sshd offers weak MACs `weak_macs` | medium, low or info, by algorithm |
+| sshd accepts weak signatures `weak_signature_algorithms` | medium or low, by algorithm |
+| root can log in over SSH `root_login` | medium; info when keys or forced commands only |
+| Passwords may be accepted through PAM `keyboard_interactive` | low |
+| Many authentication attempts per connection `max_auth_tries` | low |
+| Users can open network tunnels `permit_tunnel` | low |
+| X11 forwarding is on `x11_forwarding` | low |
+| sshd does not log logins `log_level_quiet` | low |
+| A certificate authority is not limited to principals `cert_authority_without_principals` | low |
+| A from= option lets every address in `key_from_matches_everyone` | low |
+| A key sets environment variables `key_sets_environment` | low |
+| A key has an option OpenSSH does not know `unknown_key_option` | low |
+| An authorized keys file has lines that are not keys `invalid_key_lines` | low |
+| A key is authorized for several users `shared_authorized_key_users` | low |
+| A key is authorized on other hosts too `shared_authorized_key_hosts` | info |
+| Keys are also accepted from other sources `external_key_sources` | info |
+| Unrestricted keys can log in as root `root_key_unrestricted` | info |
 
 - The findings on shared keys compare the host with the last collection of the
   others. The other host shows them after its own next collection. The number
@@ -42,9 +66,9 @@ others) and the settings that name a command are masked.
   both are shown.
 
 With `inventory:history`, each key shows when it was last used, on this host
-and in the project. This comes from the logins. Check their
-[coverage](#coverage) before you remove a key as unused; sshd logs the key only
-from `LogLevel INFO` on.
+and in the project. Before you remove a key as
+unused, check the [coverage](#coverage) of the logins, where this comes from.
+sshd logs the key only from `LogLevel INFO` on.
 
 ## Login timeline
 
@@ -123,13 +147,13 @@ Empty files are only counted.
 
 | Check (`credential_files.…`) | Severity |
 |---|---|
-| `readable_by_everyone` | high; medium when not `certain` |
-| `writable_by_everyone` (the file, or a directory above it without the sticky bit) | high |
-| `owned_by_other` (in a home, by neither its user nor root) | high |
-| `writable_by_group` | medium |
-| `readable_by_group` | medium; low for the group of a service (gid under 1000) |
-| `owner_has_no_account` (no account in `/etc/passwd` has the uid) | medium |
-| `protected_by_directory_only` (open to everyone in a closed directory; only for files that are `certain`) | low |
+| Any user can read a credential file `readable_by_everyone` | high; medium when not `certain` |
+| Any user can replace a credential file `writable_by_everyone`: the file, or a directory above it without the sticky bit | high |
+| Another user owns a credential file in a home `owned_by_other`: neither its user nor root | high |
+| A group can change a credential file `writable_by_group` | medium |
+| A group can read a credential file `readable_by_group` | medium; low for the group of a service (gid under 1000) |
+| A credential file belongs to an account that is not there `owner_has_no_account` | medium |
+| Only a closed directory protects a credential file `protected_by_directory_only`: open to everyone in a closed directory; only for files that are `certain` | low |
 
 `certain` is a file that has credentials for sure, by its name; `.npmrc`, for
 example, is not. The permissions of all directories above count: a file that

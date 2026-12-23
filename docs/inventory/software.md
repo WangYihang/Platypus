@@ -29,13 +29,22 @@ collection.
 
 | Check (`autostart.…`) | Severity |
 |---|---|
-| `reverse_shell` | critical |
-| `writable_by_everyone`, `owned_by_other` | high |
-| `download_and_run`, `encoded_command`, `runs_from_temp`, `preload` | high |
-| `sudo_all_without_password`, `sudo_everyone` | high |
-| `writable_by_group`, `root_runs_from_home`, `hidden_path`, `sudo_no_authentication` | medium |
-| `sudo_command_without_password`, `sudo_negated_command` | low |
-| `other` (a flag of a collector newer than the server) | low |
+| A command that starts by itself opens a shell to another machine `reverse_shell` | critical |
+| Any user can change what starts by itself `writable_by_everyone` | high |
+| Another user owns what starts by itself `owned_by_other` | high |
+| A command that starts by itself downloads and runs code `download_and_run` | high |
+| A command that starts by itself hides what it runs `encoded_command` | high |
+| Something starts by itself from a temporary directory `runs_from_temp` | high |
+| A library is loaded into every program that is started `preload` | high |
+| sudo gives all of root without a password `sudo_all_without_password` | high |
+| sudo allows every user `sudo_everyone` | high |
+| A group can change what starts by itself `writable_by_group` | medium |
+| root runs a program from a user's home `root_runs_from_home` | medium |
+| Something starts by itself from a hidden directory `hidden_path` | medium |
+| sudo does not ask for a password `sudo_no_authentication` | medium |
+| sudo allows some commands without a password `sudo_command_without_password` | low |
+| sudo forbids single commands `sudo_negated_command` | low |
+| The collector flagged something this server does not know `other` | low |
 
 What is concluded from a command or script has `medium` confidence: it can do
 something else than it seems. `/etc/cron.d/platypus-agent` starts the agent and
@@ -69,13 +78,17 @@ without Kubernetes (`nerdctl`); LXC; `crictl` outside `/usr/bin` and
 
 | Check (`containers.…`) | Severity |
 |---|---|
-| `docker_api_without_tls` | critical |
-| `privileged`, `runtime_socket` | high |
-| `sensitive_mount` | high when writable, medium below such a directory or when only readable |
-| `dangerous_capability` | high for `ALL`, `SYS_ADMIN`, `SYS_MODULE`, `SYS_RAWIO`, else medium |
-| `host_pid`, `host_network`, `confinement_off` | medium |
-| `host_device` | medium for disks and memory, else low |
-| `host_ipc`, `net_admin` | low |
+| The Docker API can be reached over the network without client certificates `docker_api_without_tls` | critical |
+| A container runs privileged `privileged` | high |
+| A container can control the container runtime `runtime_socket` | high |
+| A container has a sensitive directory of the host `sensitive_mount` | high when writable, medium below such a directory or when only readable |
+| A container has a capability that leads out of it `dangerous_capability` | high for `ALL`, `SYS_ADMIN`, `SYS_MODULE`, `SYS_RAWIO`, else medium |
+| A container sees the processes of the host `host_pid` | medium |
+| A container uses the network of the host `host_network` | medium |
+| A container runs without its confinement `confinement_off` | medium |
+| A container has a device of the host `host_device` | medium for disks and memory, else low |
+| A container shares memory with the host `host_ipc` | low |
+| A container may configure its network `net_admin` | low |
 
 A container that does not run counts one severity lower. Root in the container,
 a writable root file system, named volumes and a missing seccomp profile in
@@ -123,13 +136,13 @@ What is not known shows as *Not known*, with the reason, never as zero:
 
 | Check (`package_audit.…`) | Severity |
 |---|---|
-| `repository_writable` (others than root can change a repository or key file) | high |
-| `repository_not_signed` (a repository in use whose packages are not checked) | high over plain HTTP; medium otherwise |
-| `security_updates_pending` | medium |
-| `lists_outdated` | low from 7 days; medium from 30 days |
-| `restart_needed` | medium |
-| `repository_over_http` (signed, but over plain HTTP) | low |
-| `files_changed` (programs or libraries differ from their package, as of the last check) | medium |
+| Others than root can change where packages come from `repository_writable` | high |
+| Packages of a repository are installed without a check of who made them `repository_not_signed` | high over plain HTTP; medium otherwise |
+| Security updates are not installed `security_updates_pending` | medium |
+| The host has not looked for updates for a long time `lists_outdated` | low from 7 days; medium from 30 days |
+| The host needs a restart to finish an update `restart_needed` | medium |
+| Packages are fetched over plain HTTP `repository_over_http`: they are signed | low |
+| Programs or libraries are not what their package installed `files_changed` | medium |
 
 No automatic updates, and a key that is valid for all repositories, are shown
 without a severity.
@@ -196,9 +209,9 @@ the addresses of remotes. The view says when there were some.
 
 | Check (`git_repositories.…`) | Severity |
 |---|---|
-| `credential_in_config` (the address of a remote, or a header, has a password or token) | high |
-| `writable_by_others` (every user can write to `.git` or its configuration, and so choose what git runs) | high |
-| `in_web_root` (it is in `/var/www`; nobody asked the web server) | medium |
+| The configuration of a repository holds a credential `credential_in_config`: the address of a remote, or a header, has a password or token | high |
+| Any user can change what git runs in a repository `writable_by_others` | high |
+| A repository is where a web server reads `in_web_root`: it is in `/var/www`; nobody asked the web server | medium |
 
 At most 3,000 directories are searched below each directory at the top of
 these places. Links, network file systems, hidden directories and
