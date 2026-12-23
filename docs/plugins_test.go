@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
@@ -37,7 +38,7 @@ func TestPluginAuthors_ListsEveryHostFunction(t *testing.T) {
 			got = append(got, strings.Trim(name, " `"))
 		}
 	}
-	sameNames(t, path, got, pluginbundle.HostFunctionNames())
+	sameNames(t, path, got, plugin.HostFunctionNames())
 }
 
 func readDoc(t *testing.T, path string) string {
