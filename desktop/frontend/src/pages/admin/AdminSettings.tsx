@@ -130,8 +130,8 @@ export default function AdminSettings() {
         setDraft((typed) =>
             Object.fromEntries(
                 rows.map((d) => {
-                    const edited = d.key in typed && typed[d.key] !== was.get(d.key);
-                    return [d.key, edited ? typed[d.key] : formValueFor(d)];
+                    const now = typed[d.key];
+                    return [d.key, now !== undefined && now !== was.get(d.key) ? now : formValueFor(d)];
                 }),
             ),
         );

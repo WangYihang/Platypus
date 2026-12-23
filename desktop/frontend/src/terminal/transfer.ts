@@ -92,14 +92,15 @@ export class Transfer {
     }
 
     choose(id: number, files: File[]) {
-        if (files.length === 0) return;
+        const [first] = files;
+        if (!first) return;
         if (files.length > MAX_FILES) {
             toast.error(t("terminal:transfer.tooMany", { n: MAX_FILES }));
             return;
         }
         this.files = files;
         this.send({ type: "files", id, files: files.map(({ name, size }) => ({ name, size })) });
-        this.start(files[0].name, files[0].size);
+        this.start(first.name, first.size);
         this.running(true);
     }
 

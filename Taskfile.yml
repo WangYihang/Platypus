@@ -188,7 +188,7 @@ tasks:
         rust        build every plugin crate for wasm32 with warnings as errors
         go          go vet + golangci-lint (pinned) over the root module
         desktop     go vet over desktop/internal
-        ts          tsc --noEmit + oxlint over desktop/frontend
+        ts          tsc --noEmit over desktop/frontend and e2e, oxlint over desktop/frontend
         docs        website build with its data and link check, swagger drift (docs/swagger.* vs swag),
                     `docker compose config` over the Compose files (skipped
                     without docker compose), Helm chart lint/template, its
@@ -858,6 +858,18 @@ tasks:
     cmds:
       - pnpm install --frozen-lockfile
 
+  # Only the packages: e2e:deps installs the browser as well.
+  _deps:e2e:
+    internal: true
+    label: e2e packages
+    run: once
+    dir: e2e
+    preconditions: *pnpm
+    sources: [package.json, pnpm-lock.yaml]
+    generates: [node_modules/.modules.yaml]
+    cmds:
+      - pnpm install --frozen-lockfile
+
   _deps:docs:
     internal: true
     label: website packages
@@ -1152,9 +1164,10 @@ tasks:
   _lint:ts:
     internal: true
     dir: desktop/frontend
-    deps: [_deps:frontend]
+    deps: [_deps:frontend, _deps:e2e]
     cmds:
       - pnpm exec tsc --noEmit
+      - pnpm exec tsc --noEmit -p ../../e2e
       - pnpm run lint
 
   _lint:docs:

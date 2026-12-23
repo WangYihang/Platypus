@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth";
 import { cn } from "@/lib/cn";
+import { basename } from "@/lib/format";
 import { humanizeError } from "@/lib/humanizeError";
 import { pickFile } from "@/lib/pickFile";
 import { TERMINAL_STATUSES, type TransferItem, type TransferStatus } from "@/lib/transfers";
@@ -92,7 +93,7 @@ export function TransferNow({ it }: { it: TransferItem }) {
 /** Runs what a button asks for, and says how it went. */
 async function run(it: TransferItem, work: () => Promise<boolean | void>) {
     try {
-        if (await work()) toast.success(t("transfers:uploaded", { file: it.upload?.file_name ?? it.paths[0].split("/").pop()! }));
+        if (await work()) toast.success(t("transfers:uploaded", { file: it.upload?.file_name ?? basename(it.paths[0] ?? "") }));
     } catch (e) {
         toast.error(humanizeError(e));
     }

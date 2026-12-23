@@ -61,7 +61,7 @@ export default function DataTableToolbar(props: Props) {
     const t = useT();
     const { state, phone, filters, count, children } = props;
     const [open, setOpen] = useState(false);
-    const on = filters.reduce((n, f) => n + state.filters[f.id].length, 0);
+    const on = filters.reduce((n, f) => n + onOf(state, f).length, 0);
     return (
         <>
             <Toolbar
@@ -101,6 +101,8 @@ function optionsOf({ options = [], text, find }: TableFilter, on: readonly strin
     return [...options, ...on.filter((value) => !known.has(value)).map((value) => ({ value, count }))];
 }
 
+const onOf = (state: TableState, { id }: TableFilter): readonly string[] => state.filters[id] ?? [];
+
 // choose is what is on after value was clicked.
 function choose({ single }: TableFilter, on: readonly string[], value: string) {
     return toggled(single && !on.includes(value) ? [] : on, value);
@@ -122,7 +124,7 @@ function FilterMenus({ filters, state }: { filters: readonly TableFilter[]; stat
             {filters
                 .filter((f) => !f.more)
                 .map((f) => (
-                    <FilterMenu key={f.id} filter={f} on={state.filters[f.id]} set={(v) => state.setFilter(f.id, v)} />
+                    <FilterMenu key={f.id} filter={f} on={onOf(state, f)} set={(v) => state.setFilter(f.id, v)} />
                 ))}
             {more.length > 0 && (
                 <ButtonMenu
@@ -137,7 +139,7 @@ function FilterMenus({ filters, state }: { filters: readonly TableFilter[]; stat
                     {more.map((f) => (
                         <DropdownMenuGroup key={f.id} aria-label={f.label}>
                             <DropdownMenuLabel className="text-xs text-text-secondary">{f.label}</DropdownMenuLabel>
-                            <FilterItems filter={f} on={state.filters[f.id]} set={(v) => state.setFilter(f.id, v)} />
+                            <FilterItems filter={f} on={onOf(state, f)} set={(v) => state.setFilter(f.id, v)} />
                         </DropdownMenuGroup>
                     ))}
                 </ButtonMenu>
@@ -278,8 +280,8 @@ function Chips({ filters, state }: { filters: readonly TableFilter[]; state: Tab
     return (
         <ul aria-label={t("common:table.activeFilters")} className="flex flex-wrap items-center gap-2">
             {filters.flatMap((f) =>
-                optionsOf(f, state.filters[f.id])
-                    .filter((o) => state.filters[f.id].includes(o.value))
+                optionsOf(f, onOf(state, f))
+                    .filter((o) => onOf(state, f).includes(o.value))
                     .map((o) => {
                         const label = o.label ?? o.value;
                         return (
@@ -380,7 +382,7 @@ function PhoneFilters({ id, state, columns, filters }: Props) {
                 </div>
             )}
             {filters.map((f) => {
-                const on = state.filters[f.id];
+                const on = onOf(state, f);
                 const set = (values: readonly string[]) => state.setFilter(f.id, values);
                 const options = optionsOf(f, on);
                 if (options.length === 0 && !typed(f)) return null;

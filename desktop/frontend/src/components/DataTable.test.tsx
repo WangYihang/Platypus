@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/apiError";
+import { nth } from "@/lib/list";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -212,7 +213,7 @@ describe("columns", () => {
 
 describe("drawing", () => {
     it("draws again only the row that changed", async () => {
-        const cell = vi.spyOn(completeColumns[0], "cell");
+        const cell = vi.spyOn(nth(completeColumns, 0), "cell");
         const drawn = () => cell.mock.calls.splice(0).map(([p]) => p.name);
         const { user, again } = show(complete, { bar: vi.fn() });
         drawn();
@@ -222,7 +223,7 @@ describe("drawing", () => {
         await user.click(screen.getByRole("checkbox", { name: "Select Rex" }));
         expect(screen.getByTestId("selection-bar")).toHaveTextContent("2 selected");
         drawn();
-        again({ mode: "complete", rows: [PETS[0], PETS[1], { ...PETS[2], name: "Ada" }] });
+        again({ mode: "complete", rows: [nth(PETS, 0), nth(PETS, 1), { ...nth(PETS, 2), name: "Ada" }] });
         expect(drawn()).toEqual(["Ada"]);
     });
 });

@@ -10,8 +10,9 @@ import HistorySearch from "./inventory/HistorySearch";
 import LoginSearch from "./inventory/LoginSearch";
 import SSHKeySearch from "./inventory/SSHKeySearch";
 import { type TextKey, useT } from "@/i18n";
+import type { NonEmpty } from "@/lib/list";
 
-const KINDS: { value: string; label: TextKey; Search: ComponentType }[] = [
+const KINDS: NonEmpty<{ value: string; label: TextKey; Search: ComponentType }> = [
     { value: "env", label: "inventory:kind.environment", Search: EnvSearch },
     { value: "history", label: "inventory:kind.command_history", Search: HistorySearch },
     { value: "ssh-keys", label: "inventory:search.sshKeys", Search: SSHKeySearch },

@@ -18,6 +18,7 @@ vi.mock("./auth", () => ({
 
 import { authFetch } from "./auth";
 import { downloadArchive } from "./archive-download";
+import { nth } from "@/lib/list";
 
 const authFetchMock = vi.mocked(authFetch);
 
@@ -70,7 +71,7 @@ describe("downloadArchive", () => {
             filename: "etc.tar.gz",
         });
         expect(authFetchMock).toHaveBeenCalledTimes(1);
-        const [path, init] = authFetchMock.mock.calls[0];
+        const [path, init] = nth(authFetchMock.mock.calls, 0);
         expect(path).toBe("/api/v1/projects/p1/agents/a1/fs/archive");
         expect(init?.method).toBe("POST");
         const body = JSON.parse(init?.body as string);
@@ -91,7 +92,7 @@ describe("downloadArchive", () => {
             compressionLevel: 9,
         });
         const body = JSON.parse(
-            (authFetchMock.mock.calls[0][1] as RequestInit).body as string,
+            (nth(authFetchMock.mock.calls, 0)[1] as RequestInit).body as string,
         );
         expect(body.follow_symlinks).toBe(true);
         expect(body.compression_level).toBe(9);
@@ -118,9 +119,7 @@ describe("downloadArchive", () => {
         });
         expect(progress.length).toBeGreaterThanOrEqual(2);
         // Final progress reports the full total.
-        const last = progress[progress.length - 1];
-        expect(last.received).toBe(1536);
-        expect(last.total).toBe(1536);
+        expect(progress.at(-1)).toEqual({ received: 1536, total: 1536 });
     });
 
     it("returns the transfer id from the response header", async () => {

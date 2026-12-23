@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import baseline from "./designTokens.baseline.json";
+import { nth } from "@/lib/list";
 
 // src/style.css is the only place for colour and type-size values (#527),
 // and the shared components are the only place for the elements they wrap
@@ -42,16 +43,11 @@ const RULES: Record<string, RegExp> = {
 const stripComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
 
 function scan(): Record<string, Record<string, number>> {
-    const found: Record<string, Record<string, number>> = Object.fromEntries(Object.keys(RULES).map((r) => [r, {}]));
-    for (const [file, source] of Object.entries(SOURCES)) {
-        if (file === STYLE) continue;
-        const code = stripComments(source);
-        for (const [rule, pattern] of Object.entries(RULES)) {
-            const n = code.match(pattern)?.length ?? 0;
-            if (n > 0) found[rule][file.replace("../", "")] = n;
-        }
-    }
-    return found;
+    const files = Object.entries(SOURCES)
+        .filter(([file]) => file !== STYLE)
+        .map(([file, source]) => [file.replace("../", ""), stripComments(source)] as const);
+    const count = (pattern: RegExp) => files.map(([file, code]) => [file, code.match(pattern)?.length ?? 0] as const).filter(([, n]) => n > 0);
+    return Object.fromEntries(Object.entries(RULES).map(([rule, pattern]) => [rule, Object.fromEntries(count(pattern))]));
 }
 
 describe("shared styles and components", () => {
@@ -62,24 +58,25 @@ describe("shared styles and components", () => {
 
     // WCAG contrast of every text token on every surface it can sit on.
     it("keeps text readable on every surface", () => {
-        const css = SOURCES[STYLE];
+        const css = SOURCES[STYLE] ?? "";
         const luminance = (token: string) => {
             const hex = new RegExp(`--color-${token}: #([0-9a-f]{6});`).exec(css)?.[1];
             if (!hex) throw new Error(`--color-${token} is not a hex colour in style.css`);
-            const [r, g, b] = [0, 2, 4]
-                .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-                .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            const light = (at: number) => {
+                const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+                return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            };
+            return 0.2126 * light(0) + 0.7152 * light(2) + 0.0722 * light(4);
         };
         const contrast = (a: string, b: string) => {
-            const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-            return (hi + 0.05) / (lo + 0.05);
+            const [x, y] = [luminance(a), luminance(b)];
+            return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
         };
-        const pairs = ["rail", "main", "surface", "surface-hover"].flatMap((surface) =>
+        const pairs = ["rail", "main", "surface", "surface-hover"].flatMap((surface): [string, string][] =>
             ["text-primary", "text-secondary", "text-muted", "success", "warning", "danger", "info"].map((text) => [text, surface]),
         );
         pairs.push(["on-solid", "danger-solid"], ["on-solid", "info-solid"], ["brand-fg", "brand"]);
-        pairs.push(...[...css.matchAll(/--color-(hue-\w+):/g)].map((m) => ["brand-fg", m[1]]));
+        pairs.push(...[...css.matchAll(/--color-(hue-\w+):/g)].map((m): [string, string] => ["brand-fg", nth(m, 1)]));
         const low = pairs.filter(([text, surface]) => contrast(text, surface) < 4.5);
         expect(low.map(([text, surface]) => `${text} on ${surface}: ${contrast(text, surface).toFixed(2)}`)).toEqual([]);
     });

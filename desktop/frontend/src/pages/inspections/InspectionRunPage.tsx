@@ -342,8 +342,9 @@ const titleOf = (f: InspectionFinding) => (f.title_text ? sentences(f.title, f.t
 // found is the worst finding, how many more there are, or why nothing is
 // known.
 function found({ findings, findings_total, reason, reason_text }: InspectionResult) {
-    if (findings.length === 0) return reason && sentences(reason, reason_text);
-    const title = titleOf(findings[0]);
+    const [worst] = findings;
+    if (!worst) return reason && sentences(reason, reason_text);
+    const title = titleOf(worst);
     return findings_total > 1 ? t("inspections:foundMore", { title, n: findings_total - 1 }) : title;
 }
 

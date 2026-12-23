@@ -197,7 +197,7 @@ function Refresh({ host, section: s }: { host: Host; section: ReportSection }) {
     const title = titleOf(s);
     const load = REFRESH[section];
     const run = useMutation({
-        mutationFn: () => load(host.project_id, host.id, section),
+        mutationFn: async () => load?.(host.project_id, host.id, section),
         onError: (e) => toast.error(t("host:report.collectFailed", { section: title, error: humanizeError(e) })),
         onSettled: () =>
             client.invalidateQueries({ predicate: (q) => q.queryKey[1] === host.project_id && q.queryKey[2] === host.id }),

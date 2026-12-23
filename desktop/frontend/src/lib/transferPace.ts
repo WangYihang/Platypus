@@ -37,7 +37,8 @@ const NONE: Pace = { speed: null, secondsLeft: null, stalled: false };
 
 // since is the samples from the last one that is at least ms old.
 function since(samples: Sample[], ms: number): Sample[] {
-    const start = samples.findLastIndex((s) => s.at <= samples[samples.length - 1].at - ms);
+    const last = samples.at(-1);
+    const start = samples.findLastIndex((s) => last && s.at <= last.at - ms);
     return samples.slice(Math.max(0, start));
 }
 
@@ -54,7 +55,7 @@ export function sampleTransfers(prev: TransferSamples, rows: TransferItem[], at:
 function speedOver(samples: Sample[], ms: number): number | null {
     const [first, ...rest] = since(samples, ms);
     const last = rest.at(-1);
-    if (!last || last.at - first.at < SETTLE_MS) return null;
+    if (!first || !last || last.at - first.at < SETTLE_MS) return null;
     const speed = (Math.max(0, last.bytes - first.bytes) * 1000) / (last.at - first.at);
     return speed === 0 && last.at - first.at < ms ? null : speed;
 }

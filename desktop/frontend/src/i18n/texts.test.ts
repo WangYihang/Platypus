@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { FRAME_TEXTS } from ".";
 import { type Node, SOURCES, stringParts, walk } from "./sources";
+import { nth } from "@/lib/list";
 
 const FILES: Record<string, object> = import.meta.glob("./locales/*/*.json", { import: "default", eager: true });
 
@@ -123,7 +124,7 @@ describe("texts are loaded with the code that uses them", () => {
         const files = new Set([entry]);
         // A set also visits what is added on the way.
         for (const file of files) for (const next of imports(file)) files.add(next);
-        const found = [...files].flatMap((f) => [...NAMED.get(f)!.keys, ...NAMED.get(f)!.groups].map((k) => k.split(":")[0]));
+        const found = [...files].flatMap((f) => [...NAMED.get(f)!.keys, ...NAMED.get(f)!.groups].map((k) => nth(k.split(":"), 0)));
         return new Set(found);
     };
 

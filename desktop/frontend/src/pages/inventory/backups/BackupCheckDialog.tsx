@@ -33,8 +33,7 @@ const KINDS: Record<Kind, { path?: string; example: string; age_only: boolean }>
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 const KIB = 1024;
-const SIZES = [KIB, KIB ** 2, KIB ** 3];
-const SIZE_NAMES = ["KiB", "MiB", "GiB"];
+const SIZES = { KiB: KIB, MiB: KIB ** 2, GiB: KIB ** 3 };
 /** How many hosts are named. */
 const NAMED = 5;
 
@@ -74,8 +73,8 @@ export default function BackupCheckDialog({ projectID, check, close }: { project
     const [where, setWhere] = useState(() => target(was));
     const [tag, setTag] = useState(was.tag ?? "");
     const [ageOnly, setAgeOnly] = useState(!!was.age_only);
-    const [age, setAge] = useState(() => amount(was.max_age_sec, [HOUR, DAY]));
-    const [size, setSize] = useState(() => (was.min_size ? amount(was.min_size, SIZES) : { n: undefined, unit: KIB ** 2 }));
+    const [age, setAge] = useState(() => amount(was.max_age_sec, HOUR, DAY));
+    const [size, setSize] = useState(() => (was.min_size ? amount(was.min_size, SIZES.KiB, SIZES.MiB, SIZES.GiB) : { n: undefined, unit: SIZES.MiB }));
 
     const choose = (to: Kind) => {
         // What was typed stays, unless it cannot be meant any more.
@@ -142,7 +141,7 @@ export default function BackupCheckDialog({ projectID, check, close }: { project
                         unitLabel={t("backups:form.sizeUnit")}
                         value={size}
                         onChange={setSize}
-                        units={SIZES.map((s, i) => ({ value: String(s), label: SIZE_NAMES[i] }))}
+                        units={Object.entries(SIZES).map(([label, size]) => ({ value: String(size), label }))}
                     />
                 )}
             </div>
@@ -178,8 +177,8 @@ interface Quantity {
 }
 
 /** In the largest unit that keeps it a short number. */
-function amount(of: number, units: readonly number[]): Quantity {
-    const unit = units.findLast((u) => of >= u && (of / u) % 1 === 0) ?? units[0];
+function amount(of: number, smallest: number, ...larger: number[]): Quantity {
+    const unit = larger.findLast((u) => of >= u && (of / u) % 1 === 0) ?? smallest;
     return { n: of / unit, unit };
 }
 

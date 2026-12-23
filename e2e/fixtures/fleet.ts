@@ -12,6 +12,9 @@ import { fakeProblems } from "./problems";
 import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
+/** An entry of a plugin's list: what it is, its flags, and what its type has. */
+type ListedItem = { type: string; flags: { flag: string }[]; [what: string]: unknown };
+
 // A made-up fleet, answered in the browser: hosts in every state (online,
 // offline, waiting for approval) with complete data. The real baseline agent
 // has one state, no sshd and no login logs, and its figures change all the
@@ -555,9 +558,9 @@ function networkSecurityItems(params: URLSearchParams) {
     });
     const resolver = (address: string, line: number, scope: string, operator?: string) => ({ type: "resolver", resolver: { address, scope, operator, path: "/etc/resolv.conf", line }, flags: [] });
     const setting = (name: string, value: string, path: string) => ({ type: "setting", setting: { name, value, path, line: 4 }, flags: [] });
-    const all: { type: string; flags: { flag: string }[] }[] = [
-        { type: "firewall", firewall: { family: "ipv4", state: "default_deny", backend: "nftables", rules: 14 }, flags: [] } as never,
-        { type: "firewall", firewall: { family: "ipv6", state: "open", backend: "nftables", rules: 0 }, flags: flags("ipv6_not_filtered") } as never,
+    const all: ListedItem[] = [
+        { type: "firewall", firewall: { family: "ipv4", state: "default_deny", backend: "nftables", rules: 14 }, flags: [] },
+        { type: "firewall", firewall: { family: "ipv6", state: "open", backend: "nftables", rules: 0 }, flags: flags("ipv6_not_filtered") },
         listener(22, "0.0.0.0", "all", "sshd", "SSH"),
         listener(443, "::", "all", "nginx", "HTTPS", undefined, undefined, "tcp6"),
         listener(6379, "0.0.0.0", "all", "docker-proxy", "Redis", "data_service_exposed", "high"),
@@ -566,7 +569,7 @@ function networkSecurityItems(params: URLSearchParams) {
         listener(53, "127.0.0.53", "loopback", "systemd-resolve", "DNS", undefined, undefined, "udp"),
         listener(9000, "127.0.0.1", "loopback", "php-fpm", ""),
         resolver("10.0.0.2", 1, "private"), resolver("1.1.1.1", 2, "public", "Cloudflare"), resolver("203.0.113.53", 3, "public"),
-        { type: "resolver_file", resolver_file: { path: "/etc/resolv.conf", mode: 0o644, uid: 0 }, flags: [] } as never,
+        { type: "resolver_file", resolver_file: { path: "/etc/resolv.conf", mode: 0o644, uid: 0 }, flags: [] },
         setting("search", "example.com", "/etc/resolv.conf"), setting("DNSSEC", "no", "/etc/systemd/resolved.conf"),
         certificate("/etc/nginx/ssl/intranet.pem", ["intranet.example.com"], "CN=Example Internal CA,O=Example", -40, { key: "RSA 2048", signature: "SHA256-RSA" }, "certificate_expired"),
         certificate("/etc/letsencrypt/live/example.com/cert.pem", ["example.com", "www.example.com", "shop.example.com"], "CN=E7,O=Let's Encrypt,C=US", 61),
@@ -625,10 +628,10 @@ function packageAuditItems(params: URLSearchParams, manager: Packages = "apt", c
     const numbers = manager === "apt"
         ? { manager, total: 5, listed: 5, security: "partly_known", security_total: 2, not_marked: 1, refreshed_unix }
         : { manager, total: 5, listed: 5, security: "not_known", security_reason: "this package manager does not mark security updates", refreshed_unix };
-    const all: { type: string; flags: { flag: string }[] }[] = [
-        { type: "updates", updates: numbers, flags: flags("lists_outdated", "low") } as never,
-        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "apt-daily.timer", value: "enabled" }] }, flags: [] } as never,
-        { type: "restart", restart: { state: "needed", reason: "A newer kernel is installed than the one that runs.", running: "6.1.0-28-amd64", newest: "6.1.0-31-amd64" }, flags: flags("restart_needed") } as never,
+    const all: ListedItem[] = [
+        { type: "updates", updates: numbers, flags: flags("lists_outdated", "low") },
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "apt-daily.timer", value: "enabled" }] }, flags: [] },
+        { type: "restart", restart: { state: "needed", reason: "A newer kernel is installed than the one that runs.", running: "6.1.0-28-amd64", newest: "6.1.0-31-amd64" }, flags: flags("restart_needed") },
         update("libssl3", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
         update("openssl", "3.0.15-1~deb12u1", "3.0.16-1~deb12u1", "stable-security", "yes", "security_updates_pending"),
         update("base-files", "12.4+deb12u8", "12.4+deb12u9", "stable", "no"),

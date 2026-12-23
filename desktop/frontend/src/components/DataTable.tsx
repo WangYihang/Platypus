@@ -37,6 +37,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
+import { nth } from "@/lib/list";
 import { type Noun, counted, nameOf, spaced, written } from "@/lib/nouns";
 import { usePreference } from "@/lib/preferences";
 import type { CompleteRows, PagedList } from "@/lib/queries/paged";
@@ -691,14 +692,16 @@ function linesOf<T>({ rows, rowID, group }: Pick<ListProps<T>, "rows" | "rowID" 
         lines.push(line);
         keys.push(key);
     };
+    let before: string | undefined;
     rows.forEach((row, i) => {
         const id = rowID(row);
         const heading = group?.(row);
-        if (group && (i === 0 || group(rows[i - 1]) !== heading)) add(`heading ${id}`, { kind: "heading", row, heading });
+        if (group && (i === 0 || heading !== before)) add(`heading ${id}`, { kind: "heading", row, heading });
+        before = heading;
         add(id, { kind: "row", row });
         if (opened?.(row)) add(`detail ${id}`, { kind: "detail", row });
     });
-    return { keys, at: (i: number) => lines[i] };
+    return { keys, at: (i: number) => nth(lines, i) };
 }
 
 // useSteadyColumns keeps the columns as wide as they were while only the
@@ -713,7 +716,7 @@ function useSteadyColumns(on: boolean, layout: string) {
     useLayoutEffect(() => {
         if (!on || !header.current) return;
         const now = [...header.current.cells].map((c) => c.getBoundingClientRect().width);
-        if (!widths || now.some((w, i) => w > widths[i] + 1)) setKept({ layout, widths: now });
+        if (!widths || now.some((w, i) => w > (widths[i] ?? 0) + 1)) setKept({ layout, widths: now });
     });
     return { header, widths };
 }
