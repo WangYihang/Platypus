@@ -555,5 +555,14 @@
     "password": {
         "min": "Min 8 chars",
         "hint": "Min 8 characters."
-    }
+    },
+    "severity": {
+        "critical": "critical",
+        "high": "high",
+        "medium": "medium",
+        "low": "low",
+        "info": "info"
+    },
+    "deletedUser": "a deleted user",
+    "listComma": ", "
 }

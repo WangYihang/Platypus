@@ -1,14 +1,14 @@
 {
     "rescan": {
-        "first": "运行首次扫描",
-        "running": "扫描中…"
+        "first": "开始第一次扫描",
+        "running": "正在扫描…"
     },
-    "lastScanned": "上次扫描于 {{when}}",
-    "neverScanned": "此主机尚未进行过扫描。",
-    "neverScannedHint": "运行一次扫描以查看加固建议（kernel / sysctl / SSH / 文件系统）。",
+    "lastScanned": "上次扫描：{{when}}",
+    "neverScanned": "这台主机还没有扫描过。",
+    "neverScannedHint": "扫描后可以看到需要加固的地方（内核、sysctl、SSH、文件系统）。",
     "empty": {
-        "title": "未发现加固问题",
-        "subtitle": "所有已注册的检查项都通过了。"
+        "title": "没有安全问题",
+        "subtitle": "所有检查项都通过了。"
     },
     "severity": {
         "critical": "严重",
@@ -19,63 +19,72 @@
     },
     "category": {
         "kernel": "内核",
-        "sysctl": "Sysctl",
+        "sysctl": "sysctl",
         "ssh": "SSH",
         "filesystem": "文件系统",
-        "accounts": "账户与认证",
-        "cron": "Cron",
+        "accounts": "账号和认证",
+        "cron": "cron",
         "network": "网络",
         "audit": "审计",
         "system": "系统",
-        "unknown": "其他"
+        "unknown": "其他",
+        "integrity": "文件完整性",
+        "autostart": "自启动项",
+        "containers": "容器",
+        "credential_files": "凭据文件",
+        "git_repositories": "Git 仓库",
+        "hardware": "硬件",
+        "network_security": "网络安全",
+        "package_audit": "更新和软件包信任"
     },
     "table": {
         "severity": "严重程度",
         "title": "标题",
         "category": "分类",
         "check": "检查项",
-        "host": "主机"
+        "host": "主机",
+        "scanned": "扫描时间"
     },
     "details": {
         "description": "说明",
         "evidence": "证据",
-        "remediation": "修复建议",
+        "remediation": "处理方法",
         "references": "参考"
     },
     "filter": {
-        "search": "按标题或证据搜索"
+        "search": "搜索标题或证据"
     },
     "checklist": {
         "heading": "检查项",
-        "subheading": "点击一行可展开发现；右侧按钮可单独重新运行该项。",
-        "statusNotRun": "尚未运行",
-        "statusRunning": "检查中…",
+        "subheading": "点开一行可以看到它的安全问题，右侧的按钮只重新运行这一项。",
+        "statusNotRun": "还没有运行",
+        "statusRunning": "正在检查…",
         "statusPass": "通过",
-        "statusFindings_other": "{{count}} 条发现",
+        "statusFindings_other": "{{count}} 个安全问题",
         "statusSkipped": "不适用",
         "statusError": "出错",
-        "notApplicable": "在此主机上不适用",
-        "rerunOne": "重新运行此检查",
-        "rerunAll": "全部重新检查",
-        "runAll": "运行扫描"
+        "notApplicable": "不适用于这台主机",
+        "rerunOne": "重新运行这一项",
+        "rerunAll": "全部重新运行",
+        "runAll": "开始扫描"
     },
     "coverage": {
-        "heading": "覆盖范围",
-        "intro": "以下是当前 agent 注册的全部检查项。点击展开可查看每项检查的内容，以及对应到哪些业界标准条目。",
-        "scopeNote": "范围说明",
-        "scopeBody": "本扫描器定位是「快速、定期、关注活跃利用 CVE 的轻量级加固巡检」，不是 CIS / Lynis / OpenSCAP 的替代品（那些工具每个有 200+ 检查项）。需要完整审计请直接在主机上跑 lynis 或 oscap，我们只覆盖最值得叫醒人的子集。",
-        "applicable": "在此主机上适用",
+        "heading": "检查范围",
+        "intro": "这里是这个 agent 的全部检查项。点开可以看到每一项检查什么，以及对应哪些行业标准。",
+        "scopeNote": "适用范围",
+        "scopeBody": "这个扫描用来快速、定期地找出最需要加固的地方，重点是正在被利用的 CVE 和影响最大的错误配置。它不能代替 CIS、Lynis 或 OpenSCAP，那些工具各有 200 多个检查项。需要完整审计时，直接在主机上运行 lynis 或 oscap；这里只列出最值得马上处理的问题。",
+        "applicable": "适用于这台主机",
         "notApplicable": "不适用",
         "referencesLabel": "参考",
-        "totalChecks_other": "已注册 {{count}} 项检查"
+        "totalChecks_other": "共 {{count}} 个检查项"
     },
     "page": {
         "title": "安全",
-        "subtitle": "本项目中所有主机的发现。"
+        "subtitle": "项目的主机上现有的安全问题，以及保留每次结果的巡检。"
     },
     "indicator": {
-        "tooltip": "{{critical}} 严重，{{high}} 高，{{medium}} 中",
-        "clean": "已扫描，无问题"
+        "tooltip": "{{critical}} 个严重，{{high}} 个高危，{{medium}} 个中危",
+        "clean": "已扫描，没有安全问题"
     },
     "errors": {
         "scanFailed": "扫描失败"

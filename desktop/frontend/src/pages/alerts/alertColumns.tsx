@@ -5,86 +5,84 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Tone } from "@/layout/theme";
 import type { Alert, AlertState } from "@/lib/api";
-import { severityTone } from "@/lib/severity";
+import { written } from "@/lib/nouns";
+import { severityLabel, severityOptions, severityTone } from "@/lib/severity";
 
-import { ALERT_KINDS, SEVERITIES, kindOf } from "./kinds";
+import { alertKindOptions, kindOf } from "./kinds";
+import { type T } from "@/i18n";
 
 export const ALERT_FILTERS = ["state", "severity", "kind", "host_id"] as const;
 
-const STATES: Record<AlertState, { label: string; tone: Tone }> = {
-    open: { label: "Open", tone: "warning" },
-    acknowledged: { label: "Acknowledged", tone: "neutral" },
-    resolved: { label: "Resolved", tone: "neutral" },
-};
+const STATES: Record<AlertState, Tone> = { open: "warning", acknowledged: "neutral", resolved: "neutral" };
 
 const secondary = "text-text-secondary";
-const options = (all: Record<string, { label: string }>) =>
-    Object.entries(all).map(([value, { label }]) => ({ value, label }));
+
 
 /** The columns of the alerts; onAcknowledge is there for who may. */
 export const alertColumns = (
+    t: T,
     slug: string,
     host: FilterLook & FilterValues,
     onAcknowledge?: (alert: Alert) => void,
 ): ServerColumn<Alert>[] => [
     {
         id: "severity",
-        header: "Severity",
+        header: t("alerts:column.severity"),
         phone: "beside",
-        cell: (a) => <Badge tone={severityTone(a.severity)}>{a.severity}</Badge>,
-        filter: { options: SEVERITIES.map((value) => ({ value })) },
+        cell: (a) => <Badge tone={severityTone(a.severity)}>{severityLabel(a.severity)}</Badge>,
+        filter: { options: severityOptions() },
     },
     {
         id: "title",
-        header: "Alert",
+        header: t("alerts:column.alert"),
         primary: true,
         className: "whitespace-normal",
         cell: (a) => <span className="font-medium break-words">{a.title}</span>,
     },
     {
         id: "host_id",
-        header: "Host",
+        header: t("alerts:column.host"),
         phone: "left",
         cell: (a) => <HostLink project={slug} id={a.host_id} name={a.hostname} view={kindOf(a.kind)?.view} />,
         filter: host,
     },
     {
         id: "kind",
-        header: "Rule",
+        header: t("alerts:column.rule"),
         className: secondary,
         cell: (a) => a.rule_name,
-        filter: { options: options(ALERT_KINDS) },
+        filter: { options: alertKindOptions() },
     },
     {
         id: "count",
-        header: "Times",
+        header: t("alerts:column.times"),
         className: `${secondary} tabular-nums`,
-        cell: (a) => a.count.toLocaleString("en-US"),
+        cell: (a) => written(a.count),
     },
     {
         id: "last_seen",
-        header: "Last seen",
+        header: t("alerts:column.lastSeen"),
         phone: "right",
         className: secondary,
         cell: (a) => <RelativeTime value={new Date(a.last_seen_at_ms)} />,
     },
     {
         id: "state",
-        header: "State",
-        cell: (a) => <Badge tone={STATES[a.state].tone}>{STATES[a.state].label}</Badge>,
-        filter: { options: options(STATES) },
+        header: t("alerts:column.state"),
+        cell: (a) => <Badge tone={STATES[a.state]}>{t(`alerts:state.${a.state}`)}</Badge>,
+        filter: { options: (Object.keys(STATES) as AlertState[]).map((value) => ({ value, label: t(`alerts:state.${value}`) })) },
     },
     ...(onAcknowledge
         ? [
               {
                   id: "actions",
-                  header: "Actions",
+                  header: t("alerts:column.actions"),
                   actions: true,
                   phone: "below" as const,
                   cell: (a: Alert) =>
                       a.state === "open" && (
                           <Button size="sm" variant="outline" onClick={() => onAcknowledge(a)}>
-                              Acknowledge
+                              {t("alerts:acknowledge.do")}
                           </Button>
                       ),
               },

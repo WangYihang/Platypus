@@ -434,5 +434,14 @@
     "password": {
         "min": "至少 8 个字符",
         "hint": "至少 8 个字符。"
-    }
+    },
+    "severity": {
+        "critical": "严重",
+        "high": "高",
+        "medium": "中",
+        "low": "低",
+        "info": "提示"
+    },
+    "deletedUser": "已删除的用户",
+    "listComma": "、"
 }

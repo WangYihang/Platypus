@@ -1,5 +1,3 @@
-import { useMemo } from "react";
-
 import type { ServerColumn } from "@/components/DataTable";
 import OptionSelect from "@/components/OptionSelect";
 import { type SSHKeyMatch, searchProjectSSHKeys } from "@/lib/api";
@@ -19,7 +17,6 @@ const matchColumns = (t: T): ServerColumn<SSHKeyMatch>[] =>
 // SSHKeySearch finds where a key is trusted, or which host has it.
 export default function SSHKeySearch() {
     const t = useT();
-    const columns = useMemo(() => matchColumns(t), [t]);
     return (
         <SearchPanel
             id="ssh-key-matches"
@@ -29,20 +26,20 @@ export default function SSHKeySearch() {
             fields={(d, change, choose) => (
                 <>
                     <SearchField
-                        label="Fingerprint, or part of the comment"
+                        label={t("inventory:search.key")}
                         className="w-80 max-w-full"
                         value={d.text}
                         onChange={(text) => change({ text })}
                     />
                     <OptionSelect
-                        aria-label="Kind"
+                        aria-label={t("inventory:search.kind")}
                         size="sm"
                         value={d.kind}
                         onChange={(kind) => choose({ kind })}
                         options={[
-                            { value: "", label: "All keys" },
-                            { value: "authorized", label: "Authorized keys" },
-                            { value: "host", label: "Host keys" },
+                            { value: "", label: t("inventory:search.allKeys") },
+                            { value: "authorized", label: t("inventory:search.authorizedKeys") },
+                            { value: "host", label: t("inventory:search.hostKeys") },
                         ]}
                     />
                 </>
@@ -55,7 +52,7 @@ export default function SSHKeySearch() {
                     cursor,
                 });
             }}
-            columns={columns}
+            columns={matchColumns}
             rowID={sshKeyID}
         />
     );

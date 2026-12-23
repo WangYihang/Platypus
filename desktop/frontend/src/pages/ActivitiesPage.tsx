@@ -45,7 +45,7 @@ export default function ActivitiesPage() {
         enabled: !!tokenID,
     });
     const tokenName = tokens.data?.find((x) => x.token_id === tokenID)?.name;
-    const columns = useMemo(() => activityColumns(me, tokenID, tokenName), [me, tokenID, tokenName]);
+    const columns = useMemo(() => activityColumns(t, me, tokenID, tokenName), [t, me, tokenID, tokenName]);
 
     // "Last 24 hours" is measured when a page is asked for, so a refresh
     // moves on with the clock.
@@ -74,9 +74,9 @@ export default function ActivitiesPage() {
             a.download = `activities-${project.slug}.${format}`;
             a.click();
             URL.revokeObjectURL(url);
-            toast.success(`Exported events as ${format.toUpperCase()}`);
+            toast.success(t("activities:export.done", { format: format.toUpperCase() }));
         } catch (e) {
-            toast.error(`export: ${humanizeError(e)}`);
+            toast.error(t("activities:export.failed", { error: humanizeError(e) }));
         }
     };
 
@@ -100,7 +100,7 @@ export default function ActivitiesPage() {
                         key={format}
                         size="sm"
                         variant="outline"
-                        aria-label={`Export ${format.toUpperCase()}`}
+                        aria-label={t("activities:export.do", { format: format.toUpperCase() })}
                         onClick={() => void download(format)}
                     >
                         <Download />
@@ -111,8 +111,8 @@ export default function ActivitiesPage() {
                     <StateView
                         state="empty"
                         icon={<Clock />}
-                        title="No events yet"
-                        description="As users, agents, and the server do things, their actions appear here."
+                        title={t("activities:none")}
+                        description={t("activities:noneWhy")}
                     />
                 }
             />
