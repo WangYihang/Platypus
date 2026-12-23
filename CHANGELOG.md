@@ -606,6 +606,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   386, freebsd/386, linux on arm, mips and mipsle. `task build:targets`, part
   of `task check` and of CI, compiles every program for every platform in
   `.goreleaser.yaml` (#489).
+- (agent) Agents built by `scripts/release-publish.sh` run on ARMv6 machines
+  too, such as the first Raspberry Pi; they ended there with "illegal
+  instruction". They also report their version instead of `v0.0.0-dev` (#489).
+- (agent) The install script works on a new OpenBSD or NetBSD, which have only
+  `ftp` to download with, and OpenBSD no `base64`. On NetBSD the certificate of
+  a server with an IP address instead of a name is not accepted;
+  give the server a name, or install curl first (#489).
+- (agent) `/dev/pts` on NetBSD, and other file systems of the BSDs that take no
+  space, are no longer shown as full disks (#489).
 - (api) The API description shows the output of bulk commands and the payload
   of bulk plugin calls as base64 text, and some stored JSON as JSON, not as
   lists of numbers. The answers are the same as before (#548).

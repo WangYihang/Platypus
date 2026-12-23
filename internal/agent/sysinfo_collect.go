@@ -252,7 +252,9 @@ func skipFsType(fs string) bool {
 		"cgroup", "cgroup2", "pstore", "bpf", "debugfs", "tracefs",
 		"fusectl", "securityfs", "autofs", "binfmt_misc", "configfs",
 		"devpts", "mqueue", "hugetlbfs", "rpc_pipefs", "ramfs",
-		"squashfs", "nsfs":
+		"squashfs", "nsfs",
+		// The BSDs and macOS; these say they are always full.
+		"devfs", "fdescfs", "procfs", "linprocfs", "linsysfs", "ptyfs", "kernfs":
 		return true
 	}
 	return false
