@@ -20,11 +20,12 @@ import {
 } from "@/lib/api";
 import { severityOptions } from "@/lib/severity";
 
-import { CHECKS, CHECK_IDS, baseline, newCheck, weekdayLabel } from "./inspections";
+import { CHECK_IDS, baseline, checkLabel, newCheck, weekdayLabel } from "./inspections";
+import { type T, t, useT } from "@/i18n";
 
 type Draft = Omit<InspectionFields, "schedule"> & { schedule?: InspectionSchedule };
 
-const newDraft = (): Draft => ({ name: "Baseline", checks: baseline(), scope: {}, only_new_failures: false });
+const newDraft = (): Draft => ({ name: t("inspections:dialog.firstName"), checks: baseline(), scope: {}, only_new_failures: false });
 
 const draftOf = ({ name, checks, scope, schedule, only_new_failures }: Inspection): Draft => ({ name, checks, scope, schedule, only_new_failures });
 
@@ -41,6 +42,7 @@ export default function InspectionDialog({
     onClose: () => void;
     onSaved: () => unknown;
 }) {
+    const t = useT();
     const [draft, setDraft] = useState<Draft>(() => (inspection ? draftOf(inspection) : newDraft()));
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
     const { name, checks, scope, schedule, only_new_failures } = draft;
@@ -48,7 +50,7 @@ export default function InspectionDialog({
     async function save() {
         const fields: InspectionFields = { ...draft, name: name.trim(), schedule: schedule ?? {} };
         await (inspection ? updateInspection(projectID, inspection.id, fields) : createInspection(projectID, fields));
-        toast.success(inspection ? "Inspection saved" : "Inspection added");
+        toast.success(t(inspection ? "inspections:dialog.saved" : "inspections:dialog.added"));
         await onSaved();
         onClose();
     }
@@ -58,42 +60,38 @@ export default function InspectionDialog({
             open
             onOpenChange={(open) => !open && onClose()}
             wide
-            title={inspection ? "Edit inspection" : "Add inspection"}
-            description={
-                inspection
-                    ? "Runs that ended keep the checks and hosts they had."
-                    : "It judges the data the server has already and asks no host for anything."
-            }
-            submitLabel={inspection ? "Save" : "Add inspection"}
+            title={t(inspection ? "inspections:dialog.edit" : "inspections:add")}
+            description={t(inspection ? "inspections:dialog.editNote" : "inspections:dialog.addNote")}
+            submitLabel={t(inspection ? "common:actions.save" : "inspections:add")}
             submitDisabled={!name.trim() || checks.length === 0 || (!!schedule && (!schedule.at || !schedule.time_zone.trim()))}
             onSubmit={save}
             data-testid="inspection-dialog"
         >
-            <Field label="Name" required>
+            <Field label={t("inspections:dialog.name")} required>
                 <Input value={name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
             </Field>
             <ScopeFields
                 projectID={projectID}
                 scope={scope}
-                except={{ example: "env=test", hint: "For hosts that need not pass." }}
+                except={{ example: "env=test", hint: t("inspections:dialog.exceptHint") }}
                 onChange={(s) => set({ scope: { ...scope, ...s } })}
             />
             <ScheduleFields schedule={schedule} had={!!inspection?.schedule} onChange={(s) => set({ schedule: s })} />
             <CheckFields checks={checks} onChange={(c) => set({ checks: c })} />
             <div className="grid gap-1 text-sm">
                 <CheckboxLabel checked={only_new_failures} onChange={(on) => set({ only_new_failures: on })}>
-                    Tell channels only when something newly fails
+                    {t("inspections:dialog.onlyNew")}
                 </CheckboxLabel>
-                <p className="text-xs text-text-muted">For channels that have “An inspection ends” turned on, under Alerts → Channels.</p>
+                <p className="text-xs text-text-muted">{t("inspections:dialog.onlyNewHint")}</p>
             </div>
         </FormDialog>
     );
 }
 
-const EVERY = [
-    { value: "", label: "Only by hand" },
-    { value: "day", label: "Every day" },
-    { value: "week", label: "Every week" },
+const everyOptions = (t: T) => [
+    { value: "", label: t("inspections:dialog.byHand") },
+    { value: "day", label: t("inspections:dialog.everyDay") },
+    { value: "week", label: t("inspections:dialog.everyWeek") },
 ];
 
 const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -108,6 +106,7 @@ function ScheduleFields({
     had: boolean;
     onChange: (s?: InspectionSchedule) => void;
 }) {
+    const t = useT();
     const zones = useId();
     const choose = (every: string) => {
         if (every !== "day" && every !== "week") return onChange(undefined);
@@ -116,13 +115,13 @@ function ScheduleFields({
     };
     return (
         <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Run it" hint={had && !schedule ? "Its day and time are not kept: to turn it on again, set them again." : undefined}>
-                <OptionSelect aria-label="Run it" value={schedule?.every ?? ""} onChange={choose} options={EVERY} />
+            <Field label={t("inspections:dialog.runIt")} hint={had && !schedule ? t("inspections:dialog.scheduleLost") : undefined}>
+                <OptionSelect aria-label={t("inspections:dialog.runIt")} value={schedule?.every ?? ""} onChange={choose} options={everyOptions(t)} />
             </Field>
             {schedule?.every === "week" && (
-                <Field label="On">
+                <Field label={t("inspections:dialog.on")}>
                     <OptionSelect
-                        aria-label="On"
+                        aria-label={t("inspections:dialog.on")}
                         value={schedule.weekday ?? ""}
                         onChange={(d) => onChange({ ...schedule, weekday: d as InspectionSchedule["weekday"] })}
                         options={WEEKDAYS.map((d) => ({ value: d, label: weekdayLabel(d) }))}
@@ -131,10 +130,10 @@ function ScheduleFields({
             )}
             {schedule && (
                 <>
-                    <Field label="At" required>
+                    <Field label={t("inspections:dialog.at")} required>
                         <Input type="time" required value={schedule.at} onChange={(e) => onChange({ ...schedule, at: e.target.value })} />
                     </Field>
-                    <Field label="Time zone" required>
+                    <Field label={t("inspections:dialog.zone")} required>
                         <Input list={zones} required value={schedule.time_zone} onChange={(e) => onChange({ ...schedule, time_zone: e.target.value })} />
                     </Field>
                     <datalist id={zones}>{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
@@ -145,11 +144,12 @@ function ScheduleFields({
 }
 
 function CheckFields({ checks, onChange }: { checks: InspectionCheck[]; onChange: (checks: InspectionCheck[]) => void }) {
+    const t = useT();
     return (
         <fieldset className="grid gap-1 text-sm">
-            <legend className="mb-1.5 font-medium">Checks</legend>
+            <legend className="mb-1.5 font-medium">{t("inspections:column.checks")}</legend>
             <p className="mb-1 text-xs text-text-muted">
-                Findings below the severity are only a warning. When the data about a host is older than you allow, its result is unknown.
+                {t("inspections:dialog.checksHint")}
             </p>
             <ul className="divide-y divide-border rounded-md border border-border">
                 {CHECK_IDS.map((id) => {
@@ -161,14 +161,14 @@ function CheckFields({ checks, onChange }: { checks: InspectionCheck[]; onChange
                                     checked={!!check}
                                     onChange={(on) => onChange(on ? [...checks, newCheck(id)] : checks.filter((c) => c !== check))}
                                 >
-                                    <span className="font-medium text-text-primary">{CHECKS[id].label}</span>
+                                    <span className="font-medium text-text-primary">{checkLabel(id)}</span>
                                 </CheckboxLabel>
-                                <p className="pl-6 text-xs text-text-secondary">{CHECKS[id].about}</p>
+                                <p className="pl-6 text-xs text-text-secondary">{t(`inspections:about.${id}`)}</p>
                             </div>
                             {check && (
                                 <CheckParams
                                     check={check}
-                                    label={CHECKS[id].label}
+                                    label={checkLabel(id)}
                                     onChange={(p) => onChange(checks.map((c) => (c === check ? { ...c, ...p } : c)))}
                                 />
                             )}
@@ -187,11 +187,12 @@ interface ParamsProps {
 }
 
 function CheckParams({ check, label, onChange }: ParamsProps) {
+    const t = useT();
     return (
         <div className="flex flex-wrap items-center gap-2 pl-6 text-xs text-text-secondary sm:pl-0">
             {check.severity && (
                 <OptionSelect
-                    aria-label={`${label}: fails from severity`}
+                    aria-label={t("inspections:dialog.severityOf", { check: label })}
                     className="h-8 w-28"
                     value={check.severity}
                     onChange={(s) => onChange({ severity: s as Severity })}
@@ -203,7 +204,7 @@ function CheckParams({ check, label, onChange }: ParamsProps) {
             {check.check === "disk" && (
                 <label className="flex items-center gap-1.5">
                     <NumberInput
-                        aria-label={`${label}: percent`}
+                        aria-label={t("inspections:dialog.percentOf", { check: label })}
                         className="h-8 w-20"
                         required
                         min={1}
@@ -211,13 +212,13 @@ function CheckParams({ check, label, onChange }: ParamsProps) {
                         value={check.percent}
                         onChange={(percent) => onChange({ percent })}
                     />
-                    % full
+                    {t("inspections:dialog.full")}
                 </label>
             )}
             <label className="flex items-center gap-1.5">
-                up to
+                {t("inspections:dialog.upTo")}
                 <NumberInput
-                    aria-label={`${label}: data up to hours old`}
+                    aria-label={t("inspections:dialog.ageOf", { check: label })}
                     className="h-8 w-20"
                     required
                     min={1}
@@ -225,7 +226,7 @@ function CheckParams({ check, label, onChange }: ParamsProps) {
                     value={check.max_age_hours}
                     onChange={(max_age_hours) => onChange({ max_age_hours })}
                 />
-                hours old
+                {t("inspections:dialog.hoursOld")}
             </label>
         </div>
     );
@@ -233,11 +234,13 @@ function CheckParams({ check, label, onChange }: ParamsProps) {
 
 // Ports keeps what is typed, so that a separator does not vanish.
 function Ports({ label, ports, onChange }: { label: string; ports: string[]; onChange: (ports: string[]) => void }) {
+    const t = useT();
     const [text, setText] = useState(ports.join(", "));
     return (
         <Input
-            aria-label={`${label}: ports`}
+            aria-label={t("inspections:dialog.portsOf", { check: label })}
             className="h-8 w-48 font-mono"
+            // i18n-ignore: example ports
             placeholder="22, 443, 53/udp"
             value={text}
             onChange={(e) => {

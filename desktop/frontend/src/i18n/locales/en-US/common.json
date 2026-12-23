@@ -10,7 +10,9 @@
         "close": "Close",
         "copy": "Copy",
         "rename": "Rename",
-        "remove": "Remove"
+        "remove": "Remove",
+        "edit": "Edit",
+        "delete": "Delete"
     },
     "labels": {
         "username": "Username",

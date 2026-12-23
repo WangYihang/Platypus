@@ -27,9 +27,9 @@ const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"),
 const HostsShell = page(() => import("./pages/HostsShell"));
 const SecurityPage = page(() => import("./pages/SecurityPage"), "security");
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
-const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"));
-const InspectionPage = page(() => import("./pages/inspections/InspectionPage"));
-const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"));
+const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"), "inspections");
+const InspectionPage = page(() => import("./pages/inspections/InspectionPage"), "inspections");
+const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"), "inspections");
 const InventoryShell = page(() => import("./pages/InventoryShell"), "inventory");
 const InventorySearchPage = page(() => import("./pages/InventorySearchPage"), "inventory");
 const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "inventory");

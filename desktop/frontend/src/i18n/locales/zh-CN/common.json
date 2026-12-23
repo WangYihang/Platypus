@@ -10,7 +10,9 @@
         "close": "关闭",
         "copy": "复制",
         "rename": "重命名",
-        "remove": "移除"
+        "remove": "移除",
+        "edit": "编辑",
+        "delete": "删除"
     },
     "labels": {
         "username": "用户名",
