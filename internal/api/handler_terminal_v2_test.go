@@ -292,35 +292,20 @@ func TestTerminalV2_UnknownAgent404(t *testing.T) {
 	}
 }
 
-// parseResizeFrame must clamp absurdly-small dimensions to a sane
-// floor so a buggy or out-of-date browser client can't resize the
-// agent's PTY to e.g. 9×7 (xterm-fit's reading from a still-
-// animating drawer panel). The frontend already filters this; the
-// server clamp is defense in depth.
-func TestParseResizeFrame_ClampsTinyDims(t *testing.T) {
+// The shell gets the size its pane has, also a small one; only a size
+// that was left out is replaced.
+func TestParseResizeFrame(t *testing.T) {
 	cases := []struct {
 		name     string
 		body     string
 		wantCols uint32
 		wantRows uint32
 	}{
-		// Conventional 80×24 passes through untouched.
-		{"normal", `{"columns":80,"rows":24}`, 80, 24},
-		// Reasonable terminal dims pass through.
-		{"realistic", `{"columns":120,"rows":40}`, 120, 40},
-		// 9×7 is the in-the-wild glitch this clamp exists for —
-		// xterm-fit reading from a still-animating drawer.
-		{"glitch_9x7", `{"columns":9,"rows":7}`, 40, 10},
-		// Cols ok, rows too small.
-		{"rows_only_glitch", `{"columns":80,"rows":4}`, 80, 10},
-		// Cols too small, rows ok.
-		{"cols_only_glitch", `{"columns":12,"rows":24}`, 40, 24},
-		// Missing fields default to conventional 80×24, NOT the
-		// tiny floor — a serializer that omits the field genuinely
-		// wants a usable default, not "as small as possible".
-		{"missing_fields", `{}`, 80, 24},
-		// Right at the floor stays at the floor.
-		{"at_floor", `{"columns":40,"rows":10}`, 40, 10},
+		{"usual", `{"columns":120,"rows":40}`, 120, 40},
+		{"low pane", `{"columns":150,"rows":7}`, 150, 7},
+		{"narrow pane", `{"columns":36,"rows":24}`, 36, 24},
+		{"left out", `{}`, 80, 24},
+		{"no rows", `{"columns":36,"rows":0}`, 36, 24},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
