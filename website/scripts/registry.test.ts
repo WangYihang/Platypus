@@ -9,24 +9,25 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { dump } from "js-yaml";
+import { must } from "../src/lib/util.ts";
 import { askAgent, compare, disagreement, report } from "./check-registry.ts";
-import { download, isPublic } from "./download.ts";
+import { type Options, download, isPublic } from "./download.ts";
 import { EMBEDDED, verify } from "./plugins.ts";
-import { fetchAll, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
+import { type Entry, FILES, fetchAll, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "platypus-registry-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
-const sha256 = (b) => createHash("sha256").update(b).digest("hex");
+const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const ID = "com.example.disk";
 const WASM = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]); // an empty module
 
 function publisher() {
     const { publicKey, privateKey } = generateKeyPairSync("ed25519"), id = randomBytes(8);
-    const b64 = (...parts) => Buffer.concat(parts).toString("base64");
+    const b64 = (...parts: Buffer[]) => Buffer.concat(parts).toString("base64");
     return {
         id: id.toString("hex"),
         line: b64(Buffer.from("Ed"), id, publicKey.export({ format: "der", type: "spki" }).subarray(-32)),
-        sign(wasm, comment) {
+        sign(wasm: Buffer, comment: string) {
             const sig = sign(null, wasm, privateKey);
             return Buffer.from(`untrusted comment: test\n${b64(Buffer.from("Ed"), id, sig)}\ntrusted comment: ${comment}\n${b64(sign(null, Buffer.concat([sig, Buffer.from(comment)]), privateKey))}\n`);
         },
@@ -36,8 +37,10 @@ function publisher() {
 const key = publisher();
 
 // submission returns an entry and the files it names, by address.
-const covers = (manifest, version) => `platypus-plugin:1 ${ID}@${version} manifest-sha256:${sha256(manifest)}`;
-function submission({ change = {}, version = "1.0.0", wasm = WASM, by = key, more = [], comment = covers } = {}) {
+const covers = (manifest: Buffer, version: string) => `platypus-plugin:1 ${ID}@${version} manifest-sha256:${sha256(manifest)}`;
+interface Submission { entry: Entry; web: Map<string, Buffer> }
+interface Change { change?: object; version?: string; wasm?: Buffer | undefined; by?: typeof key; more?: Submission[]; comment?: typeof covers }
+function submission({ change = {}, version = "1.0.0", wasm = WASM, by = key, more = [], comment = covers }: Change = {}): Submission {
     const manifest = Buffer.from(dump({
         api_version: 1, id: ID, name: "Disk", version, author: { name: "Example" }, license: "MIT", description: "Looks at disks.\n",
         runtime: { type: "wasm", entry: "disk.wasm", abi: "extism/1", os_targets: ["linux"] },
@@ -46,22 +49,23 @@ function submission({ change = {}, version = "1.0.0", wasm = WASM, by = key, mor
         resources: { max_memory_mb: 16, max_invocation_ms: 1000 },
         signature: { algo: "minisign-ed25519", key_id: by.id, sig_file: "disk.wasm.minisig" }, ...change,
     }));
-    const files = { manifest, wasm, signature: by.sign(wasm, comment(manifest, version)) }, at = (name) => `https://example.com/${version}/${name}`;
-    const v = { version, ...Object.fromEntries(Object.entries(files).map(([name, b]) => [name, { url: at(name), sha256: sha256(b) }])) };
+    const files = { manifest, wasm, signature: by.sign(wasm, comment(manifest, version)) }, at = (name: string) => `https://example.com/${version}/${name}`;
+    const file = (name: keyof typeof files) => ({ url: at(name), sha256: sha256(files[name]) });
+    const v = { version, manifest: file("manifest"), wasm: file("wasm"), signature: file("signature") };
     return {
         entry: { id: ID, category: "look", repository: "https://example.com/disk", public_key: by.line, versions: [v, ...more.flatMap((s) => s.entry.versions)] },
-        web: new Map([...Object.entries(files).map(([name, b]) => [at(name), b]), ...more.flatMap((s) => [...s.web])]),
+        web: new Map([...FILES.map((name): [string, Buffer] => [at(name), files[name]]), ...more.flatMap((s) => [...s.web])]),
     };
 }
 
 let n = 0;
-async function fetched({ entry, web }, root = path.join(tmp, `root${n++}`)) {
-    const asked = [];
-    const get = async (url) => { asked.push(url); if (!web.has(url)) throw new Error("the server answered 404"); return web.get(url); };
+async function fetched({ entry, web }: Submission, root = path.join(tmp, `root${n++}`)) {
+    const asked: string[] = [];
+    const get = async (url: string) => { asked.push(url); const file = web.get(url); if (!file) throw new Error("the server answered 404"); return file; };
     const { packages, wrong } = await fetchAll([entry], { root, get });
-    return { packages: packages.get(ID), wrong, asked, root };
+    return { packages: packages.get(ID) ?? [], wrong, asked, root };
 }
-const refuses = async (options, why) => {
+const refuses = async (options: Change, why: RegExp) => {
     const { packages, wrong, root } = await fetched(submission(options));
     assert.equal(packages.length, 0);
     assert.match(wrong.join(), why);
@@ -71,14 +75,14 @@ const refuses = async (options, why) => {
 test("a signed package is fetched, checked and kept", async () => {
     const s = submission(), first = await fetched(s);
     assert.deepEqual(first.wrong, []);
-    assert.equal(first.packages[0].checked.wasmSHA256, sha256(WASM));
+    assert.equal(first.packages[0]?.checked.wasmSHA256, sha256(WASM));
     const again = await fetched({ ...s, web: new Map() }, first.root);
     assert.deepEqual([again.wrong, again.asked], [[], []]);
 });
 
 test("the website's own copy comes first, the author's is the fallback", async () => {
     const { asked } = await fetched(submission());
-    assert.match(asked[0], /\/plugins\/com\.example\.disk\/1\.0\.0\/plugin\.yaml$/);
+    assert.match(asked[0] ?? "", /\/plugins\/com\.example\.disk\/1\.0\.0\/plugin\.yaml$/);
     assert.equal(asked[1], "https://example.com/1.0.0/manifest");
 });
 
@@ -100,7 +104,7 @@ test("a file with another sha256 is refused", async () => {
 });
 
 test("a signature by another key, or over another wasm, is refused", async () => {
-    const forged = (sig) => { const s = submission(); s.web.set("https://example.com/1.0.0/signature", sig); s.entry.versions[0].signature.sha256 = sha256(sig); return fetched(s); };
+    const forged = (sig: Buffer) => { const s = submission(); s.web.set("https://example.com/1.0.0/signature", sig); for (const v of s.entry.versions) v.signature.sha256 = sha256(sig); return fetched(s); };
     assert.match((await forged(publisher().sign(WASM, "x"))).wrong.join(), /another key/);
     assert.match((await forged(key.sign(Buffer.from("other"), "x"))).wrong.join(), /does not match the wasm/);
     assert.match((await forged(Buffer.from("nothing"))).wrong.join(), /not a minisign signature/);
@@ -129,39 +133,40 @@ test("the manifest must be the one of the entry, and readable", async () => {
 });
 
 test("entries follow the schema and the rules", () => {
-    const { entry } = submission();
-    const parse = (change, name = `${ID}.yaml`) => () => parseEntry(name, dump({ ...entry, ...change }));
+    const { entry } = submission(), first = must(entry.versions[0], "a version");
+    const parse = (change: object, name = `${ID}.yaml`) => () => parseEntry(name, dump({ ...entry, ...change }));
     assert.equal(parse({})().id, ID);
-    const file = (url) => ({ versions: [{ ...entry.versions[0], wasm: { ...entry.versions[0].wasm, url } }] });
+    const file = (url: string) => ({ versions: [{ ...first, wasm: { ...first.wasm, url } }] });
     for (const url of ["http://example.com/a", "file:///etc/passwd", "https://user:pw@example.com/a", "https://[::1]/a", "https://example.com/a b"]) assert.throws(parse(file(url)), /url/);
     assert.throws(parse({}, "com.example.other.yaml"), /must be named/);
     assert.throws(parse({ id: "../x" }, "../x.yaml"), /id/);
     assert.throws(parse({ id: "com.platypus.sys-info" }, "com.platypus.sys-info.yaml"), /plugins of this repository/);
     assert.throws(parse({ description: "trust me" }), /additional properties/);
     assert.throws(parse({ repository: "javascript:alert(1)" }), /repository/);
-    assert.throws(parse({ versions: [entry.versions[0], entry.versions[0]] }), /listed twice/);
+    assert.throws(parse({ versions: [first, first] }), /listed twice/);
 });
 
 test("nobody takes a key id that is in use, and no file is a link", () => {
     const dir = mkdtempSync(path.join(tmp, "entries"));
-    const write = (id, public_key) => writeFileSync(path.join(dir, `${id}.yaml`), dump({ ...submission().entry, id, public_key }));
+    const write = (id: string, public_key: string) => writeFileSync(path.join(dir, `${id}.yaml`), dump({ ...submission().entry, id, public_key }));
     const raw = Buffer.from(key.line, "base64");
     const other = Buffer.from(publisher().line, "base64");
     write("com.example.a", key.line);
     write("com.example.b", key.line);
     write("com.example.c", Buffer.concat([raw.subarray(0, 10), other.subarray(10)]).toString("base64"));
-    write("com.example.d", readFileSync(path.join(EMBEDDED, "publisher.pub"), "utf8").split("\n")[1]);
+    write("com.example.d", readFileSync(path.join(EMBEDDED, "publisher.pub"), "utf8").split("\n")[1] ?? "");
     symlinkSync("/etc/passwd", path.join(dir, "com.example.e.yaml"));
     const { entries, wrong } = readEntries(dir);
     assert.deepEqual(entries.map((e) => e.id), ["com.example.a", "com.example.b"]);
-    assert.match(wrong[0], /c\.yaml: the key id .* belongs to com\.example\.a/);
-    assert.match(wrong[1], /d\.yaml: .* belongs to Platypus itself/);
-    assert.match(wrong[2], /e\.yaml: not a file/);
+    assert.match(wrong[0] ?? "", /c\.yaml: the key id .* belongs to com\.example\.a/);
+    assert.match(wrong[1] ?? "", /d\.yaml: .* belongs to Platypus itself/);
+    assert.match(wrong[2] ?? "", /e\.yaml: not a file/);
 });
 
 test("the report says what is new", async () => {
     const more = { "fs.read": { paths: ["/proc/mounts", "/"] }, exec: { commands: ["/bin/s\u04bb", "*"] } };
-    const { packages: [p, before] } = await fetched(submission({ version: "1.1.0", change: { capabilities: more }, more: [submission()] }));
+    const { packages } = await fetched(submission({ version: "1.1.0", change: { capabilities: more }, more: [submission()] }));
+    const p = must(packages[0], "the new version"), before = must(packages[1], "the old version");
     const text = report(p, before);
     for (const line of ["HIGH RISK: Execute commands", "- /bin/s\\u{4bb}", "+ NEW PERMISSION: Execute commands", "+ Filesystem read: /", "The code is that of 1.0.0", '! "Execute commands" has no limit: *', '! "Filesystem read" has no limit: /']) assert.ok(text.includes(line), `${line}\n${text}`);
     assert.ok(report(before).includes("MEDIUM RISK: Filesystem read"));
@@ -184,24 +189,25 @@ test("only public addresses", () => {
     for (const ip of ["140.82.121.3", "185.199.108.153", "2606:50c0:8000::153"]) assert.equal(isPublic(ip), true, ip);
 });
 
-let server, tls;
+let server: https.Server, tls: { ca: Buffer };
 before(async () => {
-    const [k, c] = ["key.pem", "cert.pem"].map((f) => path.join(tmp, f));
+    const k = path.join(tmp, "key.pem"), c = path.join(tmp, "cert.pem");
     execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-keyout", k, "-out", c], { stdio: "ignore" });
     tls = { ca: readFileSync(c) };
     server = https.createServer({ key: readFileSync(k), cert: tls.ca }, (req, res) => {
-        const to = { "/loop": "/loop", "/http": "http://localhost/", "/number": "https://127.0.0.1/", "/moved": "/file" }[req.url];
+        const to = new Map([["/loop", "/loop"], ["/http", "http://localhost/"], ["/number", "https://127.0.0.1/"], ["/moved", "/file"]]).get(req.url ?? "");
         if (to) return res.writeHead(302, { location: to }).end();
         if (req.url === "/file") return res.end("hello");
         if (req.url === "/slow") return res.write("a");
         res.writeHead(404).end();
     });
-    await new Promise((r) => server.listen(0, "localhost", r));
+    await new Promise<void>((r) => server.listen(0, "localhost", r));
 });
 after(() => { server.closeAllConnections(); server.close(); });
 
 test("downloads have limits", async () => {
-    const at = (p, more) => download(`https://localhost:${server.address().port}${p}`, { limit: 100, allowed: () => true, tls, ...more });
+    const address = server.address(), port = typeof address === "object" ? address?.port : undefined;
+    const at = (p: string, more: Partial<Options> = {}) => download(`https://localhost:${port}${p}`, { limit: 100, allowed: () => true, tls, ...more });
     assert.equal(String(await at("/file")), "hello");
     assert.equal(String(await at("/moved")), "hello");
     await assert.rejects(at("/file", { limit: 4 }), /larger than 4/);
@@ -214,19 +220,20 @@ test("downloads have limits", async () => {
 });
 
 test("the agent's own code agrees", { timeout: 300_000 }, async () => {
-    const ask = async (change, wasm) => {
+    const answerOf = (pub: string, dir: string) => must(askAgent(pub, [dir])[0], "the answer of the agent");
+    const ask = async (change: object, wasm?: Buffer) => {
         const { packages: [p], wrong, root } = await fetched(submission({ change, wasm }));
         assert.deepEqual(wrong, []);
-        return disagreement(p, askAgent(pubFile(root, ID), [p.dir])[0]);
+        return p && disagreement(p, answerOf(pubFile(root, ID), p.dir));
     };
     // The same change of plugin.yaml, refused by both.
-    const { packages: [p], root } = await fetched(submission()), file = path.join(p.dir, "plugin.yaml");
+    const { packages, root } = await fetched(submission()), p = must(packages[0], "the package"), file = path.join(p.dir, "plugin.yaml");
     writeFileSync(file, readFileSync(file, "utf8").replace("/proc/mounts", "/"));
     assert.throws(() => verify(p, pubFile(root, ID)), /for another plugin.yaml/);
-    assert.match(disagreement(p, askAgent(pubFile(root, ID), [p.dir])[0]), /for another plugin.yaml/);
+    assert.match(disagreement(p, answerOf(pubFile(root, ID), p.dir)) ?? "", /for another plugin.yaml/);
     assert.equal(await ask({}), undefined);
-    assert.match(await ask({ capabilities: { "fs.read": { paths: ["relative"] } } }), /an agent refuses it: .*absolute path/);
-    assert.match(await ask({ capabilities: { fs_read: { paths: ["/etc"] } } }), /reads plugin.yaml differently/);
-    assert.match(await ask({ requires_features: ["telepathy"] }), /telepathy/);
-    assert.match(await ask({}, Buffer.from("not wasm")), /not a wasm module/);
+    assert.match((await ask({ capabilities: { "fs.read": { paths: ["relative"] } } })) ?? "", /an agent refuses it: .*absolute path/);
+    assert.match((await ask({ capabilities: { fs_read: { paths: ["/etc"] } } })) ?? "", /reads plugin.yaml differently/);
+    assert.match((await ask({ requires_features: ["telepathy"] })) ?? "", /telepathy/);
+    assert.match((await ask({}, Buffer.from("not wasm"))) ?? "", /not a wasm module/);
 });

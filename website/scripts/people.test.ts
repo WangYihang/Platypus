@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
+import { Comments, checked } from "../src/lib/data.ts";
 import { added, cleanLink, cleanName, commenters, contributors, corrected, imageFrom, smaller } from "./people.ts";
 
-const user = (login, id, more) => ({ login, id, type: "User", avatar_url: `https://avatars.githubusercontent.com/u/${id}?v=4`, ...more });
+const user = (login: string, id: unknown, more = {}) => ({ login, id, type: "User", avatar_url: `https://avatars.githubusercontent.com/u/${id}?v=4`, ...more });
 
 test("contributors are people, in GitHub's order", () => {
     const found = contributors([user("b", 2), user("robot[bot]", 3, { type: "Bot" }), user("a", 1)]);
     assert.deepEqual(found.map((p) => p.name), ["b", "a"]);
-    assert.equal(found[0].link, "https://github.com/b");
+    assert.equal(found[0]?.link, "https://github.com/b");
     assert.throws(() => contributors({ message: "rate limit" }), /list/);
     assert.throws(() => contributors([]), /nobody/);
 });
@@ -27,9 +28,12 @@ test("pictures come from the two known hosts only", () => {
 
 test("the pictures of who wrote a comment come from the number of the account", () => {
     const [a, b] = commenters([{ by: "a", user: 1 }, { by: "b", user: 2, name: "B\nC" }]);
-    assert.deepEqual([a.name, a.link, imageFrom(a.source)], ["a", "https://github.com/a", "https://avatars.githubusercontent.com/u/1?s=192"]);
-    assert.equal(b.name, "B C");
-    assert.throws(() => commenters([{ by: "a", user: "1/../2" }]), /number/);
+    assert.deepEqual([a?.name, a?.link, imageFrom(a?.source)], ["a", "https://github.com/a", "https://avatars.githubusercontent.com/u/1?s=192"]);
+    assert.equal(b?.name, "B C");
+    const comment = { by: "a", user: 1, day: "2020-01-01", in: "issues/1", id: 1, lang: "en", text: "x" };
+    assert.equal(checked(Comments, [comment], "comments").length, 1);
+    assert.throws(() => checked(Comments, [{ ...comment, user: "1/../2" }], "comments"), /number/);
+    assert.throws(() => checked(Comments, [{ ...comment, by: "../a" }], "comments"), /login/);
 });
 
 test("names are one short line, links are https", () => {
@@ -40,7 +44,7 @@ test("names are one short line, links are https", () => {
 });
 
 test("data/people.yaml leaves out, corrects and adds", () => {
-    const p = (key) => ({ key, name: "n", link: "https://example.com/", source: "s" });
+    const p = (key: string) => ({ key, id: key, name: "n", link: "https://example.com/", source: "s" });
     const found = corrected([p("github:A"), p("opencollective:b"), p("opencollective:c"), p("opencollective:d"), p("opencollective:e")], {
         "github:a": { leave_out: true }, "opencollective:b": { name: "" }, "opencollective:c": { name: "New", picture: false }, "opencollective:d": { level: 100, until: new Date("2027-06-30") },
     });
@@ -48,12 +52,12 @@ test("data/people.yaml leaves out, corrects and adds", () => {
     assert.deepEqual(found.map((x) => x.set), [undefined, undefined, { level: 100, until: "2027-06-30" }, undefined]);
     assert.equal(corrected([p("github:a")], null).length, 1);
     assert.throws(() => corrected([p("opencollective:b")], { "opencollective:b": { level: 50, until: "2027-06-30" } }), /level/);
-    assert.deepEqual(added([{ id: "x", name: "X", level: 25, until: "2027-06-30" }])[0].set, { level: 25, until: "2027-06-30" });
+    assert.deepEqual(added([{ id: "x", name: "X", level: 25, until: "2027-06-30" }])[0]?.set, { level: 25, until: "2027-06-30" });
     assert.throws(() => added([{ id: "../x", name: "X", level: 25, until: "2027-06-30" }]), /id/);
     assert.throws(() => added([{ id: "x", name: "X", level: 25 }]), /until/);
 });
 
-const png = (width, height, background) => sharp({ create: { width, height, channels: 4, background } }).png().toBuffer();
+const png = (width: number, height: number, background: string) => sharp({ create: { width, height, channels: 4, background } }).png().toBuffer();
 
 test("pictures are made again, small", async () => {
     const face = await smaller(await png(500, 300, "#123456"), false);
@@ -64,7 +68,7 @@ test("pictures are made again, small", async () => {
 });
 
 test("a dark logo without a ground gets a light one", async () => {
-    const logo = async (colour) => sharp(await png(200, 100, "#0000")).composite([{ input: await png(80, 40, colour) }]).png().toBuffer();
+    const logo = async (colour: string) => sharp(await png(200, 100, "#0000")).composite([{ input: await png(80, 40, colour) }]).png().toBuffer();
     assert.equal((await smaller(await logo("#111"), true)).light, true);
     assert.equal((await smaller(await logo("#fff"), true)).light, false);
 });

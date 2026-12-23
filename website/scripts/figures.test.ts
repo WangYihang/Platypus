@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { figures, quoted } from "./figures.ts";
 
 const repo = { stargazers_count: 9, forks_count: 3 };
-const release = (tag, year, ...counts) => ({ tag_name: tag, published_at: `${year}-01-01T00:00:00Z`, assets: counts.map((n) => ({ download_count: n })) });
+const release = (tag: string, year: number, ...counts: number[]) => ({ tag_name: tag, published_at: `${year}-01-01T00:00:00Z`, assets: counts.map((n) => ({ download_count: n })) });
 const releases = [release("v2.0.0", 2027, 5), release("v1.0.0", 2018, 10, 20)];
 
 test("counts the downloads of version 2 on their own", () => {

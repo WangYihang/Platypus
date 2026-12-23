@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { newest, wrongFiles } from "./release.ts";
 
-const asset = (name) => ({ name, size: 5, digest: `sha256:${"a".repeat(64)}` });
+const asset = (name: string) => ({ name, size: 5, digest: `sha256:${"a".repeat(64)}` });
 const names = ["platypus-server_linux_amd64", "platypus-agent_linux_amd64", "platypus-cli_linux_amd64", "checksums.txt", "checksums.txt.sig"];
-const release = (tag, more = {}) => ({ tag_name: tag, draft: false, prerelease: false, published_at: "2026-12-19T10:34:45Z", assets: names.map(asset), ...more });
+const release = (tag: string, more = {}) => ({ tag_name: tag, draft: false, prerelease: false, published_at: "2026-12-19T10:34:45Z", assets: names.map(asset), ...more });
 
 test("takes the newest release of version 2, not a draft and not version 1", () => {
     const r = newest([release("v2.1.0", { draft: true }), release("v1.6.0"), release("v2.0.0", { prerelease: true }), release("v2.0.0-rc.1")]);
@@ -22,7 +22,7 @@ test("refuses an answer that is no complete release", () => {
 
 test("finds files on a page that the release does not have", () => {
     const r = newest([release("v2.0.0")]);
-    const url = (tag, name) => `<a href="https://github.com/o/r/releases/download/${tag}/${name}">x</a>`;
+    const url = (tag: string, name = "") => `<a href="https://github.com/o/r/releases/download/${tag}/${name}">x</a>`;
     assert.deepEqual(wrongFiles(url("v2.0.0", names[0]) + "<code>checksums<wbr>.txt</code>", r), []);
     assert.deepEqual(wrongFiles(url("v1.9.0", names[0]), r), [`v1.9.0/${names[0]}`]);
     assert.deepEqual(wrongFiles("<code>Get-FileHash platypus-server_windows_amd64<wbr>.exe</code>", r), ["platypus-server_windows_amd64.exe"]);

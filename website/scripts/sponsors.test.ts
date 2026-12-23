@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addMonths, backers, levelOn, ranked } from "./sponsors.ts";
+import { type Payment, addMonths, backers, levelOn, ranked } from "./sponsors.ts";
 
 let id = 0;
-const pay = (slug, day, dollars, frequency = "MONTHLY", status = frequency === "ONETIME" ? "PAID" : "ACTIVE", more = {}) => ({
+const pay = (slug: string, day: string, dollars: number, frequency = "MONTHLY", status = frequency === "ONETIME" ? "PAID" : "ACTIVE", more: Partial<Payment> = {}): Payment => ({
     createdAt: `${day}T10:00:00Z`, isRefund: false, isRefunded: false, isDisputed: false, amount: { valueInCents: dollars * 100, currency: "USD" },
     order: { legacyId: ++id, status, frequency }, fromAccount: { slug, name: slug, isIncognito: false, website: null, imageUrl: null }, ...more,
 });
 /** The level of one person on a day, null when it is over. */
-const level = (payments, day) => levelOn(backers(payments)[0]?.periods ?? [], day)?.level ?? null;
+const level = (payments: Payment[], day: string) => levelOn(backers(payments)[0]?.periods ?? [], day)?.level ?? null;
 
 test("months end where the calendar says", () => {
     assert.equal(addMonths("2027-01-31", 1), "2027-02-28");
@@ -17,7 +17,7 @@ test("months end where the calendar says", () => {
 });
 
 test("the three levels, and less", () => {
-    for (const [dollars, want] of [[250, 100], [100, 100], [99.99, 25], [25, 25], [24.99, 5], [5, 5], [4.99, 0], [1, 0]]) assert.equal(level([pay("a", "2027-01-10", dollars)], "2027-01-20"), want, `${dollars}`);
+    for (const [dollars, want] of [[250, 100], [100, 100], [99.99, 25], [25, 25], [24.99, 5], [5, 5], [4.99, 0], [1, 0]] as const) assert.equal(level([pay("a", "2027-01-10", dollars)], "2027-01-20"), want, `${dollars}`);
 });
 
 test("a one-off donation counts for 12 months, to the day", () => {
@@ -35,7 +35,7 @@ test("funds added by the host have no order and count like a one-off donation", 
 });
 
 test("a yearly payment is divided by 12", () => {
-    const yearly = (status) => [pay("a", "2027-03-05", 1200, "YEARLY", status)];
+    const yearly = (status: string) => [pay("a", "2027-03-05", 1200, "YEARLY", status)];
     assert.equal(level(yearly("ACTIVE"), "2028-03-04"), 100);
     assert.equal(level(yearly("ACTIVE"), "2028-03-11"), 100); // late
     assert.equal(level(yearly("ACTIVE"), "2028-03-12"), null);
@@ -43,7 +43,7 @@ test("a yearly payment is divided by 12", () => {
 });
 
 test("a monthly payment: late, cancelled, paused", () => {
-    const monthly = (status) => [pay("a", "2027-03-14", 25, "MONTHLY", status)];
+    const monthly = (status: string) => [pay("a", "2027-03-14", 25, "MONTHLY", status)];
     assert.equal(level(monthly("ACTIVE"), "2027-04-20"), 25);
     assert.equal(level(monthly("ERROR"), "2027-04-20"), 25);
     assert.equal(level(monthly("ACTIVE"), "2027-04-21"), null);
@@ -73,15 +73,15 @@ test("somebody without a name has no picture and no link", () => {
     const who = { slug: "x", website: "https://example.com", imageUrl: "https://images.opencollective.com/x/0123abc/avatar/192.png" };
     for (const a of [{ name: "Guest" }, { name: "Incognito" }, { name: "" }, { name: null }, { name: "\u200b" }, { name: "Real Name", isIncognito: true }]) {
         const [p] = backers([pay("x", "2027-03-14", 25, "MONTHLY", "ACTIVE", { fromAccount: { ...who, ...a } })]);
-        assert.deepEqual([p.name, p.link, p.source], ["", null, null]);
+        assert.deepEqual([p?.name, p?.link, p?.source], ["", null, null]);
     }
-    assert.equal(backers([pay("x", "2027-03-14", 25, "MONTHLY", "ACTIVE", { fromAccount: { ...who, name: "A" } })])[0].link, "https://example.com/");
+    assert.equal(backers([pay("x", "2027-03-14", 25, "MONTHLY", "ACTIVE", { fromAccount: { ...who, name: "A" } })])[0]?.link, "https://example.com/");
 });
 
 test("the highest level first, the most money first in it, then the past ones", () => {
     const people = backers([pay("old", "2021-01-01", 900), pay("older", "2020-01-01", 900), pay("five", "2027-03-01", 5), pay("big", "2027-03-01", 100), pay("biggest", "2027-03-01", 400), pay("one", "2027-03-01", 1)]);
     const byHand = { name: "by-hand", periods: [], set: { level: 25, until: "2027-03-20" } };
-    const order = (day) => ranked([byHand, ...people], day).map((p) => [p.name, p.level]);
+    const order = (day: string) => ranked([byHand, ...people], day).map((p) => [p.name, p.level]);
     assert.deepEqual(order("2027-03-20"), [["biggest", 100], ["big", 100], ["by-hand", 25], ["five", 5], ["one", 0], ["old", null], ["older", null]]);
     assert.equal(Object.fromEntries(order("2027-03-21"))["by-hand"], null);
 });
