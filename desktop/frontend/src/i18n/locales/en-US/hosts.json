@@ -184,7 +184,7 @@
             "submit_other": "Check from {{count}} hosts",
             "which": "Each host connects to the address and closes again. It sends no data.",
             "target": "Address and port",
-            "targetHint": "One name or IP address, such as db.internal:5432 or [fd00::1]:443",
+            "targetHint": "One name or IP address, such as db.internal:5432 or [2001:db8::1]:443",
             "targetError": "Write one address and one port, such as db.internal:5432",
             "tls": "Also check TLS and the certificate"
         },

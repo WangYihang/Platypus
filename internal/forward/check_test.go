@@ -124,6 +124,22 @@ func TestCheckTLS(t *testing.T) {
 		t.Errorf("a port without TLS: %v", got)
 	}
 
+	// As PostgreSQL does.
+	hangsUp, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hangsUp.Close()
+	go func() {
+		if c, err := hangsUp.Accept(); err == nil {
+			_, _ = c.Read(make([]byte, 1))
+			_ = c.Close()
+		}
+	}()
+	if got := check(t, leadsTo(nil), "127.0.0.1", hangsUp.Addr(), true).Tls; got.Error != CheckTLSClosed {
+		t.Errorf("a port that hangs up: %v", got)
+	}
+
 	cert := srv.Certificate()
 	roots := x509.NewCertPool()
 	roots.AddCert(cert)

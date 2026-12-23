@@ -46,7 +46,7 @@ export default function ReachabilityView({ projectID, agentID }: PluginUIProps) 
             <p className="text-xs text-text-muted">
                 <Trans
                     k="tasks:reach.recorded"
-                    parts={{ link: <Link className="underline underline-offset-2" to={`${projectHref(project.slug, "activity/tasks")}?kind=connect_check`} /> }}
+                    parts={{ to: <Link className="underline underline-offset-2" to={`${projectHref(project.slug, "activity/tasks")}?kind=connect_check`} /> }}
                 />
             </p>
         </div>

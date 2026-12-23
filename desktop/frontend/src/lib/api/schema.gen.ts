@@ -1642,7 +1642,7 @@ export interface CheckedTLS {
     certificate?: CheckedCertificate;
     detail?: string;
     /** Absent when the handshake was done. */
-    error?: "not_tls" | "timeout" | "failed";
+    error?: "not_tls" | "closed" | "timeout" | "failed";
     ms: number;
     version?: string;
 }

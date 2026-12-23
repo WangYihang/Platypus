@@ -39,8 +39,9 @@ type `TextKey`, or make the table in a function.
   in as `{{name}}`; for two cases that differ in more than a value, write two
   texts.
 - Elements inside of a sentence are tags in the text, filled in by
-  `<Trans k="hosts:none" parts={{ link: <Link to="…" /> }} />` from
-  `@/i18n/Trans`: `Nothing here. <link>Enroll a host</link>.`
+  `<Trans k="hosts:none" parts={{ to: <Link to="…" /> }} />` from
+  `@/i18n/Trans`: `Nothing here. <to>Enroll a host</to>.` The names `link`,
+  `source` and others that HTML never closes leave the element empty.
 - What depends on a number has `count` and two forms in English,
   `hosts_one` and `hosts_other`. Chinese has only `hosts_other`. The code
   names `hosts`. For large numbers pass the written number as well:

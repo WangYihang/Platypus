@@ -256,8 +256,8 @@ type ConnectCheckTLS struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The address it was tried with.
 	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
-	// Empty if the handshake was done. Otherwise "not_tls", "timeout" or
-	// "failed".
+	// Empty if the handshake was done. Otherwise "not_tls", "closed",
+	// "timeout" or "failed".
 	Error   string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
 	Detail  string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
 	Version string `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`

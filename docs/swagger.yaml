@@ -3419,6 +3419,7 @@ definitions:
         description: Absent when the handshake was done.
         enum:
         - not_tls
+        - closed
         - timeout
         - failed
         type: string

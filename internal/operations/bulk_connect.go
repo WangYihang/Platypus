@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -79,7 +79,7 @@ type CheckedAddress struct {
 type CheckedTLS struct {
 	Address string `json:"address"`
 	// Absent when the handshake was done.
-	Error   string `json:"error,omitempty" enums:"not_tls,timeout,failed"`
+	Error   string `json:"error,omitempty" enums:"not_tls,closed,timeout,failed"`
 	Detail  string `json:"detail,omitempty"`
 	Version string `json:"version,omitempty"`
 	Ms      uint32 `json:"ms"`
@@ -172,7 +172,7 @@ func (c *ConnectionCheck) problem() (code, words string) {
 	case c.TLS.Error != "":
 		return "tls_failed", "the port is open, but TLS failed: " + c.TLS.Error
 	case c.TLS.Certificate != nil && len(c.TLS.Certificate.Problems) > 0:
-		return "certificate", fmt.Sprintf("the port is open, but the certificate is not valid here: %v", c.TLS.Certificate.Problems)
+		return "certificate", "the port is open, but the certificate is not valid here: " + strings.Join(c.TLS.Certificate.Problems, ", ")
 	}
 	return "", ""
 }

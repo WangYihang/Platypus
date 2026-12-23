@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"io"
 	"net"
 	"net/netip"
 	"slices"
@@ -23,6 +24,7 @@ const (
 	CheckNameFailed   = "name_lookup_failed"
 
 	CheckNotTLS    = "not_tls"
+	CheckTLSClosed = "closed"
 	CheckTLSFailed = "failed"
 
 	CertExpired     = "expired"
@@ -166,6 +168,8 @@ func checkTLS(ctx context.Context, conn *net.TCPConn, host string) *v2pb.Connect
 		out.Version = tls.VersionName(client.ConnectionState().Version)
 	case errors.As(err, &notTLS):
 		out.Error = CheckNotTLS
+	case errors.Is(err, io.EOF), errors.Is(err, syscall.ECONNRESET):
+		out.Error = CheckTLSClosed
 	case ctx.Err() != nil:
 		out.Error = CodeTimeout
 	default:

@@ -30,7 +30,7 @@ function facts(t: T, { lookup_ms, lookup_detail, addresses, more_addresses, tls 
             value: (
                 <ul className="grid gap-1">
                     {addresses.map((a) => (
-                        <li key={a.address} className="flex flex-wrap gap-x-3">
+                        <li key={a.address} className="flex flex-wrap items-baseline gap-x-3">
                             {mono(a.address)}
                             <span>{t(`tasks:connection.result.${a.result}`)}</span>
                             <span className="text-text-secondary tabular-nums">{a.detail || milliseconds(a.ms)}</span>

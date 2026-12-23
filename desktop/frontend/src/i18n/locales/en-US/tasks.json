@@ -192,6 +192,7 @@
         "unreachable": "There is no way to {{address}}: {{detail}}.",
         "unreachableQuiet": "There is no way to {{address}}.",
         "tls_not_tls": "The port is open, but the service does not start with TLS. PostgreSQL, MySQL and mail servers start without it.",
+        "tls_closed": "The port is open, but the service hangs up at the start of TLS. PostgreSQL, MySQL and mail servers start without it.",
         "tls_timeout": "The port is open, but the service did not answer the start of TLS in time.",
         "tls_failed": "The port is open, but TLS failed: {{detail}}.",
         "cert_expired": "The port is open, but the certificate expired on {{end}}.",
@@ -232,7 +233,7 @@
         "submit": "Check",
         "running": "Checking {{target}}. This takes at most 15 seconds.",
         "failed": "Could not start the check",
-        "recorded": "Every check is recorded. <link>Earlier checks</link>",
+        "recorded": "Every check is recorded. <to>Earlier checks</to>",
         "yes": "{{host}} reaches {{target}}",
         "no": "{{host}} cannot use {{target}}",
         "unsure": "No result for {{target}}"

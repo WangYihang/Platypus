@@ -172,6 +172,7 @@
         "unreachable": "无法到达 {{address}}：{{detail}}。",
         "unreachableQuiet": "无法到达 {{address}}。",
         "tls_not_tls": "端口是开放的，但服务不是一开始就用 TLS。PostgreSQL、MySQL 和邮件服务器都是先不加密的。",
+        "tls_closed": "端口是开放的，但 TLS 一开始，服务就断开了连接。PostgreSQL、MySQL 和邮件服务器都是先不加密的。",
         "tls_timeout": "端口是开放的，但服务没有及时响应 TLS 握手。",
         "tls_failed": "端口是开放的，但 TLS 失败：{{detail}}。",
         "cert_expired": "端口是开放的，但证书已在 {{end}} 过期。",
@@ -211,7 +212,7 @@
         "submit": "检查",
         "running": "正在检查 {{target}}，最多 15 秒。",
         "failed": "无法开始检查",
-        "recorded": "每次检查都有记录。<link>以前的检查</link>",
+        "recorded": "每次检查都有记录。<to>以前的检查</to>",
         "yes": "{{host}} 可以连接到 {{target}}",
         "no": "{{host}} 无法使用 {{target}}",
         "unsure": "{{target}} 没有结果"

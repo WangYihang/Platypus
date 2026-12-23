@@ -25984,6 +25984,7 @@
                     "type": "string",
                     "enum": [
                         "not_tls",
+                        "closed",
                         "timeout",
                         "failed"
                     ]
