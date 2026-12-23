@@ -977,5 +977,294 @@
         "ssh_audit.medium": {
             "text": "Confidence: medium. This was worked out from the configuration files, or applies only when a Match block does; sshd did not confirm it."
         }
+    },
+    "sentence": {
+        "and_more": {
+            "text": "{{names}} and {{more}} more."
+        },
+        "back_online": {
+            "text": "The host is back online."
+        },
+        "busiest": {
+            "text": "Busiest addresses: {{addresses}}."
+        },
+        "busiest_and_more": {
+            "text": "Busiest addresses: {{addresses}} and {{more}} more."
+        },
+        "change_settled": {
+            "text": "The change was accepted or undone."
+        },
+        "changes_settled": {
+            "text": "The changes were accepted or undone."
+        },
+        "check_unknown": {
+            "text": "This server does not know the check."
+        },
+        "collection_off": {
+            "text": "Automatic collection is switched off for this host."
+        },
+        "cpu_busy": {
+            "text": "CPU is {{percent}}% busy"
+        },
+        "disk_full": {
+            "text": "Disk {{disk}} is {{percent}}% full"
+        },
+        "down_to": {
+            "text": "Down to {{percent}}%."
+        },
+        "error": {
+            "text": "{{error}}"
+        },
+        "file_added": {
+            "text": "New watched file: {{path}}"
+        },
+        "file_changed": {
+            "text": "Watched file changed: {{path}}"
+        },
+        "file_removed": {
+            "text": "Watched file removed: {{path}}"
+        },
+        "file_when": {
+            "text": "It happened between {{from}} and {{to}}, and not by a package update."
+        },
+        "files_changed": {
+            "text": "{{count}} watched files changed"
+        },
+        "files_never_checked": {
+            "text": "Nobody has asked for a check of the files yet."
+        },
+        "files_not_read": {
+            "text": "Programs or libraries that the agent could not read: {{count}}."
+        },
+        "files_too_old": {
+            "text": "The files were checked {{hours}} hours ago, the check allows {{limit}}."
+        },
+        "files_unread": {
+            "text": "The stored check of the files cannot be read."
+        },
+        "finding_gone": {
+            "text": "The finding is gone."
+        },
+        "finding_less_severe": {
+            "text": "The finding is only {{severity}} now."
+        },
+        "finding_maybe_older": {
+            "text": "The last result was incomplete, so the finding may be older."
+        },
+        "found_by_collection": {
+            "text": "Found by the collection of {{kind}}."
+        },
+        "found_by_scan": {
+            "text": "Found by the security scan."
+        },
+        "found_by_ssh_audit": {
+            "text": "Found by the SSH audit."
+        },
+        "host_archived": {
+            "text": "The host was archived."
+        },
+        "incomplete": {
+            "text": "The last collection was incomplete"
+        },
+        "incomplete_why": {
+            "text": "The last collection was incomplete: {{reason}}"
+        },
+        "item_new": {
+            "text": "New: {{name}}"
+        },
+        "item_when": {
+            "text": "It came between {{from}} and {{to}}."
+        },
+        "items_new": {
+            "text": "New: {{count}} {{item}}"
+        },
+        "last_attempt": {
+            "text": "Last attempt: {{error}}"
+        },
+        "last_failed_at": {
+            "text": "The last of them was at {{time}} by the host's clock."
+        },
+        "last_of": {
+            "text": "It is the last of {{count}}."
+        },
+        "last_of_logins": {
+            "text": "It is the last of {{count}} such logins."
+        },
+        "last_seen": {
+            "text": "Last seen {{time}}."
+        },
+        "login_after_failures": {
+            "text": "{{user}} logged in from {{address}} after {{count}} failed logins"
+        },
+        "login_at": {
+            "text": "The login was at {{time}} by the host's clock."
+        },
+        "logins_failed": {
+            "text": "{{count}} failed logins within {{minutes}} minutes"
+        },
+        "logins_failed_before": {
+            "text": "{{count}} logins from this address failed in the {{minutes}} minutes before."
+        },
+        "memory_used": {
+            "text": "Memory is {{percent}}% used"
+        },
+        "memory_waits": {
+            "text": "Waits for memory {{percent}}% of the time"
+        },
+        "never_collected": {
+            "text": "Never collected."
+        },
+        "never_collected_why": {
+            "text": "Never collected: {{error}}"
+        },
+        "no_address": {
+            "text": "The log names no address."
+        },
+        "no_usage": {
+            "text": "No usage was recorded in the last {{hours}} hours."
+        },
+        "not_reported": {
+            "text": "The host no longer reports it."
+        },
+        "offline": {
+            "text": "Host is offline"
+        },
+        "oom_container_limit": {
+            "text": "It was at the memory limit of the container."
+        },
+        "oom_host": {
+            "text": "The host was out of memory."
+        },
+        "oom_in_container": {
+            "text": "{{process}} ran out of memory in container {{container}}"
+        },
+        "oom_in_service": {
+            "text": "{{process}} ran out of memory in service {{service}}"
+        },
+        "oom_no_names": {
+            "text": "The agent may not read the kernel's log, which has their names. Seen at {{time}}."
+        },
+        "oom_process": {
+            "text": "{{process}} was ended for lack of memory"
+        },
+        "oom_processes": {
+            "text": "Processes were ended for lack of memory"
+        },
+        "oom_quiet": {
+            "text": "Not again for 24 hours."
+        },
+        "oom_service_limit": {
+            "text": "It was at the memory limit of the service."
+        },
+        "oom_when": {
+            "text": "The kernel ended it at {{time}}, when it used {{mb}} MB."
+        },
+        "os_not_collected": {
+            "text": "Not collected on this operating system."
+        },
+        "rule_deleted": {
+            "text": "The rule was deleted."
+        },
+        "rule_off": {
+            "text": "The rule was turned off."
+        },
+        "severity": {
+            "text": "{{severity}}"
+        },
+        "someone_after_failures": {
+            "text": "Someone logged in from {{address}} after {{count}} failed logins"
+        },
+        "ssh_key_accepted": {
+            "text": "The account accepts the key {{fingerprint}} ({{type}})."
+        },
+        "ssh_key_first_seen": {
+            "text": "SSH key of {{user}} seen for the first time"
+        },
+        "ssh_key_maybe_older": {
+            "text": "The last audit did not read all keys of this account, so the key may be older."
+        },
+        "ssh_key_new": {
+            "text": "New SSH key for {{user}}"
+        },
+        "too_old": {
+            "text": "Collected {{hours}} hours ago, the check allows {{limit}}."
+        },
+        "updates_kind_unknown": {
+            "text": "It is not known which updates fix a security flaw"
+        },
+        "updates_kind_unknown_why": {
+            "text": "It is not known which updates fix a security flaw: {{reason}}"
+        },
+        "updates_missing": {
+            "text": "The numbers of updates are missing."
+        },
+        "updates_not_marked": {
+            "text": "Of {{count}} pending updates it is not known whether they fix a security flaw."
+        },
+        "updates_unread": {
+            "text": "The stored numbers of updates cannot be read."
+        },
+        "updates_when_unknown": {
+            "text": "It is not known when the host last looked for updates."
+        },
+        "usage_since": {
+            "text": "At {{limit}}% or more for {{minutes}} min, up to {{time}}."
+        },
+        "was_severity": {
+            "text": "It was {{severity}} before."
+        }
+    },
+    "warning": {
+        "authorized_keys_file_uncertain": {
+            "text": "which Match applies is not known for every connection: files that may not be used are listed too"
+        },
+        "config_missing": {
+            "text": "no sshd_config on this host"
+        },
+        "include_cycle": {
+            "text": "a file includes itself, not read again"
+        },
+        "include_too_deep": {
+            "text": "more than 16 nested includes"
+        },
+        "malformed_line": {
+            "text": "unterminated quote"
+        },
+        "missing": {
+            "text": "included, but not read"
+        },
+        "missing_value": {
+            "text": "the keyword has no value"
+        },
+        "network": {
+            "text": "not searched: on the network or FUSE"
+        },
+        "not_a_certificate": {
+            "text": "the certificate in it cannot be read"
+        },
+        "not_understood": {
+            "text": "at job with an unknown format, its commands are not shown"
+        },
+        "owner_unknown": {
+            "text": "this agent does not report file owners"
+        },
+        "path_too_long": {
+            "text": "not read"
+        },
+        "private_key": {
+            "text": "not parsed: it holds a private key"
+        },
+        "sshd_missing": {
+            "text": "sshd is not installed"
+        },
+        "too_many_key_files": {
+            "text": "more than 16 authorized keys files, the rest not read"
+        },
+        "too_many_remotes": {
+            "text": "not all remotes are listed"
+        },
+        "unknown_keyword": {
+            "text": "not a known sshd_config keyword"
+        }
     }
 }

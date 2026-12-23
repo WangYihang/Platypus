@@ -1,3 +1,4 @@
+import type { Sentence } from "@/lib/sentence";
 import { authFetch, authJSON } from "../auth";
 import type { AlertRuleScope } from "./alerts";
 import { postJSON } from "./bulk";
@@ -113,6 +114,8 @@ export interface InspectionResult {
     result: InspectionResultName;
     /** Why it is not known, or why there may be more. */
     reason?: string;
+    /** reason by code; absent for old runs. */
+    reason_text?: Sentence[];
     /** The first of findings_total, the worst first. */
     findings: { id: string; severity?: Severity; title: string }[];
     findings_total: number;

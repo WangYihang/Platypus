@@ -19939,6 +19939,14 @@ const docTemplate = `{
                 "hostname": {
                     "type": "string"
                 },
+                "texts": {
+                    "description": "Texts are title and detail by code, for the web UI.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertTexts"
+                        }
+                    ]
+                },
                 "title": {
                     "type": "string"
                 }
@@ -21719,6 +21727,10 @@ const docTemplate = `{
                     "description": "CooldownSec: what comes back this soon after its alert finished\nopens the same alert again.",
                     "type": "integer"
                 },
+                "default_name": {
+                    "description": "DefaultName: Name is the one that the kind gives a rule.",
+                    "type": "boolean"
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -21820,6 +21832,10 @@ const docTemplate = `{
                     "description": "Count is how often it happened.",
                     "type": "integer"
                 },
+                "default_name": {
+                    "description": "DefaultName: the rule had the name that its kind gives it.",
+                    "type": "boolean"
+                },
                 "deliveries": {
                     "description": "Deliveries are what channels were told about it, or will be: the last\n50, the latest first. DeliveriesTotal counts all. A list of alerts\nleaves them out.",
                     "type": "array",
@@ -21896,6 +21912,14 @@ const docTemplate = `{
                         "open",
                         "acknowledged",
                         "resolved"
+                    ]
+                },
+                "texts": {
+                    "description": "Texts are title, detail and resolved_reason by code, for the web UI in\nother languages; absent for an alert that an older server stored.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertTexts"
+                        }
                     ]
                 },
                 "title": {
@@ -25209,6 +25233,13 @@ const docTemplate = `{
                     "description": "Reason says why it is not known, or why there may be more.",
                     "type": "string"
                 },
+                "reason_text": {
+                    "description": "ReasonText is reason by code, for the web UI in other languages.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence"
+                    }
+                },
                 "result": {
                     "type": "string",
                     "enum": [
@@ -28147,6 +28178,20 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_sentence.Sentence": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "values": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_settings.SettingDescriptor": {
             "type": "object",
             "properties": {
@@ -28661,6 +28706,29 @@ const docTemplate = `{
                 },
                 "tag": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.AlertTexts": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence"
+                    }
+                },
+                "resolved_reason": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence"
+                    }
+                },
+                "title": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence"
+                    }
                 }
             }
         },

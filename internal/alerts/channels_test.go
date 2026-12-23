@@ -17,6 +17,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/notify"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -129,7 +130,7 @@ func (r *receiver) raise(rule *storage.AlertRule, subjects ...string) {
 
 func (r *receiver) resolve(rule *storage.AlertRule, subject string) {
 	r.Helper()
-	r.must(r.db.Alerts().Apply(r.Context(), storage.AlertChanges{Resolve: []storage.AlertResolve{{RuleID: rule.ID, Subject: subject, Reason: "Fixed."}}}, r.now))
+	r.must(r.db.Alerts().Apply(r.Context(), storage.AlertChanges{Resolve: []storage.AlertResolve{{RuleID: rule.ID, Subject: subject, Reason: sentence.Of("fixed", "Fixed.")}}}, r.now))
 }
 
 func (r *receiver) deliveries() []storage.AlertDelivery {

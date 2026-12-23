@@ -19,6 +19,7 @@ import { alertsHref } from "@/layout/nav";
 import { type AlertRule, deleteAlertRule, listAlertRules, updateAlertRule } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { ruleName } from "@/lib/sentence";
 import { severityLabel, severityTone } from "@/lib/severity";
 import { formatSeconds } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
@@ -45,7 +46,7 @@ export default function AlertRulesPage() {
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const { reload, turn, remove } = useRuleActions(project.id);
     const turnOn = turn.mutate;
-    const name = dialog?.rule?.name ?? "";
+    const name = dialog?.rule ? nameOfRule(dialog.rule) : "";
     const columns = useMemo(
         () =>
             ruleColumns(t, project.slug, mayChange, (rule, on) => (on ? turnOn({ rule, on }) : setDialog({ do: "turn off", rule })), setDialog),
@@ -141,18 +142,20 @@ function useRuleActions(projectID: string) {
     const turn = useMutation({
         mutationFn: ({ rule, on }: { rule: AlertRule; on: boolean }) => updateAlertRule(projectID, rule.id, { enabled: on }),
         onSuccess: (_, { rule, on }) =>
-            toast.success(t(on ? "alerts:rules.isOn" : "alerts:isOff", { name: rule.name })),
+            toast.success(t(on ? "alerts:rules.isOn" : "alerts:isOff", { name: nameOfRule(rule) })),
         // The dialog shows its own error.
         onError: (e, { on }) => on && toast.error(t("alerts:turnOnFailed", { error: humanizeError(e) })),
         onSettled: reload,
     });
     const remove = useMutation({
         mutationFn: (rule: AlertRule) => deleteAlertRule(projectID, rule.id),
-        onSuccess: (_, rule) => toast.success(t("alerts:delete.done", { name: rule.name })),
+        onSuccess: (_, rule) => toast.success(t("alerts:delete.done", { name: nameOfRule(rule) })),
         onSettled: reload,
     });
     return { reload, turn, remove };
 }
+
+const nameOfRule = (r: AlertRule) => ruleName(r.kind, r.name, r.default_name);
 
 const secondary = "text-text-secondary";
 
@@ -171,7 +174,7 @@ function ruleColumns(
             className: "whitespace-normal",
             cell: (r) => (
                 <span className="grid gap-0.5 py-1">
-                    <span className="font-medium">{r.name}</span>
+                    <span className="font-medium">{nameOfRule(r)}</span>
                     <span className="text-xs font-normal text-text-secondary">{kindOf(r.kind)?.when(r.params) ?? r.kind}</span>
                 </span>
             ),
@@ -214,7 +217,7 @@ function ruleColumns(
             phone: "beside",
             cell: (r) => (
                 <Switch
-                    aria-label={r.name}
+                    aria-label={nameOfRule(r)}
                     checked={r.enabled}
                     disabled={!mayChange}
                     onCheckedChange={(on) => onChange(r, on)}
@@ -230,11 +233,11 @@ function ruleColumns(
                       phone: "below" as const,
                       cell: (r: AlertRule) => (
                           <span className="flex justify-end gap-1">
-                              <Button size="sm" variant="ghost" aria-label={t("alerts:editNamed", { name: r.name })} onClick={() => open({ do: "edit", rule: r })}>
+                              <Button size="sm" variant="ghost" aria-label={t("alerts:editNamed", { name: nameOfRule(r) })} onClick={() => open({ do: "edit", rule: r })}>
                                   <Pencil />
                               </Button>
                               {!r.builtin && (
-                                  <Button size="sm" variant="ghost" aria-label={t("alerts:delete.named", { name: r.name })} onClick={() => open({ do: "delete", rule: r })}>
+                                  <Button size="sm" variant="ghost" aria-label={t("alerts:delete.named", { name: nameOfRule(r) })} onClick={() => open({ do: "delete", rule: r })}>
                                       <Trash2 />
                                   </Button>
                               )}

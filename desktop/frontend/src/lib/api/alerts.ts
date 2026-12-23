@@ -1,4 +1,5 @@
 import type { InventoryKind } from "@/lib/inventoryKinds";
+import type { Sentence } from "@/lib/sentence";
 import { authJSON } from "../auth";
 import { postJSON } from "./bulk";
 import { type Page, fetchRest, MAX_PAGE_LIMIT, pagePath } from "./paging";
@@ -21,10 +22,18 @@ export type AlertKind =
 
 export type AlertState = "open" | "acknowledged" | "resolved";
 
+export interface AlertTexts {
+    title?: Sentence[];
+    detail?: Sentence[];
+    resolved_reason?: Sentence[];
+}
+
 export interface Alert {
     id: string;
     rule_id: string;
     rule_name: string;
+    /** The rule had the name that its kind gives it. */
+    default_name?: boolean;
     kind: AlertKind;
     host_id: string;
     /** The host's name when the alert opened. */
@@ -33,6 +42,8 @@ export interface Alert {
     severity: Severity;
     title: string;
     detail?: string;
+    /** title, detail and resolved_reason by code; absent for old alerts. */
+    texts?: AlertTexts;
     /** How often it happened. */
     count: number;
     opened_at_ms: number;
@@ -98,6 +109,8 @@ export interface AlertRule {
     id: string;
     kind: AlertKind;
     builtin: boolean;
+    /** name is the one that the kind gives a rule. */
+    default_name?: boolean;
     name: string;
     enabled: boolean;
     severity: Severity;
@@ -230,7 +243,7 @@ export interface AlertRulePreview {
     found: number;
     hosts: number;
     hosts_in_scope: number;
-    examples: { host_id: string; hostname: string; title: string; detail?: string }[];
+    examples: { host_id: string; hostname: string; title: string; detail?: string; texts?: AlertTexts }[];
     from_ms?: number;
     /** There was too much to read: only hosts_checked were looked at. */
     truncated?: boolean;

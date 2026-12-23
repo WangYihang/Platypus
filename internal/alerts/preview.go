@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -46,6 +47,15 @@ type PreviewExample struct {
 	Hostname string `json:"hostname"`
 	Title    string `json:"title"`
 	Detail   string `json:"detail,omitempty"`
+	// Texts are title and detail by code, for the web UI.
+	Texts storage.AlertTexts `json:"texts"`
+}
+
+func example(hostID, hostname string, title, detail sentence.Text) PreviewExample {
+	return PreviewExample{
+		HostID: hostID, Hostname: hostname, Title: title.String(), Detail: detail.String(),
+		Texts: storage.AlertTexts{Title: title, Detail: detail},
+	}
 }
 
 // add counts what was found on one host.
@@ -56,7 +66,7 @@ func (p *Preview) add(found ...storage.AlertRaise) {
 	p.Hosts++
 	p.Found += len(found)
 	for _, f := range found[:min(len(found), previewExamples-len(p.Examples))] {
-		p.Examples = append(p.Examples, PreviewExample{HostID: f.HostID, Hostname: f.Hostname, Title: f.Title, Detail: f.Detail})
+		p.Examples = append(p.Examples, example(f.HostID, f.Hostname, f.Texts.Title, f.Texts.Detail))
 	}
 }
 
@@ -108,7 +118,7 @@ func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) 
 	}
 	out.Found, out.Hosts = total, hosts
 	for _, f := range found {
-		out.Examples = append(out.Examples, PreviewExample{HostID: f.HostID, Hostname: f.Hostname, Title: f.Title, Detail: f.Severity})
+		out.Examples = append(out.Examples, example(f.HostID, f.Hostname, sentence.Finding(f.FindingID, f.Title), sentence.Of("severity", "%s", "severity", f.Severity)))
 	}
 	return nil
 }
@@ -122,7 +132,9 @@ func previewItems(ctx context.Context, db *storage.DB, r rule, now time.Time, ou
 	}
 	out.Found, out.Hosts = total, hosts
 	for _, c := range found {
-		out.Examples = append(out.Examples, PreviewExample{HostID: c.HostID, Hostname: c.Hostname, Title: c.Title, Detail: itemSeen(&c)})
+		e := example(c.HostID, c.Hostname, nil, itemSeen(&c))
+		e.Title = c.Title
+		out.Examples = append(out.Examples, e)
 	}
 	return nil
 }

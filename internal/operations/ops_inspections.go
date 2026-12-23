@@ -9,6 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inspections"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -212,6 +213,8 @@ type InspectionResultView struct {
 	Result   string `json:"result" enums:"passed,failed,warning,unknown,not_applicable"`
 	// Reason says why it is not known, or why there may be more.
 	Reason string `json:"reason,omitempty"`
+	// ReasonText is reason by code, for the web UI in other languages.
+	ReasonText sentence.Text `json:"reason_text,omitempty"`
 	// Findings are the first of FindingsTotal, the worst first.
 	Findings      []storage.InspectionFinding `json:"findings"`
 	FindingsTotal int                         `json:"findings_total"`
@@ -578,7 +581,7 @@ func inspectionResultViews(rows []*storage.InspectionResultRow) []InspectionResu
 	out := make([]InspectionResultView, len(rows))
 	for i, r := range rows {
 		out[i] = InspectionResultView{
-			HostID: r.HostID, Hostname: r.Hostname, Check: r.Check, Result: r.Result, Reason: r.Reason,
+			HostID: r.HostID, Hostname: r.Hostname, Check: r.Check, Result: r.Result, Reason: r.Reason, ReasonText: r.ReasonText,
 			Findings: r.Findings, FindingsTotal: r.Total, Previous: r.Previous, Change: r.Change,
 		}
 		if r.Findings == nil {

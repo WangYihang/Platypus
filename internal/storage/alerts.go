@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/sentence"
 )
 
 // Kinds of alert rules (#467). internal/alerts has what each looks for.
@@ -141,6 +143,15 @@ type Alert struct {
 	AcknowledgedBy string
 	FinishedAt     int64
 	ResolvedReason string
+	Texts          AlertTexts
+}
+
+// AlertTexts are the texts of an alert by code, for the web UI. An alert
+// that an older server stored has none.
+type AlertTexts struct {
+	Title          sentence.Text `json:"title,omitempty"`
+	Detail         sentence.Text `json:"detail,omitempty"`
+	ResolvedReason sentence.Text `json:"resolved_reason,omitempty"`
 }
 
 // AlertRaise says that a rule found Subject, which is unique within the
@@ -153,6 +164,8 @@ type AlertRaise struct {
 	Severity string
 	Title    string
 	Detail   string
+	// Texts are Title and Detail by code.
+	Texts AlertTexts
 	// Count is how often it was found, 1 when 0.
 	Count int64
 	// Once leaves an alert that is already active as it is.
@@ -163,7 +176,7 @@ type AlertRaise struct {
 type AlertResolve struct {
 	RuleID  string
 	Subject string
-	Reason  string
+	Reason  sentence.Text
 }
 
 // AlertChanges is what one evaluation came to.
@@ -401,7 +414,7 @@ func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, channels *
 		if rule.Enabled {
 			return nil
 		}
-		return resolveRule(ctx, tx, rule.ID, "The rule was turned off.", ms)
+		return resolveRule(ctx, tx, rule.ID, sentence.Of("rule_off", "The rule was turned off."), ms)
 	})
 }
 
@@ -416,25 +429,27 @@ func (r *AlertsRepo) DeleteRule(ctx context.Context, id string, now time.Time) e
 		if n == 0 {
 			return ErrNotFound
 		}
-		return resolveRule(ctx, tx, id, "The rule was deleted.", now.UnixMilli())
+		return resolveRule(ctx, tx, id, sentence.Of("rule_deleted", "The rule was deleted."), now.UnixMilli())
 	})
 }
 
-func resolveRule(ctx context.Context, tx *sql.Tx, id, reason string, ms int64) error {
+func resolveRule(ctx context.Context, tx *sql.Tx, id string, reason sentence.Text, ms int64) error {
 	return resolveWhere(ctx, tx, `rule_id = ? AND active_key IS NOT NULL`, []any{id}, reason, ms)
 }
 
 // ---------- alerts ----------
 
 const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, state, severity, title, detail, count,
-	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason`
+	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason, texts, resolved_text`
 
 func scanAlertRow(s rowScanner) (*Alert, error) { return scanAlert(s) }
 
 func scanAlert(s rowScanner, extra ...any) (*Alert, error) {
 	a := &Alert{}
-	return a, s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.State, &a.Severity,
-		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason}, extra...)...)
+	var texts, resolved string
+	err := s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.State, &a.Severity,
+		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason, &texts, &resolved}, extra...)...)
+	return a, errors.Join(err, sentence.Load(texts, &a.Texts), sentence.Load(resolved, &a.Texts.ResolvedReason))
 }
 
 // AlertFilter selects a project's alerts. Kinds are the kinds to list,
@@ -611,13 +626,17 @@ func (r *AlertsRepo) DeleteFinishedOlderThan(ctx context.Context, cutoff time.Ti
 // ---------- evaluation ----------
 
 // resolveWhere resolves the active alerts that match where, a constant.
-func resolveWhere(ctx context.Context, tx *sql.Tx, where string, args []any, reason string, ms int64) error {
+func resolveWhere(ctx context.Context, tx *sql.Tx, where string, args []any, reason sentence.Text, ms int64) error {
+	text, err := sentence.Store(reason)
+	if err != nil {
+		return err
+	}
 	if err := noteResolved(ctx, tx, where, args, ms); err != nil {
 		return err
 	}
 	//nolint:gosec // G202: constant fragments, values bound
-	_, err := tx.ExecContext(ctx, `UPDATE alerts SET state = '`+AlertResolved+`', active_key = NULL, finished_at = ?, resolved_reason = ? WHERE `+where,
-		append([]any{ms, reason}, args...)...)
+	_, err = tx.ExecContext(ctx, `UPDATE alerts SET state = '`+AlertResolved+`', active_key = NULL, finished_at = ?, resolved_reason = ?, resolved_text = ? WHERE `+where,
+		append([]any{ms, reason.String(), text}, args...)...)
 	return err
 }
 
@@ -735,15 +754,16 @@ func applyAlerts(ctx context.Context, tx *sql.Tx, changes AlertChanges, now time
 
 func resolveAlerts(ctx context.Context, tx *sql.Tx, resolved []AlertResolve, now time.Time) error {
 	type group struct{ rule, reason string }
-	subjects := map[group][]string{}
+	subjects, reasons := map[group][]string{}, map[group]sentence.Text{}
 	for _, c := range resolved {
-		g := group{c.RuleID, c.Reason}
+		g := group{c.RuleID, c.Reason.String()}
+		reasons[g] = c.Reason
 		subjects[g] = append(subjects[g], c.Subject)
 	}
 	for g, all := range subjects {
 		for chunk := range slices.Chunk(all, historyChunk) {
 			in, args := inList(chunk)
-			if err := resolveWhere(ctx, tx, `rule_id = ? AND active_key IN (`+in+`)`, append([]any{g.rule}, args...), g.reason, now.UnixMilli()); err != nil {
+			if err := resolveWhere(ctx, tx, `rule_id = ? AND active_key IN (`+in+`)`, append([]any{g.rule}, args...), reasons[g], now.UnixMilli()); err != nil {
 				return err
 			}
 		}
@@ -777,9 +797,13 @@ func raiseAlerts(ctx context.Context, tx *sql.Tx, raised []AlertRaise, now time.
 		if err != nil {
 			return err
 		}
+		texts, err := sentence.Store(c.Texts)
+		if err != nil {
+			return err
+		}
 		rows = append(rows, []any{
 			id.String(), rule.ProjectID, rule.ID, rule.Name, rule.Kind, c.HostID, plainText(c.Hostname), c.Subject, c.Subject,
-			AlertOpen, c.Severity, plainText(c.Title), plainText(c.Detail), max(c.Count, 1), ms, ms,
+			AlertOpen, c.Severity, plainText(c.Title), plainText(c.Detail), texts, max(c.Count, 1), ms, ms,
 		})
 		added = append(added, id.String())
 	}
@@ -787,7 +811,7 @@ func raiseAlerts(ctx context.Context, tx *sql.Tx, raised []AlertRaise, now time.
 		return nil
 	}
 	_, err = insertRows(ctx, tx, "alerts", `id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, active_key,
-		state, severity, title, detail, count, opened_at, last_seen_at`, "ON CONFLICT DO NOTHING", rows)
+		state, severity, title, detail, texts, count, opened_at, last_seen_at`, "ON CONFLICT DO NOTHING", rows)
 	if err != nil {
 		return err
 	}
@@ -804,9 +828,13 @@ func continueAlert(ctx context.Context, tx *sql.Tx, k *knownAlert, c AlertRaise,
 	if k.active && k.state == AlertAcknowledged && severityRank(c.Severity) >= severityRank(k.severity) {
 		state, unack = AlertAcknowledged, ``
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE alerts SET active_key = subject, finished_at = NULL, resolved_reason = '', state = ?,
-		severity = ?, title = ?, detail = ?, count = count + ?, last_seen_at = ?`+unack+` WHERE id = ?`,
-		state, c.Severity, plainText(c.Title), plainText(c.Detail), max(c.Count, 1), ms, k.id); err != nil || k.active {
+	texts, err := sentence.Store(c.Texts)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE alerts SET active_key = subject, finished_at = NULL, resolved_reason = '', resolved_text = '', state = ?,
+		severity = ?, title = ?, detail = ?, texts = ?, count = count + ?, last_seen_at = ?`+unack+` WHERE id = ?`,
+		state, c.Severity, plainText(c.Title), plainText(c.Detail), texts, max(c.Count, 1), ms, k.id); err != nil || k.active {
 		return err
 	}
 	return noteReopened(ctx, tx, k.id, ms)
@@ -948,6 +976,6 @@ func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) ([]string, 
 		return nil, err
 	}
 	return projects, r.inTx(ctx, "hosts that are gone", func(tx *sql.Tx) error {
-		return resolveWhere(ctx, tx, gone, nil, "The host was archived.", now.UnixMilli())
+		return resolveWhere(ctx, tx, gone, nil, sentence.Of("host_archived", "The host was archived."), now.UnixMilli())
 	})
 }

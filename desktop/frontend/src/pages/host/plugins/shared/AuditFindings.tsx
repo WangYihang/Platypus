@@ -10,7 +10,7 @@ import { severityTone } from "@/lib/severity";
 import { fromNow } from "@/lib/time";
 
 import FindingText from "../../FindingText";
-import { type TextKey, useT, word } from "@/i18n";
+import { type TextKey, findingTexts, useT, word } from "@/i18n";
 
 
 // AuditFindings lists what the rules found in a stored inventory.
@@ -86,7 +86,7 @@ export function Unread({ warnings, of }: { warnings: readonly InventoryWarning[]
                 {warnings.map((w, i) => (
                     <li key={i} className="wrap-anywhere">
                         {w.path && <span className="font-mono">{w.line ? `${w.path}:${w.line}` : w.path}: </span>}
-                        {w.message}
+                        {findingTexts("findings:warning", w.code)?.text ?? w.message}
                     </li>
                 ))}
             </ul>

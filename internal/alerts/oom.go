@@ -2,11 +2,10 @@ package alerts
 
 import (
 	"context"
-	"fmt"
 	"slices"
-	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -74,7 +73,7 @@ func (in *input) outOfMemory(r rule, kills []storage.OomKill) []storage.AlertRai
 	for _, key := range keys {
 		title, detail := oomText(last[key])
 		if n := count[key]; n > 1 && last[key].Process != "" {
-			detail += fmt.Sprintf(" It is the last of %d.", n)
+			detail = detail.And(sentence.Of("last_of", "It is the last of %d.", "count", n))
 		}
 		a := in.raise(r, key, r.Severity, title, detail)
 		a.Count = count[key]
@@ -93,26 +92,27 @@ func oomSubject(k storage.OomKill) string {
 	return k.Service
 }
 
-func oomText(k storage.OomKill) (title, detail string) {
+func oomText(k storage.OomKill) (title, detail sentence.Text) {
 	if k.Process == "" {
-		return "Processes were ended for lack of memory", "The agent may not read the kernel's log, which has their names. Seen at " + utc(k.At) + "."
+		return sentence.Of("oom_processes", "Processes were ended for lack of memory"),
+			sentence.Of("oom_no_names", "The agent may not read the kernel's log, which has their names. Seen at %s.", "time", utc(k.At))
 	}
-	title = k.Process + " was ended for lack of memory"
-	if k.Service != "" {
-		title = k.Process + " ran out of memory in " + oomPlace(k)
+	switch {
+	case k.Service == "":
+		title = sentence.Of("oom_process", "%s was ended for lack of memory", "process", k.Process)
+	case k.Container:
+		title = sentence.Of("oom_in_container", "%s ran out of memory in container %s", "process", k.Process, "container", k.Service)
+	default:
+		title = sentence.Of("oom_in_service", "%s ran out of memory in service %s", "process", k.Process, "service", k.Service)
 	}
-	cause := "The host was out of memory."
+	cause := sentence.Of("oom_host", "The host was out of memory.")
 	if k.ServiceLimit {
-		cause = "It was at the memory limit of the " + strings.Fields(oomPlace(k))[0] + "."
+		cause = sentence.Of("oom_service_limit", "It was at the memory limit of the service.")
+		if k.Container {
+			cause = sentence.Of("oom_container_limit", "It was at the memory limit of the container.")
+		}
 	}
-	return title, fmt.Sprintf("The kernel ended it at %s, when it used %d MB. %s", utc(k.At), k.MemoryBytes>>20, cause)
-}
-
-func oomPlace(k storage.OomKill) string {
-	if k.Container {
-		return "container " + k.Service
-	}
-	return "service " + k.Service
+	return title, sentence.Of("oom_when", "The kernel ended it at %s, when it used %d MB.", "time", utc(k.At), "mb", k.MemoryBytes>>20).And(cause)
 }
 
 // oomOver resolves the alerts of r after a day without another kill.
@@ -124,7 +124,7 @@ func (e *Engine) oomOver(ctx context.Context, r rule) error {
 	}
 	var changes storage.AlertChanges
 	for _, s := range quiet {
-		changes.Resolve = append(changes.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: s, Reason: "Not again for 24 hours."})
+		changes.Resolve = append(changes.Resolve, r.over(s, sentence.Of("oom_quiet", "Not again for 24 hours.")))
 	}
 	return e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now))
 }

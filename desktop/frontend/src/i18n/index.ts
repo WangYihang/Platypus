@@ -93,7 +93,7 @@ function entry(group: string, id: string): unknown {
 
 /** The texts of a finding, a check or a note on findings by its id, which may
  *  have dots; none in English. For lib/findingText. */
-export const findingTexts = (group: `findings:${"finding" | "check" | "note"}`, id: string) =>
+export const findingTexts = (group: `findings:${"finding" | "check" | "note" | "sentence" | "warning"}`, id: string) =>
     entry(group, id) as Record<string, string> | undefined;
 
 /** The texts of all findings by their ids; none in English. */

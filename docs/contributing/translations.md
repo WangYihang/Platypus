@@ -82,6 +82,14 @@ finding in the plugins `sys-security` and `sys-config-audit`:
 2. `go test ./scripts/finding_texts -update` keeps the English it was written
    from, in `scripts/finding_texts/english.json`.
 
+Alerts and the reasons of inspections are sentences of the server. It makes
+them with `sentence.Of(code, format, name, value, ...)` (`internal/sentence`),
+which keeps the code and the values beside the English, and `lib/sentence`
+makes the Chinese from the group `sentence` of the same file. A code has one
+format; for another sentence take another code. The group `warning` has the
+warnings of the collectors whose code always comes with the same words; others
+are shown as they are sent. The same test covers both groups.
+
 ## What stays as it is
 
 Names of products and programs, commands and their output, code, paths,
@@ -95,8 +103,8 @@ few other cases a comment on the line or above it says why:
 - `tsc` fails on a key that does not exist.
 - `src/i18n/texts.test.ts`: both languages have the same keys, values, tags and
   plural forms, every key is used, and every page loads its namespaces.
-- `scripts/finding_texts` fails if the English of a finding changed and its
-  Chinese did not follow.
+- `scripts/finding_texts` fails if the English of a finding or a sentence of the
+  server changed and its Chinese did not follow, or has other values.
 - `src/i18n/visibleText.test.ts` fails on text written in the code.
 - All other tests run in English and fail on a key or value that is missing.
 

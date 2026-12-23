@@ -216,6 +216,9 @@ func TestResults(t *testing.T) {
 	if want := "Collected 49 hours ago, the check allows 48. Last attempt: agent is offline"; got["8 sudo"].Reason != want {
 		t.Errorf("host 8: %q", got["8 sudo"].Reason)
 	}
+	if codes := got["8 sudo"].ReasonText; len(codes) != 2 || codes[0].Code != "too_old" || codes[0].Values["hours"] != "49" || codes[1].Values["error"] != "agent is offline" {
+		t.Errorf("host 8 by code: %+v", codes)
+	}
 	if r := got["3 sudo"]; r.Total != 1 {
 		t.Errorf("host 3 lost its finding: %+v", r)
 	}

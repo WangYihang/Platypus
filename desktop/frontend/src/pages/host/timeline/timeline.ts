@@ -4,6 +4,7 @@ import type { TimelineEvent, TimelineSource, TimelineSourceName } from "@/lib/ap
 import { listWords } from "@/lib/listWords";
 import { spaced, written } from "@/lib/nouns";
 import type { Permission } from "@/lib/permissions";
+import { sentences } from "@/lib/sentence";
 
 import { changeLabel, kindLabel } from "../changes/changes";
 import { loginFrom } from "../plugins/sys-logins/authEventColumns";
@@ -46,7 +47,7 @@ export function titleOf(e: TimelineEvent): string {
         if (!online) return t("host:timeline.what.disconnected");
         return session.remote_addr ? t("host:timeline.what.connectedFrom", { address: session.remote_addr }) : t("host:timeline.what.connected");
     }
-    if (e.alert) return e.alert.title;
+    if (e.alert) return sentences(e.alert.title, e.alert.texts?.title);
     if (e.activity) return [e.activity.action, e.activity.target_label].filter(Boolean).join(" ");
     const l = e.login;
     if (!l) return "";

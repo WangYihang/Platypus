@@ -136,6 +136,10 @@ definitions:
         type: string
       hostname:
         type: string
+      texts:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertTexts'
+        description: Texts are title and detail by code, for the web UI.
       title:
         type: string
     type: object
@@ -1442,6 +1446,9 @@ definitions:
           CooldownSec: what comes back this soon after its alert finished
           opens the same alert again.
         type: integer
+      default_name:
+        description: 'DefaultName: Name is the one that the kind gives a rule.'
+        type: boolean
       enabled:
         type: boolean
       id:
@@ -1520,6 +1527,9 @@ definitions:
       count:
         description: Count is how often it happened.
         type: integer
+      default_name:
+        description: 'DefaultName: the rule had the name that its kind gives it.'
+        type: boolean
       deliveries:
         description: |-
           Deliveries are what channels were told about it, or will be: the last
@@ -1583,6 +1593,12 @@ definitions:
         - acknowledged
         - resolved
         type: string
+      texts:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertTexts'
+        description: |-
+          Texts are title, detail and resolved_reason by code, for the web UI in
+          other languages; absent for an alert that an older server stored.
       title:
         type: string
     type: object
@@ -4007,6 +4023,11 @@ definitions:
       reason:
         description: Reason says why it is not known, or why there may be more.
         type: string
+      reason_text:
+        description: ReasonText is reason by code, for the web UI in other languages.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
       result:
         enum:
         - passed
@@ -6193,6 +6214,15 @@ definitions:
       unknown:
         type: string
     type: object
+  github_com_WangYihang_Platypus_internal_sentence.Sentence:
+    properties:
+      code:
+        type: string
+      values:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
   github_com_WangYihang_Platypus_internal_settings.SettingDescriptor:
     properties:
       db: {}
@@ -6535,6 +6565,21 @@ definitions:
         type: string
       tag:
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.AlertTexts:
+    properties:
+      detail:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
+      resolved_reason:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
+      title:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+        type: array
     type: object
   github_com_WangYihang_Platypus_internal_storage.AuditFlag:
     properties:

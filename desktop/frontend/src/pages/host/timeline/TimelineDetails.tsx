@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { hostHref, projectHref } from "@/layout/nav";
 import type { TimelineEvent } from "@/lib/api";
 import { written } from "@/lib/nouns";
+import { ruleName, sentences } from "@/lib/sentence";
 import { useShowMore } from "@/lib/queries/showMore";
 import { formatSeconds } from "@/lib/time";
 import ActivityDetail from "@/pages/activities/ActivityDetail";
@@ -131,8 +132,8 @@ function facts(e: TimelineEvent): DataListItem[] {
     const a = e.alert;
     if (!a) return [];
     return [
-        ...text(t("host:timeline.fact.details"), a.detail && <span className="whitespace-pre-line">{a.detail}</span>),
-        { label: t("host:timeline.fact.rule"), value: a.rule_name },
+        ...text(t("host:timeline.fact.details"), a.detail && <span className="whitespace-pre-line">{sentences(a.detail, a.texts?.detail)}</span>),
+        { label: t("host:timeline.fact.rule"), value: ruleName(a.kind, a.rule_name, a.default_name) },
         { label: t("host:timeline.fact.state"), value: word("host:timeline.alertState", a.state) },
         { label: t("host:timeline.fact.lastSeen"), value: new Date(a.last_seen_at_ms).toLocaleString(locale()) },
         { label: t("host:timeline.fact.times"), value: written(a.count) },
