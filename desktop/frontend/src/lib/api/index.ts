@@ -27,6 +27,7 @@ export * from "./bulk";
 export * from "./inventory_search";
 export * from "./inventory_views";
 export * from "./inventory_changes";
+export * from "./file_integrity";
 export * from "./timeline";
 export * from "./inventory_compare";
 export * from "./host_report";

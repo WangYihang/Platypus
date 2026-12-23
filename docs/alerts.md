@@ -8,7 +8,7 @@ tools ([below](#api)). A row opens the details, with a link to
 
 ## Rules
 
-Every project has nine built-in rules:
+Every project has ten built-in rules:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -21,6 +21,7 @@ Every project has nine built-in rules:
 | Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a high problem that was not there before, such as a RAID without a disk or failing memory | the finding's | no |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](host-inventory.md#changes) that is new there | medium | no |
+| Watched file changed (`file_changed`) | a [watched file](host-inventory.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
 
 Five are off because hosts reachable from the internet see failed
 logins all day, laptops and nightly shutdowns go offline every day, how
@@ -56,6 +57,12 @@ host had when it was first collected is not new. More than 10 of a kind in one
 collection are one alert. The alert names what is new; before and after are in
 the host's [Changes](host-inventory.md#changes). It does not end by itself:
 acknowledge it.
+
+`file_changed` opens one alert per file, and one for all when more than 10
+changed in one scan. It ends when the change is accepted or undone. It names
+the path, never what is in the file. A dangerous edit of `sudoers` or the SSH
+configuration can open a second alert, of the audit that says why it is
+dangerous.
 
 ### Change and add rules
 
@@ -119,7 +126,7 @@ then stay, until it answers again.
 An alert opens within about 10 seconds of the data reaching the server
 (a minute for an offline host or for usage, and up to a minute more until the agent reports memory that ran out). How old the data is by then depends on
 its [collection](host-inventory.md#scheduled-collection): logins, the
-SSH audit and network security are collected when an agent connects, on demand and every hour
+SSH audit, watched files and network security are collected when an agent connects, on demand and every hour
 (`inventory.access_interval_hours`), so an alert on them can be an hour
 late, and a few minutes more on a large fleet. Autostart, containers,
 credential files, updates, hardware and Git repositories are collected with the environment, once a day

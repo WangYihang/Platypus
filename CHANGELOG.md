@@ -1048,6 +1048,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     and `.refresh`. Migration 000092.
   - `sys-journald-linux` 1.1.0 returns the kernel's log on its own; with an
     older one the browser filters it.
+- (inventory) File integrity: which important files of a Linux host changed, and
+  what in them (#466). Accounts, `sudo`, SSH, PAM, jobs, services and package
+  sources are watched every hour, and up to 50 paths an admin adds. A change is
+  open until somebody accepts it or it is undone; what a package delivers is
+  accepted by itself.
+  - *Security & network → File integrity* on a host, *Inventory → File changes*
+    for the project, *Settings → Data collection* for the list.
+  - Versions up to 256 KB are kept and compared line by line, for who has
+    `files:read`. The content of password files and private keys never leaves
+    the host. See [file integrity](docs/host-inventory.md#file-integrity).
+  - The new permission `inventory:accept` is held by operators and admins.
+    The new alert rule *Watched file changed* is on, for high and worse.
+  - Needs `sys-files-read` 1.1.0, and `sys-pkg-linux` 1.3.0 to tell package
+    updates apart. Neither asks for a new permission.
+  - Versions are kept for ever unless
+    `inventory.file_versions_retention_days` is set. MCP tools
+    `get_host_file_integrity`, `list_file_changes` and
+    `refresh_host_file_integrity`. Migration 000106.
 - (inventory) Developer tools and Git repositories of Linux hosts (#452, #448),
   from the new plugins `sys-devtools-linux` and `sys-git-repos-linux`. Both
   are installed on every Linux host and collected with the environment, as the

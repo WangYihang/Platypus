@@ -41,6 +41,7 @@ func TestCheck(t *testing.T) {
 		"/pro?/x cannot be":     one("/pro?/x"),
 		"/* cannot be":          one("/*"),
 		"** is not needed":      one("/srv/**"),
+		"at most 5 *":           one("/srv/******"),
 		"not \"a/b\"":           one("/srv", "a/b"),
 		"is listed twice":       {Entries: append(one("/srv").Entries, one("/srv/").Entries...)},
 		"must be one of":        {Entries: []storage.FileWatchEntry{{Path: "/srv", Severity: "bad"}}},
@@ -65,5 +66,28 @@ func TestCheck(t *testing.T) {
 	}
 	if entries := Entries(one("/etc/shadow")); Covering(entries, "/etc/shadow").Severity != "high" {
 		t.Error("an own entry does not replace the default")
+	}
+}
+
+func TestMatch(t *testing.T) {
+	long := strings.Repeat("a", 200)
+	for _, c := range []struct {
+		pattern, s string
+		want       bool
+	}{
+		{"/etc/cron.*", "/etc/cron.d", true},
+		{"/etc/*", "/etc/a/b", false},
+		{"/etc/?", "/etc/", false},
+		{"*.bak", "x.bak.bak", true},
+		{"*", "", true},
+		{"a*b*c", "a-b-b-c", true},
+		{"a*b*c", "a-c-b", false},
+		// Trying every way to split it would take for ever.
+		{strings.Repeat("*a", 60) + "b", long, false},
+		{strings.Repeat("*a", 60), long, true},
+	} {
+		if got := Match(c.pattern, c.s); got != c.want {
+			t.Errorf("Match(%.20q, %.20q) = %v", c.pattern, c.s, got)
+		}
 	}
 }

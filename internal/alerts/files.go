@@ -48,30 +48,32 @@ func (e *Engine) changedFiles(ctx context.Context, in *input, base *filesBaselin
 			base.Many = many
 		}
 	}
-	gone := func(path string) bool { return now[path] == "" }
-	manyGone := len(base.Many) > 0 && !slices.ContainsFunc(base.Many, func(p string) bool { return !gone(p) })
-	// A rule that no longer covers the host still ends its alerts.
+	in.endChanged(base, now, out)
+	base.Open = now
+	return nil
+}
+
+// endChanged ends the alerts about files without an open change, which are
+// not in now. A rule that no longer covers the host still ends its alerts.
+func (in *input) endChanged(base *filesBaseline, now map[string]string, out *storage.AlertChanges) {
+	reasons := map[string]string{}
+	for path := range base.Open {
+		if now[path] == "" {
+			reasons[path] = "The change was accepted or undone."
+		}
+	}
+	if len(base.Many) > 0 && !slices.ContainsFunc(base.Many, func(p string) bool { return now[p] != "" }) {
+		reasons[manyFiles] = "The changes were accepted or undone."
+		base.Many = nil
+	}
 	for _, r := range in.all {
 		if r.Kind != storage.AlertFileChanged {
 			continue
 		}
-		end := func(key, reason string) {
+		for key, reason := range reasons {
 			out.Resolve = append(out.Resolve, storage.AlertResolve{RuleID: r.ID, Subject: subject(in.host.ID, key), Reason: reason})
 		}
-		for path := range base.Open {
-			if gone(path) {
-				end(path, "The change was accepted or undone.")
-			}
-		}
-		if manyGone {
-			end(manyFiles, "The changes were accepted or undone.")
-		}
 	}
-	if manyGone {
-		base.Many = nil
-	}
-	base.Open = now
-	return nil
 }
 
 // changedOf are the alerts of r about changes, and the paths of those that are

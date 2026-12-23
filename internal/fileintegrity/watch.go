@@ -19,6 +19,8 @@ const MaxEntries = 50
 const (
 	maxExcludes = 20
 	maxPattern  = 1024
+	// maxStars bounds how many ways the plugin tries to match a pattern.
+	maxStars = 5
 )
 
 // leftOut are files that editors and package managers leave behind.
@@ -110,8 +112,8 @@ func Check(w *storage.FileWatch) (*storage.FileWatch, error) {
 
 func checkEntry(e storage.FileWatchEntry) (storage.FileWatchEntry, error) {
 	e.Path = strings.TrimSpace(e.Path)
-	if len(e.Path) > maxPattern || !strings.HasPrefix(e.Path, "/") || strings.ContainsAny(e.Path, "\x00\n\r") {
-		return e, fmt.Errorf("%q is not a path that begins with /", e.Path)
+	if tooComplex(e.Path) || !strings.HasPrefix(e.Path, "/") || strings.ContainsAny(e.Path, "\x00\n\r") {
+		return e, fmt.Errorf("%q is not a path that begins with / and has at most 5 *", e.Path)
 	}
 	e.Path = path.Clean(e.Path)
 	top := strings.Split(e.Path, "/")[1]
@@ -130,13 +132,17 @@ func checkEntry(e storage.FileWatchEntry) (storage.FileWatchEntry, error) {
 		if x = strings.TrimSpace(x); x == "" {
 			continue
 		}
-		if len(x) > maxPattern || strings.Contains(x, "/") && !strings.HasPrefix(x, "/") {
-			return e, fmt.Errorf("%s: leave out a name such as *.bak or a whole path, not %q", e.Path, x)
+		if tooComplex(x) || strings.Contains(x, "**") || strings.Contains(x, "/") && !strings.HasPrefix(x, "/") {
+			return e, fmt.Errorf("%s: leave out a name such as *.bak or a whole path, with at most 5 *, not %q", e.Path, x)
 		}
 		exclude = append(exclude, x)
 	}
 	e.Exclude = exclude
 	return e, nil
+}
+
+func tooComplex(pattern string) bool {
+	return len(pattern) > maxPattern || strings.Count(pattern, "*") > maxStars
 }
 
 var severities = []string{storage.SeverityCritical, storage.SeverityHigh, storage.SeverityMedium, storage.SeverityLow, storage.SeverityInfo}
@@ -176,27 +182,28 @@ func excludes(e storage.FileWatchEntry, file string) bool {
 	})
 }
 
-// Match is the agent's pattern: * and ? stay within a name, ** does not.
+// Match is the agent's pattern: * and ? stay within a name.
 func Match(pattern, s string) bool {
-	for pattern != "" {
-		rest, deep := strings.CutPrefix(pattern, "**")
+	return slices.EqualFunc(strings.Split(pattern, "/"), strings.Split(s, "/"), matchName)
+}
+
+// matchName goes back to the last * only, so many of them cost no more.
+func matchName(pattern, s string) bool {
+	star, from := -1, 0
+	p, i := 0, 0
+	for i < len(s) {
 		switch {
-		case deep || pattern[0] == '*':
-			if !deep {
-				rest = pattern[1:]
-			}
-			for i := 0; ; i++ {
-				if Match(rest, s[i:]) {
-					return true
-				}
-				if i == len(s) || !deep && s[i] == '/' {
-					return false
-				}
-			}
-		case s == "" || pattern[0] == '?' && s[0] == '/' || pattern[0] != '?' && pattern[0] != s[0]:
+		case p < len(pattern) && pattern[p] == '*':
+			star, from = p, i
+			p++
+		case p < len(pattern) && (pattern[p] == '?' || pattern[p] == s[i]):
+			p, i = p+1, i+1
+		case star >= 0:
+			from++
+			p, i = star+1, from
+		default:
 			return false
 		}
-		pattern, s = pattern[1:], s[1:]
 	}
-	return s == ""
+	return strings.Trim(pattern[p:], "*") == ""
 }

@@ -54,6 +54,8 @@ roles apply, and every call is recorded in the activity log.
 | `list_host_developer_tools` | Every version of language runtimes and tools: path, source, whose, and whether the plain name leads to it, filter by `types`, `user` and `query`; paginated, 50 a page, at most 200. | `inventory:read` |
 | `get_host_git_repositories` | What of a host's [Git repositories](host-inventory.md#git-repositories) is not a repository: findings, how many of each type, what could not be looked at. | `inventory:read` |
 | `list_host_git_repositories` | The repositories: path, owner, branch, commit, upstream and remotes without their credentials, filter by `types`, `user`, `flag`, `flagged` and `query`; paginated, 50 a page, at most 200. | `inventory:read` |
+| `get_host_file_integrity` | How many files of a host are [watched](host-inventory.md#file-integrity), how many changes nobody has reviewed, what could not be read. | `inventory:read` |
+| `list_file_changes` | The changes of a host's watched files, filter by `path` and `reviews`; paginated. Never the content of a file; its hash only with `files:read`. | `inventory:read` |
 | `list_host_changes` | What [appeared, went or changed](host-inventory.md#changes) in what is collected of a host (programs, variables, ports, autostart, containers, SSH, hardware, tools, package sources and more) between two collections, with before and after, commands and serial numbers masked and of a variable only that its value changed, and since when that is recorded; filter by `kinds`, `changes`, `severities`, `user`, `query` and time; paginated, 50 a page. | `inventory:read` |
 | `list_inventory_changes` | The same for all hosts of a project. | `inventory:read` |
 | `list_host_timeline` | The [timeline](host-timeline.md) of a host, newest first: changes, logins, commands, connections of its agent, alerts, and what people did through Platypus, without its details. Rows are masked and cut as in the source's own tool; `sources` in the answer says what is left out and why. Filter by `sources`, `severities`, `user`, `query` and time; paginated, 50 a page, at most 200. | `hosts:read`, and what each source [needs](host-timeline.md#sources) |
@@ -77,12 +79,13 @@ roles apply, and every call is recorded in the activity log.
 | `refresh_host_package_audit` | Collects pending updates, repositories and trusted keys now, without a refresh of the package lists; answers with their number, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `list_host_listeners` | What a host [listens on](host-inventory.md#network) now, TCP and UDP, with the processes behind each port, their user, systemd service and container, filter by `port` and `exposure`; at most 200. Commands masked under the host's policy and cut at 256 bytes. Rate limited. The host must be online. **Only with `--mcp-allow-actions`.** | `rpc:invoke` (names of containers: `inventory:read` too) |
 | `refresh_host_hardware` | Collects hardware, kernel modules and boot health now; answers with the number of parts, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
+| `refresh_host_file_integrity` | Looks at the [watched files](host-inventory.md#file-integrity) now; answers with their number and the open changes by severity. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_developer_tools` | Looks for developer tools now; answers with the number of versions, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `refresh_host_git_repositories` | Looks for Git repositories now; answers with their number, findings by severity, and `warnings`. Rate limited. **Only with `--mcp-allow-actions`.** | `inventory:refresh` |
 | `read_host_lists` | Reads the packages, services or listening ports of up to 10 hosts now, for `compare_hosts`; answers with the outcome of each host. Rate limited. **Only with `--mcp-allow-actions`.** | `rpc:invoke` |
 
-The alert and inspection tools only read: acknowledging, changing rules and
-inspections, and starting a run is for people, in the web UI or over the REST
+The alert, inspection and file change tools only read: acknowledging, accepting,
+changing rules and inspections, and starting a run is for people, in the web UI or over the REST
 API.
 
 The plugin tools only read: installing, upgrading and trusting a

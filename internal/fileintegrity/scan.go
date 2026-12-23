@@ -155,21 +155,7 @@ func (s *Scan) NewStates(known []*storage.WatchedFile) []*Seen {
 // Compare says what is new since the last scan, old, which is nil before the
 // first. recent returns the versions of a file since busySpan.
 func (s *Scan) Compare(old *Head, files []*storage.WatchedFile, recent func(path string, since int64) ([]*storage.FileVersion, error)) (*Head, *storage.FileScan, error) {
-	head := &Head{
-		Coverage: hostaudit.Coverage{CollectedAtUnix: s.At, Warnings: []hostaudit.Warning{}},
-		Entries:  s.Entries, Stopped: s.Stopped, BaselineAt: s.At, KeyID: s.Key.hash("id")[:8],
-	}
-	if old != nil {
-		head.BaselineAt = old.BaselineAt
-	}
-	if s.Stopped != "" {
-		head.Missing(s.Stopped + ": the files after that were not looked at")
-	}
-	if s.PackagesUnknown != "" {
-		head.Warnings = append(head.Warnings, hostaudit.Warning{
-			Code: "packages", Message: "not known which files are as their package delivers them: " + hostaudit.OneLine(s.PackagesUnknown),
-		})
-	}
+	head := s.head(old)
 	c := &comparison{Scan: s, old: old, head: head, out: &storage.FileScan{Close: map[string]string{}}, recent: recent}
 	known := map[string]*storage.WatchedFile{}
 	for _, w := range files {
@@ -191,13 +177,34 @@ func (s *Scan) Compare(old *Head, files []*storage.WatchedFile, recent func(path
 		}
 	}
 	for _, w := range files {
-		if !seen[w.Path] {
-			if err := c.notSeen(w); err != nil {
-				return nil, nil, err
-			}
+		if seen[w.Path] {
+			continue
+		}
+		if err := c.notSeen(w); err != nil {
+			return nil, nil, err
 		}
 	}
 	return head, c.out, nil
+}
+
+// head is the head of the scan before any file is looked at.
+func (s *Scan) head(old *Head) *Head {
+	head := &Head{
+		Coverage: hostaudit.Coverage{CollectedAtUnix: s.At, Warnings: []hostaudit.Warning{}},
+		Entries:  s.Entries, Stopped: s.Stopped, BaselineAt: s.At, KeyID: s.Key.hash("id")[:8],
+	}
+	if old != nil {
+		head.BaselineAt = old.BaselineAt
+	}
+	if s.Stopped != "" {
+		head.Missing(s.Stopped + ": the files after that were not looked at")
+	}
+	if s.PackagesUnknown != "" {
+		head.Warnings = append(head.Warnings, hostaudit.Warning{
+			Code: "packages", Message: "not known which files are as their package delivers them: " + hostaudit.OneLine(s.PackagesUnknown),
+		})
+	}
+	return head
 }
 
 type comparison struct {
@@ -336,21 +343,30 @@ func (c *comparison) deliveredBy(f *Seen, before *storage.FileState) string {
 	if before != nil && before.Type != storage.FileTypeFile {
 		before = nil
 	}
-	root := func(id *uint32) bool { return id != nil && *id == 0 }
-	is := func(a, b *uint32) bool { return a != nil && b != nil && *a == *b }
-	owner := root(f.UID) && root(f.GID) || !d.Root && before != nil && is(f.UID, before.UID) && is(f.GID, before.GID)
-	// Without a mode of the package it must be as before, or harmless.
-	const special = 0o7022
-	mode := f.Mode&special == 0
-	if d.Mode != nil {
-		mode = f.Mode == *d.Mode
-	} else if before != nil {
-		mode = f.Mode == before.Mode
-	}
-	if !owner || !mode {
+	if !d.ownerFits(f, before) || !d.modeFits(f, before) {
 		return ""
 	}
 	return d.Package
+}
+
+// ownerFits: root has the file, or if the package gives it to somebody else,
+// who had it before.
+func (d *Delivered) ownerFits(f *Seen, before *storage.FileState) bool {
+	is := func(a, b *uint32) bool { return a != nil && b != nil && *a == *b }
+	root := new(uint32)
+	return is(f.UID, root) && is(f.GID, root) || !d.Root && before != nil && is(f.UID, before.UID) && is(f.GID, before.GID)
+}
+
+// modeFits: without a mode of the package it must be as before, or harmless.
+func (d *Delivered) modeFits(f *Seen, before *storage.FileState) bool {
+	const special = 0o7022
+	switch {
+	case d.Mode != nil:
+		return f.Mode == *d.Mode
+	case before != nil:
+		return f.Mode == before.Mode
+	}
+	return f.Mode&special == 0
 }
 
 func (s *Scan) sumIs(sha, sum string) bool {

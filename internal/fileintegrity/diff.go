@@ -112,9 +112,7 @@ func matches(a, b []string) [][2]int {
 			if k == -d || k != d && far[k-1] < far[k+1] {
 				x = far[k+1]
 			}
-			for x < len(a) && x-k < len(b) && a[x] == b[x-k] {
-				x++
-			}
+			x += shared(a, b, x, x-k)
 			step[k] = x
 			if x >= len(a) && x-k >= len(b) {
 				return append(walkBack(append(steps, step), len(a), len(b), a, b), ends)
@@ -126,6 +124,15 @@ func matches(a, b []string) [][2]int {
 		}
 	}
 	return [][2]int{ends}
+}
+
+// shared is how many lines a from x and b from y have in common.
+func shared(a, b []string, x, y int) int {
+	n := 0
+	for x+n < len(a) && y+n < len(b) && a[x+n] == b[y+n] {
+		n++
+	}
+	return n
 }
 
 // walkBack follows the steps from the end and returns the shared lines.

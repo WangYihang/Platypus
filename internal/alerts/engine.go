@@ -246,22 +246,8 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 		return err
 	}
 	var changes storage.AlertChanges
-	var updated any
-	switch {
-	case src.Source == storage.AlertSourceSSHAudit:
-		updated, err = evaluateWith(ctx, e, in, old, &changes, e.sshAudit)
-	case src.Source == storage.AlertSourceSecurityScan:
-		updated, err = evaluateWith(ctx, e, in, old, &changes, e.securityScan)
-	case src.Source == storage.AlertSourceAuthEvents:
-		updated, err = evaluateWith(ctx, e, in, old, &changes, e.logins)
-	case src.Source == storage.AlertSourceOomKills:
-		updated, err = evaluateWith(ctx, e, in, old, &changes, e.oomKills)
-	case src.Source == storage.AlertSourceFiles:
-		updated, err = evaluateWith(ctx, e, in, old, &changes, e.changedFiles)
-	case storage.HasFindings(src.Source):
-		updated, err = evaluateWith(ctx, e, in, old, &changes, e.kindFindings(src.Source))
-	case itemsOnly(src.Source):
-	default:
+	updated, known, err := e.compare(ctx, src.Source, in, old, &changes)
+	if !known {
 		return nil // of a newer release
 	}
 	if err == nil {
@@ -279,6 +265,28 @@ func (e *Engine) evaluate(ctx context.Context, src storage.AlertSource, rules []
 		return err
 	}
 	return e.noteChange(src.ProjectID, changes, e.db.Alerts().CommitSource(ctx, src, baseline, changes, in.now))
+}
+
+// compare compares what a source has now with old, its baseline, and returns the
+// new one. known is false for a source of a newer release.
+func (e *Engine) compare(ctx context.Context, source string, in *input, old string, out *storage.AlertChanges) (updated any, known bool, err error) {
+	switch {
+	case source == storage.AlertSourceSSHAudit:
+		updated, err = evaluateWith(ctx, e, in, old, out, e.sshAudit)
+	case source == storage.AlertSourceSecurityScan:
+		updated, err = evaluateWith(ctx, e, in, old, out, e.securityScan)
+	case source == storage.AlertSourceAuthEvents:
+		updated, err = evaluateWith(ctx, e, in, old, out, e.logins)
+	case source == storage.AlertSourceOomKills:
+		updated, err = evaluateWith(ctx, e, in, old, out, e.oomKills)
+	case source == storage.AlertSourceFiles:
+		updated, err = evaluateWith(ctx, e, in, old, out, e.changedFiles)
+	case storage.HasFindings(source):
+		updated, err = evaluateWith(ctx, e, in, old, out, e.kindFindings(source))
+	default:
+		return nil, itemsOnly(source), nil
+	}
+	return updated, true, err
 }
 
 // newBaseline is what to store for updated, nil when it is old.

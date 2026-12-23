@@ -2,6 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { hostTimeline } from "./timeline";
 import { fakeCompare } from "./compare";
+import { fileIntegrity } from "./file_integrity";
 import { developerTools, gitRepositories, repositoryList, toolList } from "./devtools_git";
 import { hardware, hardwareItems, kernelLog, type JournalQuery } from "./hardware";
 import { hostListeners } from "./listeners";
@@ -866,10 +867,12 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 kind("hardware", sys("hardware-linux")[0], noCollectors),
                 kind("developer_tools", sys("devtools-linux")[0], noCollectors),
                 kind("git_repositories", sys("git-repos-linux")[0], noCollectors),
+                kind("file_integrity", sys("files-read")[0], noCollectors),
             ],
         };
     };
 
+    const accepted = new Set<string>();
     const one = async (route: Route, host: FakeHost, rest: string, url: URL) => {
         const nothing = empty || noCollectors;
         switch (rest) {
@@ -1000,8 +1003,10 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, { items: 5, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
             case "/autostart/refresh":
                 return reply(route, { entries: 7, findings: { critical: 1, high: 1, medium: 0, low: 0, info: 0 } });
-            default:
-                return route.fallback();
+            default: {
+                const files = fileIntegrity(rest, url.searchParams, role, nothing, accepted, route.request().postDataJSON() as { ids?: string[] } | null);
+                return files ? reply(route, files) : route.fallback();
+            }
         }
     };
 

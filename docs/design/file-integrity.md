@@ -1,7 +1,8 @@
 # File integrity (#466)
 
-**Status: proposed.** Nothing is built. The owner's choices are under
-[decisions](#decisions-for-the-owner).
+**Status: built.** How to use it is in the
+[host inventory](../host-inventory.md#file-integrity). What the owner chose is
+under [decisions](#decisions).
 
 It answers: which critical configuration files of a host changed since
 somebody last said they were fine, what changed about them, and was it a
@@ -34,9 +35,9 @@ it, and what is changed and put back between two scans is not seen.
 - A change that lets other users write to the file is always high or more.
 - Left out: `*.dpkg-*`, `*.rpmnew`, `*.rpmsave`, `*.pacnew`, `*.apk-new`,
   `*~`, `*.swp`, `/etc/passwd-` and the like, `/etc/cron.*/.placeholder`.
-- **Projects add paths** under *Settings → Data collection*, a host may add
-  more: a file or a directory with what is below, patterns to leave out, a
-  severity, and *content* or *owner and mode only*. The defaults can be turned
+- **Projects add paths** under *Settings → Data collection*: a file or a directory with what is below, patterns to leave out, a
+  severity, and *content* or *owner and mode only*. A list per host was left out:
+  a path that does not exist on a host costs nothing. The defaults can be turned
   off one by one. This needs `inventory:policy` and is audited. At most 50
   entries; not `/`, `/proc`, `/sys`, `/dev` or `/run`.
 - A path that is not there is remembered as missing, so that
@@ -44,28 +45,53 @@ it, and what is changed and put back between two scans is not seen.
 
 ## What is stored
 
-Per file: path, type, SHA-256, size, owner and group (ids), mode, mtime and,
-for a link, where it leads. **Never the content.** A link is not followed into
-the list; the file behind a watched link is hashed too, so that a change
-behind it counts.
+Per version: path, type, size, owner and group (ids), mode, mtime, where a link
+leads, and what is known of the content.
 
-**A hash can give a secret away**: who knows a configuration but for one short
-password can try passwords until the hash fits. So of a file that not
-everybody on the host can read, the server stores an HMAC of the hash with a
-key per project that is sealed with the KEK, and neither the API nor the UI
-shows it. Equal files on two hosts of a project still look equal, and a copy of
-the database alone is no help. Of files that everyone can read, the plain
-SHA-256 is stored and shown.
+**The content**, up to 256 KB a file, complete, so that any two versions can be
+compared. The server computes the lines that differ when somebody asks; no
+diff is stored anywhere, and none is made on the host.
+
+**Never of password files and private keys.** The plugin decides this before
+anything leaves the host: by name (`shadow`, `gshadow`, `master.passwd` and
+their backups, whatever follows the name), and by content (a private key in
+PEM, OpenSSH, PuTTY or age form, a line in the form of `/etc/shadow`, a password
+hash). A link is judged by both its names. Of these only *that* they changed
+is known.
+
+**A hash can give a secret away**: who knows a file but for one short password
+can try passwords until the hash fits. So the state of a file is compared by a
+keyed hash (HMAC, key from the server's secret), and the plain SHA-256 is
+returned only to who may read files, never of a private file.
+
+**Who sees it.** Content and SHA-256 need `files:read`. Everybody else with
+`inventory:read` sees that a file changed, and its owner, mode and size. No
+alert, export, activity entry or MCP tool carries content.
+
+**Storage.**
+
+- One row per *change*, not per scan. A scan without a change writes the status.
+- A content is one row, by hash, compressed, for all hosts of the server. 1 000
+  hosts with the same 200 files have 200 contents.
+- A file that changes every hour would add a version an hour, 8 760 a year. So
+  of a file with more than 20 versions in 7 days only the first content of each
+  UTC day is kept, with the accepted and the current one. The row of each change
+  stays: what changed, not which lines. At 256 KB that is at most 90 MB a year
+  for one file before compression.
+- Versions are kept for ever. `inventory.file_versions_retention_days` ends
+  that, for all but the accepted and the current one. Contents that no version
+  has are deleted by the hourly sweep.
 
 A changed hash, size, type, owner, mode or link target is a change. A new mtime
-alone is none, except with *owner and mode only*, where it is a hint.
+alone is none.
 
 ## How a change is found
 
-A new method `hash_files` of **`sys-files-read`**: a list of paths and
-patterns in, the fields above out, paged. The server sends the list, so a
-new default needs no new plugin. No capability is added, content does not
-leave the host, and only regular files are opened. It belongs to the kinds
+Two new methods of **`sys-files-read`** 1.1.0. `hash_files`: a list of paths and
+patterns in, the fields above out, paged. `file_contents`: the content of the
+files that changed, which the server asks for next. The server sends the list,
+so a new default needs no new plugin. No capability is added, and only regular
+files are opened. It belongs to the kinds
 collected at `inventory.access_interval_hours`.
 
 **Delay:** up to an hour, plus 10 s for the alert; at once on connect and with
@@ -169,49 +195,23 @@ hourly default stays.
 
 ## Tables, API, view
 
-One migration (number to be asked for): `host_files` (the accepted state),
-`host_file_changes` (before, after, first and last seen, state `open`,
-`accepted`, `undone` or `package`, by whom), `file_watch_paths`, the project's
-key, the policy switch and the alert trigger. History is kept forever unless a
-retention setting says otherwise.
+Migration 000106: `host_files` (the accepted and the current version of each
+file), `host_file_versions` (states and what became of each change),
+`file_contents`, `file_watch`, the policy switch and the alert kind. Routes,
+permissions and limits are in the
+[host inventory](../host-inventory.md#file-integrity).
 
-Routes `.../hosts/{hid}/file-integrity`, `/files`, `/changes`, `/refresh` and
-`/accept`; `.../inventory/file-changes` with `/accept`, and
-`.../inventory/file-watch`. MCP: `get_host_file_integrity`,
-`list_file_changes`, `refresh_host_file_integrity`.
+## Decisions
 
-View **File integrity** under *Security & network*: open changes with before
-and after, history, watched files. Also a section of the host report.
+By the owner, 2026-12-23:
 
-## Steps
+1. **Content: kept**, up to 256 KB a version, except password files and private
+   keys. The proposal was to store none.
+2. **`sys-files-read` scans**, not a new plugin.
+3. **Admins add any path**, at most 50 a project.
+4. **What a package delivers is accepted by itself** and stays in the history.
+5. **The alert is on by default**, for severity high and worse.
+6. **Operators and admins accept.**
 
-1. `hash_files`, storage, baseline, changes, the view of a host.
-2. Package checksums: without them every update is noise.
-3. Alert kind and the list of the project.
-4. Own paths.
-
-Tests: missing files, no permission, links (also in a circle and out of the
-list), FIFOs, large files, a file that changes while it is read, accepting an
-old state; built plugins on seven distributions with a real package update.
-
-## Decisions for the owner
-
-1. **Content?** **A (recommended): never stored**; the view shows that a file
-   changed and links to *Files*. B: a diff for files that everyone can read, up
-   to 64 KiB. More useful, but such files hold passwords by mistake too, and
-   then the database has them. B can be added later.
-2. **Who scans?** **A (recommended): `sys-files-read`**, which may read
-   everything already. B: a new plugin with only the default paths as its scope.
-   Cleaner to review, but projects could then add no path of their own, or the
-   work is done twice.
-3. **Own paths?** **A (recommended): any path**, by admins. B: only ready-made
-   sets, such as nginx or Docker.
-4. **Package updates?** **A (recommended): accepted by themselves**, kept in
-   the history. B: everything is accepted by a person. Expect dozens of
-   changes a host after an update.
-5. **Is the alert on by default?** **A (recommended): yes, from high on.** B:
-   off. A new user on a host then opens an alert, which is intended.
-6. **Who accepts?** **A (recommended): operators and admins.** B: admins only.
-
-One technical question: comparing with dpkg takes MD5 in the plugin, so the
-small crate `md-5`, from the authors of the `sha2` that is in use. OK?
+The crate `md-5` was allowed for the comparison with dpkg and turned out not to
+be needed: the server compares.

@@ -74,7 +74,7 @@ func (h *fileHost) answer(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 			}
 			slices.Sort(paths)
 			for _, p := range append([]string{e.Path}, paths...) {
-				if !done[p] && !(p == e.Path && len(paths) > 0) {
+				if !done[p] && (p != e.Path || len(paths) == 0) {
 					it := h.seen(p, false)
 					if !e.Content {
 						delete(it, "sha256")

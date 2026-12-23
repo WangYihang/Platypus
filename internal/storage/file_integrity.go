@@ -248,17 +248,55 @@ func (t *FileScanTx) Recent(ctx context.Context, hostID, path string, since int6
 }
 
 func saveFileScan(ctx context.Context, tx *sql.Tx, hostID string, scan *FileScan) error {
-	exec := func(q string, args ...any) error {
-		_, err := tx.ExecContext(ctx, q, args...)
+	var todo []statement
+	for id, review := range scan.Close {
+		todo = append(todo, statement{`UPDATE host_file_versions SET review = ? WHERE id = ?`, []any{review, id}})
+	}
+	if err := execAll(ctx, tx, todo); err != nil {
 		return err
 	}
-	for id, review := range scan.Close {
-		if err := exec(`UPDATE host_file_versions SET review = ? WHERE id = ?`, review, id); err != nil {
-			return fmt.Errorf("host_file_versions: close: %w", err)
+	if err := addFileVersions(ctx, tx, hostID, scan.Versions); err != nil {
+		return err
+	}
+	todo = nil
+	for _, v := range scan.Update {
+		state, err := json.Marshal(v.State)
+		if err != nil {
+			return err
+		}
+		todo = append(todo, statement{
+			`UPDATE host_file_versions SET severity = ?, state = ?, state_hash = ?, content_hash = ? WHERE id = ?`,
+			[]any{v.Severity, string(state), v.StateHash, v.ContentHash, v.ID},
+		})
+	}
+	for _, path := range scan.Forget {
+		todo = append(todo, statement{`DELETE FROM host_files WHERE host_id = ? AND path = ?`, []any{hostID, path}})
+	}
+	for _, id := range scan.DropContent {
+		todo = append(todo, statement{`UPDATE host_file_versions SET content_hash = '' WHERE id = ?`, []any{id}})
+	}
+	return execAll(ctx, tx, todo)
+}
+
+type statement struct {
+	query string
+	args  []any
+}
+
+func execAll(ctx context.Context, tx *sql.Tx, todo []statement) error {
+	for _, st := range todo {
+		if _, err := tx.ExecContext(ctx, st.query, st.args...); err != nil {
+			return fmt.Errorf("file integrity: %w", err)
 		}
 	}
+	return nil
+}
+
+// addFileVersions stores versions and makes each the current one of its file,
+// and the accepted one unless it is an open change.
+func addFileVersions(ctx context.Context, tx *sql.Tx, hostID string, versions []*FileVersion) error {
 	var rows, files [][]any
-	for _, v := range scan.Versions {
+	for _, v := range versions {
 		id, err := uuid.NewV7()
 		if err != nil {
 			return err
@@ -279,30 +317,8 @@ func saveFileScan(ctx context.Context, tx *sql.Tx, hostID string, scan *FileScan
 		return err
 	}
 	const upsert = `ON CONFLICT(host_id, path) DO UPDATE SET current_id = excluded.current_id, accepted_id = excluded.accepted_id`
-	if _, err := insertRows(ctx, tx, "host_files", "host_id, path, current_id, accepted_id", upsert, files); err != nil {
-		return err
-	}
-	for _, v := range scan.Update {
-		state, err := json.Marshal(v.State)
-		if err != nil {
-			return err
-		}
-		if err := exec(`UPDATE host_file_versions SET severity = ?, state = ?, state_hash = ?, content_hash = ? WHERE id = ?`,
-			v.Severity, string(state), v.StateHash, v.ContentHash, v.ID); err != nil {
-			return fmt.Errorf("host_file_versions: update: %w", err)
-		}
-	}
-	for _, path := range scan.Forget {
-		if err := exec(`DELETE FROM host_files WHERE host_id = ? AND path = ?`, hostID, path); err != nil {
-			return fmt.Errorf("host_files: forget: %w", err)
-		}
-	}
-	for _, id := range scan.DropContent {
-		if err := exec(`UPDATE host_file_versions SET content_hash = '' WHERE id = ?`, id); err != nil {
-			return fmt.Errorf("host_file_versions: drop content: %w", err)
-		}
-	}
-	return nil
+	_, err := insertRows(ctx, tx, "host_files", "host_id, path, current_id, accepted_id", upsert, files)
+	return err
 }
 
 // ---------- contents ----------
@@ -611,48 +627,60 @@ type FileReview struct {
 // a host they must be of it. A baseline counts as reviewed then.
 func (r *FileIntegrityRepo) Accept(ctx context.Context, projectID, hostID string, ids []string, by FileReview) ([]*FileVersion, error) {
 	var out []*FileVersion
-	err := inTx(ctx, r.db, func(tx *sql.Tx) error {
-		out = nil
-		for chunk := range slices.Chunk(ids, batchOfIDs) {
-			in, args := inList(chunk)
-			where, args := equal(`project_id = ? AND id IN (`+in+`) AND review IN ('open', 'baseline')`, append([]any{projectID}, args...), "host_id", hostID)
-			list, err := selectAll(ctx, tx, scanFileVersion, `SELECT `+fileVersionCols+` FROM host_file_versions WHERE `+where, args...)
-			if err != nil {
-				return err
-			}
-			out = append(out, list...)
+	err := inTx(ctx, r.db, func(tx *sql.Tx) (err error) {
+		if out, err = toAccept(ctx, tx, projectID, hostID, ids); err != nil {
+			return err
 		}
 		if len(out) != len(ids) {
 			return ErrFileChanged
 		}
 		hosts := map[string]bool{}
 		for _, v := range out {
-			// Only of the current version, which an unwatched file has not.
-			n, err := execCount(ctx, tx, `UPDATE host_files SET accepted_id = current_id WHERE host_id = ? AND path = ? AND current_id = ?`, v.HostID, v.Path, v.ID)
-			if err != nil {
-				return err
-			}
-			if n == 0 {
-				return ErrFileChanged
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE host_file_versions SET review = 'accepted', reviewed_at_unix = ?, reviewed_by = ?, note = ? WHERE id = ?`,
-				by.At.Unix(), by.By, by.Note, v.ID); err != nil {
+			if err := acceptVersion(ctx, tx, v, by); err != nil {
 				return err
 			}
 			hosts[v.HostID] = true
 		}
 		// The alerts about them end.
+		var todo []statement
 		for host := range hosts {
-			if _, err := tx.ExecContext(ctx, `UPDATE alert_sources SET rev = rev + 1 WHERE host_id = ? AND source = ?`, host, InventoryKindFileIntegrity); err != nil {
-				return err
-			}
+			todo = append(todo, statement{`UPDATE alert_sources SET rev = rev + 1 WHERE host_id = ? AND source = ?`, []any{host, InventoryKindFileIntegrity}})
 		}
-		return nil
+		return execAll(ctx, tx, todo)
 	})
 	if err != nil && !errors.Is(err, ErrFileChanged) {
 		err = fmt.Errorf("host_file_versions: accept: %w", err)
 	}
 	return out, err
+}
+
+// toAccept returns those of the versions that can be accepted.
+func toAccept(ctx context.Context, tx *sql.Tx, projectID, hostID string, ids []string) (out []*FileVersion, err error) {
+	for chunk := range slices.Chunk(ids, batchOfIDs) {
+		in, args := inList(chunk)
+		where, args := equal(`project_id = ? AND id IN (`+in+`) AND review IN ('open', 'baseline')`, append([]any{projectID}, args...), "host_id", hostID)
+		list, err := selectAll(ctx, tx, scanFileVersion, `SELECT `+fileVersionCols+` FROM host_file_versions WHERE `+where, args...)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, list...)
+	}
+	return out, nil
+}
+
+// acceptVersion accepts v if it is the current version of its file, which an
+// unwatched file has not.
+func acceptVersion(ctx context.Context, tx *sql.Tx, v *FileVersion, by FileReview) error {
+	n, err := execCount(ctx, tx, `UPDATE host_files SET accepted_id = current_id WHERE host_id = ? AND path = ? AND current_id = ?`, v.HostID, v.Path, v.ID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrFileChanged
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE host_file_versions SET review = 'accepted', reviewed_at_unix = ?, reviewed_by = ?, note = ? WHERE id = ?`,
+		by.At.Unix(), by.By, by.Note, v.ID)
+	return err
 }
 
 // ---------- watch list ----------

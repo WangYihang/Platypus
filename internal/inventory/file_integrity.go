@@ -140,23 +140,9 @@ type filePage struct {
 // state of such a file is then that of the second look, which the content came
 // with. What it does not get, the next scan asks for again.
 func (s *fileScan) readContents(ctx context.Context) error {
-	byPath := map[string]int{}
-	var hashes, paths []string
-	for i, f := range s.Files {
-		if f.Error == "" && f.Private == "" && f.SHA256 != "" && f.Size <= fileintegrity.MaxContent {
-			byPath[f.Path] = i
-			hashes = append(hashes, f.SHA256)
-		}
-	}
-	slices.Sort(hashes)
-	var err error
-	if s.Stored, err = s.repo.KnownContents(ctx, slices.Compact(hashes)); err != nil {
+	byPath, paths, err := s.withoutContent(ctx)
+	if err != nil {
 		return err
-	}
-	for _, f := range s.Files {
-		if i, ok := byPath[f.Path]; ok && s.Files[i] == f && !s.Stored[f.SHA256] {
-			paths = append(paths, f.Path)
-		}
 	}
 	for start := time.Now(); len(paths) > 0 && time.Since(start) < fileContentsBudget; {
 		var page filePage
@@ -172,6 +158,29 @@ func (s *fileScan) readContents(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// withoutContent notes which contents are stored, and returns the paths of the
+// others and where in Files each file is.
+func (s *fileScan) withoutContent(ctx context.Context) (byPath map[string]int, paths []string, err error) {
+	byPath = map[string]int{}
+	var hashes []string
+	for i, f := range s.Files {
+		if f.Error == "" && f.Private == "" && f.SHA256 != "" && f.Size <= fileintegrity.MaxContent {
+			byPath[f.Path] = i
+			hashes = append(hashes, f.SHA256)
+		}
+	}
+	slices.Sort(hashes)
+	if s.Stored, err = s.repo.KnownContents(ctx, slices.Compact(hashes)); err != nil {
+		return nil, nil, err
+	}
+	for _, f := range s.Files {
+		if i, ok := byPath[f.Path]; ok && s.Files[i] == f && !s.Stored[f.SHA256] {
+			paths = append(paths, f.Path)
+		}
+	}
+	return byPath, paths, nil
 }
 
 // keep stores the contents of a page. The agent may be wrong or lie, so what
