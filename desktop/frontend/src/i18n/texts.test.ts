@@ -93,6 +93,11 @@ const isWordGroup = (node: Node, parents: readonly Node[]) => {
 
 const NAMED = new Map([...SOURCES].map(([file, s]) => [file, named(s.program)]));
 
+// "3 天前" would need a space before it, "几秒前" none.
+it("a relative time comes after punctuation in Chinese", () => {
+    expect([...zh].filter(([, text]) => /\p{Script=Han} <time\/>/u.test(text))).toEqual([]);
+});
+
 it("every key is used", () => {
     const used = [...NAMED.values()];
     const unused = [...keys].filter((k) => !used.some((u) => u.keys.has(k) || [...u.groups].some((g) => k.startsWith(g))));

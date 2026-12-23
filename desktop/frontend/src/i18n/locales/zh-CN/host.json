@@ -9,7 +9,7 @@
     "banner": {
         "pendingYours": "<strong>这台主机等待批准。</strong>你批准之后，它的 agent 才能建立连接。",
         "pending": "<strong>这台主机等待批准。</strong>管理员批准之后，它的 agent 才能建立连接。",
-        "archived": "<strong>已于 <time/>归档。</strong>这里显示的是主机最近一次上报的数据。可以在“主机”下的“已归档”里恢复它。",
+        "archived": "<strong>已归档（<time/>）。</strong>这里显示的是主机最近一次上报的数据。可以在“主机”下的“已归档”里恢复它。",
         "duplicate": {
             "title": "有两个 agent 在使用这台主机的身份",
             "what": "它们会不断挤掉对方的连接，导致终端关闭、传输中断。在主机上用 <code>pgrep -af platypus-agent</code> 找到它们，停掉其中一个。如果这台机器是从另一台复制来的，在复制出来的机器上删除 agent 的数据目录，再重新注册。"
@@ -30,7 +30,7 @@
         "weakIdentityHint": "agent 没有报告固定的机器 ID，别的主机可能会被当成这一台",
         "weakIdentity": "身份不可靠",
         "copyIP": "复制 IP 地址",
-        "enrolled": "注册于 <time/>",
+        "enrolled": "注册时间：<time/>",
         "lastSeen": "最近在线：<time/>",
         "readOnly": "你的角色只能查看，不能修改。",
         "report": "生成报告",
@@ -73,7 +73,7 @@
         "label": "备注",
         "bytes": "{{n}} / {{max}} 字节",
         "none": "还没有备注。",
-        "byAt": "{{user}} 写于 {{time}}",
+        "byAt": "{{user}}，{{time}}",
         "by": "由 {{user}} 编写",
         "edit": "编辑<more>备注</more>",
         "add": "添加<more>备注</more>",
@@ -249,7 +249,7 @@
         "updated": "{{time}}更新",
         "notLive": "读不到实时数据，显示的是服务端保存的数据",
         "system": "系统",
-        "from": "截至 {{time}}",
+        "from": "数据时间：{{time}}",
         "identity": "身份",
         "identityAndNetwork": "身份和网络",
         "logical": "{{n}} 个逻辑核",
@@ -463,7 +463,7 @@
         "ahead_other": "{{count}} 个事件的时间在未来，没有列出：主机的时钟偏快，或曾经偏快。",
         "searchedTo": "已搜索到 {{day}}。",
         "searchMore": "再往前搜索 30 天",
-        "undated": "没有时间、在 {{time}} 之前首次发现的命令没有列出。",
+        "undated": "有些命令没有时间记录，没有列出。它们首次发现早于：{{time}}。",
         "changesNote": "变化是谁造成的无法得知；两次采集之间出现又消失的内容看不到。"
     },
     "changes": {
