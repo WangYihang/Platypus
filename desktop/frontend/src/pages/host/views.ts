@@ -1,10 +1,10 @@
 import { type TextKey, t } from "@/i18n";
+import type { HostOS } from "@/lib/hostSystem";
 import type { Access, Permission } from "@/lib/permissions";
 
 // The views of one host: what the sidebar, the command palette and the URL
 // know about them. plugins/registry.tsx has the component of each.
 
-export type HostOS = "linux" | "darwin" | "windows";
 
 // layout:viewGroups has their names.
 export const VIEW_GROUPS = ["overview", "files", "system", "security", "logs"] as const;
@@ -85,7 +85,8 @@ const TABLE = [
     },
     { key: "users", group: "system", plugins: onEachOS("users"), live: true },
     { key: "disks", group: "system", plugins: onEachOS("disk"), live: true },
-    { key: "mounts", group: "system", plugins: onEachOS("mounts"), live: true },
+    // On Windows these are the drives again: see Disks.
+    { key: "mounts", group: "system", plugins: { linux: sys("mounts-linux"), darwin: sys("mounts-darwin") }, live: true },
     {
         key: "containers",
         group: "system",

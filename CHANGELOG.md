@@ -567,6 +567,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (ui, agent) **The files of a Windows host open on its drives**: letter, name
+  of the volume, and how full each is. A click opens the drive, *Up* leads back
+  to them, and a link to a path still opens that path. The names of the volumes
+  need the new agent. See [Windows hosts](docs/hosts.md#windows-hosts).
+- (ui) The pages of a Windows host leave out what Windows does not have:
+  permissions such as `rwxr-xr-x`, UID, GID and sudoers, the load, the fstab,
+  pseudo file systems, and columns that were always empty. *Mounts* is gone
+  there, as *Disks* lists the same drives.
 - (ui) On a slow line, a first visit shows its page before the fonts are
   there, and the host list is asked for earlier: it is there after 4.7 s in
   place of 5.5 (#562).
@@ -644,6 +652,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     (`sys-tasks-windows` 1.0.3), the firewall rules took minutes
     (`sys-firewall-windows` 1.0.2), and files in a downloaded folder had the
     whole path as their name (`sys-files-read` 1.1.1).
+- (ui) *Open terminal here* works in PowerShell and `cmd`, with the right quotes
+  and the command run at once.
 - (agent, install) On Windows the agent restricts its data directory to
   SYSTEM, the administrators and its own user, and the install script also
   checks the host name in the server's certificate.

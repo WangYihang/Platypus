@@ -390,6 +390,19 @@ The page reads these besides the upgrade summaries, all with `hosts:read`:
 | `GET topology` | The agents and mesh links, while the topology is shown. |
 | `GET sessions/stats` | Sessions of the last 24 hours by hour, the top hosts, the live count and the five most recent openings and closings. |
 
+## Windows hosts
+
+*Files* opens on the drives the agent sees: letter, name of the volume, and
+used and total space. A click opens the drive, *Up* from `C:\` leads back to
+them, and a link to a path opens that path. Removable and network drives are
+there while they are connected; an empty DVD drive is left out. A network drive
+that a user has mapped belongs to that user's logon: an agent that runs as
+SYSTEM does not see it.
+
+A page leaves out what Windows does not have, such as permissions like
+`rwxr-xr-x`, UID and GID, sudoers, the load average and mounts. *Processes*
+shows the PID, name, command line and working set, and starts with the largest.
+
 ## Refreshing a page
 
 Pages follow what the server announces, such as a host that goes offline,
