@@ -97,7 +97,7 @@ export default function IssuedInstallDialog({
             title={t("enrollment:issued.title")}
             description={
                 (result?.max_uses ?? 1) > 1
-                    ? t("enrollment:issued.times", { n: result?.max_uses ?? 1 })
+                    ? t("enrollment:issued.times", { count: result?.max_uses ?? 1 })
                     : t("enrollment:issued.once")
             }
             onSaved={done}

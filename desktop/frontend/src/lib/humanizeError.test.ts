@@ -1,3 +1,4 @@
+import { setLanguage } from "@/i18n";
 import { ApiError } from "@/lib/apiError";
 import { describe, expect, it } from "vitest";
 import { humanizeError } from "./humanizeError";
@@ -116,5 +117,23 @@ describe("humanizeError on non-Error throws", () => {
     it("still detects plugin_not_installed inside an object-shaped error", () => {
         const out = humanizeError({ error: "plugin_not_installed: sys-file-read" });
         expect(out).toMatch(/sys-file-read/i);
+    });
+});
+
+describe("humanizeError — by the server's code", () => {
+    const full = () => new ApiError(409, '{"error":"a file scan is running already (job 7)","code":"already_running"}');
+
+    it("keeps the server's own text in English", () => {
+        expect(humanizeError(full())).toBe("Conflict: a file scan is running already (job 7).");
+    });
+
+    it("says it in Chinese by the code, and keeps a text without one", async () => {
+        await setLanguage("zh-CN");
+        try {
+            expect(humanizeError(full())).toBe("已经有一个这样的任务在运行。");
+            expect(humanizeError(new ApiError(400, '{"error":"name: at most 64 characters","code":"invalid_argument"}'))).toBe("Name: at most 64 characters");
+        } finally {
+            await setLanguage("en-US");
+        }
     });
 });

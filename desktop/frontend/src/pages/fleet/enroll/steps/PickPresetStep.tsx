@@ -161,7 +161,7 @@ function PresetCard({
     if (preset.pat_max_uses) policyBits.push(t("enrollment:preset.tokenUses", { n: preset.pat_max_uses }));
     policyBits.push(preset.auto_approve ? t("enrollment:preset.autoApprove") : t("enrollment:preset.manual"));
     if (preset.plugin_specs && preset.plugin_specs.length > 0) {
-        policyBits.push(t("enrollment:preset.plugins", { n: preset.plugin_specs.length }));
+        policyBits.push(t("enrollment:preset.plugins", { count: preset.plugin_specs.length }));
     }
     return (
         <div

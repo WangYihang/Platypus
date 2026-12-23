@@ -14,6 +14,10 @@ type Look<T> = Partial<Omit<CompleteColumn<T>, "id" | "header" | "filter">> & {
     label?: (value: string) => string;
 };
 
+/** without leaves out the columns with these ids. */
+export const without = <T,>(columns: readonly CompleteColumn<T>[], ...ids: string[]) =>
+    columns.filter((c) => !ids.includes(c.id));
+
 /** field is a column that shows a field of the row, sorts by it and lets
  *  the search box look in it. */
 export function field<T>(

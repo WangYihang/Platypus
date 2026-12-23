@@ -29,7 +29,7 @@ const SecurityPage = page(() => import("./pages/SecurityPage"), "findings", "sec
 const SecurityShell = page(() => import("./pages/SecurityShell"), "security");
 const InspectionsPage = page(() => import("./pages/inspections/InspectionsPage"), "inspections");
 const InspectionPage = page(() => import("./pages/inspections/InspectionPage"), "inspections");
-const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"), "findings", "inspections");
+const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"), "alerts", "findings", "inspections", "inventory");
 const InventoryShell = page(() => import("./pages/InventoryShell"), "inventory");
 const InventorySearchPage = page(() => import("./pages/InventorySearchPage"), "collected", "inventory", "system");
 const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "collected", "inventory");
@@ -41,8 +41,8 @@ const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts",
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
 const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "findings", "host", "hosts", "inventory", "logs", "plugins", "security", "system");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
-const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "host", "inventory", "system");
-const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts");
+const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "findings", "host", "inventory", "system");
+const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts", "findings", "inventory");
 const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"), "alerts");
 const ActivityShell = page(() => import("./pages/ActivityShell"), "activities");
 const SessionsPanel = page(() => import("./pages/fleet/SessionsPanel"), "hosts");

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { useOnValueChange } from "@/lib/useOnValueChange";
+import { cdCommand, rememberedShell } from "@/lib/terminalShells";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
 import FileBrowser from "./files/FileBrowser";
@@ -31,7 +32,10 @@ export default function FilesTab({ projectID, agentID, active }: PluginUIProps) 
             onOpenTerminal={
                 whyNoTerminal(host, access)
                     ? undefined
-                    : (initialCommand) => openShell({ projectID, host, initialCommand })
+                    : (dir) => {
+                          const shell = rememberedShell(host.id);
+                          openShell({ projectID, host, shell, initialCommand: cdCommand(dir, host.os, shell) });
+                      }
             }
         />
     );

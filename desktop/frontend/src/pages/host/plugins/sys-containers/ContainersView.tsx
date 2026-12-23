@@ -20,6 +20,7 @@ import {
     listHostContainers,
     refreshHostContainers,
 } from "@/lib/api";
+import { counted } from "@/lib/nouns";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { type TableState, useTableState } from "@/lib/useTableState";
@@ -58,7 +59,10 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
                 query={query}
                 queryKey={key}
                 collect={() => refreshHostContainers(projectID, hostID)}
-                collected={(res) => t("collected:containers.collected", { containers: res.containers, images: res.images })}
+                collected={(res) => t("collected:containers.collected", {
+                        containers: counted(t, "container", res.containers),
+                        images: counted(t, "image", res.images),
+                    })}
             />
             {!audit.collected ? (
                 <StateView

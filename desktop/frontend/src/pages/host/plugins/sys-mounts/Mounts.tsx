@@ -6,6 +6,7 @@ import ViewTabs from "@/components/ViewTabs";
 
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
+import { systemOf } from "@/lib/hostSystem";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import { type T, useT, word } from "@/i18n";
 
@@ -94,14 +95,16 @@ export function Mounts(plugin: PluginUIProps) {
     };
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-            <ViewTabs
-                value={view}
-                onChange={setView}
-                options={[
-                    { value: "mounts", label: t("system:mounts.title") },
-                    { value: "fstab", label: "fstab" }, // i18n-ignore: a file
-                ]}
-            />
+            {systemOf(plugin.hostOS).linux && (
+                <ViewTabs
+                    value={view}
+                    onChange={setView}
+                    options={[
+                        { value: "mounts", label: t("system:mounts.title") },
+                        { value: "fstab", label: "fstab" }, // i18n-ignore: a file
+                    ]}
+                />
+            )}
             {view === "mounts" ? (
                 <PluginTable<ListMountsResponse, Mount>
                     {...list}

@@ -432,8 +432,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) The web UI is in Chinese as well as English. It starts in the language
   of the browser, or of the system in the desktop app. It can be changed on the
   login page and under *Preferences*, and the choice is remembered. Security
-  findings are explained in Chinese as well, with what to do about them; other
-  sentences of the server and plugins, such as errors, stay in English.
+  findings are explained in Chinese as well, with what to do about them, and so
+  are alerts and the reasons of inspections from this version on. Errors that
+  only say what went wrong, without a code for it, stay in English, and so do
+  messages to channels.
 - (website) The Platforms page is now called Compatibility, at the same
   address, and also exists in Chinese. New tables say which systems and
   processors there are programs for and how far they were tested, and which
@@ -569,6 +571,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (web) Bookmarks and links with a filter for the kind or the state of
+  scheduled tasks, the exposure of ports, the status of users or mounted file
+  systems no longer match: the address now has a code in place of the English
+  word. Set the filter again.
+- (api) Alerts and inspection results have their texts by code as well
+  (`texts`, `reason_text`), for clients in other languages. Title, detail and
+  reason stay as they were.
+- (ui, agent) **The files of a Windows host open on its drives**: letter, name
+  of the volume, and how full each is. A click opens the drive, *Up* leads back
+  to them, and a link to a path still opens that path. The names of the volumes
+  need the new agent. See [Windows hosts](docs/hosts.md#windows-hosts).
+- (ui) The pages of a Windows host leave out what Windows does not have:
+  permissions such as `rwxr-xr-x`, UID, GID and sudoers, the load, the fstab,
+  pseudo file systems, and columns that were always empty. *Mounts* is gone
+  there, as *Disks* lists the same drives.
 - (ui) On a slow line, a first visit shows its page before the fonts are
   there, and the host list is asked for earlier: it is there after 4.7 s in
   place of 5.5 (#562).
@@ -630,19 +647,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (web) "1 entries" and other counts of one are singular, and the defaults
+  under *Preferences* no longer say "columns: {}".
 - (web) In Chinese, the search on the Security page finds the Chinese titles
   too. The API takes `finding_id` with `q` for it.
 - (security) What to do about a finding now says first how not to lock
   yourself out or lose data: the default of a firewall, logins and keys of
   sshd, sudo, containers that are created again, a new disk in a RAID. For
   Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
+- (security, plugins) Findings that were wrong are corrected: the names of
+  the tokens of GitHub Apps and of old Slack tokens, X11 forwarding (it is the
+  user's display that is at risk, not the host's), `kernel.kptr_restrict`, the
+  age of kernel 5.10, and `mysql_config_editor`. App-level tokens of Slack
+  (`xapp-`) are found. It needs the next versions of `sys-security` and
+  `sys-config-audit`.
 - (install, agent, ui) **Windows works again.** The agent was tried on Windows
   Server 2022 for the first time in long, and this was broken there:
   - The install command failed against a server with a certificate of its own,
     and the download of the agent took minutes behind a progress bar.
   - The agent refused `sys-info`, `sys-files-read`, `sys-files-write`,
     `sys-security` and `sys-config-audit`, so there was no file browser and no
-    machine ID. The file browser also could not handle paths of a drive, and
+    machine ID. The last two are not installed on Windows any more and have no
+    page there: they look at Linux paths only. The file browser also could not handle paths of a drive, and
     neither could its trash.
   - Host details such as the boot time and the user stayed those of the
     enrollment (on macOS too).
@@ -651,7 +677,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     (`sys-tasks-windows` 1.0.3), the firewall rules took minutes
     (`sys-firewall-windows` 1.0.2), and files in a downloaded folder had the
     whole path as their name (`sys-files-read` 1.1.1).
-- (agent) A command of a plugin that was stopped at its time limit says so.
+- (ui) *Open terminal here* works in PowerShell and `cmd`, with the right quotes
+  and the command run at once.
+- (agent, install) On Windows the agent restricts its data directory to
+  SYSTEM, the administrators and its own user, and the install script also
+  checks the host name in the server's certificate.
+- (api, ui) A command on many hosts runs through `cmd /c` on Windows hosts and
+  `sh -c` on the others. In the API that is `"shell": true` with the line as
+  `command`; `sh` with `-c` still works as before.
+- (agent) A command that is stopped at its time limit says so, and the
+  processes it started end with it.
+- (api, ui) Folders are no longer offered as a zip archive, which no agent
+  could make. `POST …/fs/archive` answers 400 for it instead of 502.
 - (ui) A long-running job of a plugin that waits for its host to come back
   online is shown as waiting, is followed and can be cancelled; it looked as if
   it had ended.

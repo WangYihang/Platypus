@@ -9,6 +9,7 @@ import type { Page } from "@/lib/api";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
 import { usePagedList } from "@/lib/queries/paged";
 import { useTableState } from "@/lib/useTableState";
+import { systemOf } from "@/lib/hostSystem";
 
 import type { PluginUIProps } from "../registry";
 import { locale, type T, useT } from "@/i18n";
@@ -37,7 +38,7 @@ const priorityTone = (p: number): Tone => (p <= 3 ? "danger" : p <= 5 ? "warning
 
 const priorityLabel = (t: T, p: number) => (p in PRIORITIES ? t(`system:log.priority.${PRIORITIES[p]}`) : p);
 
-const columns = (t: T): ServerColumn<Entry>[] => [
+const columns = (t: T, os: string): ServerColumn<Entry>[] => [
     {
         id: "since",
         header: t("system:columns.when"),
@@ -64,11 +65,11 @@ const columns = (t: T): ServerColumn<Entry>[] => [
     },
     {
         id: "unit",
-        header: t("system:log.unit"),
+        header: t(systemOf(os).posix ? "system:log.unit" : "system:columns.source"),
         phone: "right",
         className: "font-mono text-xs text-text-secondary",
         cell: (e) => e.unit ?? e.identifier ?? e.comm ?? "—",
-        filter: { single: true, mono: true, text: "ssh.service" },
+        filter: { single: true, mono: true, text: systemOf(os).exampleLogSource },
     },
     {
         id: "message",
@@ -85,10 +86,10 @@ const FILTERS = ["since", "priority", "unit"] as const;
 // unified log on macOS, the event log on Windows. The newest entries come
 // first and older ones on request. With kernel, only those of the Linux
 // kernel, and its warnings and errors until the filter asks for more.
-export function SystemLogs({ pluginID, projectID, agentID, active, kernel }: PluginUIProps & { kernel?: boolean }) {
+export function SystemLogs({ pluginID, projectID, agentID, hostOS, active, kernel }: PluginUIProps & { kernel?: boolean }) {
     const t = useT();
     // All entries of the kernel are of no unit.
-    const shown = useMemo(() => columns(t).filter((c) => !kernel || c.id !== "unit"), [t, kernel]);
+    const shown = useMemo(() => columns(t, hostOS).filter((c) => !kernel || c.id !== "unit"), [t, hostOS, kernel]);
     const state = useTableState(FILTERS);
     const { q, filters } = state;
     const asked = {

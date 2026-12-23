@@ -202,12 +202,19 @@ function Notices({ task }: { task: BulkTask }) {
 
 const mono = (value?: string) => value && <span className="font-mono text-xs break-all whitespace-pre-wrap">{value}</span>;
 
+// commandOf is the command line and what it ran through.
+function commandOf({ command, args = [], shell }: NonNullable<BulkTask["request"]>) {
+    // Before there was `shell`, the web UI sent sh and -c itself.
+    if (command === "sh" && args[0] === "-c" && args.length === 2) return { line: args[1], through: mono("sh -c") };
+    return { line: [command, ...args].filter(Boolean).join(" "), through: shell && t("tasks:request.shell") };
+}
+
 function requestFacts(task: BulkTask): DataListItem[] {
     const r = task.request ?? {};
-    const shell = r.command === "sh" && r.args?.[0] === "-c" && r.args.length === 2;
+    const { line, through } = commandOf(r);
     const facts: [string, DataListItem["value"] | undefined][] = [
-        [t("tasks:request.command"), mono(shell ? r.args?.[1] : [r.command, ...(r.args ?? [])].filter(Boolean).join(" "))],
-        [t("tasks:request.through"), shell && mono("sh -c")],
+        [t("tasks:request.command"), mono(line)],
+        [t("tasks:request.through"), through],
         [t("tasks:request.directory"), mono(r.cwd)],
         [t("tasks:request.timeout"), r.timeout_ms && t("tasks:request.perHost", { time: formatSeconds(r.timeout_ms / 1000) })],
         [t("tasks:request.environment"), mono(r.env_names?.join(", "))],

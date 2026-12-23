@@ -5,13 +5,28 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 
 const DRIVE = /^[A-Za-z]:/;
 
+// DRIVES is what is above all drives of a Windows host. It is no path of the
+// host: the browser lists the drives there.
+export const DRIVES = "";
+
+// isDrive: p is a drive itself, "C:" or "C:\\".
+export function isDrive(p: string): boolean {
+    return DRIVE.test(p) && split(p).names.length === 0;
+}
+
+// hasModes says whether the file at p has permissions such as rwxr-xr-x. On
+// Windows the agent can only make them up.
+export function hasModes(p: string): boolean {
+    return !DRIVE.test(p);
+}
+
 export function isAbsolute(p: string): boolean {
     return p.startsWith("/") || DRIVE.test(p);
 }
 
 // isRoot: there is nothing above p.
 export function isRoot(p: string): boolean {
-    return p === "" || p === "/" || /^[A-Za-z]:[\\/]*$/.test(p);
+    return p === DRIVES || p === "/";
 }
 
 // split takes a path apart: its root ("/" or "C:\\") and the names below.
@@ -35,6 +50,7 @@ export function joinPath(dir: string, name: string): string {
 
 export function parentPath(p: string): string {
     const { root, sep, names } = split(p);
+    if (names.length === 0) return root === "/" ? root : DRIVES;
     return root + names.slice(0, -1).join(sep);
 }
 
@@ -42,18 +58,24 @@ export function basePath(p: string): string {
     return split(p).names.at(-1) ?? "";
 }
 
-// splitCrumbs turns "/etc/nginx/conf.d" into:
-//   [{ label: "/", path: "/" },
-//    { label: "etc", path: "/etc" },
-//    { label: "nginx", path: "/etc/nginx" },
-//    { label: "conf.d", path: "/etc/nginx/conf.d" }]
-// The root segment is always emitted so the breadcrumb can anchor home.
-export function splitCrumbs(p: string): { label: string; path: string }[] {
+export interface PathCrumb {
+    label: string;
+    path: string;
+    // What stands before it.
+    sep: string;
+}
+
+// splitCrumbs turns "/etc/nginx" into "/", "etc" and "nginx", each with its
+// path, and "C:\\Users" into the list of drives, "C:" and "Users".
+export function splitCrumbs(p: string, drivesLabel: string): PathCrumb[] {
     const { root, sep, names } = split(p);
-    return [
-        { label: root, path: root },
-        ...names.map((label, i) => ({ label, path: root + names.slice(0, i + 1).join(sep) })),
-    ];
+    const below = names.map((label, i) => ({ label, path: root + names.slice(0, i + 1).join(sep), sep }));
+    if (root === "/" && p !== DRIVES) {
+        // The root is a separator itself.
+        return [{ label: root, path: root, sep: "" }, ...below.map((c, i) => (i === 0 ? { ...c, sep: "" } : c))];
+    }
+    const drives = { label: drivesLabel, path: DRIVES, sep: "" };
+    return p === DRIVES ? [drives] : [drives, { label: root.slice(0, 2), path: root, sep: "›" }, ...below];
 }
 
 type ModeOf = Pick<FileEntryDTO, "mode" | "isDir" | "isSymlink">;

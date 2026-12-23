@@ -259,7 +259,7 @@ function coverageSummary(t: T, c: AuditCoverage | undefined): string | undefined
     const dirBits: string[] = [];
     if (n(c.dirs_scanned) > 0) dirBits.push(t("host:config.scope.scanned", { n: n(c.dirs_scanned) }));
     if (n(c.dirs_excluded) > 0) dirBits.push(t("host:config.scope.excluded", { n: n(c.dirs_excluded) }));
-    if (n(c.dirs_git_stopped) > 0) dirBits.push(t("host:config.scope.gitStopped", { n: n(c.dirs_git_stopped) }));
+    if (n(c.dirs_git_stopped) > 0) dirBits.push(t("host:config.scope.gitStopped", { count: n(c.dirs_git_stopped) }));
     if (n(c.dirs_truncated) > 0) dirBits.push(t("host:config.scope.truncated", { n: n(c.dirs_truncated) }));
     if (n(c.dirs_unreadable) > 0) dirBits.push(t("host:config.scope.unreadable", { n: n(c.dirs_unreadable) }));
     if (n(c.dirs_depth_limited) > 0) dirBits.push(t("host:config.scope.depthLimited", { n: n(c.dirs_depth_limited) }));

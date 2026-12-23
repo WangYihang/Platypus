@@ -14,11 +14,14 @@ import (
 // RpcRequest_Exec — every operator-visible "run this command on N
 // hosts" UI hits this single endpoint.
 type BulkExecRequest struct {
-	AgentIDs []string          `json:"agent_ids"`
-	Command  string            `json:"command"`
-	Args     []string          `json:"args,omitempty"`
-	CWD      string            `json:"cwd,omitempty"`
-	Env      map[string]string `json:"env,omitempty"`
+	AgentIDs []string `json:"agent_ids"`
+	Command  string   `json:"command"`
+	Args     []string `json:"args,omitempty"`
+	// Shell takes command as a line for the shell of each host:
+	// `sh -c`, on Windows `cmd /c`. args must be empty then.
+	Shell bool              `json:"shell,omitempty"`
+	CWD   string            `json:"cwd,omitempty"`
+	Env   map[string]string `json:"env,omitempty"`
 	// TimeoutMS bounds the command on each host: 0 means 30 s, and
 	// more than 5 min is lowered to 5 min.
 	TimeoutMS      uint32 `json:"timeout_ms,omitempty"`
@@ -65,7 +68,9 @@ type BulkExecResponse struct {
 // operation, which authorizes every agent and fans the command out.
 //
 // @Summary     Bulk command exec across N agents
-// @Description Runs the same shell command on every agent_id in parallel.
+// @Description Runs the same command on every agent_id in parallel: the program
+// @Description command with args or, with "shell": true, the line command through
+// @Description `sh -c`, on Windows hosts `cmd /c`.
 // @Description ok=true means the agent ran the command and reported back; a
 // @Description non-zero exit_code does NOT flip ok to false (that's a successful
 // @Description round-trip with a structured "command failed" outcome). Use the
@@ -104,6 +109,7 @@ func v2BulkExec(ops *operations.Service) gin.HandlerFunc {
 			BulkRequest:     bulkTargets(c, req.AgentIDs, req.MaxConcurrency, req.Selector),
 			Command:         req.Command,
 			Args:            req.Args,
+			Shell:           req.Shell,
 			Cwd:             req.CWD,
 			Env:             req.Env,
 			TimeoutMs:       req.TimeoutMS,

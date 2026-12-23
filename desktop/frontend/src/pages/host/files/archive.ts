@@ -6,16 +6,15 @@
 //
 // Order in ARCHIVE_FORMATS is the order the dialog renders them.
 // `tar.gz` is first because it's the most common Linux operator
-// expectation; zip exists for cross-OS / Windows operators.
+// expectation.
 
 import { t } from "@/i18n";
 
-export type ArchiveFormat = "tar" | "tar.gz" | "zip";
+export type ArchiveFormat = "tar" | "tar.gz";
 
 export const ARCHIVE_FORMATS: readonly ArchiveFormat[] = [
     "tar.gz",
     "tar",
-    "zip",
 ] as const;
 
 export function archiveExtension(format: ArchiveFormat): string {
@@ -24,8 +23,6 @@ export function archiveExtension(format: ArchiveFormat): string {
             return ".tar";
         case "tar.gz":
             return ".tar.gz";
-        case "zip":
-            return ".zip";
     }
 }
 
@@ -35,8 +32,6 @@ export function archiveMimeType(format: ArchiveFormat): string {
             return "application/x-tar";
         case "tar.gz":
             return "application/gzip";
-        case "zip":
-            return "application/zip";
     }
 }
 
@@ -46,8 +41,6 @@ export function archiveLabel(format: ArchiveFormat): string {
             return t("files:archive.tar");
         case "tar.gz":
             return t("files:archive.targz");
-        case "zip":
-            return t("files:archive.zip");
     }
 }
 

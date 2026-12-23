@@ -104,7 +104,7 @@
     },
     "approve": {
         "done": "已批准主机",
-        "conflictHint": "批准为新主机，或者让它顶替与它冲突的主机",
+        "conflictHint": "批准为新主机，或者让它替换与它冲突的主机",
         "hint": "允许这台主机连接服务端并执行操作",
         "choose": "批准…",
         "do": "批准"
@@ -125,14 +125,14 @@
             "fingerprint": "指纹"
         },
         "identity": "身份信息",
-        "badgeWhy": "这个 agent 上报的{{field}}与主机 {{host}} 相同，而那台主机属于另一个 agent。可以把它批准为新主机；如果是那台机器重装了 agent，就让它顶替 {{host}}。",
+        "badgeWhy": "这个 agent 上报的{{field}}与主机 {{host}} 相同，而那台主机属于另一个 agent。可以把它批准为新主机；如果是那台机器重装了 agent，就让它替换 {{host}}。",
         "badge": "{{field}}与主机 <name>{{host}}</name> 相同",
         "replaced": "主机 {{host}} 已换成新的 agent",
         "title": "{{host}} 上报的{{field}}与 {{other}} 相同",
         "titleUnnamed": "这台主机上报的{{field}}与 {{other}} 相同",
-        "why": "主机 <name>{{host}}</name> 属于另一个 agent。如果这是另一台机器，就批准为新主机。如果它就是 <name>{{host}}</name>，只是重装了 agent，就顶替 <name>{{host}}</name>：新 agent 接管它的历史记录，旧 agent 的证书会被吊销，连接会断开。拿到注册令牌的人可以谎报任何{{field}}，所以只有确定机器重装过时才能顶替。",
+        "why": "主机 <name>{{host}}</name> 属于另一个 agent。如果这是另一台机器，就批准为新主机。如果它就是 <name>{{host}}</name>，只是重装了 agent，就替换 <name>{{host}}</name>：新 agent 接管它的历史记录，旧 agent 的证书会被吊销，连接会断开。拿到注册令牌的人可以谎报任何{{field}}，所以只有确定机器重装过时才能替换。",
         "approveNew": "批准为新主机",
-        "replace": "顶替 {{host}}"
+        "replace": "替换 {{host}}"
     },
     "pending": {
         "enrolled": "<time/>注册",
@@ -157,7 +157,7 @@
             "submit_other": "在 {{count}} 台主机上执行",
             "which": "命令只在下面勾选的主机上执行，之后才符合标签的主机不算。",
             "command": "命令",
-            "shell": "通过 <code>sh -c</code> 执行（Unix 主机）。取消勾选则直接运行程序，参数按空格拆分。",
+            "shell": "通过 <code>sh -c</code> 执行，Windows 主机上为 <code>cmd /c</code>。取消勾选则直接运行程序，参数按空格拆分。",
             "timeout": "超时",
             "timeoutHint": "秒（每台主机，1 到 {{max}}）。stdout 和 stderr 各保留最多 16 KiB。"
         },
@@ -190,11 +190,11 @@
             "submit_other": "在 {{count}} 台主机上安装…",
             "hint": "每个 agent 安装前都会检查插件的签名。",
             "grants": "在每台主机上授予 {{capabilities}}。离线的主机会列在结果里，之后不会补装。",
-            "grantsNone": "不授予任何能力。离线的主机会列在结果里，之后不会补装。",
+            "grantsNone": "不授予任何权限。离线的主机会列在结果里，之后不会补装。",
             "pick": "安装插件",
             "pickHint": "先选插件，再选主机。",
             "files": "从文件安装",
-            "review": "查看能力"
+            "review": "查看权限"
         },
         "loadFailed": "无法加载符合条件的主机：{{error}}",
         "menu": "批量操作（{{n}}）",
@@ -206,7 +206,7 @@
             "title_other": "在 {{count}} 台主机上把 {{plugin}} 升级到 {{version}}",
             "question_other": "在 {{count}} 台主机上把 {{plugin}} 升级到 {{version}}？",
             "signedBy": "签名密钥 <code>{{key}}</code>",
-            "why": "每台主机上已授予的能力保持不变。如果新版本要求更多能力，那台主机先不升级，等你批准。",
+            "why": "每台主机上已授予的权限保持不变。如果新版本要求更多权限，那台主机先不升级，等你批准。",
             "more_other": "另外还有 {{count}} 台主机的版本较旧，请再建一个任务升级它们。"
         },
         "targets": {

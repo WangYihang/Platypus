@@ -685,7 +685,7 @@ fn audit_shell_history(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> 
                         "A {} value was found in shell history. Plaintext credentials in history files leak via .bash_history backups, screen-sharing, and anyone with read access to the user's home directory.",
                         r.title.to_lowercase()
                     ),
-                    remediation: format!("Rotate the credential. Clear the relevant lines from {path} (or the whole file). Set HISTCONTROL=ignorespace and prefix sensitive commands with a leading space."),
+                    remediation: format!("Rotate the credential. Clear the relevant lines from {path} (or the whole file). To keep a command out of the history, start it with a space; bash needs HISTCONTROL=ignorespace for this, zsh `setopt HIST_IGNORE_SPACE`."),
                     references: Vec::new(),
                 });
             }
@@ -938,7 +938,7 @@ fn audit_ssh_keys(h: &mut dyn Host, cov: &mut Coverage) -> Vec<ConfigLeak> {
                         match_redacted: "PEM PRIVATE KEY without passphrase".to_string(),
                         pattern: "behavior:ssh-key-unencrypted".to_string(),
                         description: "This file contains a PEM-encoded SSH private key with no passphrase. Anyone who can read the file can use it to authenticate as its owner.".to_string(),
-                        remediation: format!("Add a passphrase: `ssh-keygen -p -f {path}`. Better, store the key in an agent (`ssh-add`) and rotate any keys that may have been exposed."),
+                        remediation: format!("Add a passphrase: `ssh-keygen -p -f {path}`. Better, store the key in an agent (`ssh-add`) and rotate any keys that may have been exposed. A program that uses the key by itself cannot type a passphrase: limit such a key on the other side with `from=` and `restrict,command=` instead."),
                         references: Vec::new(),
                     });
                 }
@@ -1008,7 +1008,7 @@ fn check_authorized_keys(path: &str, body: &str) -> Vec<ConfigLeak> {
             match_redacted: format!("{first} <fingerprint hidden>"),
             pattern: "behavior:authorized-no-options".to_string(),
             description: "This authorized_keys entry permits full interactive login. If the key is used for an automated task, consider adding `from=`, `command=`, or `restrict` options to limit blast radius.".to_string(),
-            remediation: r#"Prefix the entry with options like `from="10.0.0.0/8",no-pty,no-port-forwarding,command="<binary>"`."#.to_string(),
+            remediation: r#"Prefix the entry with options like `from="10.0.0.0/8",no-pty,no-port-forwarding,command="<binary>"`. Do not do this to the key you log in with yourself: `command=` takes the shell away, and `from=` refuses every other address."#.to_string(),
             references: Vec::new(),
         });
     }
@@ -1212,7 +1212,7 @@ fn scan_db_cred(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
             match_redacted: m,
             pattern: r.id.to_string(),
             description: format!("A {} value was found in this database config. Anyone who can read the file can authenticate.", r.title.to_lowercase()),
-            remediation: "Use a credential helper (mysql-config-editor, .my.cnf [client] section with chmod 600), an AUTH socket, or a secret manager.".to_string(),
+            remediation: "Use a credential helper (mysql_config_editor, .my.cnf [client] section with chmod 600), an AUTH socket, or a secret manager.".to_string(),
             references: Vec::new(),
         });
     }
@@ -1245,7 +1245,7 @@ fn scan_db_cred(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
             match_redacted: format!("password={MASK}"),
             pattern: "behavior:password-kv".to_string(),
             description: "A `password=` line in this database config means the credential is on disk in plaintext.".to_string(),
-            remediation: "Use a credential helper, an AUTH socket, or restrict file mode to 600 and document the threat model.".to_string(),
+            remediation: "Use a credential helper, an AUTH socket, or restrict file mode to 600 and document the threat model. The file has to belong to the user the service runs as, or it can no longer read it.".to_string(),
             references: Vec::new(),
         });
     }
@@ -1284,7 +1284,7 @@ fn check_pg_hba(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigL
             match_redacted: fields[..=method].join(" "),
             pattern: "behavior:pg-hba-trust".to_string(),
             description: "A pg_hba.conf entry with method `trust` lets any client matching the address authenticate as any database user with no credential check. On a non-loopback address this is a remote-exposure issue.".to_string(),
-            remediation: "Replace `trust` with `md5`, `scram-sha-256`, or `cert`, then `pg_ctl reload`.".to_string(),
+            remediation: "Set `password_encryption = 'scram-sha-256'` and then a new password for each user who logs in this way, or they are locked out. Replace `trust` with `scram-sha-256` (or `cert`), then `pg_ctl reload`.".to_string(),
             references: Vec::new(),
         });
     }
@@ -1326,7 +1326,7 @@ fn check_redis(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigLe
             match_redacted: "no requirepass; not bound to loopback".to_string(),
             pattern: "behavior:redis-no-auth".to_string(),
             description: "Redis with no `requirepass` and no loopback `bind` is reachable by any host that can route to it, with full database access.".to_string(),
-            remediation: "Set `requirepass <strong-secret>` and `bind 127.0.0.1 ::1`, then restart redis.".to_string(),
+            remediation: "Set `requirepass <strong-secret>`, and `bind 127.0.0.1 ::1` if only this host uses it, then restart redis. Give the clients and replicas the password too, or they are refused. If redis does not save to disk, a restart empties it: save first.".to_string(),
             references: Vec::new(),
         });
     }
@@ -1341,7 +1341,7 @@ fn check_redis(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigLe
             match_redacted: "protected-mode no".to_string(),
             pattern: "behavior:redis-protected-mode-off".to_string(),
             description: "`protected-mode no` removes redis's last-line guard against accepting unauthenticated connections from non-loopback addresses.".to_string(),
-            remediation: "Set `protected-mode yes` and ensure either `bind` is loopback-only or `requirepass` is set.".to_string(),
+            remediation: "Set `protected-mode yes` and ensure either `bind` is loopback-only or `requirepass` is set. Clients on other hosts need the password, or they are refused.".to_string(),
             references: Vec::new(),
         });
     }
@@ -1366,7 +1366,7 @@ fn check_mongo(h: &mut dyn Host, cov: &mut Coverage, path: &str) -> Vec<ConfigLe
         match_redacted: "missing security.authorization=enabled".to_string(),
         pattern: "behavior:mongo-no-auth".to_string(),
         description: "Without `security.authorization: enabled`, mongod accepts unauthenticated clients with full access to all databases.".to_string(),
-        remediation: "Add the `security:` block with `authorization: enabled`, create an admin user, and restart mongod.".to_string(),
+        remediation: "Create an admin user and a user for each application, and give the applications their login. Then add the `security:` block with `authorization: enabled` and restart mongod: from then on it refuses everyone else.".to_string(),
         references: Vec::new(),
     }]
 }

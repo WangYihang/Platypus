@@ -13,7 +13,7 @@
     "shell": {
         "custom": "自定义 shell…",
         "title": "打开自定义 shell",
-        "description": "终端要运行的命令，例如 /usr/bin/fish。没有后备：主机上没有它时，终端会关闭并说明原因。",
+        "description": "终端要运行的命令，例如 {{example}}。没有后备：主机上没有它时，终端会关闭并说明原因。",
         "open": "打开",
         "path": "shell 路径",
         "openWithOne": "选择 shell 打开终端",

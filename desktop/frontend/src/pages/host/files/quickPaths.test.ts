@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { quickPathsForHost, QuickPath, rootPathOf } from "./quickPaths";
+import { DRIVES } from "./paths";
+import { quickPathsForHost, QuickPath, rootOf } from "./quickPaths";
 
 // quickPathsForHost is the brain behind the FileBrowser chip row —
 // pure data, derived from the agent-reported Host so we can render
@@ -87,8 +88,8 @@ describe("quickPathsForHost", () => {
     });
 
     it("starts at the root the host has", () => {
-        expect(rootPathOf(host({ os: "windows" }))).toBe("C:\\");
-        expect(rootPathOf(host({ os: "linux" }))).toBe("/");
-        expect(rootPathOf(null)).toBe("/");
+        expect(rootOf(host({ os: "windows" })).path).toBe(DRIVES);
+        expect(rootOf(host({ os: "linux" })).path).toBe("/");
+        expect(rootOf(null).path).toBe("/");
     });
 });

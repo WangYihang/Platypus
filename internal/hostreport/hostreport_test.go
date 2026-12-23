@@ -45,7 +45,9 @@ func fill(v reflect.Value, text string) {
 		v.SetMapIndex(key, val)
 	case reflect.Struct:
 		for i := range v.NumField() {
-			fill(v.Field(i), text)
+			if v.Field(i).CanSet() { // not a private one, which no template reads
+				fill(v.Field(i), text)
+			}
 		}
 	}
 }

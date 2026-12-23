@@ -32,7 +32,6 @@ interface Props {
 //
 //   tar.gz  — most common Linux operator pick (default)
 //   tar     — uncompressed, faster for already-compressed payloads
-//   zip     — cross-platform / Windows-friendly
 //
 // On confirm we hand the chosen format up to FileBrowser, which then
 // asks the OS for a save location and streams the archive in chunks

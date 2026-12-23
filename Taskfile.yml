@@ -58,7 +58,7 @@ vars:
   # A field without omitempty is always in an answer, so it is required.
   # What a request may leave out has omitempty, and what can be null has
   # extensions:"x-nullable".
-  SWAG_INIT: '{{.SWAG}} init --generalInfo cmd/platypus-server/main.go --parseDependency --parseInternal --requiredByDefault'
+  SWAG_INIT: '{{.SWAG}} init --generalInfo cmd/platypus-server/main.go --parseDependency --parseInternal --requiredByDefault --outputTypes json,yaml'
   API_TYPES: desktop/frontend/src/lib/api/schema.gen.ts
 
   # Keep in step with the wails/v2 require in desktop/go.mod and with
@@ -281,7 +281,7 @@ tasks:
     summary: |
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
-        swagger  docs/swagger.{yaml,json} and docs/docs.go (swag, pinned),
+        swagger  docs/swagger.{yaml,json} (swag, pinned),
                  and the types of the web UI's API from them
         config   docs/configuration.md from the option structs
         helm     deploy/grafana copied into the Helm chart, and
@@ -1178,7 +1178,6 @@ tasks:
       - exclude: '**/*_test.go'
       - docs/swagger.yaml
       - docs/swagger.json
-      - docs/docs.go
       - scripts/api_types/*.go
       - '{{.API_TYPES}}'
     vars:
@@ -1188,7 +1187,7 @@ tasks:
       - '{{.SWAG_INIT}} --quiet --output {{.OUT}}'
       - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts'
       - |
-        for f in docs/docs.go docs/swagger.json docs/swagger.yaml {{.API_TYPES}}; do
+        for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}}; do
           if ! cmp -s "{{.OUT}}/${f##*/}" "$f"; then
             echo "$f is stale: run scripts/task gen -- swagger and commit the result" >&2
             exit 1
@@ -1298,7 +1297,7 @@ tasks:
       - pkg/**/*.go
       - scripts/api_types/*.go
       - exclude: '**/*_test.go'
-    generates: [docs/swagger.yaml, docs/swagger.json, docs/docs.go, '{{.API_TYPES}}']
+    generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}']
     cmds:
       - '{{.SWAG_INIT}} --output docs'
       - '{{.GO}} run ./scripts/api_types -to {{.API_TYPES}}'

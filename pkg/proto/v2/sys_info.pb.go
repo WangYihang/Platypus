@@ -168,12 +168,14 @@ func (x *NetworkInterface) GetOutside() bool {
 // UsedBytes reflect the underlying storage; FsType is the kernel's
 // filesystem name (ext4, xfs, apfs, NTFS, ...).
 type DiskPartition struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Device        string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
-	Mountpoint    string                 `protobuf:"bytes,2,opt,name=mountpoint,proto3" json:"mountpoint,omitempty"`
-	Fstype        string                 `protobuf:"bytes,3,opt,name=fstype,proto3" json:"fstype,omitempty"`
-	TotalBytes    uint64                 `protobuf:"varint,4,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
-	UsedBytes     uint64                 `protobuf:"varint,5,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Device     string                 `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
+	Mountpoint string                 `protobuf:"bytes,2,opt,name=mountpoint,proto3" json:"mountpoint,omitempty"`
+	Fstype     string                 `protobuf:"bytes,3,opt,name=fstype,proto3" json:"fstype,omitempty"`
+	TotalBytes uint64                 `protobuf:"varint,4,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
+	UsedBytes  uint64                 `protobuf:"varint,5,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	// The volume's name, which only Windows reports.
+	Label         string `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -241,6 +243,13 @@ func (x *DiskPartition) GetUsedBytes() uint64 {
 		return x.UsedBytes
 	}
 	return 0
+}
+
+func (x *DiskPartition) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
 }
 
 // UserSession identifies a currently-logged-in user. Empty on
@@ -1028,7 +1037,7 @@ const file_sys_info_proto_rawDesc = "" +
 	"\x05is_up\x18\x06 \x01(\bR\x04isUp\x12\x1f\n" +
 	"\vis_loopback\x18\a \x01(\bR\n" +
 	"isLoopback\x12\x18\n" +
-	"\aoutside\x18\b \x01(\bR\aoutside\"\x9f\x01\n" +
+	"\aoutside\x18\b \x01(\bR\aoutside\"\xb5\x01\n" +
 	"\rDiskPartition\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x1e\n" +
 	"\n" +
@@ -1038,7 +1047,8 @@ const file_sys_info_proto_rawDesc = "" +
 	"\vtotal_bytes\x18\x04 \x01(\x04R\n" +
 	"totalBytes\x12\x1d\n" +
 	"\n" +
-	"used_bytes\x18\x05 \x01(\x04R\tusedBytes\"p\n" +
+	"used_bytes\x18\x05 \x01(\x04R\tusedBytes\x12\x14\n" +
+	"\x05label\x18\x06 \x01(\tR\x05label\"p\n" +
 	"\vUserSession\x12\x12\n" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12\x1a\n" +
 	"\bterminal\x18\x02 \x01(\tR\bterminal\x12\x12\n" +

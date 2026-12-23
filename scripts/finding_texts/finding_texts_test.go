@@ -1,6 +1,7 @@
-// Package finding_texts checks that the Chinese texts of security findings
-// (desktop/frontend/src/i18n/locales/zh-CN/findings.json) still say what the
-// rules of the server and the plugins say in English.
+// Package finding_texts checks that the Chinese texts of security findings and
+// of the sentences of the server (desktop/frontend/src/i18n/locales/zh-CN/
+// findings.json) still say what the rules of the server and the plugins, and
+// the calls of sentence.Of, say in English.
 package finding_texts
 
 import (
@@ -8,6 +9,7 @@ import (
 	"flag"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -22,7 +24,8 @@ const (
 
 var update = flag.Bool("update", false, "write "+english+" from the sources")
 
-// texts has the texts by group ("finding", "check", "note"), id and field.
+// texts has the texts by group ("finding", "check", "note", "sentence",
+// "warning"), id and field.
 // An "*" in an id stands for a part that differs.
 type texts map[string]map[string]map[string]string
 
@@ -53,6 +56,7 @@ func TestChineseFollowsEnglish(t *testing.T) {
 	sources := texts{}
 	goTexts(t, sources)
 	rustTexts(t, sources)
+	warningTexts(t, sources)
 	if *update {
 		write(t, sources)
 	}
@@ -69,6 +73,9 @@ func TestChineseFollowsEnglish(t *testing.T) {
 		if strings.TrimSpace(zh[key]) == "" {
 			wrong = true
 			t.Errorf("%s has no Chinese", key)
+		} else if strings.HasPrefix(key, "sentence ") && !slices.Equal(values(zh[key]), values(now[key])) {
+			wrong = true
+			t.Errorf("%s has other values in Chinese: %q, not %q", key, zh[key], now[key])
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(was)) {
@@ -87,6 +94,13 @@ func TestChineseFollowsEnglish(t *testing.T) {
 		t.Logf("Write the Chinese in %s first, then run: go test ./scripts/finding_texts -update", chinese)
 	}
 }
+
+// values are the {{values}} of a text.
+func values(text string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(value.FindAllString(text, -1))))
+}
+
+var value = regexp.MustCompile(`{{\w+}}`)
 
 func read(t *testing.T, file string) texts {
 	raw, err := os.ReadFile(root + file)

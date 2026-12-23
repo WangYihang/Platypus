@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -33,12 +34,47 @@ func goTexts(t *testing.T, into texts) {
 	for _, dir := range dirs {
 		p := base
 		if filepath.Base(dir) != hostaudit {
-			if p = parseGo(t, dir); !p.uses(hostaudit) {
-				continue
-			}
+			p = parseGo(t, dir)
 			p.shared = base.consts
 		}
-		p.add(into)
+		if p.uses("sentence") {
+			p.addSentences(into)
+		}
+		if p == base || p.uses(hostaudit) {
+			p.add(into)
+		}
+	}
+}
+
+var verb = regexp.MustCompile(`%[a-z]`)
+
+// addSentences adds what the calls of sentence.Of say, with the names of the
+// values in it as the web UI has them.
+func (p *goPackage) addSentences(into texts) {
+	for _, f := range p.files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			of, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || of.Sel.Name != "Of" || name(of.X) != "sentence" {
+				return true
+			}
+			code, format := p.text(call.Args[0]), p.text(call.Args[1])
+			values := call.Args[2:]
+			if 2*len(verb.FindAllString(format, -1)) != len(values) {
+				p.t.Errorf("sentence %s: %q has %d names and values", code, format, len(values))
+				return true
+			}
+			text := verb.ReplaceAllStringFunc(format, func(string) string {
+				name := p.text(values[0])
+				values = values[2:]
+				return "{{" + name + "}}"
+			})
+			into.add("sentence", code, map[string]string{"text": strings.ReplaceAll(text, "%%", "%")})
+			return true
+		})
 	}
 }
 

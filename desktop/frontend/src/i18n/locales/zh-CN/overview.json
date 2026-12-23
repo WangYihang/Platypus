@@ -19,7 +19,7 @@
     "fleet": {
         "title": "主机概况",
         "online_other": "{{online}} / {{count}} 台主机",
-        "offlineFor": "离线超过 {{n}} 天",
+        "offlineFor_other": "离线超过 {{count}} 天",
         "live": "进行中的会话",
         "ingress": "接入地址"
     },
@@ -97,7 +97,7 @@
         "noAlert": "没有未处理的告警。",
         "allOnline": "所有主机都在线。",
         "someAway_other": "{{count}} 台主机离线超过 {{days}} 天，其余都在线。",
-        "allAway": "所有主机都已离线超过 {{days}} 天。",
+        "allAway_other": "所有主机都已离线超过 {{count}} 天。",
         "noneWaiting": "没有待处理的{{what}}。",
         "noFinding": "安全扫描没有发现严重或高危问题。",
         "unscanned_other": "有 {{count}} 台主机没有扫描过。",
