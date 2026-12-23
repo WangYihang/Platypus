@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+
 import type { ServerColumn } from "@/components/DataTable";
 import DataTable from "@/components/DataTable";
 import StateView from "@/components/StateView";
@@ -9,6 +11,7 @@ import { usePagedList } from "@/lib/queries/paged";
 import { useTableState } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "../registry";
+import { locale, type T, useT } from "@/i18n";
 
 interface Entry {
     timestampUs?: number;
@@ -28,38 +31,40 @@ interface QueryResponse {
 }
 
 const LINES = 200;
-const PRIORITIES = ["Emergency", "Alert", "Critical", "Error", "Warning", "Notice", "Info", "Debug"];
+const PRIORITIES = ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug"] as const;
 
 const priorityTone = (p: number): Tone => (p <= 3 ? "danger" : p <= 5 ? "warning" : "neutral");
 
-const COLUMNS: ServerColumn<Entry>[] = [
+const priorityLabel = (t: T, p: number) => (p in PRIORITIES ? t(`system:log.priority.${PRIORITIES[p]}`) : p);
+
+const columns = (t: T): ServerColumn<Entry>[] => [
     {
         id: "since",
-        header: "When",
+        header: t("system:columns.when"),
         phone: "left",
         className: "text-xs text-text-secondary",
-        cell: (e) => (e.timestampUs ? new Date(e.timestampUs / 1000).toLocaleString() : "—"),
-        filter: { chip: "Since", single: true, text: "2026-01-31 08:00" },
+        cell: (e) => (e.timestampUs ? new Date(e.timestampUs / 1000).toLocaleString(locale()) : "—"),
+        filter: { chip: t("system:log.since"), single: true, text: "2026-01-31 08:00" },
     },
     {
         id: "priority",
-        header: "Priority",
+        header: t("system:log.priorityColumn"),
         phone: "beside",
         cell: (e) =>
             e.priority === undefined ? (
                 "—"
             ) : (
-                <Badge tone={priorityTone(e.priority)}>{PRIORITIES[e.priority] ?? e.priority}</Badge>
+                <Badge tone={priorityTone(e.priority)}>{priorityLabel(t, e.priority)}</Badge>
             ),
         // The host returns those of a priority and all that are worse.
         filter: {
             single: true,
-            options: PRIORITIES.map((p, i) => ({ value: String(i), label: i === 0 ? p : `${p} or worse` })),
+            options: PRIORITIES.map((p, i) => ({ value: String(i), label: t(`system:log.atLeast.${p}`) })),
         },
     },
     {
         id: "unit",
-        header: "Unit",
+        header: t("system:log.unit"),
         phone: "right",
         className: "font-mono text-xs text-text-secondary",
         cell: (e) => e.unit ?? e.identifier ?? e.comm ?? "—",
@@ -67,15 +72,12 @@ const COLUMNS: ServerColumn<Entry>[] = [
     },
     {
         id: "message",
-        header: "Message",
+        header: t("system:log.message"),
         primary: true,
         className: "min-w-80 whitespace-normal wrap-anywhere",
         cell: (e) => <span className="font-mono text-xs">{e.message}</span>,
     },
 ];
-
-// All of them are of no unit.
-const KERNEL_COLUMNS = COLUMNS.filter((c) => c.id !== "unit");
 
 const FILTERS = ["since", "priority", "unit"] as const;
 
@@ -84,6 +86,9 @@ const FILTERS = ["since", "priority", "unit"] as const;
 // first and older ones on request. With kernel, only those of the Linux
 // kernel, and its warnings and errors until the filter asks for more.
 export function SystemLogs({ pluginID, projectID, agentID, active, kernel }: PluginUIProps & { kernel?: boolean }) {
+    const t = useT();
+    // All entries of the kernel are of no unit.
+    const shown = useMemo(() => columns(t).filter((c) => !kernel || c.id !== "unit"), [t, kernel]);
     const state = useTableState(FILTERS);
     const { q, filters } = state;
     const asked = {
@@ -121,11 +126,11 @@ export function SystemLogs({ pluginID, projectID, agentID, active, kernel }: Plu
             id="system-log"
             noun="entry"
             state={state}
-            columns={kernel ? KERNEL_COLUMNS : COLUMNS}
+            columns={shown}
             page={page}
             rowID={(e) => e.cursor ?? `${e.timestampUs} ${e.message}`}
-            search="Search messages, as a pattern"
-            empty={<StateView state="empty" title={kernel ? "No kernel warnings or errors in the journal" : "The log is empty"} />}
+            search={t("system:log.search")}
+            empty={<StateView state="empty" title={t(kernel ? "system:log.noneOfKernel" : "system:log.empty")} />}
         />
     );
 }

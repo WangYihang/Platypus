@@ -11,6 +11,7 @@ import { authFetchOn } from "./auth";
 import { getActiveServerId } from "./servers";
 import { whileUploading } from "./upload-senders";
 import { type UploadContext, existingFile, fsPath, uploadInParts } from "./upload-parts";
+import { t } from "@/i18n";
 
 /** The server's part size. */
 const ONE_REQUEST_MAX = 8 * 1024 * 1024;
@@ -18,7 +19,7 @@ const ONE_REQUEST_MAX = 8 * 1024 * 1024;
 /** checkBytesWritten throws unless the host wrote all sent bytes. */
 function checkBytesWritten(written: number | undefined, sent: number): void {
     if (written !== sent) {
-        throw new Error(`the host confirmed ${written ?? 0} of ${sent} bytes; the file there may be incomplete`);
+        throw new Error(t("transfers:error.incomplete", { written: written ?? 0, sent }));
     }
 }
 
@@ -28,7 +29,7 @@ function checkBytesWritten(written: number | undefined, sent: number): void {
  */
 export async function uploadFile(opts: Omit<UploadContext, "serverId">): Promise<boolean> {
     const serverId = getActiveServerId();
-    if (!serverId) throw new Error("not logged in");
+    if (!serverId) throw new Error(t("common:error.notLoggedIn"));
     return whileUploading(() => upload({ ...opts, serverId }));
 }
 

@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { HOST_TAG_KEY_MAX, HOST_TAG_VALUE_MAX } from "@/lib/api";
+import { useT } from "@/i18n";
 
 export interface TagInput {
     key: string;
@@ -8,13 +9,14 @@ export interface TagInput {
 
 // TagFields are the two boxes of a new tag: key = value.
 export default function TagFields({ tag, onChange }: { tag: TagInput; onChange: (tag: TagInput) => void }) {
+    const t = useT();
     return (
         <div className="flex items-center gap-2">
             <Input
                 autoFocus
-                aria-label="Tag key"
-                placeholder="key"
-                title="Letters, digits and - _ . : /"
+                aria-label={t("hosts:tags.key")}
+                placeholder={t("hosts:tags.keyExample")}
+                title={t("hosts:tags.keyHint")}
                 maxLength={HOST_TAG_KEY_MAX}
                 value={tag.key}
                 onChange={(e) => onChange({ ...tag, key: e.target.value })}
@@ -22,8 +24,8 @@ export default function TagFields({ tag, onChange }: { tag: TagInput; onChange: 
             />
             <span className="text-text-muted">=</span>
             <Input
-                aria-label="Tag value"
-                placeholder="value, if any"
+                aria-label={t("hosts:tags.value")}
+                placeholder={t("hosts:tags.valueExample")}
                 maxLength={HOST_TAG_VALUE_MAX}
                 value={tag.value}
                 onChange={(e) => onChange({ ...tag, value: e.target.value })}

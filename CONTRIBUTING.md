@@ -50,11 +50,29 @@ the gate to run before pushing. Or, for whichever part you touched:
 | A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images and commit them |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
-| Swagger annotations | `task gen -- swagger`, and commit `docs/swagger.{yaml,json}`; then the Python client's checks |
+| The types of the REST API, and swagger annotations | `task gen -- swagger`, and commit `docs/` and `desktop/frontend/src/lib/api/schema.gen.ts`; then the Python client's checks. See [Types of the REST API](#types-of-the-rest-api) |
 | Config options | `task gen -- config`, and commit `docs/configuration.md` |
 
 CI runs the same things. Nothing here needs credentials or a network
 service — the e2e suite spins up its own servers and agents.
+
+## Types of the REST API
+
+They are written once, in Go. `task gen -- swagger` makes `docs/swagger.json`
+from them, and from that the TypeScript types of the web UI; the Python client
+is built from it too. So the Go type has to say everything:
+
+* **Always there or not**: a field without `omitempty` is always in an answer.
+  A field that a request may leave out has `omitempty`.
+* **null**: a pointer without `omitempty`, or a slice that can be nil, has
+  `extensions:"x-nullable"`.
+* **One of a few words**: list them, `enums:"open,resolved"`. On a slice they
+  are the values of its items.
+
+The tests of `internal/api` hold each answer they get against the description
+and fail with `docs/swagger.json is not true`. The files in
+`desktop/frontend/src/lib/api` give the types the names the UI uses; do not
+write one by hand there.
 
 ## What the linters are set to catch
 
@@ -62,7 +80,7 @@ Both linters are deliberately tuned to "real bugs, not style nits", and
 both configs say why in comments. Read them before adding a suppression.
 
 **Go** — `.golangci.yml`. `govet`, `staticcheck`, `ineffassign`,
-`unconvert`, `unused`, `errcheck`, `misspell`, `gosec`. Three gosec
+`unconvert`, `unused`, `errcheck`, `misspell`, `gosec`, `depguard`. Three gosec
 rules are off repo-wide with reasons in the config; everything else it
 reports is either fixed or carries a `//nolint:gosec` naming the rule
 and the justification. If you need a new suppression, write the reason
@@ -99,32 +117,52 @@ the smaller baseline; it refuses to grow unless `ALLOW_GROW=1`.
 
 ## Layout
 
-```
-cmd/            server, agent, and CLI entrypoints
-internal/       the actual implementation — see below
-pkg/            code intended to be importable from outside
-proto/          .proto sources; generated Go lands in pkg/proto
-desktop/        Wails app; its own go.mod, frontend/ is the React app
-e2e/            Playwright suite, runs against a real server + agent
-examples/       sample plugins
-sdk/python/     Python client, generated from docs/swagger.json
-docs/           guides (also shown on the website) + generated swagger
-website/        the official website, see docs/design/website.md
-scripts/        build-time staging tools, not shipped — including
-                package-desktop.sh, which turns a wails build into the
-                release artifact for one platform and has its own
-                .test.sh so all three OS branches can be exercised
-                without pushing a tag
-```
+To change
 
-Inside `internal/`, the pieces you're most likely to want:
-`agent/` (agent-side, including the WASM plugin host and its capability
-sandbox), `core/` (server-side session and link handling), `api/` (HTTP
-handlers), `storage/` (sqlite repos), `mesh/` (peer-to-peer links),
-`link/` (the yamux framing both ends share), `operations/` (the
-operation layer that REST and MCP both call; see
-[docs/contributing/operations.md](docs/contributing/operations.md)
-before adding an endpoint or tool), `authz/` (authorization).
+- **what the server does**: the three files of one area, for hosts
+  `internal/operations/ops_hosts.go` (the rule), `internal/storage/hosts.go`
+  (the data) and `internal/api/handler_hosts_v1.go` (the route). See
+  [Adding an operation](docs/contributing/operations.md).
+- **a page**: `desktop/frontend/src/pages`, the web UI of the server as well
+  as of the desktop app.
+- **what happens on a host**: `internal/agent`, or a plugin in
+  `examples/plugins/system`. The product ships those plugins, they are not
+  examples; they move to `plugins/` later.
+- **what both ends share**: `internal/link`, `internal/mesh`, `proto`.
+
+At the top:
+
+- `cmd`: the server, the agent and the command line
+- `internal`: nearly all of the Go code, see below
+- `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
+- `desktop`: the desktop app, a Go module of its own, and the web UI
+- `examples`: plugins
+- `sdk/python`: the Python client, generated from `docs/swagger.json`
+- `docs`: the guides and the API description
+- `website`: the official website, see [its design](docs/design/website.md)
+- `deploy`: Docker Compose, Helm, dashboards
+- `e2e`: browser tests against a real server and agent
+- `scripts`: tools to build, check and release
+
+In `internal`, besides `agent`:
+
+- a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
+- who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
+- keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
+- connections: `link`, `mesh`, `core`, `session`, `cluster`, `drain`
+- facts about a host: `inventory` collects them, `hostaudit` judges them;
+  `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
+  `gitrepos`, `hardware`, `neighbours`, `networksecurity`, `packageaudit`,
+  `sshaudit` hold one kind each
+- watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `notify`,
+  `hostreport`, `activity`
+- plugins and shipped files: `server`, `plugincompat`, `resumable`, `releases`,
+  `bundled`
+- logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
+- the rest: `app`, `settings`, `utils`, `apierror`, `httpgzip`, `llm`,
+  `ipinfo`, `geoplace`, `recording`, `zmodem`
+
+`.golangci.yml` says which of these may not import each other.
 
 ## Commits and pull requests
 

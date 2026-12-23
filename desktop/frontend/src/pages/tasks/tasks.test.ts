@@ -21,6 +21,7 @@ import {
 
 const task = (counts: BulkTask["counts"], over: Partial<BulkTask> = {}): BulkTask => ({
     id: "t1",
+    project_id: "p1",
     kind: "exec",
     title: "sh -c uptime",
     state: "finished",
@@ -128,9 +129,9 @@ describe("what became of a host", () => {
 
     it("follows an agent upgrade", () => {
         expect(
-            hostSentence("agent_upgrade", host("running", { upgrade: { phase: "PHASE_DOWNLOAD", bytes_done: 1, bytes_total: 4 } })),
+            hostSentence("agent_upgrade", host("running", { upgrade: { status: "in_progress", phase: "PHASE_DOWNLOAD", bytes_done: 1, bytes_total: 4 } })),
         ).toBe("Download, 25%");
-        expect(hostSentence("agent_upgrade", host("succeeded", { upgrade: { phase: "", resolved_version: "2.6.0" } }))).toBe(
+        expect(hostSentence("agent_upgrade", host("succeeded", { upgrade: { status: "exited", phase: "", resolved_version: "2.6.0" } }))).toBe(
             "Installed 2.6.0. The agent restarts with it.",
         );
     });

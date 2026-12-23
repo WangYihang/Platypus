@@ -3,10 +3,11 @@ import { useState } from "react";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import FormDialog from "@/components/FormDialog";
 import { type BulkTask, retryBulkTask } from "@/lib/api";
-import { plural } from "@/pages/fleet/agentUpgrades";
+
 import TypedCount, { countTyped } from "@/pages/fleet/bulk/TypedCount";
 
 import { type HostOutcome, outcomeStates, retryChoices } from "./tasks";
+import { useT } from "@/i18n";
 
 // RetryDialog repeats a finished task on the hosts of the chosen outcomes,
 // as a new task.
@@ -21,6 +22,7 @@ export default function RetryDialog({
     onClose: () => void;
     onRetried: (next: BulkTask) => void;
 }) {
+    const t = useT();
     const choices = retryChoices(task);
     const [ticked, setTicked] = useState(() => new Set(choices.filter((c) => c.ticked).map((c) => c.outcome)));
     const [typed, setTyped] = useState("");
@@ -37,9 +39,9 @@ export default function RetryDialog({
         <FormDialog
             open
             onOpenChange={(o) => !o && onClose()}
-            title="Retry this task"
-            description="It starts a new task with the same request, on the hosts:"
-            submitLabel={`Retry on ${plural(n, "host")}`}
+            title={t("tasks:retry.title")}
+            description={t("tasks:retry.description")}
+            submitLabel={t("tasks:retry.submit", { count: n })}
             submitDisabled={n === 0 || (command && !countTyped(n, typed))}
             destructive={command}
             onSubmit={async () => {
@@ -53,7 +55,7 @@ export default function RetryDialog({
                     <div key={c.outcome}>
                         <CheckboxLabel checked={ticked.has(c.outcome)} onChange={(on) => toggle(c.outcome, on)}>
                             <span className="text-text-primary">
-                                {c.label} ({c.count})
+                                {t("tasks:retry.choice", { hosts: c.label, n: c.count })}
                             </span>
                         </CheckboxLabel>
                         {c.warning && <p className="pl-6 text-sm text-warning">{c.warning}</p>}

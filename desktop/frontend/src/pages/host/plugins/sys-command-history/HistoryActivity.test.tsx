@@ -38,6 +38,9 @@ function renderActivity() {
     );
 }
 
+const PAGE = { limit: 200, offset: 0, redaction: "none" as const };
+const KIND = { kind: "command_history" as const, plugin_id: "com.platypus.sys-command-history-linux", interval_seconds: 86400 };
+
 describe("<HistoryActivity>", () => {
     beforeEach(() => {
         vi.mocked(listHostCommandHistory).mockReset();
@@ -63,6 +66,7 @@ describe("<HistoryActivity>", () => {
                     last_seen_at_unix: 1700000100,
                 },
             ],
+            ...PAGE,
             total: 1,
         });
 
@@ -77,6 +81,7 @@ describe("<HistoryActivity>", () => {
     it("shows an empty state when nothing has been recorded", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
             items: [],
+            ...PAGE,
             total: 0,
         });
         renderActivity();
@@ -97,6 +102,7 @@ describe("<HistoryActivity>", () => {
     it("says when the policy masked secrets", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
             items: [],
+            ...PAGE,
             total: 0,
             redaction: "policy",
             masked_values: 3,
@@ -108,6 +114,7 @@ describe("<HistoryActivity>", () => {
     it("shows the collection status and the last error", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
             items: [],
+            ...PAGE,
             total: 0,
         });
         const now = Math.floor(Date.now() / 1000);
@@ -118,7 +125,7 @@ describe("<HistoryActivity>", () => {
             policy_mode: "full",
             kinds: [
                 {
-                    kind: "command_history",
+                    ...KIND,
                     auto_collect: true,
                     last_attempt_unix: now - 60,
                     last_success_unix: now - 3600,
@@ -140,6 +147,7 @@ describe("<HistoryActivity>", () => {
     it("lists what the last collection could not read", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
             items: [],
+            ...PAGE,
             total: 0,
         });
         const now = Math.floor(Date.now() / 1000);
@@ -150,7 +158,7 @@ describe("<HistoryActivity>", () => {
             policy_mode: "full",
             kinds: [
                 {
-                    kind: "command_history",
+                    ...KIND,
                     auto_collect: true,
                     last_attempt_unix: now - 60,
                     last_success_unix: now - 60,
@@ -170,6 +178,7 @@ describe("<HistoryActivity>", () => {
     it("explains a collector held back from an old agent", async () => {
         vi.mocked(listHostCommandHistory).mockResolvedValue({
             items: [],
+            ...PAGE,
             total: 0,
         });
         vi.mocked(getInventoryStatus).mockResolvedValue({
@@ -179,13 +188,12 @@ describe("<HistoryActivity>", () => {
             policy_mode: "full",
             kinds: [
                 {
-                    kind: "command_history",
+                    ...KIND,
                     auto_collect: true,
                     last_attempt_unix: 0,
                     last_success_unix: 0,
                     consecutive_failures: 0,
                     next_run_unix: 0,
-                    plugin_id: "com.platypus.sys-command-history-linux",
                     held_back: {
                         version: "1.0.0",
                         reason: "needs agent upgrade: missing host_fs_listdir_page",

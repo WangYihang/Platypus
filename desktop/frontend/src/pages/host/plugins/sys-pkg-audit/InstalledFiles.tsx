@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import Section from "@/components/Section";
@@ -11,8 +12,9 @@ import { useTableState } from "@/lib/useTableState";
 import type { PluginUIProps } from "../registry";
 import AuditTable from "../shared/AuditTable";
 import CollectNow from "../shared/CollectNow";
-import { FILE_COLUMNS, type FileRow } from "./packageAuditColumns";
+import { type FileRow, fileColumns } from "./packageAuditColumns";
 import { usePackageSummary } from "./usePackageSummary";
+import { locale, useT } from "@/i18n";
 
 const NONE = [] as const;
 const text = "text-xs text-text-secondary wrap-anywhere";
@@ -26,26 +28,30 @@ export default function InstalledFiles({
     /** How many of the changed files are stored. */
     listed: number;
 }) {
+    const t = useT();
     const { projectID, hostID } = host;
     const queryClient = useQueryClient();
     const queryKey = qk.hostPackageAudit(projectID, hostID);
     // A search of its own: ?q= is the updates'.
     const state = useTableState(NONE, undefined, "file");
+    const columns = useMemo(() => fileColumns(t), [t]);
     const summary = usePackageSummary(host).data;
     if (!summary) return null; // the summary above says why
     const check = summary.items.find((i) => i.file_check)?.file_check;
     return (
         <Section
-            title="Changed programs and libraries"
+            title={t("system:packageAudit.files.title")}
             aside={
                 <CollectNow
                     projectID={projectID}
                     hostID={hostID}
-                    label="Check files"
+                    label={t("system:packageAudit.files.check")}
                     collect={() => packageAudit.checkFiles(projectID, hostID)}
                     done={(res) => {
                         void queryClient.invalidateQueries({ queryKey });
-                        return `Files checked, ${res.changed_total || "none"} changed`;
+                        return t(res.changed_total ? "system:packageAudit.files.checkedSome" : "system:packageAudit.files.checkedNone", {
+                            n: res.changed_total,
+                        });
                     }}
                 />
             }
@@ -62,10 +68,10 @@ export default function InstalledFiles({
                     list={(...args) => packageAudit.list(...args) as Promise<AuditPage<FileRow>>}
                     filter={{ type: ["changed_file"] }}
                     state={state}
-                    columns={FILE_COLUMNS}
+                    columns={columns}
                     rowID={({ changed_file: f }) => f.path}
-                    search="Search path"
-                    empty={<StateView state="empty" title="No changed files found" />}
+                    search={t("system:packageAudit.files.search")}
+                    empty={<StateView state="empty" title={t("system:packageAudit.files.none")} />}
                 />
             )}
         </Section>
@@ -73,10 +79,11 @@ export default function InstalledFiles({
 }
 
 function CheckResult({ check, listed }: { check?: PackageFileCheck; listed: number }) {
+    const t = useT();
     if (!check) {
         return (
             <p className={text}>
-                Not checked yet. The package manager compares every installed file with its checksum, which can take over a minute.
+                {t("system:packageAudit.files.notChecked")}
             </p>
         );
     }
@@ -85,17 +92,17 @@ function CheckResult({ check, listed }: { check?: PackageFileCheck; listed: numb
         <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {check.changed_total > 0 ? (
                 <Badge dot tone="warning">
-                    {check.changed_total} changed
+                    {t("system:packageAudit.files.changed", { n: check.changed_total })}
                 </Badge>
             ) : (
                 <Badge dot tone={check.not_read ? "neutral" : "success"}>
-                    None found
+                    {t("system:packageAudit.files.noneFound")}
                 </Badge>
             )}
             <span className={text}>
-                <span title={checked.toLocaleString()}>Checked {fromNow(checked)}</span>
-                {check.changed_total > listed && ` · the first ${listed} are listed`}
-                {check.not_read > 0 && ` · ${check.not_read} could not be read`}
+                <span title={checked.toLocaleString(locale())}>{t("system:packageAudit.files.checked", { when: fromNow(checked) })}</span>
+                {check.changed_total > listed && ` · ${t("system:shared.firstListed", { n: listed })}`}
+                {check.not_read > 0 && ` · ${t("system:packageAudit.files.notRead", { n: check.not_read })}`}
             </span>
         </div>
     );

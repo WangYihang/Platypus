@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Alert } from "@/components/ui/alert";
 import { hostHref } from "@/layout/nav";
 import { hostName } from "@/lib/hostName";
+import { useT } from "@/i18n";
 
 // EnrollmentWaitBanner is the "did my agent show up yet?" affordance
 // shown above Fleet after a user has just generated an install
@@ -39,6 +40,7 @@ type State = { kind: "waiting" | "stale" } | { kind: "arrived"; newHosts: Host[]
 const NEWEST = { sort: "first_seen", desc: true };
 
 export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) {
+    const t = useT();
     const [params, setParams] = useSearchParams();
     const active = params.get("await") === "enroll";
 
@@ -100,12 +102,12 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
                 tone="success"
                 title={
                     state.newHosts.length === 1
-                        ? `Agent ${label} enrolled`
-                        : `${state.newHosts.length} agents enrolled`
+                        ? t("enrollment:wait.one", { host: label })
+                        : t("enrollment:wait.many", { n: state.newHosts.length })
                 }
                 action={
                     <Button asChild size="sm">
-                        <Link to={hostHref(projectSlug, first.id)}>Open host</Link>
+                        <Link to={hostHref(projectSlug, first.id)}>{t("enrollment:wait.open")}</Link>
                     </Button>
                 }
                 onDismiss={dismiss}
@@ -118,8 +120,8 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
             <Frame
                 tone="warning"
                 icon={<Clock className="text-warning" />}
-                title="Still waiting for an agent"
-                description="No new host has dialled back yet. Re-run the install command on the target machine, or check that the network can reach this server."
+                title={t("enrollment:wait.stale")}
+                description={t("enrollment:wait.staleHint")}
                 onDismiss={dismiss}
             />
         );
@@ -129,8 +131,8 @@ export default function EnrollmentWaitBanner({ projectID, projectSlug }: Props) 
         <Frame
             tone="info"
             icon={<Spinner className="text-info" />}
-            title="Waiting for an agent to enroll"
-            description="Run the install command on the target machine. New hosts appear here automatically, usually within 10 seconds."
+            title={t("enrollment:wait.waiting")}
+            description={t("enrollment:wait.waitingHint")}
             onDismiss={dismiss}
         />
     );
@@ -151,6 +153,7 @@ function Frame({
     action?: React.ReactNode;
     onDismiss: () => void;
 }) {
+    const t = useT();
     return (
         <div className="px-4 pt-3 md:px-8">
             <Alert
@@ -161,7 +164,7 @@ function Frame({
                 action={
                     <div className="flex items-center gap-1">
                         {action}
-                        <Button size="icon-sm" variant="ghost" aria-label="Dismiss" onClick={onDismiss}>
+                        <Button size="icon-sm" variant="ghost" aria-label={t("common:actions.dismiss")} onClick={onDismiss}>
                             <X />
                         </Button>
                     </div>

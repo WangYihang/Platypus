@@ -28,7 +28,7 @@ export const JUST_NOW_MS = 5_000;
 
 // fromNowPrecise renders a timestamp as a two-unit relative time —
 // "1d 23h ago", "24m 12s ago", "3h 5m ago", or "in 2h 10m" for a future
-// time — so a cell is more precise than dayjs's single-unit "a day ago"
+// time, but "3h ago" for 3h 7s — so a cell is more precise than dayjs's single-unit "a day ago"
 // (#494). Anything within JUST_NOW_MS reads "just now", and missing or
 // unparseable input reads "—". `now` is injectable for deterministic
 // tests.
@@ -41,7 +41,7 @@ export function fromNowPrecise(
     if (!Number.isFinite(at)) return "—";
     const deltaMs = now.getTime() - at;
     if (Math.abs(deltaMs) < JUST_NOW_MS) return t("common:time.justNow");
-    const time = formatSeconds(Math.floor(Math.abs(deltaMs) / 1000));
+    const time = units(Math.floor(Math.abs(deltaMs) / 1000), true);
     return t(deltaMs >= 0 ? "common:time.ago" : "common:time.in", { time });
 }
 
@@ -118,9 +118,14 @@ export function formatSeconds(secs: number | null | undefined): string {
     if (!Number.isFinite(secs)) return "—";
     const n = Math.floor(secs);
     if (n < 0) return "—";
-    if (n === 0) return duration("s", 0);
+    return units(n, false);
+}
 
-    const units: Array<[unit: DurationUnit, size: number]> = [
+/** The two largest units of a number of seconds. With nextOnly the second
+ *  one only if it is the next smaller one: nobody needs the seconds of
+ *  "3h 7s ago". */
+function units(n: number, nextOnly: boolean): string {
+    const all: Array<[unit: DurationUnit, size: number]> = [
         ["w", 7 * 24 * 60 * 60],
         ["d", 24 * 60 * 60],
         ["h", 60 * 60],
@@ -129,17 +134,13 @@ export function formatSeconds(secs: number | null | undefined): string {
     ];
     const parts: string[] = [];
     let rem = n;
-    for (const [unit, size] of units) {
+    for (const [unit, size] of all) {
         if (parts.length >= 2) break;
         const v = Math.floor(rem / size);
         if (v > 0) {
             parts.push(duration(unit, v));
             rem -= v * size;
-        } else if (parts.length > 0) {
-            // Once we've emitted a larger unit, skip zeros until we
-            // find the next non-zero or run out.
-            continue;
-        }
+        } else if (nextOnly && parts.length > 0) break;
     }
     return parts.join(" ") || duration("s", 0);
 }

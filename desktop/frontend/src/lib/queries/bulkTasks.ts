@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { type BulkTaskQuery, getBulkTask, listBulkTasks } from "@/lib/api";
+import { type BulkTask, type BulkTaskQuery, getBulkTask, listBulkTasks } from "@/lib/api";
 import { type BulkTaskUpdatedPayload, NotifyEvent, onNotify } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
 
@@ -49,4 +49,9 @@ export function useBulkTask(projectID: string, taskID: string) {
         queryFn: () => getBulkTask(projectID, taskID),
         refetchInterval: (q) => (q.state.data?.state === "finished" ? false : TASK_POLL_MS),
     });
+}
+
+/** How many hosts are done. */
+export function hostsDone(task: BulkTask): number {
+    return task.hosts - (task.counts.queued ?? 0) - (task.counts.running ?? 0);
 }

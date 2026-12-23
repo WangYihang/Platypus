@@ -10,6 +10,7 @@ import {
     transferPace,
 } from "@/lib/transferPace";
 import { TERMINAL_STATUSES, type TransferItem, formatBytesPerSec } from "@/lib/transfers";
+import { useT } from "@/i18n";
 
 const SamplesContext = createContext<TransferSamples>({});
 
@@ -48,13 +49,14 @@ export function TotalPace({ rows }: { rows: TransferItem[] }) {
 
 // The line keeps its height while there is nothing to say.
 function PaceText({ pace: { speed, secondsLeft, stalled } }: { pace: Pace }) {
+    const t = useT();
     return (
         <span
             data-testid="transfer-pace"
             className={cn("inline-block min-h-lh whitespace-nowrap tabular-nums", stalled && "text-warning")}
         >
             {stalled
-                ? "Stalled"
+                ? t("transfers:stalled")
                 : [speed && formatBytesPerSec(speed), secondsLeft !== null && formatTimeLeft(secondsLeft)]
                       .filter(Boolean)
                       .join(" · ")}

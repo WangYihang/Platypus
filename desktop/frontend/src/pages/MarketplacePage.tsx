@@ -18,10 +18,11 @@ import {
 } from "../lib/api/marketplace";
 import { MARKETPLACE_DOCS_URL } from "../lib/docsLinks";
 import { humanizeError } from "../lib/humanizeError";
-import { MARKETPLACE_SEARCH_PLACEHOLDER, TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
+import { TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PageShell from "@/components/PageShell";
+import { locale, useT } from "@/i18n";
 
 // /marketplace — global page (not project-scoped) listing plugins
 // from the server's cached marketplace catalog. The cache is a
@@ -32,6 +33,7 @@ import PageShell from "@/components/PageShell";
 //
 // Installing starts from a host's Plugins view.
 export default function MarketplacePage() {
+    const t = useT();
     const [query, setQuery] = useState("");
     const queryClient = useQueryClient();
 
@@ -51,7 +53,7 @@ export default function MarketplacePage() {
 
     const refresh = useMutation({
         mutationFn: refreshCatalog,
-        onSuccess: (count) => toast.success(`Marketplace synced: ${count} plugin versions`),
+        onSuccess: (count) => toast.success(t("plugins:market.synced", { n: count })),
         onError: (err) => toast.error(humanizeError(err)),
         // A failed sync is recorded too.
         onSettled: () => queryClient.invalidateQueries({ queryKey: ["marketplace"] }),
@@ -60,13 +62,13 @@ export default function MarketplacePage() {
     const listed = plugins.data && plugins.data.length > 0;
     return (
         <PageShell
-            title="Marketplace"
-            subtitle={status.data?.configured && "Community plugins from the plugin index. Install them from a host's Plugins view."}
+            title={t("layout:nav.marketplace")}
+            subtitle={status.data?.configured && t("plugins:market.subtitle")}
             actions={
                 status.data?.configured && (
                     <Button size="sm" variant="outline" onClick={() => refresh.mutate()} loading={refresh.isPending}>
                         <CloudDownload />
-                        Sync index
+                        {t("plugins:market.sync")}
                     </Button>
                 )
             }
@@ -75,7 +77,7 @@ export default function MarketplacePage() {
 
             {(listed || query) && (
                 <Input
-                    placeholder={MARKETPLACE_SEARCH_PLACEHOLDER}
+                    placeholder={t("plugins:search")}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                 />
@@ -84,14 +86,14 @@ export default function MarketplacePage() {
             {!plugins.data || !status.data ? (
                 <StateView
                     state="loading"
-                    what="the marketplace"
+                    what={t("plugins:market.what")}
                     error={plugins.error ?? status.error}
                     onRetry={() => queryClient.invalidateQueries({ queryKey: ["marketplace"] })}
                 />
             ) : listed ? (
                 <PluginList plugins={plugins.data} />
             ) : query ? (
-                <StateView state="no-match" what="plugins" onClear={() => setQuery("")} />
+                <StateView state="no-match" what={t("plugins:plugins")} onClear={() => setQuery("")} />
             ) : (
                 <NoPlugins {...status.data} />
             )}
@@ -101,27 +103,27 @@ export default function MarketplacePage() {
 
 // NoPlugins says why the marketplace is empty.
 function NoPlugins({ configured, status }: MarketplaceStatus) {
+    const t = useT();
     if (!configured) {
         return (
             <StateView
                 state="empty"
                 icon={<Store />}
-                title="No plugin marketplace is set up"
+                title={t("plugins:market.off.title")}
                 description={
                     <div className="grid gap-2">
                         <p>
-                            You do not need one for the built-in plugins: they are installed on hosts automatically. Find them
-                            under Plugins on a host’s page. A plugin you built is installed there too, with Install from files.
+                            {t("plugins:market.off.notNeeded")}
                         </p>
                         <p>
-                            To list plugins here, a server admin sets the address of a plugin index with PLATYPUS_PLUGIN_INDEX.
+                            {t("plugins:market.off.how")}
                         </p>
                     </div>
                 }
                 action={
                     <Button asChild size="sm" variant="outline">
                         <a href={MARKETPLACE_DOCS_URL} target="_blank" rel="noopener noreferrer">
-                            How to set one up
+                            {t("plugins:market.off.docs")}
                         </a>
                     </Button>
                 }
@@ -132,8 +134,8 @@ function NoPlugins({ configured, status }: MarketplaceStatus) {
         return (
             <StateView
                 state="empty"
-                title="Not synced yet"
-                description="The server has not fetched the plugin index yet. Press Sync index to fetch it now."
+                title={t("plugins:market.never.title")}
+                description={t("plugins:market.never.hint")}
             />
         );
     }
@@ -143,7 +145,7 @@ function NoPlugins({ configured, status }: MarketplaceStatus) {
             <StateView
                 state="empty"
                 icon={<CircleAlert className="text-danger" />}
-                title="Could not fetch the plugin index"
+                title={t("plugins:market.failed")}
                 description={<span className="wrap-anywhere">{status.last_error || status.last_status}</span>}
             />
         );
@@ -151,15 +153,16 @@ function NoPlugins({ configured, status }: MarketplaceStatus) {
     return (
         <StateView
             state="empty"
-            title="No plugins yet"
-            description={`The plugin index lists none. Last synced ${syncedAt(status)}.`}
+            title={t("plugins:market.empty.title")}
+            description={t("plugins:market.empty.hint", { time: syncedAt(status) })}
         />
     );
 }
 
-const syncedAt = (status: MarketplaceRefreshStatus) => new Date(status.last_fetched_unix * 1000).toLocaleString();
+const syncedAt = (status: MarketplaceRefreshStatus) => new Date(status.last_fetched_unix * 1000).toLocaleString(locale());
 
 function RefreshStatusLine({ status }: Pick<MarketplaceStatus, "status">) {
+    const t = useT();
     if (status === "never_synced") return null;
     const ok = status.last_status === "ok";
     return (
@@ -171,13 +174,13 @@ function RefreshStatusLine({ status }: Pick<MarketplaceStatus, "status">) {
                 gap: space[1],
             }}
         >
-            <span>Last sync: {syncedAt(status)}</span>
+            <span>{t("plugins:market.lastSync", { time: syncedAt(status) })}</span>
             <span>•</span>
-            <span>{status.plugin_count} plugin versions</span>
+            <span>{t("plugins:market.versions", { n: status.plugin_count })}</span>
             {!ok && (
                 <>
                     <span>•</span>
-                    <span>error: {status.last_error || status.last_status}</span>
+                    <span>{t("plugins:market.error", { error: status.last_error || status.last_status })}</span>
                 </>
             )}
         </div>
@@ -208,6 +211,7 @@ function PluginList({ plugins }: { plugins: MarketplacePlugin[] }) {
 }
 
 function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
+    const t = useT();
     return (
         <li
             style={{
@@ -267,7 +271,7 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                         marginTop: space[1],
                     }}
                 >
-                    {plugin.capabilities.map((c) => (
+                    {plugin.capabilities?.map((c) => (
                         <span
                             key={c}
                             style={{
@@ -292,7 +296,7 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                         marginTop: space[1],
                     }}
                 >
-                    <span>{plugin.author || "unknown"}</span>
+                    <span>{plugin.author || t("plugins:market.noAuthor")}</span>
                     {plugin.license && <span>{plugin.license}</span>}
                 </div>
             </Link>

@@ -37,6 +37,7 @@ import { hostColumns } from "./hostColumns";
 import HostsViewSwitch from "./HostsViewSwitch";
 import PendingHosts from "./PendingHosts";
 import PluginUpdatesPanel from "./PluginUpdatesPanel";
+import { useT } from "@/i18n";
 
 // HostsView is the host list, with what needs an admin's attention in it.
 export default function HostsView() {
@@ -50,6 +51,7 @@ export default function HostsView() {
 }
 
 function HostsTable() {
+    const t = useT();
     const project = useCurrentProject();
     const { can } = useAccess(project.id);
     const pollMs = useFleetPollMs();
@@ -60,8 +62,8 @@ function HostsTable() {
     const { data: upgrades } = useAgentUpgradeSummary(project.id);
     const bulk = useBulkActions(project.id);
     const columns = useMemo(
-        () => hostColumns({ values, upgrades, tags: filters.tag, onToggleTag: (tag) => toggleFilter("tag", tag) }),
-        [values, upgrades, filters.tag, toggleFilter],
+        () => hostColumns({ t, values, upgrades, tags: filters.tag, onToggleTag: (tag) => toggleFilter("tag", tag) }),
+        [t, values, upgrades, filters.tag, toggleFilter],
     );
 
     const query = hostListQuery(state);
@@ -83,7 +85,7 @@ function HostsTable() {
                 loadAll={loadAll}
                 rowID={hostID}
                 rowHref={(h) => hostHref(project.slug, h.id)}
-                search="Search name, OS or IP"
+                search={t("hosts:search")}
                 selection={{
                     label: hostName,
                     actions: (hosts) => (
@@ -122,6 +124,7 @@ function HostsTable() {
 
 // CompareButton opens the selected hosts side by side.
 function CompareButton({ slug, hosts }: { slug: string; hosts: readonly Host[] }) {
+    const t = useT();
     const navigate = useNavigate();
     const fits = hosts.length >= MIN_COMPARE_HOSTS && hosts.length <= MAX_COMPARE_HOSTS;
     return (
@@ -129,11 +132,11 @@ function CompareButton({ slug, hosts }: { slug: string; hosts: readonly Host[] }
             size="sm"
             variant="outline"
             disabled={!fits}
-            title={fits ? undefined : `Select ${MIN_COMPARE_HOSTS} to ${MAX_COMPARE_HOSTS} hosts to compare them`}
+            title={fits ? undefined : t("hosts:compare.hint", { min: MIN_COMPARE_HOSTS, max: MAX_COMPARE_HOSTS })}
             onClick={() => void navigate(compareHref(slug, hosts.map(hostID)))}
         >
             <Columns3 />
-            Compare
+            {t("hosts:compare.do")}
         </Button>
     );
 }
@@ -142,14 +145,15 @@ const hostID = (h: Host) => h.id;
 const sum = (facets: HostFacet[]) => facets.reduce((n, f) => n + f.count, 0);
 
 function NoHosts({ projectID, pending }: { projectID: string; pending: boolean }) {
+    const t = useT();
     const { can } = useAccess(projectID);
     if (pending) {
         return (
             <StateView
                 state="empty"
                 icon={<Monitor />}
-                title="No approved hosts yet"
-                description="A host is listed here, and its agent may connect, once an admin approves it."
+                title={t("hosts:none.approved")}
+                description={t("hosts:none.approvedHint")}
             />
         );
     }
@@ -157,8 +161,8 @@ function NoHosts({ projectID, pending }: { projectID: string; pending: boolean }
         <StateView
             state="empty"
             icon={<Monitor />}
-            title="No hosts yet"
-            description="A host appears here once its agent enrolls into this project. Generate an install command or an enrollment token, then run the agent on the target machine."
+            title={t("hosts:none.title")}
+            description={t("hosts:none.hint")}
             action={can("hosts:enroll") && <EnrollAgentButton />}
         />
     );

@@ -44,9 +44,10 @@ type HostTagView struct {
 // client can show or hide its edit controls; the edit operations
 // still enforce it.
 type HostAnnotationsResult struct {
-	Note    HostNoteView  `json:"note"`
-	Tags    []HostTagView `json:"tags"`
-	CanEdit bool          `json:"can_edit"`
+	Note HostNoteView  `json:"note"`
+	Tags []HostTagView `json:"tags"`
+	// Whether the caller holds hosts:annotate on this host.
+	CanEdit bool `json:"can_edit"`
 }
 
 // HostAnnotationsRequest names the host whose annotations to read.

@@ -1,0 +1,78 @@
+{
+    "map": {
+        "source": "位置是按 IP 地址估计的，只是大概；主机经过代理或 VPN 时，显示的是出口的位置。数据：GeoNames、Natural Earth。",
+        "what": "地图",
+        "noDatabase": "没有安装位置库",
+        "noDatabaseWhy": "地图用 ip2region 数据库按 IP 地址查找主机的位置。服务端第一次启动时会下载它；如果不能上网，把 ip2region_v4.xdb 和 ip2region_v6.xdb 放到数据目录的 geo 文件夹里，再重启服务端。",
+        "label": "主机地图。方向键移动，加号和减号缩放，0 显示所有主机。",
+        "projection": "地图样式",
+        "flat": "平面",
+        "globe": "地球仪",
+        "showAll": "显示所有主机"
+    },
+    "elsewhere": {
+        "noAddress": "没有公网地址",
+        "noAddressWhy": "服务端看不到这些主机的公网地址。",
+        "unknown": "位置未知",
+        "unknownWhy": "位置库里没有它们的地址。",
+        "title": "不在地图上"
+    },
+    "places": {
+        "title": "地点",
+        "close_other": "{{count}} 个相邻的地点",
+        "count_other": "{{count}} 个地点",
+        "none": "没有一台主机的地址能查到位置。",
+        "more": "显示更多",
+        "all": "所有地点",
+        "dismiss": "关闭地点列表",
+        "online": "{{online}} / {{all}} 在线",
+        "this": "这个地点",
+        "hostsWhat": "主机",
+        "gone": "这里已经没有主机了",
+        "hostsIn": "{{place}}：主机",
+        "countryOnly": "只能确定国家",
+        "cityUnknown": "城市未知",
+        "hosts_other": "{{count}} 台主机，{{online}} 台在线",
+        "andMore_other": "{{place}}和另外 {{count}} 个地点"
+    },
+    "graph": {
+        "server": "服务端",
+        "showAll": "显示全部",
+        "arranging": "正在排列 {{n}} 台主机…",
+        "dots": "主机超过 {{n}} 台，每台显示为一个点。",
+        "failed": "无法按连接关系排列主机，改为围着服务端排成圆环：到服务端经过的连接越少，越靠里。",
+        "tooMany": "主机超过 {{n}} 台时不按连接关系排列，而是围着服务端排成圆环：到服务端经过的连接越少，越靠里。",
+        "what": "拓扑",
+        "none": "拓扑里还没有主机",
+        "noneHint": "主机注册后就会出现在这里。",
+        "label": "拓扑图：{{hosts}}，{{links}}",
+        "links_other": "{{count}} 条 mesh 连接",
+        "openHost": "打开主机"
+    },
+    "link": {
+        "up": "已连接",
+        "down": "已断开",
+        "rtt": "往返 {{n}} 毫秒",
+        "bytesIn": "接收总量",
+        "bytesOut": "发送总量",
+        "messagesIn": "接收消息数",
+        "messagesOut": "发送消息数",
+        "lastHour": "最近 1 小时",
+        "reload": "重新加载",
+        "load": "加载",
+        "noSamples": "这段时间没有记录。"
+    },
+    "machine": {
+        "connected": "已连接",
+        "notConnected": "未连接",
+        "sessions": "{{n}} 个进行中的会话",
+        "info": "主机信息",
+        "os": "操作系统",
+        "kernel": "内核",
+        "lastSeen": "最近在线",
+        "memory": "内存总量",
+        "uptime": "运行时间",
+        "hours": "{{n}} 小时",
+        "hardware": "硬件"
+    }
+}

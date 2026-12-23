@@ -167,10 +167,13 @@ $out = Get-ScheduledTask | ForEach-Object {
     }
     $lastRun = 0; $lastResult = 0; $nextRun = 0
     if ($info -ne $null) {
-        if ($info.LastRunTime -ne $null -and $info.LastRunTime.Year -gt 1700) {
+        # A task that never ran has a date of November 1999.
+        if ($info.LastRunTime -ne $null -and $info.LastRunTime.Year -ge 2000) {
             $lastRun = [int][double]::Parse(($info.LastRunTime.ToUniversalTime().Subtract([datetime]'1970-01-01').TotalSeconds.ToString()))
         }
-        if ($info.LastTaskResult -ne $null) { $lastResult = [int]$info.LastTaskResult }
+        # An unsigned HRESULT; [int] throws on a failed one, which ended
+        # the pipeline with an empty list and exit code 0.
+        if ($info.LastTaskResult -ne $null) { $lastResult = [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32]$info.LastTaskResult), 0) }
         if ($info.NextRunTime -ne $null -and $info.NextRunTime.Year -gt 1700) {
             $nextRun = [int][double]::Parse(($info.NextRunTime.ToUniversalTime().Subtract([datetime]'1970-01-01').TotalSeconds.ToString()))
         }
@@ -326,6 +329,13 @@ mod tests {
     }
 
     // ---- parse_powershell_output ----
+
+    #[test]
+    fn failed_result_does_not_end_the_script() {
+        assert!(!PS_SCRIPT.contains("[int]$info.LastTaskResult"));
+        let v = parse_powershell_output(r#"[{"taskName":"x","taskPath":"\\","lastResult":-1}]"#);
+        assert_eq!(v[0].last_result, -1);
+    }
 
     #[test]
     fn parse_array_output() {

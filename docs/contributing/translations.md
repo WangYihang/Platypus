@@ -46,7 +46,11 @@ type `TextKey`, or make the table in a function.
   names `hosts`. For large numbers pass the written number as well:
   `t("hosts:found", { count, n: count.toLocaleString(locale("en-US")) })`.
 - A component that is given a noun and builds sentences around it does not
-  work in both languages. Give it the sentences.
+  work in both languages. Give it the sentences. The exceptions are the
+  shared tables and `StateView`: a table takes one of the nouns in
+  `common.json`, `noun="SSH key"`, and `lib/nouns` counts them,
+  `counted(t, "host", n)`; `what` of `StateView` is a text that also reads
+  well in 正在加载主机…, 无法加载主机 and 你无权查看主机.
 
 ## Numbers, dates and lists
 
@@ -60,8 +64,23 @@ type `TextKey`, or make the table in a function.
 The server, the agent and plugins answer in English, and the UI has words for
 the values it knows: `word("security:severity", finding.severity)` looks up a
 code, state, category or id, and shows the value itself, or the text of the
-server given as the third argument, if there are none. Never compare or
-translate by the English text.
+server given as the third argument, if there are none. Whole sentences of the
+server, such as the descriptions of the permissions, go through
+`translated(group, id, sent)`: English always shows what was sent. Never
+compare or translate by the English text.
+
+Security findings have their Chinese in `findings.json`, by their id; there is
+no such file in English. `lib/findingText` reads it, and keeps the text of the
+server for an id it does not know. In an id `*` stands for a part that differs:
+`kernel.mitigations.*` is for each vulnerability, `*.jwt` is the title of that
+kind of secret wherever it was found. After a change of a rule in Go or of a
+finding in the plugins `sys-security` and `sys-config-audit`:
+
+1. `go test ./scripts/finding_texts` names the texts that changed. Correct
+   their Chinese, with the same commands, paths, values and conditions: a wrong
+   remedy does harm.
+2. `go test ./scripts/finding_texts -update` keeps the English it was written
+   from, in `scripts/finding_texts/english.json`.
 
 ## What stays as it is
 
@@ -76,10 +95,14 @@ few other cases a comment on the line or above it says why:
 - `tsc` fails on a key that does not exist.
 - `src/i18n/texts.test.ts`: both languages have the same keys, values, tags and
   plural forms, every key is used, and every page loads its namespaces.
-- `src/i18n/visibleText.test.ts` finds text written in the code.
-  `src/i18n/untranslated.json` lists the files that still have some. It may
-  only get shorter: take a file out when it is done.
+- `scripts/finding_texts` fails if the English of a finding changed and its
+  Chinese did not follow.
+- `src/i18n/visibleText.test.ts` fails on text written in the code.
 - All other tests run in English and fail on a key or value that is missing.
+
+Not tested: the language that the web view of the desktop app reports on
+macOS, where it may depend on what `Info.plist` declares. The language can
+also be chosen on the login page.
 
 ## Chinese
 
@@ -116,8 +139,10 @@ the English for what it means and write that; do not follow its sentences.
 | tag, note | 标签, 备注 | |
 | finding | 安全问题 | |
 | scan, check | 扫描, 检查项 | |
-| severity: critical, high, medium, low, info | 严重, 高, 中, 低, 提示 | |
-| evidence, remediation | 依据, 处理方法 | |
+| severity: critical, high, medium, low, info | 严重, 高, 中, 低, 提示 | in a sentence: 3 个高危 |
+| secret (of any kind), passphrase | 机密信息, 密码短语 | |
+| mitigation | 缓解措施 | |
+| evidence, remediation | 证据, 处理方法 | |
 | inspection, run | 巡检, 运行 | |
 | collect, collection | 采集 | |
 | redacted | 脱敏 | |
@@ -127,15 +152,35 @@ the English for what it means and write that; do not follow its sentences.
 | service, process, container | 服务, 进程, 容器 | |
 | package | 软件包 | |
 | port, listening | 端口, 监听 | |
-| login (record) | 登录记录 | |
+| scope (of a token) | 权限范围 | |
+| recipient (of an alert) | 接收方 | |
+| revoke, archive, restore | 吊销, 归档, 恢复 | |
+| exit code | 退出码 | |
 | command history | 命令历史 | |
+| compare | 对比 | |
+| login (record) | 登录记录 | |
 | online, offline, last seen | 在线, 离线, 最近在线 | |
 | upgrade | 升级 | |
-| archive (a host) | 归档 | |
 | settings, preferences | 设置, 偏好设置 | |
 | marketplace, publisher | 插件市场, 发布者 | |
-| expires, revoke | 过期时间, 吊销 | |
+| expires | 过期时间 | |
 | mesh | mesh 网络 | |
 | report | 报告 | |
 | enable, disable | 启用, 停用 | |
 | retry, refresh, cancel, close | 重试, 刷新, 取消, 关闭 | |
+| capability (of a plugin) | 能力 | permission of a user: 权限; the Linux ones stay capabilities |
+| manifest | 清单 | |
+| roll back | 回滚 | |
+| channel (of releases) | 发布渠道 | |
+| issue (a token) | 签发 | |
+| baseline | 基线 | |
+| credential files | 凭据文件 | |
+| watched file | 受监控的文件 | |
+| autostart entry | 自启动项 | |
+| neighbours | 网络邻居 | |
+| repository | 软件源, 代码仓库 | of packages; of Git |
+| flag (on an entry) | 风险标记 | |
+| timeline | 时间线 | |
+| review | 审核 | |
+| snapshot | 快照 | |
+| fingerprint | 指纹 | |

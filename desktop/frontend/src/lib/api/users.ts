@@ -1,30 +1,12 @@
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
-export interface UserRow {
-    id: string;
-    username: string;
-    // Free-form slug after RBAC: builtin (admin / operator / viewer)
-    // plus any custom role from /admin/access-control.
-    role: string;
-    // The projects they are a member of, as far as the caller can see them,
-    // and how many more there are.
-    projects: UserProject[];
-    other_projects: number;
-}
+export type UserRow = api.UserListing;
 
-export interface UserProject {
-    id: string;
-    name: string;
-    role: string;
-}
+export type UserProject = api.UserProject;
 
 /** A role to give, and whether the caller may. */
-export interface RoleChoice {
-    slug: string;
-    name: string;
-    description: string;
-    assignable: boolean;
-}
+export type RoleChoice = api.RoleChoice;
 
 export async function listGlobalRoles(): Promise<RoleChoice[]> {
     return (await authJSON<{ roles: RoleChoice[] }>("/api/v1/users/roles")).roles;

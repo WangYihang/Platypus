@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import { font, palette, radius, space } from "../layout/theme";
+import { useT } from "@/i18n";
 
 interface Props {
     children: ReactNode;
@@ -40,6 +41,7 @@ interface Props {
  *     wins on drop and our handler never fires.
  */
 export default function FileDropZone({ children, onDrop, disabled }: Props) {
+    const t = useT();
     const [active, setActive] = useState(false);
     const counter = useRef(0);
 
@@ -144,7 +146,7 @@ export default function FileDropZone({ children, onDrop, disabled }: Props) {
                             fontWeight: 500,
                         }}
                     >
-                        Drop files to upload
+                        {t("common:dropFiles")}
                     </div>
                 </div>
             ) : null}

@@ -28,6 +28,8 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import Section from "@/components/Section";
 import SettingRow from "@/components/SettingRow";
+import { type T, translated, useT, word } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const ALLOW_UNKNOWN = "plugins.allow_unknown_publishers";
 const PUBLISHERS_KEY = ["plugin-publishers"] as const;
@@ -39,28 +41,29 @@ const PUBLISHERS_KEY = ["plugin-publishers"] as const;
 // here, unless unknown publishers are allowed. Keys seen in installs
 // or on agents are listed so an admin can decide on them.
 export default function AdminPluginPublishers() {
+    const t = useT();
     const qc = useQueryClient();
     const list = usePagedList(PUBLISHERS_KEY, (cursor) => listPluginPublishers(cursor));
     const [trusting, setTrusting] = useState<{ keyID?: string; pubkey?: string; name?: string } | null>(null);
     const [untrusting, setUntrusting] = useState<PluginPublisher | null>(null);
     const refresh = () => qc.invalidateQueries({ queryKey: PUBLISHERS_KEY });
     const columns = useMemo(
-        () => publisherColumns((p) => setTrusting({ keyID: p.key_id, pubkey: p.pubkey, name: p.name }), setUntrusting),
-        [],
+        () => publisherColumns(t, (p) => setTrusting({ keyID: p.key_id, pubkey: p.pubkey, name: p.name }), setUntrusting),
+        [t],
     );
 
     return (
         <PageShell
-            title="Plugin publishers"
-            subtitle="Keys that may sign the plugins this server installs · admin only"
+            title={t("layout:nav.pluginPublishers")}
+            subtitle={t("admin:publishers.subtitle")}
         >
             <UnknownPublishersCard />
             <Section
-                title="Publisher keys"
+                title={t("admin:publishers.keys")}
                 aside={
                     <Button size="sm" onClick={() => setTrusting({})} data-testid="trust-publisher">
                         <ShieldCheck />
-                        Trust a key…
+                        {t("admin:publishers.trustAny")}
                     </Button>
                 }
             >
@@ -72,7 +75,7 @@ export default function AdminPluginPublishers() {
                     columns={columns}
                     page={list}
                     rowID={(p) => p.key_id}
-                    empty={<StateView state="empty" title="No publisher key was seen yet" />}
+                    empty={<StateView state="empty" title={t("admin:publishers.none")} />}
                 />
             </Section>
 
@@ -85,20 +88,20 @@ export default function AdminPluginPublishers() {
             <ConfirmDialog
                 open={untrusting !== null}
                 onOpenChange={(o) => !o && setUntrusting(null)}
-                title={`Stop trusting ${untrusting?.name || untrusting?.key_id}?`}
+                title={t("admin:publishers.untrust.title", { publisher: untrusting?.name || untrusting?.key_id || "" })}
                 description={
-                    <>
-                        Plugins already installed keep running. New installs and upgrades signed by key{" "}
-                        <span className="font-mono">{untrusting?.key_id}</span> are refused unless unknown publishers
-                        are allowed or the marketplace lists the key for the plugin.
-                    </>
+                    <Trans
+                        k="admin:publishers.untrust.description"
+                        values={{ id: untrusting?.key_id ?? "" }}
+                        parts={{ mono: <span className="font-mono" /> }}
+                    />
                 }
-                confirmLabel="Stop trusting"
+                confirmLabel={t("admin:publishers.untrust.do")}
                 destructive
                 onConfirm={async () => {
                     if (!untrusting) return;
                     await untrustPluginPublisher(untrusting.key_id);
-                    toast.success(`No longer trusting ${untrusting.key_id}`);
+                    toast.success(t("admin:publishers.untrust.done", { id: untrusting.key_id }));
                     void refresh();
                 }}
             />
@@ -108,52 +111,59 @@ export default function AdminPluginPublishers() {
 
 // UnknownPublishersCard toggles plugins.allow_unknown_publishers.
 function UnknownPublishersCard() {
+    const t = useT();
     const qc = useQueryClient();
     const settings = useQuery({ queryKey: qk.adminSettings(), queryFn: listSettings, refetchOnWindowFocus: false });
     const d = settings.data?.find((s) => s.key === ALLOW_UNKNOWN);
     const save = useMutation({
         mutationFn: (allow: boolean) => updateSetting(ALLOW_UNKNOWN, allow),
         onSuccess: (_r, allow) => {
-            toast.success(allow ? "Unknown publishers allowed" : "Unknown publishers refused");
+            toast.success(allow ? t("admin:publishers.unknown.allowed") : t("admin:publishers.unknown.refused"));
             void qc.invalidateQueries({ queryKey: qk.adminSettings() });
         },
-        onError: (e) => toast.error(`Save: ${humanizeError(e)}`),
+        onError: (e) => toast.error(t("admin:publishers.unknown.error", { error: humanizeError(e) })),
     });
     return (
         <Card data-testid="allow-unknown-publishers">
             <SettingRow
                 label={
                     <span className="flex items-center gap-2">
-                        Allow unknown publishers
-                        {d && <Badge tone={d.source === "db" ? "info" : "neutral"}>{d.source}</Badge>}
+                        {t("admin:publishers.unknown.label")}
+                        {d && (
+                            <Badge tone={d.source === "db" ? "info" : "neutral"}>
+                                {word("admin:settings.source", d.source)}
+                            </Badge>
+                        )}
                     </span>
                 }
                 description={
-                    d?.description ??
-                    "Install plugins signed by keys that are neither the system key, listed by the marketplace, nor trusted here."
+                    d
+                        ? translated("admin:settings.description", d.key, d.description)
+                        : t("admin:publishers.unknown.description")
                 }
                 borderless
             >
                 <Switch
-                    aria-label="Allow unknown publishers"
+                    aria-label={t("admin:publishers.unknown.label")}
                     data-testid="allow-unknown-switch"
                     checked={d?.effective === true}
                     disabled={!d || save.isPending}
                     onCheckedChange={(v) => save.mutate(v)}
                 />
             </SettingRow>
-            <InlineError error={settings.error} what="Could not load this setting" onRetry={settings.refetch} />
+            <InlineError error={settings.error} what={t("admin:publishers.unknown.failed")} onRetry={settings.refetch} />
         </Card>
     );
 }
 
 const publisherColumns = (
+    t: T,
     onTrust: (p: PluginPublisher) => void,
     onUntrust: (p: PluginPublisher) => void,
 ): ServerColumn<PluginPublisher>[] => [
     {
         id: "key",
-        header: "Key ID",
+        header: t("admin:publishers.columns.key"),
         primary: true,
         cell: (p) => (
             <span className="font-mono" data-testid={`publisher-${p.key_id}`}>
@@ -161,24 +171,24 @@ const publisherColumns = (
             </span>
         ),
     },
-    { id: "name", header: "Name", phone: "left", cell: (p) => p.name || "—" },
-    { id: "status", header: "Status", phone: "beside", cell: (p) => <PublisherBadge status={p.status} /> },
+    { id: "name", header: t("common:labels.name"), phone: "left", cell: (p) => p.name || "—" },
+    { id: "status", header: t("common:status.label"), phone: "beside", cell: (p) => <PublisherBadge status={p.status} /> },
     {
         id: "first_seen",
-        header: "First seen",
+        header: t("admin:publishers.columns.firstSeen"),
         phone: "right",
         className: "text-text-secondary",
         cell: (p) => <FirstSeen p={p} />,
     },
     {
         id: "plugins",
-        header: "Marketplace plugins",
+        header: t("admin:publishers.columns.plugins"),
         className: "whitespace-normal text-text-secondary",
         cell: (p) => p.marketplace_plugins?.join(", ") || "—",
     },
     {
         id: "actions",
-        header: "Actions",
+        header: t("common:column.actions"),
         actions: true,
         phone: "below",
         cell: (p) => <RowAction p={p} onTrust={onTrust} onUntrust={onUntrust} />,
@@ -204,19 +214,20 @@ function RowAction({
     onTrust: (p: PluginPublisher) => void;
     onUntrust: (p: PluginPublisher) => void;
 }) {
+    const t = useT();
     if (p.status === "system") return null;
     if (p.status === "trusted") {
         return (
             <Button size="sm" variant="outline" onClick={() => onUntrust(p)} data-testid={`untrust-${p.key_id}`}>
                 <ShieldOff className="size-3.5" />
-                Stop trusting
+                {t("admin:publishers.untrust.do")}
             </Button>
         );
     }
     return (
         <Button size="sm" variant="outline" onClick={() => onTrust(p)} data-testid={`trust-${p.key_id}`}>
             <ShieldCheck className="size-3.5" />
-            Trust…
+            {t("admin:publishers.trustOne")}
         </Button>
     );
 }

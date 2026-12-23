@@ -119,6 +119,8 @@ What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: t
 
 **Which language a visitor gets.** A small script in the head of every page that exists in both languages (`Base.astro`) reads `navigator.languages`. If Chinese stands there before English, an English address moves on to the Chinese one, before anything is painted. A Chinese address stays for everybody, as somebody chose the link to it. The language button is remembered in `localStorage` (`platypus-language`) and from then on decides instead of the browser, in both directions. A page reached with Back stays as it was, and so does one reached with the button, by its referrer, so that a click also counts without storage. Crawlers are not moved, and without a script every address shows its own page. `pnpm test:language` checks this in Chromium; it needs Playwright, which `pnpm install` does not bring.
 
+**The language button keeps the place.** The other page opens at the section that was being read, as far into it as before; for one click, in the same tab. The script finds the section by its number, as both languages have the same headings. If they differ, the page opens at the top.
+
 The headings of the Chinese docs pages get the ids of the English ones, so a link with a `#` leads to the same place in both. In the Markdown, links between Chinese files use the Chinese headings, as GitHub needs them; the build changes them.
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
@@ -197,7 +199,7 @@ The entries of the BSDs were written by hand after a test in `qemu-system-x86_64
 
 One entry is one function, such as "See disk usage", with its packages for each system: plugins with the same `feature` are one entry. Its page shows each package with its own permissions.
 
-The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilities.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries, folded; the link on a plugin's page opens it.
+The risk badge is the web UI's own (`desktop/frontend/src/lib/capabilityData.ts`): the highest risk among the permissions, with the names of the permissions that cause it beside it. The list explains the scale above the entries, folded; the link on a plugin's page opens it.
 
 The index keeps the server's format (`internal/core/plugin/catalog.go`) with two more fields, `manifest_sha256_hex` and `os_targets`, which today's servers ignore. Built-in plugins are shown on the site but are **not in the index**: a server would offer to install what it already has. Permissions come from each manifest, in the words of the web UI, whose `capabilities.ts` is imported.
 

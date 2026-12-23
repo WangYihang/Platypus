@@ -14,11 +14,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import StateView from "@/components/StateView";
 import { projectHref } from "@/layout/nav";
 import { useAccess } from "@/lib/useAccess";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 // ProjectsLanding is the / and /projects route. Tile grid of every
 // project the user can see; clicking a tile navigates into that
 // project's overview.
 export default function ProjectsLanding() {
+    const t = useT();
     const { projects, loading } = useShell();
     const navigate = useNavigate();
     const { can } = useAccess();
@@ -32,23 +35,24 @@ export default function ProjectsLanding() {
 
     return (
         <PageShell
-            title="Projects"
-            subtitle="Pick a project to inspect its fleet and activity"
+            title={t("layout:nav.projects")}
+            subtitle={t("overview:projects.subtitle")}
         >
             {loading ? (
                 <ProjectsLandingSkeleton />
             ) : list.length === 0 ? (
                 <StateView state="empty"
                     icon={<FolderOpen className="size-5" />}
-                    title={mayCreate ? "No projects yet" : "You have no projects yet"}
+                    title={mayCreate ? t("overview:projects.none") : t("overview:projects.noneOfYours")}
                     description={
                         mayCreate ? (
-                            "Use New project in the project menu at the top to create one. Each project scopes its own hosts, sessions, and access."
+                            t("overview:projects.howToCreate")
                         ) : (
-                            <>
-                                Ask a project&apos;s admin or a server admin to add you, and give them your user name:{" "}
-                                <strong>{getSessionUser()?.username}</strong>
-                            </>
+                            <Trans
+                                k="overview:projects.askAdmin"
+                                values={{ user: getSessionUser()?.username ?? "" }}
+                                parts={{ strong: <strong /> }}
+                            />
                         )
                     }
                 />
@@ -113,6 +117,7 @@ function ProjectsLandingSkeleton() {
 }
 
 function ProjectTile({ project, onOpen }: { project: Project; onOpen: () => void }) {
+    const t = useT();
     return (
         <Card onClick={onOpen}>
             <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
@@ -139,7 +144,7 @@ function ProjectTile({ project, onOpen }: { project: Project; onOpen: () => void
                     {project.name}
                 </div>
                 <div style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
-                    created {fromNow(project.created_at)}
+                    {t("overview:projects.created", { time: fromNow(project.created_at) })}
                 </div>
             </div>
         </Card>

@@ -6,6 +6,7 @@ import { hostName } from "@/lib/hostName";
 import type { Access } from "@/lib/permissions";
 import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 import { hostOnline } from "@/lib/time";
+import { t } from "@/i18n";
 
 const MAX_SHELLS = 8;
 
@@ -67,7 +68,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     openShell: ({ projectID, host, initialCommand, shell = rememberedShell(host.id) }) => {
         const { shells, focus } = get();
         if (shells.length >= MAX_SHELLS) {
-            toast.warning(`Up to ${MAX_SHELLS} terminals can be open. Close one to open another.`);
+            toast.warning(t("terminal:tooMany", { n: MAX_SHELLS }));
             return;
         }
         const id = `shell-${++counter}`;
@@ -118,7 +119,7 @@ function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void,
 // nothing when they can.
 export function whyNoTerminal(host: Host, access: Access): string | undefined {
     if (!access.can("hosts:exec")) return access.need("hosts:exec");
-    if (host.approval_status === "pending") return "Approve the host first";
-    if (!hostOnline(host) || !host.agent_id) return "The host is offline";
+    if (host.approval_status === "pending") return t("terminal:notApproved");
+    if (!hostOnline(host) || !host.agent_id) return t("terminal:hostOffline");
     return undefined;
 }

@@ -1,0 +1,188 @@
+{
+    "password": {
+        "currentRequired": "填写当前密码",
+        "required": "必填",
+        "mismatch": "两次输入的密码不一致",
+        "updated": "密码已修改，请重新登录",
+        "error": "无法修改密码：{{error}}",
+        "title": "修改密码",
+        "note": "修改密码后，你在其他设备上的登录会失效。个人访问令牌仍然有效，除非在下面勾选一并吊销。",
+        "current": "当前密码",
+        "new": "新密码",
+        "confirm": "再次输入新密码",
+        "revokeTokens": "同时吊销我的个人访问令牌",
+        "update": "修改密码"
+    },
+    "signedInAs": "已登录为 {{user}}",
+    "identity": "基本信息",
+    "tokens": {
+        "title": "令牌",
+        "revoked": "已吊销令牌",
+        "intro": "用个人访问令牌调用 API，等于以你的身份操作。请求里这样带上令牌：<mono>Authorization: Bearer pat_…</mono>。不管是 API 还是 MCP，令牌在每个项目里能做的事，都必须在它的权限范围内，并且你在该项目的角色也允许。Claude Code 等 AI 客户端也用令牌通过 MCP 连接这个服务端，见 <guide>MCP 配置指南</guide>。",
+        "issue": "创建令牌",
+        "showRevoked": "显示已吊销的",
+        "none": "还没有个人访问令牌",
+        "noneHint": "创建的令牌会列在这里。令牌内容只在创建时显示一次，到时记得复制。",
+        "revoke": {
+            "title": "吊销这个令牌？",
+            "description": "还在使用 <name/> 的程序，下一次请求就会收到 401。",
+            "one": "吊销 {{name}}"
+        },
+        "scopes": "权限范围",
+        "lastUsed": "最近使用",
+        "expires": "过期时间",
+        "never": "从未",
+        "isRevoked": "已吊销",
+        "new": {
+            "title": "创建个人访问令牌",
+            "description": "令牌内容只在创建后显示一次，关闭下一个对话框前先复制好。",
+            "example": "例如 ci-runner",
+            "permissions": "你的权限",
+            "noPermissions": "你的角色没有任何权限，令牌也就没有可选的权限范围。可以找管理员调整你的角色。",
+            "days": "有效期（天）"
+        },
+        "issued": {
+            "title": "令牌已创建",
+            "description": "之后无法再查看，丢了只能重新创建。"
+        }
+    },
+    "agents": {
+        "server": {
+            "title": "这个服务端允许什么",
+            "connect": "允许 AI 客户端连接",
+            "connectNote": "提供 MCP 接口。",
+            "exec": "运行命令",
+            "execNote": "只限你给了这项权限的 AI 客户端。",
+            "collect": "重新采集主机资产",
+            "collectNote": "AI 客户端可以让主机马上采集一次，而不只是读取已保存的数据。",
+            "secrets": "显示机密的值",
+            "secretsNote": "指环境变量的值。关闭时全部脱敏。",
+            "footer": "这些是服务端的启动参数，由部署服务端的人设置，在这里不能修改。",
+            "on": "开",
+            "off": "关",
+            "what": "服务端的 MCP 设置",
+            "failed": "无法加载服务端的 MCP 设置"
+        },
+        "state": {
+            "title": "状态",
+            "revoked": "已吊销",
+            "expired": "已过期",
+            "active": "可用",
+            "new": "还没有连接过"
+        },
+        "access": "权限",
+        "commands": "可运行命令",
+        "activityOf": "{{name}} 的活动",
+        "activityIn": "选择项目查看活动",
+        "connect": {
+            "title": "连接 AI 客户端",
+            "subtitle": "连接后它可以查看你的主机，以你的身份操作，权限由你选择。",
+            "off": "AI 客户端无法连接这个服务端",
+            "offWhy": "部署时用 --mcp-enabled=false 关闭了 MCP。",
+            "step1": "1. 你的客户端",
+            "client": "你的客户端",
+            "step2": "2. 它可以做什么",
+            "may": "它可以做什么",
+            "ends": "有效期",
+            "endsHint": "随时可以吊销。",
+            "nameHint": "用来区分你的多个 AI 客户端，例如写电脑的名字。",
+            "step3": "3. 复制配置",
+            "makes": "会为它创建一个访问令牌，只在这个页面显示一次。",
+            "create": "生成配置",
+            "days": "{{days}} 天（{{date}}到期）"
+        },
+        "waiting": {
+            "connected": "已连接",
+            "connectedHint": "{{client}} 已经连上这个服务端。可以问它点什么，例如“列出我的 Platypus 主机”。",
+            "none": "还没有连接",
+            "again": "再检查一次",
+            "stopped": "页面已停止检查，令牌仍然有效。",
+            "title": "等待第一次连接",
+            "hint": "客户端连上后，这里会自动更新。"
+        },
+        "setup": {
+            "token": "令牌",
+            "tokenHint": "只显示这一次，{{date}}到期。丢了就吊销这个 AI 客户端，重新连接。",
+            "title": "配置：{{client}}",
+            "docs": "和你看到的不一样？见<docs>文档：{{client}}</docs>",
+            "done": "完成"
+        },
+        "trouble": {
+            "title": "连接不上",
+            "certificate": "<strong>证书不受信任</strong>（unable to verify、self-signed、unknown issuer）：要让客户端信任这个服务端的证书。不要关闭证书检查，否则谁冒充服务端，谁就能拿到令牌。",
+            "token": "<strong>401 或 invalid token</strong>：令牌没有粘贴完整，或者已过期、已吊销。",
+            "unreachable": "<strong>没有响应，或者 404</strong>：在客户端所在的电脑上，用浏览器打开 <mono>{{server}}</mono>。如果也打不开，就是地址不对，或者被防火墙挡住了。"
+        },
+        "certificate": {
+            "docs": "客户端默认不信任这个服务端的证书。最好让部署服务端的人换成受信任的证书。在那之前，先下载证书，再按客户端的文档添加。",
+            "node": "客户端默认不信任这个服务端的证书。最好让部署服务端的人换成受信任的证书。在那之前，先把证书下载到你的主目录，再运行下面的命令，让这个客户端和其他 Node.js 程序信任它。",
+            "run": "客户端默认不信任这个服务端的证书。最好让部署服务端的人换成受信任的证书。在那之前，先把证书下载到你的主目录，再运行下面的命令，让这个客户端信任它。"
+        },
+        "preset": {
+            "look": "查看主机",
+            "read": "读取全部内容",
+            "run": "读取全部内容并运行命令",
+            "custom": "自定义"
+        },
+        "presetNote": {
+            "look": "项目、主机、进程和告警。不能读文件，不能运行命令，不能修改。进程的命令行里可能有机密信息。",
+            "read": "还包括文件、命令历史、登录记录和主机资产，里面可能有密码和密钥。不能修改。",
+            "run": "命令能碰到的，它都可以修改或删除。"
+        },
+        "blocked": {
+            "off": "这个服务端没有开启。部署服务端的人可以用 {{setting}} 开启。",
+            "role": "你的角色没有这些权限。",
+            "notInRole": "你的角色没有此权限",
+            "offShort": "这个服务端没有开启（{{setting}}）"
+        },
+        "permissions": {
+            "changes": "可以修改主机",
+            "missing": "不包括你的角色没有的权限：{{missing}}。",
+            "choose": "逐个选择权限",
+            "chooseNote": "例如只给文件权限，或者不包括命令历史。",
+            "exec": "这个 AI 客户端将可以运行命令",
+            "execNote": "文件或日志里可能有专门用来误导 AI 的文字。保留客户端的确认提示，看清每条命令再允许。"
+        },
+        "intro": "Claude Code 等 AI 客户端可以替你查看主机，你允许的话还能运行命令。它以你的身份操作，权限由你选择，做过的事都记在活动日志里。连接使用 MCP（Model Context Protocol）。<guide>配置指南</guide>",
+        "none": "还没有连接 AI 客户端",
+        "noneOff": "这个服务端关闭了 MCP。",
+        "noneHint": "选择客户端和它的权限，然后复制配置。",
+        "revoke": {
+            "title": "吊销这个 AI 客户端？",
+            "description": "<name/> 会立即失去访问权限。要再用它，需要重新连接。",
+            "done": "已吊销 AI 客户端"
+        },
+        "step": {
+            "fromTerminal": "如果应用开着，先退出，再从新的终端启动，这样它才能读到环境变量。",
+            "restart": "如果应用开着，先退出，再重新启动。",
+            "file": "把下面的内容加到文件里。如果文件里已经有其他 MCP 服务器，只加 platypus 那一段。里面有令牌，绝对不要把这个文件提交到代码仓库。",
+            "chmod": "不让这台电脑上的其他用户读取它。",
+            "claudeCode": "运行这条命令，提示时粘贴令牌。Claude Code 会把它保存在自己的设置文件里。",
+            "check": "检查能不能连上。",
+            "codex": "运行这条命令，提示时粘贴令牌。令牌保存在环境变量 {{variable}} 里，只有你能读取。",
+            "add": "添加服务端。",
+            "claudeOpen": "在 Claude 里打开连接器（connectors）页面，点 Add，再选 Add custom connector。Team 或 Enterprise 套餐里只有所有者（owner）能添加，而且之后每个使用这个连接器的人，在这里都以你的身份操作。",
+            "claudeAddress": "填写这个地址。",
+            "claudeKey": "在 Sign-in method 里选 API key，粘贴令牌，发送方式选 Authorization: Bearer。令牌保存在 Anthropic。",
+            "other": "这是通常的写法，放在哪里看客户端的文档。里面有令牌，绝对不要把这个文件提交到代码仓库。",
+            "otherFile": "客户端的 MCP 设置"
+        },
+        "hint": {
+            "claudeCode": "在终端里运行一条命令",
+            "codex": "命令行、桌面应用和编辑器扩展",
+            "cursor": "Cursor 从 2026 年 11 月起改名为 Grok Build",
+            "vscode": "GitHub Copilot，包括命令行版",
+            "claude": "claude.ai、桌面版和手机版。令牌保存在 Anthropic。",
+            "other": "任何可以自定义请求头的客户端"
+        },
+        "client": {
+            "claude": "Claude 应用",
+            "other": "其他客户端"
+        },
+        "address": {
+            "loopback": "这个地址只能在运行服务端的机器上使用。要从别的电脑连接，先用其他人访问时用的地址打开这个页面。",
+            "http": "这个地址没有加密。令牌和 AI 客户端读取的所有内容，都可能在传输途中被人看到。",
+            "hosted": "连接服务端的是 Anthropic 的服务器，不是你的电脑，所以服务端要能从互联网访问，使用 443 端口和受信任的证书。"
+        }
+    }
+}

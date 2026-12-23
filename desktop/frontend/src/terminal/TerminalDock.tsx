@@ -29,6 +29,7 @@ import NewTerminalButton from "./NewTerminalButton";
 import { reportTerminalEnd } from "./reportTerminalEnd";
 import { type ShellEntry, useTerminals, whyNoTerminal } from "./terminals";
 import { lazyPart } from "@/components/lazyPart";
+import { useT } from "@/i18n";
 
 // xterm is large, and most visits open no terminal.
 const Terminal = lazyPart(() => import("@/pages/Terminal"));
@@ -49,6 +50,7 @@ const isDockKey = (e: KeyboardEvent) => e.ctrlKey && !e.altKey && !e.metaKey && 
 // it hides the terminals and keeps them running. Opening it starts no
 // shell. On a page without a host it shows only while it has something.
 export default function TerminalDock() {
+    const t = useT();
     const { shells, activeID, open, maximized, closeAll } = useTerminals();
     const { project } = useShell();
     const { host } = useRouteHost();
@@ -68,7 +70,7 @@ export default function TerminalDock() {
     return (
         <section
             ref={dock}
-            aria-label="Terminal"
+            aria-label={t("terminal:terminal")}
             data-testid="terminal-dock"
             data-open={open}
             className={cn("relative flex shrink-0 flex-col border-t border-border bg-rail", maximized && "min-h-0 flex-1")}
@@ -96,6 +98,7 @@ function DockSeam({
     height: number;
     setHeight: (height: number) => void;
 }) {
+    const t = useT();
     const onDrag = useSeamDrag((e) => {
         const bottom = dock.current?.getBoundingClientRect().bottom;
         if (bottom !== undefined) setHeight(clampHeight(bottom - e.clientY));
@@ -110,7 +113,7 @@ function DockSeam({
         <div
             role="separator"
             aria-orientation="horizontal"
-            aria-label="Terminal height"
+            aria-label={t("terminal:height")}
             aria-valuenow={height}
             aria-valuemin={MIN_HEIGHT}
             aria-valuemax={clampHeight(Infinity)}
@@ -137,6 +140,7 @@ function EmptyDock({
     open: boolean;
     toggle: () => void;
 }) {
+    const t = useT();
     const blocked = !open && !!why;
     const Arrow = open ? ChevronDown : ChevronUp;
     return (
@@ -146,13 +150,13 @@ function EmptyDock({
                 aria-expanded={open}
                 disabled={blocked}
                 onClick={toggle}
-                title="Ctrl+`"
+                title="Ctrl+`" // i18n-ignore: keys
                 className="h-9 w-full shrink-0 justify-start rounded-none px-4 font-normal text-text-secondary hover:bg-transparent has-[>svg]:px-4 md:px-8 md:has-[>svg]:px-8"
             >
                 <TerminalSquare className="size-3.5!" />
-                Terminal
+                {t("terminal:terminal")}
                 <span className="text-xs text-text-muted">
-                    {blocked ? "Unavailable while the host is offline" : "No open sessions"}
+                    {blocked ? t("terminal:blocked") : t("terminal:noSessions")}
                 </span>
                 <Arrow className="ml-auto" />
             </Button>
@@ -160,12 +164,12 @@ function EmptyDock({
                 <div className="flex min-h-0 flex-1 flex-col justify-center overflow-auto border-t border-border bg-main">
                     <StateView
                         state="empty"
-                        title="No open terminals"
+                        title={t("terminal:empty.title")}
                         description={
                             why ??
                             (host
-                                ? `A shell on ${hostName(host)} starts when you open it.`
-                                : "Pick a host to open a shell on it.")
+                                ? t("terminal:empty.host", { host: hostName(host) })
+                                : t("terminal:empty.noHost"))
                         }
                         action={<NewTerminalButton labelled />}
                     />
@@ -176,6 +180,7 @@ function EmptyDock({
 }
 
 function DockControls({ open, maximized, toggle }: { open: boolean; maximized: boolean; toggle: () => void }) {
+    const t = useT();
     const setMaximized = useTerminals((s) => s.setMaximized);
     const Size = maximized ? Minimize2 : Maximize2;
     const Arrow = open ? ChevronDown : ChevronUp;
@@ -185,8 +190,8 @@ function DockControls({ open, maximized, toggle }: { open: boolean; maximized: b
                 variant="ghost"
                 size="icon-xs"
                 className="size-7 text-text-secondary"
-                aria-label={maximized ? "Restore terminal height" : "Maximize terminal"}
-                title={maximized ? "Restore" : "Maximize"}
+                aria-label={maximized ? t("terminal:restoreLong") : t("terminal:maximizeLong")}
+                title={maximized ? t("terminal:restore") : t("terminal:maximize")}
                 onClick={() => setMaximized(!maximized)}
             >
                 <Size className="size-3.5!" />
@@ -196,8 +201,8 @@ function DockControls({ open, maximized, toggle }: { open: boolean; maximized: b
                 size="icon-xs"
                 className="size-7 text-text-secondary"
                 aria-expanded={open}
-                aria-label={open ? "Collapse terminal" : "Expand terminal"}
-                title={open ? "Collapse (Ctrl+`)" : "Expand (Ctrl+`)"}
+                aria-label={open ? t("terminal:collapseLong") : t("terminal:expandLong")}
+                title={open ? t("terminal:collapse") : t("terminal:expand")}
                 onClick={toggle}
             >
                 <Arrow className="size-4!" />
@@ -246,6 +251,7 @@ function DockTabs({
     open: boolean;
     children: React.ReactNode;
 }) {
+    const t = useT();
     const { focus, activate, closeShell, setStartedShell } = useTerminals();
     const [closing, setClosing] = useState<ShellEntry | null>(null);
     const active = shells.find((s) => s.id === activeID);
@@ -259,7 +265,7 @@ function DockTabs({
             className="min-h-0 flex-1 gap-0"
         >
             <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
-                <TabsList aria-label="Terminals" className="h-9 min-w-0 gap-0 rounded-none border-0 p-0">
+                <TabsList aria-label={t("terminal:terminals")} className="h-9 min-w-0 gap-0 rounded-none border-0 p-0">
                     {shells.map((s) => (
                         <span key={s.id} role="presentation" className="flex h-full shrink-0 items-center border-b-2 border-transparent pr-1 has-data-[state=active]:border-text-primary">
                             <TabsTrigger
@@ -272,7 +278,7 @@ function DockTabs({
                                 {s.startedShell && (
                                     <span
                                         data-testid="terminal-started-shell"
-                                        title={`Shell: ${s.startedShell} (asked for ${s.shell || "the host's default"})`}
+                                        title={t("terminal:startedShell", { shell: s.startedShell, asked: s.shell || t("terminal:hostDefault") })}
                                         className="font-mono text-xs text-text-secondary"
                                     >
                                         {shellName(s.startedShell)}
@@ -282,7 +288,7 @@ function DockTabs({
                             <Button
                                 variant="ghost"
                                 size="icon-xs"
-                                aria-label={`Close terminal ${s.label}`}
+                                aria-label={t("terminal:closeOne", { name: s.label })}
                                 className="text-text-secondary"
                                 onClick={() => (s.startedShell ? setClosing(s) : closeShell(s.id))}
                             >
@@ -308,7 +314,7 @@ function DockTabs({
                         tabIndex={-1}
                         className="absolute inset-0 px-4 py-3 data-[state=inactive]:hidden md:px-8"
                     >
-                        <Suspense fallback={<StateView state="loading" what="the terminal" />}>
+                        <Suspense fallback={<StateView state="loading" what={t("terminal:theTerminal")} />}>
                             <Terminal
                                 shellId={s.id}
                                 projectID={s.projectID}
@@ -331,9 +337,9 @@ function DockTabs({
             <ConfirmDialog
                 open={closing !== null}
                 onOpenChange={(o) => !o && setClosing(null)}
-                title={`Close the terminal on ${closing?.label}?`}
-                description="Its shell ends, and with it what runs in it. To keep it running, collapse the dock instead."
-                confirmLabel="Close terminal"
+                title={t("terminal:close.title", { name: closing?.label ?? "" })}
+                description={t("terminal:close.description")}
+                confirmLabel={t("terminal:close.confirm")}
                 destructive
                 onConfirm={() => closing && closeShell(closing.id)}
             />
@@ -344,6 +350,7 @@ function DockTabs({
 // The setting as the shell opened: turning recording on or off later does
 // not change this session.
 function RecordingNote({ shell }: { shell: ShellEntry }) {
+    const t = useT();
     const { data } = useQuery({
         queryKey: qk.recordingPolicy(shell.projectID, shell.id),
         queryFn: () => listRecordings(shell.projectID, { limit: 1 }),
@@ -351,5 +358,5 @@ function RecordingNote({ shell }: { shell: ShellEntry }) {
         meta: NOT_OF_PAGE,
     });
     if (data?.recording_enabled === undefined) return null;
-    return <>This session is {data.recording_enabled ? "" : "not "}recorded</>;
+    return data.recording_enabled ? t("terminal:recorded") : t("terminal:notRecorded");
 }

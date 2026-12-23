@@ -156,7 +156,9 @@ func (m *Manifest) Validate() error {
 //   - "C:\\Windows\\..." or "C:/Windows/..." (any drive letter)
 //   - "\\\\server\\share\\..." (UNC)
 func isAbsCrossPlatform(p string) bool {
-	if filepath.IsAbs(p) {
+	// Not filepath.IsAbs: on Windows it is false for "/", and the agent
+	// then refused every system plugin with a POSIX path in its manifest.
+	if strings.HasPrefix(p, "/") {
 		return true
 	}
 	// Windows drive letter (X:\ or X:/).

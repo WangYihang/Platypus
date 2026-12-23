@@ -1,0 +1,188 @@
+{
+    "password": {
+        "currentRequired": "current password is required",
+        "required": "required",
+        "mismatch": "passwords do not match",
+        "updated": "Password updated — please log in again",
+        "error": "change password: {{error}}",
+        "title": "Change password",
+        "note": "Updating your password ends your sessions on other devices. Personal access tokens keep working unless you also revoke them below.",
+        "current": "Current password",
+        "new": "New password",
+        "confirm": "Confirm new password",
+        "revokeTokens": "Also revoke my personal access tokens",
+        "update": "Update password"
+    },
+    "signedInAs": "Signed in as {{user}}",
+    "identity": "Identity",
+    "tokens": {
+        "title": "Tokens",
+        "revoked": "Token revoked",
+        "intro": "Personal access tokens authenticate API requests as your user. Pass them as <mono>Authorization: Bearer pat_…</mono>. In each project, a token may do what its scopes name and your role there allows, over the API and MCP alike. Tokens also connect AI agents such as Claude Code to this server over MCP: <guide>MCP setup guide</guide>.",
+        "issue": "Issue token",
+        "showRevoked": "Show revoked",
+        "none": "No personal access tokens",
+        "noneHint": "Tokens you issue will appear here. The plaintext shows once at creation — copy it then.",
+        "revoke": {
+            "title": "Revoke this token?",
+            "description": "Anyone using <name/> will start getting 401s on the next request.",
+            "one": "Revoke {{name}}"
+        },
+        "scopes": "Scopes",
+        "lastUsed": "Last used",
+        "expires": "Expires",
+        "never": "Never",
+        "isRevoked": "revoked",
+        "new": {
+            "title": "Issue personal access token",
+            "description": "The plaintext appears once after creation — copy it before closing the next dialog.",
+            "example": "e.g. ci-runner",
+            "permissions": "your permissions",
+            "noPermissions": "Your role doesn't grant any permissions — there's nothing to scope a token to. Ask an admin to update your role.",
+            "days": "Expires in (days)"
+        },
+        "issued": {
+            "title": "Token issued",
+            "description": "It can never be retrieved again — issue a new one if you lose it."
+        }
+    },
+    "agents": {
+        "server": {
+            "title": "What this server allows",
+            "connect": "AI agents can connect",
+            "connectNote": "The MCP address of this server.",
+            "exec": "Run commands",
+            "execNote": "Only for agents you give this access.",
+            "collect": "Collect inventory again",
+            "collectNote": "An agent may have a host collect its data now instead of reading what is stored.",
+            "secrets": "Show secret values",
+            "secretsNote": "Values of environment variables. While this is off, every value is masked.",
+            "footer": "Whoever runs the server sets these when starting it. They cannot be changed here.",
+            "on": "On",
+            "off": "Off",
+            "what": "what the server allows",
+            "failed": "Could not load what the server allows"
+        },
+        "state": {
+            "title": "State",
+            "revoked": "Revoked",
+            "expired": "Expired",
+            "active": "Active",
+            "new": "Not connected yet"
+        },
+        "access": "Access",
+        "commands": "Commands",
+        "activityOf": "Activity of {{name}}",
+        "activityIn": "What it did in",
+        "connect": {
+            "title": "Connect an AI agent",
+            "subtitle": "It can then look at your hosts, acting as you with the access you choose.",
+            "off": "AI agents cannot connect to this server",
+            "offWhy": "Whoever runs it has turned MCP off with --mcp-enabled=false.",
+            "step1": "1. Your client",
+            "client": "Your client",
+            "step2": "2. What it may do",
+            "may": "What it may do",
+            "ends": "Access ends after",
+            "endsHint": "You can revoke it at any time.",
+            "nameHint": "To tell your agents apart, for example by computer.",
+            "step3": "3. Copy the configuration",
+            "makes": "This makes an access token for the agent. It is shown once, on this page.",
+            "create": "Create the configuration",
+            "days": "{{days}} days ({{date}})"
+        },
+        "waiting": {
+            "connected": "Connected",
+            "connectedHint": "{{client}} reached this server. Ask it something, for example “List my Platypus hosts”.",
+            "none": "No connection yet",
+            "again": "Check again",
+            "stopped": "This page has stopped checking. The token stays valid.",
+            "title": "Waiting for the first connection",
+            "hint": "This changes by itself when the client connects."
+        },
+        "setup": {
+            "token": "The token",
+            "tokenHint": "Shown only now. It works until {{date}}. If you lose it, revoke this agent and connect it again.",
+            "title": "Set up {{client}}",
+            "docs": "Something looks different? <docs>{{client}} documentation</docs>",
+            "done": "Done"
+        },
+        "trouble": {
+            "title": "It does not connect",
+            "certificate": "<strong>Certificate not trusted</strong> (unable to verify, self-signed, unknown issuer): the client has to trust this server's certificate. Do not turn the check off: the token would go to whoever answers.",
+            "token": "<strong>401 or invalid token</strong>: the token was cut off when pasting, has expired or was revoked.",
+            "unreachable": "<strong>No answer, or 404</strong>: from the client's computer, open <mono>{{server}}</mono> in a browser. If that fails, the address or a firewall is the reason."
+        },
+        "certificate": {
+            "docs": "Clients do not trust this server's certificate by themselves. Best is a trusted one, which whoever runs the server can install. Until then, download it and add it as the client's documentation says.",
+            "node": "Clients do not trust this server's certificate by themselves. Best is a trusted one, which whoever runs the server can install. Until then, download it to your home folder and run this, so that this client and other Node.js programs trust it.",
+            "run": "Clients do not trust this server's certificate by themselves. Best is a trusted one, which whoever runs the server can install. Until then, download it to your home folder and run this, so that this client trusts it."
+        },
+        "preset": {
+            "look": "Look at hosts",
+            "read": "Read everything",
+            "run": "Read everything and run commands",
+            "custom": "Custom"
+        },
+        "presetNote": {
+            "look": "Projects, hosts, running processes and alerts. No files, no commands, no changes. Process command lines can hold secrets.",
+            "read": "Also files, command history, logins and the inventory. These can hold passwords and keys. No changes.",
+            "run": "The agent can change or delete anything its commands reach on your hosts."
+        },
+        "blocked": {
+            "off": "Off on this server. Whoever runs it can allow it with {{setting}}.",
+            "role": "Your role does not include this.",
+            "notInRole": "Not in your role",
+            "offShort": "Off on this server ({{setting}})"
+        },
+        "permissions": {
+            "changes": "Changes hosts",
+            "missing": "Without what your role does not include: {{missing}}.",
+            "choose": "Choose each permission",
+            "chooseNote": "For example only files, or no command history.",
+            "exec": "This agent will be able to run commands",
+            "execNote": "Text in a file or a log can be written to mislead an AI agent. Leave the confirmation in your client on, and read each command before you allow it."
+        },
+        "intro": "An AI agent such as Claude Code can look at your hosts for you, and run commands if you allow it. It acts as you, with the access you choose, and everything it does is in the activity log. The connection uses MCP, the Model Context Protocol. <guide>Guide</guide>",
+        "none": "No AI agents connected",
+        "noneOff": "MCP is off on this server.",
+        "noneHint": "Choose your client and what it may do, and copy the configuration.",
+        "revoke": {
+            "title": "Revoke this AI agent?",
+            "description": "<name/> loses access at once. To use it again, connect it anew.",
+            "done": "AI agent revoked"
+        },
+        "step": {
+            "fromTerminal": "Quit the app if it is open, and start it from a new terminal, so that it sees the variable.",
+            "restart": "Quit the app if it is open, and start it again.",
+            "file": "Add this to the file. If it has servers already, add the platypus part to them. The token is in it: never put this file into a repository.",
+            "chmod": "Let nobody else on this computer read it.",
+            "claudeCode": "Run this and paste the token when it asks. Claude Code keeps it in its own settings file.",
+            "check": "Check the connection.",
+            "codex": "Run this and paste the token when it asks. It is kept in the environment variable {{variable}}, for you alone.",
+            "add": "Add the server.",
+            "claudeOpen": "In Claude, open the connectors page and choose Add, then Add custom connector. In a Team or Enterprise plan only an owner can, and everyone who uses the connector then acts as you here.",
+            "claudeAddress": "Enter this address.",
+            "claudeKey": "Under Sign-in method choose API key, paste the token, and send it as Authorization: Bearer. Anthropic keeps the token.",
+            "other": "This is the usual form; the client's documentation says where it goes. The token is in it: never put this file into a repository.",
+            "otherFile": "MCP settings of the client"
+        },
+        "hint": {
+            "claudeCode": "One command in a terminal",
+            "codex": "Command line, desktop app and editor extension",
+            "cursor": "Cursor is called Grok Build since November 2026",
+            "vscode": "GitHub Copilot, also on the command line",
+            "claude": "claude.ai, desktop and phone. Anthropic keeps the token.",
+            "other": "Any client that can send a header"
+        },
+        "client": {
+            "claude": "Claude app",
+            "other": "Another client"
+        },
+        "address": {
+            "loopback": "This address works only on the computer the server runs on. To connect from another one, open this page under the address others use.",
+            "http": "This address is not encrypted. The token and all that the agent reads can be read on the way.",
+            "hosted": "Needs a server on the internet, on port 443 and with a trusted certificate: Anthropic's servers connect, not your computer."
+        }
+    }
+}

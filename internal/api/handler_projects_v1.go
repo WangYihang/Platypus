@@ -40,8 +40,8 @@ type createProjectRequest struct {
 }
 
 type addMemberRequest struct {
-	UserID   string `json:"user_id"`
-	Username string `json:"username"`
+	UserID   string `json:"user_id,omitempty"`
+	Username string `json:"username,omitempty"`
 	Role     string `json:"role" binding:"required"`
 }
 
@@ -59,13 +59,13 @@ type projectResponse struct {
 	// LogForwardLevel is the minimum level of agent and plugin log
 	// lines the project's agents forward: off, error, warn, info or
 	// debug.
-	LogForwardLevel string `json:"log_forward_level"`
+	LogForwardLevel string `json:"log_forward_level" enums:"off,error,warn,info,debug"`
 }
 
 type memberResponse struct {
 	UserID   string    `json:"user_id"`
 	Username string    `json:"username"`
-	Role     user.Role `json:"role"`
+	Role     user.Role `json:"role" swaggertype:"string"`
 }
 
 func toProjectResponse(p *storage.Project) projectResponse {
@@ -192,8 +192,8 @@ func (h *ProjectsHandler) Delete(c *gin.Context) {
 // fields so "absent" and "explicitly false" stay distinguishable — a
 // PATCH that omits the key must not silently turn the opt-in off.
 type updateProjectRequest struct {
-	AISummariesEnabled *bool   `json:"ai_summaries_enabled"`
-	LogForwardLevel    *string `json:"log_forward_level"`
+	AISummariesEnabled *bool   `json:"ai_summaries_enabled,omitempty"`
+	LogForwardLevel    *string `json:"log_forward_level,omitempty"`
 }
 
 // Update handles PATCH /projects/:pid: the AI-summary opt-in and the

@@ -1,0 +1,87 @@
+{
+    "addMember": {
+        "userRequired": "选择一个用户",
+        "roleRequired": "选择一个角色",
+        "added": "已添加成员",
+        "title": "添加项目成员",
+        "description": "让已有的用户访问 {{project}}。",
+        "anotherHint": "添加这个成员，不关闭对话框",
+        "another": "添加并继续",
+        "usersFailed": "无法加载用户",
+        "selectUser": "选择用户",
+        "userName": "用户名",
+        "userNameHint": "对方登录时用的完整用户名。可以问本人，或问服务端管理员。",
+        "role": "项目角色"
+    },
+    "watch": {
+        "title": "受监控的文件",
+        "saved": "已保存受监控的文件",
+        "error": "无法保存受监控的文件：{{error}}",
+        "footer": "只支持 Linux 主机。不超过 256 KB 的文件，每个版本都会保存在服务端，有权读取文件的成员可以查看。密码文件和私钥的内容不会保存。",
+        "paths": "此项目监控的路径。文件名里可以用通配符 * 和 ?。",
+        "path": "路径 {{n}}",
+        "severityOf": "路径 {{n}} 的严重程度",
+        "remove": "移除路径 {{n}}",
+        "severity": {
+            "critical": "严重",
+            "high": "高",
+            "medium": "中",
+            "low": "低",
+            "info": "提示"
+        },
+        "ownerOnly": "只看属主和权限",
+        "add": "添加路径",
+        "defaults": "默认监控的路径，可以在这里取消。"
+    },
+    "general": {
+        "deleted": "已删除项目 {{project}}",
+        "identity": "基本信息",
+        "danger": "危险操作",
+        "delete": {
+            "do": "删除项目",
+            "note": "同时删除项目里的主机、会话、令牌和安装文件，无法撤销。",
+            "title": "删除这个项目？",
+            "description": "<mono>{{project}}</mono> 里的所有主机、会话、令牌和安装文件都会永久删除，无法撤销。"
+        }
+    },
+    "inventory": {
+        "mode": {
+            "full": "完整",
+            "masked": "脱敏",
+            "disabled": "不采集"
+        },
+        "modeNote": {
+            "full": "采集，角色有 inventory:secrets 权限的成员可以看到具体的值。",
+            "masked": "采集，但变量名符合下面的规则，或者看起来是机密（密钥、令牌、URL 里的密码）的值，对所有人都脱敏。",
+            "disabled": "停止采集。已保存的数据仍然可以查看。"
+        },
+        "title": "主机资产",
+        "saved": "已保存主机资产策略",
+        "error": "无法保存主机资产策略：{{error}}",
+        "footer": "查看值需要 inventory:secrets 权限，查看命令历史和登录记录需要 inventory:history，随时采集需要 inventory:refresh。每次查看、采集和修改策略都会记入活动日志。修改策略不影响已保存的主机报告。",
+        "label": "采集和脱敏",
+        "modeLabel": "主机资产策略",
+        "patterns": "脱敏规则",
+        "patternsHint": "要脱敏的变量名，每行一个，可以用通配符 * 和 ?，不区分大小写。留空则使用默认规则。",
+        "collect": "自动采集的内容：agent 连接时和服务端定时采集，用量则持续记录。没有勾选的也可以在主机页面点“立即采集”，网络邻居除外。",
+        "neighbours": "网络邻居是主机在所在网络里看到的机器，也包括别人的。默认不采集；没有勾选时，“立即采集”也不会采集它们。取消勾选后，已保存的数据会保留。"
+    },
+    "members": {
+        "remove": {
+            "last": "这是项目的最后一个成员，移除后项目就没有成员了。全局管理员仍可以访问。",
+            "admin": "这个成员是项目管理员，移除后项目可能就没有自己的管理员了。",
+            "title": "把 {{user}} 从 {{project}} 移除？",
+            "description": "对方不能再访问这个项目。其他项目和账号不受影响。"
+        },
+        "removed": "已移除 {{user}}",
+        "add": "添加成员",
+        "need": "{{why}}。",
+        "search": "搜索成员",
+        "roleError": "无法修改角色：{{error}}",
+        "roleOf": "{{user}} 的角色",
+        "inRole": "{{n}} 个 {{role}}",
+        "none": "还没有成员",
+        "noneManage": "把用户加为成员，他们就能以 Operator 或 Viewer 等角色访问这个项目。全局管理员（包括你）本来就能看到所有项目，不用加为成员。",
+        "noneAsk": "这个项目还没有成员，目前只有全局管理员可以访问。其他人需要访问时，让全局管理员添加。"
+    }
+}

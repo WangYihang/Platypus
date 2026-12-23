@@ -4,6 +4,7 @@ import OptionSelect from "@/components/OptionSelect";
 import RoleSelect from "@/components/RoleSelect";
 import type { Project } from "@/lib/api";
 import { useProjectRoles } from "@/lib/useRoles";
+import { useT } from "@/i18n";
 
 export interface ProjectRole {
     project_id: string;
@@ -31,6 +32,7 @@ export default function ProjectRow({
     taken: readonly string[];
     children?: ReactNode;
 }) {
+    const t = useT();
     const { data: roles } = useProjectRoles(value.project_id);
     const role = roles?.find((r) => r.slug === value.role);
     return (
@@ -38,9 +40,9 @@ export default function ProjectRow({
             <div className={ROW}>
                 <div className={ROW_PROJECT}>
                     <OptionSelect
-                        aria-label="Project"
+                        aria-label={t("admin:users.row.project")}
                         className="w-full"
-                        placeholder="Select a project"
+                        placeholder={t("admin:users.row.selectProject")}
                         value={value.project_id}
                         options={projects
                             .filter((p) => p.id === value.project_id || !taken.includes(p.id))
@@ -49,9 +51,9 @@ export default function ProjectRow({
                     />
                 </div>
                 <RoleSelect
-                    aria-label="Role in the project"
+                    aria-label={t("admin:users.row.role")}
                     className="w-full"
-                    placeholder="Select a role"
+                    placeholder={t("admin:users.row.selectRole")}
                     disabled={!roles}
                     value={value.role}
                     roles={roles}

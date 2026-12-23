@@ -10,6 +10,7 @@ import type { InstallProgress, InstallResult } from "@/lib/api/agents/plugins";
 import Mono from "@/components/Mono";
 import { Spinner } from "@/components/ui/spinner";
 import { Alert } from "@/components/ui/alert";
+import { useT, word } from "@/i18n";
 
 // InstallingView is what a dialog shows while hosts work.
 export function InstallingView({ children }: { children: ReactNode }) {
@@ -34,10 +35,11 @@ export function InstallResultView({
      *  phase list. */
     hint?: string | null;
 }) {
+    const t = useT();
     const ok = result.status === "installed";
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-            <Alert tone={ok ? "success" : "danger"} title={ok ? "Installed" : "Install failed"}>
+            <Alert tone={ok ? "success" : "danger"} title={ok ? t("plugins:install.installed") : t("plugins:install.failed")}>
                 <Mono>
                     {result.plugin_id} v{result.version}
                 </Mono>
@@ -69,17 +71,18 @@ export function InstallResultView({
             <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2] }}>
                 {!ok && (
                     <Button variant="outline" onClick={onReset}>
-                        Try another
+                        {t("plugins:install.another")}
                     </Button>
                 )}
-                <Button onClick={onClose}>Close</Button>
+                <Button onClick={onClose}>{t("common:actions.close")}</Button>
             </div>
         </div>
     );
 }
 
 function PhaseLine({ progress }: { progress: InstallProgress }) {
-    const phaseLabel = progress.phase.replace(/^PHASE_/, "");
+    const t = useT();
+    const phaseLabel = word("plugins:install.phase", progress.phase.replace(/^PHASE_/, ""));
     if (progress.error_message) {
         return (
             <span>
@@ -90,7 +93,7 @@ function PhaseLine({ progress }: { progress: InstallProgress }) {
     if (progress.bytes_total) {
         return (
             <span>
-                {phaseLabel} — {progress.bytes_done ?? 0} / {progress.bytes_total} bytes
+                {t("plugins:install.bytes", { phase: phaseLabel, done: progress.bytes_done ?? 0, total: progress.bytes_total })}
             </span>
         );
     }

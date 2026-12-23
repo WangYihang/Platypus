@@ -12,6 +12,7 @@ import { TERMINAL_STATUSES, type TransferItem, type TransferStatus } from "@/lib
 import { onSendersChange, senderOf, sendersVersion } from "@/lib/upload-senders";
 import { type UploadPhase, canStartAgain, cancel, continueLeft, isLeft, startAgain, uploadPhase } from "@/lib/uploads";
 import { useNow } from "@/lib/useNow";
+import { locale, t, type TextKey, useT } from "@/i18n";
 
 // What the drawer and the transfers page both show of a transfer: its
 // status, what it does right now, and the buttons for it.
@@ -36,46 +37,52 @@ const STATUS_TONES: Record<TransferStatus, "neutral" | "success" | "warning" | "
 };
 
 // The server's status of all of these is "running".
-const BADGES: Partial<Record<UploadPhase, string>> = {
-    paused: "paused",
-    "no-connection": "waiting",
-    "no-host": "waiting",
-    "target-changed": "waiting",
-    left: "waiting",
-    "left-complete": "waiting",
-    "left-by-other": "waiting",
+const BADGES: Partial<Record<UploadPhase, TextKey>> = {
+    paused: "transfers:status.paused",
+    "no-connection": "transfers:status.waiting",
+    "no-host": "transfers:status.waiting",
+    "target-changed": "transfers:status.waiting",
+    left: "transfers:status.waiting",
+    "left-complete": "transfers:status.waiting",
+    "left-by-other": "transfers:status.waiting",
 };
 
 export function TransferBadge({ it }: { it: TransferItem }) {
+    const t = useT();
     const phase = usePhase(it);
     const label = phase && BADGES[phase];
-    return label ? <Badge tone="neutral">{label}</Badge> : <Badge tone={STATUS_TONES[it.status]}>{it.status}</Badge>;
+    return label ? (
+        <Badge tone="neutral">{t(label)}</Badge>
+    ) : (
+        <Badge tone={STATUS_TONES[it.status]}>{t(`transfers:status.${it.status}`)}</Badge>
+    );
 }
 
-const TEXTS: Partial<Record<UploadPhase, string>> = {
-    pausing: "Pausing after this part",
-    paused: "Paused",
-    "no-connection": "Waiting for the connection",
-    "no-host": "Waiting for the host",
-    comparing: "Comparing the file with what was sent",
-    finishing: "Checking the file on the host",
-    "target-changed": "The file on the host changed meanwhile",
-    left: "Choose the file again to continue",
-    "left-complete": "All is sent, but not yet in its place",
-    "left-by-other": "Waiting for its owner",
+const TEXTS: Partial<Record<UploadPhase, TextKey>> = {
+    pausing: "transfers:now.pausing",
+    paused: "transfers:now.paused",
+    "no-connection": "transfers:now.noConnection",
+    "no-host": "transfers:now.noHost",
+    comparing: "transfers:now.comparing",
+    finishing: "transfers:now.finishing",
+    "target-changed": "transfers:now.targetChanged",
+    left: "transfers:now.left",
+    "left-complete": "transfers:now.leftComplete",
+    "left-by-other": "transfers:now.leftByOther",
 };
 
 /** What the transfer does now: its speed, or what it waits for. */
 export function TransferNow({ it }: { it: TransferItem }) {
+    const t = useT();
     const phase = usePhase(it);
     const text = phase && TEXTS[phase];
     if (!text) return <TransferPace it={it} />;
-    const until = new Date(it.upload!.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const until = new Date(it.upload!.expires_at).toLocaleDateString(locale("en-GB"), { day: "numeric", month: "short" });
     return (
         <span data-testid="transfer-now" className="flex min-h-lh flex-col">
             <span>
-                {text}
-                {isLeft(phase) && <span className="whitespace-nowrap"> · kept until {until}</span>}
+                {t(text)}
+                {isLeft(phase) && <span className="whitespace-nowrap"> · {t("transfers:now.keptUntil", { day: until })}</span>}
             </span>
             {it.upload?.error && <span className="text-danger">{it.upload.error}</span>}
         </span>
@@ -85,7 +92,7 @@ export function TransferNow({ it }: { it: TransferItem }) {
 /** Runs what a button asks for, and says how it went. */
 async function run(it: TransferItem, work: () => Promise<boolean | void>) {
     try {
-        if (await work()) toast.success(`Uploaded ${it.upload?.file_name ?? it.paths[0].split("/").pop()}`);
+        if (await work()) toast.success(t("transfers:uploaded", { file: it.upload?.file_name ?? it.paths[0].split("/").pop()! }));
     } catch (e) {
         toast.error(humanizeError(e));
     }
@@ -97,7 +104,7 @@ async function withFile(send: (file: File) => Promise<boolean>): Promise<boolean
 }
 
 interface Action {
-    label: string;
+    label: TextKey;
     run: () => void;
 }
 
@@ -105,30 +112,31 @@ function actionOf(it: TransferItem, phase: UploadPhase | undefined): Action | un
     const sender = senderOf(it.id);
     switch (phase) {
         case "sending":
-            return { label: "Pause", run: () => sender?.pause() };
+            return { label: "transfers:actions.pause", run: () => sender?.pause() };
         case "pausing":
         case "paused":
-            return { label: "Continue", run: () => sender?.resume() };
+            return { label: "common:actions.continue", run: () => sender?.resume() };
         case "no-connection":
         case "no-host":
-            return { label: "Try now", run: () => sender?.resume() };
+            return { label: "transfers:actions.tryNow", run: () => sender?.resume() };
         case "left":
-            return { label: "Choose file", run: () => void run(it, () => withFile((f) => continueLeft(it, f))) };
+            return { label: "transfers:actions.chooseFile", run: () => void run(it, () => withFile((f) => continueLeft(it, f))) };
         case "left-complete":
-            return { label: "Finish", run: () => void run(it, () => continueLeft(it)) };
+            return { label: "transfers:actions.finish", run: () => void run(it, () => continueLeft(it)) };
         case "target-changed":
             // The page that sends it asks by itself.
             if (sender || it.user_id !== userId()) return undefined;
-            return { label: "Replace", run: () => void run(it, () => continueLeft(it)) };
+            return { label: "transfers:actions.replace", run: () => void run(it, () => continueLeft(it)) };
         case undefined:
             if (!canStartAgain(it, userId())) return undefined;
-            return { label: "Start again", run: () => void run(it, () => withFile((f) => startAgain(it, f))) };
+            return { label: "transfers:actions.startAgain", run: () => void run(it, () => withFile((f) => startAgain(it, f))) };
         default:
             return undefined;
     }
 }
 
 export function TransferActions({ it, className }: { it: TransferItem; className?: string }) {
+    const t = useT();
     const action = actionOf(it, usePhase(it));
     const ended = TERMINAL_STATUSES.has(it.status);
     if (!action && ended) return null;
@@ -138,7 +146,7 @@ export function TransferActions({ it, className }: { it: TransferItem; className
         <span className={cn("flex gap-2 text-text-primary", className)}>
             {action && (
                 <Button variant="outline" {...look} onClick={action.run}>
-                    {action.label}
+                    {t(action.label)}
                 </Button>
             )}
             {!ended && (
@@ -146,10 +154,10 @@ export function TransferActions({ it, className }: { it: TransferItem; className
                     variant="ghost"
                     {...look}
                     onClick={() =>
-                        void cancel(it).catch((e) => toast.error(`Could not cancel: ${humanizeError(e)}`))
+                        void cancel(it).catch((e) => toast.error(t("transfers:notCancelled", { error: humanizeError(e) })))
                     }
                 >
-                    Cancel
+                    {t("common:actions.cancel")}
                 </Button>
             )}
         </span>

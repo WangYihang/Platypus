@@ -25,6 +25,7 @@ import IssuedInstallDialog from "./IssuedInstallDialog";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { isForbidden } from "@/lib/apiError";
+import { type T, useT } from "@/i18n";
 
 // InstallPanel is the management view for issued install commands —
 // `curl ... | sh` links an admin can hand out to hosts so they can
@@ -33,6 +34,7 @@ import { isForbidden } from "@/lib/apiError";
 // revoke control; "Generate install command" opens the issue dialog
 // and on success pops the result dialog with the copyable command.
 export default function InstallPanel() {
+    const t = useT();
     const { id: projectID, slug: projectSlug } = useCurrentProject();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState<"active" | "all">("active");
@@ -44,12 +46,12 @@ export default function InstallPanel() {
     const queryKey = ["installArtifacts", projectID, filter] as const;
     const page = usePagedList(queryKey, (cursor) => listInstallArtifacts(projectID, filter === "all", { cursor }));
     const refresh = () => void queryClient.invalidateQueries({ queryKey });
-    const columns = useMemo(() => installColumns(setPendingRevoke), []);
+    const columns = useMemo(() => installColumns(t, setPendingRevoke), [t]);
 
     async function confirmRevoke() {
         if (!pendingRevoke) return;
         await revokeInstallArtifact(projectID, pendingRevoke.download_id);
-        toast.success("Install link revoked");
+        toast.success(t("enrollment:install.revoked"));
         refresh();
     }
 
@@ -60,7 +62,7 @@ export default function InstallPanel() {
                     !isForbidden(page.error) && (
                         <Button size="sm" onClick={() => setIssueOpen(true)}>
                             <Plus className="size-3.5" />
-                            Generate install command
+                            {t("enrollment:install.generate")}
                         </Button>
                     )
                 }
@@ -74,8 +76,8 @@ export default function InstallPanel() {
                         if (v) setFilter(v as "active" | "all");
                     }}
                 >
-                    <ToggleGroupItem value="active">Active</ToggleGroupItem>
-                    <ToggleGroupItem value="all">All</ToggleGroupItem>
+                    <ToggleGroupItem value="active">{t("enrollment:list.active")}</ToggleGroupItem>
+                    <ToggleGroupItem value="all">{t("enrollment:list.all")}</ToggleGroupItem>
                 </ToggleGroup>
             </Toolbar>
             <DataTable<InstallArtifactListItem>
@@ -89,8 +91,8 @@ export default function InstallPanel() {
                 empty={
                     <StateView
                         state="empty"
-                        title={filter === "all" ? "No install commands yet" : "No active install commands"}
-                        description="Generate one for a host in this project."
+                        title={filter === "all" ? t("enrollment:install.none") : t("enrollment:install.noneActive")}
+                        description={t("enrollment:install.noneHint")}
                     />
                 }
             />
@@ -117,9 +119,9 @@ export default function InstallPanel() {
             <ConfirmDialog
                 open={pendingRevoke !== null}
                 onOpenChange={(o) => !o && setPendingRevoke(null)}
-                title="Revoke install link?"
-                description="The curl command will stop working immediately."
-                confirmLabel="Revoke"
+                title={t("enrollment:install.revokeTitle")}
+                description={t("enrollment:install.revokeWhy")}
+                confirmLabel={t("common:actions.revoke")}
                 destructive
                 onConfirm={confirmRevoke}
             />
@@ -130,29 +132,30 @@ export default function InstallPanel() {
 const secondary = "text-text-secondary";
 
 const installColumns = (
+    t: T,
     revoke: (r: InstallArtifactListItem) => void,
 ): ServerColumn<InstallArtifactListItem>[] => [
-    { id: "id", header: "Download ID", primary: true, cell: (r) => <Mono>{r.download_id}</Mono> },
+    { id: "id", header: t("enrollment:install.id"), primary: true, cell: (r) => <Mono>{r.download_id}</Mono> },
     {
         id: "target",
-        header: "Target",
+        header: t("enrollment:install.target"),
         phone: "left",
         className: secondary,
-        cell: (r) => (r.target_os || r.target_arch ? `${r.target_os || "any"}/${r.target_arch || "any"}` : "—"),
+        cell: (r) => (r.target_os || r.target_arch ? `${r.target_os || t("enrollment:install.any")}/${r.target_arch || t("enrollment:install.any")}` : "—"),
     },
-    { id: "server", header: "Server", className: secondary, cell: (r) => <Mono>{r.server_endpoint}</Mono> },
-    { id: "status", header: "Status", phone: "beside", cell: (r) => <StatusBadge status={r.status} /> },
-    { id: "uses", header: "Uses", className: secondary, cell: (r) => `${r.uses ?? 0}/${r.max_uses ?? 1}` },
+    { id: "server", header: t("enrollment:install.server"), className: secondary, cell: (r) => <Mono>{r.server_endpoint}</Mono> },
+    { id: "status", header: t("common:status.label"), phone: "beside", cell: (r) => <StatusBadge status={r.status} /> },
+    { id: "uses", header: t("enrollment:list.uses"), className: secondary, cell: (r) => `${r.uses ?? 0}/${r.max_uses ?? 1}` },
     {
         id: "expires",
-        header: "Expires",
+        header: t("enrollment:list.expires"),
         phone: "right",
         className: secondary,
         cell: (r) => <RelativeTime value={r.expires_at} />,
     },
     {
         id: "used",
-        header: "Last used",
+        header: t("enrollment:install.lastUsed"),
         className: secondary,
         cell: (r) =>
             r.consumed_at ? (
@@ -166,7 +169,7 @@ const installColumns = (
     },
     {
         id: "actions",
-        header: "Actions",
+        header: t("enrollment:list.actions"),
         actions: true,
         phone: "beside",
         cell: (r) =>
@@ -175,7 +178,7 @@ const installColumns = (
                     variant="ghost"
                     size="icon-sm"
                     className="text-danger hover:text-danger"
-                    aria-label={`Revoke ${r.download_id}`}
+                    aria-label={t("enrollment:list.revoke", { id: r.download_id })}
                     onClick={() => revoke(r)}
                 >
                     <Trash2 />

@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,27 @@ func TestSecurityFindings_FilterByHostAndCategory(t *testing.T) {
 	for _, f := range resp.Findings {
 		if f.HostID != hostA.ID {
 			t.Fatalf("foreign host leaked: %+v", f)
+		}
+	}
+}
+
+func TestSecurityFindings_IDsAsWellAsText(t *testing.T) {
+	r, db := findingsTestSetup(t)
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "p", admin)
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+	many := strings.Repeat("a.b,", 100) + "a.b"
+	for query, want := range map[string]int{
+		"q=x&finding_id=ssh_audit.weak,*.jwt,cloud.aws.gitleaks.*": http.StatusOK,
+		"finding_id=ssh_audit.weak":                                http.StatusBadRequest,
+		"q=x&finding_id=*":                                         http.StatusBadRequest,
+		"q=x&finding_id=ssh_*.weak":                                http.StatusBadRequest,
+		"q=x&finding_id=ssh.%2525":                                 http.StatusBadRequest,
+		"q=x&finding_id=" + many:                                   http.StatusBadRequest,
+	} {
+		w := probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/security-findings?"+query, tok, nil)
+		if w.Code != want {
+			t.Errorf("%.60s: status = %d; want %d", query, w.Code, want)
 		}
 	}
 }

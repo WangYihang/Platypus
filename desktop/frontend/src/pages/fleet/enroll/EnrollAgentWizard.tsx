@@ -15,6 +15,7 @@ import {
 } from "../../../lib/api";
 import { PluginSpecDraft } from "../../../components/PluginSpecEditor";
 import { humanizeError } from "../../../lib/humanizeError";
+import { duration } from "../../../lib/time";
 import {
     Dialog,
     DialogContent,
@@ -47,6 +48,7 @@ import ReviewStep from "./steps/ReviewStep";
 import RunStep from "./steps/RunStep";
 import { STEPS, Step } from "./steps";
 import { useEnrollWizardOpen } from "./useEnrollWizardOpen";
+import { type T, useT } from "@/i18n";
 
 type InstallPlatformsState = ReturnType<typeof useInstallPlatforms>;
 
@@ -126,7 +128,7 @@ function canAdvanceStep(
     return ttlOk && usesOk;
 }
 
-function buildReviewSummary(input: {
+function buildReviewSummary(t: T, input: {
     serverEndpoint: string;
     skipTLSVerification: boolean;
     targetOS: string;
@@ -140,58 +142,58 @@ function buildReviewSummary(input: {
 }): ReviewSummaryRow[] {
     return [
         {
-            label: "Server endpoint",
-            value: input.serverEndpoint.trim() || "(required)",
+            label: t("enrollment:review.server"),
+            value: input.serverEndpoint.trim() || t("enrollment:review.required"),
             editStep: "server",
         },
         {
-            label: "Download TLS",
+            label: t("enrollment:review.tls"),
             value: input.skipTLSVerification
-                ? "Skip verification"
-                : "Strict verification",
+                ? t("enrollment:review.tlsSkip")
+                : t("enrollment:review.tlsStrict"),
             editStep: "download_tls",
         },
         {
-            label: "Target OS",
-            value: input.targetOS ? osLabel(input.targetOS) : "Auto-detect",
+            label: t("enrollment:review.os"),
+            value: input.targetOS ? osLabel(input.targetOS) : t("enrollment:review.auto"),
             editStep: "os",
         },
         {
-            label: "Target Arch",
-            value: input.targetArch ? archLabel(input.targetArch) : "Auto-detect",
+            label: t("enrollment:review.arch"),
+            value: input.targetArch ? archLabel(input.targetArch) : t("enrollment:review.auto"),
             editStep: "arch",
         },
         {
-            label: "Install URL TTL",
-            value: input.ttlSeconds ? `${input.ttlSeconds}s` : "Default (300s)",
+            label: t("enrollment:review.ttl"),
+            value: input.ttlSeconds ? duration("s", input.ttlSeconds) : t("enrollment:review.default", { value: duration("s", 300) }),
             editStep: "ttl",
         },
         {
-            label: "Install URL max uses",
-            value: input.installMaxUses ? String(input.installMaxUses) : "Default (1)",
+            label: t("enrollment:review.uses"),
+            value: input.installMaxUses ? String(input.installMaxUses) : t("enrollment:review.default", { value: 1 }),
             editStep: "ttl",
         },
         {
-            label: "PAT max uses",
-            value: input.patMaxUses ? String(input.patMaxUses) : "Default (1)",
+            label: t("enrollment:review.tokenUses"),
+            value: input.patMaxUses ? String(input.patMaxUses) : t("enrollment:review.default", { value: 1 }),
             editStep: "pat_max_uses",
         },
         {
-            label: "Approval policy",
-            value: input.autoApprove ? "Auto-approve" : "Manual approval",
+            label: t("enrollment:review.approval"),
+            value: input.autoApprove ? t("enrollment:review.autoApprove") : t("enrollment:review.manual"),
             editStep: "auto_approve",
         },
         {
-            label: "Baseline plugins",
+            label: t("enrollment:review.plugins"),
             value:
                 input.pluginSpecs.length === 0
-                    ? "(none — agent boots empty)"
-                    : `${input.pluginSpecs.length}: ${input.pluginSpecs.map((s) => s.plugin_id).join(", ")}`,
+                    ? t("enrollment:review.noPlugins")
+                    : t("enrollment:review.pluginList", { n: input.pluginSpecs.length, plugins: input.pluginSpecs.map((s) => s.plugin_id).join(", ") }),
             editStep: "baseline_plugins",
         },
         {
-            label: "Description",
-            value: input.description.trim() || "(none)",
+            label: t("enrollment:form.note"),
+            value: input.description.trim() || t("enrollment:review.noNote"),
             editStep: "description",
         },
     ];
@@ -533,6 +535,7 @@ function RunStepSlot({
 }
 
 export default function EnrollAgentWizard() {
+    const t = useT();
     const project = useCurrentProject();
     const { open, setOpen } = useEnrollWizardOpen();
 
@@ -630,7 +633,7 @@ export default function EnrollAgentWizard() {
             setIssued(r);
             setStep("run");
         } catch (e) {
-            toast.error(`Couldn't generate install command: ${humanizeError(e)}`);
+            toast.error(t("enrollment:wizard.failed", { error: humanizeError(e) }));
         } finally {
             setSubmitting(false);
         }
@@ -698,7 +701,7 @@ export default function EnrollAgentWizard() {
         if (prev) setStep(prev);
     }
 
-    const reviewSummary = buildReviewSummary({
+    const reviewSummary = buildReviewSummary(t, {
         serverEndpoint,
         skipTLSVerification,
         targetOS,
@@ -718,11 +721,9 @@ export default function EnrollAgentWizard() {
                 data-testid="enroll-wizard"
             >
                 <DialogHeader>
-                    <DialogTitle>Enroll agent</DialogTitle>
+                    <DialogTitle>{t("enrollment:wizard.title")}</DialogTitle>
                     <DialogDescription>
-                        Generate an install command for a new host. The link is
-                        one-shot by default, or reusable up to max uses for fleet
-                        installs. The agent appears in Fleet once it dials back.
+                        {t("enrollment:wizard.hint")}
                     </DialogDescription>
                 </DialogHeader>
 

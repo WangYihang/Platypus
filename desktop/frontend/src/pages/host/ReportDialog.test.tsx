@@ -55,7 +55,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 
 beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getHostReportContents).mockResolvedValue({ sections, can_see_values: true });
+    vi.mocked(getHostReportContents).mockResolvedValue({ sections, online: true, can_see_values: true });
     vi.mocked(createHostReport).mockResolvedValue({ id: "r1" } as HostReport);
 });
 
@@ -96,7 +96,7 @@ describe("ReportDialog", () => {
     });
 
     it("says why values cannot be included", async () => {
-        vi.mocked(getHostReportContents).mockResolvedValue({ sections, can_see_values: false });
+        vi.mocked(getHostReportContents).mockResolvedValue({ sections, online: true, can_see_values: false });
         await open();
         expect(screen.getByLabelText("Include environment values")).toHaveProperty("disabled", true);
         expect(screen.getByText("Environment values need the permission inventory:secrets.")).toBeTruthy();

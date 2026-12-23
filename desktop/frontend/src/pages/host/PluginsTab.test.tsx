@@ -587,6 +587,18 @@ describe("<PluginsTab> upgrade", () => {
             { version: "1.0.0" },
             { version: "1.1.0" },
         ] as Awaited<ReturnType<typeof pluginVersions>>);
+        const scope_change = {
+            plugin_id: "com.acme.disk",
+            from_version: "1.0.0",
+            to_version: "1.1.0",
+            known: true,
+            scopes: [],
+            to_key_id: "abcd",
+            widened: { "fs.read": ["/home"] },
+            granted_capabilities: ["fs.read"],
+            widens: true,
+            digest: "d1g3st",
+        };
         mocked.previewPluginUpgrade.mockResolvedValue({
             plugin_id: "com.acme.disk",
             from_version: "1.0.0",
@@ -595,17 +607,7 @@ describe("<PluginsTab> upgrade", () => {
             publisher: { key_id: "abcd", status: "marketplace", allowed: true },
             compatible: true,
             needs_approval: true,
-            scope_change: {
-                plugin_id: "com.acme.disk",
-                from_version: "1.0.0",
-                to_version: "1.1.0",
-                known: true,
-                to_key_id: "abcd",
-                widened: { "fs.read": ["/home"] },
-                granted_capabilities: ["fs.read"],
-                widens: true,
-                digest: "d1g3st",
-            },
+            scope_change,
         });
         mocked.upgradePlugin.mockResolvedValue({
             status: "installed",
@@ -613,6 +615,7 @@ describe("<PluginsTab> upgrade", () => {
             version: "1.1.0",
             progress: [],
             from_version: "1.0.0",
+            scope_change,
         });
 
         renderTab();

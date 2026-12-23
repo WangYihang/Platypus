@@ -9,9 +9,10 @@ import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
-import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting } from "./kinds";
+import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, eventLabel } from "./kinds";
+import { t, useT } from "@/i18n";
 
-const KIND_OPTIONS = Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
+const kindOptions = () => Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
 
 type Values = Record<string, string | null>;
 
@@ -59,6 +60,7 @@ export default function AlertChannelDialog({
     onClose: () => void;
     onSaved: () => unknown;
 }) {
+    const t = useT();
     const start = channel ?? NEW;
     const [kind, setKind] = useState(start.kind);
     const [name, setName] = useState(start.name);
@@ -77,7 +79,7 @@ export default function AlertChannelDialog({
             settings: given(settings, values),
         };
         await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
-        toast.success(channel ? "Channel saved" : "Channel added. Choose it in the rules that should send alerts to it");
+        toast.success(t(channel ? "alerts:channel.saved" : "alerts:channel.added"));
         await onSaved();
         onClose();
     }
@@ -86,23 +88,28 @@ export default function AlertChannelDialog({
         <FormDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            title={channel ? "Edit channel" : "Add channel"}
-            description="Messages name hosts, accounts, IP addresses and key fingerprints. The receiver should be one you trust with these."
-            submitLabel={channel ? "Save" : "Add channel"}
+            title={t(channel ? "alerts:channel.edit" : "alerts:channel.add")}
+            description={t("alerts:channel.trust")}
+            submitLabel={t(channel ? "common:actions.save" : "alerts:channel.add")}
             submitDisabled={!name.trim() || isMissing(settings, values, !channel) || !!unavailable}
             onSubmit={save}
             data-testid="alert-channel-dialog"
         >
             {!channel && (
                 <>
-                    <Field label="Kind">
-                        <OptionSelect aria-label="Kind" value={kind} onChange={(k) => setKind(k as ChannelKind)} options={KIND_OPTIONS} />
+                    <Field label={t("alerts:channel.kind")}>
+                        <OptionSelect
+                            aria-label={t("alerts:channel.kind")}
+                            value={kind}
+                            onChange={(k) => setKind(k as ChannelKind)}
+                            options={kindOptions()}
+                        />
                     </Field>
                     <KindNotes kind={kind} unavailable={unavailable} />
                 </>
             )}
-            <Field label="Name" required>
-                <Input value={name} maxLength={100} placeholder="On call" onChange={(e) => setName(e.target.value)} />
+            <Field label={t("alerts:column.name")} required>
+                <Input value={name} maxLength={100} placeholder={t("alerts:channel.nameExample")} onChange={(e) => setName(e.target.value)} />
             </Field>
             {settings.map((s) => (
                 <Setting
@@ -120,14 +127,21 @@ export default function AlertChannelDialog({
 }
 
 function KindNotes({ kind, unavailable }: { kind: ChannelKind; unavailable?: string }) {
+    const t = useT();
     const { label, help } = CHANNEL_KINDS[kind];
-    if (unavailable) return <Alert title={`${label} is not available`}>The reason: {unavailable}.</Alert>;
+    if (unavailable) {
+        return (
+            <Alert title={t("alerts:channel.unavailable", { kind: label })}>
+                {t("alerts:channel.unavailableWhy", { why: unavailable })}
+            </Alert>
+        );
+    }
     if (!help) return null;
     return (
-        <Alert title="How to set it up">
+        <Alert title={t("alerts:channel.setUp")}>
             <ol className="list-decimal pl-4 [overflow-wrap:anywhere]">
                 {help.map((step) => (
-                    <li key={step}>{step}</li>
+                    <li key={step}>{t(step)}</li>
                 ))}
             </ol>
         </Alert>
@@ -135,37 +149,40 @@ function KindNotes({ kind, unavailable }: { kind: ChannelKind; unavailable?: str
 }
 
 function HostEvents({ serverBot, ...box }: { checked: boolean; onChange: (checked: boolean) => void; serverBot?: boolean }) {
+    const t = useT();
     return (
         <div className="grid gap-1">
-            <CheckboxLabel {...box}>Tell when a host goes online or offline</CheckboxLabel>
+            <CheckboxLabel {...box}>{t("alerts:channel.hostEvents")}</CheckboxLabel>
             <p className="text-xs text-text-muted">
-                Offline is told after a minute without contact. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an
-                alert after the minutes of the rule.
-                {serverBot && " This server also has its own bot, which is told of all hosts."}
+                {t("alerts:channel.hostEventsHint")}
+                {serverBot && t("common:space") + t("alerts:channel.serverBot")}
             </p>
         </div>
     );
 }
 
-const EVENTS = Object.entries(CHANNEL_EVENTS) as [ChannelEvent, string][];
 
 function OtherEvents({ chosen, onChange }: { chosen: readonly ChannelEvent[]; onChange: (events: readonly ChannelEvent[]) => void }) {
+    const t = useT();
     return (
         <fieldset className="grid gap-1">
-            <legend className="mb-1 text-sm font-medium">Tell also when</legend>
-            {EVENTS.map(([event, label]) => (
+            <legend className="mb-1 text-sm font-medium">{t("alerts:channel.otherEvents")}</legend>
+            {CHANNEL_EVENTS.map((event) => (
                 <CheckboxLabel
                     key={event}
                     checked={chosen.includes(event)}
                     onChange={(on) => onChange(on ? [...chosen, event] : chosen.filter((e) => e !== event))}
                 >
-                    {label}
+                    {eventLabel(event)}
                 </CheckboxLabel>
             ))}
-            <p className="text-xs text-text-muted">These name who did it, but never commands, output or reasons.</p>
+            <p className="text-xs text-text-muted">{t("alerts:channel.otherEventsHint")}</p>
         </fieldset>
     );
 }
+
+const keepHint = (s: ChannelSetting, target = "") =>
+    s.target ? t("alerts:channel.keepTarget", { target }) : t("alerts:channel.keepStored");
 
 function Setting({
     setting: s,
@@ -178,11 +195,11 @@ function Setting({
     value?: string | null;
     onChange: (value: string | null) => void;
 }) {
-    const stored = !s.shown && !!channel?.settings.includes(s.name);
-    const keep = s.target ? `Leave empty to keep ${channel?.target}.` : "Leave empty to keep the one that is stored.";
+    const t = useT();
+    const stored = !s.shown && channel?.settings.includes(s.name);
     return (
         <>
-            <Field label={s.label} required={(!channel || s.shown) && !s.optional} hint={stored ? keep : s.hint}>
+            <Field label={s.label} required={(!channel || s.shown) && !s.optional} hint={stored ? keepHint(s, channel?.target) : t(s.hint)}>
                 <Input
                     className={s.secret ? undefined : "font-mono"}
                     type={s.secret ? "password" : "text"}
@@ -196,7 +213,7 @@ function Setting({
             </Field>
             {stored && s.optional && (
                 <CheckboxLabel checked={value === null} onChange={(remove) => onChange(remove ? null : "")}>
-                    Remove the {s.label.toLowerCase()}
+                    {t("alerts:channel.removeSetting", { what: s.label.toLowerCase() })}
                 </CheckboxLabel>
             )}
         </>

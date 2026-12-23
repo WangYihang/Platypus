@@ -31,13 +31,14 @@ const (
 // Place is a place with its coordinates. Province and City are empty
 // below its precision.
 type Place struct {
-	Country     string    `json:"country"`
-	CountryCode string    `json:"country_code"`
-	Province    string    `json:"province,omitempty"`
-	City        string    `json:"city,omitempty"`
-	Precision   Precision `json:"precision"`
-	Lat         float64   `json:"lat"`
-	Lon         float64   `json:"lon"`
+	Country     string `json:"country"`
+	CountryCode string `json:"country_code"`
+	Province    string `json:"province,omitempty"`
+	City        string `json:"city,omitempty"`
+	// What is known of the place; its coordinates are of that.
+	Precision Precision `json:"precision"`
+	Lat       float64   `json:"lat"`
+	Lon       float64   `json:"lon"`
 }
 
 // ID names the place: the same place has the same id across requests

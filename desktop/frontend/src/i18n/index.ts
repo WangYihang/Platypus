@@ -6,7 +6,10 @@ import i18n from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 
 import common from "./locales/en-US/common.json";
+import layout from "./locales/en-US/layout.json";
 import notifications from "./locales/en-US/notifications.json";
+import terminal from "./locales/en-US/terminal.json";
+import transfers from "./locales/en-US/transfers.json";
 import type { Namespace, TextGroup, TextKey } from "./keys";
 
 export type { Namespace, TextGroup, TextKey };
@@ -18,7 +21,7 @@ export type Language = keyof typeof LANGUAGES;
 // What the frame around every page says. Its English is part of the code: no
 // request before the first page, and something to show if the other language
 // cannot be loaded. A test compares the list with the imports of main.tsx.
-const FRAME = { common, notifications } satisfies Partial<Record<Namespace, object>>;
+const FRAME = { common, layout, notifications, terminal, transfers } satisfies Partial<Record<Namespace, object>>;
 export const FRAME_TEXTS = Object.keys(FRAME) as Namespace[];
 
 type Values = Record<string, string | number>;
@@ -55,6 +58,8 @@ void i18n.use(initReactI18next).init({
     fallbackLng: "en-US",
     resources: { "en-US": FRAME },
     interpolation: { escapeValue: false },
+    // What English puts between two sentences is nothing in Chinese.
+    returnEmptyString: true,
 });
 
 export const t: T = (key, values) => i18n.t(key, { ...values });
@@ -76,11 +81,29 @@ export const locale = (english?: string) => (language() === "en-US" ? english : 
 /** The words for a value the server or a plugin sent, by the value; the
  *  fallback, or the value itself, if there are none. */
 export function word(group: TextGroup, value: string, fallback = value): string {
-    const [ns, path] = group.split(":");
-    const words: unknown = i18n.getResource(language(), ns, path);
-    const found = words && Object.hasOwn(words, value) ? (words as Record<string, unknown>)[value] : undefined;
+    const found = entry(group, value);
     return typeof found === "string" ? found : fallback;
 }
+
+function entry(group: string, id: string): unknown {
+    const [ns, path] = group.split(":");
+    const entries: unknown = i18n.getResource(language(), ns, path);
+    return entries && Object.hasOwn(entries, id) ? (entries as Record<string, unknown>)[id] : undefined;
+}
+
+/** The texts of a finding, a check or a note on findings by its id, which may
+ *  have dots; none in English. For lib/findingText. */
+export const findingTexts = (group: `findings:${"finding" | "check" | "note"}`, id: string) =>
+    entry(group, id) as Record<string, string> | undefined;
+
+/** The texts of all findings by their ids; none in English. */
+export const allFindingTexts = () =>
+    (i18n.getResource(language(), "findings", "finding") ?? {}) as Record<string, { title?: string }>;
+
+/** A text the server or a plugin sent, in the user's language by its id. In
+ *  English it is always the one that was sent. */
+export const translated = (group: TextGroup, id: string, sent: string) =>
+    language() === "en-US" ? sent : word(group, id, sent);
 
 const files = import.meta.glob<object>("./locales/*/*.json", { import: "default" });
 
@@ -89,9 +112,12 @@ const used = new Set<Namespace>(FRAME_TEXTS);
 let next: Language = "en-US";
 
 async function load(lang: Language, namespaces: Iterable<Namespace>) {
-    const missing = [...namespaces].filter((ns) => !i18n.hasResourceBundle(lang, ns));
     await Promise.all(
-        missing.map(async (ns) => i18n.addResourceBundle(lang, ns, await files[`./locales/${lang}/${ns}.json`]())),
+        [...namespaces].map(async (ns) => {
+            const file = files[`./locales/${lang}/${ns}.json`];
+            // Findings have no file in English.
+            if (file && !i18n.hasResourceBundle(lang, ns)) i18n.addResourceBundle(lang, ns, await file());
+        }),
     );
 }
 

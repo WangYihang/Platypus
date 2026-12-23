@@ -19,6 +19,8 @@ import { InstallFormValues, installSchema } from "../schemas";
 import FormDialog from "@/components/FormDialog";
 import NumberInput from "@/components/NumberInput";
 import CheckboxLabel from "@/components/CheckboxLabel";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 interface Props {
     open: boolean;
@@ -38,6 +40,7 @@ export default function IssueInstallDialog({
     onIssued,
     projectID,
 }: Props) {
+    const t = useT();
     // Shared producer — see platforms.ts. This and EnrollAgentWizard
     // each built the same four-case state by hand.
     const platforms = useInstallPlatforms(open);
@@ -94,16 +97,16 @@ export default function IssueInstallDialog({
             <FormDialog
                 open={open}
                 onOpenChange={onOpenChange}
-                title="Generate install command"
-                description="`curl ... | sh` bootstrap that issues a fresh enrollment token on every fetch. One-shot by default; raise max uses for a reusable fleet install link."
-                submitLabel="Generate"
+                title={t("enrollment:install.generate")}
+                description={t("enrollment:form.installHint")}
+                submitLabel={t("enrollment:form.generate")}
                 onSubmit={form.handleSubmit(submit)}
             >
                 <FormRow
                     control={form.control}
                     name="server_endpoint"
-                    label="Agent should dial"
-                    description="host:port agents dial; defaults to this server's unified ingress address"
+                    label={t("enrollment:form.dial")}
+                    description={t("enrollment:form.dialHint")}
                 >
                     {(field) => <Input autoFocus placeholder="203.0.113.5:13337" {...field} />}
                 </FormRow>
@@ -111,16 +114,16 @@ export default function IssueInstallDialog({
                 <FormRow
                     control={form.control}
                     name="ttl_seconds"
-                    label="Expires in (seconds)"
-                    description={`How long the install URL stays valid. ${ttl ? `= ${formatSeconds(ttl)}` : "Default 300 (= 5m). Use 2592000 for 30d or 31536000 for 1y."}`}
+                    label={t("enrollment:form.ttl")}
+                    description={ttl ? t("enrollment:form.installTtlIs", { time: formatSeconds(ttl) }) : t("enrollment:form.installTtl")}
                 >
-                    {(field) => <NumberInput placeholder="300 (= 5m)" {...field} />}
+                    {(field) => <NumberInput placeholder={t("enrollment:form.installTtlExample")} {...field} />}
                 </FormRow>
                 <FormRow
                     control={form.control}
                     name="max_uses"
-                    label="Max uses"
-                    description="How many times this install URL can be fetched. Each fetch mints a fresh single-use enrollment token. Default 1 (one-shot); set higher for a reusable install link."
+                    label={t("enrollment:form.maxUses")}
+                    description={t("enrollment:form.installUses")}
                 >
                     {(field) => <NumberInput placeholder="1" {...field} />}
                 </FormRow>
@@ -129,12 +132,10 @@ export default function IssueInstallDialog({
                         checked={autoApprove ?? false}
                         onChange={(v) => form.setValue("auto_approve", v)}
                     >
-                        Skip admin approval (automation)
+                        {t("enrollment:form.skipApproval")}
                     </CheckboxLabel>
                     <p className="text-xs text-text-muted">
-                        When off (default), the host that uses this install link lands in <Mono>pending</Mono> and
-                        an admin has to approve it under Approvals before the agent can open a link. Turn on for
-                        unattended flows (Ansible, CI, cloud-init) where there's no human-in-the-loop step.
+                        <Trans k="enrollment:form.skipApprovalLong" parts={{ code: <Mono /> }} />
                     </p>
                 </div>
             </FormDialog>

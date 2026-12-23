@@ -36,9 +36,10 @@ import { SystemdServices } from "./sys-systemd-linux/Services";
 import { Tasks } from "./sys-tasks-windows/Tasks";
 import { Users } from "./sys-users/Users";
 import { lazyPart } from "@/components/lazyPart";
+import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
-const UsageTab = lazyPart(() => import("../UsageTab"));
+const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 
 // PluginUIProps is what every host view receives. A view that needs the
 // host itself reads HostContext.

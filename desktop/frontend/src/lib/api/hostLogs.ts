@@ -1,7 +1,8 @@
 import { authJSON } from "../auth";
+import type * as api from "./schema.gen";
 
 /** Project-level forwarding level the server pushes to agents (#418). */
-export type LogForwardLevel = "off" | "error" | "warn" | "info" | "debug";
+export type LogForwardLevel = api.HostLogForwarding["level"];
 
 export const LOG_FORWARD_LEVELS: readonly LogForwardLevel[] = [
     "off",
@@ -12,28 +13,11 @@ export const LOG_FORWARD_LEVELS: readonly LogForwardLevel[] = [
 ];
 
 /** One forwarded line from the server's in-memory window for a host. */
-export interface HostLogEntry {
-    time: string;
-    level: string;
-    /** "agent" for the agent's own log, "plugin" for a plugin's. */
-    source: string;
-    plugin?: string;
-    message: string;
-    attrs?: Record<string, string>;
-}
+export type HostLogEntry = api.Entry;
 
-export interface HostLogForwarding {
-    /** False when the host's agent does not advertise log forwarding. */
-    supported: boolean;
-    /** True while the agent's log stream is open. */
-    streaming: boolean;
-    level: LogForwardLevel;
-}
+export type HostLogForwarding = api.HostLogForwarding;
 
-export interface HostLogs {
-    entries: HostLogEntry[];
-    forwarding: HostLogForwarding;
-}
+export type HostLogs = api.HostLogsResponse;
 
 export interface HostLogsQuery {
     limit?: number;

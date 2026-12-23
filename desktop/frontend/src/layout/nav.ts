@@ -1,3 +1,4 @@
+import { type TextKey, t } from "@/i18n";
 import type { Access, Permission } from "@/lib/permissions";
 
 // The navigation, once: the tab row, the sub-tabs, the command palette,
@@ -21,110 +22,125 @@ export interface NavPage {
     children?: readonly NavPage[];
 }
 
+interface Page extends Omit<NavPage, "label" | "children"> {
+    label: TextKey;
+    children?: readonly Page[];
+}
+
+// named gives the pages their names in the current language.
+const named = (pages: readonly Page[]): readonly NavPage[] =>
+    pages.map(({ label, children, ...page }) => ({
+        ...page,
+        ...(children && { children: named(children) }),
+        get label() {
+            return t(label);
+        },
+    }));
+
 // What starts a task on many hosts: a command, an upgrade or a plugin.
 export const TASKS = ["hosts:exec", "hosts:upgrade", "plugins:manage"] as const satisfies readonly Permission[];
 
 // mayOpen is whether a page is one for the caller.
 export const mayOpen = ({ can }: Access, page: NavPage | undefined) => !page?.needs || can(...page.needs);
 
-export const PROJECT_NAV: readonly NavPage[] = [
-    { path: "overview", label: "Overview", keywords: "dashboard" },
+export const PROJECT_NAV = named([
+    { path: "overview", label: "layout:nav.overview", keywords: "dashboard" },
     {
         path: "hosts",
-        label: "Hosts",
+        label: "layout:nav.hosts",
         keywords: "fleet machines agents",
         count: "pending",
         children: [
-            { path: "hosts", label: "Hosts" },
-            { path: "hosts/topology", label: "Topology", keywords: "mesh graph network", view: true },
-            { path: "hosts/map", label: "Map", keywords: "globe world places location geo", view: true },
+            { path: "hosts", label: "layout:nav.hosts" },
+            { path: "hosts/topology", label: "layout:nav.topology", keywords: "mesh graph network", view: true },
+            { path: "hosts/map", label: "layout:nav.map", keywords: "globe world places location geo", view: true },
             {
                 path: "hosts/enrollment",
-                label: "Enrollment",
+                label: "layout:nav.enrollment",
                 keywords: "enroll",
                 count: "pending",
                 children: [
-                    { path: "hosts/enrollment/approvals", label: "Approvals", keywords: "pending approve reject", count: "pending" },
-                    { path: "hosts/enrollment/install", label: "Install commands", needs: ["hosts:enroll"], keywords: "artifacts curl" },
-                    { path: "hosts/enrollment/tokens", label: "Enrollment tokens", needs: ["hosts:enroll"], keywords: "pat" },
+                    { path: "hosts/enrollment/approvals", label: "layout:nav.approvals", keywords: "pending approve reject", count: "pending" },
+                    { path: "hosts/enrollment/install", label: "layout:nav.installCommands", needs: ["hosts:enroll"], keywords: "artifacts curl" },
+                    { path: "hosts/enrollment/tokens", label: "layout:nav.enrollmentTokens", needs: ["hosts:enroll"], keywords: "pat" },
                 ],
             },
-            { path: "hosts/archived", label: "Archived", keywords: "restore" },
+            { path: "hosts/archived", label: "layout:nav.archived", keywords: "restore" },
         ],
     },
     {
         path: "alerts",
-        label: "Alerts",
+        label: "layout:nav.alerts",
         keywords: "notifications warnings",
         count: "alerts",
         children: [
-            { path: "alerts", label: "Alerts", count: "alerts" },
-            { path: "alerts/rules", label: "Rules", keywords: "alert rules" },
-            { path: "alerts/channels", label: "Channels", needs: ["alerts:manage"], keywords: "slack feishu lark notifications send" },
+            { path: "alerts", label: "layout:nav.alerts", count: "alerts" },
+            { path: "alerts/rules", label: "layout:nav.rules", keywords: "alert rules" },
+            { path: "alerts/channels", label: "layout:nav.channels", needs: ["alerts:manage"], keywords: "slack feishu lark notifications send" },
         ],
     },
     {
         path: "activity",
-        label: "Activity",
+        label: "layout:nav.activity",
         keywords: "history log",
         children: [
-            { path: "activity/sessions", label: "Sessions" },
-            { path: "activity/events", label: "Events", keywords: "audit" },
+            { path: "activity/sessions", label: "layout:nav.sessions" },
+            { path: "activity/events", label: "layout:nav.events", keywords: "audit" },
             // Whoever may start a task may read what became of it.
-            { path: "activity/tasks", label: "Tasks", needs: TASKS, keywords: "bulk commands upgrades installs running" },
-            { path: "activity/recordings", label: "Recordings", keywords: "terminal playback" },
-            { path: "activity/transfers", label: "Transfers", keywords: "uploads downloads" },
+            { path: "activity/tasks", label: "layout:nav.tasks", needs: TASKS, keywords: "bulk commands upgrades installs running" },
+            { path: "activity/recordings", label: "layout:nav.recordings", keywords: "terminal playback" },
+            { path: "activity/transfers", label: "layout:nav.transfers", keywords: "uploads downloads" },
         ],
     },
     {
         path: "security",
-        label: "Security",
+        label: "layout:nav.security",
         keywords: "findings scan",
         children: [
-            { path: "security", label: "Findings" },
-            { path: "security/inspections", label: "Inspections", keywords: "checks baseline compliance audit schedule" },
+            { path: "security", label: "layout:nav.findings" },
+            { path: "security/inspections", label: "layout:nav.inspections", keywords: "checks baseline compliance audit schedule" },
         ],
     },
     {
         path: "inventory",
-        label: "Inventory",
+        label: "layout:nav.inventory",
         keywords: "environment command history search",
         children: [
-            { path: "inventory", label: "Search" },
-            { path: "inventory/compare", label: "Compare", keywords: "hosts diff difference drift packages services" },
-            { path: "inventory/file-changes", label: "File changes", keywords: "integrity tamper modified passwd sudoers" },
-            { path: "inventory/machines", label: "Network machines", keywords: "neighbours arp mac discovery without agent unknown" },
+            { path: "inventory", label: "layout:nav.search" },
+            { path: "inventory/compare", label: "layout:nav.compare", keywords: "hosts diff difference drift packages services" },
+            { path: "inventory/file-changes", label: "layout:nav.fileChanges", keywords: "integrity tamper modified passwd sudoers" },
+            { path: "inventory/machines", label: "layout:nav.networkMachines", keywords: "neighbours arp mac discovery without agent unknown" },
         ],
     },
     {
         path: "settings",
-        label: "Settings",
+        label: "layout:nav.settings",
         keywords: "project",
         children: [
-            { path: "settings/general", label: "General", keywords: "identity slug delete" },
-            { path: "settings/members", label: "Members", keywords: "team roles users" },
-            { path: "settings/collection", label: "Data collection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
+            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete" },
+            { path: "settings/members", label: "layout:nav.members", keywords: "team roles users" },
+            { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
         ],
     },
-];
+]);
 
-export const GLOBAL_NAV: readonly NavPage[] = [
-    { path: "projects", label: "Projects" },
-    { path: "servers", label: "Servers" },
-    { path: "marketplace", label: "Marketplace", keywords: "plugins" },
+export const GLOBAL_NAV = named([
+    { path: "projects", label: "layout:nav.projects" },
+    { path: "servers", label: "layout:nav.servers" },
+    { path: "marketplace", label: "layout:nav.marketplace", keywords: "plugins" },
     {
         path: "admin",
-        label: "Admin",
+        label: "layout:nav.admin",
         needs: ["admin:users", "admin:roles", "admin:settings"],
         children: [
-            { path: "admin/users", label: "Users", needs: ["admin:users"] },
-            { path: "admin/access-control", label: "Access control", needs: ["admin:roles"], keywords: "roles permissions" },
-            { path: "admin/settings", label: "Server settings", needs: ["admin:settings"] },
-            { path: "admin/plugin-publishers", label: "Plugin publishers", needs: ["admin:settings"], keywords: "trust keys" },
-            { path: "admin/server", label: "Server status", needs: ["admin:settings"], keywords: "metrics memory cpu goroutines uptime version" },
+            { path: "admin/users", label: "layout:nav.users", needs: ["admin:users"] },
+            { path: "admin/access-control", label: "layout:nav.accessControl", needs: ["admin:roles"], keywords: "roles permissions" },
+            { path: "admin/settings", label: "layout:nav.serverSettings", needs: ["admin:settings"] },
+            { path: "admin/plugin-publishers", label: "layout:nav.pluginPublishers", needs: ["admin:settings"], keywords: "trust keys" },
+            { path: "admin/server", label: "layout:nav.serverStatus", needs: ["admin:settings"], keywords: "metrics memory cpu goroutines uptime version" },
         ],
     },
-];
+]);
 
 // MOVED_PAGES are project pages that used to live elsewhere. What
 // followed the old path, and the query, stay.

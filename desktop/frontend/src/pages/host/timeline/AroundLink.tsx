@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { hostHref } from "@/layout/nav";
 
 import { around } from "./timeline";
+import { useT } from "@/i18n";
 
 interface Props {
     slug: string;
@@ -17,16 +18,17 @@ interface Props {
     icon?: boolean;
 }
 
-const LABEL = "What happened around this time";
 
 // AroundLink leads to the timeline of the host, from an hour before a time to
 // an hour after it.
 export default function AroundLink({ slug, hostID, at, failed, icon = false }: Props) {
+    const t = useT();
+    const label = t("host:timeline.around");
     return (
         <Button asChild size={icon ? "icon-sm" : "sm"} variant={icon ? "ghost" : "outline"}>
-            <Link to={hostHref(slug, hostID, around(at, failed))} {...(icon && { title: LABEL, "aria-label": LABEL })}>
+            <Link to={hostHref(slug, hostID, around(at, failed))} {...(icon && { title: label, "aria-label": label })}>
                 <CalendarClock />
-                {!icon && LABEL}
+                {!icon && label}
             </Link>
         </Button>
     );

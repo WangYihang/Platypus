@@ -9,22 +9,25 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Tone } from "@/layout/theme";
 import type { Project } from "@/lib/api";
+import { spaced } from "@/lib/nouns";
 
 import { allClear, attention, type Sources } from "./attention";
 import PluginUpgradeButton from "./PluginUpgradeButton";
+import { t, useT } from "@/i18n";
 
 // NeedsAttention answers "does anything need me?": a row per kind of
 // problem, with the one thing to do about it. It says that all is well
 // only after everything the caller may see has answered.
 export default function NeedsAttention({ project, sources }: { project: Project; sources: Sources }) {
+    const t = useT();
     const { rows, checking, failed } = attention(project.slug, sources);
     const hosts = sources.hosts.data;
     const findings = sources.findings.data;
     return (
-        <Section title="Needs attention">
+        <Section title={t("overview:attention.title")}>
             <div className="flex flex-col gap-3">
                 {failed.map((f) => (
-                    <InlineError key={f.what} what={`Could not load ${f.what}`} error={f.error} onRetry={f.refetch} />
+                    <InlineError key={f.what} what={t("common:state.failed", { what: spaced(f.what) })} error={f.error} onRetry={f.refetch} />
                 ))}
                 {(rows.length > 0 || checking) && (
                     <ul className="divide-y rounded-lg border">
@@ -57,7 +60,7 @@ export default function NeedsAttention({ project, sources }: { project: Project;
                         {checking && (
                             <li className="flex flex-col gap-2 px-4 py-3" data-testid="attention-checking">
                                 <span role="status" className="sr-only">
-                                    Checking what needs attention
+                                    {t("overview:attention.checking")}
                                 </span>
                                 <Skeleton className="h-4 w-1/2" />
                                 <Skeleton className="h-3 w-2/3" />
@@ -66,7 +69,7 @@ export default function NeedsAttention({ project, sources }: { project: Project;
                     </ul>
                 )}
                 {rows.length === 0 && !checking && failed.length > 0 && (
-                    <p className="text-sm text-text-secondary">Nothing else needs attention.</p>
+                    <p className="text-sm text-text-secondary">{t("overview:attention.nothingElse")}</p>
                 )}
                 {rows.length === 0 && !checking && failed.length === 0 && hosts && findings && (
                     <ul className="rounded-lg border">
@@ -74,14 +77,14 @@ export default function NeedsAttention({ project, sources }: { project: Project;
                             <Row
                                 id="all-clear"
                                 tone="success"
-                                title="Nothing needs attention"
+                                title={t("overview:attention.nothing")}
                                 detail={allClear(sources.access, hosts, findings)}
                             />
                         ) : (
                             <Row
                                 id="no-hosts"
                                 tone="neutral"
-                                title="No hosts yet"
+                                title={t("overview:noHosts.title")}
                                 detail={noHosts(hosts.pending, sources.access.can("hosts:enroll"))}
                             />
                         )}
@@ -93,8 +96,8 @@ export default function NeedsAttention({ project, sources }: { project: Project;
 }
 
 function noHosts(pending: number, mayEnroll: boolean): string {
-    if (mayEnroll) return "Enroll an agent on a machine to manage it from here.";
-    return pending > 0 ? "The first host waits for an admin to approve it." : "An admin can enroll the first one.";
+    if (mayEnroll) return t("overview:noHosts.enroll");
+    return pending > 0 ? t("overview:noHosts.pending") : t("overview:noHosts.askAdmin");
 }
 
 // Row is one item: on a phone its action moves below the text.

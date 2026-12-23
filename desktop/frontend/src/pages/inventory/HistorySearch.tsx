@@ -11,6 +11,7 @@ import {
 import { dayToUnix } from "@/lib/time";
 
 import SearchPanel, { HostField, SearchField } from "./SearchPanel";
+import { locale, type T, t, useT } from "@/i18n";
 
 const PAGE_ROWS = 200;
 const MAX_DISPLAYED_COMMAND = 2000;
@@ -30,10 +31,10 @@ const toOpts = (d: Draft): HistorySearchOpts => ({
 
 const secondary = "text-text-secondary";
 
-const COLUMNS: ServerColumn<HistoryMatch>[] = [
+const columns = (t: T): ServerColumn<HistoryMatch>[] => [
     {
         id: "command",
-        header: "Command",
+        header: t("inventory:column.command"),
         phone: "below",
         className: "min-w-80 whitespace-normal wrap-anywhere",
         cell: (e) => (
@@ -42,18 +43,18 @@ const COLUMNS: ServerColumn<HistoryMatch>[] = [
             </Mono>
         ),
     },
-    { id: "user", header: "User", phone: "right", className: secondary, cell: (e) => e.username },
+    { id: "user", header: t("inventory:column.user"), phone: "right", className: secondary, cell: (e) => e.username },
     {
         id: "time",
-        header: "Time",
+        header: t("inventory:column.time"),
         phone: "left",
         className: secondary,
         cell: (e) => {
             const at = e.occurred_at_unix || e.first_seen_at_unix;
-            return at ? new Date(at * 1000).toLocaleString() : "—";
+            return at ? new Date(at * 1000).toLocaleString(locale()) : "—";
         },
     },
-    { id: "source", header: "Source", className: secondary, cell: (e) => <Mono>{e.source_path}</Mono> },
+    { id: "source", header: t("inventory:column.source"), className: secondary, cell: (e) => <Mono>{e.source_path}</Mono> },
 ];
 
 const withheld = (pages: readonly HistorySearchPage[]) => pages.reduce((n, p) => n + (p.withheld ?? 0), 0);
@@ -64,11 +65,12 @@ const total = (pages: readonly HistorySearchPage[]) => pages[0].total + (pages[0
 
 function note(pages: readonly HistorySearchPage[]) {
     const n = withheld(pages);
-    return n > 0 && `${n} more ${n === 1 ? "command is" : "commands are"} hidden: their hosts are archived.`;
+    return n > 0 && t("inventory:search.commandsHidden", { count: n });
 }
 
 // HistorySearch finds commands in the recorded shell histories.
 export default function HistorySearch() {
+    const t = useT();
     return (
         <SearchPanel
             id="history-matches"
@@ -77,16 +79,16 @@ export default function HistorySearch() {
             blank={BLANK}
             fields={(d, change, choose) => (
                 <>
-                    <SearchField label="Command contains" className="w-60" value={d.q} onChange={(q) => change({ q })} />
-                    <SearchField label="User" className="w-28" value={d.user} onChange={(user) => change({ user })} />
-                    <SearchField label="Shell" className="w-24" value={d.shell} onChange={(shell) => change({ shell })} />
-                    <DayField label="Since" value={d.since} onChange={(since) => change({ since })} />
-                    <DayField label="Until" value={d.until} onChange={(until) => change({ until })} />
+                    <SearchField label={t("inventory:search.command")} className="w-60" value={d.q} onChange={(q) => change({ q })} />
+                    <SearchField label={t("inventory:column.user")} className="w-28" value={d.user} onChange={(user) => change({ user })} />
+                    <SearchField label={t("inventory:search.shell")} className="w-24" value={d.shell} onChange={(shell) => change({ shell })} />
+                    <DayField label={t("inventory:search.since")} value={d.since} onChange={(since) => change({ since })} />
+                    <DayField label={t("inventory:search.until")} value={d.until} onChange={(until) => change({ until })} />
                     <HostField value={d.hosts} onChange={(hosts) => choose({ hosts })} />
                 </>
             )}
             search={(projectID, d, cursor) => searchProjectCommandHistory(projectID, toOpts(d), cursor)}
-            columns={COLUMNS}
+            columns={columns}
             rowID={(e) => String(e.id)}
             total={total}
             note={note}

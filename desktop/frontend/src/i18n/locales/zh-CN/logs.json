@@ -1,17 +1,17 @@
 {
     "source": {
         "system": "系统日志",
-        "agent": "agent 与插件",
-        "offline": "系统日志需要从主机实时读取",
-        "offlineHint": "服务端不保存这些日志。主机重新上线后即可查看。"
+        "agent": "agent 和插件",
+        "offline": "系统日志要直接从主机读取",
+        "offlineHint": "服务端不保存这些日志，主机上线后就能看到。"
     },
     "view": {
-        "title": "agent 与插件日志",
-        "pluginDescription": "该插件在 agent 上最近记录并转发到服务端的日志。每 {{seconds}} 秒刷新一次。",
-        "empty": "暂无转发的日志。",
-        "unsupported": "该主机的 agent 不支持日志转发。重新安装 agent 后即可在此查看其日志。",
-        "notStreaming": "agent 未连接；显示的是断开前收到的日志。",
-        "off": "该项目已关闭日志转发。可在项目设置中修改。",
+        "title": "agent 和插件的日志",
+        "pluginDescription": "这个插件最近在 agent 上写下并转发到服务端的日志，每 {{seconds}} 秒刷新一次。",
+        "empty": "还没有转发来的日志。",
+        "unsupported": "这台主机的 agent 不支持日志转发。重新安装 agent 后就能在这里看到它的日志。",
+        "notStreaming": "agent 没有连接，显示的是断开前收到的日志。",
+        "off": "这个项目关闭了日志转发，可以在项目设置里打开。",
         "level": "转发 {{level}} 及以上级别"
     },
     "filter": {
@@ -21,8 +21,8 @@
     },
     "settings": {
         "title": "日志转发",
-        "label": "转发 agent 与插件日志的级别",
-        "note": "agent 会通过加密的 agent 链路，将自身及其插件不低于该级别的日志发送到服务端。服务端将其写入自身的日志输出（配置后也会通过 OTLP 导出），并为每台主机保留最近的日志供主机页面查看。修改会立即对已连接的 agent 生效。",
+        "label": "转发哪些级别的 agent 和插件日志",
+        "note": "agent 把自己和插件不低于这个级别的日志，通过与服务端的加密连接发过来。服务端写入自己的日志输出（配置后也通过 OTLP 导出），并为每台主机保留最近的日志，在主机页面可以看到。修改对已连接的 agent 立即生效。",
         "saved": "日志转发级别已设为 {{level}}",
         "error": "无法修改日志转发级别：{{error}}"
     },

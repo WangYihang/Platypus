@@ -87,7 +87,7 @@ type topologyMachine struct {
 
 type topologyMeshNodeRef struct {
 	NodeID    string `json:"node_id"`
-	Kind      string `json:"kind"` // "self" | "agent" | "unknown"
+	Kind      string `json:"kind" enums:"agent,self,unknown"` // "self" | "agent" | "unknown"
 	HostID    string `json:"host_id,omitempty"`
 	ProjectID string `json:"project_id,omitempty"`
 }

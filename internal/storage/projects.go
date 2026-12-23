@@ -39,6 +39,7 @@ func (db *DB) Projects() *ProjectRepo {
 // execer runs a statement: *sql.DB, or *sql.Tx inside a transaction.
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 type ProjectRepo struct {
@@ -66,11 +67,12 @@ func (r *ProjectRepo) CreateWithCA(ctx context.Context, p *Project, ca *ProjectC
 }
 
 func insertProject(ctx context.Context, db execer, p *Project) error {
-	_, err := db.ExecContext(ctx, `
+	// The database chooses the level, so p gets it from there.
+	return db.QueryRowContext(ctx, `
 		INSERT INTO projects (id, name, slug, created_at, created_by)
-		VALUES (?, ?, ?, ?, ?)`,
-		p.ID, p.Name, p.Slug, p.CreatedAt.UTC(), p.CreatedBy)
-	return err
+		VALUES (?, ?, ?, ?, ?)
+		RETURNING log_forward_level`,
+		p.ID, p.Name, p.Slug, p.CreatedAt.UTC(), p.CreatedBy).Scan(&p.LogForwardLevel)
 }
 
 func (r *ProjectRepo) GetByID(ctx context.Context, id string) (*Project, error) {

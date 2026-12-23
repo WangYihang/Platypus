@@ -5,49 +5,56 @@ import { Button } from "@/components/ui/button";
 import { hostHref } from "@/layout/nav";
 import type { Alert } from "@/lib/api";
 import { inventoryLabel } from "@/lib/inventoryKinds";
+import { written } from "@/lib/nouns";
 import { absoluteTimestamp, clockTime } from "@/lib/time";
 import AroundLink from "@/pages/host/timeline/AroundLink";
 import { HOST_VIEWS } from "@/pages/host/views";
 
 import AlertDeliveries from "./AlertDeliveries";
 import { kindOf } from "./kinds";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 const at = (ms: number) => <span title={absoluteTimestamp(new Date(ms))}>{clockTime(ms)}</span>;
 
 // AlertDetail is an alert in full, beneath its row, with the way to what
 // it is about.
 export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: string }) {
+    const t = useT();
     const view = HOST_VIEWS.find((v) => v.key === kindOf(a.kind)?.view);
     return (
         <div className="grid gap-3">
             <DataList
                 items={[
-                    ...(a.detail ? [{ label: "Details", value: <span className="whitespace-pre-line">{a.detail}</span> }] : []),
+                    ...(a.detail ? [{ label: t("common:table.details"), value: <span className="whitespace-pre-line">{a.detail}</span> }] : []),
                     ...(a.collecting
                         ? [
                               {
-                                  label: "Collecting",
+                                  label: t("alerts:detail.collecting"),
                                   value: (
-                                      <>
-                                          {a.collecting.kinds.map(inventoryLabel).join(", ")}: every hour until{" "}
-                                          {at(a.collecting.until_ms)}, or until the alert is acknowledged.
-                                      </>
+                                      <Trans
+                                          k="alerts:detail.collectingUntil"
+                                          values={{ kinds: a.collecting.kinds.map(inventoryLabel).join(t("common:listComma")) }}
+                                          parts={{ time: at(a.collecting.until_ms) }}
+                                      />
                                   ),
                               },
                           ]
                         : []),
-                    { label: "Rule", value: a.rule_name },
-                    { label: "First seen", value: at(a.opened_at_ms) },
-                    { label: "Last seen", value: at(a.last_seen_at_ms) },
-                    { label: "Times", value: a.count.toLocaleString("en-US") },
+                    { label: t("alerts:column.rule"), value: a.rule_name },
+                    { label: t("alerts:detail.firstSeen"), value: at(a.opened_at_ms) },
+                    { label: t("alerts:column.lastSeen"), value: at(a.last_seen_at_ms) },
+                    { label: t("alerts:column.times"), value: written(a.count) },
                     ...(a.acknowledged_at_ms
                         ? [
                               {
-                                  label: "Acknowledged",
+                                  label: t("alerts:state.acknowledged"),
                                   value: (
-                                      <>
-                                          {at(a.acknowledged_at_ms)} by {a.acknowledged_by_name || "a deleted user"}
-                                      </>
+                                      <Trans
+                                          k="alerts:detail.acknowledgedBy"
+                                          values={{ who: a.acknowledged_by_name || t("common:deletedUser") }}
+                                          parts={{ time: at(a.acknowledged_at_ms) }}
+                                      />
                                   ),
                               },
                           ]
@@ -55,11 +62,13 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
                     ...(a.resolved_at_ms
                         ? [
                               {
-                                  label: "Resolved",
+                                  label: t("alerts:state.resolved"),
                                   value: (
-                                      <>
-                                          {at(a.resolved_at_ms)}. {a.resolved_reason}
-                                      </>
+                                      <Trans
+                                          k="alerts:detail.resolvedWhy"
+                                          values={{ why: a.resolved_reason ?? "" }}
+                                          parts={{ time: at(a.resolved_at_ms) }}
+                                      />
                                   ),
                               },
                           ]
@@ -71,7 +80,7 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
                 <AroundLink slug={slug} hostID={a.host_id} at={a.opened_at_ms / 1000} failed={view?.key === "logins"} />
                 {view && (
                     <Button asChild size="sm" variant="outline">
-                        <Link to={hostHref(slug, a.host_id, view.key)}>Open the host’s {view.title}</Link>
+                        <Link to={hostHref(slug, a.host_id, view.key)}>{t("alerts:detail.openHost", { view: view.title })}</Link>
                     </Button>
                 )}
             </div>

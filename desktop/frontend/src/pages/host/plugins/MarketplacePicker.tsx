@@ -16,9 +16,8 @@ import PublisherBadge from "./PublisherBadge";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import ChoiceCard from "@/components/ChoiceCard";
+import { useT } from "@/i18n";
 
-/** The search box's hint: the server matches name, id and description. */
-export const MARKETPLACE_SEARCH_PLACEHOLDER = "Search by plugin name, id or description…";
 
 /**
  * useTagFilter narrows a marketplace listing to one tag: tags are the
@@ -87,7 +86,7 @@ export function pickedDeclared(p: MarketplacePlugin | null): DeclaredCapability[
     // the catalog doesn't currently store. The dialog renders fine
     // with just the family list; a future iteration can fetch the
     // manifest at pick-time to populate scope info.
-    return p.capabilities.map((family) => ({ family }));
+    return (p.capabilities ?? []).map((family) => ({ family }));
 }
 
 function PickerBody({
@@ -107,25 +106,26 @@ function PickerBody({
     onRetry: () => unknown;
     onPick: (p: MarketplacePlugin) => void;
 }) {
+    const t = useT();
     const tags = useTagFilter(plugins);
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
             <Input
-                placeholder={MARKETPLACE_SEARCH_PLACEHOLDER}
+                placeholder={t("plugins:search")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoFocus
             />
             <TagChips filter={tags} />
             {isLoading || error ? (
-                <StateView state="loading" what="the marketplace" error={error} onRetry={onRetry} />
+                <StateView state="loading" what={t("plugins:market.what")} error={error} onRetry={onRetry} />
             ) : plugins.length === 0 ? (
                 <StateView state="empty"
-                    title="No plugins"
+                    title={t("plugins:pick.none")}
                     description={
                         query
-                            ? `No plugin matches "${query}".`
-                            : "The marketplace lists none. Its page says why."
+                            ? t("plugins:pick.noMatch", { query })
+                            : t("plugins:pick.empty")
                     }
                 />
             ) : (

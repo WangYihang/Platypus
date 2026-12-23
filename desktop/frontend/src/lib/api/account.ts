@@ -1,5 +1,6 @@
 import { authFetch, authJSON } from "../auth";
 import type { PermissionAccess } from "../permissions";
+import type * as api from "./schema.gen";
 
 // User-issued, long-lived API tokens for the /account page Tokens tab.
 // Distinct from EnrollmentToken (`plt_*`) — those are admin-issued
@@ -8,41 +9,11 @@ import type { PermissionAccess } from "../permissions";
 //
 // Plaintext only returns from POST; every list / get returns metadata.
 
-export interface AccountPAT {
-    token_id: string;
-    name: string;
-    description?: string;
-    scopes: string[];
-    created_at: string;
-    expires_at: string;
-    last_used_at?: string;
-    last_used_ip?: string;
-    revoked: boolean;
-    revoked_at?: string;
-    // Set on the token of an AI agent: the client that last connected with
-    // it over MCP ("claude-code/2.1.0"), "" while none has.
-    mcp_client?: string;
-}
+export type AccountPAT = api.AccountPATListItem;
 
-export interface IssueAccountPATRequest {
-    name: string;
-    description?: string;
-    // Omit to default to caller's role-derived ceiling.
-    scopes?: string[];
-    // Defaults to 90d; capped server-side at 1y.
-    ttl_seconds?: number;
-    // For an AI agent, which will connect over MCP.
-    mcp?: boolean;
-}
+export type IssueAccountPATRequest = api.IssueAccountPATRequest;
 
-export interface IssueAccountPATResponse {
-    token_id: string;
-    token: string; // pat_<id>.<secret> — plaintext exposed exactly once
-    name: string;
-    scopes: string[];
-    created_at: string;
-    expires_at: string;
-}
+export type IssueAccountPATResponse = api.IssueAccountPATResponse;
 
 export async function listAccountPATs(includeRevoked = false): Promise<AccountPAT[]> {
     const q = includeRevoked ? "?include_revoked=true" : "";

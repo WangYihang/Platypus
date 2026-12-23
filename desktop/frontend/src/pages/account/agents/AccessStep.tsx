@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import type { MCPInfo, MCPPermission } from "@/lib/api";
 import PermissionMatrix from "@/pages/admin/access-control/PermissionMatrix";
 
-import { PRESET_TEXT, presetChoices } from "./access";
+import { presetChoices } from "./access";
+import { t, useT } from "@/i18n";
 
 const CUSTOM = "custom";
 
@@ -19,30 +20,31 @@ interface Props {
 // AccessStep chooses what an agent may do: a preset, or permission by
 // permission.
 export default function AccessStep({ info, scopes, onChange }: Props) {
+    const t = useT();
     const presets = presetChoices(info);
     const [chosen, setChosen] = useState<string>(presets[0].blocked ? "" : presets[0].id);
     const choices: Choice[] = [
         ...presets.map((p) => ({
             value: p.id,
-            title: PRESET_TEXT[p.id].title,
-            badge: p.id === "run" && <Badge tone="warning">Changes hosts</Badge>,
+            title: t(`account:agents.preset.${p.id}`),
+            badge: p.id === "run" && <Badge tone="warning">{t("account:agents.permissions.changes")}</Badge>,
             disabled: !!p.blocked,
             children: (
                 <>
-                    <span>{PRESET_TEXT[p.id].description}</span>
+                    <span>{t(`account:agents.presetNote.${p.id}`)}</span>
                     {p.blocked && <span>{p.blocked}</span>}
                     {!p.blocked && p.missing.length > 0 && (
-                        <span>Without what your role does not include: {p.missing.join(", ")}.</span>
+                        <span>{t("account:agents.permissions.missing", { missing: p.missing.join(", ") })}</span>
                     )}
                 </>
             ),
         })),
-        { value: CUSTOM, title: "Choose each permission", children: "For example only files, or no command history." },
+        { value: CUSTOM, title: t("account:agents.permissions.choose"), children: t("account:agents.permissions.chooseNote") },
     ];
     return (
         <div className="grid gap-2">
             <ChoiceGroup
-                label="What it may do"
+                label={t("account:agents.connect.may")}
                 choices={choices}
                 value={chosen}
                 onChange={(id) => {
@@ -61,9 +63,8 @@ export default function AccessStep({ info, scopes, onChange }: Props) {
                 </div>
             )}
             {scopes.includes("hosts:exec") && (
-                <Alert tone="warning" title="This agent will be able to run commands">
-                    Text in a file or a log can be written to mislead an AI agent. Leave the confirmation in your client
-                    on, and read each command before you allow it.
+                <Alert tone="warning" title={t("account:agents.permissions.exec")}>
+                    {t("account:agents.permissions.execNote")}
                 </Alert>
             )}
         </div>
@@ -71,6 +72,6 @@ export default function AccessStep({ info, scopes, onChange }: Props) {
 }
 
 function blockedReason(p: MCPPermission): string | undefined {
-    if (!p.held) return "Not in your role";
-    return p.on ? undefined : `Off on this server (${p.setting})`;
+    if (!p.held) return t("account:agents.blocked.notInRole");
+    return p.on ? undefined : t("account:agents.blocked.offShort", { setting: p.setting ?? "" });
 }

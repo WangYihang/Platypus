@@ -24,18 +24,3 @@ export const STEPS = [
     "run",
 ] as const;
 export type Step = (typeof STEPS)[number];
-
-export const STEP_LABEL: Record<Step, string> = {
-    pick_preset: "Preset",
-    server: "Server",
-    download_tls: "TLS",
-    os: "OS",
-    arch: "Arch",
-    ttl: "TTL",
-    pat_max_uses: "PAT uses",
-    auto_approve: "Approval",
-    baseline_plugins: "Plugins",
-    description: "Note",
-    review: "Review",
-    run: "Run",
-};

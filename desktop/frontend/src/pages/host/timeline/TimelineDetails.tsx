@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { hostHref, projectHref } from "@/layout/nav";
 import type { TimelineEvent } from "@/lib/api";
+import { written } from "@/lib/nouns";
 import { useShowMore } from "@/lib/queries/showMore";
 import { formatSeconds } from "@/lib/time";
 import ActivityDetail from "@/pages/activities/ActivityDetail";
@@ -20,6 +21,7 @@ import HiddenValue from "../plugins/shared/HiddenValue";
 import { NAME_HIDDEN, loginFrom } from "../plugins/sys-logins/authEventColumns";
 import AroundLink from "./AroundLink";
 import { type Entry, eventTime, titleOf, userOf } from "./timeline";
+import { locale, t, useT, word } from "@/i18n";
 
 interface Props {
     entry: Entry;
@@ -43,6 +45,7 @@ export default function TimelineDetails({ entry, slug, hostID }: Props) {
 }
 
 function Several({ entry }: { entry: Entry }) {
+    const t = useT();
     const { visible, remaining, more } = useShowMore(entry.events, entry.id, 50);
     return (
         <div>
@@ -54,26 +57,27 @@ function Several({ entry }: { entry: Entry }) {
                         </span>
                         <span className="min-w-0 wrap-anywhere">{titleOf(e)}</span>
                         {userOf(e) && <User event={e} />}
-                        {!!e.login?.count && <span className="text-text-muted">{e.login.count} times</span>}
+                        {!!e.login?.count && <span className="text-text-muted">{t("host:timeline.nTimes", { n: e.login.count })}</span>}
                     </li>
                 ))}
             </ul>
-            {remaining > 0 && <LoadMoreButton loading={false} onClick={more} label={`Show more (${remaining} more)`} />}
+            {remaining > 0 && <LoadMoreButton loading={false} onClick={more} label={t("common:table.showMore", { n: remaining })} />}
         </div>
     );
 }
 
 /** The user of an event; of one that failed the name may be a password. */
 export const User = ({ event: e }: { event: TimelineEvent }) => (
-    <HiddenValue value={userOf(e) ?? ""} why={e.login ? NAME_HIDDEN : undefined} />
+    <HiddenValue value={userOf(e) ?? ""} why={e.login ? t(NAME_HIDDEN) : undefined} />
 );
 
 function One({ event: e, slug }: { event: TimelineEvent; slug: string }) {
-    const when = { label: "When", value: eventTime(e) };
+    const t = useT();
+    const when = { label: t("host:timeline.fact.when"), value: eventTime(e) };
     if (e.change) {
         return (
             <div>
-                <DataList items={[when, ...text("Owner", e.change.user && <Mono>{e.change.user}</Mono>)]} />
+                <DataList items={[when, ...text(t("host:timeline.fact.owner"), e.change.user && <Mono>{e.change.user}</Mono>)]} />
                 <ChangeDetails change={e.change} slug={slug} />
             </div>
         );
@@ -88,50 +92,50 @@ function facts(e: TimelineEvent): DataListItem[] {
     if (e.login) {
         const l = e.login;
         return [
-            ...text("User", l.user && <User event={e} />),
-            ...mono("As", l.target_user),
-            ...mono("From", loginFrom(l)),
-            ...mono("Terminal", l.tty),
-            ...text("Method", l.method),
-            ...mono("Key", l.key_fingerprint),
-            ...text("Command", l.command && <HiddenValue value={l.command} />),
-            ...mono("Directory", l.cwd),
-            ...text("Reason", l.reason),
-            ...text("Lasted", l.session && formatSeconds(l.session.seconds)),
-            ...text("Times", l.count),
-            ...text("Log", l.sources.join(", ")),
+            ...text(t("host:timeline.fact.user"), l.user && <User event={e} />),
+            ...mono(t("host:timeline.fact.targetUser"), l.target_user),
+            ...mono(t("host:timeline.fact.from"), loginFrom(l)),
+            ...mono(t("host:timeline.fact.terminal"), l.tty),
+            ...text(t("host:timeline.fact.method"), l.method),
+            ...mono(t("host:timeline.fact.key"), l.key_fingerprint),
+            ...text(t("host:timeline.fact.command"), l.command && <HiddenValue value={l.command} />),
+            ...mono(t("host:timeline.fact.directory"), l.cwd),
+            ...text(t("host:timeline.fact.reason"), l.reason),
+            ...text(t("host:timeline.fact.lasted"), l.session && formatSeconds(l.session.seconds)),
+            ...text(t("host:timeline.fact.times"), l.count),
+            ...text(t("host:timeline.fact.log"), l.sources.join(", ")),
         ];
     }
     if (e.command) {
         const c = e.command;
         return [
-            { label: "Command", value: <HiddenValue value={c.command} /> },
-            ...mono("User", c.username),
-            ...text("Shell", c.shell),
-            ...mono("File", c.source_path),
+            { label: t("host:timeline.fact.command"), value: <HiddenValue value={c.command} /> },
+            ...mono(t("host:timeline.fact.user"), c.username),
+            ...text(t("host:timeline.fact.shell"), c.shell),
+            ...mono(t("host:timeline.fact.file"), c.source_path),
         ];
     }
     if (e.connection) {
         const s = e.connection.session;
         return [
-            { label: "Now", value: s.disconnected_at ? "Closed" : <Badge tone="success">live</Badge> },
-            { label: "Connected", value: new Date(s.connected_at).toLocaleString() },
-            ...text("Disconnected", s.disconnected_at && new Date(s.disconnected_at).toLocaleString()),
-            ...mono("Address", s.remote_addr),
-            ...mono("User", s.user),
-            ...mono("Agent", s.version),
-            ...mono("Ingress", s.ingress_addr),
-            ...mono("Session ID", s.id),
+            { label: t("host:timeline.fact.now"), value: s.disconnected_at ? t("host:timeline.closed") : <Badge tone="success">{t("host:timeline.live")}</Badge> },
+            { label: t("host:timeline.fact.connected"), value: new Date(s.connected_at).toLocaleString(locale()) },
+            ...text(t("host:timeline.fact.disconnected"), s.disconnected_at && new Date(s.disconnected_at).toLocaleString(locale())),
+            ...mono(t("host:timeline.fact.address"), s.remote_addr),
+            ...mono(t("host:timeline.fact.user"), s.user),
+            ...mono(t("host:timeline.fact.agent"), s.version),
+            ...mono(t("host:timeline.fact.ingress"), s.ingress_addr),
+            ...mono(t("host:timeline.fact.sessionID"), s.id),
         ];
     }
     const a = e.alert;
     if (!a) return [];
     return [
-        ...text("Details", a.detail && <span className="whitespace-pre-line">{a.detail}</span>),
-        { label: "Rule", value: a.rule_name },
-        { label: "State", value: a.state },
-        { label: "Last seen", value: new Date(a.last_seen_at_ms).toLocaleString() },
-        { label: "Times", value: a.count.toLocaleString("en-US") },
+        ...text(t("host:timeline.fact.details"), a.detail && <span className="whitespace-pre-line">{a.detail}</span>),
+        { label: t("host:timeline.fact.rule"), value: a.rule_name },
+        { label: t("host:timeline.fact.state"), value: word("host:timeline.alertState", a.state) },
+        { label: t("host:timeline.fact.lastSeen"), value: new Date(a.last_seen_at_ms).toLocaleString(locale()) },
+        { label: t("host:timeline.fact.times"), value: written(a.count) },
     ];
 }
 
@@ -151,18 +155,18 @@ function sourceOf(e: TimelineEvent, slug: string, hostID: string) {
     if (e.login) {
         // The page of the logins filters by days in UTC.
         const day = new Date(e.at_us / 1000).toISOString().slice(0, 10);
-        return { label: "Open in Logins", to: hostHref(slug, hostID, `logins?kind=${e.login.kind}&since=${day}&until=${day}`) };
+        return { label: t("host:timeline.open.logins"), to: hostHref(slug, hostID, `logins?kind=${e.login.kind}&since=${day}&until=${day}`) };
     }
     if (e.command) {
         const user = e.command.username;
-        return { label: "Open Command history", to: hostHref(slug, hostID, `history${user ? `?user=${encodeURIComponent(user)}` : ""}`) };
+        return { label: t("host:timeline.open.history"), to: hostHref(slug, hostID, `history${user ? `?user=${encodeURIComponent(user)}` : ""}`) };
     }
     if (e.alert) {
         const kind = kindOf(e.alert.kind) && `&kind=${e.alert.kind}`;
-        return { label: "Open in Alerts", to: projectHref(slug, `alerts?host_id=${hostID}${kind ?? ""}`) };
+        return { label: t("host:timeline.open.alerts"), to: projectHref(slug, `alerts?host_id=${hostID}${kind ?? ""}`) };
     }
     if (e.activity?.action.startsWith("terminal.")) {
-        return { label: "Open the recordings of the host", to: projectHref(slug, `activity/recordings?host_id=${hostID}`) };
+        return { label: t("host:timeline.open.recordings"), to: projectHref(slug, `activity/recordings?host_id=${hostID}`) };
     }
     return undefined;
 }

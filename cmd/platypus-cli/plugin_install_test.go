@@ -259,3 +259,41 @@ func TestPluginInstallBadServerURL(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// The token goes out only encrypted, or within this machine.
+func TestServerURLIsEncrypted(t *testing.T) {
+	for server, want := range map[string]bool{
+		"https://platypus.example.com": true, "https://192.0.2.1:7331/": true,
+		"http://localhost:7331": true, "http://127.0.0.1:7331": true, "http://[::1]:7331": true,
+		"http://platypus.example.com": false, "http://192.0.2.1:7331": false, "http://localhost.example.com": false,
+		"ftp://localhost": false, "platypus.example.com": false, "https://": false,
+	} {
+		if _, err := installURL(server, "p1", "a1"); (err == nil) != want {
+			t.Errorf("%s: %v, want it accepted: %v", server, err, want)
+		} else if err != nil && !strings.Contains(err.Error(), "https://") {
+			t.Errorf("%s: the message does not say what to do: %v", server, err)
+		}
+	}
+}
+
+func TestRedirectStaysEncrypted(t *testing.T) {
+	client, err := httpClient("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for to, want := range map[string]bool{"/there": true, "http://platypus.example.com/": false} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/" {
+				http.Redirect(w, r, to, http.StatusTemporaryRedirect)
+			}
+		}))
+		resp, err := client.Get(srv.URL)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		if (err == nil) != want || (!want && !strings.Contains(err.Error(), "not encrypted")) {
+			t.Errorf("a redirect to %s: %v, want it followed: %v", to, err, want)
+		}
+		srv.Close()
+	}
+}

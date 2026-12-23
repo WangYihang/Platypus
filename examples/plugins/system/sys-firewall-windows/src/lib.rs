@@ -129,12 +129,15 @@ struct FirewallRule {
 // ---- entry point ----
 
 const PS_SCRIPT: &str = r#"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
+# All filters at once: asking for those of each rule takes minutes.
+$ports = @{}
+$addrs = @{}
+Get-NetFirewallPortFilter -ErrorAction SilentlyContinue | ForEach-Object { $ports[$_.InstanceID] = $_ }
+Get-NetFirewallAddressFilter -ErrorAction SilentlyContinue | ForEach-Object { $addrs[$_.InstanceID] = $_ }
 $rules = Get-NetFirewallRule -ErrorAction SilentlyContinue | ForEach-Object {
     $r = $_
-    $portFilter = $null
-    $addrFilter = $null
-    try { $portFilter = $r | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue } catch {}
-    try { $addrFilter = $r | Get-NetFirewallAddressFilter -ErrorAction SilentlyContinue } catch {}
+    $portFilter = $ports[$r.InstanceID]
+    $addrFilter = $addrs[$r.InstanceID]
     [pscustomobject]@{
         id          = [string]$r.InstanceID
         name        = [string]$r.DisplayName

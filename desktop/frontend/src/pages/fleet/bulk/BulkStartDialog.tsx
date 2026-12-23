@@ -6,10 +6,11 @@ import { type Host, MAX_BULK_AGENTS } from "@/lib/api";
 import { explainInstallError } from "@/pages/host/plugins/installErrors";
 import { useOpenTask } from "@/pages/tasks/useOpenTask";
 
-import { plural } from "../agentUpgrades";
 import BulkTargetList from "./BulkTargetList";
 import TypedCount, { countTyped } from "./TypedCount";
 import { targetsFromHosts } from "./bulkTargets";
+import Trans from "@/i18n/Trans";
+import { useT } from "@/i18n";
 
 /** What a bulk action's dialog is opened with. */
 export interface BulkDialogProps {
@@ -23,13 +24,15 @@ export interface BulkDialogProps {
 }
 
 interface Props extends BulkDialogProps {
-    /** "Run command": the title and the button add the number of hosts. */
-    verb: string;
+    /** "Run command on 3 hosts" */
+    title: (count: number) => string;
+    /** The button: "Run on 3 hosts" */
+    submit: (count: number) => string;
     description?: ReactNode;
     disabled?: boolean;
     // Asked before it starts: the number of hosts, typed in when there is
     // more than one, or a question in a dialog of its own.
-    confirm: "count" | { label: string; description: ReactNode };
+    confirm: "count" | { title: (count: number) => string; label: string; description: ReactNode };
     start: (agentIDs: string[]) => Promise<{ id: string }>;
     extraActions?: ReactNode;
     children?: ReactNode;
@@ -44,7 +47,8 @@ export default function BulkStartDialog({
     selector,
     open,
     onOpenChange,
-    verb,
+    title,
+    submit,
     description,
     disabled = false,
     confirm,
@@ -53,6 +57,7 @@ export default function BulkStartDialog({
     children,
     "data-testid": testID,
 }: Props) {
+    const t = useT();
     const openTask = useOpenTask();
     const [selected, setSelected] = useState(() => new Set(hosts.filter((h) => h.agent_id).map((h) => h.id)));
     const [typed, setTyped] = useState("");
@@ -75,18 +80,23 @@ export default function BulkStartDialog({
             <FormDialog
                 open={open}
                 onOpenChange={onOpenChange}
-                title={`${verb} on ${plural(n, "host")}`}
+                title={title(n)}
                 description={
                     <>
                         {selector && (
                             <>
-                                Hosts matching <span className="font-mono">{selector}</span>, as listed when this opened.{" "}
+                                <Trans
+                                    k="hosts:bulk.matched"
+                                    values={{ selector }}
+                                    parts={{ tags: <span className="font-mono" /> }}
+                                />
+                                {t("common:space")}
                             </>
                         )}
                         {description}
                     </>
                 }
-                submitLabel={`${verb.split(" ", 1)[0]} on ${plural(n, "host")}${byCount ? "" : "…"}`}
+                submitLabel={submit(n)}
                 submitDisabled={disabled || n === 0 || tooMany > 0 || (byCount && !countTyped(n, typed))}
                 destructive={byCount}
                 wide
@@ -98,7 +108,7 @@ export default function BulkStartDialog({
                 <BulkTargetList hosts={hosts} selected={selected} onChange={setSelected} />
                 {tooMany > 0 && (
                     <p className="text-sm text-danger">
-                        At most {MAX_BULK_AGENTS} hosts at once; untick {tooMany}.
+                        {t("hosts:bulk.tooMany", { max: MAX_BULK_AGENTS, n: tooMany })}
                     </p>
                 )}
                 {byCount && <TypedCount n={n} typed={typed} onChange={setTyped} />}
@@ -107,7 +117,7 @@ export default function BulkStartDialog({
                 <ConfirmDialog
                     open={asking}
                     onOpenChange={setAsking}
-                    title={`${verb} on ${plural(n, "host")}?`}
+                    title={confirm.title(n)}
                     description={confirm.description}
                     confirmLabel={confirm.label}
                     onConfirm={go}

@@ -24,11 +24,17 @@ import (
 )
 
 // TestMain hashes passwords at bcrypt's minimum cost (internal/user tests
-// the real one), and removes the MinIO and PostgreSQL containers the S3 and
-// multi-replica tests may have started.
+// the real one), removes the MinIO and PostgreSQL containers the S3 and
+// multi-replica tests may have started, and fails when an answer was not as
+// the API description says.
 func TestMain(m *testing.M) {
 	user.PasswordHashCost = bcrypt.MinCost
+	answers := checkAnswers()
 	code := m.Run()
+	answers.report()
+	if len(answers.faults) > 0 {
+		code = 1
+	}
 	objstoretest.Cleanup()
 	pgtest.Cleanup()
 	os.Exit(code)

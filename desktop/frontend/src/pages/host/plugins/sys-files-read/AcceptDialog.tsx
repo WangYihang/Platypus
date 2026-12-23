@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
 import { Textarea } from "@/components/ui/textarea";
-import { plural } from "@/pages/fleet/agentUpgrades";
+import { spaced } from "@/lib/nouns";
+import { useT } from "@/i18n";
 
 // AcceptDialog takes changes as wanted, with a note for later.
 export default function AcceptDialog({
@@ -13,28 +14,29 @@ export default function AcceptDialog({
     onClose,
     onAccepted,
 }: {
-    /** What is accepted: a path, or how many changes. */
+    /** What is accepted: a file's change, or how many changes. */
     what: string;
     accept: (note: string) => Promise<{ accepted: number }>;
     onClose: () => void;
     onAccepted: () => void;
 }) {
+    const t = useT();
     const [note, setNote] = useState("");
     return (
         <FormDialog
             open
             onOpenChange={onClose}
-            title={`Accept ${what}`}
-            description="Later scans compare with the file as it is now. Nothing changes on the host."
-            submitLabel="Accept"
+            title={t("collected:integrity.accept.title", { what: spaced(what) })}
+            description={t("collected:integrity.accept.why")}
+            submitLabel={t("collected:integrity.accept.do")}
             onSubmit={async () => {
                 const { accepted } = await accept(note.trim());
-                toast.success(`${plural(accepted, "change")} accepted`);
+                toast.success(t("collected:integrity.accept.done", { count: accepted }));
                 onAccepted();
                 onClose();
             }}
         >
-            <Field label="Note" hint="Why this is fine, such as a ticket number. Optional.">
+            <Field label={t("collected:integrity.note")} hint={t("collected:integrity.accept.noteHint")}>
                 <Textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} />
             </Field>
         </FormDialog>

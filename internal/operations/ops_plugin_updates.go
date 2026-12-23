@@ -41,7 +41,7 @@ type PluginUpdate struct {
 	PluginID       string `json:"plugin_id"`
 	PublisherKeyID string `json:"publisher_key_id"`
 	// PublisherStatus is system, trusted, marketplace or unknown.
-	PublisherStatus string `json:"publisher_status"`
+	PublisherStatus string `json:"publisher_status" enums:"system,trusted,marketplace,unknown"`
 	// Installed are the versions the hosts run, newest first.
 	Installed []PluginInstalledVersion `json:"installed"`
 	// LatestVersion is the newest version the marketplace index lists

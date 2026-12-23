@@ -20,9 +20,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
+import { spaced } from "@/lib/nouns";
 import { usePreference } from "@/lib/preferences";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { type TableState, toggled } from "@/lib/useTableState";
+import { useT } from "@/i18n";
 
 interface ToolbarColumn {
     id: string;
@@ -56,6 +58,7 @@ interface Props {
 // the chosen filters as chips below, and the columns and row height on
 // the right. On a phone order and filters open below the search box.
 export default function DataTableToolbar(props: Props) {
+    const t = useT();
     const { state, phone, filters, count, children } = props;
     const [open, setOpen] = useState(false);
     const on = filters.reduce((n, f) => n + state.filters[f.id].length, 0);
@@ -76,7 +79,7 @@ export default function DataTableToolbar(props: Props) {
                         onClick={() => setOpen(!open)}
                     >
                         <ListFilter />
-                        Filters
+                        {t("common:table.filters")}
                         {on > 0 && <Badge className="rounded-full">{on}</Badge>}
                     </Button>
                 )}
@@ -112,6 +115,7 @@ interface FilterProps {
 const typed = (f: TableFilter) => !!(f.text || f.find);
 
 function FilterMenus({ filters, state }: { filters: readonly TableFilter[]; state: TableState }) {
+    const t = useT();
     const more = filters.filter((f) => f.more);
     return (
         <>
@@ -126,7 +130,7 @@ function FilterMenus({ filters, state }: { filters: readonly TableFilter[]; stat
                     trigger={
                         <>
                             <Plus />
-                            Filter
+                            {t("common:table.addFilter")}
                         </>
                     }
                 >
@@ -178,6 +182,7 @@ export function FilterMenu({ filter, on, set }: FilterProps) {
 // TypedFilter is a box to type a value in, or to look values up with,
 // above the values to click.
 function TypedFilter({ filter, on, set }: FilterProps) {
+    const t = useT();
     const { find, text: placeholder, label } = filter;
     const [text, setText] = useState("");
     const q = useDebouncedValue(text.trim(), 250);
@@ -189,7 +194,7 @@ function TypedFilter({ filter, on, set }: FilterProps) {
     const options = optionsOf(filter, on);
     const known = new Set(options.map((o) => o.value));
     const rest = (found.data ?? []).filter((o) => !known.has(o.value));
-    const name = placeholder ?? `Find ${label.toLowerCase()}`;
+    const name = placeholder ?? t("common:table.find", { what: spaced(label.toLowerCase()) });
     return (
         <div className="grid gap-3">
             <Input
@@ -206,14 +211,14 @@ function TypedFilter({ filter, on, set }: FilterProps) {
                     setText("");
                 }}
             />
-            {!find && <p className="text-xs text-text-muted">Press Enter to filter by it</p>}
+            {!find && <p className="text-xs text-text-muted">{t("common:table.enterToFilter")}</p>}
             <div className="grid max-h-64 gap-2 overflow-y-auto empty:hidden">
                 {[...options, ...rest].map((o) => (
                     <FilterBox key={o.value} option={o} filter={filter} on={on} set={set} />
                 ))}
             </div>
             <InlineError error={found.error} onRetry={() => void found.refetch()} />
-            {find && q && found.data?.length === 0 && <p className="text-xs text-text-muted">Nothing found</p>}
+            {find && q && found.data?.length === 0 && <p className="text-xs text-text-muted">{t("common:table.nothingFound")}</p>}
         </div>
     );
 }
@@ -252,8 +257,9 @@ function ButtonMenu({
 const keepOpen = (e: Event) => e.preventDefault();
 
 function FilterItems({ filter, on, set }: FilterProps) {
+    const t = useT();
     const options = optionsOf(filter, on);
-    if (options.length === 0) return <div className="px-2 py-1.5 text-xs text-text-muted">Nothing to choose from</div>;
+    if (options.length === 0) return <div className="px-2 py-1.5 text-xs text-text-muted">{t("common:nothingToChoose")}</div>;
     return options.map((o) => (
         <DropdownMenuCheckboxItem
             key={o.value}
@@ -268,8 +274,9 @@ function FilterItems({ filter, on, set }: FilterProps) {
 }
 
 function Chips({ filters, state }: { filters: readonly TableFilter[]; state: TableState }) {
+    const t = useT();
     return (
-        <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+        <ul aria-label={t("common:table.activeFilters")} className="flex flex-wrap items-center gap-2">
             {filters.flatMap((f) =>
                 optionsOf(f, state.filters[f.id])
                     .filter((o) => state.filters[f.id].includes(o.value))
@@ -283,7 +290,7 @@ function Chips({ filters, state }: { filters: readonly TableFilter[]; state: Tab
                                     <Button
                                         size="icon-xs"
                                         variant="ghost"
-                                        aria-label={`Remove filter ${f.chip ?? f.label} ${label}`}
+                                        aria-label={t("common:table.removeFilter", { filter: f.chip ?? f.label, value: label })}
                                         onClick={() => state.toggleFilter(f.id, o.value)}
                                     >
                                         <X />
@@ -295,7 +302,7 @@ function Chips({ filters, state }: { filters: readonly TableFilter[]; state: Tab
             )}
             <li>
                 <Button size="xs" variant="ghost" className="text-sm font-normal text-text-secondary" onClick={state.clear}>
-                    Clear all
+                    {t("common:table.clearAll")}
                 </Button>
             </li>
         </ul>
@@ -303,9 +310,10 @@ function Chips({ filters, state }: { filters: readonly TableFilter[]; state: Tab
 }
 
 function ViewControls({ columns, visibility }: Pick<Props, "columns" | "visibility">) {
+    const t = useT();
     const [density, setDensity] = usePreference("ui.density");
     const dense = density === "compact";
-    const label = dense ? "Taller rows" : "Shorter rows";
+    const label = dense ? t("common:table.taller") : t("common:table.shorter");
     return (
         <>
             <ButtonMenu
@@ -313,7 +321,7 @@ function ViewControls({ columns, visibility }: Pick<Props, "columns" | "visibili
                 trigger={
                     <>
                         <Columns3 />
-                        Columns
+                        {t("common:table.columns")}
                     </>
                 }
             >
@@ -344,19 +352,20 @@ function ViewControls({ columns, visibility }: Pick<Props, "columns" | "visibili
 }
 
 function PhoneFilters({ id, state, columns, filters }: Props) {
+    const t = useT();
     const sort = state.sort;
     const sortable = columns.filter((c) => c.sort);
     return (
         <div id={`${id}-filters`} className="grid gap-4 rounded-lg border border-border p-4">
             {sortable.length > 0 && (
                 <div className="flex items-center gap-3 text-sm text-text-secondary">
-                    Sort by
+                    {t("common:table.sortBy")}
                     <OptionSelect
-                        aria-label="Sort by"
+                        aria-label={t("common:table.sortBy")}
                         size="sm"
                         className="min-w-0 flex-1"
                         value={sort?.id ?? ""}
-                        placeholder="Default order"
+                        placeholder={t("common:table.defaultOrder")}
                         onChange={(to) => state.setSort({ id: to, desc: false })}
                         options={sortable.map((c) => ({ value: c.id, label: c.header }))}
                     />
@@ -366,7 +375,7 @@ function PhoneFilters({ id, state, columns, filters }: Props) {
                         disabled={!sort}
                         onClick={() => sort && state.setSort({ id: sort.id, desc: !sort.desc })}
                     >
-                        {sort?.desc ? "Descending" : "Ascending"}
+                        {sort?.desc ? t("common:table.descending") : t("common:table.ascending")}
                     </Button>
                 </div>
             )}

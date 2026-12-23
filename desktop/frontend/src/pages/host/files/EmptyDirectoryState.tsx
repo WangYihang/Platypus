@@ -1,6 +1,7 @@
 import { FilePlus, FolderPlus, FolderX, SearchX, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useT } from "@/i18n";
 
 interface Props {
     // hasFilter narrows the empty state from "this directory has no
@@ -19,18 +20,19 @@ export default function EmptyDirectoryState({
     onClearFilter,
     create,
 }: Props) {
+    const t = useT();
     if (hasFilter) {
         return (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
                 <SearchX className="size-10 text-muted-foreground/40" />
                 <div>
-                    <div className="font-medium">No matches</div>
+                    <div className="font-medium">{t("files:empty.noMatch")}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
-                        Your filter hid every entry in this directory.
+                        {t("files:empty.noMatchHint")}
                     </div>
                 </div>
                 <Button size="sm" variant="outline" onClick={onClearFilter}>
-                    Clear filter
+                    {t("files:actions.clearFilter")}
                 </Button>
             </div>
         );
@@ -39,24 +41,24 @@ export default function EmptyDirectoryState({
         <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
             <FolderX className="size-10 text-muted-foreground/40" />
             <div>
-                <div className="font-medium">Empty directory</div>
+                <div className="font-medium">{t("files:empty.title")}</div>
                 {create && (
-                    <div className="mt-1 text-xs text-muted-foreground">Drop files here, or get started below.</div>
+                    <div className="mt-1 text-xs text-muted-foreground">{t("files:empty.hint")}</div>
                 )}
             </div>
             {create && (
                 <div className="flex flex-wrap items-center justify-center gap-2">
                     <Button size="sm" variant="outline" onClick={create.onNewFolder}>
                         <FolderPlus className="size-3.5" />
-                        New folder
+                        {t("files:actions.newFolder")}
                     </Button>
                     <Button size="sm" variant="outline" onClick={create.onNewFile}>
                         <FilePlus className="size-3.5" />
-                        New file
+                        {t("files:actions.newFile")}
                     </Button>
                     <Button size="sm" variant="outline" onClick={create.onUploadHere}>
                         <Upload className="size-3.5" />
-                        Upload
+                        {t("files:actions.upload")}
                     </Button>
                 </div>
             )}

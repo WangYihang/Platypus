@@ -14,6 +14,7 @@ import { qk } from "@/lib/queryKeys";
 import PublisherBadge from "@/pages/host/plugins/PublisherBadge";
 
 import BulkPluginUpgradeDialog from "./bulk/BulkPluginUpgradeDialog";
+import { useT } from "@/i18n";
 
 type Open = { update: PluginUpdate; hosts: Host[]; key: number };
 
@@ -24,6 +25,7 @@ type Open = { update: PluginUpdate; hosts: Host[]; key: number };
 // those hosts. Paged by plugin id like the server; hidden when no
 // plugin is behind.
 export default function PluginUpdatesPanel({ projectID }: { projectID: string }) {
+    const t = useT();
     const list = usePagedList([...qk.pluginUpdates(projectID), "pages"], (cursor) => listPluginUpdates(projectID, cursor));
     const behind = useMemo(() => (list.items ?? []).filter((u) => u.hosts_behind > 0 && u.latest_version), [list.items]);
     const qc = useQueryClient();
@@ -54,7 +56,7 @@ export default function PluginUpdatesPanel({ projectID }: { projectID: string })
         >
             <div style={{ display: "flex", alignItems: "center", gap: space[2], fontWeight: 500 }}>
                 <ArrowUpCircle className="size-4" style={{ color: palette.info }} />
-                Plugin updates
+                {t("hosts:plugins.title")}
             </div>
             {behind.map((u) => (
                 <UpdateRow key={`${u.plugin_id}|${u.publisher_key_id}`} update={u} onUpgrade={() => void start(u).catch((e) => toast.error(humanizeError(e)))} />
@@ -75,7 +77,8 @@ export default function PluginUpdatesPanel({ projectID }: { projectID: string })
 }
 
 function UpdateRow({ update, onUpgrade }: { update: PluginUpdate; onUpgrade: () => void }) {
-    const runs = update.installed.map((v) => `${v.version} on ${v.hosts}`).join(", ");
+    const t = useT();
+    const runs = update.installed.map((v) => t("hosts:plugins.versionOn", { version: v.version, n: v.hosts })).join(t("common:comma"));
     return (
         <div
             data-testid={`plugin-update-row-${update.plugin_id}`}
@@ -93,12 +96,11 @@ function UpdateRow({ update, onUpgrade }: { update: PluginUpdate; onUpgrade: () 
                     <PublisherBadge status={update.publisher_status} keyID={update.publisher_key_id} />
                 </div>
                 <div style={{ color: palette.textSecondary, fontSize: font.size.xs, marginTop: 2 }}>
-                    {update.latest_version} available · {update.hosts_behind} host
-                    {update.hosts_behind === 1 ? "" : "s"} behind · runs {runs}
+                    {t("hosts:plugins.behind", { count: update.hosts_behind, version: update.latest_version ?? "", runs })}
                 </div>
             </div>
             <Button size="sm" onClick={onUpgrade} data-testid={`plugin-update-all-${update.plugin_id}`}>
-                Upgrade all
+                {t("hosts:plugins.upgradeAll")}
             </Button>
         </div>
     );

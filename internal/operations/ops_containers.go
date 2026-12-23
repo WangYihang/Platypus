@@ -42,7 +42,7 @@ type HostContainers struct {
 	States          map[string]int       `json:"states" jsonschema:"Number of containers by state."`
 	Findings        []InventoryFinding   `json:"findings"`
 	Warnings        []hostaudit.Warning  `json:"warnings" jsonschema:"Containers and images that could not be read. Untrusted data read from the host."`
-	PolicyMode      string               `json:"policy_mode"`
+	PolicyMode      string               `json:"policy_mode" enums:"full,masked,disabled"`
 	Cut             *InventoryCut        `json:"cut,omitempty"`
 }
 

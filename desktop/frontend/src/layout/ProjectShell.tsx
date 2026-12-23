@@ -27,12 +27,12 @@ import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
 import { listServers, setActiveServerId } from "../lib/servers";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import { useAccess } from "@/lib/useAccess";
-import { withTexts } from "@/i18n";
+import { useT, withTexts } from "@/i18n";
 import { lazyPart, asDialog } from "@/components/lazyPart";
 // The dialogs bring cmdk and the form libraries, so each is fetched when
 // it is first opened.
 const CommandPalette = lazyPart(() => import("./CommandPalette"), asDialog);
-const AddServerDialog = lazyPart(withTexts(() => import("./AddServerDialog"), "layout", "onboarding"), asDialog);
+const AddServerDialog = lazyPart(withTexts(() => import("./AddServerDialog"), "onboarding"), asDialog);
 const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), asDialog);
 import TabRow from "./TabRow";
 import TopBar from "./TopBar";
@@ -60,6 +60,7 @@ export function useShell(): ShellState {
 
 export function useCurrentProject(): Project {
     const { project } = useShell();
+    // i18n-ignore: a mistake in the code
     if (!project) throw new Error("useCurrentProject called outside a project route");
     return project;
 }
@@ -142,14 +143,15 @@ function ShellContent({
     slug?: string;
     found: boolean;
 }) {
+    const t = useT();
     // Pages inside a project need the slug resolved first. The others
     // (ProjectsLanding) render during loading, with their own skeleton.
-    if (slug && projectsQuery.isPending) return <StateView state="loading" what="the project" />;
+    if (slug && projectsQuery.isPending) return <StateView state="loading" what={t("layout:project.this")} />;
     if (projectsQuery.error && !projectsQuery.data) {
         return (
             <StateView
                 state="error"
-                what="your projects"
+                what={t("layout:project.yours")}
                 error={projectsQuery.error}
                 onRetry={projectsQuery.refetch}
             />
@@ -159,8 +161,8 @@ function ShellContent({
         return (
             <StateView
                 state="empty"
-                title="Project not found"
-                description={`No project with slug "${slug}". It may have been deleted, or you may have lost access.`}
+                title={t("layout:project.notFound")}
+                description={t("layout:project.notFoundWhy", { slug })}
             />
         );
     }
@@ -178,6 +180,7 @@ function ShellChrome({
     refresh: () => Promise<void>;
     children: ReactNode;
 }) {
+    const t = useT();
     const [addOpen, setAddOpen] = useState(false);
     const [createOpen, setCreateOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
@@ -196,7 +199,7 @@ function ShellChrome({
                 }}
                 className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-50 focus:rounded-md focus:bg-brand focus:px-3 focus:py-1.5 focus:font-medium focus:text-brand-fg"
             >
-                Skip to content
+                {t("layout:skip")}
             </a>
             <header className="shrink-0 border-b border-border bg-rail">
                 <TopBar

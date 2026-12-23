@@ -18,5 +18,214 @@
         "cursorOnly": "此 agent 只能前后翻页，无法给出总数。升级 agent 可跳页、查看总数，并对整个目录排序和搜索。",
         "cut": "仅显示前 {{formatted}} 项；目录可能还有更多，但此 agent 无法继续列出。升级 agent 以查看其余部分。",
         "scope": "搜索、排序和选择仅作用于当前页。"
+    },
+    "actions": {
+        "newFile": "新建文件",
+        "newFolder": "新建文件夹",
+        "upload": "上传",
+        "clearFilter": "清除筛选",
+        "apply": "应用"
+    },
+    "theFile": "文件",
+    "empty": {
+        "noMatch": "没有匹配的条目",
+        "noMatchHint": "此目录中的所有条目都被筛选条件隐藏了。",
+        "title": "空目录",
+        "hint": "把文件拖到这里，或使用下面的按钮。"
+    },
+    "entry": {
+        "folder": "文件夹",
+        "link": "符号链接",
+        "fileOf": "{{type}} 文件",
+        "file": "文件",
+        "size": "大小：",
+        "mode": "权限：",
+        "modified": "修改时间："
+    },
+    "status": {
+        "filtered": "{{n}} 项被筛选掉",
+        "hidden": "{{n}} 项已隐藏",
+        "onPage": "本页 {{items}}"
+    },
+    "quick": {
+        "root": "文件系统的根目录",
+        "home": "主目录（{{home}}）",
+        "etc": "系统配置",
+        "var": "可变数据（日志、缓存）",
+        "tmp": "临时文件",
+        "drive": "系统盘的根目录",
+        "windows": "Windows 安装目录",
+        "programData": "所有用户共用的应用数据"
+    },
+    "failed": {
+        "uploadOne": "上传 {{name}} 失败：{{error}}",
+        "upload": "上传失败：{{error}}",
+        "download": "下载失败：{{error}}",
+        "archive": "打包下载失败：{{error}}",
+        "mkdir": "创建文件夹失败：{{error}}",
+        "newFile": "创建文件失败：{{error}}",
+        "rename": "重命名失败：{{error}}",
+        "chmod": "chmod 失败：{{error}}",
+        "trash": "把 {{name}} 移到回收站失败：{{error}}",
+        "delete": "删除 {{name}} 失败：{{error}}",
+        "move": "移动失败：{{error}}"
+    },
+    "done": {
+        "uploads": "上传完成",
+        "uploaded": "已上传 {{name}}",
+        "downloaded": "已下载 {{name}}",
+        "archived_other": "已把 {{count}} 项下载为 {{format}}",
+        "created": "已创建 {{name}}",
+        "renamed": "已重命名为 {{name}}",
+        "trashed_other": "已把 {{count}} 项移到回收站",
+        "deleted_other": "已删除 {{count}} 项",
+        "moved": "已移动 {{name}} → {{to}}",
+        "copiedPath": "已复制路径",
+        "copiedName": "已复制名称"
+    },
+    "uploading": "正在上传 {{name}}（{{n}}/{{total}}）",
+    "trashing": "正在移到回收站：{{n}}/{{total}}…",
+    "deleting": "正在删除：{{n}}/{{total}}…",
+    "pick": {
+        "upload": "选择本地文件",
+        "save": "保存到",
+        "archive": "压缩包另存为"
+    },
+    "selectFirst": "至少选择一项才能下载",
+    "badName": "文件名不能包含“/”或“\\”",
+    "thisDirectory": "此目录",
+    "goToRoot": "转到 {{root}}",
+    "preview": {
+        "open": "打开预览",
+        "title": "预览",
+        "close": "关闭预览",
+        "rendered": "查看渲染效果",
+        "source": "编辑源文件",
+        "viewer": "查看器",
+        "selectOne": "选择一个文件即可预览。"
+    },
+    "dialog": {
+        "newFile": "在 {{parent}} 中创建空文件，创建后可以编辑。",
+        "newFolder": "在 {{parent}} 中创建目录。",
+        "fileName": "文件名",
+        "folderName": "文件夹名",
+        "rename": "重命名 {{name}}（跨文件系统移动可能会失败，报 EXDEV）。",
+        "newName": "新名称",
+        "chmod": {
+            "title": "修改权限",
+            "text": "用八进制设置 {{name}} 的权限（例如 644 表示 rw-r--r--）。在 Windows 上只有所有者的写权限起作用。",
+            "mode": "八进制权限",
+            "invalid": "权限必须是 3 或 4 位八进制数字（例如 644 或 0755）",
+            "removesSpecial": "这里不能设置 setuid、setgid 和 sticky，保存后会去掉它们（现在是 {{mode}}）。",
+            "noSpecial": "这里不能设置 setuid、setgid 和 sticky。",
+            "link": "修改的是链接指向的文件，它现在的权限未知。",
+            "unknown": "现在的权限未知。"
+        },
+        "delete": {
+            "one": "删除 {{name}}？",
+            "many_other": "删除 {{count}} 项？",
+            "recursive": "目录会连同其中的全部内容一起删除，无法撤销。",
+            "final": "此操作无法撤销。"
+        }
+    },
+    "menu": {
+        "open": "打开",
+        "terminal": "在此处打开终端",
+        "chmod": "修改权限",
+        "copyPath": "复制路径",
+        "copyName": "复制名称",
+        "upload": "上传到这里",
+        "paste": "粘贴"
+    },
+    "column": {
+        "select": "选择",
+        "name": "名称",
+        "size": "大小",
+        "mode": "权限",
+        "modified": "修改时间",
+        "type": "类型",
+        "resize": "调整列宽"
+    },
+    "sort": {
+        "nameAsc": "A → Z",
+        "nameDesc": "Z → A",
+        "sizeAsc": "从小到大",
+        "sizeDesc": "从大到小",
+        "timeAsc": "最早的在前",
+        "timeDesc": "最新的在前",
+        "foldersFirst": "文件夹在前",
+        "filesFirst": "文件在前",
+        "by": "按{{by}}排序",
+        "hint": "排序：{{by}}（{{order}}）",
+        "reverse": "倒序"
+    },
+    "nav": {
+        "back": "后退（Alt+←）",
+        "forward": "前进",
+        "forwardHint": "前进（Alt+→）",
+        "up": "上一级（Backspace）",
+        "goToPath": "转到路径",
+        "editPath": "编辑路径",
+        "editPathHint": "编辑路径（Ctrl/Cmd+L）",
+        "common": "转到常用路径",
+        "goTo": "转到"
+    },
+    "filter": {
+        "placeholder": "筛选…",
+        "label": "筛选文件"
+    },
+    "view": {
+        "hideHidden": "不显示隐藏文件",
+        "showHidden": "显示隐藏文件",
+        "list": "列表视图",
+        "grid": "网格视图",
+        "options": "显示选项",
+        "density": "行距",
+        "compact": "紧凑",
+        "compactRows": "紧凑",
+        "comfortable": "宽松",
+        "comfortableRows": "宽松",
+        "behaviour": "操作方式",
+        "trash": "删除时移到回收站",
+        "trashHint": "不直接删除，而是移到 {{trash}}。主机重启后会清空。",
+        "trashHintDrive": "不直接删除，而是移到 {{trash}}。"
+    },
+    "editor": {
+        "saved": "已保存 {{path}}",
+        "unsaved": "未保存",
+        "failed": "没有保存。你的内容还在这里，但在再次保存之前，主机上的文件可能不完整。"
+    },
+    "paged": {
+        "readOnly": "只读：{{size}} 太大，不能在这里编辑，请下载后编辑",
+        "prev": "上一页",
+        "next": "下一页",
+        "at": "第 {{page}} / {{pages}} 页（偏移 {{offset}}）",
+        "goTo": "跳到偏移：",
+        "page": "此页"
+    },
+    "pdf": {
+        "document": "PDF",
+        "page": "页面"
+    },
+    "media": {
+        "image": "图片",
+        "video": "视频",
+        "audio": "音频",
+        "imageTooLarge": "图片有 {{size}}，太大，无法预览。用工具栏的“下载”保存到本地。",
+        "fileTooLarge": "文件有 {{size}}，太大，无法预览。用工具栏的“下载”保存后，在编辑器中查看。"
+    },
+    "archive": {
+        "tar": "tar（不压缩）",
+        "targz": "tar.gz（gzip 压缩）",
+        "zip": "zip（各平台通用）",
+        "title": "打包下载",
+        "text": "文件夹不能直接保存，请选择打包格式。",
+        "packaging": "要打包的内容：",
+        "format": "打包格式",
+        "savedAs": "保存为 <name/>",
+        "unsure": "已下载 {{name}}，但服务端没有说明内容是否完整",
+        "incomplete": "下载的 {{name}} 不完整",
+        "missing": "{{missing}}。压缩包里的 PLATYPUS-INCOMPLETE.txt 列出了缺少的全部内容。",
+        "showTransfer": "查看传输"
     }
 }
