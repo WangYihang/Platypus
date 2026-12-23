@@ -55,7 +55,7 @@ import {
     NewFolderDialog,
     RenameDialog,
 } from "./dialogs";
-import { joinPath, parentPath, splitCrumbs } from "./paths";
+import { isAbsolute, isRoot, joinPath, parentPath, splitCrumbs } from "./paths";
 import { type FileRights, skipShortcut } from "./keymap";
 import { useAskedFile } from "./useAskedFile";
 import { useDensity } from "./useDensity";
@@ -269,7 +269,7 @@ export default function FileBrowser({
     });
 
     const goUp = useCallback(() => {
-        if (dir.path === "/") return;
+        if (isRoot(dir.path)) return;
         dir.cd(parentPath(dir.path));
     }, [dir]);
 
@@ -460,7 +460,7 @@ export default function FileBrowser({
         const sibling = visibleEntries.find((e) => e.name === toDirName && e.isDir);
         const destDir = sibling
             ? joinPath(dir.path, toDirName)
-            : toDirName.startsWith("/")
+            : isAbsolute(toDirName)
               ? toDirName
               : joinPath(dir.path, toDirName);
         const destPath = joinPath(destDir, from.name);
@@ -647,7 +647,7 @@ export default function FileBrowser({
                 <FilesChrome
                     crumbs={crumbs}
                     currentPath={dir.path}
-                    canGoUp={dir.path !== "/"}
+                    canGoUp={!isRoot(dir.path)}
                     onGoUp={goUp}
                     canBack={dir.canBack}
                     canForward={dir.canForward}

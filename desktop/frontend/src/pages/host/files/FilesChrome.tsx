@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/popover";
 
 import Crumb from "./Crumb";
+import { normalizePath } from "./paths";
 import { quickPathsForHost } from "./quickPaths";
 import type { FileSortId } from "./sortEntries";
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -194,10 +195,7 @@ export default function FilesChrome({
             setPathInputOpen(false);
             return;
         }
-        // Normalise: collapse double-slashes, strip trailing slash
-        // unless the path *is* the root.
-        const normalised = trimmed.replace(/\/{2,}/g, "/").replace(/\/$/, "") || "/";
-        onCd(normalised);
+        onCd(normalizePath(trimmed));
         setPathInputOpen(false);
     }
 
@@ -272,7 +270,7 @@ export default function FilesChrome({
                         className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
                     >
                         {crumbs.map((c, idx) => {
-                            const showSep = idx > 0 && crumbs[idx - 1].label !== "/";
+                            const showSep = idx > 1; // the root ends with its own
                             return (
                                 <div key={c.path} className="flex items-center gap-1">
                                     {showSep && (
