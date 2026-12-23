@@ -111,7 +111,7 @@ The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder o
 
 ## Chinese
 
-The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`), except `/platforms/`. So do the docs that have a file in `docs/zh/`. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
+The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.mjs`), except `/platforms/`. So do the docs that have a file in `docs/zh/`: the install page, the quickstart and 12 guides, on Docker Compose, Kubernetes, upgrading, hardening, permissions, hosts, alerts, notifications, MCP, the terminal, file transfers and the host report. The others follow after v2.0.0. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.
 
 What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: the functions, what each plugin reads, the permissions and their risk. It cannot be in `plugin.yaml`, which is signed. The text of the author stays English, and so does a plugin by somebody else.
 
@@ -119,7 +119,7 @@ What is said about one plugin has its Chinese in `src/i18n/directory.zh.yaml`: t
 
 **Which language a visitor gets.** A small script in the head of every page that exists in both languages (`Base.astro`) reads `navigator.languages`. If Chinese stands there before English, an English address moves on to the Chinese one, before anything is painted. A Chinese address stays for everybody, as somebody chose the link to it. The language button is remembered in `localStorage` (`platypus-language`) and from then on decides instead of the browser, in both directions. A page reached with Back stays as it was, and so does one reached with the button, by its referrer, so that a click also counts without storage. Crawlers are not moved, and without a script every address shows its own page. `pnpm test:language` checks this in Chromium; it needs Playwright, which `pnpm install` does not bring.
 
-The headings of the Chinese docs pages get the ids of the English ones, so a link with a `#` leads to the same place in both.
+The headings of the Chinese docs pages get the ids of the English ones, so a link with a `#` leads to the same place in both. In the Markdown, links between Chinese files use the Chinese headings, as GitHub needs them; the build changes them.
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
 

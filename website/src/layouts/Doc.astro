@@ -27,11 +27,16 @@ const inVersion = (x) => urlOf(x, has(x, file) ? file : sidebar.flatMap((s) => s
     <details class="menu" open>
       <summary>{t.menu}</summary>
       <nav aria-label={t.docs}>
-        {!en && <ul>{own.map((d) => <li><a href={d.url} aria-current={d.file === file ? "page" : undefined}>{d.title}</a></li>)}</ul>}
+        {!en && sidebar.map((s) => [s.zh, own.filter((d) => s.pages.includes(d.file))]).filter(([, pages]) => pages.length).map(([name, pages]) => (
+          <>
+            <h2>{name}</h2>
+            <ul>{pages.map((d) => <li><a href={d.url} aria-current={d.file === file ? "page" : undefined}>{d.title}</a></li>)}</ul>
+          </>
+        ))}
         {!en && <p class="small soft others">{t.others}</p>}
         <div lang={en ? undefined : "en"}>
         {en && <p class="versions">{versions.map((x) => <a href={inVersion(x)} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>}
-        {sidebar.map((s) => (
+        {sidebar.filter((s) => s.pages.some((f) => has(v, f) && !own.some((d) => d.file === f))).map((s) => (
           <>
             <h2>{s.title}</h2>
             <ul>{s.pages.filter((f) => has(v, f) && !own.some((d) => d.file === f)).map((f) => <li><a href={urlOf(v, f)} hreflang={en ? undefined : "en"} aria-current={f === file ? "page" : undefined}>{titles[f]}</a></li>)}</ul>

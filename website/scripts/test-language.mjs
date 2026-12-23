@@ -73,7 +73,8 @@ const tests = {
         assert.equal(await page.locator("#docker-compose").isVisible(), true);
         await button(); await is("/docs/install/?a=1#docker-compose");
     }),
-    "A page that exists in English only stays": () => visit({ languages: ["zh-CN"] }, async ({ open, is }) => { await open("/docs/hardening/"); await is("/docs/hardening/"); }),
+    // The docs of a release are never translated.
+    "A page that exists in English only stays": () => visit({ languages: ["zh-CN"] }, async ({ open, is }) => { await open("/docs/v2.0.0-rc.1/configuration/"); await is("/docs/v2.0.0-rc.1/configuration/"); }),
     "English chosen in a Chinese browser": () => visit({ languages: ["zh-CN"] }, async ({ open, is, button, page }) => {
         await open("/"); await is("/zh/");
         await button(); await is("/");
@@ -91,10 +92,10 @@ const tests = {
         await open("/"); await is("/", "the last choice counts");
     }),
     "Back shows what was there": () => visit({ languages: ["zh-CN"] }, async ({ open, is, button, page }) => {
-        await open("/docs/hardening/");
+        await open("/docs/v2.0.0-rc.1/configuration/");
         await page.evaluate(() => { location.href = document.querySelector(".brand").href; });
         await page.waitForURL(at("/zh/")); await is("/zh/");
-        await page.goBack(); await is("/docs/hardening/", "one step, not trapped by the page that moved on");
+        await page.goBack(); await is("/docs/v2.0.0-rc.1/configuration/", "one step, not trapped by the page that moved on");
         await page.goForward(); await is("/zh/");
         await button(); await is("/");
         await page.goBack(); await is("/zh/");

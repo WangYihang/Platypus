@@ -69,16 +69,21 @@ const demoOf = (text) => {
 
 // The headings of a translation get the ids of the English ones, so that a link
 // to a heading leads to the same place in both languages. One with other
-// headings than the English page keeps its own.
-function sameIds(rendered, english) {
+// headings than the English page keeps its own. The Markdown has the ids that
+// GitHub makes from the Chinese headings; `ids` has the English ones for them,
+// by the address of the page.
+const ids = {};
+function sameIds(rendered, english, url) {
     const mine = rendered.metadata.headings;
-    if (mine.map((h) => h.depth).join() !== english.map((h) => h.depth).join()) return;
-    const ids = new Map(mine.map((h, i) => [h.slug, english[i].slug]));
-    rendered.html = rendered.html.replace(/ (id="|href="#)([^"]+)"/g, (all, attr, id) => {
-        const same = ids.get(decodeURIComponent(id));
-        return same ? ` ${attr}${same}"` : all;
-    });
-    for (const h of mine) h.slug = ids.get(h.slug);
+    const same = mine.map((h) => h.depth).join() === english.map((h) => h.depth).join();
+    ids[url] = new Map(same ? mine.map((h, i) => [h.slug, english[i].slug]) : []);
+    const own = (id) => ids[url].get(id) ?? id;
+    rendered.html = rendered.html.replace(/ id="([^"]+)"/g, (_, id) => ` id="${own(id)}"`)
+        .replace(/ href="(?:\/zh)?(\/docs\/[^"#]*)?#([^"]+)"/g, (all, page, id) => {
+            const target = ids[page ?? url]?.get(decodeURIComponent(id));
+            return target ? all.replace(/#.*/, `#${target}"`) : all;
+        });
+    for (const h of mine) h.slug = own(h.slug);
 }
 
 export const docsLoader = {
@@ -93,7 +98,7 @@ export const docsLoader = {
             const title = text.match(/^# (.+)$/m)?.[1].replaceAll("`", "") ?? file;
             const intro = text.slice(text.indexOf("\n", text.indexOf("# "))).trim().split("\n\n")[0];
             const rendered = await renderMarkdown(links(text, source, v));
-            if (lang === ZH) sameIds(rendered, headings[file]);
+            if (lang === ZH) sameIds(rendered, headings[file], urlOf(v, file));
             else if (!v.tag) headings[file] = rendered.metadata.headings;
             // A box of a task list has no name of its own.
             rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box, done) => `${box} aria-label="${done ? "Done" : "Not done"}"`);
@@ -109,13 +114,13 @@ export const docsLoader = {
             });
         };
         store.clear();
-        for (const v of versions) for (const file of published) if (has(v, file)) {
-            await add(v, file);
-            if (!v.tag && translated.includes(file)) await add(v, file, ZH);
-        }
+        for (const v of versions) for (const file of published) if (has(v, file)) await add(v, file);
+        // Twice: the first round learns the ids of all pages, for links between them.
+        const main = versions.find((v) => !v.tag);
+        for (let round = 0; round < 2; round++) for (const file of translated) if (has(main, file)) await add(main, file, ZH);
         watcher?.add(path.join(REPO, "docs"));
         watcher?.on("change", (abs) => {
-            const file = path.relative(path.join(REPO, "docs"), abs), main = versions.find((v) => !v.tag);
+            const file = path.relative(path.join(REPO, "docs"), abs);
             if (published.has(file)) add(main, file);
             if (file.startsWith("zh/")) add(main, file.slice(3), ZH);
         });

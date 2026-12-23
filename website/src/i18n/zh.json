@@ -104,5 +104,53 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-ssh-audit-linux": "9d540b3e9e14fa65",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-linux": "660ed2d6764a0c8c",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
-  "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f"
+  "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
+  "docs/zh/alerts.md": {
+    "hash": "52fbbbf47de5c587",
+    "date": "2026-12-23"
+  },
+  "docs/zh/deploy-compose.md": {
+    "hash": "e398714aa6e5cb0e",
+    "date": "2026-12-23"
+  },
+  "docs/zh/deploy-kubernetes.md": {
+    "hash": "5960b86f4972372d",
+    "date": "2026-12-23"
+  },
+  "docs/zh/hardening.md": {
+    "hash": "04a7e3a834505051",
+    "date": "2026-12-23"
+  },
+  "docs/zh/host-report.md": {
+    "hash": "048992b64c6fd16d",
+    "date": "2026-12-23"
+  },
+  "docs/zh/hosts.md": {
+    "hash": "ebb565868489fc41",
+    "date": "2026-12-23"
+  },
+  "docs/zh/mcp.md": {
+    "hash": "830d91b85fa4206e",
+    "date": "2026-12-23"
+  },
+  "docs/zh/notifications.md": {
+    "hash": "e6178a19bfc12fe0",
+    "date": "2026-12-23"
+  },
+  "docs/zh/permissions.md": {
+    "hash": "4ce765693a40a587",
+    "date": "2026-12-23"
+  },
+  "docs/zh/terminal.md": {
+    "hash": "7d6e4e99fab8ab39",
+    "date": "2026-12-23"
+  },
+  "docs/zh/transfers.md": {
+    "hash": "22133d41362e33d3",
+    "date": "2026-12-23"
+  },
+  "docs/zh/upgrading.md": {
+    "hash": "b40a93eca346d732",
+    "date": "2026-12-23"
+  }
 }
