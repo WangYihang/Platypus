@@ -38,7 +38,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lrzsz
 
       - name: Test
-        run: go test -race -count=1 -timeout=300s -coverprofile=coverage.out ./...
+        # The flags of RACE in Taskfile.yml, which says why.
+        run: >-
+          go test -race
+          -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false
+          -count=1 -timeout=300s -coverprofile=coverage.out ./...
 
       # Surfaced in the job log rather than shipped to a coverage
       # service — the trend is the useful part and this keeps the
