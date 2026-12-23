@@ -452,6 +452,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (website) A browser set to Chinese gets the Chinese page of an address that
   exists in both languages. The language button is remembered in the browser
   and decides from then on (#493).
+- (website) The language button opens the other language at the section that
+  was being read, not at the top of the page.
 - (website) The plugin directory and the pages of the plugins in Chinese, and a
   search on Chinese pages that lists Chinese pages first and marks English
   ones (#493).
