@@ -796,6 +796,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (cli) `platypus-cli forward` says where it listens only once the tunnel is
+  ready. A program that connected at once could be refused with "there is no
+  tunnel at the moment".
 - (web, server) The web UI works in Safari's engine: the server asked every
   browser for a certificate that only mesh peers have, and the page could not
   reach it. In Firefox, a file that changed while it was uploaded arrived as a
