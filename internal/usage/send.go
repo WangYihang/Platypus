@@ -73,8 +73,8 @@ func (s *Service) sendIfDue(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	now, next := s.now().UTC(), a.next(last)
-	if now.Before(next) {
+	now := s.now().UTC()
+	if now.Before(a.next(last)) {
 		return nil
 	}
 	doc, err := s.document(ctx, a.ID)
@@ -89,34 +89,34 @@ func (s *Service) sendIfDue(ctx context.Context) error {
 		return fmt.Errorf("not sent: %w", err)
 	}
 	// Noted first, so that a restart meanwhile does not send a second one.
-	second := last != nil && !last.Then.IsZero()
-	if next = next.Add(every); second {
-		next = last.Then
-	}
-	if !next.After(now) {
-		next = now.Add(every)
-	}
+	next, second := a.after(last, now)
 	try := attempt{Attempt: Attempt{At: now, Error: "the server stopped before there was an answer", Document: doc}, Next: next}
 	if err := s.saveAttempt(ctx, &try); err != nil {
 		return err
 	}
+	return s.send(ctx, raw, &try, second)
+}
+
+// send sends the document of try, and notes what came of it.
+func (s *Service) send(ctx context.Context, raw []byte, try *attempt, second bool) error {
 	sent := s.ask(ctx, http.MethodPost, raw)
 	try.OK, try.Error = sent == nil, ""
 	if sent != nil {
 		try.Error = sent.Error()
 	}
 	if !second && errors.Is(sent, statusError(http.StatusTooManyRequests)) {
-		try.Next, try.Then = now.Add(again()), next
+		try.Next, try.Then = try.At.Add(again()), try.Next
 	}
 
-	if a, _, err = s.answer(ctx); err != nil {
+	a, _, err := s.answer(ctx)
+	if err != nil {
 		return err
 	}
-	if a.ID != doc.ID {
+	if id := try.Document.ID; a.ID != id {
 		// Deleted while the document was on its way.
-		return errors.Join(sent, s.remove(ctx, doc.ID))
+		return errors.Join(sent, s.remove(ctx, id))
 	}
-	return errors.Join(sent, s.saveAttempt(ctx, &try))
+	return errors.Join(sent, s.saveAttempt(ctx, try))
 }
 
 // remove deletes what the receiver has under the number. It is not in the

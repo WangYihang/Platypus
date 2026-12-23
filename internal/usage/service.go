@@ -162,6 +162,19 @@ func (a *answer) next(last *attempt) time.Time {
 	return first
 }
 
+// after is when to send after the one of now, which last asked for, and whether
+// that one is a second try.
+func (a *answer) after(last *attempt, now time.Time) (next time.Time, second bool) {
+	next = a.next(last).Add(every)
+	if second = last != nil && !last.Then.IsZero(); second {
+		next = last.Then
+	}
+	if !next.After(now) {
+		next = now.Add(every)
+	}
+	return next, second
+}
+
 // ErrOff is returned if sharing cannot be switched on here.
 var ErrOff = errors.New("usage statistics are switched off in the configuration of this server")
 
@@ -180,17 +193,14 @@ func (s *Service) Share(ctx context.Context, share bool) error {
 			if a.ID == "" {
 				a.ID = newID()
 			}
-		} else if a.ID != "" {
-			last, err := s.attempt(ctx, a.ID)
-			if err != nil {
-				return false, err
-			}
-			if last == nil {
-				// Nothing was sent under it.
-				a.ID = ""
-			}
+			return true, nil
 		}
-		return true, nil
+		last, err := s.attempt(ctx, a.ID)
+		if last == nil {
+			// Nothing was sent under it.
+			a.ID = ""
+		}
+		return true, err
 	})
 }
 
