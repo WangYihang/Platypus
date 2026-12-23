@@ -156,6 +156,102 @@ web-1 autostart {'host_id': '0895…', 'collected': True, 'incomplete': False, '
 web-1 containers {'host_id': '0895…', 'collected': True, 'incomplete': False, 'containers': 0, 'images': 0, …}
 ```
 
+## 消息的格式
+
+JSON 渠道用 `POST` 发送每条消息：
+
+```json
+{
+  "version": 1,
+  "event": "alerts",
+  "delivery_id": "0197...",
+  "sent_at": "2026-12-22T05:12:09Z",
+  "text": "1 new alert in Production",
+  "project": { "id": "...", "name": "Production" },
+  "url": "https://platypus.example.com/projects/production/alerts/list",
+  "total": 1,
+  "opened": 1,
+  "resolved": 0,
+  "alerts": [
+    {
+      "id": "...",
+      "event": "opened",
+      "rule": "Login after failed attempts",
+      "kind": "login_after_failures",
+      "severity": "critical",
+      "title": "root logged in from 203.0.113.200 after 37 failed logins",
+      "host": { "id": "...", "name": "web-fra-01" },
+      "count": 1,
+      "opened_at": "2026-12-22T05:12:01Z",
+      "last_seen_at": "2026-12-22T05:12:01Z",
+      "url": "https://platypus.example.com/projects/production/alerts/list?host_id=..."
+    }
+  ]
+}
+```
+
+告警里还可能有 `detail`；已经结束的告警还有 `resolved_at` 和 `resolved_reason`。测试消息里是
+`"event": "test"`，没有告警。`total` 可能大于列表中的条数。链接使用 `--web-url`。
+
+主机上线和离线的消息带有 `hosts_online`、`hosts_offline` 和 `hosts`。如果同时有告警，也在同一条消息里；
+没有告警时，`event` 是 `hosts`：
+
+```json
+"hosts_offline": 1,
+"hosts": [
+  {
+    "event": "offline",
+    "id": "...",
+    "name": "web-fra-01",
+    "since": "2026-12-22T05:11:02Z",
+    "url": "https://platypus.example.com/projects/production/hosts/..."
+  }
+]
+```
+
+`since` 是离线主机最后一次联系服务端的时间。如果发送时主机的状态已经变了，还会有 `changed_at`。
+
+[其他事件](alerts.md#其他事件)在 `events` 里，同一条消息里也可能有告警和主机。只有其他事件时，消息的 `event` 是 `events`。
+所以要判断消息里有什么，请看各个列表，不要只看 `event`：
+
+```json
+"events": [
+  {
+    "id": "0197...",
+    "event": "bulk_task.ended",
+    "at": "2026-12-22T05:11:02Z",
+    "url": "https://platypus.example.com/projects/production/activity/tasks/...",
+    "actor": { "type": "user", "id": "...", "name": "alice" },
+    "task": { "id": "...", "kind": "exec", "result": "partial", "hosts": { "succeeded": 3, "failed": 1 } }
+  }
+]
+```
+
+| 字段 | 出现在 |
+|---|---|
+| `actor` | 所有事件。`type` 是 `user`（使用访问令牌时也是）、`agent` 或 `system`；可能没有 `name` |
+| `host`（`id`、`name`） | `host.*`、`terminal.opened`、`plugin.*`。如果主机在此期间被删除，就没有这个字段 |
+| `conflict` | `host.pending`，值为 `true` 表示这台主机看起来和已有的某台是同一台 |
+| `automatic` | `host.approved`，值为 `true` 表示由令牌自动批准 |
+| `task` | `bulk_task.ended`。`result` 是 `succeeded`（全部主机成功）、`partial`（部分成功）、`failed`（全部失败）或 `cancelled`；`hosts` 是各种状态的主机数 |
+| `plugin`（`id`、`version`、`from_version`） | `plugin.*` |
+| `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token` 或 `install_command` |
+| `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果没等到最后一台主机完成就放弃了，则是 `failed`。`newly_failed` 和 `fixed` 是和上一次运行相比，新失败和已修复的检查数，每台主机上的每个检查项算一个 |
+
+**遇到不认识的字段和事件，请忽略：以后随时可能增加。** 只有删除字段或改变字段含义时，`version` 才会增加。
+
+**一条消息可能到达两次**，比如第一次发送的响应丢失了。请记住处理过的消息的 `delivery_id`（也在
+`X-Platypus-Delivery` 里），至少保留一天，再次收到时跳过。每个事件也有自己的 `id`，不管重试多少次、发到哪个渠道，都不变。
+
+每个请求都带有 `X-Platypus-Timestamp`（Unix 时间，单位为秒）和 `X-Platypus-Delivery`，后者的值就是
+`delivery_id`，重试时不变。设置了签名密钥时还有 `X-Platypus-Signature`：内容是 `sha256=` 加上十六进制的
+HMAC-SHA256，计算对象是时间戳、一个点和原始请求体。用 Python 验证：
+
+```python
+expected = "sha256=" + hmac.new(key, timestamp.encode() + b"." + body, "sha256").hexdigest()
+ok = hmac.compare_digest(expected, signature) and abs(time.time() - int(timestamp)) < 300
+```
+
 ## 做更多事情之前
 
 [API](api.md) 能做的事，这个程序都可以做。请注意：
