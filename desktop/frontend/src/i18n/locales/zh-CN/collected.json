@@ -436,7 +436,8 @@
         "since": "从",
         "until": "到",
         "none": "没有事件",
-        "noneWhy": "能读取的日志里没有登录、sudo 或开机记录。"
+        "noneWhy": "能读取的日志里没有登录、sudo 或开机记录。",
+        "why": "：{{reason}}"
     },
     "ssh": {
         "keyType": "{{type}}，{{bits}} 位",

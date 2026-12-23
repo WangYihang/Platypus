@@ -1,0 +1,186 @@
+import { readFileSync, readdirSync } from "node:fs";
+import * as path from "node:path";
+
+import type { Page } from "@playwright/test";
+
+import { fakeAlerts } from "../fixtures/alerts";
+import { loginAsAdmin } from "../fixtures/auth";
+import { FRONTEND_DIR } from "../fixtures/env";
+import { fakeFleet } from "../fixtures/fleet";
+import { fakeInspections } from "../fixtures/inspections";
+import { expect, test } from "../fixtures/inventory";
+import { busyProject, fakeOverview, fakeTopology } from "../fixtures/overview";
+import { fakeTasks } from "../fixtures/tasks";
+import { fakeTransfers } from "../fixtures/transfers";
+
+// Every page in Chinese, with no English but names, what the server and
+// plugins send as sentences, and the words below; and nothing wider than a
+// phone. A text that is missing shows as its key, which is English too.
+
+const I18N = path.join(FRONTEND_DIR, "src", "i18n");
+const read = (file: string): unknown => JSON.parse(readFileSync(path.join(I18N, file), "utf8"));
+
+// Words that are the same in Chinese texts: commands, files, formats, keys of
+// the keyboard and terms without a common translation. Abbreviations in
+// capitals are always allowed.
+const TERMS = `
+    agent mesh shell swap socket rootless capabilities masked rebase asciinema wasm mDNS systemd init udev
+    sudo sudoers su cron at sysctl sshd authorized_keys fstab inittab nftables iptables journal legacy publickey
+    pacman apk apt pip Snap Flatpak containerd ping mtr rc ntfy nginx Apache HAProxy ci
+    srv opt www var etc env ssl pki letsencrypt kubernetes
+    Node js Shell Goroutine MiB GiB IPv Ctrl Cmd Alt alt Backspace
+    host port stable beta dev pending auto_approve true enabled http pat Authorization mcp
+    Model Context Protocol Copilot Grok Build Anthropic
+`;
+
+/** The strings of an answer. */
+function strings(value: unknown, into: Set<string>) {
+    if (typeof value === "string") into.add(value);
+    else if (value && typeof value === "object") for (const v of Object.values(value)) strings(v, into);
+}
+
+/** The last parts of the keys of all texts: among them the codes of the
+ *  server that the UI has words for. */
+function lastParts(texts: object, into: Set<string>) {
+    for (const [key, text] of Object.entries(texts)) {
+        if (typeof text === "string") into.add(key.replace(/_other$/, ""));
+        else lastParts(text as object, into);
+    }
+}
+
+const allowed = new Set([...(read("names.json") as string[]).flatMap((n) => n.split(" ")), ...TERMS.trim().split(/\s+/)]);
+const translated = new Set<string>();
+for (const file of readdirSync(path.join(I18N, "locales", "zh-CN"))) lastParts(read(`locales/zh-CN/${file}`) as object, translated);
+
+/** All that can be read or heard on the page, but for code. */
+const texts = (page: Page) =>
+    page.evaluate(() => {
+        const found = new Set<string>();
+        const code = "code, pre, kbd, samp, .font-mono, .xterm, .cm-editor, .tsqd-parent-container, script, style";
+        for (const el of document.body.querySelectorAll("*")) {
+            if (el.closest(code) || !el.checkVisibility()) continue;
+            for (const name of ["aria-label", "title", "placeholder", "alt"]) found.add(el.getAttribute(name) ?? "");
+            for (const node of el.childNodes) if (node.nodeType === Node.TEXT_NODE) found.add(node.textContent ?? "");
+        }
+        return [...found].map((s) => s.trim()).filter(Boolean);
+    });
+
+/** The words of a text that are neither Chinese, allowed nor data. */
+function english(text: string, data: string[]): string[] {
+    let rest = text;
+    for (const d of data) rest = rest.replaceAll(d, " ");
+    return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
+}
+
+const P = "/projects/default";
+const HOST = `${P}/hosts/host-web`;
+
+class Walk {
+    private readonly data = new Set<string>();
+    private readonly wrong: string[] = [];
+
+    constructor(private readonly page: Page) {
+        page.on("response", (r) => {
+            if (!r.url().includes("/api/v1/")) return;
+            void r.json().then((body) => strings(body, this.data), () => undefined);
+        });
+    }
+
+    async read(address: string) {
+        await this.page.goto(address);
+        await this.page.waitForLoadState("networkidle");
+        await expect(this.page.locator("[data-slot=skeleton]")).toHaveCount(0);
+        await this.check(address);
+    }
+
+    async check(where: string) {
+        const data = [...this.data].filter((d) => d.length > 1 && !translated.has(d)).sort((a, b) => b.length - a.length);
+        for (const text of await texts(this.page)) {
+            const words = english(text, data);
+            if (words.length > 0) this.wrong.push(`${where}: ${words.join(" ")}   in "${text.slice(0, 120)}"`);
+        }
+        await this.page.setViewportSize({ width: 390, height: 844 });
+        const width = await this.page.evaluate(() => document.documentElement.scrollWidth);
+        if (width > 390) this.wrong.push(`${where}: ${width} px wide on a phone`);
+        await this.page.setViewportSize({ width: 1440, height: 900 });
+    }
+
+    /** The addresses in the navigations of the page. */
+    links = () => this.page.locator("nav a[href]").evaluateAll((all) => [...new Set(all.map((a) => a.getAttribute("href")!))]);
+
+    done = () => expect(this.wrong).toEqual([]);
+}
+
+async function start(page: Page): Promise<Walk> {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fakeFleet(page, { more: 3 });
+    await loginAsAdmin(page);
+    await page.evaluate(() => localStorage.setItem("platypus.lang", "zh-CN"));
+    return new Walk(page);
+}
+
+test("the pages of a project", async ({ page }) => {
+    test.setTimeout(180_000);
+    const walk = await start(page);
+    await fakeOverview(page, busyProject());
+    await fakeTopology(page);
+    await fakeAlerts(page);
+    await fakeTasks(page);
+    await fakeTransfers(page);
+    await fakeInspections(page);
+    // The real answer has the processes of this machine.
+    await page.route(/\/inventory\/env\/search/, (route) =>
+        route.fulfill({ json: { items: [], hosts_scanned: 4, redaction: "none" } }),
+    );
+
+    const pages = new Set([`${P}/overview`, `${P}/hosts/topology`, `${P}/hosts/map`, `${P}/activity/tasks/task-command`]);
+    // A set also visits what is added on the way: the sub-tabs of each tab.
+    for (const address of pages) {
+        await walk.read(address);
+        for (const link of await walk.links()) if (link.startsWith(P) && !/\/hosts\/host-/.test(link)) pages.add(link);
+    }
+    expect(pages.size).toBeGreaterThan(20);
+    walk.done();
+});
+
+test("the views of a host", async ({ page, inventory }) => {
+    test.setTimeout(180_000);
+    const walk = await start(page);
+    await inventory.fake();
+
+    await walk.read(`${HOST}/info`);
+    const views = (await walk.links()).filter((link) => link.startsWith(`${HOST}/`) && link !== `${HOST}/info`);
+    expect(views.length).toBeGreaterThan(20);
+    for (const view of views) await walk.read(view);
+    walk.done();
+});
+
+test("the pages of the server and of the user", async ({ page }) => {
+    test.setTimeout(120_000);
+    const walk = await start(page);
+    for (const address of [
+        "/projects",
+        "/servers",
+        "/admin/users",
+        "/admin/access-control",
+        "/admin/settings",
+        "/admin/plugin-publishers",
+        "/admin/server",
+        "/account",
+        "/account/tokens",
+        "/account/ai-agents",
+        "/account/ai-agents/connect",
+        "/preferences",
+        "/marketplace",
+    ]) {
+        await walk.read(address);
+    }
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await walk.check("the command palette");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => localStorage.removeItem("platypus.sessions"));
+    await walk.read("/login");
+    await walk.read("/onboarding");
+    walk.done();
+});

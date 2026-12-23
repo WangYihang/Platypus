@@ -1037,7 +1037,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
                 const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware|devtools|git-repos/.test(p)) : INSTALLED;
-                return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
+                return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", publisher_key_id: "platypus", enabled: true, granted_capabilities: [] })) });
             }
             return route.fallback();
         }

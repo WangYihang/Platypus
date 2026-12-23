@@ -65,7 +65,7 @@ export default function CommandMenu({ label, placeholder, commands, more, onQuer
                     className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-text-muted"
                 />
             </div>
-            <CommandList ref={list} className="max-h-90 overflow-y-auto p-1">
+            <CommandList ref={list} label={t("layout:palette.suggestions")} className="max-h-90 overflow-y-auto p-1">
                 <CommandEmpty className="p-6 text-center text-text-muted">{t("layout:palette.noMatches")}</CommandEmpty>
                 {groups.map((g) => (
                     <CommandGroup key={g.name} heading={g.name || undefined}>

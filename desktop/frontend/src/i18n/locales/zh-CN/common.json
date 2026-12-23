@@ -463,5 +463,6 @@
     "agentVersion": {
         "current": "已是最新",
         "outdated": "可升级 · 最新 {{latest}}"
-    }
+    },
+    "notifications": "通知"
 }

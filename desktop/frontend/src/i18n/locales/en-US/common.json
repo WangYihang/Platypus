@@ -584,5 +584,6 @@
     "agentVersion": {
         "current": "up to date",
         "outdated": "outdated · latest {{latest}}"
-    }
+    },
+    "notifications": "Notifications"
 }

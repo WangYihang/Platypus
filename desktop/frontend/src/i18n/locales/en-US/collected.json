@@ -440,7 +440,8 @@
         "since": "Since",
         "until": "Until",
         "none": "No events",
-        "noneWhy": "The logs that could be read have no logins, sudo or boots."
+        "noneWhy": "The logs that could be read have no logins, sudo or boots.",
+        "why": ": {{reason}}"
     },
     "ssh": {
         "keyType": "{{type}}, {{bits}} bits",

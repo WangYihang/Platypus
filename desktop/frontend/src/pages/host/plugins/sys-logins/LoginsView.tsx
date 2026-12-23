@@ -228,7 +228,7 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
                             {missing.map((s) => (
                                 <li key={`${s.source}-${s.path}`}>
                                     <span className="font-mono">{s.path || s.source}</span>
-                                    {s.reason && `: ${s.reason.replaceAll("_", " ")}`}
+                                    {s.reason && t("collected:logins.why", { reason: s.reason.replaceAll("_", " ") })}
                                 </li>
                             ))}
                         </ul>
