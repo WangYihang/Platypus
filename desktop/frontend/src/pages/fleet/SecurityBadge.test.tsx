@@ -3,14 +3,8 @@ import { render } from "@testing-library/react";
 
 import SecurityBadge from "./SecurityBadge";
 
-// SecurityBadge has three states keyed off the host's latest scan
-// summary:
-//   1. counts == null/undefined  → render nothing (host never scanned)
-//   2. counts present, all zero  → small green check (clean)
-//   3. counts present, any > 0   → coloured pill, label = worst severity
-// The "never scanned" case must be visually identical to pre-feature
-// builds so adopting persistence doesn't make every existing card
-// sprout a placeholder badge.
+// No badge for a host that was never scanned, a check for a clean one, else a pill with the
+// worst severity.
 
 describe("<SecurityBadge>", () => {
     it("renders nothing when counts are absent (never scanned)", () => {

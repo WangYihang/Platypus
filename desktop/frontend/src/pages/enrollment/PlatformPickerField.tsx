@@ -24,20 +24,9 @@ interface Props {
     platforms: PlatformsState;
 }
 
-// PlatformPickerField is the "Target platform" form control on
-// IssueInstallDialog. Two cascading ToggleGroups: pick an OS, then
-// the matching archs unfold; leaving both unselected means
-// "auto-detect at runtime", which preserves the install one-liner's
-// "blank target_os + blank target_arch → self-detect" wire contract.
-//
-// ToggleGroup is used over Radix Select because Select forbids the
-// empty-string value, and we need empty as a first-class option.
-//
-// Note: the four-step EnrollAgentWizard intentionally does NOT reuse
-// this component — it splits OS and arch onto separate steps so each
-// pick gets its own visual focus. The two flows share the
-// `PlatformsState` enum and the `OS_ORDER` / `ARCH_ORDER` priority
-// tables instead.
+// The platform of an install command: a system, then its processors. Nothing chosen means
+// that the script finds out. It is a ToggleGroup because a Select cannot be empty. The
+// wizard has a step for each instead.
 export default function PlatformPickerField({ form, platforms }: Props) {
     const t = useT();
     const targetOS = form.watch("target_os") ?? "";

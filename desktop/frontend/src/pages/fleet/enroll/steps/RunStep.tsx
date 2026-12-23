@@ -15,21 +15,10 @@ interface Props {
     initialSkipTLS?: boolean;
 }
 
-// RunStep is the terminal step of the EnrollAgentWizard. It renders
-// the freshly-issued install command in two parallel shapes:
-//
-//  • script  — `<downloader> ... | sh` (or `iwr | iex` on Windows)
-//  • bundle  — `platypus-agent "$(<downloader> ...)"`
-//
-// Both consume the same install token (one use per fetch), so the operator
-// picks one — never both. The downloader sub-picker on each tab lets
-// them switch between curl / wget / python3 / php / ruby (unix) or
-// powershell / pwsh (windows) without re-issuing the token, which
-// matters when their target machine's default downloader (e.g.
-// macOS's LibreSSL-linked curl) is broken against the server's TLS
-// cert. After this step the wizard's "Done" button arms the
-// EnrollmentWaitBanner via `?await=enroll`; the poll loop there
-// picks up whichever shape was actually run.
+// The install command, as a script and as a bundle. Both use the same token, so only one of
+// them is to be run. The tool can be changed without a new token, for a host where one does
+// not work, such as macOS's curl with the server's certificate. "Done" starts the
+// EnrollmentWaitBanner.
 export default function RunStep({ result, initialSkipTLS = true }: Props) {
     const t = useT();
     const [tab, setTab] = useState<"script" | "bundle">("script");
