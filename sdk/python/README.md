@@ -4,8 +4,13 @@ For scripts that use a [Platypus](https://github.com/WangYihang/Platypus) server
 of version 2. Read [Using the REST API](https://github.com/WangYihang/Platypus/blob/main/docs/api.md)
 first: tokens, error codes, limits and what stays stable are the same here.
 
-It is not on PyPI yet. Build and install it from a checkout of the server's
-version, with Python 3.11 or newer and Java 11 or newer (Java only to build):
+It needs Python 3.11 or newer. From version 2.0.0 on:
+
+```sh
+pip install platypus-client
+```
+
+Or build it from a checkout, which also needs Java 11 or newer:
 
 ```sh
 scripts/task build VERSION=v2.0.0 -- python
@@ -79,6 +84,11 @@ tag](https://github.com/WangYihang/Platypus/blob/main/sdk/python/examples/run_co
 
 The client has the version of the server it was made from. It works with every
 later server of the same major version; for new operations, take a newer client.
+
+## Licence
+
+The client is under the Apache License 2.0. The rest of the Platypus repository,
+the server included, is under the LGPL 3.0.
 
 ## Work on it
 
