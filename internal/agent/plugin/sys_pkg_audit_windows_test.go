@@ -6,16 +6,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/packageaudit"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // TestSysPkgAuditWindows_CollectedByServer runs the server's collection against
 // the real plugin and the Windows of this machine, whatever it knows.
 func TestSysPkgAuditWindows_CollectedByServer(t *testing.T) {
-	reg := installSourceInventoryPluginCaps(t, "sys-pkg-audit-windows", inventory.PackageAuditWindowsPluginID, "sys_pkg_audit_windows.wasm", []plugin.CapabilityID{"exec"})
+	reg := installSourceInventoryPluginCaps(t, "sys-pkg-audit-windows", inventory.PackageAuditWindowsPluginID, "sys_pkg_audit_windows.wasm", []pluginbundle.CapabilityID{"exec"})
 	ctx := context.Background()
 	db, host := serverWithHost(t, "agent-windows")
 	host.OS = "windows"
