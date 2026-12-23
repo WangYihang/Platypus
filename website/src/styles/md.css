@@ -1,0 +1,19 @@
+/* Text that comes from Markdown: the docs and the blog. */
+.md > * + *, .md > section > * + * { margin-top: 18px; }
+.md > section > h2 { margin-top: 28px; scroll-margin-top: 200px; }
+.md h1 { font-size: 34px; }
+.md h2 { margin-top: 52px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); font-size: 24px; }
+.md h3 { margin-top: 36px; }
+.md h4 { margin-top: 28px; }
+.md p, .md li, .md td { color: #d4d4d4; }
+.md li + li { margin-top: 6px; }
+.md ul, .md ol { padding-left: 22px; }
+.md :not(pre) > code { background: var(--color-surface); padding: 1px 5px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.md pre { padding: 16px; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-rail) !important; line-height: 1.6; }
+.md table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
+.md th, .md td { text-align: left; vertical-align: top; padding: 10px 14px; border: 1px solid var(--color-border); min-width: 110px; }
+.md th { font-weight: 500; }
+.md td code { overflow-wrap: normal !important; }
+.md img { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.md blockquote { margin-inline: 0; padding-left: 16px; border-left: 2px solid var(--color-border-strong); }
+@media (max-width: 900px) { .md h1 { font-size: 28px; } }

@@ -1,4 +1,5 @@
 ---
+import "../styles/md.css";
 import Base from "./Base.astro";
 import { getCollection, render } from "astro:content";
 import { has, sidebar, urlOf, versions } from "../lib/docs.ts";
@@ -124,24 +125,6 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
   .turn { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border); padding-top: 24px; }
   .turn a { display: grid; text-decoration: none; }
   .turn .next { margin-left: auto; text-align: right; }
-
-  .md > * + *, .md > section > * + * { margin-top: 18px; }
-  .md > section > h2 { margin-top: 28px; scroll-margin-top: 200px; }
-  .md h1 { font-size: 34px; }
-  .md h2 { margin-top: 52px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); font-size: 24px; }
-  .md h3 { margin-top: 36px; }
-  .md h4 { margin-top: 28px; }
-  .md p, .md li, .md td { color: #d4d4d4; }
-  .md li + li { margin-top: 6px; }
-  .md ul, .md ol { padding-left: 22px; }
-  .md :not(pre) > code { background: var(--color-surface); padding: 1px 5px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
-  .md pre { padding: 16px; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-rail) !important; line-height: 1.6; }
-  .md table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
-  .md th, .md td { text-align: left; vertical-align: top; padding: 10px 14px; border: 1px solid var(--color-border); min-width: 110px; }
-  .md th { font-weight: 500; }
-  .md td code { overflow-wrap: normal !important; }
-  .md img { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-  .md blockquote { margin-inline: 0; padding-left: 16px; border-left: 2px solid var(--color-border-strong); }
   @media (max-width: 1150px) { .docs { grid-template-columns: 210px minmax(0, 1fr); } .docs .toc { display: none; } }
   @media (max-width: 900px) {
     .docs { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 20px; }
@@ -149,6 +132,5 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
     .docs .menu summary { display: list-item; cursor: pointer; font-weight: 500; }
     .docs .menu nav { padding: 12px 0; }
     .docs .menu li a { padding-block: 9px; }
-    .md h1 { font-size: 28px; }
   }
 </style>
