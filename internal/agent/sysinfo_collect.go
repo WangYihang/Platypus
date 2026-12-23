@@ -19,6 +19,7 @@ import (
 	loadinfo "github.com/shirou/gopsutil/v4/load"
 	meminfo "github.com/shirou/gopsutil/v4/mem"
 	procinfo "github.com/shirou/gopsutil/v4/process"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent/neighbours"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -494,12 +495,16 @@ var publicIPCache struct {
 // capability. These are the agent's cached public egress addresses, which
 // the server persists on the host row and uses for geo attribution, and
 // the network interfaces, by which it knows the host among the neighbours
-// of others (#490).
+// of others (#490). Off Linux it is nearly everything: the plugin reads
+// /proc and /etc.
 func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse) func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 	return func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
 		resp := next(ctx, req)
 		if resp == nil {
 			return nil
+		}
+		if runtime.GOOS != "linux" {
+			resp = fillGaps(resp, CollectSysInfo(ctx))
 		}
 		v4, v6 := PublicIPs(ctx)
 		if resp.PublicIpv4 == "" {
@@ -521,6 +526,12 @@ func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInf
 		fillUsageSnapshot(ctx, resp)
 		return resp
 	}
+}
+
+// fillGaps returns facts with everything that resp says on top.
+func fillGaps(resp, facts *v2pb.SysInfoResponse) *v2pb.SysInfoResponse {
+	proto.Merge(facts, resp)
+	return facts
 }
 
 // fillUsageSnapshot adds a lightweight CPU/memory/disk usage sample
