@@ -62,9 +62,10 @@ const (
 
 // ReportSection is a section's line in the contents.
 type ReportSection struct {
-	Section string      `json:"section" enums:"findings,alerts,config,ssh,logins,autostart,containers,environment,history,processes,listeners,services,packages"`
-	Title   string      `json:"title"`
-	State   ReportState `json:"state" enums:"included,not_collected,not_permitted,left_out,failed"`
+	Section string `json:"section" enums:"findings,alerts,config,ssh,logins,autostart,containers,environment,history,processes,listeners,services,packages"`
+	Title   string `json:"title"`
+	// What became of it; a section with data the caller may see is "included".
+	State ReportState `json:"state" enums:"included,not_collected,not_permitted,left_out,failed"`
 	// Needs is the permission the caller lacks, when not_permitted.
 	Needs authz.Action `json:"needs,omitempty" swaggertype:"string"`
 	// CollectedAtUnix is when the data was collected.

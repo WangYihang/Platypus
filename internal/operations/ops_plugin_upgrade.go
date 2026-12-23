@@ -68,7 +68,7 @@ type PluginUpgradePreview struct {
 	FromVersion string `json:"from_version"`
 	ToVersion   string `json:"to_version"`
 	// Direction is upgrade, downgrade (a rollback) or reinstall.
-	Direction string `json:"direction"`
+	Direction string `json:"direction" enums:"upgrade,downgrade,reinstall"`
 	// Publisher is the key that signs the target version.
 	Publisher PublisherVerdict `json:"publisher"`
 	// Compatible is false when the agent cannot run the target
@@ -85,7 +85,7 @@ type PluginUpgradePreview struct {
 // the server would install it.
 type PublisherVerdict struct {
 	KeyID  string `json:"key_id"`
-	Status string `json:"status"`
+	Status string `json:"status" enums:"system,trusted,marketplace,unknown"`
 	// Allowed is false when the install would be refused; Code
 	// (publisher_not_trusted, publisher_key_conflict) and Reason say
 	// why.

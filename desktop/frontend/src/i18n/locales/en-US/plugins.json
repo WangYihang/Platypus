@@ -111,6 +111,7 @@
         "state": {
             "running": "running",
             "paused": "paused",
+            "waiting": "waiting for the host",
             "done": "done",
             "failed": "failed",
             "cancelled": "cancelled"

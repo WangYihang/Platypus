@@ -1,43 +1,14 @@
 import { authFetch, authJSON } from "../auth";
+import type * as api from "./schema.gen";
+import type { Refine } from "./refine";
 
 // Single append-only `activities` table on the server backs both the
 // live "what just happened" view and the compliance export. The legacy
 // audit-export endpoint has been retired; use these entry points.
 
-export type ActivityOutcome = "success" | "denied" | "error";
+export type ActivityOutcome = api.ActivityView["outcome"];
 
-export interface ActivityItem {
-    id: number;
-    at: string;
-    project_id: string | null;
-    actor_type: string;
-    actor_user: string;
-    /** What to call the actor: a username, or an agent's host. The same
-     *  as actor_user when that no longer exists. */
-    actor_name: string;
-    actor_ip?: string;
-    actor_ua?: string;
-    actor_token_id?: string;
-    category: string;
-    action: string;
-    target_type?: string;
-    target_id?: string;
-    target_label?: string;
-    outcome: ActivityOutcome;
-    error?: string;
-    duration_ms?: number;
-    request_id?: string;
-    session_id?: string;
-    meta?: Record<string, unknown> | string;
-    // Coalesced reads (#427): repeated allow-listed reads (list a
-    // directory, stat a path, host info) by the same actor on the same
-    // host and target within a few minutes share one row. count is the
-    // number of calls; first_at / last_at bound them. Optional so older
-    // servers and hand-built fixtures still type-check.
-    count?: number;
-    first_at?: string;
-    last_at?: string;
-}
+export type ActivityItem = Refine<api.ActivityView, { meta?: Record<string, unknown> | string }>;
 
 // High-level "where did this row come from" alias the activities page
 // exposes as a segment control. Each value maps to one or more raw
@@ -66,14 +37,7 @@ export interface ListActivitiesOpts {
     includeTotal?: boolean;
 }
 
-export interface ListActivitiesResponse {
-    items: ActivityItem[];
-    next_cursor?: string;
-    total?: number;
-    // True when more rows match than the server counts; total is then
-    // a lower bound (shown as "10,000+").
-    total_capped?: boolean;
-}
+export type ListActivitiesResponse = Refine<api.ListActivitiesResponse, { items: ActivityItem[] }>;
 
 // Centralised so list + export hit the same query shape the backend expects.
 function buildActivityParams(opts: ListActivitiesOpts): URLSearchParams {

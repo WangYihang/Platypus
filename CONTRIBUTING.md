@@ -50,11 +50,29 @@ the gate to run before pushing. Or, for whichever part you touched:
 | A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images and commit them |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
-| Swagger annotations | `task gen -- swagger`, and commit `docs/swagger.{yaml,json}`; then the Python client's checks |
+| The types of the REST API, and swagger annotations | `task gen -- swagger`, and commit `docs/` and `desktop/frontend/src/lib/api/schema.gen.ts`; then the Python client's checks. See [Types of the REST API](#types-of-the-rest-api) |
 | Config options | `task gen -- config`, and commit `docs/configuration.md` |
 
 CI runs the same things. Nothing here needs credentials or a network
 service — the e2e suite spins up its own server and agent.
+
+## Types of the REST API
+
+They are written once, in Go. `task gen -- swagger` makes `docs/swagger.json`
+from them, and from that the TypeScript types of the web UI; the Python client
+is built from it too. So the Go type has to say everything:
+
+* **Always there or not**: a field without `omitempty` is always in an answer.
+  A field that a request may leave out has `omitempty`.
+* **null**: a pointer without `omitempty`, or a slice that can be nil, has
+  `extensions:"x-nullable"`.
+* **One of a few words**: list them, `enums:"open,resolved"`. On a slice they
+  are the values of its items.
+
+The tests of `internal/api` hold each answer they get against the description
+and fail with `docs/swagger.json is not true`. The files in
+`desktop/frontend/src/lib/api` give the types the names the UI uses; do not
+write one by hand there.
 
 ## What the linters are set to catch
 

@@ -14,7 +14,7 @@ import { HostContextProvider } from "./HostContext";
 import UsageTab from "./UsageTab";
 
 const answer = (points: HostMetricsPoint[], more: Partial<HostMetrics> = {}) =>
-    vi.mocked(getHostMetrics).mockResolvedValue({ since: 0, until: 3600, step_seconds: 60, supported: true, recording: true, points, oom_kills: [], ...more });
+    vi.mocked(getHostMetrics).mockResolvedValue({ host_id: "h1", since: 0, until: 3600, step_seconds: 60, supported: true, recording: true, points, oom_kills: [], ...more });
 
 function show(host: Partial<Host> = {}) {
     renderWithQueryClient(

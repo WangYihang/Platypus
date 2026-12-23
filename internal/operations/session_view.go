@@ -9,10 +9,11 @@ import (
 
 // SessionView is a connection of an agent as API clients see it.
 type SessionView struct {
-	ID             string       `json:"id"`
-	ProjectID      string       `json:"project_id"`
-	IngressAddr    string       `json:"ingress_addr"`
-	HostID         string       `json:"host_id"`
+	ID          string `json:"id"`
+	ProjectID   string `json:"project_id"`
+	IngressAddr string `json:"ingress_addr"`
+	HostID      string `json:"host_id"`
+	// Absent from a host's own list.
 	HostName       string       `json:"host_name,omitempty"`
 	Alias          string       `json:"alias,omitempty"`
 	User           string       `json:"user,omitempty"`

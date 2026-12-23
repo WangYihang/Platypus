@@ -3,23 +3,11 @@
 // admin:settings.
 
 import { authFetch, authJSON } from "../auth";
-import type { PublisherStatus } from "./agents/plugins";
 import { type Page, pagePath } from "./paging";
+import type * as api from "./schema.gen";
 
 /** One publisher key. Mirrors operations.PluginPublisherView. */
-export interface PluginPublisher {
-    key_id: string;
-    name: string;
-    /** The .pub key line; empty for a key known only by id. */
-    pubkey: string;
-    status: PublisherStatus;
-    first_seen_at_unix?: number;
-    first_seen_by?: string;
-    decided_at_unix?: number;
-    decided_by?: string;
-    /** Plugins the marketplace index lists with this key. */
-    marketplace_plugins?: string[];
-}
+export type PluginPublisher = api.PluginPublisherView;
 
 /** One page of publisher keys: the system key first, then by key id. */
 export async function listPluginPublishers(cursor?: string): Promise<Page<PluginPublisher>> {

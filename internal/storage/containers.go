@@ -36,30 +36,34 @@ type ContainerLabel struct {
 // AuditFlag is a rule that applies to an item, such as a container.
 type AuditFlag struct {
 	Flag     string `json:"flag"`
-	Severity string `json:"severity"`
+	Severity string `json:"severity" enums:"critical,high,medium,low,info"`
 }
 
 // ContainerDetails is what a container has that no query needs. Times are
 // RFC 3339, empty when it has not happened.
 type ContainerDetails struct {
-	ImageID  string `json:"image_id"`
+	ImageID string `json:"image_id"`
+	// RFC 3339, empty when it has not happened.
 	Created  string `json:"created"`
 	Started  string `json:"started"`
 	Finished string `json:"finished"`
 	// User is empty for the image's default.
-	User           string           `json:"user"`
-	Restart        string           `json:"restart"`
-	Ports          []ContainerPort  `json:"ports"`
-	Mounts         []ContainerMount `json:"mounts"`
-	Networks       []string         `json:"networks"`
-	Labels         []ContainerLabel `json:"labels"`
+	User    string `json:"user"`
+	Restart string `json:"restart"`
+	// The host port is 0 when it is not published.
+	Ports []ContainerPort `json:"ports" extensions:"x-nullable"`
+	// The source is the name of a volume, else a path on the host.
+	Mounts   []ContainerMount `json:"mounts" extensions:"x-nullable"`
+	Networks []string         `json:"networks" extensions:"x-nullable"`
+	// Few come with their value: the others may hold secrets.
+	Labels         []ContainerLabel `json:"labels" extensions:"x-nullable"`
 	Privileged     bool             `json:"privileged"`
-	HostNamespaces []string         `json:"host_namespaces"`
-	CapAdd         []string         `json:"cap_add"`
-	CapDrop        []string         `json:"cap_drop"`
+	HostNamespaces []string         `json:"host_namespaces" extensions:"x-nullable"`
+	CapAdd         []string         `json:"cap_add" extensions:"x-nullable"`
+	CapDrop        []string         `json:"cap_drop" extensions:"x-nullable"`
 	ReadOnlyRootfs bool             `json:"read_only_rootfs"`
-	Security       []string         `json:"security"`
-	Devices        []string         `json:"devices"`
+	Security       []string         `json:"security" extensions:"x-nullable"`
+	Devices        []string         `json:"devices" extensions:"x-nullable"`
 	Flags          []AuditFlag      `json:"flags"`
 	// Truncated: the collector cut a text or a list.
 	Truncated bool `json:"truncated,omitempty"`
@@ -69,7 +73,7 @@ type ContainerDetails struct {
 type Container struct {
 	// Seq orders a host's containers: running ones first, by name.
 	Seq     int64  `json:"seq"`
-	Runtime string `json:"runtime"`
+	Runtime string `json:"runtime" enums:"docker,podman,cri"`
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	// Pod is namespace/name of its Kubernetes pod.
@@ -83,11 +87,11 @@ type Container struct {
 // ContainerImage is an image on a host.
 type ContainerImage struct {
 	Seq     int64  `json:"seq"`
-	Runtime string `json:"runtime"`
+	Runtime string `json:"runtime" enums:"docker,podman,cri"`
 	ID      string `json:"id"`
 	// Tags is empty for a dangling image.
-	Tags    []string `json:"tags"`
-	Digests []string `json:"digests"`
+	Tags    []string `json:"tags" extensions:"x-nullable"`
+	Digests []string `json:"digests" extensions:"x-nullable"`
 	Size    int64    `json:"size"`
 	Created string   `json:"created"`
 	// Containers is how many of the host's containers use it.

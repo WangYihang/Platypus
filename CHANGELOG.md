@@ -650,6 +650,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
     (`sys-firewall-windows` 1.0.2), and files in a downloaded folder had the
     whole path as their name (`sys-files-read` 1.1.1).
 - (agent) A command of a plugin that was stopped at its time limit says so.
+- (ui) A long-running job of a plugin that waits for its host to come back
+  online is shown as waiting, is followed and can be cancelled; it looked as if
+  it had ended.
+- (ui) The marketplace, and the network security and package audits of a host,
+  no longer break on a plugin without capabilities, a socket without a known
+  program or a repository without addresses or keys.
+- (api) The answer to creating a project has its `log_forward_level`, `warn`; it
+  was empty.
+- (sdk) Ten types of the Python client shared their name with another one,
+  which replaced them. Now a list is called after what it holds:
+  `AlertView` is one alert, `ReportListAlertView` the alerts of a report.
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory

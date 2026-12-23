@@ -108,10 +108,10 @@ func v2RPCSysInfo(ops *operations.Service) gin.HandlerFunc {
 // protobuf for this public endpoint.
 type v2RPCExecBody struct {
 	Command   string            `json:"command"`
-	Args      []string          `json:"args"`
-	Cwd       string            `json:"cwd"`
-	Env       map[string]string `json:"env"`
-	TimeoutMs uint32            `json:"timeout_ms"`
+	Args      []string          `json:"args,omitempty"`
+	Cwd       string            `json:"cwd,omitempty"`
+	Env       map[string]string `json:"env,omitempty"`
+	TimeoutMs uint32            `json:"timeout_ms,omitempty"`
 }
 
 type execResponse struct {
