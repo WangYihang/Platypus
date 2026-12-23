@@ -62,7 +62,7 @@ function job(over: Partial<ResumableJob> = {}): ResumableJob {
     };
 }
 
-function renderPanel(onJobDone = vi.fn()) {
+function renderPanel(onJobDone = vi.fn(), why: { whyNotRun?: string; whyNotStop?: string } = {}) {
     const client = new QueryClient({
         defaultOptions: {
             queries: { retry: false, refetchOnWindowFocus: false },
@@ -80,6 +80,7 @@ function renderPanel(onJobDone = vi.fn()) {
             method="config_audit"
             active
             onJobDone={onJobDone}
+            {...why}
         />,
         { wrapper: Wrapper },
     );
@@ -101,6 +102,20 @@ describe("progressPercent", () => {
 });
 
 describe("ResumableJobsPanel", () => {
+    it("says why the caller may not start or cancel a job", async () => {
+        mocked.list.mockResolvedValue([job()]);
+        renderPanel(undefined, { whyNotRun: "No scans", whyNotStop: "No calls" });
+        const cancel = await screen.findByRole("button", { name: "Cancel" });
+        expect(cancel).toBeDisabled();
+        expect(cancel.parentElement).toHaveAttribute("title", "No calls");
+        for (const name of ["Run in background", "Schedule"]) {
+            const button = screen.getByRole("button", { name });
+            expect(button).toBeDisabled();
+            expect(button.parentElement).toHaveAttribute("title", "No scans");
+        }
+        expect(screen.getByRole("button", { name: "Show result" })).toBeEnabled();
+    });
+
     it("shows progress of a running job and disables a second start", async () => {
         mocked.list.mockResolvedValue([job()]);
         renderPanel();

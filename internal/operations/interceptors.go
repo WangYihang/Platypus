@@ -55,6 +55,7 @@ func traceInterceptor(next Handler) Handler {
 			attribute.String("operation.origin", string(c.Caller.Origin)),
 		)
 		out, err := next(ctx, c)
+		err = typed(err)
 		fields := []any{
 			"operation", c.Spec.Name,
 			"origin", string(c.Caller.Origin),
@@ -66,6 +67,10 @@ func traceInterceptor(next Handler) Handler {
 		}
 		if err != nil {
 			span.SetStatus(codes.Error, err.Error())
+			// The answer does not say why the server failed; the log does.
+			if e := (*Error)(nil); errors.As(err, &e) && e.Kind == apierror.CodeInternal && e.Err != nil {
+				fields = append(fields, "cause", e.Err.Error())
+			}
 			log.L.InfoContext(ctx, "operation.error", append(fields, "kind", KindOf(err).String(), "error", err.Error())...)
 		} else {
 			log.L.DebugContext(ctx, "operation.ok", fields...)
@@ -92,6 +97,9 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	sc := c.Request.scope()
 	action := c.Spec.Action
 	p := &c.Caller.Principal
+	if sc.Plugin != nil {
+		describePluginCall(c, sc.Plugin)
+	}
 	// A token's scopes bind on every surface; tokens issued before
 	// #441 keep theirs on MCP only (authz.ScopeMode).
 	p.BindScopes(c.Caller.Origin == OriginREST)
@@ -112,7 +120,10 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	if err := s.resolveScope(ctx, c, sc); err != nil {
 		return err
 	}
-	return s.authorizeResource(ctx, c, sc.Grants)
+	if err := s.authorizeResource(ctx, c, sc.Grants); err != nil || sc.Plugin == nil {
+		return err
+	}
+	return s.authorizePluginCall(ctx, c, sc.Plugin)
 }
 
 // lookedUp reports whether the scope names something resolveScope
@@ -316,8 +327,8 @@ func (s *Service) scopePersonal(ctx context.Context, c *Call, sc Scope) error {
 	return nil
 }
 
-// scopeOwnAgent resolves an agent caller's own host: none yet (an
-// enrollment still settling) leaves the project alone in c.Resource.
+// scopeOwnAgent resolves an agent caller's own host: none (an
+// agent that enrolls now) leaves the project alone in c.Resource.
 func (s *Service) scopeOwnAgent(ctx context.Context, c *Call, sc Scope) error {
 	c.Resource = authz.Resource{ProjectID: sc.Project}
 	if s.db == nil {
@@ -376,6 +387,9 @@ func auditRow(c *Call, err error) activity.Input {
 	}
 	if c.action != "" {
 		in.Action = c.action
+	}
+	if c.category != "" {
+		in.Category = c.category
 	}
 	setActor(&in, c.Caller)
 	if c.actorUser != "" {

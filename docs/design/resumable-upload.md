@@ -162,6 +162,8 @@ A repeated finish is safe: the journal remembers that it is done.
 | Case | What happens |
 |---|---|
 | Target exists at the start | The page asks "Replace?" and shows size and date. Today it is replaced without a word |
+| Target is a link to a file | The page says so and names the file it leads to (`link_to`), which is replaced; the link stays |
+| Target is a link to nothing | Refused with the reason (`broken_link`) |
 | Target appeared or changed meanwhile (size, date, and the file number where it is stable) | The finished part file stays, and the page asks again: replace or cancel. No part is sent again. A change in the last instant before the rename is not seen |
 | Replaced file | The new one gets its owner, group, permission bits, SELinux label and POSIX ACL, but not setuid, setgid or file capabilities. Other extended attributes are not copied. Other hard links keep the old content. An agent that may not keep one of these says so at the start |
 | Replaced file on Windows | The new one gets the access rights of the folder, not those of the old file |

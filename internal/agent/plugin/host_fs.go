@@ -80,9 +80,9 @@ type fsListEntry struct {
 	GID *uint32 `json:"gid,omitempty"`
 }
 
-// newFSListEntry is the wire shape of the entry at path, from its
-// lstat info.
-func newFSListEntry(path string, info fs.FileInfo) fsListEntry {
+// newFSListEntry is the wire shape of an entry from its lstat info.
+// readlink reads the entry when it is a link.
+func newFSListEntry(info fs.FileInfo, readlink func() (string, error)) fsListEntry {
 	e := fsListEntry{
 		Name:    info.Name(),
 		IsDir:   info.IsDir(),
@@ -92,7 +92,7 @@ func newFSListEntry(path string, info fs.FileInfo) fsListEntry {
 		IsLink:  info.Mode()&fs.ModeSymlink != 0,
 	}
 	if e.IsLink {
-		e.LinkTarget, _ = os.Readlink(path)
+		e.LinkTarget, _ = readlink()
 	}
 	if uid, gid, ok := fileOwner(info); ok {
 		e.UID, e.GID = &uid, &gid
@@ -110,14 +110,9 @@ func (pctx *pluginCtx) hostFSRead(_ context.Context, p *extism.CurrentPlugin, st
 		returnEnvelope(p, stack, failed("read_path: "+err.Error()))
 		return
 	}
-	clean, err := pctx.checkFSReadPath(path)
+	f, err := pctx.openFSRead(path)
 	if err != nil {
 		returnEnvelope(p, stack, failed(err.Error()))
-		return
-	}
-	f, err := os.Open(clean)
-	if err != nil {
-		returnEnvelope(p, stack, failed("open: "+err.Error()))
 		return
 	}
 	defer f.Close()
@@ -210,14 +205,9 @@ func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugi
 		returnEnvelope(p, stack, failed("parse_request: "+err.Error()))
 		return
 	}
-	clean, err := pctx.checkFSReadPath(req.Path)
+	f, err := pctx.openFSRead(req.Path)
 	if err != nil {
 		returnEnvelope(p, stack, failed(err.Error()))
-		return
-	}
-	f, err := os.Open(clean)
-	if err != nil {
-		returnEnvelope(p, stack, failed("open: "+err.Error()))
 		return
 	}
 	defer f.Close()
@@ -390,7 +380,7 @@ func (h *dirEntryMaxHeap) Pop() any {
 	return x
 }
 
-// readDirPage returns the first limit entries of dir, in sorted name
+// readDirPage returns the first limit entries of d, just opened, in sorted name
 // order, whose names sort strictly after `after` ("" = from the start),
 // and whether more such entries exist.
 //
@@ -407,16 +397,11 @@ func (h *dirEntryMaxHeap) Pop() any {
 // price of bounded memory plus stateless, add/delete-tolerant cursors.
 // Plugins are expected to stop paging once their own caps are reached,
 // so most never walk a huge directory to the end.
-func readDirPage(dir, after string, limit int) ([]fs.DirEntry, bool, error) {
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil, false, err
-	}
-	defer f.Close()
+func readDirPage(d *fsDir, after string, limit int) ([]fs.DirEntry, bool, error) {
 	keep := limit + 1
 	h := make(dirEntryMaxHeap, 0, keep)
 	for {
-		batch, err := f.ReadDir(listdirReadBatch)
+		batch, err := d.f.ReadDir(listdirReadBatch)
 		for _, e := range batch {
 			name := e.Name()
 			if after != "" && name <= after {
@@ -450,37 +435,42 @@ func readDirPage(dir, after string, limit int) ([]fs.DirEntry, bool, error) {
 	return entries, more, nil
 }
 
-// listDirPage builds one host_fs_listdir_page response for an already
-// allowlist-checked directory. Entries that vanish between readdir and
+// listDirPage builds one host_fs_listdir_page response for a directory
+// just opened by openFSDir. Entries that vanish between readdir and
 // lstat are skipped; the cursor still advances past them because it is
 // taken from the selected names, not from the returned ones.
-func listDirPage(dir, cursor string, limit int) (fsListdirPage, error) {
+func listDirPage(d *fsDir, cursor string, limit int) (fsListdirPage, error) {
 	after, err := decodeListdirCursor(cursor)
 	if err != nil {
 		return fsListdirPage{}, err
 	}
 	limit = clampListdirLimit(limit)
-	entries, more, err := readDirPage(dir, after, limit)
+	entries, more, err := readDirPage(d, after, limit)
 	if err != nil {
 		return fsListdirPage{}, fmt.Errorf("readdir: %w", err)
 	}
-	page := fsListdirPage{Entries: dirEntriesToList(dir, entries)}
+	page := fsListdirPage{Entries: d.list(entries)}
 	if more {
 		page.NextCursor = encodeListdirCursor(entries[len(entries)-1].Name())
 	}
 	return page, nil
 }
 
-// dirEntriesToList lstat()s each entry of dir into its wire shape. Entries
-// that vanish between readdir and lstat are skipped.
-func dirEntriesToList(dir string, entries []fs.DirEntry) []fsListEntry {
+// listEntry is the wire shape of the entry of d that info describes.
+func (d *fsDir) listEntry(info fs.FileInfo) fsListEntry {
+	return newFSListEntry(info, func() (string, error) { return d.readlink(info.Name()) })
+}
+
+// list lstat()s each entry of d into its wire shape. Entries that
+// vanish between readdir and lstat are skipped.
+func (d *fsDir) list(entries []fs.DirEntry) []fsListEntry {
 	out := make([]fsListEntry, 0, len(entries))
 	for _, e := range entries {
-		info, err := e.Info()
+		info, err := d.entryInfo(e)
 		if err != nil {
 			continue
 		}
-		out = append(out, newFSListEntry(filepath.Join(dir, e.Name()), info))
+		out = append(out, d.listEntry(info))
 	}
 	return out
 }
@@ -527,11 +517,17 @@ func (pctx *pluginCtx) listdirPage(req fsListdirPageRequest) (fsListdirPage, err
 	if req.Order == listdirOrderFS {
 		return pctx.streamPage(req)
 	}
-	clean, err := pctx.checkFSReadPath(req.Path)
+	return pctx.namePage(req.Path, req.Cursor, req.Limit)
+}
+
+// namePage serves one name-order page of the directory at path.
+func (pctx *pluginCtx) namePage(path, cursor string, limit int) (fsListdirPage, error) {
+	d, _, err := pctx.openFSDir(path)
 	if err != nil {
 		return fsListdirPage{}, err
 	}
-	return listDirPage(clean, req.Cursor, req.Limit)
+	defer d.Close()
+	return listDirPage(d, cursor, limit)
 }
 
 // hostFSListdir implements the legacy host_fs_listdir: a plain path in,
@@ -548,12 +544,7 @@ func (pctx *pluginCtx) hostFSListdir(_ context.Context, p *extism.CurrentPlugin,
 		returnEnvelope(p, stack, failed("read_path: "+err.Error()))
 		return
 	}
-	clean, err := pctx.checkFSReadPath(path)
-	if err != nil {
-		returnEnvelope(p, stack, failed(err.Error()))
-		return
-	}
-	page, err := listDirPage(clean, "", listdirMaxLimit)
+	page, err := pctx.namePage(path, "", listdirMaxLimit)
 	if err != nil {
 		returnEnvelope(p, stack, failed(err.Error()))
 		return
@@ -571,17 +562,90 @@ func (pctx *pluginCtx) hostFSStat(_ context.Context, p *extism.CurrentPlugin, st
 		returnEnvelope(p, stack, failed("read_path: "+err.Error()))
 		return
 	}
-	clean, err := pctx.checkFSReadPath(path)
+	e, err := pctx.statEntry(path)
 	if err != nil {
 		returnEnvelope(p, stack, failed(err.Error()))
 		return
 	}
-	st, err := os.Lstat(clean)
+	returnEnvelope(p, stack, okData(e))
+}
+
+// openFSRead checks path against the fs.read allowlist and opens it.
+func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
+	clean, err := pctx.checkFSReadPath(path)
 	if err != nil {
-		returnEnvelope(p, stack, failed("stat: "+err.Error()))
-		return
+		return nil, unresolvedAs("open", err)
 	}
-	returnEnvelope(p, stack, okData(newFSListEntry(clean, st)))
+	f, err := openFileChecked(clean, pctx.fsReadAllowed)
+	if err != nil {
+		return nil, fmt.Errorf("open: %w", err)
+	}
+	return f, nil
+}
+
+// openFSDir checks path against the fs.read allowlist and opens it as a
+// directory. It also returns the resolved path.
+func (pctx *pluginCtx) openFSDir(path string) (*fsDir, string, error) {
+	clean, err := pctx.checkFSReadPath(path)
+	if err != nil {
+		return nil, "", unresolvedAs("readdir", err)
+	}
+	d, err := openDirChecked(clean, pctx.fsReadAllowed)
+	if err != nil {
+		return nil, "", fmt.Errorf("readdir: %w", err)
+	}
+	return d, clean, nil
+}
+
+// statFS checks path against the fs.read allowlist and stats what it
+// resolves to. A link that does not resolve is reported itself, when it
+// is in the allowlist: that is what a listing says about it too.
+func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
+	clean, err := pctx.checkFSReadPath(path)
+	if isUnresolved(err) {
+		if link, lerr := pctx.checkFSReadlinkPath(path); lerr == nil {
+			clean, err = link, nil
+		}
+	}
+	if err != nil {
+		return nil, unresolvedAs("stat", err)
+	}
+	st, err := lstatChecked(clean, pctx.fsReadAllowed)
+	if err != nil {
+		return nil, fmt.Errorf("stat: %w", err)
+	}
+	return st, nil
+}
+
+// statEntry is statFS in its wire shape.
+func (pctx *pluginCtx) statEntry(path string) (fsListEntry, error) {
+	st, err := pctx.statFS(path)
+	if err != nil {
+		return fsListEntry{}, err
+	}
+	return newFSListEntry(st, func() (string, error) {
+		link, err := pctx.checkFSReadlinkPath(path)
+		if err != nil {
+			return "", err
+		}
+		return readlinkChecked(link, pctx.fsReadAllowed)
+	}), nil
+}
+
+// isUnresolved reports whether err is checkFSReadPath's answer for a
+// path in the allowlist that does not resolve.
+func isUnresolved(err error) bool {
+	var pe *fs.PathError
+	return errors.As(err, &pe)
+}
+
+// unresolvedAs prefixes such an error with the operation that failed,
+// so it reads like the operation's own; other errors stay as they are.
+func unresolvedAs(op string, err error) error {
+	if isUnresolved(err) {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return err
 }
 
 // fsReadlinkResult is envelope.Data for host_fs_readlink.
@@ -615,14 +679,14 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	if err != nil {
 		return failed(err.Error())
 	}
-	st, err := os.Lstat(link)
+	st, err := lstatChecked(link, pctx.fsReadAllowed)
 	if err != nil {
 		return failed("readlink: " + err.Error())
 	}
 	if st.Mode()&os.ModeSymlink == 0 {
 		return failed("not_a_symlink")
 	}
-	target, err := os.Readlink(link)
+	target, err := readlinkChecked(link, pctx.fsReadAllowed)
 	if err != nil {
 		return failed("readlink: " + err.Error())
 	}
@@ -645,9 +709,8 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 //   - the last component is not resolved: the resolved parent joined
 //     with the link's own name must be inside the allowlist.
 //
-// The returned path is the one to pass to readlink(2): its parent has
-// no symlinks left, so the kernel reads exactly the link that was
-// checked (modulo a concurrent rename, as for every fs.read call).
+// The returned path is the one to pass to readlinkChecked: its parent
+// has no symlinks left.
 func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 	if pctx.manifest == nil || pctx.manifest.Capabilities.FSRead == nil {
 		return "", errors.New("capability_denied: fs.read (no manifest spec)")
@@ -672,9 +735,15 @@ func (pctx *pluginCtx) checkFSReadlinkPath(path string) (string, error) {
 
 // checkFSReadPath resolves the requested path, verifies it does not
 // escape the manifest's allowlist via symlinks or "..", and returns
-// the cleaned absolute path. Symlinks are resolved eagerly so a
+// the resolved absolute path. Symlinks are resolved eagerly so a
 // symlink from /etc/nginx/foo -> /etc/shadow is rejected even though
 // /etc/nginx is allowed.
+//
+// The returned path is for the *Checked functions in host_fs_at.go,
+// which open it without following links again. A path that does not
+// resolve is not returned at all: usually it does not exist, and the
+// error (an *fs.PathError, see isUnresolved) says so instead of
+// "denied" when the path as given is inside the allowlist.
 func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 	if pctx.manifest.Capabilities.FSRead == nil {
 		return "", errors.New("capability_denied: fs.read (no manifest spec)")
@@ -685,11 +754,19 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 	clean := pctx.procPath(filepath.Clean(path))
 	resolved, err := filepath.EvalSymlinks(clean)
 	if err != nil {
-		// Pre-resolution path failed to resolve (missing file is a
-		// legitimate result); use the cleaned path for the allowlist
-		// check so the plugin gets a "not found" instead of a misleading
-		// "denied" when the file simply doesn't exist.
-		resolved = clean
+		if !pctx.fsReadAllowed(clean) {
+			return "", errors.New("capability_denied: path_not_in_allowlist")
+		}
+		if resolvesByFinalPath && !errors.Is(err, fs.ErrNotExist) {
+			return clean, nil
+		}
+		// The error names the component that failed, which can be a
+		// link's target; report the requested path only.
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return "", &fs.PathError{Op: "open", Path: clean, Err: err}
 	}
 	if pctx.fsReadAllowed(resolved) {
 		return resolved, nil
@@ -737,15 +814,18 @@ func (pctx *pluginCtx) fsReadAllowedEntry(resolved, allowed string) bool {
 		if rh, err := filepath.EvalSymlinks(resolvedHome); err == nil {
 			resolvedHome = rh
 		}
-		expanded := resolvedHome
-		if allowed != "~" {
-			rest := filepath.FromSlash(allowed[2:])
-			expanded = filepath.Clean(filepath.Join(resolvedHome, rest))
+		under := func(home string) bool {
+			expanded := home
+			if allowed != "~" {
+				rest := filepath.FromSlash(allowed[2:])
+				expanded = filepath.Clean(filepath.Join(home, rest))
+			}
+			if hasGlobMeta(expanded) {
+				return matchGlob(expanded, resolved, '/')
+			}
+			return pathHasPrefix(resolved, expanded)
 		}
-		if hasGlobMeta(expanded) {
-			return matchGlob(expanded, resolved, '/')
-		}
-		return pathHasPrefix(resolved, expanded)
+		return matchEntry(resolvedHome, under)
 	}
 	// Glob pattern (`*`, `**`, `?`): match the resolved path
 	// directly. EvalSymlinks doesn't apply (the pattern isn't a
@@ -758,7 +838,17 @@ func (pctx *pluginCtx) fsReadAllowedEntry(resolved, allowed string) bool {
 	if allowedClean == "" {
 		allowedClean = filepath.Clean(allowed)
 	}
-	return pathHasPrefix(resolved, allowedClean)
+	return matchEntry(allowedClean, func(entry string) bool { return pathHasPrefix(resolved, entry) })
+}
+
+// matchEntry tries an allowlist entry as resolved and, on Windows, in
+// the form final paths have (see finalForm).
+func matchEntry(entry string, match func(entry string) bool) bool {
+	if match(entry) {
+		return true
+	}
+	final, ok := finalForm(entry)
+	return ok && match(final)
 }
 
 // pathHasPrefix reports whether `p` is `prefix` or descends from it.
@@ -800,20 +890,16 @@ func pathHasPrefix(p, prefix string) bool {
 // the allowlist.
 //
 // So walk up to the deepest ancestor that does exist, resolve that,
-// and re-attach the components below it. Those cannot be symlinks —
-// they do not exist yet — so joining them onto a fully-resolved
-// ancestor cannot leave it. Clean has already removed any "..", so
-// the join cannot climb either.
+// and re-attach the components below it. Clean has already removed any
+// "..", so the join cannot climb. One of those components can still be
+// a link, one that does not resolve; the result names the link itself.
 //
 // Anything other than "does not exist" (a permission error partway up,
 // say) is returned rather than swallowed: failing closed on a path we
 // could not resolve is the safe direction for a capability check.
 //
-// This is a check, not a lock — the tree can still change between here
-// and the open(2). Narrowing that window means *at-style syscalls and
-// an O_NOFOLLOW on the final component, which is a bigger change than
-// this; the plugin would have to win a race against itself to exploit
-// it, having already been granted fs.write.
+// The result is for the *Checked functions in host_fs_at.go, which act on
+// it without following links.
 func resolveForCreate(clean string) (string, error) {
 	var missing []string
 	cur := clean

@@ -109,9 +109,9 @@ type HistoryMatch struct {
 }
 
 // HistorySearchResult is one page of matching entries, newest first.
-// Withheld counts entries of this page left out: the query matched
-// them only inside a part the host's policy masks, or their host is
-// archived. Total excludes them.
+// Withheld counts entries of this page left out because their host is
+// archived. Total excludes them, and what the query matched only inside a
+// part that the host's policy masks.
 type HistorySearchResult struct {
 	Entries    []HistoryMatch      `json:"entries"`
 	Total      int                 `json:"total"`
@@ -531,9 +531,13 @@ func (s *Service) searchCommandHistory(export bool) func(context.Context, *Call,
 		if err != nil {
 			return nil, err
 		}
+		visible, err := s.visibleHistory(ctx, c, hosts, req.Query)
+		if err != nil {
+			return nil, err
+		}
 		search := storage.CommandHistorySearch{
 			ProjectID: req.Project, HostIDs: req.HostIDs, User: req.User, Shell: req.Shell, Query: req.Query,
-			SinceUnix: req.SinceUnix, UntilUnix: req.UntilUnix, Offset: start,
+			SinceUnix: req.SinceUnix, UntilUnix: req.UntilUnix, Offset: start, Visible: visible,
 			Limit: searchLimit(req.Limit, export, c.Caller.Origin.bounded()),
 		}
 		out, page, err := s.readHistory(ctx, c, search, hosts, req.Each)
@@ -562,12 +566,34 @@ func clipHistoryMatches(entries []HistoryMatch) int {
 	return cut
 }
 
+// visibleHistory is visibleMatches with the policy of each host, nil if
+// every match may be shown.
+func (s *Service) visibleHistory(ctx context.Context, c *Call, hosts []*storage.Host, query string) (func(*storage.CommandHistoryEntry) bool, error) {
+	policies, err := s.db.InventoryPolicies().All(ctx)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policies", Err: err}
+	}
+	byHost := map[string]func(*storage.CommandHistoryEntry) bool{}
+	for _, h := range hosts {
+		if visible := visibleMatches(query, c.masking(policies.Effective(h.ProjectID, h.ID)), false); visible != nil {
+			byHost[h.ID] = visible
+		}
+	}
+	if len(byHost) == 0 {
+		return nil, nil
+	}
+	return func(e *storage.CommandHistoryEntry) bool {
+		visible := byHost[e.HostID]
+		return visible == nil || visible(e)
+	}, nil
+}
+
 // readHistory searches command history and masks it. With each, the entries
 // go there page by page.
 func (s *Service) readHistory(
 	ctx context.Context, c *Call, f storage.CommandHistorySearch, hosts []*storage.Host, each func([]HistoryMatch) error,
 ) (*HistorySearchResult, *storage.CommandHistoryPage, error) {
-	m := historyMask{reds: s.newHostRedactors(c, historyRedactor), hosts: make(map[string]*storage.Host, len(hosts)), query: strings.ToLower(strings.TrimSpace(f.Query))}
+	m := historyMask{reds: s.newHostRedactors(c, historyRedactor), hosts: make(map[string]*storage.Host, len(hosts))}
 	for _, h := range hosts {
 		m.hosts[h.ID] = h
 	}
@@ -599,13 +625,11 @@ func (s *Service) readHistory(
 type historyMask struct {
 	reds            *hostRedactors
 	hosts           map[string]*storage.Host
-	query           string
 	shown, withheld int
 }
 
-// apply returns entries as the caller may see them. An entry the query
-// matched only inside a masked part is withheld: showing it would confirm
-// the secret.
+// apply returns entries as the caller may see them. Those of a host that is
+// not in m are withheld.
 func (m *historyMask) apply(ctx context.Context, entries []storage.CommandHistoryEntry) ([]HistoryMatch, error) {
 	out := make([]HistoryMatch, 0, len(entries))
 	for _, e := range entries {
@@ -619,10 +643,6 @@ func (m *historyMask) apply(ctx context.Context, entries []storage.CommandHistor
 			return nil, err
 		}
 		e.Command = red.Command(e.Command)
-		if m.query != "" && !strings.Contains(strings.ToLower(e.Command), m.query) {
-			m.withheld++
-			continue
-		}
 		out = append(out, HistoryMatch{CommandHistoryEntry: e, Hostname: h.Hostname})
 	}
 	m.shown += len(out)

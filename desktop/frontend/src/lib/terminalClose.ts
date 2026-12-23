@@ -15,6 +15,9 @@ export const SHELL_FAILED = "shell_failed: ";
 export const AGENT_RECONNECTED = "agent_reconnected";
 export const LINK_LOST = "link_lost";
 
+// The user signed out, or may no longer open a shell on the host.
+export const ACCESS_ENDED = "access_ended";
+
 // shellFailure returns the agent's error when the terminal closed
 // because its shell could not start, else null.
 export function shellFailure(reason?: string): string | null {
@@ -38,6 +41,9 @@ export function terminalClosedMessage(reason?: string): string {
     }
     if (reason?.includes(LINK_LOST)) {
         return "\r\n[the connection to the host was lost]\r\n";
+    }
+    if (reason?.includes(ACCESS_ENDED)) {
+        return "\r\n[your access to this host's terminal ended]\r\n";
     }
     return "\r\n[connection closed]\r\n";
 }

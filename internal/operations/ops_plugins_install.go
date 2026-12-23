@@ -264,7 +264,9 @@ func (s *Service) pushPlanned(ctx context.Context, h *storage.Host, actor string
 // tab does not cut an install short half-way. A build that did not reach
 // the agent whole is an error: it was not installed.
 func (s *Service) pushPluginBuild(ctx context.Context, agentID, actor string, build *PluginBuild, source string) (*PluginInstallOutcome, error) {
-	stream, err := s.openPluginMgmtTo(agentID, &v2pb.PluginMgmtRequest{
+	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PluginInstallTimeout)
+	defer cancel()
+	stream, err := s.openPluginMgmtTo(dctx, agentID, &v2pb.PluginMgmtRequest{
 		Op: &v2pb.PluginMgmtRequest_Install{Install: &v2pb.PluginInstallRequest{
 			PluginId:        build.PluginID,
 			Version:         build.Version,
@@ -279,8 +281,6 @@ func (s *Service) pushPluginBuild(ctx context.Context, agentID, actor string, bu
 	if err != nil {
 		return nil, err
 	}
-	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), PluginInstallTimeout)
-	defer cancel()
 	progress, err := InstallOverStream(dctx, stream, build.Manifest, build.Wasm, build.Signature)
 	if errors.Is(err, errBuildCutShort) {
 		log.Warn("plugin install: %s@%s on %s: %v", build.PluginID, build.Version, agentID, err)
@@ -420,34 +420,23 @@ func PushPluginInstall(w io.Writer, manifest, wasm, sig []byte) error {
 }
 
 // DrainPluginInstall reads PluginInstallProgress frames until a
-// terminal phase or the end of ctx, and returns the progression with
-// the error that stopped it early, if any.
-func DrainPluginInstall(ctx context.Context, stream io.Reader) ([]*v2pb.PluginInstallProgress, error) {
-	// Frames travel by pointer: a protobuf message must not be copied.
-	type frame struct {
-		p   *v2pb.PluginInstallProgress
-		err error
-	}
+// terminal phase or the end of ctx, which ends stream, and returns the
+// progression with the error that stopped it early, if any.
+func DrainPluginInstall(ctx context.Context, stream io.ReadCloser) ([]*v2pb.PluginInstallProgress, error) {
+	defer context.AfterFunc(ctx, func() { link.EndStream(stream) })()
 	out := make([]*v2pb.PluginInstallProgress, 0, 8)
 	for {
-		ch := make(chan frame, 1)
-		go func() {
-			p := &v2pb.PluginInstallProgress{}
-			err := link.ReadFrame(stream, p)
-			ch <- frame{p, err}
-		}()
-		select {
-		case f := <-ch:
-			if f.err != nil {
-				return out, f.err
+		p := &v2pb.PluginInstallProgress{}
+		if err := link.ReadFrame(stream, p); err != nil {
+			if ctx.Err() != nil {
+				err = ctx.Err()
 			}
-			out = append(out, f.p)
-			switch f.p.GetPhase() {
-			case v2pb.PluginInstallProgress_PHASE_INSTALLED, v2pb.PluginInstallProgress_PHASE_FAILED:
-				return out, nil
-			}
-		case <-ctx.Done():
-			return out, ctx.Err()
+			return out, err
+		}
+		out = append(out, p)
+		switch p.GetPhase() {
+		case v2pb.PluginInstallProgress_PHASE_INSTALLED, v2pb.PluginInstallProgress_PHASE_FAILED:
+			return out, nil
 		}
 	}
 }

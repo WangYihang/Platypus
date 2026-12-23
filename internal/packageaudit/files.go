@@ -3,8 +3,10 @@ package packageaudit
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -32,8 +34,30 @@ type Changed struct {
 	NotRead    int      `json:"not_read"`
 }
 
+// What the plugin lists at most. It is held to it here too: each later audit of
+// the host carries the list along.
+const (
+	maxChangedFiles = 200
+	maxChangedPath  = 1000
+)
+
+// bound cuts what a host can make as long as it likes.
+func (c *Changed) bound() {
+	c.Manager = hostaudit.OneLine(c.Manager)
+	seen := map[string]bool{}
+	c.Files = slices.DeleteFunc(c.Files, func(path string) bool {
+		if len(seen) == maxChangedFiles || len(path) > maxChangedPath || seen[path] {
+			return true
+		}
+		seen[path] = true
+		return false
+	})
+	c.FilesTotal, c.NotRead = max(c.FilesTotal, len(c.Files)), max(c.NotRead, 0)
+}
+
 // Items are those of the types OnDemand.
 func (c *Changed) Items(now time.Time) (*FileCheck, []*storage.AuditItem) {
+	c.bound()
 	check := &FileCheck{Manager: c.Manager, CheckedUnix: now.Unix(), ChangedTotal: c.FilesTotal, NotRead: c.NotRead}
 	out := []*storage.AuditItem{stored("", &Item{Type: TypeFileCheck, FileCheck: check})}
 	for _, path := range c.Files {

@@ -45,7 +45,9 @@ A dedicated Ed25519 key, separate from the system-plugin key, signs
 `checksums.txt` and `agent-manifest.json`. Its public half is baked
 into the server (to verify what it downloads from the release: agent
 binaries, geo data) and into the agents (to verify the manifest before
-every self-upgrade), and `install.sh` can check it.
+every self-upgrade), and `install.sh` holds a copy to check downloads
+with. When the key changes, change `RELEASE_PUBKEY` there too; a test
+compares the two.
 
 ### Create it once
 

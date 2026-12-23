@@ -81,7 +81,14 @@ func (l *loaded) compiledPlugin(ctx context.Context) (*extism.CompiledPlugin, er
 	return compiled, nil
 }
 
-func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (*extism.CompiledPlugin, error) {
+func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (compiled *extism.CompiledPlugin, err error) {
+	// wazero's compiler panics where it cannot go on. The interpreter that
+	// checked the plugin (check) may not have had the same trouble.
+	defer func() {
+		if p := recover(); p != nil {
+			compiled, err = nil, fmt.Errorf("plugin: compile: %v", p)
+		}
+	}()
 	// Re-verify the package on disk. Cheap (<1ms for a typical 1MB
 	// .wasm) and catches tamper-after-install: a host operator who
 	// trusts the agent must also trust that nothing edited the files
@@ -123,7 +130,7 @@ func (l *loaded) compile(ctx context.Context, runtime wazero.RuntimeConfig) (*ex
 		RuntimeConfig: runtime,
 	}
 
-	compiled, err := extism.NewCompiledPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
+	compiled, err = extism.NewCompiledPlugin(ctx, emanifest, cfg, l.pctx.buildHostFunctions())
 	if err != nil {
 		return nil, fmt.Errorf("plugin: compile: %w", err)
 	}
@@ -140,7 +147,15 @@ func (l *loaded) newInstance(ctx context.Context) (*instance, error) {
 	return l.instantiate(ctx, compiled)
 }
 
+func (l *loaded) maxInvocation() time.Duration {
+	return time.Duration(l.manifest.Resources.MaxInvocationMS) * time.Millisecond //nolint:gosec // G115: what is too large ends at once
+}
+
 func (l *loaded) instantiate(ctx context.Context, compiled *extism.CompiledPlugin) (*instance, error) {
+	// A module may run code when an instance is made. That is no call, so
+	// extism sets no time for it.
+	ctx, cancel := context.WithTimeout(ctx, l.maxInvocation())
+	defer cancel()
 	p, err := compiled.Instance(ctx, extism.PluginInstanceConfig{})
 	if err != nil {
 		return nil, fmt.Errorf("plugin: instantiate: %w", err)

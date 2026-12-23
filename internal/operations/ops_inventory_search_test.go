@@ -77,7 +77,7 @@ func TestSearchEnvironmentRedactsAndBounds(t *testing.T) {
 	}
 }
 
-func TestSearchCommandHistoryWithholdsMaskedMatches(t *testing.T) {
+func TestMaskedHistoryIsNotSearched(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	seedInventory(t, f, f.dbA)
@@ -98,9 +98,51 @@ func TestSearchCommandHistoryWithholdsMaskedMatches(t *testing.T) {
 	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeMasked, UpdatedAtUnix: 1}); err != nil {
 		t.Fatal(err)
 	}
-	// The query only matches the masked value: withheld.
-	if res = search(HistorySearchRequest{Query: "raw-secret"}); res.Total != 0 || len(res.Entries) != 0 || res.Withheld != 1 {
-		t.Fatalf("masked probe: %+v", res)
+	// One with a time, as the timeline leaves out those of the first collection.
+	if _, err := f.db.CommandHistory().UpsertEntries(ctx, f.dbA.ID, "A", []*storage.CommandHistoryEntry{
+		{Username: "alice", Shell: "bash", SourcePath: "/h", Command: "deploy --password=raw-secret", OccurredAtUnix: 20},
+	}, 30); err != nil {
+		t.Fatal(err)
+	}
+	// The text is only in a masked value: the answer is that of a text which is
+	// nowhere, in every search.
+	timeline := func(query string) *HostTimeline {
+		t.Helper()
+		res, err := f.svc.ListHostTimeline.Do(ctx, f.callers["operator"], &HostTimelineRequest{
+			HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, Sources: []string{storage.TimelineCommands}, Query: query, SinceUnix: 1,
+			ListPage: ListPage{Limit: "1"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	list := func(query string) *CommandHistoryResult {
+		t.Helper()
+		res, err := f.svc.ListCommandHistory.Do(ctx, f.callers["operator"], &CommandHistoryRequest{
+			HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, Query: query,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	for name, answer := range map[string]func(string) any{
+		"project":  func(q string) any { return search(HistorySearchRequest{Query: q}) },
+		"host":     func(q string) any { return list(q) },
+		"timeline": func(q string) any { return timeline(q) },
+	} {
+		got, _ := json.Marshal(answer("raw-secret"))
+		want, _ := json.Marshal(answer("is-nowhere"))
+		if string(got) != string(want) {
+			t.Errorf("%s:\n%s\n%s", name, got, want)
+		}
+	}
+	if res := list("EXPORT"); res.Total != 1 || len(res.Entries) != 1 {
+		t.Errorf("host: %+v", res)
+	}
+	if res := timeline("DEPLOY"); len(res.Events) != 1 {
+		t.Errorf("timeline: %+v", res)
 	}
 	res = search(HistorySearchRequest{Query: "export"})
 	if len(res.Entries) != 1 || strings.Contains(res.Entries[0].Command, "raw-secret") || res.Redaction != inventory.RedactPolicy {
@@ -170,7 +212,17 @@ func TestExportInPages(t *testing.T) {
 	if _, err := f.db.CommandHistory().UpsertEntries(ctx, f.dbA.ID, "A", entries, 500); err != nil {
 		t.Fatal(err)
 	}
-	for _, req := range []HistorySearchRequest{{}, {Limit: 201}, {Offset: 300}, {Offset: 1000}, {Query: "cmd44"}, {Query: "mysql", Limit: 10}} {
+	masked := false
+	for _, req := range []HistorySearchRequest{
+		{}, {Limit: 201}, {Offset: 300}, {Offset: 1000}, {Query: "cmd44"}, {Query: "mysql", Limit: 10}, {Query: "mysql"},
+		{Project: "masked"}, {Project: "masked", Query: "cmd44"}, {Project: "masked", Query: "mysql", Limit: 201, Offset: 7},
+	} {
+		if req.Project == "masked" && !masked {
+			masked = true
+			if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeMasked, UpdatedAtUnix: 1}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		req.Project = "A"
 		whole, err := f.svc.ExportCommandHistory.Do(ctx, op, &req)
 		if err != nil {
@@ -189,6 +241,9 @@ func TestExportInPages(t *testing.T) {
 		}
 		if _, err := f.db.ExecContext(ctx, `DELETE FROM host_command_history WHERE username = 'late'`); err != nil {
 			t.Fatal(err)
+		}
+		if masked && (strings.Contains(fmt.Sprint(got), "cmd") || (req.Query == "cmd44") != (len(got) == 0)) {
+			t.Errorf("masked, %q: %d entries, %+v", req.Query, len(got), got)
 		}
 		if !reflect.DeepEqual(got, whole.Entries) {
 			t.Errorf("%+v: %d entries; want %d", req.Limit, len(got), len(whole.Entries))

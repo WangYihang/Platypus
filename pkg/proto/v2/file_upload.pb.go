@@ -398,23 +398,25 @@ func (*FileUploadAbort) Descriptor() ([]byte, []int) {
 type FileUploadReply struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Machine-readable, empty on success:
-	//   "unsupported_type"    the agent is too old
-	//   "invalid"             a malformed request
-	//   "denied"              sys-files-write is missing, disabled or may
-	//                         not write there
-	//   "target_exists"       open without replace; target is set
-	//   "target_changed"      finish without replace; target is set, and
-	//                         the parts are kept
-	//   "target_unsupported"  the target is not a file the agent can replace
-	//   "no_space"            free_bytes and needed_bytes are set
-	//   "unknown_upload"      never opened, aborted or expired
-	//   "parts_lost"          the part file is gone, too short or not the
-	//                         one the agent made: start again
-	//   "checksum"            the file is not what was sent; it was deleted
-	//   "incomplete"          the stream ended before the part did
-	//   "superseded"          a newer stream took the upload over
-	//   "finished"            the upload has its name already
-	//   "io"                  anything else; message says what
+	//
+	//	"unsupported_type"    the agent is too old
+	//	"invalid"             a malformed request
+	//	"denied"              sys-files-write is missing, disabled or may
+	//	                      not write there
+	//	"target_exists"       open without replace; target is set
+	//	"target_changed"      finish without replace; target is set, and
+	//	                      the parts are kept
+	//	"broken_link"         the path is a link that leads to no file
+	//	"target_unsupported"  the target is not a file the agent can replace
+	//	"no_space"            free_bytes and needed_bytes are set
+	//	"unknown_upload"      never opened, aborted or expired
+	//	"parts_lost"          the part file is gone, too short or not the
+	//	                      one the agent made: start again
+	//	"checksum"            the file is not what was sent; it was deleted
+	//	"incomplete"          the stream ended before the part did
+	//	"superseded"          a newer stream took the upload over
+	//	"finished"            the upload has its name already
+	//	"io"                  anything else; message says what
 	Error   string `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// The part file holds this many bytes (open, part).
@@ -520,6 +522,9 @@ type FileUploadTarget struct {
 	Exists        bool                   `protobuf:"varint,1,opt,name=exists,proto3" json:"exists,omitempty"`
 	Size          int64                  `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
 	MtimeUnixNano int64                  `protobuf:"varint,3,opt,name=mtime_unix_nano,json=mtimeUnixNano,proto3" json:"mtime_unix_nano,omitempty"`
+	// Set with target_exists when the path asked for is itself a link: the
+	// file it leads to, which is the one that would be replaced.
+	LinkTo        string `protobuf:"bytes,4,opt,name=link_to,json=linkTo,proto3" json:"link_to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -575,6 +580,13 @@ func (x *FileUploadTarget) GetMtimeUnixNano() int64 {
 	return 0
 }
 
+func (x *FileUploadTarget) GetLinkTo() string {
+	if x != nil {
+		return x.LinkTo
+	}
+	return ""
+}
+
 var File_file_upload_proto protoreflect.FileDescriptor
 
 const file_file_upload_proto_rawDesc = "" +
@@ -610,11 +622,12 @@ const file_file_upload_proto_rawDesc = "" +
 	"\x06target\x18\x06 \x01(\v2\x1d.platypus.v2.FileUploadTargetR\x06target\x12\x1d\n" +
 	"\n" +
 	"free_bytes\x18\a \x01(\x03R\tfreeBytes\x12!\n" +
-	"\fneeded_bytes\x18\b \x01(\x03R\vneededBytes\"f\n" +
+	"\fneeded_bytes\x18\b \x01(\x03R\vneededBytes\"\x7f\n" +
 	"\x10FileUploadTarget\x12\x16\n" +
 	"\x06exists\x18\x01 \x01(\bR\x06exists\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12&\n" +
-	"\x0fmtime_unix_nano\x18\x03 \x01(\x03R\rmtimeUnixNanoB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x0fmtime_unix_nano\x18\x03 \x01(\x03R\rmtimeUnixNano\x12\x17\n" +
+	"\alink_to\x18\x04 \x01(\tR\x06linkToB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_file_upload_proto_rawDescOnce sync.Once

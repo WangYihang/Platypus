@@ -10,7 +10,7 @@ import { ApiError } from "./apiError";
 import { authFetchOn } from "./auth";
 import { getActiveServerId } from "./servers";
 import { whileUploading } from "./upload-senders";
-import { type UploadContext, type UploadTarget, fsPath, uploadInParts } from "./upload-parts";
+import { type UploadContext, existingFile, fsPath, uploadInParts } from "./upload-parts";
 
 /** The server's part size. */
 const ONE_REQUEST_MAX = 8 * 1024 * 1024;
@@ -51,18 +51,6 @@ async function upload(c: UploadContext): Promise<boolean> {
 // The agent is too old for parts, or the server has no route for them.
 const needsOneRequest = (e: unknown) =>
     e instanceof ApiError && (e.code === "needs_agent_upgrade" || (e.status === 404 && e.body.path !== undefined));
-
-/** The file at the path. Where the host does not tell, the write will. */
-async function existingFile(c: UploadContext): Promise<UploadTarget | undefined> {
-    try {
-        const r = await authFetchOn(c.serverId, fsPath(c, `stat?path=${encodeURIComponent(c.path)}`), { signal: c.signal });
-        const { entry } = (await r.json()) as { entry?: { size?: number; mtime_unix_nano?: number } };
-        return entry && { size: entry.size ?? 0, modified_at: new Date((entry.mtime_unix_nano ?? 0) / 1e6).toISOString() };
-    } catch {
-        c.signal?.throwIfAborted();
-        return undefined;
-    }
-}
 
 async function uploadAtOnce(c: UploadContext): Promise<void> {
     // encodeURIComponent, not URLSearchParams: a space is %20 here as in

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/WangYihang/Platypus/internal/log"
 )
 
 // MaxSize is the largest file the protocol can carry: positions in it have
@@ -352,8 +354,12 @@ func await[T any](s *session, ping []byte, decide func(context.Context) (T, erro
 	done := make(chan result, 1)
 	ctx, cancel := context.WithCancel(s.ctx)
 	go func() {
-		v, err := decide(ctx)
-		done <- result{v, err}
+		var r result
+		r.err = log.Guard("file transfer", func() (err error) {
+			r.v, err = decide(ctx)
+			return err
+		})
+		done <- r
 		cancel()
 	}()
 	err := s.idle(ctx, ping)

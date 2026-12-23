@@ -89,3 +89,13 @@ func TestEnvironmentLimit(t *testing.T) {
 		t.Errorf("%d of %d items, full: %v", len(c.Items), len(vars), c.Full)
 	}
 }
+
+// A process may write anything over its arguments, and a title is not masked.
+func TestTitleOfAProgramWithoutExecutable(t *testing.T) {
+	for arg, want := range map[string]string{"/opt/agent": "Program /opt/agent", "worker: token=abc": "Program worker"} {
+		got := environmentItems(Key("k"), &inventory.Snapshot{Processes: []inventory.EnvProcess{{Name: "worker", User: "alice", Cmdline: []string{arg}}}})
+		if len(got.Items) != 1 || got.Items[0].Title != want || got.Items[0].Place != strings.TrimPrefix(want, "Program ") {
+			t.Errorf("%q: %+v", arg, got.Items)
+		}
+	}
+}

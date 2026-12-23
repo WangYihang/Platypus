@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/csv"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -169,6 +168,7 @@ func deleteInspection(ops *operations.Service) gin.HandlerFunc {
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON "no such inspection"
 // @Failure     409 {object} errorJSON "it is running already"
+// @Failure     429 {object} errorJSON "rate limited"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/inspections/{id}/run [post]
 func runInspection(ops *operations.Service) gin.HandlerFunc {
@@ -303,7 +303,7 @@ func exportInspectionResults(ops *operations.Service) gin.HandlerFunc {
 }
 
 func writeInspectionCSV(c *gin.Context, exp *operations.InspectionExport) {
-	w := csv.NewWriter(c.Writer)
+	w := newCSVWriter(c.Writer)
 	defer w.Flush()
 	_ = w.Write([]string{"host_id", "hostname", "check", "result", "previous", "change", "reason", "collected_at", "findings_total", "severity", "finding_id", "finding"})
 	for {
@@ -318,7 +318,6 @@ func writeInspectionCSV(c *gin.Context, exp *operations.InspectionExport) {
 		}
 		for i := range page {
 			for _, row := range inspectionCSVRows(&page[i]) {
-				csvSafeRow(row)
 				if err := w.Write(row); err != nil {
 					return
 				}

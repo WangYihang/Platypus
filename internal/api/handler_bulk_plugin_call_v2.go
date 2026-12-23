@@ -84,6 +84,9 @@ func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector
 // @Description result row's `error` field; the HTTP status is 200 unless the request
 // @Description body itself was malformed (400) or one of the listed agents is not in
 // @Description the project (403).
+// @Description Needs rpc:invoke, and for a method of a system plugin the permission of
+// @Description the matching operation too (docs/permissions.md). A method whose result
+// @Description the inventory policy masks, or that only the server calls, is a 403.
 // @ID          bulk_plugin_call
 // @Tags        bulk-rpc
 // @Accept      json
@@ -92,7 +95,7 @@ func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector
 // @Param       body body BulkPluginCallRequest   true "Bulk plugin call request"
 // @Success     200 {object} BulkPluginCallResponse
 // @Failure     400 {object} errorJSON "invalid body / agent_ids / plugin_id / method"
-// @Failure     403 {object} deniedJSON "agent not in project"
+// @Failure     403 {object} deniedJSON "agent not in project, a missing permission, or a method that cannot be called generically"
 // @Failure     404 {object} errorJSON "no such project"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/plugin_call [post]

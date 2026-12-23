@@ -42,6 +42,7 @@ type HostFiles struct {
 	Host    *storage.Host
 	allowed map[v2pb.StreamType]bool
 	sess    *link.Session
+	*hostAccess
 	// StopsOnClose: closing a file or archive stream makes the agent stop
 	// sending at once.
 	StopsOnClose bool
@@ -62,19 +63,14 @@ var streamTypes = map[authz.Action][]v2pb.StreamType{
 	},
 }
 
-// Open opens an agent stream of type typ on the handle's host. A type
-// the authorized action does not cover is refused.
-func (h *HostFiles) Open(typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
-	if !h.allowed[typ] {
-		return nil, Errorf(apierror.CodeForbidden, "stream %s not covered by this operation", typ)
-	}
-	return h.sess.Open(typ, meta, tag)
-}
-
-// OpenContext is Open bound to ctx.
+// OpenContext opens an agent stream of type typ on the handle's host; it
+// ends with ctx. A type the authorized action does not cover is refused.
 func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta []byte, tag string) (io.ReadWriteCloser, error) {
 	if !h.allowed[typ] {
 		return nil, Errorf(apierror.CodeForbidden, "stream %s not covered by this operation", typ)
+	}
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
 	}
 	return h.sess.OpenContext(ctx, typ, meta, tag)
 }
@@ -133,7 +129,7 @@ func (s *Service) hostFiles(_ context.Context, c *Call, req *HostFilesRequest) (
 		allowed[t] = true
 	}
 	return &HostFiles{
-		Host: c.Host, allowed: allowed, sess: sess,
+		Host: c.Host, allowed: allowed, sess: sess, hostAccess: s.newHostAccess(c),
 		StopsOnClose: plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureFileReadStops),
 	}, nil
 }

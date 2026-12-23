@@ -75,6 +75,31 @@ func TestOutOfMemory(t *testing.T) {
 	w.want(w.titles(storage.AlertOpen, storage.AlertAcknowledged))
 }
 
+// The names come from the host: they do not open alerts without end.
+func TestOutOfMemory_ManyNames(t *testing.T) {
+	w := newWorld(t, 1)
+	w.now = w.now.Add(time.Hour)
+	for i := range 2 * maxOomSubjects {
+		w.kills++
+		w.must(w.db.OomKills().Insert(w.Context(), []storage.OomKill{{
+			HostID: w.host.ID, ID: "boot:" + strconv.Itoa(w.kills), At: w.now.Add(time.Duration(i-1000) * time.Millisecond), Received: w.now,
+			Process: "p", Service: "s" + strconv.Itoa(i),
+		}}))
+	}
+	w.poll()
+	w.killed(0, storage.OomKill{Process: "p", Service: "one more"})
+	w.killed(0, storage.OomKill{Process: "p", Service: "s0"})
+	open := w.alerts(storage.AlertOpen)
+	if len(open) != maxOomSubjects {
+		t.Fatalf("%d alerts, want %d", len(open), maxOomSubjects)
+	}
+	for _, a := range open {
+		if strings.HasSuffix(a.Title, "service s0") && a.Count != 2 {
+			t.Errorf("a known one counts %d, want 2", a.Count)
+		}
+	}
+}
+
 // What happened long ago, before the host was added or before the rule was
 // on opens nothing, also not later.
 func TestOutOfMemory_Old(t *testing.T) {

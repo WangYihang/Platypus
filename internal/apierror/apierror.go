@@ -22,6 +22,7 @@ const (
 	CodeNotFound            Code = "not_found"             // It does not exist, or the caller may not know that it does.
 	CodeOffline             Code = "offline"               // The host's agent is not connected.
 	CodeCanceled            Code = "canceled"              // Somebody canceled the transfer.
+	CodeRequestTimeout      Code = "request_timeout"       // The request body did not arrive in time.
 	CodeConflict            Code = "conflict"              // The current state does not allow this.
 	CodeGone                Code = "gone"                  // It existed and was removed for good.
 	CodeTooLarge            Code = "too_large"             // The request is larger than the server accepts.
@@ -64,6 +65,7 @@ var Codes = []Info{
 	{CodeNotFound, http.StatusNotFound, "no"},
 	{CodeOffline, http.StatusNotFound, "once the host is back"},
 	{CodeCanceled, http.StatusRequestTimeout, "no"},
+	{CodeRequestTimeout, http.StatusRequestTimeout, "yes"},
 	{CodeConflict, http.StatusConflict, "no"},
 	{CodeAlreadyExists, http.StatusConflict, "no"},
 	{CodeAlreadyRunning, http.StatusConflict, "once that job has ended"},

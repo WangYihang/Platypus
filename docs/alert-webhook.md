@@ -153,7 +153,7 @@ For a program in your own network the operator of the server allows its address,
 here for one on the same machine; then `http://127.0.0.1:8099/` works too:
 
 ```sh
-platypus-server --alert-channel-allow 127.0.0.1 …
+platypus-server --allow-internal-address 127.0.0.1 …
 ```
 
 *Send test* on the channel must succeed: the program answers 204. With the

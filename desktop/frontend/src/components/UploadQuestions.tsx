@@ -37,6 +37,13 @@ export default function UploadQuestions() {
     const q = useSyncExternalStore(onQuestionsChange, firstQuestion);
     if (!q) return null;
     const name = q.path.split("/").pop();
+    const link = q.target?.link_to;
+    const about = q.target && (
+        <>
+            {" "}
+            ({formatBytes(q.target.size)}, changed <RelativeTime value={q.target.modified_at} />)
+        </>
+    );
     return (
         <ConfirmDialog
             open
@@ -44,16 +51,18 @@ export default function UploadQuestions() {
             onOpenChange={(open) => !open && q.answer(false)}
             title={q.changed ? `${name} changed during the upload. Replace it?` : `Replace ${name}?`}
             description={
-                <>
-                    <span className="font-mono break-all">{q.path}</span> is on the host already
-                    {q.target && (
-                        <>
-                            {" "}
-                            ({formatBytes(q.target.size)}, changed <RelativeTime value={q.target.modified_at} />)
-                        </>
-                    )}
-                    .
-                </>
+                link ? (
+                    <>
+                        <span className="font-mono break-all">{q.path}</span> is a link: this replaces{" "}
+                        <span className="font-mono break-all">{link}</span>
+                        {about}.
+                    </>
+                ) : (
+                    <>
+                        <span className="font-mono break-all">{q.path}</span> is on the host already
+                        {about}.
+                    </>
+                )
             }
             confirmLabel="Replace"
             destructive

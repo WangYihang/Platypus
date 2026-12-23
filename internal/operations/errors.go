@@ -80,12 +80,24 @@ func Refused(err error) bool {
 	return errors.As(err, &e) && e.refused
 }
 
+// typed makes err an *Error: one that is none, such as an error of the
+// database, keeps its text for the log and gives the caller none of it.
+func typed(err error) error {
+	var e *Error
+	if err == nil || errors.As(err, &e) {
+		return err
+	}
+	k, msg := KindOf(err), "internal error"
+	if k == apierror.CodeTimeout {
+		msg = "timed out"
+	}
+	return &Error{Kind: k, Msg: msg, Err: err}
+}
+
 // refuse marks err as a refusal (see Refused).
 func refuse(err error) error {
 	var e *Error
-	if !errors.As(err, &e) {
-		e = &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
-	}
+	errors.As(typed(err), &e)
 	cp := *e
 	cp.refused = true
 	return &cp

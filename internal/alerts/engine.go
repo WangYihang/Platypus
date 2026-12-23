@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/changes"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -148,7 +149,7 @@ func (e *Engine) source(ctx context.Context, src storage.AlertSource, rules []ru
 		return
 	}
 	delete(e.failed, src)
-	err := e.evaluate(ctx, src, rules)
+	err := log.Guard("the evaluation of "+src.Source, func() error { return e.evaluate(ctx, src, rules) })
 	if err == nil || errors.Is(err, storage.ErrAlertSourceMoved) || errors.Is(err, errRewritten) || ctx.Err() != nil {
 		return
 	}

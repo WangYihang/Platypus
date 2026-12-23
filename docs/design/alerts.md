@@ -250,7 +250,7 @@ request leaves from the server's network. So:
   link-local (cloud metadata), CGNAT, multicast and reserved ranges are
   refused, also inside IPv6 forms of IPv4 addresses.
 - The operator can allow internal receivers with
-  `--alert-channel-allow 10.0.5.0/24`, which also permits plain HTTP there.
+  `--allow-internal-address 10.0.5.0/24`, which also permits plain HTTP there.
   A project admin cannot.
 - `HTTPS_PROXY` is not used, because behind a proxy the server no longer
   sees the address it connects to. See
@@ -295,8 +295,8 @@ It decides by name instead, for each request, in this order:
 | The receiver | With a proxy |
 |---|---|
 | Is a fixed host of the channel's kind, such as `hooks.slack.com` | Through the proxy, `https` and port 443 only |
-| Is a host name in `--alert-channel-allow` (new: it takes names too) | Through the proxy, `https` only. The operator vouches for the name |
-| Resolves only to addresses in `--alert-channel-allow` | Direct, and the dialler accepts only those addresses |
+| Is a host name in `--allow-internal-address` (new: it takes names too) | Through the proxy, `https` only. The operator vouches for the name |
+| Resolves only to addresses in `--allow-internal-address` | Direct, and the dialler accepts only those addresses |
 | Anything else, so every own JSON receiver not named by the operator | Refused, with the flag in the reason |
 
 There is no fallback: when the proxy fails, the message is tried again.

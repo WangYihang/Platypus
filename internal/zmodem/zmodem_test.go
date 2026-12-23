@@ -501,3 +501,11 @@ func FuzzDetector(f *testing.F) {
 		}
 	})
 }
+
+// A failure while a file is prepared ends that transfer, not the server.
+func TestPanicEndsTheTransfer(t *testing.T) {
+	s := &session{ctx: t.Context(), link: chanLink{in: make(chan []byte)}, heard: time.Now()}
+	if _, err := await(s, nil, func(context.Context) (Sink, error) { panic("test") }); err == nil {
+		t.Error("no error")
+	}
+}

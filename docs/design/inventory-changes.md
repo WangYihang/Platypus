@@ -91,7 +91,8 @@ Table `host_inventory_changes`, by host and by project; deleted with the host.
 ## Limits and retention
 
 - At most 200 rows per collection and item type; the rest is one `many` row with
-  counts. A baseline holds at most 50,000 items; the view says when it is full.
+  counts. A baseline holds what a collection may bring, and up to 8 MiB of what
+  was not read again.
 - `inventory.changes_retention_days` = 180, `inventory.changes_max_per_host` =
   20,000, both through the existing GC. `0` turns a limit off.
 - Load: a collection with the same content hash is compared only while an item

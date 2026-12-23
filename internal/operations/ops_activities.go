@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -86,7 +87,8 @@ func (e *ActivityExport) Next(ctx context.Context) ([]*storage.Activity, error) 
 	page, cursor, err := e.db.Activities().List(ctx, e.filter)
 	if err != nil {
 		e.done = true
-		return nil, err
+		log.L.WarnContext(ctx, "activity export broke off", "error", err.Error())
+		return nil, listError("read activities", err)
 	}
 	if err := nameActors(ctx, e.db, page); err != nil {
 		e.done = true
@@ -199,7 +201,7 @@ func (s *Service) activityPage(ctx context.Context, f storage.ActivityFilter, wi
 	}
 	items, cursor, err := s.db.Activities().List(ctx, f)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: err.Error(), Err: err}
+		return nil, listError("list activities", err)
 	}
 	if err := nameActors(ctx, s.db, items); err != nil {
 		return nil, err

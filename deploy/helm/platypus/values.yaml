@@ -497,6 +497,11 @@ grafana:
   # (key admin-password) unless set here or through admin.existingSecret.
   adminUser: admin
   testFramework: {enabled: false}
+  # The sidecars read the ConfigMaps of the release's namespace through the
+  # role in templates/grafana.yaml. For dashboards of other namespaces
+  # (sidecar.*.searchNamespace) set create: true: the subchart's role covers
+  # the whole cluster.
+  rbac: {create: false}
   grafana.ini:
     analytics:
       reporting_enabled: false
@@ -506,6 +511,7 @@ grafana:
   sidecar:
     dashboards:
       enabled: true
+      resource: configmap
       label: grafana_dashboard
       labelValue: "1"
       folderAnnotation: grafana_folder
@@ -513,6 +519,7 @@ grafana:
         foldersFromFilesStructure: true
     datasources:
       enabled: true
+      resource: configmap
       label: grafana_datasource
       labelValue: "1"
   resources:

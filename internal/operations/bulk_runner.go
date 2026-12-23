@@ -366,7 +366,14 @@ func (b *BulkTasks) claim(ctx context.Context, t *storage.BulkTask, work *bulkWo
 
 // runHost does t's work on a claimed host and stores what became of it.
 func (b *BulkTasks) runHost(ctx context.Context, t *storage.BulkTask, work *bulkWork, h *storage.BulkTaskHost) {
-	out := b.execute(ctx, t, work, h)
+	// Whether it was sent is not known if the work ends in a panic.
+	out := bulkOutcome{state: storage.BulkUnknown, code: bulkCodeNoReply}
+	if err := log.Guard("a bulk task's host", func() error {
+		out = b.execute(ctx, t, work, h)
+		return nil
+	}); err != nil {
+		out.err = err.Error()
+	}
 	h.State, h.Code, h.Error, h.Result = out.state, out.code, out.err, out.result
 	b.settle(ctx, t, h)
 }

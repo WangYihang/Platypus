@@ -148,6 +148,7 @@ definitions:
     - not_found
     - offline
     - canceled
+    - request_timeout
     - conflict
     - gone
     - too_large
@@ -188,6 +189,7 @@ definitions:
       CodePublisherNotTrusted: The server does not trust the plugin's publisher (key_id).
       CodeRangeNotSatisfiable: The requested byte range is outside the file.
       CodeRateLimited: Too many requests.
+      CodeRequestTimeout: The request body did not arrive in time.
       CodeScopeChangeNeedsApproval: The plugin asks for more than before (scope_change).
       CodeTimeout: No answer in time.
       CodeTooLarge: The request is larger than the server accepts.
@@ -205,6 +207,7 @@ definitions:
     - It does not exist, or the caller may not know that it does.
     - The host's agent is not connected.
     - Somebody canceled the transfer.
+    - The request body did not arrive in time.
     - The current state does not allow this.
     - It existed and was removed for good.
     - The request is larger than the server accepts.
@@ -233,6 +236,7 @@ definitions:
     - CodeNotFound
     - CodeOffline
     - CodeCanceled
+    - CodeRequestTimeout
     - CodeConflict
     - CodeGone
     - CodeTooLarge
@@ -5505,6 +5509,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.UploadTarget:
     properties:
+      link_to:
+        description: |-
+          LinkTo is set when the path itself is a link: the file it leads to,
+          which is the one that is replaced.
+        type: string
       modified_at:
         type: string
       size:
@@ -9708,7 +9717,7 @@ info:
   description: |-
     REST API for managing agent sessions, file transfer, and tunnels.
     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.
-    Errors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal.
+    Errors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal, and one that takes a body 413 too_large or 408 request_timeout.
   title: Platypus API
   version: "1.0"
 paths:
@@ -10467,7 +10476,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":
-          description: too many failed attempts; Retry-After says how long to wait
+          description: too many attempts; Retry-After says how long to wait
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       summary: Sign in with a password
@@ -10513,6 +10522,10 @@ paths:
           description: the current password is wrong
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: too many wrong passwords; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
       summary: Change your password
@@ -11534,6 +11547,10 @@ paths:
           description: no such agent in the project, or it is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "408":
+          description: the caller's access ended while it ran
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "502":
           description: the agent failed, for example because there is no such file
           schema:
@@ -11890,6 +11907,10 @@ paths:
           description: no such agent in the project, or it is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "408":
+          description: the caller's access ended while it ran
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "416":
           description: the range is not in the file
           schema:
@@ -12065,6 +12086,10 @@ paths:
           description: no such agent in the project, or it is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "408":
+          description: the caller's access ended while it ran
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "502":
           description: the agent failed, for example because there is no such file
           schema:
@@ -12076,7 +12101,9 @@ paths:
       - files
   /api/v1/projects/{pid}/agents/{agent_id}/fs/stat:
     get:
-      description: Needs files:read.
+      description: |-
+        Needs files:read. The entry is what the path leads to; link_to, set when the path
+        itself is a link, is the file that an upload to it would replace.
       operationId: fs_stat
       parameters:
       - description: Project ID
@@ -12103,6 +12130,8 @@ paths:
             properties:
               entry:
                 $ref: '#/definitions/internal_api.RestFileEntry'
+              link_to:
+                type: string
             type: object
         "403":
           description: missing files:read
@@ -12192,7 +12221,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "408":
-          description: canceled with cancel_transfer
+          description: canceled with cancel_transfer, or the caller's access ended
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "413":
@@ -12386,6 +12415,10 @@ paths:
           description: no such upload to this host, or the agent is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "408":
+          description: the caller's access ended while it ran; the part does not count
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the upload is at another position, or was given other bytes
             (code upload_position)
@@ -12393,6 +12426,10 @@ paths:
             $ref: '#/definitions/internal_api.uploadPositionJSON'
         "410":
           description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "413":
+          description: larger than any part
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "502":
@@ -12527,6 +12564,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such agent in the project, or it is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "408":
+          description: the caller's access ended while it ran
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "413":
@@ -13371,6 +13412,9 @@ paths:
         result row's `error` field; the HTTP status is 200 unless the request
         body itself was malformed (400) or one of the listed agents is not in
         the project (403).
+        Needs rpc:invoke, and for a method of a system plugin the permission of
+        the matching operation too (docs/permissions.md). A method whose result
+        the inventory policy masks, or that only the server calls, is a 403.
       operationId: bulk_plugin_call
       parameters:
       - description: Project ID
@@ -13396,7 +13440,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: agent not in project
+          description: agent not in project, a missing permission, or a method that
+            cannot be called generically
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -13574,7 +13619,7 @@ paths:
         Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
         settings of the kind are required; it starts on. The settings are stored encrypted and never
         returned. A URL must be https:// and lead to a public address, or to one that the
-        server's operator allowed with --alert-channel-allow. A project may have 20.
+        server's operator allowed with --allow-internal-address. A project may have 20.
       operationId: create_alert_channel
       parameters:
       - description: Project ID
@@ -19674,6 +19719,10 @@ paths:
           description: it is running already
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
       summary: Run an inspection
@@ -20253,8 +20302,8 @@ paths:
     get:
       description: |-
         Matches command history over the project's live hosts, newest first,
-        under inventory:history and each host's redaction. Entries matched
-        only inside a masked part are withheld and excluded from the total.
+        under inventory:history and each host's redaction. Text that is masked
+        is not searched.
       operationId: search_command_history
       parameters:
       - description: Project ID
@@ -21492,7 +21541,7 @@ paths:
         Starts a fresh job (a new round) when due: once, hourly, daily or
         weekly, for one agent or (agent_id "") every approved host in the
         project. A firing is skipped for an agent whose previous job is
-        still active.
+        still active. Needs what starting the job needs.
       operationId: create_resumable_schedule
       parameters:
       - description: Project ID
@@ -21518,7 +21567,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: agent not in project
+          description: agent not in project, a missing permission, or a method that
+            cannot run as a job
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -21621,6 +21671,8 @@ paths:
         invokes the plugin repeatedly, passing the continuation token the
         previous segment returned, until a segment returns no continuation.
         At most one running/paused job may exist per (agent, plugin, method).
+        Needs rpc:invoke, and for a method of a system plugin the permission of
+        the matching operation too (docs/permissions.md).
       operationId: start_resumable_job
       parameters:
       - description: Project ID
@@ -21646,7 +21698,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: agent not in project
+          description: agent not in project, a missing permission, or a method that
+            cannot run as a job
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":

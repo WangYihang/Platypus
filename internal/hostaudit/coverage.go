@@ -24,7 +24,7 @@ func (c *Coverage) Cover() *Coverage { return c }
 func (c *Coverage) Missing(reason string) {
 	c.Incomplete = true
 	if len(c.IncompleteReasons) < 1000 {
-		c.IncompleteReasons = append(c.IncompleteReasons, reason)
+		c.IncompleteReasons = append(c.IncompleteReasons, OneLine(reason))
 	}
 }
 

@@ -38,7 +38,7 @@ type fileAuthzEnv struct {
 
 func setupFileAuthzEnv(t *testing.T) *fileAuthzEnv {
 	t.Helper()
-	env := setupRPCAgent(t, "authz-agent", func(req *v2pb.RpcRequest) *v2pb.RpcResponse {
+	return setupFileAuthzEnvWith(t, func(req *v2pb.RpcRequest) *v2pb.RpcResponse {
 		switch {
 		case req.GetStat() != nil:
 			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_Stat{Stat: &v2pb.StatResponse{Entry: &v2pb.FileEntry{Name: "x"}}}}
@@ -49,6 +49,11 @@ func setupFileAuthzEnv(t *testing.T) *fileAuthzEnv {
 		}
 		return &v2pb.RpcResponse{Error: "unexpected"}
 	})
+}
+
+func setupFileAuthzEnvWith(t *testing.T, answer func(*v2pb.RpcRequest) *v2pb.RpcResponse) *fileAuthzEnv {
+	t.Helper()
+	env := setupRPCAgent(t, "authz-agent", answer)
 	db := env.fixture.DB
 	ctx := context.Background()
 	e := &fileAuthzEnv{rpcTestEnv: env, tokens: map[string]string{"global-admin": env.fixture.Token}, users: map[string]*user.User{}}

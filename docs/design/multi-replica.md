@@ -425,6 +425,10 @@ Kubernetes.
 * **Rate limits are per replica.** The agent RPC rate limiter
   (`rpc_rate.go`) keeps its counters in memory, so N replicas allow up
   to N times the configured rate.
+* **The login limits are per replica too** (`login_rate.go`): failed
+  sign-ins and wrong old passwords per user, per address and in parallel.
+  Each replica counts on its own, from its start. Sticky sessions by client
+  address keep a client on one replica's count.
 * **The legacy server-secret token and the bootstrap secret are per
   process.** The desktop client's single-secret token is accepted only
   by the replica that printed it. Create the first admin through one

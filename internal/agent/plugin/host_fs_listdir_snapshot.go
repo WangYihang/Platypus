@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -211,48 +210,48 @@ func (pctx *pluginCtx) fsReadScope() string {
 
 // snapshotPage serves one snapshot-order request.
 func (pctx *pluginCtx) snapshotPage(req fsListdirPageRequest) (fsSnapshotPage, error) {
-	clean, err := pctx.checkFSReadPath(req.Path)
+	dir, clean, err := pctx.openFSDir(req.Path)
 	if err != nil {
 		return fsSnapshotPage{}, err
 	}
+	defer dir.Close()
 	if !browseSorts[req.Sort] {
 		return fsSnapshotPage{}, fmt.Errorf("invalid_sort: %q", req.Sort)
 	}
 	limit := clampListdirLimit(req.Limit)
 	offset := max(req.Offset, 0)
 	if req.FSOrder {
-		return fsOffsetPage(clean, offset, limit)
+		return fsOffsetPage(dir, offset, limit)
 	}
 	store := pctx.browseStore()
-	snap, err := store.acquire(browseKey{plugin: pctx.id, path: clean, scope: pctx.fsReadScope()}, req.Snapshot)
+	snap, err := store.acquire(browseKey{plugin: pctx.id, path: clean, scope: pctx.fsReadScope()}, req.Snapshot, dir)
 	if errors.Is(err, errBrowseTooLarge) {
-		return fsOffsetPage(clean, offset, limit)
+		// The snapshot attempt read part of dir; start over.
+		if _, err := dir.f.Seek(0, io.SeekStart); err != nil {
+			return fsSnapshotPage{}, fmt.Errorf("readdir: %w", err)
+		}
+		return fsOffsetPage(dir, offset, limit)
 	}
 	if err != nil {
 		return fsSnapshotPage{}, err
 	}
-	return store.page(snap, clean, req, offset, limit)
+	return store.page(snap, dir, req, offset, limit)
 }
 
 // fsOffsetPage is the fallback for directories too large to snapshot:
 // limit entries in filesystem order starting offset entries in. Each
 // page re-reads the directory up to its end, O(offset + limit), and
 // assumes readdir order is stable while the directory is unchanged.
-func fsOffsetPage(dir string, offset, limit int) (fsSnapshotPage, error) {
-	f, err := os.Open(dir)
-	if err != nil {
-		return fsSnapshotPage{}, fmt.Errorf("readdir: %w", err)
-	}
-	defer f.Close()
-	if err := skipDirEntries(f, offset); err != nil {
+func fsOffsetPage(dir *fsDir, offset, limit int) (fsSnapshotPage, error) {
+	if err := skipDirEntries(dir.f, offset); err != nil {
 		return fsSnapshotPage{}, err
 	}
-	entries, more, err := readDirEntries(f, limit)
+	entries, more, err := readDirEntries(dir.f, limit)
 	if err != nil {
 		return fsSnapshotPage{}, err
 	}
 	return fsSnapshotPage{
-		Entries:  dirEntriesToList(dir, entries),
+		Entries:  dir.list(entries),
 		Order:    listdirOrderSnapshot,
 		Offset:   offset,
 		TooLarge: true,
@@ -296,8 +295,8 @@ func readDirEntries(f *os.File, limit int) ([]fs.DirEntry, bool, error) {
 }
 
 // acquire returns the snapshot id names when it is still held for
-// key, or builds a new one.
-func (s *browseStore) acquire(key browseKey, id string) (*browseSnapshot, error) {
+// key, or builds a new one from dir, the open directory at key.path.
+func (s *browseStore) acquire(key browseKey, id string, dir *fsDir) (*browseSnapshot, error) {
 	s.mu.Lock()
 	s.sweepLocked()
 	if snap := s.byID[id]; snap != nil && snap.key == key {
@@ -309,7 +308,7 @@ func (s *browseStore) acquire(key browseKey, id string) (*browseSnapshot, error)
 	s.builds++
 	s.mu.Unlock()
 
-	entries, bytes, err := readBrowseEntries(key.path, s.limits)
+	entries, bytes, err := readBrowseEntries(dir, s.limits)
 	if err != nil {
 		return nil, err
 	}
@@ -327,16 +326,11 @@ func (s *browseStore) acquire(key browseKey, id string) (*browseSnapshot, error)
 
 // readBrowseEntries reads dir once, keeping {name, type}. It stops with
 // errBrowseTooLarge as soon as the directory passes a cap.
-func readBrowseEntries(dir string, l browseLimits) ([]browseEntry, int64, error) {
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil, 0, fmt.Errorf("readdir: %w", err)
-	}
-	defer f.Close()
+func readBrowseEntries(dir *fsDir, l browseLimits) ([]browseEntry, int64, error) {
 	var out []browseEntry
 	var bytes int64
 	for {
-		batch, err := f.ReadDir(listdirReadBatch)
+		batch, err := dir.f.ReadDir(listdirReadBatch)
 		for _, e := range batch {
 			out = append(out, browseEntry{name: e.Name(), typ: e.Type()})
 			bytes += int64(len(e.Name())) + browseEntryOverhead
@@ -462,7 +456,7 @@ func (s *browseStore) len() int {
 }
 
 // page builds one page of snap.
-func (s *browseStore) page(snap *browseSnapshot, dir string, req fsListdirPageRequest, offset, limit int) (fsSnapshotPage, error) {
+func (s *browseStore) page(snap *browseSnapshot, dir *fsDir, req fsListdirPageRequest, offset, limit int) (fsSnapshotPage, error) {
 	snap.mu.Lock()
 	defer snap.mu.Unlock()
 	vk := browseViewKey{sort: req.Sort, desc: req.Desc, dirsFirst: req.DirsFirst, hideHidden: req.HideHidden, filter: req.Filter}
@@ -493,18 +487,17 @@ func (s *browseStore) page(snap *browseSnapshot, dir string, req fsListdirPageRe
 
 // lstatBrowseEntry is the wire shape of one snapshot entry, lstat()ed
 // now. An entry removed since the snapshot was taken is skipped.
-func lstatBrowseEntry(dir string, e browseEntry) (fsListEntry, bool) {
-	path := filepath.Join(dir, e.name)
-	info, err := os.Lstat(path)
+func lstatBrowseEntry(dir *fsDir, e browseEntry) (fsListEntry, bool) {
+	info, err := dir.lstat(e.name)
 	if err != nil {
 		return fsListEntry{}, false
 	}
-	return newFSListEntry(path, info), true
+	return dir.listEntry(info), true
 }
 
 // viewFor returns snap's view for vk, building (and caching) it when
 // it is not the cached one. Callers hold snap.mu.
-func (s *browseStore) viewFor(snap *browseSnapshot, dir string, vk browseViewKey) (*browseView, error) {
+func (s *browseStore) viewFor(snap *browseSnapshot, dir *fsDir, vk browseViewKey) (*browseView, error) {
 	if snap.view != nil && snap.view.key == vk {
 		return snap.view, nil
 	}
@@ -540,7 +533,7 @@ func browseSortNeedsStat(sort string) bool {
 
 // statAll lstat()s every entry once per snapshot, for the size, mtime
 // and mode sorts. Entries that vanished sort as zero.
-func (s *browseStore) statAll(snap *browseSnapshot, dir string) error {
+func (s *browseStore) statAll(snap *browseSnapshot, dir *fsDir) error {
 	if snap.stats != nil {
 		return nil
 	}
@@ -549,7 +542,7 @@ func (s *browseStore) statAll(snap *browseSnapshot, dir string) error {
 	}
 	stats := make([]browseStat, len(snap.entries))
 	for i, e := range snap.entries {
-		info, err := os.Lstat(filepath.Join(dir, e.name))
+		info, err := dir.lstat(e.name)
 		if err != nil {
 			continue
 		}

@@ -110,6 +110,9 @@ type Scope struct {
 	// Grants name what the call hands out or acts over; the caller
 	// must hold all of it (authz.Resource.Grants).
 	Grants *GrantRef
+	// Plugin is the plugin method the request calls generically; the
+	// caller needs what that method needs too (plugin_calls.go).
+	Plugin *PluginRef
 	// Personal is an object of one user (a browser session, a personal
 	// access token); the interceptor resolves it into Call.Object and
 	// authz checks it is the caller's own.
@@ -173,7 +176,10 @@ type Call struct {
 	// action, when Run sets it, is the activity row's action in place
 	// of AuditSpec.Action (an update whose action names the change).
 	action string
-	Start  time.Time
+	// category, when set, is the activity row's category in place of
+	// AuditSpec.Category.
+	category string
+	Start    time.Time
 	// target, when Run sets it, is the activity row's target in place
 	// of the one AuditSpec.Target derives.
 	target *auditTargetRow

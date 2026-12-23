@@ -21,6 +21,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -69,7 +70,12 @@ func toolMapped[Req, Res, Out any](
 		Description: description,
 		add: func(s *mcp.Server, t *mcp.Tool, opts Options) {
 			mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in Req) (*mcp.CallToolResult, *Out, error) {
-				res, err := op.Do(ctx, callerOf(req, opts), &in)
+				// The SDK runs tools in goroutines of its own.
+				var res *Res
+				err := log.Guard("the tool "+t.Name, func() (err error) {
+					res, err = op.Do(ctx, callerOf(req, opts), &in)
+					return err
+				})
 				if err != nil {
 					return nil, nil, toolError(err)
 				}

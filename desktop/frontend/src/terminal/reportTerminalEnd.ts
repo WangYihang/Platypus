@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 
 import { hostName } from "@/lib/hostName";
-import { AGENT_RECONNECTED, LINK_LOST, shellFailure } from "@/lib/terminalClose";
+import { ACCESS_ENDED, AGENT_RECONNECTED, LINK_LOST, shellFailure } from "@/lib/terminalClose";
 import { DEFAULT_SHELL, rememberShell, rememberedShell, shellName } from "@/lib/terminalShells";
 
 // Long enough to read: the terminal it explains is gone already.
@@ -26,6 +26,11 @@ export function reportTerminalEnd(reason: string | undefined, entry: Ended): voi
         toast.error(`Terminal closed: the connection to ${host} was lost`, {
             ...options,
             description: "Open a new terminal once the host is online again.",
+        });
+    } else if (reason?.includes(ACCESS_ENDED)) {
+        toast.error(`Terminal closed: your access to ${host} ended`, {
+            ...options,
+            description: "You were signed out, or may no longer open a terminal there. Sign in again, or ask an admin of the project.",
         });
     }
 }

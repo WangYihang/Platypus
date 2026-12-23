@@ -420,8 +420,9 @@ func (*StreamAccept) Descriptor() ([]byte, []int) {
 type StreamReject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Machine-readable error kind. Values reserved:
-	//   "unsupported_type", "malformed_metadata", "unauthorized",
-	//   "resource_exhausted", "internal".
+	//
+	//	"unsupported_type", "malformed_metadata", "unauthorized",
+	//	"resource_exhausted", "internal".
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields

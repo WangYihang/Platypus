@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -382,5 +383,28 @@ func TestGC_AuthEvents(t *testing.T) {
 	}
 	if cov := c.coverage(); cov.FromUnix == nil || *cov.FromUnix != now.Unix() {
 		t.Errorf("coverage %+v", cov)
+	}
+}
+
+// An answer with an empty entry among its events: the others are stored.
+func TestCollectAuthEvents_SkipsEmptyEntries(t *testing.T) {
+	c := newLoginCollection(t, &loginAgent{logs: map[string][]item{}})
+	at := c.now.Add(-time.Hour)
+	c.agent.logs[storage.AuthSourceWtmp] = []item{
+		loginAt(storage.AuthSourceWtmp, storage.AuthKindLogin, "alice", at),
+		{"ts_us": at.UnixMicro()},
+		loginAt(storage.AuthSourceWtmp, storage.AuthKindLogin, "bob", at.Add(-time.Minute)),
+	}
+	svc := fakePluginAgent(t, c.host.AgentID, func(pc *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		resp := c.agent.handle(pc)
+		resp.Payload = bytes.ReplaceAll(resp.Payload, fmt.Appendf(nil, `{"ts_us":%d}`, at.UnixMicro()), []byte("null"))
+		return resp
+	})
+	res, err := collectAuthEvents(context.Background(), svc, c.db, c.host, c.limits, c.now)
+	if err != nil || res.NewEvents != 2 {
+		t.Fatalf("res = %+v, err = %v", res, err)
+	}
+	if got := c.users(storage.AuthSourceWtmp); got != "alice bob" {
+		t.Fatalf("users = %q", got)
 	}
 }

@@ -28,6 +28,60 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the server and do not join it yet. While it is off, the server has no
   `/api/v1/mesh/link` and does not announce itself in the local network.
   See [the mesh](docs/agent-link.md#the-mesh).
+- (plugins) **A plugin index whose builds are on another internal host needs
+  that address in `--allow-internal-address`.** Builds on the index's own host
+  and at public addresses need nothing. An index that is a file may list
+  files in its directory. An index is at most 16 MiB. See
+  [publishing an index](docs/plugins/USERS.md).
+
+- (agents) **An agent whose host is not recorded waits for approval.** It
+  appears as a pending host under its agent ID: approve or reject it. An
+  enrollment whose host cannot be recorded fails.
+
+- (plugins) What a plugin with limited capabilities may do is narrower
+  ([plugin security](docs/plugins/SECURITY.md)); the plugins that come with
+  Platypus work as before:
+  - A glob in `exec.commands` or `process.commands` has to match the
+    program that a link leads to as well. List a command that is a link
+    to elsewhere by its own path.
+  - A command it runs gets no variables of the dynamic loader or of shell
+    startup (`LD_*`, `DYLD_*`, `BASH_ENV`, ...), and in `PATH` only the
+    system's directories.
+  - `fs.read` opens no FIFOs, sockets or devices (`not_regular_file`), and
+    a link that leads nowhere is a missing file.
+  - Its key-value store holds 1024 keys and 64 MiB (`store_full`).
+  - One instance has at most 128 processes, and 128 connections and
+    listeners, open at a time (`too_many_open_handles`).
+
+- (server) A request body has a limit: 1 MiB, or what `--max-request-size`
+  says, 16 KiB for the sign-in routes
+  (`auth/login`, `auth/bootstrap`, `auth/token`), 96 MiB for a plugin sent
+  to one or many hosts, none for a file written to a host. A larger one is
+  a 413 `too_large`. A client has 30 seconds to send a body, except a plugin
+  or a file; after that the answer is a 408 with the new code
+  `request_timeout`. The time an answer takes is not limited, except for the
+  download of the agent (`/v1/artifacts/...`): it ends when the client takes
+  nothing for a minute, or is slower than 16 KiB a second on the whole.
+
+- (plugins) **Calling a plugin by id and method** (`bulk/plugin_call`,
+  resumable jobs, their schedules) needs, for a system plugin, the
+  permission of the matching operation beside `rpc:invoke`: `hosts:exec`
+  for `exec` and `unit_action`, `files:*` for the file methods,
+  `hosts:scan` for scans and audits, `inventory:read` for the pending
+  updates of `sys-pkg-linux`. The inventory collectors,
+  `show_unit` and `changed_files` are refused; use the inventory operations. So is a method the
+  server does not know. Cron commands, scheduled tasks and sudo rules are
+  masked without `inventory:secrets` and by a `masked` policy, which now
+  also covers the system log and the arguments of the processes behind
+  listening ports. A method whose answer is masked cannot run as a job.
+  The builtin roles keep every view; a custom role with `rpc:invoke` needs
+  `hosts:exec` to start and stop services and `hosts:scan` to run the audit
+  in the background, and so does a token. A schedule whose creator lacks
+  the permission is disabled when it next fires. The activity row names the
+  plugin and method, and calls that run a command, control a service or
+  touch files are recorded as that (`command.exec.bulk`,
+  `service.control.bulk`, `file.delete.bulk`). See
+  [permissions](docs/permissions.md#calling-a-plugin-by-id-and-method).
 
 - (agent) One agent per data directory. Two agents with one identity cut
   each other's link for ever, so terminals closed a few seconds after
@@ -419,7 +473,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   changed since the run before, with all results as CSV. They can run every
   day or once a week, at a time in the time zone you choose; runs missed while
   the server was down are made up by one. Notification channels can be told
-  when one ends, or only when something newly fails. The checks include
+  when one ends, or only when something newly fails. Starting runs is rate
+  limited per user, as collecting an inventory is (429). The checks include
   hardware, pending security updates and where packages come from. Migrations
   000095 and 000098. See [inspections](docs/inspections.md).
 - (alerts) Alert channels can also be told of other events (#549): a host
@@ -491,6 +546,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (inventory) Under a `masked` policy, a search of the command history does
+  not look into what is masked: that of a host, of a project and of the
+  timeline. The search of a project no longer says how many commands matched
+  only there; `withheld` counts those of archived hosts.
 - (ui, server) A terminal in a small pane tells the shell its real size.
   Below 10 rows or 40 columns full-screen programs were drawn for a larger
   one.
@@ -544,7 +603,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   upgrade dialogs and [upgrading](docs/upgrading.md#agents-of-v200-rc1) name
   it.
 - (server) An enrollment that failed on the server used up the install
-  token, so that the host could not try again. The token stays valid now.
+  token, so that the host could not try again. The token stays valid now,
+  for 20 failures an hour; the uses of further ones count.
+- (server) Fetching the agent from the release goes on when the one who asked
+  for it leaves, so the next one gets it. A download that failed is tried
+  again after 5 seconds, then after twice as long each time, at most 5
+  minutes.
 - (agent) An agent whose server came back under another address gives the old
   one up after 20 seconds. It waited until the system did, for minutes, and
   without end for a server that took the connection and said nothing.
@@ -626,6 +690,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (recordings) Terminal recordings keep characters that arrive in two parts
   (#492).
 
+- (api) A NUL or a byte that is not UTF-8 in the path or the query is a 400
+  on every route, and so is an unknown `cursor` on the activity log. The
+  server's log says why the server failed (`cause`).
+
+- (storage) The SQLite files (`platypus.db`, `-wal`, `-shm`) are readable by
+  the server's user only (`0600`): new ones, and at start existing ones that
+  the server owns. It logs a warning when the data directory is open to
+  every user. A backup job that read them through the group has to run as
+  the server's user or root.
+
+- (inventory) The warnings of one collection are kept up to 4 MiB, and why a
+  collection failed or is incomplete up to 400 bytes, on one line.
+- (activity log) The CSV export puts a quote before a cell that a
+  spreadsheet would take for a formula, as the inventory exports do.
+
 - (hosts) A host is offline as soon as its agent's last link closes, not
   up to a minute later, and everything says so at once: the host's page,
   whose badge read *Online* beside a banner saying *Offline*, the host
@@ -638,6 +717,60 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   another page that forwards to its first tab is no longer lost: when the
   forwarding came late, on a slow computer, it took you back to the page
   you had just left.
+- (files) When an upload would replace a file through a symbolic link, the
+  question says that it is a link and names the file that will change. It
+  needs an updated agent. A file cannot be uploaded to a link that leads to
+  no file: the upload fails and says why.
+- (terminal) An open terminal, and a file transfer under way, end within
+  15 seconds once the user signed out, their session or token ended, or
+  they may no longer do it on that host. The terminal says so (close code
+  4004, `access_ended`); an upload answers 408 `canceled` with the reason.
+  An upload in parts then waits and can go on after signing in again.
+  A transfer with `sz` or `rz` also ends when only `files:read` or
+  `files:write` is gone, and the terminal stays open.
+  See [when a terminal closes by itself](docs/terminal.md#when-a-terminal-closes-by-itself).
+
+- (server) Failed sign-ins are also limited per address, over all user
+  names: 60 a minute, except for users who signed in from there before.
+  Wrong current passwords when changing the password are limited as failed
+  sign-ins are. Both answer 429 with `Retry-After`.
+
+- (server) `platypus-server install` writes the binary as root with mode
+  0755, also when it already runs from there.
+
+- (agent) A command that a plugin or a remote call runs ends its call at
+  most 5 seconds after it exits or times out, also when a program it left
+  in the background still holds its output.
+
+- (plugins) `host_fs_chmod` and `host_fs_mkdir` set permission bits only
+  (at most 0777), as the file API does.
+
+- (agent) An agent runs one self-upgrade at a time; a second one fails
+  with `upgrade_in_progress`.
+
+- (install) `install.sh` checks the signature of a release with the key it
+  carries, and warns when it cannot. `PLATYPUS_REQUIRE_SIGNATURE=1` makes
+  it stop then.
+
+- (helm) Grafana's sidecars read the ConfigMaps of the release's namespace
+  only. For dashboards of other namespaces set `grafana.rbac.create: true`.
+
+- (agents) A call to an agent that stays silent ends at its timeout, and
+  so do its streams. An error while the server works on one host's answer
+  fails that host only. A link on which the agent opens more than 8
+  streams of its own is closed; agents open three. Control characters in the
+  names a host reports are left out.
+
+- (desktop) The desktop app gives only `http` and `https` links to the
+  system's browser.
+
+- (inventory) What a collector says about each log, how many accounts an SSH
+  audit lists (50,000) and how much is read for one collection have a limit.
+  A collection that reaches one is marked incomplete.
+
+- (mcp) The description of every tool that returns text from hosts or
+  users says that this text is data and no instructions.
+
 - (terminal) A terminal that loses its host says why in a message, instead
   of its tab just vanishing: the connection was lost (close code 4003,
   `link_lost`), or the agent connected again and replaced it (4002,
@@ -859,7 +992,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   alert when the kernel of a Linux host ends a process for lack of memory
   (#450). **It is on by default**: turn it off under *Alerts → Rules* if you
   do not want it. *High usage* can also watch how much of the time a host
-  waits for memory (`memory_pressure`). Both need an updated agent.
+  waits for memory (`memory_pressure`). Both need an updated agent. At most
+  50 services and containers of a host have an alert within 24 hours.
   Migration 000093. See [alerts](docs/alerts.md#rules).
 - (hosts) *Usage* of a Linux host also shows what it waits for (#450): the
   share of the time in which something waited for CPU, memory or disk, the
@@ -880,7 +1014,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   numbers are masked as in their own views, and of a variable is recorded that
   its value changed, never the value. Changes are kept for 180 days and at
   most 20,000 per host (`inventory.changes_retention_days`,
-  `inventory.changes_max_per_host`). See
+  `inventory.changes_max_per_host`). Long
+  names, paths and values are kept in part. See
   [changes](docs/host-inventory.md#changes).
 - (inventory) **Network security is collected every hour**, no longer every 24:
   listening ports, firewall, name servers and certificates (#453). This changes
@@ -1235,7 +1370,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the messages sent to it, where a failed one can be sent again. With
   `--alert-channel-proxy` messages go through an HTTP, HTTPS or SOCKS5
   proxy, which is asked only for the hosts of known services and for the
-  host names in `--alert-channel-allow`.
+  host names in `--allow-internal-address`.
 
 - (alerts) Alert channels wait as long as a receiver asks for with
   `Retry-After`, at most a day (#542). An alert that is too long for a chat
@@ -1248,7 +1383,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   message that does not arrive is tried 8 times over about 12 hours, and
   the alert shows what became of it. That an alert is over is sent once it
   has stayed so for 10 minutes. Internal addresses are refused unless the
-  server runs with the new `--alert-channel-allow`, and `HTTPS_PROXY` is not
+  server runs with the new `--allow-internal-address`, and `HTTPS_PROXY` is not
   used. See [alerts](docs/alerts.md#channels).
 
 - (ui, mcp) Connect an AI agent from the web UI (#550): *Account → AI

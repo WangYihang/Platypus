@@ -23,7 +23,10 @@ can end the transfer with Ctrl+C.
 - `files:read` for `sz`, `files:write` for `rz`, asked through the
   operations of the file manager (`fs_download`, `fs_upload`) before the
   question, after its answer and before each further file, on top of `hosts:exec`. Refused: a line in the terminal,
-  and the denied row in the activity log.
+  and the denied row in the activity log. While a transfer runs the
+  permission is checked every 15 seconds, and the transfer ends when it is
+  gone. It also ends with the terminal, whose own access is checked the same
+  way.
 - Each file is a row in *Transfers* (progress, cancel) and one
   `download.file` / `upload.file` row with `origin: terminal`.
 - Size: the file manager has no limit, so there is none here but

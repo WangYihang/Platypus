@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -86,7 +87,7 @@ func (r *Runner) Sweep(ctx context.Context) error {
 		return errors.Join(failed, err)
 	}
 	for _, run := range runs {
-		err := r.do(ctx, run)
+		err := log.Guard("an inspection", func() error { return r.do(ctx, run) })
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

@@ -51,6 +51,8 @@ type TimelineFilter struct {
 	PrivateNames bool
 	// NotActions are actions in Platypus to leave out.
 	NotActions []string
+	// Visible is that of CommandHistoryFilter, for the commands.
+	Visible func(*CommandHistoryEntry) bool
 	PageOpts
 }
 
@@ -421,7 +423,7 @@ func (r *CommandHistoryRepo) newest(
 	args = append(append(args, vals[0]), vals...)
 	//nolint:gosec // G202: constant fragments, values bound
 	q := `SELECT ` + historyCols + ` FROM host_command_history WHERE ` + where + ` ORDER BY ` + strings.Join(cols, " DESC, ") + ` DESC`
-	return queryPage(ctx, r.db, q, args, f.Size(), scanHistoryEntry, key)
+	return queryPageOf(ctx, r.db, q, args, f.Size(), f.Visible, scanHistoryEntry, key)
 }
 
 func readConnections(online bool) func(context.Context, *DB, *TimelineFilter) ([]TimelineEvent, bool, error) {

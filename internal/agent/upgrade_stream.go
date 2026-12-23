@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/link"
@@ -31,7 +32,7 @@ import (
 // a fake distributor server, an alternate binary path, and a captured
 // "exit" function instead of os.Exit.
 //
-// The runner is stateless across invocations — Handle reads its
+// Handle runs one upgrade at a time and refuses a second. It reads its
 // AgentUpgradeRequest, walks every PhaseFn in order, and emits an
 // UpgradeProgress frame at each transition. A terminal phase
 // (PHASE_EXITING on success, PHASE_FAILED on error) is always the
@@ -75,6 +76,9 @@ type UpgradeRunner struct {
 	// must be strictly newer to be installed (anti-rollback). Empty
 	// means version.Version.
 	CurrentVersion string
+
+	// running lets one upgrade through at a time.
+	running sync.Mutex
 }
 
 func (u *UpgradeRunner) runningVersion() string {
@@ -132,6 +136,11 @@ const platformQuery = "?os=" + runtime.GOOS + "&arch=" + runtime.GOARCH
 // PHASE_FAILED and also surfaced to the caller; the dispatch loop in
 // serve_link.go logs the latter at WARN.
 func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.AgentUpgradeRequest) error {
+	if !u.running.TryLock() {
+		return u.fail(stream, upgradeErrf("upgrade_in_progress", "another upgrade of this agent is running"))
+	}
+	defer u.running.Unlock()
+
 	if u.Now == nil {
 		u.Now = time.Now
 	}
@@ -207,28 +216,23 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 		ResolvedSha256:  expectedSHA,
 		BytesTotal:      uint64(art.Size),
 	})
-	tmpPath := u.BinaryPath + ".new"
-	gotSHA, gotBytes, err := u.downloadTo(ctx, art, m.Version, tmpPath, stream)
+	u.removeLeftovers()
+	tmpPath, size, err := u.download(ctx, art, m.Version, stream)
 	if err != nil {
-		_ = os.Remove(tmpPath)
 		return u.fail(stream, err.(*upgradeError))
 	}
 
-	// 5) Final SHA256 check (defense-in-depth: streaming Verify
-	// already ran while we wrote, but a second compare from the
-	// settled file rules out any "the writer was wrong" class of
-	// bug).
+	// 5) SHA256 of the file that step 6 installs, read back from disk.
 	emitProgress(stream, &v2pb.UpgradeProgress{
 		Phase:           v2pb.UpgradeProgress_PHASE_VERIFY_SHA256,
 		ResolvedVersion: m.Version,
 		ResolvedSha256:  expectedSHA,
-		BytesDone:       gotBytes,
+		BytesDone:       size,
 		BytesTotal:      uint64(art.Size),
 	})
-	if !equalBytes(gotSHA, expectedSHA) {
+	if uerr := checkSHA256(tmpPath, expectedSHA); uerr != nil {
 		_ = os.Remove(tmpPath)
-		return u.fail(stream, upgradeErrf("sha256_mismatch",
-			"downloaded artifact hash mismatch: got %x want %x", gotSHA, expectedSHA))
+		return u.fail(stream, uerr)
 	}
 
 	// 6) Install. Until the one rename at the end the current binary
@@ -239,18 +243,7 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 		ResolvedVersion: m.Version,
 		ResolvedSha256:  expectedSHA,
 	})
-	// Match the mode of the binary being replaced rather than forcing
-	// 0755. An operator who installed the agent 0700 — the tighter
-	// choice for a root-run daemon, since nothing else needs to execute
-	// it — should not have a self-upgrade quietly widen that to
-	// group- and world-executable. 0755 stays the fallback for the
-	// fresh-install path, where there is no current binary to copy from
-	// and the rename below creates it.
-	mode := os.FileMode(0o755)
-	if fi, statErr := os.Stat(u.BinaryPath); statErr == nil {
-		mode = fi.Mode().Perm()
-	}
-	if err := os.Chmod(tmpPath, mode); err != nil {
+	if err := os.Chmod(tmpPath, u.installMode()); err != nil {
 		_ = os.Remove(tmpPath)
 		return u.fail(stream, upgradeErrf("install_failed", "chmod: %v", err))
 	}
@@ -283,6 +276,18 @@ func (u *UpgradeRunner) Handle(ctx context.Context, stream io.ReadWriteCloser, r
 			err, restoreErr == nil)
 	}
 	return nil
+}
+
+// installMode is the mode for the new binary: that of the binary being
+// replaced rather than always 0755. An operator who installed the agent
+// 0700, the tighter choice for a root-run daemon, should not have a
+// self-upgrade quietly widen that. 0755 stays the fallback for the
+// fresh-install path, where there is no current binary to copy from.
+func (u *UpgradeRunner) installMode() os.FileMode {
+	if fi, err := os.Stat(u.BinaryPath); err == nil {
+		return fi.Mode().Perm()
+	}
+	return 0o755
 }
 
 // install puts the checked binary at tmpPath in the place of the current
@@ -384,49 +389,105 @@ func (u *UpgradeRunner) fetchURL(ctx context.Context, path string) ([]byte, erro
 	return io.ReadAll(resp.Body)
 }
 
-// downloadTo streams the artifact into tmpPath while computing its
-// SHA256; the caller compares it. The progress stream gets an update
-// every progressReader.emitEvery bytes, for the UI's progress bar.
+// newBinarySuffix ends the name of a downloaded binary until it is
+// installed: <binary>.<random>.new beside the binary (<binary>.new in
+// earlier versions).
+const newBinarySuffix = ".new"
+
+// removeLeftovers deletes downloads that an upgrade cut short, by a
+// crash or a reboot, left beside the binary.
+func (u *UpgradeRunner) removeLeftovers() {
+	dir, base := filepath.Split(u.BinaryPath)
+	entries, err := os.ReadDir(filepath.Clean(dir))
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		random, ok := strings.CutPrefix(e.Name(), base)
+		if random, ok2 := strings.CutSuffix(random, newBinarySuffix); ok && ok2 && isLeftover(random) {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
+// isLeftover reports whether s is what download puts between the
+// binary's name and newBinarySuffix.
+func isLeftover(s string) bool {
+	return s == "" || (s[0] == '.' && len(s) > 1 && strings.Trim(s[1:], "0123456789") == "")
+}
+
+// checkSHA256 compares the hash of the file at path with want.
+func checkSHA256(path string, want []byte) *upgradeError {
+	got, err := fileSHA256(path)
+	if err != nil {
+		return upgradeErrf("install_failed", "read back: %v", err)
+	}
+	if !equalBytes(got, want) {
+		return upgradeErrf("sha256_mismatch", "downloaded artifact hash mismatch: got %x want %x", got, want)
+	}
+	return nil
+}
+
+func fileSHA256(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return nil, err
+	}
+	return h.Sum(nil), nil
+}
+
+// download streams the artifact into a new file beside the binary and
+// returns its path and size; the caller compares the hash. The progress
+// stream gets an update every progressReader.emitEvery bytes, for the UI's
+// progress bar. No file is left when it fails.
 //
 // It asks by version, the one form servers of every release know.
-func (u *UpgradeRunner) downloadTo(
+func (u *UpgradeRunner) download(
 	ctx context.Context,
 	art *distributorArtifact,
 	release string,
-	tmpPath string,
 	progressStream io.Writer,
-) ([]byte, uint64, error) {
+) (tmpPath string, size uint64, err error) {
 	full := strings.TrimRight(u.DistributorBaseURL, "/") + "/v1/artifacts/" +
 		url.PathEscape(art.OS) + "/" + url.PathEscape(art.Arch) + "/" + url.PathEscape(release)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, full, nil)
 	if err != nil {
-		return nil, 0, upgradeErrf("artifact_fetch_failed", "build request: %v", err)
+		return "", 0, upgradeErrf("artifact_fetch_failed", "build request: %v", err)
 	}
 	resp, err := u.HTTPClient.Do(req)
 	if err != nil {
-		return nil, 0, upgradeErrf("artifact_fetch_failed", "%v", err)
+		return "", 0, upgradeErrf("artifact_fetch_failed", "%v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode/100 != 2 {
-		return nil, 0, upgradeErrf("artifact_fetch_failed", "GET %s: status %d", req.URL.Path, resp.StatusCode)
+		return "", 0, upgradeErrf("artifact_fetch_failed", "GET %s: status %d", req.URL.Path, resp.StatusCode)
 	}
 	// A page is a server or a proxy that does not know the path.
 	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
-		return nil, 0, upgradeErrf("artifact_not_a_binary",
+		return "", 0, upgradeErrf("artifact_not_a_binary",
 			"GET %s: the answer is a web page, not the agent; look at the server or the proxy in front of it", req.URL.Path)
 	}
 
-	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	out, err := os.CreateTemp(filepath.Dir(u.BinaryPath), filepath.Base(u.BinaryPath)+".*"+newBinarySuffix)
 	if err != nil {
-		return nil, 0, upgradeErrf("install_failed", "the agent cannot write next to its own binary: %v; nothing was changed", err)
+		return "", 0, upgradeErrf("install_failed", "the agent cannot write next to its own binary: %v; nothing was changed", err)
 	}
-	defer func() { _ = out.Close() }()
+	defer func() {
+		_ = out.Close()
+		if err != nil {
+			_ = os.Remove(out.Name())
+		}
+	}()
 
-	hasher := sha256.New()
 	pr := &progressReader{
 		// One byte more than the manifest says is enough to see that
 		// the size is wrong.
-		src:        io.TeeReader(io.LimitReader(resp.Body, art.Size+1), hasher),
+		src:        io.LimitReader(resp.Body, art.Size+1),
 		stream:     progressStream,
 		total:      uint64(art.Size),
 		emitEvery:  256 * 1024, // 256 KiB or 1s, whichever first
@@ -435,16 +496,16 @@ func (u *UpgradeRunner) downloadTo(
 	defer pr.emitTicker.Stop()
 	n, err := io.Copy(out, pr)
 	if err != nil {
-		return nil, 0, upgradeErrf("download_failed", "copy: %v", err)
+		return "", 0, upgradeErrf("download_failed", "copy: %v", err)
 	}
 	if n != art.Size {
-		return nil, 0, upgradeErrf("size_mismatch",
+		return "", 0, upgradeErrf("size_mismatch",
 			"GET %s: %s, but the manifest says %d bytes", req.URL.Path, gotBytes(n, art.Size), art.Size)
 	}
 	if err := out.Sync(); err != nil {
-		return nil, 0, upgradeErrf("install_failed", "fsync tmp: %v", err)
+		return "", 0, upgradeErrf("install_failed", "fsync tmp: %v", err)
 	}
-	return hasher.Sum(nil), uint64(n), nil
+	return out.Name(), uint64(n), nil
 }
 
 func gotBytes(n, want int64) string {

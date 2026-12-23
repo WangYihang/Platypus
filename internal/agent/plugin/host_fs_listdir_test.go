@@ -41,7 +41,7 @@ func walkAll(t *testing.T, dir string, limit int) ([]string, int) {
 	cursor := ""
 	pages := 0
 	for {
-		p, err := listDirPage(dir, cursor, limit)
+		p, err := listDirPageAt(dir, cursor, limit)
 		if err != nil {
 			t.Fatalf("page %d: %v", pages, err)
 		}
@@ -60,7 +60,7 @@ func walkAll(t *testing.T, dir string, limit int) ([]string, int) {
 func TestListDirPage_FirstMiddleLast(t *testing.T) {
 	dir, names := seedDir(t, 25)
 
-	first, err := listDirPage(dir, "", 10)
+	first, err := listDirPageAt(dir, "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestListDirPage_FirstMiddleLast(t *testing.T) {
 		t.Fatal("first page: empty next_cursor with more entries left")
 	}
 
-	middle, err := listDirPage(dir, first.NextCursor, 10)
+	middle, err := listDirPageAt(dir, first.NextCursor, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestListDirPage_FirstMiddleLast(t *testing.T) {
 		t.Fatal("middle page: empty next_cursor")
 	}
 
-	last, err := listDirPage(dir, middle.NextCursor, 10)
+	last, err := listDirPageAt(dir, middle.NextCursor, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestListDirPage_ExactMultipleEndsWithoutEmptyPage(t *testing.T) {
 }
 
 func TestListDirPage_EmptyDir(t *testing.T) {
-	p, err := listDirPage(t.TempDir(), "", 0)
+	p, err := listDirPageAt(t.TempDir(), "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestListDirPage_EntryFields(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "file"), []byte("hello"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	p, err := listDirPage(dir, "", 0)
+	p, err := listDirPageAt(dir, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestListDirPage_EntryFields(t *testing.T) {
 func TestListDirPage_CursorStableAcrossAddDelete(t *testing.T) {
 	dir, names := seedDir(t, 30)
 
-	first, err := listDirPage(dir, "", 10)
+	first, err := listDirPageAt(dir, "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestListDirPage_CursorStableAcrossAddDelete(t *testing.T) {
 	var rest []string
 	cursor := first.NextCursor
 	for cursor != "" {
-		p, err := listDirPage(dir, cursor, 10)
+		p, err := listDirPageAt(dir, cursor, 10)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -213,14 +213,14 @@ func TestListDirPage_LimitClamping(t *testing.T) {
 	}
 
 	dir, names := seedDir(t, listdirDefaultLimit+5)
-	p, err := listDirPage(dir, "", 0)
+	p, err := listDirPageAt(dir, "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(p.Entries) != listdirDefaultLimit || p.NextCursor == "" {
 		t.Fatalf("default limit: %d entries, cursor %q", len(p.Entries), p.NextCursor)
 	}
-	p, err = listDirPage(dir, "", 1)
+	p, err = listDirPageAt(dir, "", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestListDirPage_LargerThanHardMax(t *testing.T) {
 	cursor := ""
 	pages := 0
 	for {
-		p, err := listDirPage(dir, cursor, listdirMaxLimit*5)
+		p, err := listDirPageAt(dir, cursor, listdirMaxLimit*5)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +290,7 @@ func TestReadDirPage_SortedAcrossReadBatches(t *testing.T) {
 func TestListDirPage_InvalidCursor(t *testing.T) {
 	dir, _ := seedDir(t, 3)
 	for _, c := range []string{"!!!", encodeListdirCursor("")[:2], "djE"} {
-		if _, err := listDirPage(dir, c, 10); err == nil || !strings.Contains(err.Error(), "invalid_cursor") {
+		if _, err := listDirPageAt(dir, c, 10); err == nil || !strings.Contains(err.Error(), "invalid_cursor") {
 			t.Errorf("cursor %q: err = %v, want invalid_cursor", c, err)
 		}
 	}
@@ -301,8 +301,16 @@ func TestListDirPage_InvalidCursor(t *testing.T) {
 }
 
 func TestListDirPage_MissingDir(t *testing.T) {
-	_, err := listDirPage(filepath.Join(t.TempDir(), "nope"), "", 0)
+	_, err := listDirPageAt(filepath.Join(t.TempDir(), "nope"), "", 0)
 	if err == nil || !strings.Contains(err.Error(), "no such file or directory") {
 		t.Fatalf("err = %v, want readdir ENOENT", err)
 	}
+}
+
+// listDirPageAt opens dir and returns one name-order page of it.
+func listDirPageAt(dir, cursor string, limit int) (fsListdirPage, error) {
+	pctx := &pluginCtx{manifest: &Manifest{
+		Capabilities: ManifestCapabilities{FSRead: &CapFSReadSpec{Paths: []string{dir}}},
+	}}
+	return pctx.namePage(dir, cursor, limit)
 }

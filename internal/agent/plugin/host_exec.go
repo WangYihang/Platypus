@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os/exec"
 	"time"
 
@@ -20,6 +21,11 @@ const DefaultMaxOutputBytes = 16 << 20 // 16 MiB
 // hardMaxOutputBytes caps whatever a request asks for, so a plugin
 // cannot defeat the bound by requesting an enormous limit.
 const hardMaxOutputBytes = 64 << 20 // 64 MiB
+
+// execWaitDelay is how long host_exec waits, after the command exited or
+// was killed at its timeout, for children it left behind that still hold
+// its output open.
+const execWaitDelay = 5 * time.Second
 
 // host_exec lets a plugin spawn one of an explicit command allowlist
 // (manifest.capabilities.exec.commands) and capture its stdout +
@@ -129,11 +135,9 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	// implicitly trusts via the agent build); the install-time
 	// capability dialog should call out a "*" entry prominently for
 	// third-party plugins so it doesn't get rubber-stamped.
-	// matchAny extends the comparison from literal-or-`*` to glob
-	// (`/usr/bin/*`, `/bin/sh?` etc); pathSep='/' stops single `*`
-	// from descending into subdirectories.
-	if !matchAny(pctx.manifest.Capabilities.Exec.Commands, req.Command, '/') {
-		returnEnvelope(p, stack, denied("command_not_in_allowlist: "+req.Command))
+	program, refusal := gateCommand(pctx.manifest.Capabilities.Exec.Commands, req.Command, req.Env, "exec")
+	if refusal != nil {
+		returnEnvelope(p, stack, *refusal)
 		return
 	}
 
@@ -144,10 +148,11 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 		defer cancel()
 	}
 	// Running an operator-approved command *is* the capability. The
-	// gate is matchAny against manifest.capabilities.process.commands
-	// above, not the shape of this call.
-	cmd := exec.CommandContext(cctx, req.Command, req.Args...) //nolint:gosec // G204: allowlist-gated above
+	// gate is gateCommand above, not the shape of this call.
+	cmd := exec.CommandContext(cctx, program, req.Args...) //nolint:gosec // G204: allowlist-gated above
+	cmd.Args[0] = req.Command
 	cmd.Dir = req.CWD
+	cmd.WaitDelay = execWaitDelay
 	if len(req.Env) > 0 {
 		env := make([]string, 0, len(req.Env))
 		for k, v := range req.Env {
@@ -169,6 +174,9 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	err = cmd.Run()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // the command itself ended well
+	}
 	resp := execResponse{
 		Stdout:          stdout.String(),
 		Stderr:          stderr.String(),

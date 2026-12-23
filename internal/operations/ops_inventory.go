@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -176,10 +177,15 @@ func (s *Service) redactionPolicy(ctx context.Context, c *Call, host *storage.Ho
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
+	return c.masking(pol), nil
+}
+
+// masking is the policy to mask with, where pol is that of the host.
+func (c *Call) masking(pol *storage.InventoryPolicy) *storage.InventoryPolicy {
 	if c.strictMasking {
-		return inventory.StrictPolicy(pol), nil
+		return inventory.StrictPolicy(pol)
 	}
-	return pol, nil
+	return pol
 }
 
 // redactorFor builds the caller's redactor for the call's host: the
@@ -335,6 +341,7 @@ func (s *Service) listCommandHistory(ctx context.Context, c *Call, req *CommandH
 	}
 	page, err := s.db.CommandHistory().List(ctx, c.Host.ID, storage.CommandHistoryFilter{
 		User: req.User, Shell: req.Shell, Query: req.Query, Offset: start, Limit: limit,
+		Visible: visibleMatches(req.Query, pol, true),
 	})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list command history", Err: err}
@@ -371,6 +378,22 @@ func historyEntryFor(c *Call, red *inventory.Redactor, e storage.CommandHistoryE
 // caller.
 func historyRedactor(pol *storage.InventoryPolicy) *inventory.Redactor {
 	return inventory.NewRedactor(pol, true)
+}
+
+// visibleMatches says which commands a search for query may answer with: not
+// one that has the text only where pol masks it, as that would tell what is
+// behind the mask. With names a match in the name of the user or of the
+// history file counts too. It is nil if every match may be shown.
+func visibleMatches(query string, pol *storage.InventoryPolicy, names bool) func(*storage.CommandHistoryEntry) bool {
+	query = strings.ToLower(strings.TrimSpace(query))
+	red := historyRedactor(pol)
+	if query == "" || historyRedaction(red) == inventory.RedactNone {
+		return nil
+	}
+	has := func(s string) bool { return strings.Contains(strings.ToLower(s), query) }
+	return func(e *storage.CommandHistoryEntry) bool {
+		return names && (has(e.Username) || has(e.SourcePath)) || has(red.Command(e.Command))
+	}
 }
 
 // historyRedaction is what a history page reports: "policy" or "none".

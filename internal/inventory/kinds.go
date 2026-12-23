@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -146,7 +147,8 @@ var collectorPlugins = func() map[string]bool {
 }()
 
 // Refresh collects one kind and records the attempt, with the
-// collector's warnings, in host_inventory_status (#461, #512).
+// collector's warnings, in host_inventory_status (#461, #512). A panic
+// counts as a failed collection.
 func Refresh(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind, trigger string,
 ) error {
@@ -154,7 +156,11 @@ func Refresh(
 	if k == nil {
 		return fmt.Errorf("unknown inventory kind %q", kind)
 	}
-	warnings, err := k.Collect(ctx, svc, db, host)
+	var warnings []string
+	err := log.Guard("the collection of "+kind, func() (err error) {
+		warnings, err = k.Collect(ctx, svc, db, host)
+		return err
+	})
 	recordAttempt(db, host, kind, trigger, err, warnings)
 	return err
 }

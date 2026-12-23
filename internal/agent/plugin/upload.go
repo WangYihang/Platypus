@@ -29,6 +29,8 @@ import (
 // rather than a plugin: it keeps the owner of a replaced file, flushes to
 // disk and hashes what is there. It writes only what sys-files-write
 // may write, through the same path check, and not without that plugin.
+// Each step opens the folder that was checked once (uploadDir) and reaches
+// the target and the part file through it, not by their paths.
 
 const (
 	uploadPluginID      = "com.platypus.sys-files-write"
@@ -85,12 +87,7 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 	// A read that waits for bytes ends when a newer stream takes over.
 	// By a deadline, which leaves the stream open for the answer; and a
 	// yamux stream closed here would still wait for the other side.
-	defer context.AfterFunc(ctx, func() {
-		if d, ok := stream.(interface{ SetReadDeadline(time.Time) error }); ok && d.SetReadDeadline(time.Now()) == nil {
-			return
-		}
-		_ = stream.Close()
-	})()
+	defer context.AfterFunc(ctx, func() { endUploadRead(stream) })()
 
 	switch step := req.GetStep().(type) {
 	case *v2pb.FileUploadRequest_Open:
@@ -98,6 +95,15 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 	case *v2pb.FileUploadRequest_Part:
 		return r.writePart(ctx, id, step.Part, stream)
 	case *v2pb.FileUploadRequest_Finish:
+		// The server sends nothing more: when it closes its side, nobody
+		// wants the file under its name any longer.
+		ctx, cancel := context.WithCancelCause(ctx)
+		defer cancel(nil)
+		defer endUploadRead(stream)
+		go func() {
+			_, _ = io.Copy(io.Discard, stream)
+			cancel(errServerGone)
+		}()
 		return r.finishUpload(ctx, id, step.Finish, stream)
 	case *v2pb.FileUploadRequest_Abort:
 		return r.abortUpload(id)
@@ -105,50 +111,81 @@ func (r *Registry) uploadStep(ctx context.Context, stream io.ReadWriteCloser, me
 	return nil, uploadErr("invalid", "unknown step")
 }
 
-// uploadTarget resolves path as sys-files-write would for a write.
-func (r *Registry) uploadTarget(path string) (string, error) {
+// endUploadRead ends a read that waits on stream.
+func endUploadRead(stream io.Closer) {
+	if d, ok := stream.(interface{ SetReadDeadline(time.Time) error }); !ok || d.SetReadDeadline(time.Now()) != nil {
+		_ = stream.Close()
+	}
+}
+
+var errServerGone = uploadErr("incomplete", "the server ended the request")
+
+// uploadTarget resolves path as sys-files-write would for a write. The
+// function it returns says what else that plugin may write.
+func (r *Registry) uploadTarget(path string) (string, allowFunc, error) {
 	r.mu.RLock()
 	l := r.plugins[uploadPluginID]
 	r.mu.RUnlock()
 	switch {
 	case l == nil:
-		return "", uploadErr("denied", "plugin_not_installed: %s", uploadPluginID)
+		return "", nil, uploadErr("denied", "plugin_not_installed: %s", uploadPluginID)
 	case !l.entry.Enabled:
-		return "", uploadErr("denied", "plugin %s is disabled", uploadPluginID)
+		return "", nil, uploadErr("denied", "plugin %s is disabled", uploadPluginID)
 	case !l.pctx.granted[CapFSWrite]:
-		return "", uploadErr("denied", "plugin %s may not write files", uploadPluginID)
+		return "", nil, uploadErr("denied", "plugin %s may not write files", uploadPluginID)
 	}
 	target, err := l.pctx.checkFSWritePath(path)
 	if err != nil {
-		return "", uploadErr("denied", "%v", err)
+		return "", nil, uploadErr("denied", "%v", err)
 	}
-	return target, nil
+	return target, l.pctx.fsWriteAllowed, nil
+}
+
+// LinkTo is what an upload to path would write when path itself is a link
+// to something that exists, and "" otherwise.
+func (r *Registry) LinkTo(path string) string {
+	target, _, err := r.uploadTarget(path)
+	if err != nil {
+		return ""
+	}
+	return linkTo(path, target)
+}
+
+// linkTo is target, to which path was resolved, if path itself is a link
+// that leads somewhere.
+func linkTo(path, target string) string {
+	if link, err := os.Lstat(filepath.Clean(path)); err != nil || link.Mode()&fs.ModeSymlink == 0 {
+		return ""
+	}
+	if info, err := os.Lstat(target); err != nil || info.Mode()&fs.ModeSymlink != 0 {
+		return ""
+	}
+	return target
 }
 
 func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUploadReply, error) {
 	if req.GetSize() < 0 || req.GetPartSize() <= 0 || req.GetPartSize() > uploadMaxPartSize || req.GetKeepSeconds() < 0 {
 		return nil, uploadErr("invalid", "bad size, part size or keep time")
 	}
-	target, err := r.uploadTarget(req.GetPath())
+	target, allow, err := r.uploadTarget(req.GetPath())
 	if err != nil {
 		return nil, err
 	}
 	if u, err := r.loadUpload(id); err == nil {
-		return reopenUpload(u, req)
+		return reopenUpload(u, req, allow)
 	}
-	seen, old, err := replaceable(target, req.GetReplace())
+	dir := filepath.Dir(target)
+	d, err := r.startUploadDir(target, req, allow)
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Dir(target)
-	if err := r.checkRoom(nearestDir(dir), req.GetSize()); err != nil {
+	defer d.Close()
+	seen, old, err := d.replaceable(req.GetPath(), target, req.GetReplace())
+	if err != nil {
 		return nil, err
 	}
-	if req.GetMkdirs() {
-		// 0750 as in hostFSWriteRange.
-		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return nil, err
-		}
+	if err := r.checkRoom(dir, req.GetSize()); err != nil {
+		return nil, err
 	}
 
 	u := &upload{
@@ -165,7 +202,7 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 	if err := r.saveUpload(u); err != nil {
 		return nil, err
 	}
-	if err := u.createPartFile(old); err != nil {
+	if err := u.createPartFile(d, old); err != nil {
 		return nil, errors.Join(err, r.dropUpload(u))
 	}
 	if err := r.saveUpload(u); err != nil {
@@ -174,16 +211,34 @@ func (r *Registry) openUpload(id string, req *v2pb.FileUploadOpen) (*v2pb.FileUp
 	return &v2pb.FileUploadReply{Target: seen.proto()}, nil
 }
 
+// startUploadDir opens the folder of target, and makes it if the upload may.
+func (r *Registry) startUploadDir(target string, req *v2pb.FileUploadOpen, allow allowFunc) (*uploadDir, error) {
+	d, err := openUploadDir(target, allow)
+	if !errors.Is(err, fs.ErrNotExist) || !req.GetMkdirs() {
+		return d, err
+	}
+	dir := filepath.Dir(target)
+	if err := r.checkRoom(nearestDir(dir), req.GetSize()); err != nil {
+		return nil, err
+	}
+	// 0750 as in hostFSWriteRange.
+	if err := mkdirChecked(dir, 0o750, true, allow); err != nil {
+		return nil, err
+	}
+	return openUploadDir(target, allow)
+}
+
 // replaceable is statTarget for the start of an upload: a file that is
 // there needs the user's consent and must be one a rename can replace.
-func replaceable(target string, consent bool) (targetInfo, fs.FileInfo, error) {
-	seen, old, err := statTarget(target)
+func (d *uploadDir) replaceable(path, target string, consent bool) (targetInfo, fs.FileInfo, error) {
+	seen, old, err := d.statTarget(target)
 	if err != nil || !seen.Exists {
 		return seen, old, err
 	}
 	if !consent {
 		e := uploadErr("target_exists", "%s exists", target)
 		e.reply.Target = seen.proto()
+		e.reply.Target.LinkTo = linkTo(path, target)
 		return seen, old, e
 	}
 	if isMountPoint(target) {
@@ -193,14 +248,19 @@ func replaceable(target string, consent bool) (targetInfo, fs.FileInfo, error) {
 }
 
 // reopenUpload answers an open whose first answer was lost.
-func reopenUpload(u *upload, req *v2pb.FileUploadOpen) (*v2pb.FileUploadReply, error) {
+func reopenUpload(u *upload, req *v2pb.FileUploadOpen, allow allowFunc) (*v2pb.FileUploadReply, error) {
 	if u.Path != req.GetPath() || u.Size != req.GetSize() || u.PartSize != req.GetPartSize() {
 		return nil, uploadErr("invalid", "this upload id is in use for another file")
 	}
 	if u.Done {
 		return nil, uploadErr("finished", "%s is complete", u.Target)
 	}
-	f, info, err := u.openPart()
+	d, err := openUploadDir(u.PartFile, allow)
+	if err != nil {
+		return nil, err
+	}
+	defer d.Close()
+	f, info, err := u.openPart(d)
 	if err != nil {
 		return nil, err
 	}
@@ -208,15 +268,15 @@ func reopenUpload(u *upload, req *v2pb.FileUploadOpen) (*v2pb.FileUploadReply, e
 	return &v2pb.FileUploadReply{ReceivedBytes: info.Size(), Target: u.Seen.proto()}, nil
 }
 
-// createPartFile makes the part file, new and under no link. It takes
+// createPartFile makes the part file in d, new and under no link. It takes
 // the access rights of the file it will replace now, so that an agent
 // that may not do that says so before the upload and not after it.
-func (u *upload) createPartFile(old fs.FileInfo) error {
+func (u *upload) createPartFile(d *uploadDir, old fs.FileInfo) error {
 	mode := fs.FileMode(0o600)
 	if old == nil {
 		mode = fs.FileMode(u.Mode)
 	}
-	f, err := os.OpenFile(u.PartFile, os.O_RDWR|os.O_CREATE|os.O_EXCL, mode)
+	f, err := d.create(filepath.Base(u.PartFile), mode)
 	if err != nil {
 		return err
 	}
@@ -225,26 +285,26 @@ func (u *upload) createPartFile(old fs.FileInfo) error {
 	if err != nil {
 		return err
 	}
-	u.PartID = fileID(u.PartFile, info)
+	u.PartID = d.fileID(info)
 	if old == nil {
 		// What the umask or the folder's default ACL left of it.
 		u.Mode = uint32(info.Mode().Perm())
 	}
-	if err := u.takeAccess(f, info, old); err != nil {
+	if err := u.takeAccess(d, f, info, old); err != nil {
 		return err
 	}
 	return f.Chmod(0o600) // until it is complete; closes an ACL too
 }
 
 // takeAccess gives f what decides who may use old, but for the mode.
-func (u *upload) takeAccess(f *os.File, info, old fs.FileInfo) error {
+func (u *upload) takeAccess(d *uploadDir, f *os.File, info, old fs.FileInfo) error {
 	if old == nil {
 		return nil
 	}
 	if err := takeOwner(f, info, old); err != nil {
 		return uploadErr("target_unsupported", "cannot keep the owner of %s: %v", u.Target, err)
 	}
-	if err := takeAttrs(f, u.Target); err != nil {
+	if err := takeAttrs(f, d, filepath.Base(u.Target)); err != nil {
 		return uploadErr("target_unsupported", "cannot keep the access rights of %s: %v", u.Target, err)
 	}
 	return nil
@@ -260,23 +320,24 @@ func takeOwner(f *os.File, info, old fs.FileInfo) error {
 }
 
 // openPart opens the part file, if it is still the one the agent made.
-func (u *upload) openPart() (*os.File, fs.FileInfo, error) {
-	seen, err := os.Lstat(u.PartFile)
+func (u *upload) openPart(d *uploadDir) (*os.File, fs.FileInfo, error) {
+	name := filepath.Base(u.PartFile)
+	seen, err := d.lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, uploadErr("parts_lost", "the part file is gone")
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	if !u.owns(u.PartFile, seen) {
+	if !u.owns(d, seen) {
 		return nil, nil, uploadErr("parts_lost", "the part file was replaced")
 	}
-	f, err := os.OpenFile(u.PartFile, os.O_RDWR|openNoFollow, 0)
+	f, err := d.open(name)
 	if err != nil {
 		return nil, nil, err
 	}
 	info, err := f.Stat()
-	if err == nil && !os.SameFile(seen, info) {
+	if err == nil && !u.owns(d, info) {
 		err = uploadErr("parts_lost", "the part file was replaced")
 	}
 	if err != nil {
@@ -286,34 +347,59 @@ func (u *upload) openPart() (*os.File, fs.FileInfo, error) {
 	return f, info, nil
 }
 
-// openForStep loads an upload and opens its part file. The path is
-// checked again: a folder may have become a link, or the plugin lost
-// its permission.
-func (r *Registry) openForStep(id string) (*upload, *os.File, fs.FileInfo, error) {
-	u, err := r.loadUpload(id)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if u.Done {
-		return u, nil, nil, uploadErr("finished", "%s is complete", u.Target)
-	}
-	target, err := r.uploadTarget(u.Path)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if target != u.Target {
-		return nil, nil, nil, uploadErr("denied", "%s leads to another place now", u.Path)
-	}
-	f, info, err := u.openPart()
-	return u, f, info, err
+// openUpload is an upload that a step works on.
+type openUpload struct {
+	*upload
+	dir  *uploadDir
+	part *os.File // nil when it could not be opened
+	info fs.FileInfo
 }
 
-func (r *Registry) writePart(ctx context.Context, id string, req *v2pb.FileUploadPart, stream io.Reader) (*v2pb.FileUploadReply, error) {
-	u, f, info, err := r.openForStep(id)
+func (o *openUpload) Close() {
+	if o.part != nil {
+		_ = o.part.Close()
+	}
+	if o.dir != nil {
+		o.dir.Close()
+	}
+}
+
+// openForStep loads an upload and opens its folder and its part file. The
+// path is checked again: a folder may have become a link, or the plugin
+// lost its permission. The caller closes the result, also after an error,
+// unless it is nil.
+func (r *Registry) openForStep(id string) (*openUpload, error) {
+	u, err := r.loadUpload(id)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
+	o := &openUpload{upload: u}
+	if u.Done {
+		return o, uploadErr("finished", "%s is complete", u.Target)
+	}
+	target, allow, err := r.uploadTarget(u.Path)
+	if err != nil {
+		return nil, err
+	}
+	if target != u.Target {
+		return nil, uploadErr("denied", "%s leads to another place now", u.Path)
+	}
+	if o.dir, err = openUploadDir(target, allow); err != nil {
+		return nil, err
+	}
+	o.part, o.info, err = u.openPart(o.dir)
+	return o, err
+}
+
+func (r *Registry) writePart(ctx context.Context, id string, req *v2pb.FileUploadPart, stream io.Reader) (*v2pb.FileUploadReply, error) {
+	u, err := r.openForStep(id)
+	if u != nil {
+		defer u.Close()
+	}
+	if err != nil {
+		return nil, err
+	}
+	f, info := u.part, u.info
 	off := req.GetOffset()
 	if off < 0 || off >= u.Size || off%u.PartSize != 0 {
 		return nil, uploadErr("invalid", "no part starts at %d", off)
@@ -363,23 +449,26 @@ func copyPart(ctx context.Context, f *os.File, off, end int64, stream io.Reader)
 }
 
 func (r *Registry) finishUpload(ctx context.Context, id string, req *v2pb.FileUploadFinish, stream io.Writer) (*v2pb.FileUploadReply, error) {
-	u, f, info, err := r.openForStep(id)
-	if u != nil && (u.Done || (f == nil && u.renamed())) {
+	u, err := r.openForStep(id)
+	if u != nil {
+		defer u.Close()
+	}
+	if u != nil && (u.Done || (u.part == nil && u.renamed())) {
 		// The answer to an earlier finish was lost.
-		return r.uploadDone(u)
+		return r.uploadDone(u.upload)
 	}
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
+	info := u.info
 	if info.Size() != u.Size {
 		return nil, uploadErr("parts_lost", "the part file has %d bytes, not %d", info.Size(), u.Size)
 	}
-	if err := r.checkUpload(ctx, u, f, info, req.GetChain(), stream); err != nil {
+	if err := r.checkUpload(ctx, u.upload, u.part, info, req.GetChain(), stream); err != nil {
 		return nil, err
 	}
 
-	now, old, err := statTarget(u.Target)
+	now, old, err := u.dir.statTarget(u.Target)
 	if err != nil {
 		return nil, err
 	}
@@ -391,29 +480,31 @@ func (r *Registry) finishUpload(ctx context.Context, id string, req *v2pb.FileUp
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx)
 	}
-	if err := u.dress(f, info, old); err != nil {
+	if err := u.dress(u.dir, u.part, info, old); err != nil {
 		return nil, err
 	}
-	if err := r.renameUpload(u, f); err != nil {
+	if err := r.renameUpload(u); err != nil {
 		return nil, err
 	}
-	return r.uploadDone(u)
+	return r.uploadDone(u.upload)
 }
 
-// renameUpload gives the part file, open as f, the target's name.
-func (r *Registry) renameUpload(u *upload, f *os.File) error {
+// renameUpload gives the part file the target's name.
+func (r *Registry) renameUpload(u *openUpload) error {
 	u.Renaming = true
-	if err := r.saveUpload(u); err != nil {
+	if err := r.saveUpload(u.upload); err != nil {
 		return err
 	}
 	// Windows cannot rename an open file.
-	if err := f.Close(); err != nil {
+	err := u.part.Close()
+	u.part = nil
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(u.PartFile, u.Target); err != nil {
+	if err := u.dir.rename(filepath.Base(u.PartFile), filepath.Base(u.Target)); err != nil {
 		return err
 	}
-	syncDir(filepath.Dir(u.Target))
+	u.dir.sync()
 	return nil
 }
 
@@ -431,9 +522,9 @@ func (r *Registry) uploadDone(u *upload) (*v2pb.FileUploadReply, error) {
 
 // renamed reports whether the agent stopped between the rename and
 // writing that down: the target is then the file it checked.
-func (u *upload) renamed() bool {
-	info, err := os.Lstat(u.Target)
-	return err == nil && u.Renaming && u.Checked != nil && u.owns(u.Target, info) &&
+func (u *openUpload) renamed() bool {
+	info, err := u.dir.lstat(filepath.Base(u.Target))
+	return err == nil && u.Renaming && u.Checked != nil && u.owns(u.dir, info) &&
 		info.Size() == u.Size && info.ModTime().UnixNano() == u.Checked.MTime
 }
 
@@ -488,12 +579,12 @@ func chainOf(ctx context.Context, f io.Reader, partSize int64, stream io.Writer)
 // dress gives the finished file the access rights of the file it
 // replaces. setuid and setgid are not carried over to content
 // that somebody uploaded.
-func (u *upload) dress(f *os.File, info, old fs.FileInfo) error {
+func (u *upload) dress(d *uploadDir, f *os.File, info, old fs.FileInfo) error {
 	mode := fs.FileMode(u.Mode)
 	if old != nil {
 		mode = old.Mode().Perm()
 	}
-	if err := u.takeAccess(f, info, old); err != nil {
+	if err := u.takeAccess(d, f, info, old); err != nil {
 		return err
 	}
 	// Last: it also sets the mask of an ACL.
@@ -516,18 +607,22 @@ func (r *Registry) abortUpload(id string) (*v2pb.FileUploadReply, error) {
 
 // statTarget describes the file under the target's name; info is nil
 // when there is none. Anything but a regular file is refused.
-func statTarget(target string) (targetInfo, fs.FileInfo, error) {
-	info, err := os.Lstat(target)
+func (d *uploadDir) statTarget(target string) (targetInfo, fs.FileInfo, error) {
+	info, err := d.lstat(filepath.Base(target))
 	if errors.Is(err, fs.ErrNotExist) {
 		return targetInfo{}, nil, nil
 	}
 	if err != nil {
 		return targetInfo{}, nil, err
 	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		// The path is resolved: what is still a link leads nowhere.
+		return targetInfo{}, nil, uploadErr("broken_link", "%s is a link that leads to no file", target)
+	}
 	if !info.Mode().IsRegular() {
 		return targetInfo{}, nil, uploadErr("target_unsupported", "%s is not a regular file", target)
 	}
-	return targetInfo{Exists: true, Size: info.Size(), MTime: info.ModTime().UnixNano(), ID: fileID(target, info)}, info, nil
+	return targetInfo{Exists: true, Size: info.Size(), MTime: info.ModTime().UnixNano(), ID: d.fileID(info)}, info, nil
 }
 
 // nearestDir is dir, or the first of its parents that exists.
