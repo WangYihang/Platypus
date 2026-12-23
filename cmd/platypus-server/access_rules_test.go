@@ -231,6 +231,7 @@ hosts:read
 	GET /api/v1/projects/:pid/sessions/stats
 	GET /api/v1/projects/:pid/topology
 	GET /api/v1/projects/:pid/topology/links/:a/:b/stats
+	GET /api/v1/projects/:pid/topology/traffic
 	GET /api/v1/projects/:pid/hosts/:hid/metrics
 	GET /api/v1/projects/:pid/hosts/:hid/timeline
 hosts:scan

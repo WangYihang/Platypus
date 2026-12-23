@@ -44,7 +44,7 @@ for (const width of [1440, 390]) {
         await fakeFleet(page, { more: 20 });
         await loginAsAdmin(page);
         const graph: string[] = [];
-        page.on("request", (r) => /cytoscape|\/projects\/[^/]+\/topology/.test(r.url()) && graph.push(r.url()));
+        page.on("request", (r) => /xyflow|HostTopology|\/projects\/[^/]+\/topology/.test(r.url()) && graph.push(r.url()));
         const list = `${P}/hosts?sort=-last_seen&status=online`;
         await page.goto(list);
         const view = page.getByTestId("hosts-view-switch");
@@ -59,7 +59,7 @@ for (const width of [1440, 390]) {
 
         await view.getByRole("tab", { name: "Topology" }).click();
         await expect(page).toHaveURL(`${P}/hosts/topology?sort=-last_seen&status=online`);
-        await expect(page.locator("canvas").first()).toBeVisible();
+        await expect(page.getByRole("group", { name: /^Topology of/ })).toBeVisible();
         expect(graph.length).toBeGreaterThan(0);
         await expect(sub.locator("[aria-current=page]")).toHaveText("Hosts");
         await expect(view.getByRole("tab", { name: "Topology" })).toHaveAttribute("aria-selected", "true");
@@ -73,14 +73,14 @@ for (const width of [1440, 390]) {
         await page.goBack();
         await expect(page).toHaveURL(list);
         await page.goForward();
-        await expect(page.locator("canvas").first()).toBeVisible();
+        await expect(page.getByRole("group", { name: /^Topology of/ })).toBeVisible();
         await view.getByRole("tab", { name: "List" }).click();
         await expect(page).toHaveURL(list);
         await expect(page.getByTestId("hosts-table").getByText("web-fra-01").first()).toBeVisible();
 
         // A bookmark and the command palette open it too.
         await page.goto(`${P}/hosts/topology`);
-        await expect(page.locator("canvas").first()).toBeVisible();
+        await expect(page.getByRole("group", { name: /^Topology of/ })).toBeVisible();
         await page.goto(`${P}/hosts`);
         // The page listens for the key once it is there.
         await expect(page.getByTestId("hosts-table")).toBeVisible();

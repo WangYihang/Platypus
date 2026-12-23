@@ -41,6 +41,7 @@ type AgentLinkService struct {
 	trackedID uint64
 
 	displacedLinks displacedLinks // link_displaced.go
+	rates          linkRates      // link_traffic.go
 }
 
 // LinkPresence hears this replica's link registrations (#425).
