@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 // The download of an archive goes to disk through showSaveFilePicker where that exists,

@@ -29,12 +29,13 @@ import (
 // WebSocket of the CLI; each connection in it is a stream here and one to
 // the agent.
 
+// TunnelCheckInterval is shorter than that of a terminal: with no longest
+// life, the check is the only sure end of a busy tunnel. Tests set it.
+var TunnelCheckInterval = 10 * time.Second
+
 const (
-	// A tunnel is checked more often than a terminal: with no longest life,
-	// this is the only sure end of a busy one.
-	tunnelCheckInterval = 10 * time.Second
-	tunnelCheckTimeout  = 5 * time.Second
-	tunnelUnknownFor    = 30 * time.Second
+	tunnelCheckTimeout = 5 * time.Second
+	tunnelUnknownFor   = 30 * time.Second
 
 	// Both on this replica. A user's tunnels to one host share the first.
 	maxTunnelUserConns = 128 // of one user through one host
@@ -240,7 +241,7 @@ func (s *Service) newTunnel(row *storage.Tunnel, host *storage.Host, caller *Cal
 	t.allowed = func(ctx context.Context) error { return s.mayStillUse(ctx, &t.caller, authz.TunnelsOpen, host) }
 	every := s.accessRecheck
 	if every <= 0 {
-		every = tunnelCheckInterval
+		every = TunnelCheckInterval
 	}
 	t.hostAccess = &hostAccess{check: t.check, every: every, timeout: tunnelCheckTimeout, unknownFor: tunnelUnknownFor, now: t.poke}
 	t.log = newTunnelLog(s.db, func() activity.Input {

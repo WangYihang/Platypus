@@ -87,7 +87,7 @@ test("an upload goes on after the server was killed and started again", async ({
     await upload(page);
     await untilSent(before, 30 * MiB);
     killBackend();
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(1_500); // the server is away for so long
     await restartBackend();
     await expectArrived(page);
     expect(line.sent() - before).toBeLessThan(SIZE + PART + 2 * MiB);
@@ -136,7 +136,7 @@ test("a paused upload sends nothing until it is continued", async ({ page }) => 
     await rowOf(page).getByRole("button", { name: "Pause" }).click();
     await expect(rowOf(page)).toContainText("Paused");
     const paused = line.sent();
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // time to send something, which must not happen
     expect(line.sent() - paused).toBeLessThan(64 * 1024); // the page's own requests
     await rowOf(page).getByRole("button", { name: "Continue" }).click();
     await expectArrived(page);

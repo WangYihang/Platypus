@@ -242,7 +242,8 @@ test.describe("on a phone", () => {
         ]) {
             await page.goto(P + path);
             await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-            await page.waitForTimeout(300);
+            await page.waitForLoadState("networkidle");
+            await expect(page.locator("[data-slot=skeleton]")).toHaveCount(0);
             const wide = await page.evaluate(() => {
                 const scrolled = (el: Element | null) => (el ? el.scrollWidth - el.clientWidth : 0);
                 return Math.max(

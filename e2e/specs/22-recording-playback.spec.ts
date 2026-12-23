@@ -105,7 +105,6 @@ test.describe("recording playback", () => {
                     .getByRole("alertdialog")
                     .getByRole("button", { name: "Close terminal" })
                     .click();
-                await page.waitForTimeout(1500);
 
                 // Open Audit > Recordings, find the just-completed
                 // recording, click Preview. Capture the cast bytes
@@ -122,7 +121,12 @@ test.describe("recording playback", () => {
                     } catch {}
                 });
                 // Post-2466550 IA: /audit/recordings → /activity/recordings.
-                await page.goto(`${origin}/projects/default/activity/recordings`);
+                // The server completes the recording soon after the terminal
+                // is closed; until then the newest one is still running.
+                await expect(async () => {
+                    await page.goto(`${origin}/projects/default/activity/recordings`);
+                    await expect(page.getByRole("row").nth(1)).toContainText("completed", { timeout: 2_000 });
+                }).toPass({ timeout: 15_000 });
                 await expect(page.getByRole("link", { name: "Recordings", exact: true })).toBeVisible();
                 // exact: true matters. Each card also mounts a
                 // thumbnail button labelled "Preview recording", and a

@@ -21,19 +21,22 @@ test("a shell in a low window has the rows and columns its pane shows", async ({
         const [, rows, cols] = answer.exec((await shown.textContent())!)!;
         return { rows: Number(rows), cols: Number(cols), pane: await shown.locator("> div").count() };
     };
+    /** The shell learns of a new size a moment after the pane has it. */
+    const resized = async (mark: string, columns: number) => {
+        let tries = 0;
+        await expect(async () => {
+            const now = await sizes(`${mark}${tries++}`);
+            expect(now.rows).toBe(now.pane);
+            expect(now.cols).toBeLessThan(columns);
+        }).toPass({ timeout: 15_000 });
+    };
     const low = await sizes("low");
     expect(low.pane).toBeLessThan(10);
     expect(low.rows).toBe(low.pane);
 
     await page.setViewportSize({ width: 800, height: 520 });
-    await page.waitForTimeout(500);
-    const narrower = await sizes("narrower");
-    expect(narrower.rows).toBe(narrower.pane);
-    expect(narrower.cols).toBeLessThan(low.cols);
+    await resized("n", low.cols);
 
     await page.setViewportSize({ width: 320, height: 520 });
-    await page.waitForTimeout(500);
-    const phone = await sizes("p");
-    expect(phone.rows).toBe(phone.pane);
-    expect(phone.cols).toBeLessThan(40);
+    await resized("p", 40);
 });

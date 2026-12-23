@@ -63,7 +63,7 @@ for (const [what, search, asked] of [
 
         release();
         await expect(page.getByTestId("hosts-table")).toBeVisible();
-        await page.waitForTimeout(1500);
+        await page.waitForTimeout(1500); // time to ask again, which must not happen
         expect(lists).toHaveLength(1);
     });
 }
@@ -80,7 +80,7 @@ test("the fonts wait for the page's data on a first visit, and come at once on t
     });
     await page.goto(HOSTS);
     await expect(page.getByRole("heading", { name: "Hosts", level: 1 })).toBeVisible();
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(1500); // time to ask for fonts, which must not happen
     expect(fonts).toBe(0);
     release();
     await expect.poll(() => geist(page)).toEqual(["Geist", "Geist Mono"]);
@@ -107,7 +107,7 @@ for (const width of [1440, 390]) {
         await page.goto(HOSTS);
         await expect(page.getByTestId("hosts-table")).toBeVisible();
         await page.waitForLoadState("domcontentloaded");
-        await page.waitForTimeout(1000);
+        await page.waitForTimeout(1000); // whatever else moves lines is over by then
         const heights = () =>
             page.evaluate(() =>
                 [...document.querySelectorAll("header, main h1, [role=tab], [data-testid=hosts-table]")].map((e) => {
@@ -147,9 +147,9 @@ test("a terminal opened before its font measures its cells again when it is ther
     const wide = await columns("a=");
     release();
     await expect.poll(() => geist(page)).toEqual(["Geist", "Geist Mono"]);
-    await page.waitForTimeout(500);
-    const right = await columns("b=");
-    expect(right).toBeGreaterThan(wide);
+    let right = 0;
+    let tries = 0;
+    await expect.poll(async () => (right = await columns(`b${tries++}=`))).toBeGreaterThan(wide);
 
     // As many as a terminal has that opens with the font there.
     await page.getByRole("button", { name: /^New terminal/ }).first().click();
