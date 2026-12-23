@@ -49,6 +49,9 @@ capabilities:
       # sshd_config and its includes, public host keys, the modes of the
       # private ones, and AuthorizedKeysFile /etc/ssh/authorized_keys/%u.
       - /etc/ssh
+      # /etc/ssh/sshd_config.d has a link to it on Arch Linux; it sets
+      # AuthorizedKeysCommand.
+      - /usr/lib/systemd/sshd_config.d/20-systemd-userdb.conf
       # Included by /etc/ssh/sshd_config.d/50-redhat.conf; a literal
       # entry also covers the file this symlink points to.
       - /etc/crypto-policies/back-ends/opensshserver.config

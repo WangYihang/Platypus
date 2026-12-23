@@ -1619,6 +1619,7 @@ mod tests {
         let want = [
             "etc/passwd",
             "etc/ssh",
+            "usr/lib/systemd/sshd_config.d/20-systemd-userdb.conf",
             "etc/crypto-policies/back-ends/opensshserver.config",
             "hom?",
             "home/*",
