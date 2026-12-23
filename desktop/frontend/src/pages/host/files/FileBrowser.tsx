@@ -37,7 +37,7 @@ import { allowedChanges, menuTargetsOf, targetMenuProps } from "./listingMenu";
 import { entryNameAt } from "./useRowDropTarget";
 import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
-import { trashTargetPath, TRASH_ROOT } from "./trash";
+import { trashRootFor, trashTargetPath } from "./trash";
 import {
     ArchiveFormat,
     archiveExtension,
@@ -402,7 +402,7 @@ export default function FileBrowser({
             // similar failures here; the rename below will surface
             // any real problem (permissions, cross-device, …).
             try {
-                await Mkdir(projectID, sessionHash, TRASH_ROOT, true, 0o700);
+                await Mkdir(projectID, sessionHash, trashRootFor(dir.path), true, 0o700);
             } catch {
                 // Swallow. If the rename can't proceed we'll catch it
                 // on the next call and show a useful error.
@@ -416,7 +416,7 @@ export default function FileBrowser({
                         projectID,
                         sessionHash,
                         joinPath(dir.path, entry.name),
-                        trashTargetPath(entry.name),
+                        trashTargetPath(dir.path, entry.name),
                     );
                 } else {
                     await DeleteFile(

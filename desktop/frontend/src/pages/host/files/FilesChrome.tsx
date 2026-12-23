@@ -43,6 +43,7 @@ import Crumb from "./Crumb";
 import { normalizePath } from "./paths";
 import { quickPathsForHost } from "./quickPaths";
 import type { FileSortId } from "./sortEntries";
+import { trashRootFor } from "./trash";
 import CheckboxLabel from "@/components/CheckboxLabel";
 
 interface Props {
@@ -140,6 +141,7 @@ export default function FilesChrome({
 
     // Path-input mode: replaces the breadcrumb with an editable input
     // (Cmd+L / click-the-pencil). Submitting cd's; Escape cancels.
+    const trash = trashRootFor(currentPath);
     const [pathInputOpen, setPathInputOpen] = useState(false);
     const [pathInputValue, setPathInputValue] = useState(currentPath);
     const pathInputRef = useRef<HTMLInputElement | null>(null);
@@ -551,7 +553,8 @@ export default function FilesChrome({
                                         Move to Trash on delete
                                     </span>
                                     <span className="block text-xs text-muted-foreground">
-                                        Renames into /tmp/.platypus-trash instead of unlinking. Cleared on host reboot.
+                                        Renames into {trash} instead of unlinking.
+                                        {trash.startsWith("/tmp/") && " Cleared on host reboot."}
                                     </span>
                                 </span>
                             </CheckboxLabel>
