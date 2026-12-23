@@ -4,13 +4,16 @@ let used: HTMLElement[] = [];
 const REMEMBERED = 10;
 const CONTROLS = "button, a[href], input, textarea, select, [tabindex]";
 
-function remember(e: Event) {
-    const control = (e.target as Element | null)?.closest?.<HTMLElement>(CONTROLS);
+function remember({ target }: { target: EventTarget | null }) {
+    const control = (target as Element | null)?.closest?.<HTMLElement>(CONTROLS);
     if (!control) return;
     used = [...used.filter((el) => el.isConnected && el !== control), control].slice(-REMEMBERED);
 }
 document.addEventListener("focusin", remember, { capture: true });
 document.addEventListener("pointerdown", remember, { capture: true });
+// An open menu takes the focus back before its "focusin". What was to get it,
+// such as a terminal opened from the menu, has it once the menu has closed.
+document.addEventListener("focusout", (e) => remember({ target: e.relatedTarget }), { capture: true });
 
 /** The control used last that is still there, outside of `except`. */
 export function lastUsed(except?: Element | null): HTMLElement | null {
@@ -19,7 +22,8 @@ export function lastUsed(except?: Element | null): HTMLElement | null {
 
 /** focusOr gives the keyboard to an element, or to the page if it is gone. */
 export function focusOr(el: HTMLElement | null | undefined) {
-    if (el?.isConnected) el.focus();
+    // Without a jump of the page, like Radix.
+    if (el?.isConnected) el.focus({ preventScroll: true });
     // It may be hidden or disabled by now.
     if (!el || document.activeElement !== el) document.getElementById("main")?.focus();
 }
@@ -31,4 +35,11 @@ export function focusOr(el: HTMLElement | null | undefined) {
 export function onCloseAutoFocus(e: Event) {
     e.preventDefault();
     focusOr(lastUsed());
+}
+
+// The same for a menu. If what it was opened from is gone, as after a link
+// in the menu, the page gets the focus and not what was used before.
+export function onMenuCloseAutoFocus(e: Event) {
+    e.preventDefault();
+    focusOr(used.findLast((el) => !el.closest("[role=menu]")));
 }
