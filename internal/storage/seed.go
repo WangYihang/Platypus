@@ -51,20 +51,28 @@ func EnsureSystemUser(ctx context.Context, db *DB) (string, error) {
 // path in handler_auth_v1 still runs its own GetBySlug guard but now
 // always finds this row and skips creation.
 func EnsureDefaultProject(ctx context.Context, db *DB, createdBy string) (*Project, error) {
-	if existing, err := db.Projects().GetByID(ctx, DefaultProjectID); err == nil {
-		return existing, nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return nil, fmt.Errorf("storage: lookup default project: %w", err)
+	slug := "default"
+	// Once this project was deleted, another may have its slug.
+	for n := 2; ; n++ {
+		if existing, err := db.Projects().GetByID(ctx, DefaultProjectID); err == nil {
+			return existing, nil
+		} else if !errors.Is(err, ErrNotFound) {
+			return nil, fmt.Errorf("storage: lookup default project: %w", err)
+		}
+		p := &Project{
+			ID:        DefaultProjectID,
+			Name:      "Default",
+			Slug:      slug,
+			CreatedAt: time.Now().UTC(),
+			CreatedBy: createdBy,
+		}
+		err := db.Projects().Create(ctx, p)
+		if err == nil {
+			return p, nil
+		}
+		if !IsUniqueViolation(err) {
+			return nil, fmt.Errorf("storage: create default project: %w", err)
+		}
+		slug = fmt.Sprintf("default-%d", n)
 	}
-	p := &Project{
-		ID:        DefaultProjectID,
-		Name:      "Default",
-		Slug:      "default",
-		CreatedAt: time.Now().UTC(),
-		CreatedBy: createdBy,
-	}
-	if err := db.Projects().Create(ctx, p); err != nil {
-		return nil, fmt.Errorf("storage: create default project: %w", err)
-	}
-	return p, nil
 }

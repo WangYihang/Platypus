@@ -80,6 +80,31 @@ func TestEnsureDefaultProject_FKAndIdempotent(t *testing.T) {
 	}
 }
 
+// The default project was deleted and another took its slug: it comes back
+// under the next free one, and the server starts.
+func TestEnsureDefaultProject_SlugTaken(t *testing.T) {
+	db := storage.OpenTestDB(t, ":memory:")
+	ctx := context.Background()
+	sysID, err := storage.EnsureSystemUser(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, slug := range []string{"default", "default-2"} {
+		if err := db.Projects().Create(ctx, &storage.Project{ID: "of-" + slug, Name: slug, Slug: slug, CreatedBy: sysID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 { // two starts
+		p, err := storage.EnsureDefaultProject(ctx, db, sysID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.ID != storage.DefaultProjectID || p.Slug != "default-3" {
+			t.Errorf("project %q with slug %q, want %q with default-3", p.ID, p.Slug, storage.DefaultProjectID)
+		}
+	}
+}
+
 // The bootstrap endpoint uses Users().Count() > 0 to decide whether
 // the admin has been created yet. Seeding the system user must not
 // flip that check — if it did, the /bootstrap tab would 409 on a

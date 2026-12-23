@@ -812,6 +812,9 @@ What to do before you upgrade, and what is new, in short:
   values, with the host online.
 - (web, api) The settings of the project that cannot be deleted say so and why:
   its button is off. `GET /projects` marks it with `signs_server_certificate`.
+- (server) The server starts when *Default* was deleted, which `--listen-plain`
+  allows, and another project took its slug. *Default* comes back at every
+  start, now with the next free slug, such as `default-2`.
 - (plugins) *Packages*, reports and comparisons of Debian and Ubuntu hosts no
   longer list packages that were removed but left their configuration files
   ("rc" in `dpkg -l`) as installed.
