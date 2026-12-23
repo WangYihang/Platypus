@@ -2,7 +2,7 @@ import { authFetch, authJSON } from "../auth";
 import { auditAPI } from "./audits";
 import { type Page, pagePath } from "./paging";
 
-export type MachineState = "agent" | "expected" | "other_project" | "router" | "host_address" | "no_agent";
+export type MachineState = "agent" | "expected" | "on_server" | "router" | "host_address" | "no_agent";
 
 export interface MachineAddress {
     address: string;

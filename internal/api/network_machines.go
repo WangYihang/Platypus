@@ -98,14 +98,14 @@ func (h *HostsHandler) RefreshHostNeighbours(c *gin.Context) {
 // @Description One page of the machines that hosts of the project spoke to on their networks, by
 // @Description MAC: addresses, when and by which host it was seen, and its state, the first that
 // @Description applies of agent (a host of the project has the MAC), expected (someone marked it),
-// @Description other_project (a host of another project has it), router, host_address (a host has
+// @Description on_server (the server knows it as a host, but not in this project), router, host_address (a host has
 // @Description its address but another MAC) and no_agent. Machines that did not speak to a host
 // @Description lately are not in it. Needs inventory:read.
 // @ID          list_network_machines
 // @Tags        inventory
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       state  query []string false "agent | expected | other_project | router | host_address | no_agent; may be repeated" collectionFormat(multi)
+// @Param       state  query []string false "agent | expected | on_server | router | host_address | no_agent; may be repeated" collectionFormat(multi)
 // @Param       q      query string false "Part of the MAC, of an address or of the note"
 // @Param       sort   query string false "last_seen (default) | first_seen"
 // @Param       desc   query bool   false "Largest first, with sort"

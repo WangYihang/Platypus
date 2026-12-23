@@ -43,7 +43,7 @@ const machines = (): Machine[] => [
     machine("1f", "no_agent", 5 * 60, ["192.0.2.31", "2001:db8:12::31"], { seen_by: [web, cache], seen_by_total: 2 }),
     machine("20", "expected", 2 * HOUR, ["192.0.2.32"], { note: "Printer, 2nd floor", marked_by: "ada", marked_at_unix: now() - 12 * DAY }),
     { ...machine("", "no_agent", 3 * HOUR, ["192.0.2.140"], { made_up: true, first_seen_unix: now() - DAY }), mac: "02:00:5e:00:53:8c" },
-    machine("2a", "other_project", 5 * HOUR, ["192.0.2.42"]),
+    machine("2a", "on_server", 5 * HOUR, ["192.0.2.42"]),
     machine("33", "host_address", 9 * HOUR, ["192.0.2.51"], { host_id: "host-web", host_name: web.name, seen_by: [cache] }),
     machine("44", "no_agent", 3 * DAY, Array.from({ length: 30 }, (_, i) => `198.51.100.${i + 1}`)),
 ];

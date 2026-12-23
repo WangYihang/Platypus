@@ -1071,7 +1071,7 @@ Each machine is one row, by its MAC, with the first of these that applies:
 |---|---|
 | `agent` | the MAC is that of a host of the project; hidden until you ask for it |
 | `expected` | someone marked it, with a note such as "printer, 2nd floor" (`hosts:annotate`) |
-| `other_project` | the MAC is that of a host of another project; which one is not said |
+| `on_server` | shown as *Known to this server*: the MAC is that of a host that is not in this project. Which host, and of which project, is not said to anyone |
 | `router` | hosts send packets for other networks through it |
 | `host_address` | a host of the project has its IP address, but reported another MAC |
 | `no_agent` | nothing else applies |

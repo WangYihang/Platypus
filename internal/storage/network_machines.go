@@ -15,8 +15,9 @@ const (
 	MachineAgent = "agent"
 	// MachineExpected: someone knows what it is.
 	MachineExpected = "expected"
-	// MachineOtherProject: its MAC is one of a host of another project.
-	MachineOtherProject = "other_project"
+	// MachineOnServer: its MAC is one of a host of another project. That is all
+	// the project learns: not which host, or which project.
+	MachineOnServer = "on_server"
 	// MachineRouter: it passes packets on, or has the MAC of a virtual router.
 	MachineRouter = "router"
 	// MachineHostAddress: a host of the project has its address, but another
@@ -27,7 +28,7 @@ const (
 )
 
 // MachineStates are all states, in that order.
-var MachineStates = []string{MachineAgent, MachineExpected, MachineOtherProject, MachineRouter, MachineHostAddress, MachineUnknown}
+var MachineStates = []string{MachineAgent, MachineExpected, MachineOnServer, MachineRouter, MachineHostAddress, MachineUnknown}
 
 const (
 	// MaxNetworkMachines is how many a project keeps; no more are added then.
@@ -183,7 +184,7 @@ const addressesOfProject = `(SELECT a.address FROM host_addresses a JOIN hosts h
 var machineState = `CASE
 	WHEN m.mac IN ` + addressesOfProject + ` THEN '` + MachineAgent + `'
 	WHEN m.expected = 1 THEN '` + MachineExpected + `'
-	WHEN m.mac IN ` + addressesOf + ` THEN '` + MachineOtherProject + `'
+	WHEN m.mac IN ` + addressesOf + ` THEN '` + MachineOnServer + `'
 	WHEN m.router = 1 OR m.mac LIKE '00:00:5e:00:01:%' OR m.mac LIKE '00:00:5e:00:02:%' THEN '` + MachineRouter + `'
 	WHEN m.mac IN (SELECT n.mac FROM network_machine_addresses n JOIN network_machines x ON x.project_id = n.project_id AND x.mac = n.mac
 		WHERE n.project_id = ? AND n.last_seen_unix >= x.last_seen_unix - ` + strconv.Itoa(lately) + `

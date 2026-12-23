@@ -74,7 +74,7 @@ func TestNetworkMachines_States(t *testing.T) {
 		t.Errorf("mark in another project: %v", err)
 	}
 	want := map[string]string{
-		"52:54:00:00:00:02": storage.MachineAgent, "52:54:00:00:00:03": storage.MachineOtherProject,
+		"52:54:00:00:00:02": storage.MachineAgent, "52:54:00:00:00:03": storage.MachineOnServer,
 		// Archived: nothing runs there any more, as far as is known.
 		"52:54:00:00:00:04": storage.MachineUnknown,
 		"52:54:00:00:00:05": storage.MachineHostAddress, "52:54:00:00:00:06": storage.MachineRouter, "00:00:5e:00:01:07": storage.MachineRouter,

@@ -15,7 +15,7 @@ export const STATES: Record<MachineState, { label: string; tone?: Tone; means: s
         means: "A host of this project has its IP address, but reported another MAC: probably that host, or one that took its address over.",
     },
     router: { label: "Router", means: "Hosts send packets for other networks through it." },
-    other_project: { label: "In another project", means: "It is a host of another project on this server." },
+    on_server: { label: "Known to this server", means: "The server knows it as a host, but not in this project." },
     expected: { label: "Expected", means: "Someone marked it as known, so it needs no agent." },
     agent: { label: "Has an agent", tone: "success", means: "It is a host of this project." },
 };

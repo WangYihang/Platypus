@@ -2,13 +2,19 @@ package neighbours
 
 import (
 	"encoding/binary"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/WangYihang/Platypus/internal/link"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // message is an entry as the kernel sends it.
@@ -137,5 +143,14 @@ func TestOnCards(t *testing.T) {
 	}
 	if got, left = onCards(slices.Repeat(list[:1], maxNeighbours+3), map[int]string{2: "eth0"}, nil); len(got) != maxNeighbours || left != 3 {
 		t.Errorf("%d kept, %d left out", len(got), left)
+	}
+}
+
+// TestAnswerFitsAFrame: the largest answer leaves half of a frame free.
+func TestAnswerFitsAFrame(t *testing.T) {
+	entry := neighbour{index: 2, address: net.ParseIP("2001:db8:1234:5678:9abc:def1:2345:6789"), mac: net.HardwareAddr{0x52, 0x54, 0, 1, 2, 3}, age: math.MaxUint32, router: true}
+	list, left := onCards(slices.Repeat([]neighbour{entry}, 2*maxNeighbours), map[int]string{2: strings.Repeat("e", 15)}, nil)
+	if size := proto.Size(&v2pb.NeighboursResponse{Neighbours: list, LeftOut: left}); size > link.FrameMaxBytes/2 {
+		t.Errorf("%d bytes", size)
 	}
 }

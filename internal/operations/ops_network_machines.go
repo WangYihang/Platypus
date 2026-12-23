@@ -108,7 +108,7 @@ func (s *Service) knownMachines(ctx context.Context, projectID string, machines 
 // NetworkMachinesRequest pages the machines a project knows from its hosts.
 type NetworkMachinesRequest struct {
 	Project string   `json:"project"`
-	States  []string `json:"states,omitempty" jsonschema:"Only machines with one of these states: agent, expected, other_project, router, host_address, no_agent. Omit for all."`
+	States  []string `json:"states,omitempty" jsonschema:"Only machines with one of these states: agent, expected, on_server, router, host_address, no_agent. Omit for all."`
 	Query   string   `json:"query,omitempty" jsonschema:"Case-insensitive part of the MAC, an address or the note."`
 	SortBy
 	ListPage

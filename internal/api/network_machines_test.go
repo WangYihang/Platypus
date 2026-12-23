@@ -118,6 +118,25 @@ func TestREST_NetworkMachines(t *testing.T) {
 		do(viewer, "GET", "/network-machines"+bad, nil, 400, nil)
 	}
 
+	// Of a host in another project only that the server knows it, also to who may
+	// see that project.
+	far := seedHostForSecurityTest(t, db, seedProjectForAPITest(t, db, "secret-project", admin), "secret-host")
+	if _, err := db.ExecContext(ctx, `INSERT INTO host_addresses (host_id, address) VALUES (?, '02:00:00:00:00:03'), (?, '192.0.2.3')`, far.ID, far.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, who := range []*user.User{viewer, admin} {
+		for _, path := range []string{"/network-machines?state=on_server", hostPath + "/neighbours/items?q=192.0.2.3"} {
+			raw := do(who, "GET", path, nil, 200, nil)
+			if !strings.Contains(raw, `"state":"on_server"`) || strings.Contains(raw, "secret") || strings.Contains(raw, far.ID) || strings.Contains(raw, far.ProjectID) {
+				t.Errorf("%s %s: %s", who.Username, path, raw)
+			}
+		}
+		list = operations.NetworkMachines{}
+		if raw := do(who, "GET", "/network-machines?q=secret", nil, 200, &list); len(list.Machines) != 0 {
+			t.Errorf("found by the name of the other host: %s", raw)
+		}
+	}
+
 	// A container sees no card, and that is said.
 	answer = &v2pb.NeighboursResponse{NoCard: true}
 	if do(admin, "POST", hostPath+"/neighbours/refresh", nil, 200, &refreshed); refreshed.Items != 0 || !strings.Contains(strings.Join(refreshed.IncompleteReasons, ""), "no network card") {

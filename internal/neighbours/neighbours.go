@@ -42,7 +42,7 @@ type Known struct {
 	MadeUp bool `json:"made_up,omitempty" jsonschema:"Software chose the MAC: a virtual machine, a container, or a phone that hides its own."`
 	// State is one of storage.MachineStates, or empty for a machine that the
 	// project no longer keeps.
-	State string `json:"state,omitempty" enums:"agent,expected,other_project,router,host_address,no_agent" jsonschema:"The first that applies: agent (a host of the project), expected (someone marked it), other_project (a host of another project), router, host_address (a host has its IP address but another MAC), no_agent."`
+	State string `json:"state,omitempty" enums:"agent,expected,on_server,router,host_address,no_agent" jsonschema:"The first that applies: agent (a host of the project), expected (someone marked it), on_server (the server knows it as a host, but not in this project), router, host_address (a host has its IP address but another MAC), no_agent."`
 	// HostID and HostName are the host with its MAC or, for host_address, with
 	// its address.
 	HostID   string `json:"host_id,omitempty"`

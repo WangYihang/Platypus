@@ -16493,7 +16493,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "One page of the machines that hosts of the project spoke to on their networks, by\nMAC: addresses, when and by which host it was seen, and its state, the first that\napplies of agent (a host of the project has the MAC), expected (someone marked it),\nother_project (a host of another project has it), router, host_address (a host has\nits address but another MAC) and no_agent. Machines that did not speak to a host\nlately are not in it. Needs inventory:read.",
+                "description": "One page of the machines that hosts of the project spoke to on their networks, by\nMAC: addresses, when and by which host it was seen, and its state, the first that\napplies of agent (a host of the project has the MAC), expected (someone marked it),\non_server (the server knows it as a host, but not in this project), router, host_address (a host has\nits address but another MAC) and no_agent. Machines that did not speak to a host\nlately are not in it. Needs inventory:read.",
                 "produces": [
                     "application/json"
                 ],
@@ -16516,7 +16516,7 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "multi",
-                        "description": "agent | expected | other_project | router | host_address | no_agent; may be repeated",
+                        "description": "agent | expected | on_server | router | host_address | no_agent; may be repeated",
                         "name": "state",
                         "in": "query"
                     },
@@ -20333,7 +20333,7 @@ const docTemplate = `{
                     "enum": [
                         "agent",
                         "expected",
-                        "other_project",
+                        "on_server",
                         "router",
                         "host_address",
                         "no_agent"
@@ -24937,7 +24937,7 @@ const docTemplate = `{
                     "enum": [
                         "agent",
                         "expected",
-                        "other_project",
+                        "on_server",
                         "router",
                         "host_address",
                         "no_agent"
