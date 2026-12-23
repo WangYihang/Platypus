@@ -152,8 +152,8 @@ In `internal`, besides `agent`:
 - connections: `link`, `mesh`, `core`, `session`, `cluster`, `drain`
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
-  `gitrepos`, `hardware`, `neighbours`, `networksecurity`, `packageaudit`,
-  `sshaudit` hold one kind each
+  `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
+  `networksecurity`, `packageaudit`, `sshaudit` hold one kind each
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `server`, `plugincompat`, `resumable`, `releases`,

@@ -144,18 +144,20 @@ func (g *gathered) gather(
 		var raw json.RawMessage
 		req := map[string]any{"cursor": cursor, "max_items": gatherPageMaxItems, "max_bytes": pageMaxBytes}
 		if err := CallPluginJSON(ctx, svc, agentID, pluginID, method, req, &raw); err != nil {
-			return "", false, err
+			return "", false, oldPlugin(pluginID, err)
 		}
 		var pg gatherPage
 		err := json.Unmarshal(raw, &pg)
 		if err == nil {
 			err = g.addPage(&pg)
 		}
-		if err == nil && each != nil {
-			err = each(raw)
-		}
 		if err != nil {
 			return "", false, fmt.Errorf("decode %s: %w", method, err)
+		}
+		if each != nil {
+			if err := each(raw); err != nil {
+				return "", false, err
+			}
 		}
 		if g.seenBytes > 2*g.limits.bytes && !pg.Done {
 			tooMuch = fmt.Sprintf("stopped at more than %d MiB", 2*g.limits.bytes>>20)

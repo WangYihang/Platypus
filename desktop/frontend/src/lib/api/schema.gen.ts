@@ -267,7 +267,7 @@ export interface AlertChannelsPage {
 
 export interface AlertCollecting {
     /** Kinds are inventory kinds, without those the policy turns off. */
-    kinds: ("environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours")[];
+    kinds: ("environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups")[];
     until_ms: number;
 }
 
@@ -301,7 +301,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -336,7 +336,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
     params?: Params;
     scope?: AlertScope;
 }
@@ -357,7 +357,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -421,7 +421,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
     last_seen_at_ms: number;
     opened_at_ms: number;
     project_id: string;
@@ -469,6 +469,32 @@ export interface ArchiveRequestBody {
     follow_symlinks?: boolean;
     format?: string;
     paths: string[];
+}
+
+export interface Array {
+    action?: string;
+    devices?: number;
+    kind: string;
+    level?: string;
+    members?: ArrayMember[];
+    mismatches?: number;
+    missing?: number;
+    name: string;
+    progress_percent?: number;
+    state?: string;
+    uuid?: string;
+}
+
+export interface ArrayMember {
+    errors?: number;
+    name: string;
+    state?: string;
+}
+
+export interface Attribute {
+    id?: number;
+    name: string;
+    value: string;
 }
 
 export interface AuditFlag {
@@ -632,6 +658,34 @@ export interface AuditItemsPart {
     incomplete: boolean;
     incomplete_reasons?: string[];
     items: Part[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsService {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: Service[];
     masked_values?: number;
     next_cursor?: string;
     /**
@@ -992,6 +1046,114 @@ export interface AvailableCheckResponse {
     id: string;
     references?: string[];
     title?: string;
+}
+
+export interface Backup {
+    description?: string;
+    detail?: string;
+    /** Files are the newest ones, the newest first. */
+    files?: NewestFile[];
+    /** Found: the directory or unit was here once. */
+    found?: boolean;
+    is_dir?: boolean;
+    links?: number;
+    matched?: number;
+    message?: string;
+    /** NewestUnix is the time of the newest file or of the last good run. */
+    newest_unix?: number;
+    problem?: "backup_missing" | "backup_old" | "backup_empty" | "backup_small";
+    remediation?: string;
+    since_unix: number;
+    state: "good" | "problem" | "unchecked" | "absent";
+    /** Target is the path or unit that was looked at. */
+    target: string;
+    /** Title, Description and Remediation are those of Problem's rule. They are not stored. */
+    title?: string;
+    /** UsualSize is the median of the files before. */
+    usual_size?: number;
+    why?: "over_limit" | "unreadable" | "invalid" | "future" | "plugin" | "no_services" | "no_results" | "no_run";
+}
+
+export interface BackupCheck {
+    /** AgeOnly: the size says nothing, as with a file that only marks a run. */
+    age_only?: boolean;
+    id: string;
+    max_age_sec: number;
+    min_size?: number;
+    name: string;
+    /** Path or Unit is set, the other is empty. */
+    path?: string;
+    /** Tag has the hosts it applies to: a key, or key=value. Empty: all hosts. */
+    tag?: string;
+    unit?: string;
+    updated_at_unix: number;
+    updated_by?: string;
+}
+
+export interface BackupCheckHost {
+    /** CheckedAtUnix is when the host was last looked at. */
+    checked_at_unix?: number;
+    host_id: string;
+    hostname: string;
+    result?: Backup;
+    state?: "good" | "problem" | "unchecked" | "absent" | "stale";
+}
+
+export interface BackupCheckHosts {
+    cut?: InventoryCut;
+    hosts: BackupCheckHost[];
+    next_cursor?: string;
+}
+
+export interface BackupCheckPreview {
+    hosts: BackupCheckHost[];
+    hosts_total: number;
+}
+
+export interface BackupCheckView {
+    /** AgeOnly: the size says nothing, as with a file that only marks a run. */
+    age_only?: boolean;
+    hosts: number;
+    id: string;
+    max_age_sec: number;
+    min_size?: number;
+    name: string;
+    /** Path or Unit is set, the other is empty. */
+    path?: string;
+    /** States counts them. */
+    states: Record<string, number>;
+    /** Tag has the hosts it applies to: a key, or key=value. Empty: all hosts. */
+    tag?: string;
+    unit?: string;
+    updated_at_unix: number;
+    updated_by?: string;
+}
+
+export interface BackupChecks {
+    /** CanEdit says whether the caller may change them. */
+    can_edit: boolean;
+    checks: BackupCheckView[];
+    max_checks: number;
+}
+
+export interface BackupFile {
+    made_at_unix: number;
+    path: string;
+    size: number;
+}
+
+export interface BackupFiles {
+    check: BackupCheck;
+    cut?: InventoryCut;
+    files: BackupFile[];
+    next_cursor?: string;
+}
+
+export interface Body {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
 }
 
 export interface Boot {
@@ -1803,6 +1965,7 @@ export interface DirState {
 }
 
 export interface Disk {
+    health?: Health;
     kind: string;
     mapped_name?: string;
     model?: string;
@@ -1827,6 +1990,100 @@ export interface DiskPartition {
     mountpoint?: string;
     total_bytes?: number;
     used_bytes?: number;
+}
+
+export interface DiskSpaceDeleted {
+    bytes: number;
+    container?: boolean;
+    path: string;
+    pid: number;
+    process: string;
+    processes: number;
+    service?: string;
+}
+
+export interface DiskSpaceDirectory {
+    entries: number;
+    path: string;
+}
+
+export interface DiskSpaceEvent {
+    code?: string;
+    error?: string;
+    progress?: DiskSpaceProgress;
+    result?: DiskSpaceResult;
+}
+
+export interface DiskSpaceFile {
+    bytes: number;
+    path: string;
+}
+
+export interface DiskSpaceFileSystem {
+    device: string;
+    inodes: number;
+    inodes_used: number;
+    mountpoint: string;
+    total_bytes: number;
+    type: string;
+    used_bytes: number;
+}
+
+export interface DiskSpaceKnown {
+    bytes: number;
+    kind: "journal" | "logs" | "package_cache" | "containers" | "container_images" | "container_volumes" | "core_dumps" | "kernels";
+    path: string;
+}
+
+export interface DiskSpaceProgress {
+    bytes: number;
+    directories: number;
+    elapsed_ms: number;
+    files: number;
+}
+
+export interface DiskSpaceResult {
+    agent_is_root: boolean;
+    deleted: DiskSpaceDeleted[];
+    deleted_bytes: number;
+    deleted_files: number;
+    /** Directories counts the mount point too. */
+    directories: number;
+    duration_ms: number;
+    file_system: DiskSpaceFileSystem;
+    files: number;
+    found_bytes: number;
+    known: DiskSpaceKnown[];
+    largest_files: DiskSpaceFile[];
+    most_entries: DiskSpaceDirectory[];
+    searched_at_unix: number;
+    /** SharedBlocks: files share blocks, so the sizes can exceed what is used. */
+    shared_blocks: boolean;
+    stopped_after?: "time" | "directories" | "hard_links";
+    /** Tree is the mount point, or the directory a request asked for. */
+    tree: DiskSpaceTree;
+    unexplained_bytes: number;
+    unreadable_directories: number;
+}
+
+export interface DiskSpaceSearchBody {
+    mountpoint: string;
+}
+
+export interface DiskSpaceSearched {
+    duration_ms: number;
+    searched_at_unix: number;
+    stopped_after?: "time" | "directories" | "hard_links";
+}
+
+export interface DiskSpaceTree {
+    bytes: number;
+    cut?: boolean;
+    directory?: boolean;
+    entries?: DiskSpaceTree[];
+    name: string;
+    others?: number;
+    others_bytes?: number;
 }
 
 export interface DispatchReply {
@@ -1977,6 +2234,16 @@ export interface ExecResponse {
     stdout: string;
 }
 
+export interface ExpectProblemRequest {
+    /** HostID is empty for the problem on every host of the project. */
+    host_id?: string;
+    item: string;
+    kind: "hardware" | "services" | "backups";
+    /** Note says why, at most 500 bytes. */
+    note: string;
+    problem: string;
+}
+
 export interface FileChanges {
     changes: FileVersionView[];
     /**
@@ -2057,6 +2324,17 @@ export interface FileState {
     target?: string;
     type: string;
     uid?: number;
+}
+
+export interface FileSystemSpace {
+    device: string;
+    inodes: number;
+    inodes_used: number;
+    last_search?: DiskSpaceSearched;
+    mountpoint: string;
+    total_bytes: number;
+    type: string;
+    used_bytes: number;
 }
 
 export interface FileVersionView {
@@ -2196,6 +2474,38 @@ export interface GitreposRepository {
     /** Upstream is what the branch follows, such as origin/main. */
     upstream?: string;
     user: string;
+}
+
+export interface Growth {
+    at_unix: number;
+    counter: string;
+    from: number;
+}
+
+export interface Health {
+    attributes?: Attribute[];
+    cable_errors?: number;
+    critical_warning?: number;
+    detail?: string;
+    grew?: Growth[];
+    media_errors?: number;
+    missing?: string;
+    passed?: boolean;
+    pending_sectors?: number;
+    power_on_hours?: number;
+    /**
+     * ReadAtUnix is set for values of an earlier collection, which are kept
+     * while there are no new ones.
+     */
+    read_at_unix?: number;
+    reallocated_sectors?: number;
+    spare_limit_percent?: number;
+    spare_percent?: number;
+    temperature_c?: number;
+    temperature_limit_c?: number;
+    too_hot?: boolean;
+    uncorrectable_sectors?: number;
+    wear_percent?: number;
 }
 
 export interface HeldBackPlugin {
@@ -2364,6 +2674,33 @@ export interface HostAutostartEntries {
     values_hidden_by_mcp?: boolean;
 }
 
+export interface HostBackup {
+    check: BackupCheck;
+    /** Result is missing before the first look. */
+    result?: Backup;
+    /** State is that of Result, stale, or empty before the first look. */
+    state?: "good" | "problem" | "unchecked" | "absent" | "stale";
+}
+
+export interface HostBackups {
+    backups: HostBackup[];
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    policy_mode: "full" | "masked" | "disabled";
+}
+
 export interface HostContainerImages {
     /**
      * Collected: something is stored. False before the first
@@ -2449,6 +2786,14 @@ export interface HostControlProofResponse {
 export interface HostCount {
     hosts: number;
     online: number;
+}
+
+export interface HostDiskSpace {
+    file_systems?: FileSystemSpace[];
+    host_id: string;
+    result?: DiskSpaceResult;
+    /** Unavailable is why the host could not be asked, and cannot be searched. */
+    unavailable?: Body;
 }
 
 export interface HostEnvironmentResult {
@@ -3487,7 +3832,7 @@ export interface InventoryKindStatus {
      * day. 0 when it is not.
      */
     interval_seconds: number;
-    kind: "environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours";
+    kind: "environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups";
     last_attempt_unix: number;
     last_error?: string;
     last_success_unix: number;
@@ -3495,7 +3840,7 @@ export interface InventoryKindStatus {
     /**
      * NextRunUnix is when the scheduler next collects this kind while
      * the host stays online; 0 when it is not scheduled (scheduling
-     * off, kind off by policy, collector held back).
+     * off, kind off by policy, collector held back, no backup check applies).
      */
     next_run_unix: number;
     /** PluginID is the system plugin that collects this kind. */
@@ -4043,6 +4388,12 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewestFile {
+    mtime_unix: number;
+    path: string;
+    size: number;
+}
+
 export interface Node {
     cpus?: string;
     id: number;
@@ -4154,6 +4505,7 @@ export interface Params {
 }
 
 export interface Part {
+    array?: Array;
     boot?: Boot;
     cpu?: CPU;
     dimm?: DIMM;
@@ -4165,7 +4517,7 @@ export interface Part {
     node?: Node;
     pci?: PCI;
     system?: System;
-    type: "boot" | "cpu" | "dimm" | "memory" | "node" | "system" | "pci" | "usb" | "disk" | "module";
+    type: "boot" | "cpu" | "dimm" | "memory" | "node" | "system" | "pci" | "usb" | "array" | "disk" | "module";
     usb?: USB;
 }
 
@@ -4476,6 +4828,57 @@ export interface PrivateKey {
     mode: number;
     path: string;
     uid?: number;
+}
+
+export interface Problem {
+    /** CheckedAtUnix is when it was last seen. */
+    checked_at_unix: number;
+    /** Description and Remediation are those of the rule. */
+    description?: string;
+    detail?: string;
+    expected?: ProblemExpected;
+    first_seen_unix: number;
+    /** HostID is empty for the problem on every host of the project. */
+    host_id?: string;
+    hostname: string;
+    item: string;
+    kind: "hardware" | "services" | "backups";
+    /** Name is what people call Item; empty when a host has only one. */
+    name?: string;
+    problem: string;
+    remediation?: string;
+    severity: "critical" | "high" | "medium" | "low" | "info";
+    title: string;
+}
+
+export interface ProblemCoverage {
+    checked: number;
+    /** Failed: the last attempt did not work, what is listed is of the one before. */
+    failed: number;
+    kind: "hardware" | "services" | "backups";
+    /** Never: nothing is known of these hosts, which is not the same as good. */
+    never: number;
+}
+
+export interface ProblemExpected {
+    everywhere?: boolean;
+    marked_at_unix: number;
+    marked_by: string;
+    note?: string;
+}
+
+export interface Problems {
+    /** AllKinds are those there are. */
+    all_kinds: ("hardware" | "services" | "backups")[];
+    can_mark: boolean;
+    /** Counts, Kinds and Hosts are over all pages and without what is expected. */
+    counts: SeverityCounts;
+    coverage: ProblemCoverage[];
+    expected: number;
+    hosts: number;
+    kinds: Record<string, number>;
+    next_cursor?: string;
+    problems: Problem[];
 }
 
 export interface ProcessInfo {
@@ -4950,6 +5353,11 @@ export interface Restart {
     state: "needed" | "not_needed" | "not_known";
 }
 
+export interface Restarts {
+    count: number;
+    seen_at_unix: number;
+}
+
 export interface ResumableJobResponse {
     agent_id: string;
     created_at_ms: number;
@@ -5118,6 +5526,17 @@ export interface SSHKeyView {
     user?: string;
 }
 
+export interface SaveBackupCheckRequest {
+    age_only?: boolean;
+    max_age_sec: number;
+    min_size?: number;
+    name: string;
+    /** Path or Unit is set, not both. */
+    path?: string;
+    tag?: string;
+    unit?: string;
+}
+
 export interface ScanRequestBody {
     follow_symlinks?: boolean;
     paths: string[];
@@ -5255,6 +5674,31 @@ export interface ServerInfoResponse {
     version: string;
 }
 
+export interface Service {
+    active: string;
+    changed_at_unix?: number;
+    /** How the main process ended the last time, and when. */
+    exit_code?: number;
+    exited_at_unix?: number;
+    flags?: AuditFlag[];
+    /** LastGoodUnix is the last LastGoodRun, also when systemd has forgotten it. */
+    last_good_unix?: number;
+    load?: string;
+    looping_since_unix?: number;
+    name: string;
+    /** Recent are the automatic restarts within loopWindow. */
+    recent_restarts?: Restarts[];
+    /** Restarts counts the automatic ones. A manual start sets it to 0. */
+    restarts?: number;
+    result?: string;
+    signal?: number;
+    sub?: string;
+    triggered_at_unix?: number;
+    /** Triggers is what a timer starts: the result of the job is there. */
+    triggers?: string;
+    type: "service" | "timer";
+}
+
 export interface ServiceUsage {
     container?: boolean;
     cpu: number;
@@ -5335,7 +5779,7 @@ export interface SetInventoryPolicyRequest {
      * collection per inventory kind ("environment", "command_history",
      * "ssh_audit", "auth_events", "autostart", "containers",
      * "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-     * "git_repositories", "neighbours") and of resource usage
+     * "git_repositories", "neighbours", "services", "backups") and of resource usage
      * ("metrics", #553). An omitted kind is on for the first two (#461)
      * and left as it is for the others, which older
      * clients do not know.

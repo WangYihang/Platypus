@@ -55,6 +55,8 @@ agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的
 
 - 全局管理员越少越好；其他人只在需要的项目里得到一个角色。Operator 能读取和修改项目内主机上的文件，还能运行命令；
   Viewer 不能（见[内置角色](permissions.md#内置角色)）。
+- Operator 在主机上运行命令时，用的是 agent 的账户：Linux 上通常是 root；agent 是
+  [Windows 服务](hosts.md#windows-服务)时是 SYSTEM。
 - 给脚本和 MCP 客户端各自单独的个人访问令牌，只给少量权限范围，并设置到期时间。
 - *Admin → Settings → Terminal recordings* 设置哪些终端要录像。所有改动都记在活动日志里，日志可以下载。
 

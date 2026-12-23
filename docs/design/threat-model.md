@@ -219,7 +219,7 @@ signed before that marketplace opens (#552).
 | R-6 | Command history is not masked unless the policy says so. | Set the [inventory policy](../host-inventory.md) to `masked` or `disabled`. |
 | R-7 | Without `--ca-kek` or `--ca-kek-file`, the KEK is beside the data it protects. | Set it, and back it up in another place. |
 | R-8 | The marketplace index is not signed. An agent takes a new publisher key the first time it sees it; the server decides. | Read the capabilities before installing. |
-| R-9 | A plugin that may run a command chooses its arguments, though not the variables that change what code runs. `docker` or `journalctl` in a root agent is worth much more than its name says. | Grant `exec` with care. |
+| R-9 | A plugin that may run a command chooses its arguments, though not the variables that change what code runs. `docker` or `journalctl` in a root agent is worth much more than its name says. So is `smartctl`, which the hardware collector may run: the plugin only reads with it, but `smartctl -s off` would switch SMART off in a disk. | Grant `exec` with care. |
 | R-10 | Whoever steals a signing key can sign for every agent that trusts it. A new key needs a new agent. | None. The keys stay off servers and CI. |
 | R-11 | The checksum in an install script comes over the same connection as the script. The commands that skip TLS verification trust the network for that one download. | Use a trusted certificate and the checked commands. |
 | R-12 | The machine id is what the agent says. A conflict is shown, not decided. | Look at the conflict before approving **Replace host**. |

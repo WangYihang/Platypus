@@ -1,0 +1,113 @@
+{
+    "arrays": {
+        "title": "Arrays",
+        "none": "No arrays",
+        "about": "Several disks as one: RAID, Btrfs, ZFS"
+    },
+    "array": {
+        "name": "Array",
+        "kind": "Kind",
+        "state": "State",
+        "disks": "Disks",
+        "now": "Now",
+        "missing": "{{missing}} of {{devices}} missing",
+        "missingUnknown": "{{missing}} missing",
+        "progress": "{{action}} of {{name}}",
+        "errors_one": "{{count}} error",
+        "errors_other": "{{count}} errors",
+        "mismatches": "Sectors that differed at the last check",
+        "onlyState": "Only the state of the pool is read. <command>zpool status</command> on the host shows its disks.",
+        "action": {
+            "resync": "resync",
+            "recover": "recover",
+            "reshape": "reshape",
+            "check": "check",
+            "repair": "repair"
+        },
+        "member": {
+            "present": "present",
+            "missing": "missing"
+        },
+        "flag": {
+            "raid_degraded": "Broken",
+            "pool_degraded": "Degraded",
+            "raid_rebuilding": "Rebuilding"
+        }
+    },
+    "disk": {
+        "health": "Health",
+        "temperature": "Temperature",
+        "wear": "Wear",
+        "flag": {
+            "disk_hot": "Too hot",
+            "disk_failing": "Failing",
+            "disk_unreadable_sectors": "Unreadable sectors",
+            "disk_media_errors": "New errors",
+            "disk_reallocated_sectors": "New bad sectors",
+            "disk_worn": "Worn out",
+            "disk_cable_errors": "Cable errors"
+        }
+    },
+    "health": {
+        "passed": "Passed",
+        "failing": "Failing",
+        "expectsToFail": "It expects to fail",
+        "notKnown": "Not known",
+        "why": "{{why}}: {{detail}}",
+        "readAt": "Values from",
+        "ownTest": "Its own test",
+        "degrees": "{{n}} °C",
+        "degreesOf": "{{n}} °C, its limit is {{limit}} °C",
+        "wornBy": "{{percent}} % of the writes it is made for",
+        "spare": "Spare blocks",
+        "spareLeft": "{{percent}} %, its limit is {{limit}} %",
+        "poweredOn": "Powered on",
+        "hours_one": "{{count}} hour",
+        "hours_other": "{{count}} hours",
+        "allValues": "All values",
+        "attribute": "{{name}}: {{value}}",
+        "grew": "{{n}} ({{from}} before)",
+        "counter": {
+            "pending_sectors": "Sectors that wait to be read again",
+            "uncorrectable_sectors": "Sectors that cannot be read",
+            "reallocated_sectors": "Sectors replaced",
+            "media_errors": "Errors not corrected",
+            "cable_errors": "Errors on the cable"
+        }
+    },
+    "missing": {
+        "other": "SMART: not available ({{reason}})",
+        "short": {
+            "not_installed": "smartctl missing",
+            "needs_root": "Needs root",
+            "too_old": "smartctl too old",
+            "old_plugin": "Plugin too old",
+            "virtual": "Virtual disk",
+            "raid_controller": "RAID controller",
+            "standby": "Asleep",
+            "disabled": "SMART is off",
+            "unsupported": "No SMART",
+            "offline": "Offline",
+            "no_answer": "No answer"
+        },
+        "why": {
+            "not_installed": "SMART: not available, smartctl is not installed",
+            "needs_root": "SMART: not available, it needs root and the agent runs as another user",
+            "too_old": "SMART: not available, smartctl is too old; it has to be 7.0 or newer",
+            "old_plugin": "SMART: not collected, the plugin sys-hardware-linux on this host is older than 1.1.0",
+            "virtual": "SMART: not available, a virtual disk; ask the host it is on",
+            "raid_controller": "SMART: not available, behind a RAID controller; use the tool of its maker",
+            "standby": "The disk sleeps and was not woken",
+            "disabled": "SMART is switched off in the disk",
+            "unsupported": "The disk has no SMART, or its adapter does not pass it on",
+            "offline": "The kernel gave up on the disk",
+            "no_answer": "The disk did not say how it is"
+        }
+    },
+    "gaps": {
+        "title": "The health of some disks is not known",
+        "reason_one": "{{why}} ({{count}} disk).",
+        "reason_other": "{{why}} ({{count}} disks).",
+        "install": "Install the package smartmontools on the host."
+    }
+}

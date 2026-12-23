@@ -19,7 +19,6 @@ import { CronJobs } from "./sys-cron-linux/CronJobs";
 import { Filesystems } from "./sys-disk/Filesystems";
 import DeveloperToolsView from "./sys-devtools/DeveloperToolsView";
 import RepositoriesView from "./sys-git-repos/RepositoriesView";
-import HardwareView from "./sys-hardware/HardwareView";
 import EnvActivity from "./sys-env/EnvActivity";
 import FileIntegrityView from "./sys-files-read/FileIntegrityView";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
@@ -32,7 +31,6 @@ import { Packages } from "./sys-pkg/Packages";
 import PackageAuditView from "./sys-pkg-audit/PackageAuditView";
 import { Services } from "./sys-services/Services";
 import SSHView from "./sys-ssh-audit/SSHView";
-import { SystemdServices } from "./sys-systemd-linux/Services";
 import { Tasks } from "./sys-tasks-windows/Tasks";
 import { Users } from "./sys-users/Users";
 import { lazyPart } from "@/components/lazyPart";
@@ -41,6 +39,11 @@ import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
+// A large view that few open: not part of every page of a host.
+const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
+const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "problems", "security", "services", "system"));
+const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "hosts", "inventory", "problems", "system"));
+const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "findings", "hardware", "host", "hosts", "inventory", "logs", "plugins", "security", "system"));
 
 // PluginUIProps is what every host view receives. A view that needs the
 // host itself reads HostContext.
@@ -64,11 +67,12 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     reports: ReportsTab,
     files: FilesTab,
     processes: ProcessesTab,
-    services: (p) => (systemOf(p.hostOS).linux ? <SystemdServices {...p} /> : <Services {...p} />),
+    services: (p) => (systemOf(p.hostOS).linux ? <LinuxServices {...p} /> : <Services {...p} />),
     packages: Packages,
     tasks: (p) => (systemOf(p.hostOS).linux ? <CronJobs {...p} /> : <Tasks {...p} />),
     users: Users,
     disks: Filesystems,
+    "disk-space": DiskSpaceView,
     mounts: Mounts,
     environment: EnvActivity,
     security: SecurityTab,
@@ -79,6 +83,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     hardware: HardwareView,
     "developer-tools": DeveloperToolsView,
     repositories: RepositoriesView,
+    backups: BackupsView,
     "file-integrity": FileIntegrityView,
     "credential-files": CredentialFilesView,
     "network-security": NetworkSecurityView,

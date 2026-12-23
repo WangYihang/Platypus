@@ -16,6 +16,8 @@
         "git_repositories": "Git repositories",
         "file_integrity": "File integrity",
         "neighbours": "Neighbours",
+        "services": "Services",
+        "backups": "Backups",
         "metrics": "Usage (CPU, memory, disks, network)"
     },
     "compare": {

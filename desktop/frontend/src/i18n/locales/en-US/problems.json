@@ -1,0 +1,68 @@
+{
+    "overview": {
+        "title_one": "{{count}} problem on the hosts",
+        "title_other": "{{count}} problems on the hosts",
+        "worst": "The worst: {{title}} on {{host}}.",
+        "what": "the problems of the hosts",
+        "view_one": "View problem",
+        "view_other": "View problems",
+        "none": "No problem is known on the hosts that were checked."
+    },
+    "host": {
+        "title": "Problems",
+        "all_one": "View {{count}} problem",
+        "all_other": "View all {{count}} problems"
+    },
+    "search": "Search problem or host",
+    "showExpected": "Show {{n}} expected",
+    "tagLabel": "Tag of the host",
+    "allTags": "All tags",
+    "coverage": {
+        "never_one": "{{kind}} was never checked on {{count}} host, so nothing is known there.",
+        "never_other": "{{kind}} was never checked on {{count}} hosts, so nothing is known there.",
+        "failed_one": "{{kind}} could not be checked last time on {{count}} host, so the list may be old there.",
+        "failed_other": "{{kind}} could not be checked last time on {{count}} hosts, so the list may be old there."
+    },
+    "empty": {
+        "unchecked": "No host was checked yet",
+        "uncheckedWhy": "Problems appear here when the hardware and services of the hosts were collected, or their backups were checked.",
+        "none": "No known problem",
+        "checked_one": "{{count}} host was checked. Security findings are on the Security page.",
+        "checked_other": "{{count}} hosts were checked. Security findings are on the Security page."
+    },
+    "column": {
+        "severity": "Severity",
+        "problem": "Problem",
+        "host": "Host",
+        "area": "Area",
+        "since": "Since",
+        "actions": "Actions"
+    },
+    "detail": {
+        "meaning": "What it means",
+        "remedy": "What to do",
+        "firstSeen": "First seen",
+        "lastChecked": "Last checked",
+        "expected": "Expected",
+        "onHost": "on this host, by {{who}}",
+        "onAll": "on all hosts, by {{who}}",
+        "someone": "someone"
+    },
+    "mark": {
+        "expected": "Expected",
+        "do": "Mark as expected",
+        "undo": "Not expected any more",
+        "description": "{{what}}: it opens no alert and is left out of the list, until it gets worse.",
+        "why": "Why",
+        "whyHint": "Optional, for everyone who can see the list.",
+        "whyExample": "New disk is ordered",
+        "everywhere": "On all hosts of the project that have it",
+        "done": "Marked as expected",
+        "undoTitle": "Remove the mark?",
+        "undoHost": "{{what}}: it counts as a problem again and can open an alert.",
+        "undoAll": "{{what}}: it counts as a problem again on all hosts and can open an alert.",
+        "undoSubmit": "Remove mark",
+        "undone": "No longer marked",
+        "what": "{{title}}, {{name}}"
+    }
+}

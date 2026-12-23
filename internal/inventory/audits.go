@@ -2,6 +2,9 @@ package inventory
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -10,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -27,17 +31,24 @@ type auditKind struct {
 	limits       auditLimits
 	rulesVersion int
 	access       bool // KindSpec.Access
+	frequent     bool // KindSpec.Frequent
 	// items reads an item by its "item", for each that the kind has.
 	items    map[string]func(json.RawMessage) (*storage.AuditItem, error)
 	evaluate func([]*storage.AuditItem) []*storage.AuditFinding
+	// problems, if not nil, says what is broken, for a kind about health.
+	// digest hides a value that tells two things apart, such as a serial number.
+	problems func(items []*storage.AuditItem, digest func(string) string) []*storage.Problem
 	// complete, if not nil, turns what was collected into what is stored.
-	complete func(ctx context.Context, ask askHost, cover *hostaudit.Coverage, items []*storage.AuditItem) []*storage.AuditItem
-	// carried are the types that a collection does not collect and takes
-	// over from what is stored, which restore reads.
+	complete func(ctx context.Context, ask askHost, audit *hostaudit.Audit, items []*storage.AuditItem) []*storage.AuditItem
+	// carried are the types of what is stored that merge makes the new items
+	// with, such as those that a collection does not collect.
 	carried []string
-	restore func([]*storage.AuditItem) error
-	// fetch, if not nil, asks the agent itself instead of a plugin.
-	fetch func(ctx context.Context, svc *core.AgentLinkService, host *storage.Host, s *auditState) error
+	merge   func(old *storage.HostSnapshot, stored, items []*storage.AuditItem) ([]*storage.AuditItem, error)
+	// page, if not nil, looks at each answer of the collector. An error ends the
+	// collection.
+	page func(json.RawMessage) error
+	// fetch, if not nil, collects in its own way, such as by asking the agent itself.
+	fetch func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, s *auditState) error
 	// also, if not nil, stores what else is made of what was collected.
 	also func(ctx context.Context, db *storage.DB, host *storage.Host, s *auditState) error
 }
@@ -67,14 +78,14 @@ var credentialFiles = &auditKind{
 }
 
 // auditKinds has each such kind.
-var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories, hostNeighbours.kind: hostNeighbours}
+var auditKinds = map[string]*auditKind{credentialFiles.kind: credentialFiles, networkSecurity.kind: networkSecurity, packageAudit.kind: packageAudit, hardwareAudit.kind: hardwareAudit, developerTools.kind: developerTools, gitRepositories.kind: gitRepositories, hostNeighbours.kind: hostNeighbours, hostServices.kind: hostServices, hostBackups.kind: hostBackups}
 
 // spec is the kind's entry in the registry.
 func (k *auditKind) spec() KindSpec {
 	return KindSpec{
 		Kind:    k.kind,
 		Plugins: k.plugins,
-		Access:  k.access,
+		Access:  k.access, Frequent: k.frequent,
 		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
 			audit, err := k.collect(ctx, svc, db, host, k.limits)
 			return k.statusWarnings(audit), err
@@ -113,12 +124,17 @@ type auditState struct {
 	perUser map[string]int
 }
 
-func (s *auditState) fetch(ctx context.Context, svc *core.AgentLinkService, host *storage.Host) error {
+func (s *auditState) fetch(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) error {
 	if s.of.fetch != nil {
-		return s.of.fetch(ctx, svc, host, s)
+		return s.of.fetch(ctx, svc, db, host, s)
 	}
 	s.gathered = gathered{cover: &s.audit.Coverage, limits: s.limits.gatherLimits, what: s.of.what, add: s.addItem}
 	return s.gather(ctx, svc, host.AgentID, pluginForOS(s.of.plugins, host.OS), s.of.method, func(page json.RawMessage) error {
+		if s.of.page != nil {
+			if err := s.of.page(page); err != nil {
+				return err
+			}
+		}
 		return ownerMissing(page, &s.audit.OwnersMissing)
 	})
 }
@@ -205,7 +221,7 @@ func (k *auditKind) collect(
 			RulesVersion: k.rulesVersion, Types: map[string]int{}, Counts: map[string]int64{},
 		},
 	}
-	if err := s.fetch(ctx, svc, host); err != nil {
+	if err := s.fetch(ctx, svc, db, host); err != nil {
 		return nil, err
 	}
 	if k.complete != nil {
@@ -213,7 +229,7 @@ func (k *auditKind) collect(
 			ctx, cancel, timeout := completeTimeout(ctx)
 			defer cancel()
 			return callPluginJSON(ctx, svc, host.AgentID, plugin, method, timeout, struct{}{}, out)
-		}, &s.audit.Coverage, s.list)
+		}, s.audit, s.list)
 	}
 	if k.also != nil {
 		if err := k.also(ctx, db, host, s); err != nil {
@@ -222,14 +238,15 @@ func (k *auditKind) collect(
 	}
 	s.audit.Users = firstNames(s.perUser, auditMaxUsers)
 	return s.audit, db.HostAudits(k.kind).Rebuild(ctx, host.ID, k.carried,
-		func(_ *storage.HostSnapshot, carried []*storage.AuditItem) (*storage.AuditSave, error) {
-			if len(carried) == 0 {
-				return k.head(host, s.audit, s.list)
+		func(old *storage.HostSnapshot, carried []*storage.AuditItem) (*storage.AuditSave, error) {
+			list := s.list
+			if len(carried) > 0 {
+				var err error
+				if list, err = k.merge(old, carried, list); err != nil {
+					return nil, err
+				}
 			}
-			if err := k.restore(carried); err != nil {
-				return nil, err
-			}
-			return k.head(host, s.audit, append(s.list, carried...))
+			return k.head(host, s.audit, list)
 		})
 }
 
@@ -247,5 +264,17 @@ func (k *auditKind) head(host *storage.Host, audit *hostaudit.Audit, list []*sto
 	if err != nil {
 		return nil, err
 	}
-	return &storage.AuditSave{Snapshot: snap, Items: list, Findings: k.evaluate(list)}, nil
+	save := &storage.AuditSave{Snapshot: snap, Items: list, Findings: k.evaluate(list)}
+	if k.problems != nil {
+		key, err := cryptobox.Derive("platypus-problems/v1")
+		if err != nil {
+			return nil, err
+		}
+		save.Problems = k.problems(list, func(text string) string {
+			mac := hmac.New(sha256.New, key)
+			mac.Write([]byte(text))
+			return hex.EncodeToString(mac.Sum(nil)[:16])
+		})
+	}
+	return save, nil
 }

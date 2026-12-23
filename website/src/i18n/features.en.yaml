@@ -24,8 +24,8 @@ groups:
       - id: information
         h: Host information
         p: See the processes, packages, services, accounts, disks, open ports, environment variables and command history of a host.
-        new: Containers, hardware, developer tools and Git repositories are listed too. You can compare hosts and export a report about one.
-        more: '<a href="/docs/host-inventory/">Host inventory</a>, <a href="/docs/host-report/">reports</a>'
+        new: Containers, hardware, developer tools and Git repositories are listed too. You can look up what uses the space of a disk, compare hosts and export a report about one.
+        more: '<a href="/docs/host-inventory/">Host inventory</a>, <a href="/docs/hosts/#disk-space">disk space</a>, <a href="/docs/host-report/">reports</a>'
         alt: "A host's page: CPU, memory, load, disk and uptime, a note, and facts about the system"
       - id: security
         h: Security checks
@@ -41,9 +41,9 @@ groups:
         more: '<a href="/docs/hosts/#notes-and-tags">Tags</a>, <a href="/docs/hosts/#bulk-actions">bulk actions</a>'
         alt: The list of hosts, filtered to those that are online and tagged env=prod
       - id: alerts
-        h: Usage and alerts
-        new: "Each host records its CPU, memory, disk and network usage once a minute. You can be alerted to a new SSH key, a suspicious login, a serious security problem, a full disk or a process that ran out of memory. Alerts go to Slack, Telegram, Discord, Feishu, email, a phone or a webhook."
-        more: '<a href="/docs/hosts/#usage">Usage</a>, <a href="/docs/alerts/">alerts</a>'
+        h: Usage, problems and alerts
+        new: "Each host records its CPU, memory, disk and network usage once a minute. One list shows what is broken on all hosts: services that failed, backups that are missing or too old, RAIDs without a disk and failing disks. The health of disks was not tried on a physical disk yet. You can be alerted to these problems, a new SSH key, a suspicious login, a serious security problem, a full disk or a process that ran out of memory. Alerts go to Slack, Telegram, Discord, Feishu, email, a phone or a webhook."
+        more: '<a href="/docs/hosts/#usage">Usage</a>, <a href="/docs/host-inventory/#problems">problems</a>, <a href="/docs/alerts/">alerts</a>'
         alt: "The channels alerts are sent to: Slack, a ticket system and Feishu"
   - h: Installation and extensions
     small:

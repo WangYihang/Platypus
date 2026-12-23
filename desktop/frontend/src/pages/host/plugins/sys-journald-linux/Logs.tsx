@@ -14,7 +14,7 @@ import { systemOf } from "@/lib/hostSystem";
 import type { PluginUIProps } from "../registry";
 import { locale, type T, useT } from "@/i18n";
 
-interface Entry {
+export interface Entry {
     timestampUs?: number;
     unit?: string;
     priority?: number;
@@ -82,6 +82,16 @@ const columns = (t: T, os: string): ServerColumn<Entry>[] => [
 
 const FILTERS = ["since", "priority", "unit"] as const;
 
+/** Asks the host for entries of its log. */
+export async function queryLog(
+    { projectID, agentID, pluginID }: Pick<PluginUIProps, "projectID" | "agentID" | "pluginID">,
+    asked: object,
+) {
+    const { entries = [], error, prevCursor } = await invokePluginRPC<QueryResponse>(projectID, agentID, pluginID, "query", asked);
+    if (error) throw new Error(error);
+    return { entries, prevCursor };
+}
+
 // SystemLogs is the log of the operating system: the journal on Linux, the
 // unified log on macOS, the event log on Windows. The newest entries come
 // first and older ones on request. With kernel, only those of the Linux
@@ -103,14 +113,7 @@ export function SystemLogs({ pluginID, projectID, agentID, hostOS, active, kerne
     const page = usePagedList<Entry>(
         ["plugin-rpc", projectID, agentID, pluginID, "query", asked],
         async (cursor): Promise<Page<Entry>> => {
-            const { entries = [], error, prevCursor } = await invokePluginRPC<QueryResponse>(
-                projectID,
-                agentID,
-                pluginID,
-                "query",
-                { ...asked, beforeCursor: cursor },
-            );
-            if (error) throw new Error(error);
+            const { entries, prevCursor } = await queryLog({ projectID, agentID, pluginID }, { ...asked, beforeCursor: cursor });
             return {
                 items: entries
                     // sys-journald-linux before 1.1.0 returns the others too.

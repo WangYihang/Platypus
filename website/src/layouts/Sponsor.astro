@@ -1,15 +1,15 @@
 ---
 // The sponsor page in both languages; its words are in src/i18n/.
-import { readFileSync } from "node:fs";
 import Base from "./Base.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
-import { langOf } from "../lib/i18n.mjs";
-import { words } from "../lib/words.mjs";
-import { BASE, REPOSITORY } from "../../site.config.mjs";
+import { readPeople } from "../lib/data.ts";
+import { langOf } from "../lib/i18n.ts";
+import { words } from "../lib/words.ts";
+import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repository: REPOSITORY });
-const { sponsors } = JSON.parse(readFileSync(".people.json", "utf8"));
+const { sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
 const named = past.filter((s) => s.name), unnamed = past.length - named.length;
 ---
@@ -24,7 +24,7 @@ const named = past.filter((s) => s.name), unnamed = past.length - named.length;
     {now.length > 0 && (
       <section>
         <h2>{t.sponsors.h}</h2>
-        <Sponsors sponsors={sponsors} t={t.sponsors} all />
+        <Sponsors sponsors={sponsors} t={t.sponsors} />
       </section>
     )}
     <section>
@@ -36,7 +36,7 @@ const named = past.filter((s) => s.name), unnamed = past.length - named.length;
       <section>
         <h2>{t.sponsors.past}</h2>
         {named.length > 0 && <People people={named.map((s) => ({ ...s, link: null }))} logos />}
-        {unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.sponsors.one : t.sponsors.more.replace("[n]", unnamed)}</p>}
+        {unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.sponsors.one : t.sponsors.more.replace("[n]", String(unnamed))}</p>}
       </section>
     )}
     <section>

@@ -75,9 +75,15 @@ steps for each deployment.
   days. On Linux also what the host waited for, which services were busy, and
   which processes the kernel ended for lack of memory.
 - [Alerts](alerts.md) for a new SSH key, a login after many failed ones, a new
-  serious finding and memory that ran out (updated agent). Off at first: many
-  failed logins, a host that is offline, a disk, memory or CPU at its limit
-  (updated agent), and failing hardware.
+  serious finding, failing hardware, a failed service, a problem with a backup
+  and memory that ran out (updated agent). Off at first: many failed logins, a
+  host that is offline, and a disk, memory or CPU at its limit (updated agent).
+- [Problems](host-inventory.md#problems): what is broken on all hosts, in one
+  list. [Services](host-inventory.md#services) that failed or keep restarting,
+  [backups](host-inventory.md#backups) that are missing, too old or much smaller
+  than before, and the hardware below. What you know of can be marked as expected.
+- [Disk space](hosts.md#disk-space) (updated agent): what uses the space of a
+  file system, when you ask for it.
 - [Channels](alerts.md#channels) send them to Slack, Feishu / Lark, Telegram,
   WeCom, DingTalk, Discord, email, phones (ntfy, Gotify, Bark) or a webhook. A
   channel can also be told [when a host goes online or
@@ -108,8 +114,10 @@ All of these are for Linux hosts.
   can read or change the files that tools keep keys and tokens in. None of
   them is opened.
 - [Hardware](host-inventory.md#hardware): processor, memory,
-  disks, devices and kernel modules, and checks for a RAID without a disk,
-  failing memory or a pending reboot.
+  disks and what they say about themselves, arrays, devices and kernel modules,
+  and checks for a failing disk, a RAID without a disk, failing memory or a
+  pending reboot. The health of disks needs `smartctl` and an agent that runs as
+  root, and was not verified on a physical disk.
 - [Developer tools](host-inventory.md#developer-tools): every
   version of Python, Node.js, Go, Java and others, and which one is used.
   [Repositories](host-inventory.md#git-repositories): where

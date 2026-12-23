@@ -11,14 +11,14 @@ cd "$(dirname "$0")/.."
 
 new="${1:-}"
 [[ "$new" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "usage: $0 vX.Y.Z[-rc.N]" >&2; exit 2; }
-old=$(sed -n 's/^export const RELEASE = "\(.*\)";$/\1/p' website/site.config.mjs)
+old=$(sed -n 's/^export const RELEASE = "\(.*\)";$/\1/p' website/site.config.ts)
 [ "$old" != "$new" ] || { echo "$new is set already" >&2; exit 1; }
 grep -qx '## Unreleased' CHANGELOG.md || { echo "CHANGELOG.md has no \"## Unreleased\"" >&2; exit 1; }
 
 # What stands before the version where it is the one to install.
 # shellcheck disable=SC2016 # no expansion
 before='platypus-server:|PLATYPUS_VERSION(:-|=|` \| `)|--branch |--version |targetRevision: |[vV]ersion: |RELEASE = "|install |gives you |装到的(?:都)?是 '
-mapfile -t files < <(git grep -lF "${old#v}" -- deploy website/site.config.mjs scripts/install.sh \
+mapfile -t files < <(git grep -lF "${old#v}" -- deploy website/site.config.ts scripts/install.sh \
   'docs/*install.md' 'docs/*quickstart.md' 'docs/*deploy-*.md' ':!deploy/kustomize/base' ':!deploy/compose/demo/smoke-test.sh')
 BEFORE="$before" OLD="${old#v}" NEW="${new#v}" \
   perl -pi -e 's/(?:$ENV{BEFORE})v?\K\Q$ENV{OLD}\E(?![\w-]|\.\w)/$ENV{NEW}/g' "${files[@]}"
