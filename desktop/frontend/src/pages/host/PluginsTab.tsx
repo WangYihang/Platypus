@@ -517,9 +517,9 @@ function PluginRow({
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
     return (
-        <h3 className="mb-2 text-sm font-semibold">
+        <h2 className="mb-2 text-sm font-semibold">
             {children}
-        </h3>
+        </h2>
     );
 }
 

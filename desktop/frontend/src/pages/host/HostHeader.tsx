@@ -22,6 +22,7 @@ import { type Host, archiveHost } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { qk } from "@/lib/queryKeys";
 import type { Access, Permission } from "@/lib/permissions";
+import { usePageTitle } from "@/lib/pageTitle";
 import { hostState } from "@/lib/time";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
@@ -50,12 +51,15 @@ interface Props {
     host: Host;
     access: Access;
     live: boolean;
+    /** The name of the view that is open. */
+    view?: string;
 }
 
 // HostHeader is the heading of a host's page: what it is, how it is doing,
 // its tags, and what can be done with it.
-export default function HostHeader({ host, access, live }: Props) {
+export default function HostHeader({ host, access, live, view }: Props) {
     const t = useT();
+    const heading = usePageTitle(view);
     const state = hostState(host);
     const pending = host.approval_status === "pending";
     const latency = latencyText(host);
@@ -64,7 +68,7 @@ export default function HostHeader({ host, access, live }: Props) {
         <div className="flex flex-wrap items-start justify-between gap-4" data-testid="host-header">
             <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">{hostName(host)}</h1>
+                    <h1 ref={heading} className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">{hostName(host)}</h1>
                     <Badge tone={state.tone} dot className="gap-2 text-sm font-normal">
                         {state.label}
                     </Badge>
@@ -127,7 +131,7 @@ function ReportButton({ host, access, live }: Pick<Props, "host" | "access" | "l
     );
 }
 
-function Actions({ host, access, live }: Props) {
+function Actions({ host, access, live }: Omit<Props, "view">) {
     const t = useT();
     const { openShell } = useTerminals();
     const why = whyNoTerminal(host, access);

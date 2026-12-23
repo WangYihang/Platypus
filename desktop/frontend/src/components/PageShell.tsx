@@ -2,6 +2,8 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { usePageTitle } from "@/lib/pageTitle";
+
 interface Props {
     // The list this page belongs to, linked above the title.
     back?: { to: string; label: string };
@@ -63,6 +65,7 @@ export function PageHeading({
     actions,
     tabs,
 }: Omit<Props, "children" | "flush">) {
+    const heading = usePageTitle();
     return (
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-5 pb-4 md:px-8 md:pt-6">
             <div className="min-w-0 grow">
@@ -76,7 +79,7 @@ export function PageHeading({
                     </Link>
                 )}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h1>
+                    <h1 ref={heading} className="min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h1>
                     {status}
                 </div>
                 {subtitle && <div className="mt-1 text-sm text-text-secondary">{subtitle}</div>}

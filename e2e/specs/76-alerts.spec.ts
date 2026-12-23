@@ -150,9 +150,9 @@ test("channels: a failed message is seen and sent again; one is added, tested an
     await dialog.getByRole("button", { name: "Add channel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId("alert-channels-table")).toContainText("pager.example");
-    await page.getByRole("button", { name: "Send a test to Pager" }).click();
+    await page.getByRole("button", { name: "Send test to Pager" }).click();
     await expect(page.getByText("“Pager” took the test message")).toBeVisible();
-    await page.getByRole("button", { name: "Send a test to Ticket system" }).click();
+    await page.getByRole("button", { name: "Send test to Ticket system" }).click();
     await expect(page.getByText("The test message did not arrive: the receiver answered HTTP 503")).toBeVisible();
     await page.getByRole("switch", { name: "Pager" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();

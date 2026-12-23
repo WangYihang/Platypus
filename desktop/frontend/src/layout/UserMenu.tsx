@@ -81,7 +81,7 @@ export default function UserMenu({ user, serverURL }: Props) {
                     data-testid="user-menu-trigger"
                     className="rounded-full text-xs font-semibold max-md:size-9"
                 >
-                    {initials}
+                    <span aria-hidden>{initials}</span>
                 </Button>
             </PopoverTrigger>
             {popoverContent}

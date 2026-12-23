@@ -3,6 +3,7 @@
     "page": {
         "views": "视图",
         "allViews": "全部视图",
+        "viewOf": "{{host}} 的{{view}}",
         "nothingYet": "还没有内容",
         "approveFirst": "先批准这台主机。"
     },

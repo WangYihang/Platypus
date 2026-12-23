@@ -204,7 +204,7 @@
     "editNamed": "Edit {{name}}",
     "test": {
         "do": "Send test",
-        "doFor": "Send a test to {{name}}",
+        "doFor": "Send test to {{name}}",
         "arrived": "“{{name}}” took the test message",
         "notArrived": "The test message did not arrive: {{error}}",
         "notSent": "Could not send a test message: {{error}}"
