@@ -216,6 +216,11 @@ don't use them for a change to storage or the cluster.
 `scripts/task test -- postgres` and `-- s3` run only those. More in the
 [design of the PostgreSQL support](docs/design/postgres.md#7-tests).
 
+It runs in Chromium. For another engine, install it once with
+`pnpm exec playwright install --with-deps firefox` and set `E2E_BROWSER=firefox`,
+or the same with `webkit`, which is close to Safari. `92-chinese-pages` also
+checks every page with axe, for the keyboard and screen readers.
+
 In a test binary that imports `internal/storage/storagetest`, `storage.Open`
 fills an empty database with a copy of a migrated one; only the tests of
 migrations run them all.

@@ -1,3 +1,5 @@
+import { ENTRY_NAME_ATTR } from "./useRowDropTarget";
+
 // shouldSkipBrowserShortcut decides whether the FileBrowser's global
 // keyboard listener should bow out for a particular keystroke.
 //
@@ -41,6 +43,18 @@ export function shouldSkipBrowserShortcut(
     return false;
 }
 
+// ownKey is whether what has the keyboard takes this key itself: Enter and
+// Space press a button, follow a link or choose from a menu, and everything
+// in a dialog is the dialog's. A tile of the grid is a button too, but
+// stands for its file.
+function ownKey(ev: KeyboardEvent): boolean {
+    if (ev.defaultPrevented) return true;
+    if (!(ev.target instanceof Element)) return false;
+    if (ev.target.closest("[role=dialog], [role=alertdialog], [role=menu]")) return true;
+    const control = ev.target.closest("a, button, select, [role=combobox], [role=separator]");
+    return (ev.key === "Enter" || ev.key === " ") && !!control && !control.hasAttribute(ENTRY_NAME_ATTR);
+}
+
 // What the caller may do to files besides reading them.
 export interface FileRights {
     canWrite: boolean;
@@ -49,7 +63,7 @@ export interface FileRights {
 
 // skipShortcut also leaves out the shortcuts for what the caller may not do.
 export function skipShortcut(ev: KeyboardEvent, hasOpenEditor: boolean, { canWrite, canDelete }: FileRights): boolean {
-    if (shouldSkipBrowserShortcut(ev.target, hasOpenEditor)) return true;
+    if (ownKey(ev) || shouldSkipBrowserShortcut(ev.target, hasOpenEditor)) return true;
     if (ev.key === "Delete") return !canDelete;
     if (ev.key === "F2") return !canWrite;
     return !canWrite && (ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "n";

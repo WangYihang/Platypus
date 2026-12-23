@@ -3,6 +3,7 @@
     "page": {
         "views": "Views",
         "allViews": "All host views",
+        "viewOf": "{{view}} of {{host}}",
         "nothingYet": "Nothing here yet",
         "approveFirst": "Approve the host first."
     },

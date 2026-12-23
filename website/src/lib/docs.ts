@@ -116,7 +116,9 @@ export const docsLoader = {
             if (lang === ZH) rendered.html = sameIds(rendered.html, headings, english.get(file) ?? [], urlOf(v, file));
             else if (!v.tag) english.set(file, headings);
             // A box of a task list has no name of its own.
-            rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box: string, done: string | undefined) => `${box} aria-label="${done ? "Done" : "Not done"}"`);
+            rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box: string, done: string | undefined) => `${box} aria-label="${done ? "Done" : "Not done"}"`)
+                // A corner of a table heads nothing.
+                .replace(/<th([^>]*)><\/th>/g, "<td$1></td>");
             const data: Page = {
                 title, file, lang, source: `docs/${source}`, version: v.id, url: inLang(lang, urlOf(v, file)),
                 ways: file === INSTALL ? waysOf(text, headings) : [],

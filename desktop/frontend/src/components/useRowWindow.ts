@@ -165,6 +165,8 @@ function useVirtualizer(core: Core | undefined, options: Options) {
     const v = useMemo(() => {
         if (!core || !all) return undefined;
         const it: Virtualizer<HTMLElement, HTMLElement> = new core.Virtualizer(all);
+        // Lines have no index once all are drawn; one may still be measured.
+        it.indexFromElement = (line) => Number(line.dataset.index ?? -1);
         const measure = it.measureElement;
         it.measureElement = (line) => {
             measuring.current = true;

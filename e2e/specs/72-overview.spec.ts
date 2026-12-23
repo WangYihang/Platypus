@@ -248,6 +248,7 @@ test("hosts at no known place are said to be, beside the topology", async ({ pag
 });
 
 test.describe("with a finger", () => {
+    test.skip(({ browserName }) => browserName !== "chromium", "the swipes go through Chromium's protocol");
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
     test("the page scrolls over the hosts, and a tap opens one", async ({ page }) => {

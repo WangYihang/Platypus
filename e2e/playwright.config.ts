@@ -2,6 +2,19 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { DEV_PORT, FRONTEND_DIR, FRONTEND_HOST, FRONTEND_PORT, UI_BUNDLE, baseURL, devURL } from "./fixtures/env";
 
+// Every run is in Chromium. E2E_BROWSER=firefox or webkit runs the suite in
+// that engine instead, after `pnpm exec playwright install --with-deps <name>`.
+const ENGINES = {
+    chromium: devices["Desktop Chrome"],
+    firefox: {
+        ...devices["Desktop Firefox"],
+        // It has no permission to grant for the clipboard.
+        launchOptions: { firefoxUserPrefs: { "dom.events.testing.asyncClipboard": true } },
+    },
+    webkit: devices["Desktop Safari"],
+};
+const engine = (process.env.E2E_BROWSER || "chromium") as keyof typeof ENGINES;
+
 const vite = (args: string) => `pnpm exec vite ${args} --mode web`;
 const listen = (port: number) => `--host ${FRONTEND_HOST} --port ${port} --strictPort`;
 
@@ -55,10 +68,10 @@ export default defineConfig({
     },
     projects: [
         {
-            name: "chromium",
+            name: engine,
             // The narrated videos: playwright.demos.config.ts.
             testIgnore: ["**/_demo/**"],
-            use: { ...devices["Desktop Chrome"] },
+            use: ENGINES[engine],
         },
     ],
     globalSetup: "./global-setup.ts",

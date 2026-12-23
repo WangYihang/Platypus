@@ -767,6 +767,16 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (web, server) The web UI works in Safari's engine: the server asked every
+  browser for a certificate that only mesh peers have, and the page could not
+  reach it. In Firefox, a file that changed while it was uploaded arrived as a
+  mix of the old and the new one, and was said to be done; the upload now stops
+  and says so.
+- (web) More works with the keyboard and by touch. Closing a dialog goes back
+  to what opened it, and acknowledging an alert to the next one; the files of a
+  host and the list of servers can be used without a mouse; a finger scrolls the
+  terminal and opens a file, and a long press shows the file's menu. Every page
+  has its own title.
 - (web) *Clear filters* clears all of them. While the page was busy, a filter
   could come back, or one set right after typing in the search could be lost.
 - (web) *Load more* in a list always loads the next page. A live update at the

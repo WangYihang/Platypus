@@ -105,7 +105,6 @@ const Tile = memo(function Tile({
             onClick={(e) => onRowClick(entry, e)}
             onDoubleClick={() => onOpen(entry)}
             {...drag.listeners}
-            {...drag.attributes}
         >
             <div className="flex size-12 items-center justify-center overflow-hidden rounded bg-muted">
                 {showThumb ? (

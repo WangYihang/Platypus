@@ -85,7 +85,7 @@ function AddTag({ projectID, hostID }: { projectID: string; hostID: string }) {
                     {t("host:tags.add")}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-3">
+            <PopoverContent align="start" aria-label={t("host:tags.add")} className="w-80 p-3">
                 <form onSubmit={submit} className="grid gap-3">
                     <TagFields tag={tag} onChange={setTag} />
                     <InlineError error={annotateError(add.error)} />

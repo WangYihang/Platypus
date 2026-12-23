@@ -31,6 +31,7 @@ import StateView from "@/components/StateView";
 import StickyTableHeader from "@/components/StickyTableHeader";
 import Toolbar from "@/components/Toolbar";
 import { Button } from "@/components/ui/button";
+import { useKeepRow } from "@/components/useKeepRow";
 import { useRowWindow } from "@/components/useRowWindow";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -587,6 +588,7 @@ function WideTable<T>(props: ListProps<T>) {
     const of = useRowProps(props);
     const lines = linesOf(props, of.opened);
     const window = useRowWindow(lines.keys, dense ? 41 : 49, state.key);
+    const keep = useKeepRow(id, rows, window.body);
     const { ref, overflows, width: room } = useOverflows();
     const width = columns.length + (selection ? 1 : 0) + (detail ? 1 : 0);
     const { header, widths } = useSteadyColumns(window.on, `${room} ${dense} ${columns.map((c) => c.id).join()}`);
@@ -623,7 +625,14 @@ function WideTable<T>(props: ListProps<T>) {
                         ))}
                     </TableRow>
                 </StickyTableHeader>
-                <TableBody ref={window.body} onFocus={window.onUse} onPointerDown={window.onUse}>
+                <TableBody
+                    ref={keep.ref}
+                    onFocus={(e) => {
+                        window.onUse(e);
+                        keep.onFocus(e);
+                    }}
+                    onPointerDown={window.onUse}
+                >
                     {loading && <SkeletonRows id={id} columns={width} />}
                     {window.lines.map((l) => {
                         if ("gap" in l) return <tr key={`gap ${l.before}`} aria-hidden style={{ height: l.gap }} />;

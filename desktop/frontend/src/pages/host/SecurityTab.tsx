@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -478,9 +479,15 @@ function ChecklistRow({
                     cursor: expandable ? "pointer" : "default",
                     opacity: row.applicable ? 1 : 0.55,
                 }}
-                aria-expanded={expandable ? open : undefined}
             >
-                <span style={{ display: "inline-flex", alignItems: "center", width: 18 }}>
+                {/* The click does what one anywhere on the row does. */}
+                <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-expanded={open}
+                    aria-label={t("common:table.details")}
+                    className={expandable ? undefined : "invisible"}
+                >
                     {expandable ? (
                         open ? (
                             <ChevronDown className="size-3.5" />
@@ -488,7 +495,7 @@ function ChecklistRow({
                             <ChevronRight className="size-3.5" />
                         )
                     ) : null}
-                </span>
+                </Button>
                 <StatusIcon status={row.status} />
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ display: "inline-flex", gap: space[2], alignItems: "center" }}>
