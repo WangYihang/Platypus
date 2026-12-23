@@ -45,8 +45,8 @@
   在 Linux 上还能看到主机在等什么、哪些服务繁忙，以及内核因为内存不足结束了哪些进程。
 - [告警](alerts.md)：新的 SSH 密钥、多次失败后登录成功、新的严重安全问题、硬件故障、服务失败、备份故障，以及内存耗尽（需要新版 agent）。
   默认关闭的有：大量登录失败、主机离线，以及磁盘、内存或 CPU 达到上限（需要新版 agent）。
-- [故障](host-inventory.md#故障)：在一个列表里显示所有主机上出了问题的东西。包括失败或反复重启的[服务](host-inventory.md#服务)，
-  缺失、太旧或比以前小很多的[备份](host-inventory.md#备份)，以及下面的硬件。已经知道的故障可以标记为预期内。
+- [故障](inventory/health.md#故障)：在一个列表里显示所有主机上出了问题的东西。包括失败或反复重启的[服务](inventory/health.md#服务)，
+  缺失、太旧或比以前小很多的[备份](inventory/health.md#备份)，以及下面的硬件。已经知道的故障可以标记为预期内。
 - [磁盘空间](hosts.md#磁盘空间)（需要新版 agent）：在你需要时，查看文件系统的空间被什么占用。
 - [渠道](alerts.md#渠道)可以把告警发到 Slack、飞书 / Lark、Telegram、企业微信、钉钉、Discord、邮件、手机（ntfy、Gotify、Bark）或 webhook。
   渠道还可以通知[主机上线和离线](alerts.md#主机上线和离线)，以及[其他事件](alerts.md#其他事件)，
@@ -58,24 +58,24 @@
 
 下面这些都只用于 Linux 主机。
 
-- [SSH](host-inventory.md#ssh-审计)：密钥、设置，以及其中的问题。[登录记录](host-inventory.md#登录时间线)：谁登录过、谁登录失败、谁用过 sudo。
-- [自启动项](host-inventory.md#自启动项)：哪些东西会自己启动。文件属于谁，以及与此有关的检查，需要新版 agent。
-  [容器](host-inventory.md#容器)：Docker、Podman 和 containerd 里运行着什么，哪些设置削弱了隔离。
-- [网络](host-inventory.md#网络)：每个开放的端口属于哪个进程、用户、服务和容器。
-- [网络安全](host-inventory.md#网络安全)：其他主机能访问什么、防火墙挡住了什么、由谁回答 DNS 查询、哪些证书快要过期。不做任何扫描。
-- [凭据文件](host-inventory.md#凭据文件)：各种工具用来保存密钥和令牌的文件，谁能读取或修改。不会打开任何一个文件。
-- [硬件](host-inventory.md#硬件)：处理器、内存、磁盘和它们自己报告的状况、阵列、设备和内核模块；并检查磁盘是否将要损坏、RAID 是否缺盘、
+- [SSH](inventory/access.md#ssh-审计)：密钥、设置，以及其中的问题。[登录记录](inventory/access.md#登录时间线)：谁登录过、谁登录失败、谁用过 sudo。
+- [自启动项](inventory/software.md#自启动项)：哪些东西会自己启动。文件属于谁，以及与此有关的检查，需要新版 agent。
+  [容器](inventory/software.md#容器)：Docker、Podman 和 containerd 里运行着什么，哪些设置削弱了隔离。
+- [网络](inventory/network.md#网络)：每个开放的端口属于哪个进程、用户、服务和容器。
+- [网络安全](inventory/network.md#网络安全)：其他主机能访问什么、防火墙挡住了什么、由谁回答 DNS 查询、哪些证书快要过期。不做任何扫描。
+- [凭据文件](inventory/access.md#凭据文件)：各种工具用来保存密钥和令牌的文件，谁能读取或修改。不会打开任何一个文件。
+- [硬件](inventory/health.md#硬件)：处理器、内存、磁盘和它们自己报告的状况、阵列、设备和内核模块；并检查磁盘是否将要损坏、RAID 是否缺盘、
   内存是否出错、是否需要重启。读取磁盘的健康状况需要 `smartctl`，agent 也要以 root 运行；这一项还没有在真实的磁盘上验证过。
-- [开发工具](host-inventory.md#开发工具)：Python、Node.js、Go、Java 等工具的每个版本，以及用的是哪一个。
-  [代码仓库](host-inventory.md#git-仓库)：Git 仓库在哪里、它们的分支和远程地址，以及哪些仓库的配置里有凭据。不会启动任何工具，也不会运行 git。
-- [文件完整性](host-inventory.md#文件完整性)：哪些重要的文件变了，逐行显示，直到有人接受。软件包更新带来的变化会区分开，严重的变化会产生告警。
+- [开发工具](inventory/software.md#开发工具)：Python、Node.js、Go、Java 等工具的每个版本，以及用的是哪一个。
+  [代码仓库](inventory/software.md#git-仓库)：Git 仓库在哪里、它们的分支和远程地址，以及哪些仓库的配置里有凭据。不会启动任何工具，也不会运行 git。
+- [文件完整性](inventory/changes.md#文件完整性)：哪些重要的文件变了，逐行显示，直到有人接受。软件包更新带来的变化会区分开，严重的变化会产生告警。
   密码文件和私钥的内容不会离开主机。
-- [主机所在网络里的机器](host-inventory.md#网络中的机器)，以及哪些没有安装 agent。默认关闭，要由你开启。不会向网络发送任何内容。
+- [主机所在网络里的机器](inventory/network.md#网络中的机器)，以及哪些没有安装 agent。默认关闭，要由你开启。不会向网络发送任何内容。
 - 安全扫描会发现没有出现在内核某个列表里的进程和内核模块，以及用来遮盖进程的挂载。
 
 下面这些适用于所有主机：
 
-- [对比](host-inventory.md#对比主机)最多 10 台主机，先显示不同之处。在所有主机上[搜索](host-inventory.md#跨主机搜索和导出)环境变量、命令、SSH 密钥和登录记录。
+- [对比](inventory/changes.md#对比主机)最多 10 台主机，先显示不同之处。在所有主机上[搜索](host-inventory.md#跨主机搜索和导出)环境变量、命令、SSH 密钥和登录记录。
 - [报告](host-report.md)把一台主机的已知情况写进一个文件，可以打印或交给别人。
 
 ## 同时处理多台主机

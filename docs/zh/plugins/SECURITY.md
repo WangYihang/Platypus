@@ -134,7 +134,7 @@ FIFO、套接字和设备会被拒绝，错误是 `not_regular_file`。
 登录的采集插件（`sys-logins-linux`，必装的系统插件）可以运行 `/usr/bin/journalctl` 和 `/bin/journalctl`。
 agent 以 root 运行时，它们能读取整个系统日志，而不只是插件要查询的 sshd、sudo 和 su 的条目。
 它返回的内容里可能有别人误当作用户名输入的密码：这样的条目标有 `user_known: false`。除了服务端，
-其他使用 `collect_auth_events` 的程序要自己隐藏它们（[可能是密码的名称](../host-inventory.md#可能是密码的用户名)）。
+其他使用 `collect_auth_events` 的程序要自己隐藏它们（[可能是密码的名称](../inventory/access.md#可能是密码的用户名)）。
 
 ## 验证签名
 

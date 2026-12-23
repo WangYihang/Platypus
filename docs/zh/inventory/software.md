@@ -1,0 +1,165 @@
+# 程序、容器和更新
+
+## 自启动项
+
+*自启动项* 列出什么会自动启动，以及 sudo 允许做什么。显示的是上次采集的结果。
+
+| 类型 | 读取的位置 |
+|---|---|
+| `cron` | `/etc/crontab`、`/etc/cron.d`、每个用户的 crontab、`/etc/cron.{hourly,daily,weekly,monthly}`、`/etc/anacrontab` |
+| `at` | `/var/spool/cron/atjobs` 和 `/var/spool/at` 里的队列 |
+| `systemd` | 系统和用户的 service、timer、socket 和 path 单元文件，以及它们的 drop-in |
+| `init` | `/etc/rc.local`，以及 `/etc/init.d` 和 `/etc/rc?.d` 里指向它的链接 |
+| `preload` | `/etc/ld.so.preload`：glibc 会加载到每个程序里的库 |
+| `shell` | bash、zsh 和 X 会话的启动文件，在 `/etc` 和每个主目录里 |
+| `ssh` | `/etc/ssh/sshrc`、`~/.ssh/rc` |
+| `desktop` | `/etc/xdg/autostart`、`~/.config/autostart` |
+| `sudo` | `/etc/sudoers`、`/etc/sudoers.d` |
+
+- systemd 单元只有在会被某个东西启动，或者不是来自软件包时，才会列出来。其他的只统计数量。
+- **脚本和启动文件的内容留在主机上。** 服务端只得到路径、所有者、权限、时间和大小，以及可疑的行号和原因。点击链接可以在 *文件* 里打开它。
+- 也不采集：at 任务、单元和 crontab 里的变量，以及 sudoers 里 `Defaults` 的值。
+- 没有 `inventory:secrets` 时，命令会脱敏，搜索也只查找名称、路径和用户。
+
+| 检查项（`autostart.…`） | 严重程度 |
+|---|---|
+| `reverse_shell` | 严重 |
+| `writable_by_everyone`、`owned_by_other` | 高 |
+| `download_and_run`、`encoded_command`、`runs_from_temp`、`preload` | 高 |
+| `sudo_all_without_password`、`sudo_everyone` | 高 |
+| `writable_by_group`、`root_runs_from_home`、`hidden_path`、`sudo_no_authentication` | 中 |
+| `sudo_command_without_password`、`sudo_negated_command` | 低 |
+| `other`（采集程序比服务端新，服务端不认识的风险标记） | 低 |
+
+根据命令或脚本得出的结论，可信度是 `medium`：它实际做的事可能和看起来不一样。`/etc/cron.d/platypus-agent` 会启动 agent，算作 `info`。
+`owned_by_other` 需要较新的 agent。
+
+**不检查**：PAM、udev 规则、内核模块、`inittab`、临时的 systemd 单元，以及软件包管理器、网络管理器和 git 的钩子。
+
+## 容器
+
+*容器* 列出上次采集时的容器和镜像。
+
+| 运行时 | 查询方式 | 测试过的版本 |
+|---|---|---|
+| Docker | `docker`，通过 `/var/run/docker.sock` | 29.10 |
+| Podman | `podman` | 4.9 |
+| Kubernetes 里的 containerd 和 CRI-O | `crictl` | containerd 2.4；CRI-O 没有测试 |
+
+每个运行时都有一个状态：`ok`；`missing`（没有安装）；`stopped`（没有响应，或者因为查询可能会启动它，所以没有查询）；
+`denied`（运行 agent 的用户没有权限查询）；或 `error`。运行时没有响应时，它的容器不在列表里，视图会写明原因。
+
+**从不离开主机的内容**：环境变量，包括名称；健康检查；日志选项；标签（label）的值，但 Compose 的项目和服务，以及 Kubernetes 的 pod 除外。
+命令的脱敏方式和[自启动项](#自启动项)一样。
+
+**不包括**：其他用户不以 root 运行的容器；Kubernetes 以外的 containerd（`nerdctl`）；LXC；
+不在 `/usr/bin` 和 `/usr/local/bin` 里的 `crictl`，比如 RKE2 自带的。
+
+| 检查项（`containers.…`） | 严重程度 |
+|---|---|
+| `docker_api_without_tls` | 严重 |
+| `privileged`、`runtime_socket` | 高 |
+| `sensitive_mount` | 可写时为高；挂载的是这类目录下面的内容，或者只读时为中 |
+| `dangerous_capability` | `ALL`、`SYS_ADMIN`、`SYS_MODULE`、`SYS_RAWIO` 为高，其他为中 |
+| `host_pid`、`host_network`、`confinement_off` | 中 |
+| `host_device` | 磁盘和内存为中，其他为低 |
+| `host_ipc`、`net_admin` | 低 |
+
+容器没有运行时，降低一级。容器里用 root 运行、根文件系统可写、命名卷，以及 Kubernetes 没有设置 seccomp 配置，只显示，不评级。
+
+<a id="collecting-starts-nothing"></a>**采集不会启动任何东西。** 只有 Docker 正在运行时才查询它，
+因为连接它的 socket 会启动 Docker，以及所有设置为总是重启的容器。**如果 Docker 使用自己指定的 `--pidfile`，会显示为 `stopped`**，
+它的容器不会列出来。在从来没有用过 `podman` 的主机上，查询会创建它的存储目录。
+
+### 采集程序可以运行什么
+
+它用固定的命令运行 `docker`、`podman` 和 `crictl`，这些命令只读取信息。但是 agent 只检查插件运行的是哪个程序，不检查参数，
+所以这个权限相当于控制了容器运行时：
+
+| 运行 agent 的用户 | 能看到什么 | 这个权限相当于 |
+|---|---|---|
+| root | Docker 的所有容器、root 的 Podman 容器、Kubernetes 的容器 | root，而 agent 本来就是 root |
+| `docker` 组里的用户 | Docker 的容器；Podman 只有自己的 | 主机上的 root |
+| 其他用户 | Podman 只有自己的，并标为不完整；Docker 是 `denied` | 这个用户 |
+
+如果不想采集容器，可以在[策略](../host-inventory.md#策略)里关闭这一类。这不会删除插件，也不会收回它的权限。
+
+## 更新和软件包信任
+
+*更新和软件源* 显示软件包落后了多少、更新会不会自动安装、需不需要重启，以及软件包管理器信任哪些软件源和密钥。
+支持 apt、dnf、yum、zypper、pacman 和 apk。
+
+**不刷新，不安装，也不连接任何东西。** 这些数字和主机上的软件包列表一样旧，视图里会写明有多旧。
+
+不知道的内容显示为 *未知*，并写明原因，从不显示为零：
+
+| | 安全更新 |
+|---|---|
+| apt | 来自名称以 `-security` 结尾的 suite 的更新；其他厂商软件源的更新算作*未标明* |
+| dnf、yum | 根据安全公告判断；没有安全公告的软件源算作*未标明*。RHEL 7 上的 yum 不提供这个信息 |
+| zypper | 类别为 `security` 的补丁 |
+| pacman、apk | 总是未知，因为它们不标明哪些是安全更新；没有任何待安装的更新时除外 |
+
+| 检查项（`package_audit.…`） | 严重程度 |
+|---|---|
+| `repository_writable`（root 以外的用户可以修改软件源文件或密钥文件） | 高 |
+| `repository_not_signed`（正在使用的软件源，不检查软件包的签名） | 使用明文 HTTP 时为高，否则为中 |
+| `security_updates_pending` | 中 |
+| `lists_outdated` | 7 天起为低，30 天起为中 |
+| `restart_needed` | 中 |
+| `repository_over_http`（有签名，但使用明文 HTTP） | 低 |
+| `files_changed`（上次检查时，有程序或库和软件包里的不一致） | 中 |
+
+没有自动更新，以及有适用于所有软件源的密钥，只显示，不评级。
+
+**不包括**：刷新列表之后才发布的更新；按版本判断的已知漏洞（CVE）；仍在使用旧库的服务；Snap、Flatpak、pip、npm 和容器镜像；
+这个发行版版本是否还有更新支持；已吊销或过期的密钥。
+
+### 被改动的程序和库
+
+**检查文件** 会把每个已安装的文件和软件包管理器里的校验和对比。这要读取所有这些文件，所以只在你要求时运行：
+一台有 838 个软件包的主机用了 26 秒。超过 80 秒会停止，什么也不保存。
+
+- 只有 `bin`、`sbin`、`lib*`、`opt` 和 `boot` 里文件的**内容**才算，配置、权限、时间和缺少的文件都不算。
+- 常见的原因没有危险：定制过的镜像，或者会修改软件包文件的软件。所以严重程度是中，不会产生告警。
+- 结果保留到下次检查，显示前 200 个文件。agent 不是以 root 运行时，不能读取所有文件；视图里会写明有多少个。
+- **没有发现改动不能证明没有问题**：root 也能修改软件包数据库。不是由软件包安装的文件不检查。
+
+[巡检](../inspections.md#检查项)的 `changed_files` 可以根据上次的结果来判断。
+
+## 开发工具
+
+*开发工具* 列出 Python、Node.js、Go、Rust、Java、.NET、Ruby、PHP、Perl、git、docker、podman、kubectl、helm、terraform、gcc、
+clang、make、cmake 和 ninja 的版本。点击 *复制列表* 可以得到文本。
+
+**不会启动任何工具。** 版本来自文件：
+
+| 来源 | 工具 |
+|---|---|
+| 软件包（dpkg、apk、pacman；使用 RPM 时来自 `/usr/bin/rpm`，这是它唯一可以运行的程序） | 所有工具 |
+| Go、Java 和 .NET 的目录，以及 `/usr/local` 里 Node.js 和 Python 的头文件 | 对应的工具 |
+| 主目录、`/opt` 和 `/usr/local` 里的 pyenv、rbenv、goenv、nvm、fnm、Volta、rustup、SDKMAN、asdf、mise 和 uv | 它们各自安装的内容 |
+
+如果用上面的来源都解释不了一个程序，比如复制到 `/usr/local/bin` 的 `kubectl`，就只列出它，没有版本。
+默认的版本是指直接输入名称时运行的那一个；shell 仍然可能改变它。不判断某个版本是否还有支持。
+
+**不包括**：项目目录里的工具（虚拟环境、`node_modules`）、容器里的，以及其他位置的。
+
+## Git 仓库
+
+*代码仓库* 列出各个主目录、`/srv`、`/opt` 和 `/var/www` 里的 Git 仓库，最深六层：路径、所有者、分支、提交、上游分支、
+远程仓库、`HEAD` 上次移动的时间，以及没有完成的操作，比如 rebase。
+
+**不运行 Git**，因为仓库可以指定让 git 启动的程序。所以有三件事不知道：文件有没有改动、分支领先多少个提交、最后一次提交是谁做的。
+提交、提交说明、stash 和文件都不读取。
+
+**凭据留在主机上**：远程仓库地址里的用户名、密码和参数会去掉。视图里会说明原来有没有。
+
+| 检查项（`git_repositories.…`） | 严重程度 |
+|---|---|
+| `credential_in_config`（远程仓库的地址或某个请求头里有密码或令牌） | 高 |
+| `writable_by_others`（所有用户都能修改 `.git` 或它的配置，也就能决定 git 运行什么） | 高 |
+| `in_web_root`（在 `/var/www` 里；没有向 Web 服务器确认过） | 中 |
+
+对这些位置里每个直接下级目录，最多查找 3,000 个目录。
+链接、网络文件系统、隐藏目录和 `node_modules` 会跳过。

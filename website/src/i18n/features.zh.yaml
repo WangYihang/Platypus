@@ -28,7 +28,7 @@ groups:
         h: 安全检查
         p: 扫描主机上的安全问题，例如写在配置文件里的密码和密钥，并把结果列出来。
         new: 还会检查 SSH 配置和密钥、其他主机能访问到的端口，以及快到期的证书。登录、登录失败和 sudo 的使用记录按时间列出。
-        more: '<a href="/docs/host-inventory/#ssh-audit">SSH 检查</a>、<a href="/docs/host-inventory/#login-timeline">登录记录</a>、<a href="/docs/host-inventory/#network-security">网络安全</a>'
+        more: '<a href="/docs/inventory/access/#ssh-audit">SSH 检查</a>、<a href="/docs/inventory/access/#login-timeline">登录记录</a>、<a href="/docs/inventory/network/#network-security">网络安全</a>'
         alt: 一台主机的登录记录：登录和失败的次数、失败最多的地址，以及按时间排列的记录
       - id: forwarding
         h: 端口转发
@@ -45,7 +45,7 @@ groups:
       - id: alerts
         h: 资源用量、故障和告警
         new: 每台主机每分钟记录一次 CPU、内存、磁盘和网络用量。所有主机的故障集中在一个列表里：失败的服务、缺失或太旧的备份、缺盘的 RAID 和将要损坏的磁盘。磁盘健康检查还没有在物理磁盘上试过。出现这些故障、新的 SSH 密钥、可疑登录、严重的安全问题，磁盘快满，或者进程因内存不足被杀时，都可以告警。告警可以发到 Slack、Telegram、Discord、飞书、邮箱、手机或 webhook。
-        more: '<a href="/docs/hosts/#usage">资源用量</a>、<a href="/docs/host-inventory/#problems">故障</a>、<a href="/docs/alerts/">告警</a>'
+        more: '<a href="/docs/hosts/#usage">资源用量</a>、<a href="/docs/inventory/health/#problems">故障</a>、<a href="/docs/alerts/">告警</a>'
         alt: 接收告警的渠道：Slack、工单系统和飞书
   - h: 安装和扩展
     small:

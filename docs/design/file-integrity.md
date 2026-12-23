@@ -1,7 +1,7 @@
 # File integrity (#466)
 
 **Status: built.** How to use it is in the
-[host inventory](../host-inventory.md#file-integrity). What the owner chose is
+[host inventory](../inventory/changes.md#file-integrity). What the owner chose is
 under [decisions](#decisions).
 
 It answers: which critical configuration files of a host changed since
@@ -206,7 +206,7 @@ Migration 000105: `host_files` (the accepted and the current version of each
 file), `host_file_versions` (states and what became of each change),
 `file_contents`, `file_watch`, the policy switch and the alert kind. Routes,
 permissions and limits are in the
-[host inventory](../host-inventory.md#file-integrity).
+[host inventory](../inventory/changes.md#file-integrity).
 
 ## Decisions
 

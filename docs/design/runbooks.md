@@ -92,7 +92,7 @@ at once and then every hour.**
 
 This removes the weak point of [*Around this alert*](diagnosis.md) (#474): "not
 collected since the login" is over after minutes. It is of use without it too:
-[Changes](../host-inventory.md#changes) shows the same, and new findings open
+[Changes](../inventory/changes.md#changes) shows the same, and new findings open
 their alerts within the hour rather than the day.
 
 The alert itself says which kinds are collected every hour, and until when.

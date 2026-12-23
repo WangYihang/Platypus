@@ -14,16 +14,16 @@ Every project has twelve built-in rules:
 |---|---|---|---|
 | New SSH key (`ssh_key_added`) | an account accepts an SSH key it did not accept before | high | yes |
 | Login after failed attempts (`login_after_failures`) | a login succeeds from an address that failed 10 times or more on that host in the 60 minutes before | critical | yes |
-| New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](host-inventory.md#autostart), [containers](host-inventory.md#containers), [credential files](host-inventory.md#credential-files), [network security](host-inventory.md#network-security), [updates and package trust](host-inventory.md#updates-and-package-trust) or [Git repositories](host-inventory.md#git-repositories) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
+| New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](inventory/software.md#autostart), [containers](inventory/software.md#containers), [credential files](inventory/access.md#credential-files), [network security](inventory/network.md#network-security), [updates and package trust](inventory/software.md#updates-and-package-trust) or [Git repositories](inventory/software.md#git-repositories) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
-| Host health (`host_health`) | the collection of [hardware](host-inventory.md#hardware) finds a [problem](host-inventory.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
-| Failed service (`service_failed`) | a [service or timed job](host-inventory.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
-| Backup problem (`backup_problem`) | a [backup check](host-inventory.md#backups) finds that a backup is missing, too old, empty or much smaller than before | high, or medium for a smaller one | yes |
+| Host health (`host_health`) | the collection of [hardware](inventory/health.md#hardware) finds a [problem](inventory/health.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
+| Failed service (`service_failed`) | a [service or timed job](inventory/health.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
+| Backup problem (`backup_problem`) | a [backup check](inventory/health.md#backups) finds that a backup is missing, too old, empty or much smaller than before | high, or medium for a smaller one | yes |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
-| New on a host (`item_new`) | a collection finds an [autostart entry, container or port](host-inventory.md#changes) that is new there | medium | no |
-| Watched file changed (`file_changed`) | a [watched file](host-inventory.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
+| New on a host (`item_new`) | a collection finds an [autostart entry, container or port](inventory/changes.md#changes) that is new there | medium | no |
+| Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
 
 Four are off because hosts reachable from the internet see failed
 logins all day, laptops and nightly shutdowns go offline every day, how
@@ -64,7 +64,7 @@ when it was before the host was added.
 `item_new` can tell of new programs too, which every update brings. What a
 host had when it was first collected is not new. More than 10 of a kind in one
 collection are one alert. The alert names what is new; before and after are in
-the host's [Changes](host-inventory.md#changes). It does not end by itself:
+the host's [Changes](inventory/changes.md#changes). It does not end by itself:
 acknowledge it.
 
 `file_changed` opens one alert per file, and one for all when more than 10
@@ -155,7 +155,7 @@ place of once a day. This ends 24 hours after the last such login, or when
 someone acknowledges the alert. The alert says what is collected and until when.
 
 - It only reads, and nothing that is not read every day anyway. What it finds
-  is under [Changes](host-inventory.md#changes) and *Security*, and can open
+  is under [Changes](inventory/changes.md#changes) and *Security*, and can open
   alerts of its own; those collect nothing sooner.
 - It is on for every host the rule covers. What turns it off: the rule, and
   what turns scheduled collection off, such as the

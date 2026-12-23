@@ -523,7 +523,7 @@ tasks:
       over a seeded database), the bounded MCP views paged to the end,
       and the collection loops at their caps through a fake agent.
       Packages run one at a time; datasets are built per run, so a run
-      takes several minutes. docs/host-inventory.md#limits-and-scaling
+      takes several minutes. docs/design/performance.md
       records the numbers.
         sqlite    storage, operations and inventory on a SQLite file
         postgres  storage and operations on PostgreSQL: the server at

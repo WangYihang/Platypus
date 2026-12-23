@@ -28,10 +28,10 @@ to one hour after. Alerts and *Logins* have that link too.
 
 | Source | What | Time | Permission |
 |---|---|---|---|
-| `changes` | What [appeared, went or changed](host-inventory.md#changes) between two collections | when it was seen; it happened before, but after the collection before | `inventory:read` |
-| `logins` | Logins and logouts, `sudo`, `su`, start and shutdown, from the [login timeline](host-inventory.md#login-timeline) | the host's clock | `inventory:history` |
+| `changes` | What [appeared, went or changed](inventory/changes.md#changes) between two collections | when it was seen; it happened before, but after the collection before | `inventory:read` |
+| `logins` | Logins and logouts, `sudo`, `su`, start and shutdown, from the [login timeline](inventory/access.md#login-timeline) | the host's clock | `inventory:history` |
 | `failed_logins` | Failed logins. Only when you ask for them: a host on the internet has thousands a day | the host's clock | `inventory:history` |
-| `commands` | The [command history](host-inventory.md#what-is-collected) | when it was run, by the host's clock; else when it was first seen | `inventory:history` |
+| `commands` | The [command history](inventory/environment.md#environment) | when it was run, by the host's clock; else when it was first seen | `inventory:history` |
 | `connections` | The agent of the host connected, or was disconnected | the server's clock | `hosts:read` |
 | `alerts` | [Alerts](alerts.md), when they opened | the server's clock | `hosts:read`, and [what the alert is about](alerts.md#permissions) |
 | `platypus` | What people did to the host through Platypus: terminals, commands, files, upgrades. Not which pages they looked at | the server's clock | `activity:read` |
@@ -64,7 +64,7 @@ permission each needs. Rows are masked as in the source's own list.
 |---|---|
 | `source` | Only these sources, repeated for several. One you may not read is refused |
 | `severity` | `critical`, `high`, `medium`, `low`, `info`. Leaves only changes and alerts |
-| `kind`, `change` | As in the [changes](host-inventory.md#changes). Leaves only changes. In the MCP tool `change_kinds`, `changes` |
+| `kind`, `change` | As in the [changes](inventory/changes.md#changes). Leaves only changes. In the MCP tool `change_kinds`, `changes` |
 | `user` | Exact name: the account of a login or command, the owner of a changed item, or a Platypus user. Leaves out connections and alerts |
 | `q` | Part of a title, path, command, name or address, in upper or lower case. Looks at 30 days unless `since` is given: no index serves a search |
 | `since`, `until` | From, and before, a time in Unix seconds |
