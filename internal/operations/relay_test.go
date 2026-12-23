@@ -267,6 +267,22 @@ func TestRelayProject_WhoIsBarred(t *testing.T) {
 	}
 }
 
+// A marked host does not carry others when it comes back after a long time.
+func TestRelayHostsFor_MarkedAndLongAway(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	ctx, now := t.Context(), time.Now()
+	if err := f.db.Relay().SetNever(ctx, f.dbA.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.db.Relay().Project(ctx, "A", now.Add(time.Hour), now) // nobody was seen since
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := relayHostsFor(p, "ag-db-a", nil); !l.GetOn() || l.GetCarry() {
+		t.Errorf("told %+v", l)
+	}
+}
+
 func TestRelayReported(t *testing.T) {
 	bad := []string{
 		"10.0.0.1:22", "127.0.0.1:7420", "[::1]:7420", "0.0.0.0:7420", "0.1.2.3:7420", "224.0.0.1:7420", "[ff02::1]:7420",

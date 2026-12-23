@@ -235,6 +235,8 @@ func (r *RelayRepo) Gateways(ctx context.Context, projectID string, since time.T
 		 ORDER BY CASE r.next_agent_id WHEN '' THEN 0 ELSE 1 END, h.hostname, h.id LIMIT ?`, projectID, since.UTC(), most)
 }
 
+// hosts has the marked ones always: one that comes back after a long time, or
+// from the archive, would else carry others until the next look.
 func (r *RelayRepo) hosts(ctx context.Context, projectID string, since time.Time) ([]RelayHost, error) {
 	return relayRows(ctx, r.db, func(rows *sql.Rows) (h RelayHost, err error) {
 		var addrs string
@@ -246,8 +248,8 @@ func (r *RelayRepo) hosts(ctx context.Context, projectID string, since time.Time
 		return h, err
 	}, `
 		SELECT h.agent_id, r.addrs, r.next_agent_id, r.never FROM hosts h JOIN host_relay r ON r.host_id = h.id
-		 WHERE h.project_id = ? AND h.archived_at IS NULL AND h.approval_status = 'approved'
-		   AND h.agent_id IS NOT NULL AND h.agent_id <> '' AND h.last_seen_at > ? ORDER BY h.agent_id`, projectID, since.UTC())
+		 WHERE h.project_id = ? AND h.agent_id IS NOT NULL AND h.agent_id <> ''
+		   AND (r.never <> 0 OR h.archived_at IS NULL AND h.approval_status = 'approved' AND h.last_seen_at > ?) ORDER BY h.agent_id`, projectID, since.UTC())
 }
 
 func relayColumn[T any](ctx context.Context, db *sql.DB, q string, args ...any) ([]T, error) {
