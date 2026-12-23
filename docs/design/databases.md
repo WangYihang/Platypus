@@ -26,7 +26,8 @@ is never used by chance.
 ## What is asked
 
 - **PostgreSQL**: `pg_stat_activity`, `pg_stat_replication`, `pg_stat_wal_receiver`, `pg_database_size`,
-  in a session that is read-only and ends a query after 5 seconds.
+  in a session that is read-only and ends a query after 5 seconds. Its search path is `pg_catalog` only: before PostgreSQL 15
+  every user may create a function in `public`, which would otherwise run as the superuser.
 - **MySQL, MariaDB**: `Threads_connected`, `max_connections`, `SHOW REPLICA STATUS`, `information_schema.tables`.
   MySQL 8 would store the sizes it looks up; `information_schema_stats_expiry=0` prevents that.
 - **Redis**: `INFO`. Size is the memory in use.

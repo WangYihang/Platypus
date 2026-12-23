@@ -14,8 +14,10 @@ const MAX_SERVERS: usize = 5;
 /// The manifest allows any arguments; the plugin has only those below.
 const RUNUSER: [&str; 2] = ["/usr/sbin/runuser", "/sbin/runuser"];
 const PSQL: [&str; 2] = ["/usr/bin/psql", "/usr/local/bin/psql"];
+/// The search path keeps functions out that any user of the database could
+/// have created in `public`, and that would run as the superuser.
 const DATABASE: &str = "dbname=postgres application_name=platypus connect_timeout=3 \
-    options='-c default_transaction_read_only=on -c statement_timeout=5000'";
+    options='-c search_path=pg_catalog,pg_temp -c default_transaction_read_only=on -c statement_timeout=5000'";
 
 /// A replica that lost its primary has applied all it received, so it only is
 /// up to date if it is connected too.
@@ -226,7 +228,9 @@ mod tests {
             .asked
             .borrow()
             .iter()
-            .all(|c| c.contains("default_transaction_read_only=on") && c.contains(" -w ")));
+            .all(|c| c.contains("search_path=pg_catalog,pg_temp")
+                && c.contains("default_transaction_read_only=on")
+                && c.contains(" -w ")));
     }
 
     #[test]
