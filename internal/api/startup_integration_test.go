@@ -100,8 +100,8 @@ func TestStartupFlow(t *testing.T) {
 		}
 		firstCACert = ca.CertPEM
 
-		// 3. Self-issue a leaf with reason="admin" — the exact call
-		// tryStartServerMesh makes (fix #3; without it the CHECK
+		// 3. Self-issue a leaf with reason="admin" — what the
+		// server's own certificate is recorded with (fix #3; without it the CHECK
 		// constraint rejects the insert).
 		pub, _, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {

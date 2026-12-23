@@ -3,20 +3,17 @@ package main
 import (
 	"context"
 	"crypto/x509"
-	"encoding/pem"
-	"errors"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
-	"github.com/WangYihang/Platypus/internal/mesh"
 )
 
 const (
 	// certCheckEvery is how often a running server looks at its own
-	// certificates (the ingress one and the mesh one).
+	// certificate.
 	certCheckEvery = time.Minute
-	// certRenewBefore is how long before their end it renews them; they
-	// last pki.ServerCertTTL (30 days).
+	// certRenewBefore is how long before its end it renews it; it
+	// lasts pki.ServerCertTTL (30 days).
 	certRenewBefore = 10 * 24 * time.Hour
 )
 
@@ -46,26 +43,4 @@ func keepCert(ctx context.Context, name string, check func(context.Context) erro
 				"hint", "the present certificate stays in use")
 		}
 	}
-}
-
-// renewMeshCert gives node a new certificate from issue, for the same key
-// and node id, when the one it has ends soon.
-func renewMeshCert(ctx context.Context, node *mesh.Node, now time.Time, issue func(context.Context) (certPEM string, err error)) error {
-	block, _ := pem.Decode(node.CertPEM())
-	if block == nil {
-		return errors.New("mesh: no certificate")
-	}
-	leaf, err := x509.ParseCertificate(block.Bytes)
-	if err != nil || !endsSoon(leaf, now) {
-		return err
-	}
-	certPEM, err := issue(ctx)
-	if err != nil {
-		return err
-	}
-	if err := node.SetCertificate([]byte(certPEM)); err != nil {
-		return err
-	}
-	log.L.Info("mesh_cert_renewed", "node_id", node.NodeID())
-	return nil
 }

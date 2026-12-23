@@ -138,17 +138,17 @@ func TestInstallDefaultFollowsL(t *testing.T) {
 	SetHandler(slog.NewJSONHandler(&first, nil))
 	defer func() { base = nil; rebuild() }()
 	InstallDefault()
-	mesh := slog.Default().With("component", "mesh")
+	link := slog.Default().With("component", "link")
 
-	mesh.Info("one")
+	link.Info("one")
 	SetHandler(slog.NewJSONHandler(&second, nil)) // e.g. the OTLP sink added later
-	mesh.Info("two")
+	link.Info("two")
 	stdlog.Print("three")
 
-	if !strings.Contains(first.String(), `"msg":"one","component":"mesh"`) {
+	if !strings.Contains(first.String(), `"msg":"one","component":"link"`) {
 		t.Errorf("first = %q", first.String())
 	}
-	if !strings.Contains(second.String(), `"msg":"two","component":"mesh"`) || !strings.Contains(second.String(), `"msg":"three"`) {
+	if !strings.Contains(second.String(), `"msg":"two","component":"link"`) || !strings.Contains(second.String(), `"msg":"three"`) {
 		t.Errorf("second = %q", second.String())
 	}
 	if !slog.Default().WithGroup("g").Enabled(context.Background(), slog.LevelInfo) {

@@ -23,12 +23,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// CertPoolFunc and ProjectCAFunc live in internal/authn with the CA
-// pool; the aliases keep the handler wiring's names.
-type (
-	CertPoolFunc  = authn.CertPoolFunc
-	ProjectCAFunc = authn.ProjectCAFunc
-)
+// ProjectCAFunc lives in internal/authn with the CA pool; the alias keeps
+// the handler wiring's name.
+type ProjectCAFunc = authn.ProjectCAFunc
 
 // AgentLinkHandler serves the v2 agent link endpoint. Agents dial
 // here over WebSocket — through any number of TLS-terminating

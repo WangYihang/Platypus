@@ -2,7 +2,7 @@
 // wires together the subsystems the server keeps live for the
 // duration of its run. With the v1 Envelope protocol deleted the
 // container is a lot thinner — it's now the config + session
-// registry + notify fan-out + storage + mesh node.
+// registry + notify fan-out + storage.
 package app
 
 import (
@@ -30,10 +30,6 @@ type App struct {
 	// Storage is the SQLite-backed persistence layer. Nil when the
 	// RESTful subsystem is disabled in config.
 	Storage *storage.DB
-
-	// Mesh is the overlay node. Typed as interface{} to avoid a
-	// cycle with core/*; the concrete type is *mesh.Node.
-	Mesh interface{}
 }
 
 // New creates a fresh App with initialised managers.

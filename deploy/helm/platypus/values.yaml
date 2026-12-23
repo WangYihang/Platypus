@@ -63,8 +63,7 @@ server:
   # Serve plain HTTP on the main port (--listen-plain) and leave TLS to
   # the Ingress or Gateway. auto: plain when ingress or httpRoute is
   # enabled, the server's own TLS otherwise (a LoadBalancer Service).
-  # Agent links stay end-to-end encrypted (Noise) either way; in plain
-  # mode the mesh, off by default, is unavailable.
+  # Agent links stay end-to-end encrypted (Noise) either way.
   listenPlain: auto
   # Proxies whose X-Forwarded-For names the client (--trusted-proxy):
   # the address the login throttle, audit rows and enrollment records

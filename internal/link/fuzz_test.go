@@ -26,7 +26,7 @@ func (inputConn) SetWriteDeadline(time.Time) error { return nil }
 
 // What ReadFrame accepts is within the limit and can be written again.
 func FuzzReadFrame(f *testing.F) {
-	kinds := []proto.Message{&v2pb.StreamHeader{}, &v2pb.RpcRequest{}, &v2pb.RpcResponse{}, &v2pb.LogBatch{}, &v2pb.MeshEnvelope{}}
+	kinds := []proto.Message{&v2pb.StreamHeader{}, &v2pb.RpcRequest{}, &v2pb.RpcResponse{}, &v2pb.LogBatch{}}
 	for i, m := range []proto.Message{
 		&v2pb.StreamHeader{Type: v2pb.StreamType_STREAM_TYPE_RPC, Metadata: []byte("meta")},
 		&v2pb.RpcRequest{Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{PluginId: "p", Method: "m"}}},

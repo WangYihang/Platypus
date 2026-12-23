@@ -39,7 +39,7 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 	if cfg.ListenPlain {
 		log.L.Warn("ingress_plain_http",
 			"listen", cfg.Listen,
-			"hint", "serving plain HTTP for a TLS-terminating proxy; agent links stay end-to-end encrypted, the Web UI and API rely on the proxy's TLS; mesh links to the server are unavailable",
+			"hint", "serving plain HTTP for a TLS-terminating proxy; agent links stay end-to-end encrypted, the Web UI and API rely on the proxy's TLS",
 		)
 		return ingressListener{Listener: raw}
 	}
@@ -58,13 +58,6 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 	}
 	go keepCert(ctx, "ingress", cert.check)
 	tlsCfg := cert.tlsConfig()
-	// Mesh peers + the /api/v1/mesh/link handler re-verify the chain
-	// against a live project-CA pool, so we accept client certs when
-	// presented but don't force them on every connection. The agent
-	// link no longer uses client certificates: agents authenticate
-	// inside the link (Noise), so it works through TLS-terminating
-	// proxies.
-	tlsCfg.ClientAuth = tls.RequestClientCert
 	return ingressListener{
 		Listener:     tls.NewListener(raw, tlsCfg),
 		installTLSCA: anchor,
@@ -102,10 +95,10 @@ func installTLSAnchor(ctx context.Context, cert *tls.Certificate, db *storage.DB
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: top.Raw}))
 }
 
-// projectCAIssuing returns the mesh project's CA PEM when it verifies
+// projectCAIssuing returns the PEM of the --server-cert-project's CA when it verifies
 // leaf, else "".
 func projectCAIssuing(ctx context.Context, db *storage.DB, cfg *config.Options, leaf *x509.Certificate, opts x509.VerifyOptions) string {
-	projectID := cfg.MeshProjectID
+	projectID := cfg.ServerCertProject
 	if projectID == "" {
 		projectID = storage.DefaultProjectID
 	}

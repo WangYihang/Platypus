@@ -12,6 +12,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
+// metricsPoints bounds the points of one answer.
+var metricsPoints = pageBounds{def: 500, max: 2000}
+
 // HostMetricsRequest asks for what a host used over time (#553).
 type HostMetricsRequest struct {
 	HostTarget
@@ -92,7 +95,7 @@ func (s *Service) hostMetrics(ctx context.Context, c *Call, req *HostMetricsRequ
 	if until.Sub(since) <= minuteWindow && s.hasMinutes(now, since) {
 		table = storage.UsageMinutes
 	}
-	step := metricsStep(until.Sub(since), max(table.Step, every), boundedLimit(req.Max, historyPoints))
+	step := metricsStep(until.Sub(since), max(table.Step, every), boundedLimit(req.Max, metricsPoints))
 	rows, err := s.db.HostUsage().List(ctx, table, c.Host.ID, since.Truncate(step), until)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host metrics", Err: err}

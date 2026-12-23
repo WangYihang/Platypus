@@ -20295,93 +20295,6 @@
                 }
             }
         },
-        "/api/v1/projects/{pid}/topology/links/{a}/{b}/stats": {
-            "get": {
-                "security": [
-                    {
-                        "BearerAuth": []
-                    }
-                ],
-                "description": "Needs hosts:read.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "topology"
-                ],
-                "summary": "Get the traffic of a mesh link over time",
-                "operationId": "link_history",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Project ID",
-                        "name": "pid",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Node ID of one end",
-                        "name": "a",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Node ID of the other end",
-                        "name": "b",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "From this time (RFC3339; default an hour ago)",
-                        "name": "since",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "Until this time (RFC3339; default now)",
-                        "name": "until",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "description": "At most this many points, evenly spaced (default 500, max 2000)",
-                        "name": "max",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "points": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/definitions/internal_api.linkHistoryPoint"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "missing hosts:read",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.deniedJSON"
-                        }
-                    },
-                    "404": {
-                        "description": "no such project",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    }
-                }
-            }
-        },
         "/api/v1/projects/{pid}/topology/traffic": {
             "get": {
                 "security": [
@@ -38185,36 +38098,6 @@
                 }
             }
         },
-        "internal_api.linkHistoryPoint": {
-            "type": "object",
-            "required": [
-                "at",
-                "bytes_in",
-                "bytes_out",
-                "msgs_in",
-                "msgs_out"
-            ],
-            "properties": {
-                "at": {
-                    "type": "string"
-                },
-                "bytes_in": {
-                    "type": "integer"
-                },
-                "bytes_out": {
-                    "type": "integer"
-                },
-                "msgs_in": {
-                    "type": "integer"
-                },
-                "msgs_out": {
-                    "type": "integer"
-                },
-                "rtt_ns": {
-                    "type": "integer"
-                }
-            }
-        },
         "internal_api.listActivitiesResponse": {
             "type": "object",
             "required": [
@@ -39351,10 +39234,6 @@
             "required": [
                 "a",
                 "b",
-                "bytes_in",
-                "bytes_out",
-                "msgs_in",
-                "msgs_out",
                 "up"
             ],
             "properties": {
@@ -39364,23 +39243,8 @@
                 "b": {
                     "type": "string"
                 },
-                "bytes_in": {
-                    "type": "integer"
-                },
-                "bytes_out": {
-                    "type": "integer"
-                },
-                "msgs_in": {
-                    "type": "integer"
-                },
-                "msgs_out": {
-                    "type": "integer"
-                },
                 "rtt_ns": {
                     "type": "integer"
-                },
-                "since": {
-                    "type": "string"
                 },
                 "up": {
                     "type": "boolean"
@@ -39479,7 +39343,7 @@
                 }
             }
         },
-        "internal_api.topologyMeshNodeRef": {
+        "internal_api.topologyNode": {
             "type": "object",
             "required": [
                 "kind",
@@ -39529,9 +39393,6 @@
                 "id": {
                     "type": "string"
                 },
-                "mesh_node_id": {
-                    "type": "string"
-                },
                 "remote_addr": {
                     "type": "string"
                 },
@@ -39552,7 +39413,6 @@
                 "generated_at",
                 "links",
                 "machines",
-                "mesh_enabled",
                 "mesh_nodes",
                 "project_id"
             ],
@@ -39572,13 +39432,10 @@
                         "$ref": "#/definitions/internal_api.topologyMachine"
                     }
                 },
-                "mesh_enabled": {
-                    "type": "boolean"
-                },
                 "mesh_nodes": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/internal_api.topologyMeshNodeRef"
+                        "$ref": "#/definitions/internal_api.topologyNode"
                     }
                 },
                 "project_id": {

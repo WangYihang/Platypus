@@ -6,7 +6,7 @@
 //     Lives in internal/utils/config and is read once on startup.
 //   - Policy config (this package): admin-tunable knobs that operators
 //     legitimately want to change without editing YAML + restarting the
-//     server. Token TTLs, release channel, mesh discovery cadence.
+//     server. Token TTLs, release channel.
 //
 // Policy reads go through Registry. Resolution order is:
 //  1. in-process cache                      (hot path)
@@ -33,11 +33,7 @@ const (
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
-	KeyMeshEnabled                = "mesh.enabled"
-	KeyMeshDiscoveryLAN           = "mesh.discovery_lan"
-	KeyMeshDiscoveryIntervalSec   = "mesh.discovery_interval_seconds"
 	KeyAuditRetentionDays         = "audit.retention_days"
-	KeyMeshPeers                  = "mesh.peers"
 	KeyEnrollmentRequireApproval  = "enrollment.require_approval"
 	KeyResumableJobRetentionDays  = "resumable.retention_days"
 	KeyClosedSessionRetentionDays = "sessions.retention_days"
@@ -96,9 +92,6 @@ const (
 	DefaultPresignedTTL       = 5 * time.Minute
 	// Off in a new deployment (#569). Migration 000085 wrote "on" for
 	// the deployments that existed before the setting.
-	DefaultMeshEnabled          = false
-	DefaultMeshDiscoveryLAN     = true
-	DefaultMeshDiscoveryIntSecs = 30
 	// 0 = keep forever. Default is conservative: don't silently
 	// delete user audit data. Admins can set a finite value when
 	// disk / compliance constraints require it.

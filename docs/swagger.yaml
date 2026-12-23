@@ -12647,27 +12647,6 @@ definitions:
     - risk
     - title
     type: object
-  internal_api.linkHistoryPoint:
-    properties:
-      at:
-        type: string
-      bytes_in:
-        type: integer
-      bytes_out:
-        type: integer
-      msgs_in:
-        type: integer
-      msgs_out:
-        type: integer
-      rtt_ns:
-        type: integer
-    required:
-    - at
-    - bytes_in
-    - bytes_out
-    - msgs_in
-    - msgs_out
-    type: object
   internal_api.listActivitiesResponse:
     properties:
       items:
@@ -13501,27 +13480,13 @@ definitions:
         type: string
       b:
         type: string
-      bytes_in:
-        type: integer
-      bytes_out:
-        type: integer
-      msgs_in:
-        type: integer
-      msgs_out:
-        type: integer
       rtt_ns:
         type: integer
-      since:
-        type: string
       up:
         type: boolean
     required:
     - a
     - b
-    - bytes_in
-    - bytes_out
-    - msgs_in
-    - msgs_out
     - up
     type: object
   internal_api.topologyLinkTraffic:
@@ -13591,7 +13556,7 @@ definitions:
     - project_id
     - sessions
     type: object
-  internal_api.topologyMeshNodeRef:
+  internal_api.topologyNode:
     properties:
       host_id:
         type: string
@@ -13622,8 +13587,6 @@ definitions:
         type: string
       id:
         type: string
-      mesh_node_id:
-        type: string
       remote_addr:
         type: string
       remote_info:
@@ -13649,11 +13612,9 @@ definitions:
         items:
           $ref: '#/definitions/internal_api.topologyMachine'
         type: array
-      mesh_enabled:
-        type: boolean
       mesh_nodes:
         items:
-          $ref: '#/definitions/internal_api.topologyMeshNodeRef'
+          $ref: '#/definitions/internal_api.topologyNode'
         type: array
       project_id:
         type: string
@@ -13661,7 +13622,6 @@ definitions:
     - generated_at
     - links
     - machines
-    - mesh_enabled
     - mesh_nodes
     - project_id
     type: object
@@ -28158,63 +28118,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a project's topology
-      tags:
-      - topology
-  /api/v1/projects/{pid}/topology/links/{a}/{b}/stats:
-    get:
-      description: Needs hosts:read.
-      operationId: link_history
-      parameters:
-      - description: Project ID
-        in: path
-        name: pid
-        required: true
-        type: string
-      - description: Node ID of one end
-        in: path
-        name: a
-        required: true
-        type: string
-      - description: Node ID of the other end
-        in: path
-        name: b
-        required: true
-        type: string
-      - description: From this time (RFC3339; default an hour ago)
-        in: query
-        name: since
-        type: string
-      - description: Until this time (RFC3339; default now)
-        in: query
-        name: until
-        type: string
-      - description: At most this many points, evenly spaced (default 500, max 2000)
-        in: query
-        name: max
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            properties:
-              points:
-                items:
-                  $ref: '#/definitions/internal_api.linkHistoryPoint'
-                type: array
-            type: object
-        "403":
-          description: missing hosts:read
-          schema:
-            $ref: '#/definitions/internal_api.deniedJSON'
-        "404":
-          description: no such project
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-      security:
-      - BearerAuth: []
-      summary: Get the traffic of a mesh link over time
       tags:
       - topology
   /api/v1/projects/{pid}/topology/traffic:

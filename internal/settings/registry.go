@@ -13,7 +13,7 @@ import (
 )
 
 // Registry is the live source of truth for policy settings. Every
-// consumer (TokenIssuer, Distributor, mesh discovery loop) holds a
+// consumer (TokenIssuer, Distributor) holds a
 // *Registry and calls an accessor on each operation. Calls that hit
 // the cache are sub-microsecond; uncached reads do one DB round-trip.
 //
@@ -116,28 +116,6 @@ func (r *Registry) DistributorChannel() string {
 func (r *Registry) DistributorPresignedTTL() time.Duration {
 	return r.getDuration(KeyDistributorPresignedTTL, func() time.Duration {
 		return DefaultPresignedTTL
-	})
-}
-
-// MeshEnabled reports whether the server runs its mesh node (#569). It is
-// read once, when the server starts.
-func (r *Registry) MeshEnabled() bool {
-	return r.getBool(KeyMeshEnabled, func() bool { return boolDefaults[KeyMeshEnabled] })
-}
-
-// MeshDiscoveryLAN controls whether the mesh mDNS broadcaster runs.
-// Defaults to on; admin can disable via DB override.
-func (r *Registry) MeshDiscoveryLAN() bool {
-	return r.getBool(KeyMeshDiscoveryLAN, func() bool {
-		return DefaultMeshDiscoveryLAN
-	})
-}
-
-// MeshDiscoveryInterval is the period between mDNS discovery cycles.
-// Default 30s; admin override via DB.
-func (r *Registry) MeshDiscoveryInterval() time.Duration {
-	return r.getDuration(KeyMeshDiscoveryIntervalSec, func() time.Duration {
-		return time.Duration(DefaultMeshDiscoveryIntSecs) * time.Second
 	})
 }
 
@@ -328,18 +306,6 @@ func (r *Registry) RecordingRetentionDays() int {
 	return r.intSetting(KeyRecordingsRetentionDays)
 }
 
-// MeshPeers is the list of bootstrap peer addresses ("host:port").
-// The mesh Node reconciles against this on every tick so admins can
-// add / remove peers live from the Web UI without a restart. The
-// bootstrap-config side was removed (server's own external_addr is
-// used as the implicit bootstrap target); admins seed any cross-LAN
-// peers through the Web UI / DB.
-func (r *Registry) MeshPeers() []string {
-	return r.getStringList(KeyMeshPeers, func() []string {
-		return nil
-	})
-}
-
 // ------------------- resolution helpers -------------------
 
 func (r *Registry) getDuration(key string, fallback func() time.Duration) time.Duration {
@@ -378,35 +344,6 @@ func (r *Registry) getBool(key string, fallback func() bool) bool {
 	b := fallback()
 	r.cache.Store(key, &cacheEntry{value: b})
 	return b
-}
-
-// getStringList handles JSON string-array settings. The DB value is
-// a JSON array e.g. ["host1:9443","host2:9443"]. Returning nil vs an
-// empty slice is significant: the fallback returning a non-nil empty
-// slice means "admin explicitly overrode to empty", vs nil meaning
-// "no value; use caller's backstop default".
-func (r *Registry) getStringList(key string, fallback func() []string) []string {
-	if v, ok := r.cacheLoad(key); ok {
-		if l, ok := v.([]string); ok {
-			return l
-		}
-	}
-	if raw, ok := r.dbRaw(key); ok {
-		var l []string
-		if err := json.Unmarshal([]byte(raw), &l); err == nil {
-			// Preserve empty-list-as-override: a non-nil empty slice
-			// tells consumers "I meant no peers" rather than
-			// "consult YAML".
-			if l == nil {
-				l = []string{}
-			}
-			r.cache.Store(key, &cacheEntry{value: l})
-			return l
-		}
-	}
-	l := fallback()
-	r.cache.Store(key, &cacheEntry{value: l})
-	return l
 }
 
 // getInt handles plain-integer settings (audit.retention_days is the

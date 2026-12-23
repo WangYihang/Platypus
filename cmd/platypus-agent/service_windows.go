@@ -153,7 +153,7 @@ func enrollForService(opts *options.Options, data string, enrolled func()) (pend
 	if err := checkInputs(opts, data, agent.HasPersistedIdentity); err != nil {
 		return false, err
 	}
-	ctx, cancel := contextWithTimeout(2 * time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	bootstrap := bootstrapOptions(opts, data)
 	bootstrap.ReenrollExpired, bootstrap.OnEnrolled = true, enrolled

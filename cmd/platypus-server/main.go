@@ -14,8 +14,6 @@ package main
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -39,7 +37,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/app"
-	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
@@ -53,7 +50,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/mcpserver"
-	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -156,8 +152,8 @@ func main() {
 	}
 
 	// Seed the "system" pseudo-user and the "default" project before
-	// anything touches FKs that point at them. Mesh's server-self-issue
-	// flow (tryStartServerMesh → pki.EnsureCA) writes project_ca rows
+	// anything touches FKs that point at them. Issuing the server's own
+	// certificate (openIngress → pki.EnsureCA) writes project_ca rows
 	// whose project_id + created_by_user FKs require both of these
 	// rows to exist. Idempotent on every boot; the admin bootstrap
 	// path in handler_auth_v1 still runs its own GetBySlug guard.
@@ -206,29 +202,15 @@ func main() {
 	api.PublicAddr = publicAddr
 
 	// pkiSvc is constructed here (rather than inside buildRESTEngine)
-	// so the mesh bring-up below can self-issue the server's leaf
-	// cert against the configured project CA. buildRESTEngine
-	// receives the same instance. Agent certificates (enrollment and
-	// renewal) last --agent-cert-ttl.
+	// so openIngress can issue the server's own certificate from the
+	// configured project CA. buildRESTEngine receives the same instance.
+	// Agent certificates (enrollment and renewal) last --agent-cert-ttl.
 	pkiSvc := pki.New(db).WithAgentCertTTL(cfg.AgentCertTTL)
 
-	// settingsReg is the live policy-config layer. Built up front so
-	// the mesh Node (below) and the REST engine can both attach to
-	// the same instance — admin edits to mesh.discovery_lan /
-	// discovery_interval_seconds, token TTLs, and distributor
-	// channel / presigned_ttl take effect on the next hot-path read
-	// without a restart.
+	// settingsReg is the live policy-config layer: admin edits to token
+	// TTLs and distributor channel / presigned_ttl take effect on the
+	// next hot-path read without a restart.
 	settingsReg := settings.New(db, cfg)
-
-	// The mesh runs when an admin turned it on (mesh.enabled, #569):
-	// without a node there is no mesh route and no mDNS. On any wiring
-	// failure it is skipped with an error log; server startup never
-	// aborts over it.
-	var meshNode *mesh.Node
-	if node := startMeshIfEnabled(ctx, db, pkiSvc, cfg, publicAddr, settingsReg); node != nil {
-		core.Ctx.Mesh = node
-		meshNode = node
-	}
 
 	// Public listener: the server's own TLS by default, plain HTTP
 	// behind a TLS-terminating proxy with --listen-plain. Install
@@ -244,7 +226,7 @@ func main() {
 	})
 
 	objects := openObjects(ctx, cfg)
-	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, meshNode, linkKeys, objects, cl)
+	rest, agentLinkSvc, recMgr := buildRESTEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl)
 	if _, err := setupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
@@ -285,11 +267,10 @@ func main() {
 	log.L.Info("server_running")
 
 	operations.RecordServerEvent(context.Background(), "server.start", map[string]any{
-		"version":      version.Version,
-		"listen":       ingressAddr,
-		"external":     publicAddr,
-		"data_dir":     cfg.DataDir,
-		"mesh_enabled": meshNode != nil,
+		"version":  version.Version,
+		"listen":   ingressAddr,
+		"external": publicAddr,
+		"data_dir": cfg.DataDir,
 	})
 
 	<-sigCtx.Done()
@@ -578,7 +559,7 @@ func changesKey() changes.Key {
 	return key
 }
 
-func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, meshNode *mesh.Node, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *clusterRuntime) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
 		log.Error("--trusted-proxy: %v", err)
@@ -652,9 +633,8 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 		os.Exit(1)
 	}
 
-	// Shared CA-pool cache: the agent link (one project CA per connect)
-	// and the mesh link (all project CAs) both resolve trust through it,
-	// so a CA is parsed once per write, not once per connect / handshake.
+	// The agent link resolves trust through this cache, so a project's CA
+	// is parsed once per write, not once per connect.
 	caPool := api.NewCAPool(db)
 
 	// v2 agent link handler: yamux over a Noise channel inside the
@@ -826,13 +806,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	api.RegisterV1AgentPluginRoutes(rest, pluginsHandler, rbac)
 	api.RegisterV1PluginPublisherRoutes(rest, rbac)
 	api.RegisterV1MarketplaceRoutes(rest, api.NewMarketplaceHandler(pluginCatalog), rbac)
-	if meshNode != nil {
-		// Inbound peers chain to the mesh project's CA only; the node's
-		// VerifyPeer then refuses certificates not issued here or revoked.
-		meshLinkH := mesh.NewLinkHandler(meshNode, mesh.CertPoolFn(caPool.ProjectPoolFn(meshNode.ProjectID())))
-		rest.GET(mesh.LinkPath, gin.WrapH(meshLinkH))
-	}
-
 	// Terminal session recording: every operator shell is mirrored to
 	// an asciinema v2 cast file, spooled locally while the session is
 	// live and stored as recordings/<id>.cast in the object store when
@@ -925,11 +898,6 @@ func buildRESTEngine(ctx context.Context, cfg *config.Options, db *storage.DB, p
 	// for both static asset serving and React Router SPA fallback.
 	webui.RegisterRoutes(rest)
 
-	// TopologyStream + observer were v1 — they relied on the
-	// AgentClient map and legacy sysinfo cache. Rebuilt on top of
-	// v2 in Phase IV (mesh hardening) which is the right layer for
-	// topology telemetry anyway.
-
 	// Point the info endpoint at our live agent link registry so
 	// /api/v1/info's session_count reflects actual v2 connections.
 	api.LiveAgentCounter = func() int { return len(agentLinkSvc.IDs()) }
@@ -991,11 +959,6 @@ func withTransferAudit(d api.FileArchiveDeps, rec *activity.Recorder) api.FileAr
 	return d
 }
 
-// tryStartServerMesh self-issues a cert-bound mesh identity for the
-// server against the configured project CA and starts the mesh
-// node. Any step failure is logged and returns nil — mesh is
-// optional; we never abort server startup over it.
-//
 // issueIngressLeafFromProjectCA self-issues a server TLS leaf from
 // the project CA. Agents do not need to trust it for identity (the
 // link authenticates the server by its pinned Noise key); install
@@ -1005,7 +968,7 @@ func withTransferAudit(d api.FileArchiveDeps, rec *activity.Recorder) api.FileAr
 // stand-alone self-signed leaf. Hosts for the SAN come from
 // cfg.ExternalAddr (split off the port).
 func issueIngressLeafFromProjectCA(ctx context.Context, pkiSvc *pki.Service, cfg *config.Options) (*tls.Certificate, string, string, error) {
-	projectID := cfg.MeshProjectID
+	projectID := cfg.ServerCertProject
 	if projectID == "" {
 		projectID = storage.DefaultProjectID
 	}
@@ -1140,129 +1103,4 @@ func logIngressCertFingerprint(leaf *tls.Certificate, source string) {
 		)
 	}
 	log.L.Info("ingress_tls_cert_fingerprint", fields...)
-}
-
-// meshPeerVerifier refuses mesh peers whose certificate this server
-// did not issue for projectID, or has revoked: the same check the
-// agent link applies.
-func meshPeerVerifier(db *storage.DB, projectID string) mesh.PeerVerifier {
-	v := authn.NewAgentVerifier(authn.ProjectCA(db), db)
-	return func(ctx context.Context, leaf *x509.Certificate) error {
-		return v.VerifyMeshPeer(ctx, projectID, leaf)
-	}
-}
-
-// issueServerMeshLeaf self-issues the server's mesh leaf for pub
-// (SAN platypus://agent/server). It lasts pki.ServerCertTTL, minted
-// afresh at every start and before it ends (renewMeshCert), whatever
-// --agent-cert-ttl says.
-func issueServerMeshLeaf(ctx context.Context, pkiSvc *pki.Service, projectID string, pub ed25519.PublicKey) (*pki.IssueResult, error) {
-	return pkiSvc.IssueAgentCert(ctx, pki.IssueInput{
-		ProjectID: projectID, AgentID: "server", AgentPubKey: pub, Reason: "admin", TTL: pki.ServerCertTTL,
-	})
-}
-
-// startMeshIfEnabled is tryStartServerMesh when the mesh is turned on.
-func startMeshIfEnabled(ctx context.Context, db *storage.DB, pkiSvc *pki.Service, cfg *config.Options, publicAddr string, settingsReg *settings.Registry) *mesh.Node {
-	if !settingsReg.MeshEnabled() {
-		log.L.Info("mesh_off", "hint", "turn it on in Admin, Settings, Mesh and restart the server")
-		return nil
-	}
-	return tryStartServerMesh(ctx, db, pkiSvc, cfg, publicAddr, settingsReg)
-}
-
-// Project scoping: cfg.MeshProjectID picks which project's CA to
-// chain the server's leaf to. Agents in the same project will
-// trust the resulting identity via the same CA.
-func tryStartServerMesh(ctx context.Context, db *storage.DB, pkiSvc *pki.Service, cfg *config.Options, publicAddr string, settingsReg *settings.Registry) *mesh.Node {
-	projectID := cfg.MeshProjectID
-	if projectID == "" {
-		log.Error("mesh: --mesh-project is required for the server to self-issue a leaf cert; skipping")
-		return nil
-	}
-	// Ensure (or create) the project CA, then self-issue a leaf
-	// with SAN "platypus://agent/server". createdBy points at the
-	// seeded system user so the project_ca.created_by_user FK resolves.
-	if _, err := pkiSvc.EnsureCA(ctx, projectID, storage.SystemUserID); err != nil {
-		log.Error("mesh: ensure project CA for %q: %v", projectID, err)
-		return nil
-	}
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		log.Error("mesh: generate server identity key: %v", err)
-		return nil
-	}
-	// issued_certs.issued_reason CHECK constraint (migration 000005)
-	// accepts enroll | rotation | reissue | admin. "admin" is the
-	// closest fit for a server-originated, non-enrollment self-issue
-	// — the server is acting on its own authority to mint a mesh
-	// identity. Use it rather than introducing a new enum value,
-	// which would need a SQLite-flavour table-recreate migration.
-	leaf, err := issueServerMeshLeaf(ctx, pkiSvc, projectID, pub)
-	if err != nil {
-		log.Error("mesh: self-issue server leaf: %v", err)
-		return nil
-	}
-	certPEM, caPEM := leaf.CertPEM, leaf.CAPem
-	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
-	if err != nil {
-		log.Error("mesh: marshal server key: %v", err)
-		return nil
-	}
-	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})
-	meshID, err := mesh.LoadIdentityFromCert([]byte(certPEM), keyPEM)
-	if err != nil {
-		log.Error("mesh: load self identity: %v", err)
-		return nil
-	}
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM([]byte(caPEM)) {
-		log.Error("mesh: parse project CA PEM")
-		return nil
-	}
-
-	// Bootstrap target + advertise addr both default to the server's
-	// own external_addr — it's the one address every agent already
-	// knows how to reach. Operators with multi-server federation needs
-	// can override these via the SettingsRegistry; the YAML-side knobs
-	// were deemed runtime-policy and moved out of bootstrap config.
-	bootstrapTarget := publicAddr
-	var advertise []string
-	if publicAddr != "" {
-		advertise = []string{publicAddr}
-	}
-	node, err := mesh.NewNode(mesh.Config{
-		Identity:       meshID,
-		TrustedCAs:     pool,
-		ListenAddr:     "", // listener is the unified ingress
-		AdvertiseAddrs: advertise,
-		// Peers, DiscoveryLAN, DiscoveryInterval all flow through
-		// the SettingsRegistry; cfg-side defaults are gone.
-		Role:             "server",
-		DiscoveryLAN:     true,
-		ProjectID:        projectID,
-		VerifyPeer:       meshPeerVerifier(db, projectID),
-		BootstrapEnabled: bootstrapTarget != "",
-		BootstrapTarget:  bootstrapTarget,
-		Settings:         settingsReg,
-	}, nil)
-	if err != nil {
-		log.Error("mesh: NewNode: %v", err)
-		return nil
-	}
-	if err := node.Start(ctx); err != nil {
-		log.Error("mesh: start: %v", err)
-		return nil
-	}
-	go keepCert(ctx, "mesh", func(ctx context.Context) error {
-		return renewMeshCert(ctx, node, time.Now(), func(ctx context.Context) (string, error) {
-			leaf, err := issueServerMeshLeaf(ctx, pkiSvc, projectID, pub)
-			if err != nil {
-				return "", err
-			}
-			return leaf.CertPEM, nil
-		})
-	})
-	log.Success("Mesh enabled: node_id=%s advertise=%v", node.NodeID(), advertise)
-	return node
 }

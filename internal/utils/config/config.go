@@ -75,7 +75,7 @@ type Options struct {
 
 	Listen string `name:"listen" env:"PLATYPUS_LISTEN" placeholder:"HOST:PORT" help:"Bind address. Defaults to 0.0.0.0:<port-of-external-addr>."`
 
-	ListenPlain bool `name:"listen-plain" env:"PLATYPUS_LISTEN_PLAIN" help:"Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Agent-to-agent mesh links to the server need the server's own TLS and do not work in this mode. Only bind it where nothing but the proxy can connect."`
+	ListenPlain bool `name:"listen-plain" env:"PLATYPUS_LISTEN_PLAIN" help:"Serve plain HTTP (no TLS) on --listen, for a trusted TLS-terminating reverse proxy, Ingress or CDN in front of the server. Agent links and enrollment stay end-to-end encrypted (Noise, pinned server key); the Web UI and API rely on the proxy for TLS. Only bind it where nothing but the proxy can connect."`
 
 	ShutdownGrace time.Duration `name:"shutdown-grace" env:"PLATYPUS_SHUTDOWN_GRACE" default:"20s" placeholder:"DURATION" help:"On SIGTERM the server drains: /readyz answers 503 at once, new agent links are refused, agent links are handed over (to the other replicas with --cluster), and in-flight requests, terminals and transfers get this long to finish before they are closed with a \"connection moved\" reason. Keep it below the orchestrator's kill timeout (Kubernetes terminationGracePeriodSeconds, Docker stop timeout) minus about 15 s. See docs/upgrading.md."`
 
@@ -137,9 +137,12 @@ type Options struct {
 
 	PyroscopeTenant string `name:"pyroscope-tenant" env:"PLATYPUS_PYROSCOPE_TENANT" placeholder:"ID" help:"Tenant id (X-Scope-OrgID) for a multi-tenant Pyroscope."`
 
-	// --- Mesh overlay -------------------------------------------------
+	// --- The server's own certificate ----------------------------------
 
-	MeshProjectID string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" default:"default" placeholder:"NAME" help:"ID of the project whose CA signs the certificates that the server issues to itself: the one of its own TLS listener and the one of its mesh node. The mesh runs only when it is on in Admin, Settings, Mesh. Most deployments leave this at default."`
+	ServerCertProject string `name:"server-cert-project" env:"PLATYPUS_SERVER_CERT_PROJECT" default:"default" placeholder:"NAME" help:"ID of the project whose CA signs the certificate that the server issues to its own TLS listener. Most deployments leave this at default."`
+	// The name of --server-cert-project up to v2.0.0-rc.1, taken for one
+	// more release.
+	OldMeshProject string `name:"mesh-project" env:"PLATYPUS_MESH_PROJECT" hidden:""`
 
 	// --- AI agents (MCP) ----------------------------------------------
 

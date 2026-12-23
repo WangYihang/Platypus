@@ -25,7 +25,7 @@ const read = (file: string): unknown => JSON.parse(readFileSync(path.join(I18N, 
 // of the fixtures. Abbreviations in capitals and the names of permissions are
 // always allowed.
 const TERMS = `
-    agent mesh shell swap socket rootless capabilities masked rebase asciinema wasm mDNS systemd init udev
+    agent shell swap socket rootless capabilities masked rebase asciinema wasm mDNS systemd init udev
     sudo sudoers su cron at sysctl sshd authorized_keys fstab inittab nftables iptables journal legacy publickey
     pacman apk apt pip Snap Flatpak containerd ping mtr rc ntfy smartctl inode nginx Apache HAProxy ci
     srv opt www var etc env ssl pki letsencrypt kubernetes

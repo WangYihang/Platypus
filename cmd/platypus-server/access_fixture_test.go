@@ -6,9 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/json"
-	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -24,7 +22,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/app"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/linkkey"
-	"github.com/WangYihang/Platypus/internal/mesh"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -96,7 +93,7 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	certs := pki.New(db)
 	cl := setupCluster(cfg, db)
 	cl.startBus(ctx)
-	engine, links, _ := buildRESTEngine(ctx, cfg, db, certs, settings.New(db, cfg), idleMeshNode(t, db, certs), linkkey.New(db), objects, cl)
+	engine, links, _ := buildRESTEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl)
 	_, err = setupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
 	s.engine = engine
@@ -104,28 +101,6 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 		cl.start(ctx, engine)
 		t.Cleanup(func() { cl.close(context.Background()) })
 	}
-}
-
-// idleMeshNode is a mesh node that was not started: it is there so that
-// the mesh route is.
-func idleMeshNode(t *testing.T, db *storage.DB, certs *pki.Service) *mesh.Node {
-	t.Helper()
-	ctx := t.Context()
-	_, err := certs.EnsureCA(ctx, storage.DefaultProjectID, storage.SystemUserID)
-	must(t, err)
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
-	must(t, err)
-	leaf, err := issueServerMeshLeaf(ctx, certs, storage.DefaultProjectID, pub)
-	must(t, err)
-	der, err := x509.MarshalPKCS8PrivateKey(priv)
-	must(t, err)
-	id, err := mesh.LoadIdentityFromCert([]byte(leaf.CertPEM), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
-	must(t, err)
-	pool := x509.NewCertPool()
-	pool.AppendCertsFromPEM([]byte(leaf.CAPem))
-	node, err := mesh.NewNode(mesh.Config{Identity: id, TrustedCAs: pool, Role: "server", ProjectID: storage.DefaultProjectID, VerifyPeer: meshPeerVerifier(db, storage.DefaultProjectID)}, nil)
-	must(t, err)
-	return node
 }
 
 func must(t *testing.T, err error) {
@@ -266,7 +241,6 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	used := storage.HostUsage{At: now.Truncate(time.Minute).Add(-5 * time.Minute)}
 	used.Values[storage.UsageCPU] = &storage.UsageValue{Avg: 12.5, Max: 20}
 	must(t, s.db.HostUsage().Insert(ctx, storage.UsageMinutes, []storage.UsageRow{{HostID: p.host.ID, HostUsage: used}}))
-	must(t, s.db.MeshStats().InsertLinkStats(ctx, []storage.MeshLinkStat{{At: now, ProjectID: p.id, NodeA: agent, NodeB: "server", BytesIn: 7}}))
 	o["links/:a"], o[":a/:b"] = agent, "server"
 
 	mac := "00:00:5e:00:53:01"

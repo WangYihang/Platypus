@@ -22,7 +22,7 @@ const pidFile = (tmpdir: string) => path.join(tmpdir, "e2e-server.pid");
 //   PLATYPUS_METRICS_LISTEN — its default is one port, and every stack
 //                             needs its own
 //   PLATYPUS_DATA_DIR      — persistent state root (db, recordings,
-//                             ca.kek, mesh.psk, bootstrap.secret …)
+//                             ca.kek, bootstrap.secret …)
 //   PLATYPUS_DEV           — opts into the on-disk KEK fallback so
 //                             we don't have to mint and feed a real
 //                             one into PLATYPUS_CA_KEK

@@ -60,7 +60,7 @@ type Host struct {
 	// addresses (with different country / ISP attribution). PublicIP is
 	// the legacy single-family column kept around so older read paths
 	// keep working; the server fills it with whichever family came
-	// back. Any of these may diverge from EgressIP under mesh relay.
+	// back. Any of these may diverge from EgressIP behind a relay.
 	// All optional; populated on the next agent link-up after migration.
 	EgressIP   string
 	PublicIP   string
