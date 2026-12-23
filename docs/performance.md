@@ -4,13 +4,15 @@ What a server needs for 100 and 1,000 hosts, on SQLite and on PostgreSQL,
 and what one agent costs. The targets and the method are in
 [the design](design/performance.md).
 
-The numbers show commit `5fab3597` of 2026-12-22, one run each. Two targets
-are missed:
+The numbers show commit `5fab3597` of 2026-12-22, one run each. The size of
+the database, search with 1,000 hosts on SQLite and the exports with 100
+hosts were measured again with `1c7990ec` of 2026-12-23. Two targets are
+missed:
 
-- **The database after a year** is 27 to 63% larger than it should be, on
+- **The database after a year** is 6 to 47% larger than it should be, on
   both databases, since the server also keeps how busy each host is.
-- **Search with 1,000 hosts on SQLite**: 5 of 100 searches take 2.4 s or
-  longer, and should take at most 2 s.
+- **Search with 1,000 hosts on SQLite**: the slowest 5 of 100 searches take
+  2.0 to 2.5 s or longer in three runs, and should take at most 2 s.
 
 5,000 hosts are not measured. The numbers of the agent are older (commit
 `2022dbb`), and #562 works on them.
@@ -71,16 +73,21 @@ A year of data. "Over" marks what misses its target.
 | Server CPU, cores | | 0.04 | 0.02 | 0.54 | 0.19 |
 | Server memory, highest | 256 MB / 1 GB | 182 MB | 161 MB | 411 MB | 352 MB |
 | Pages, median / p95 | 50 / 150 ms, 100 / 300 ms | 3 / 13 ms | 6 / 18 ms | 5 / 160 ms | 6 / 41 ms |
-| Search, median / p95 | 0.3 / 1 s, 1 / 2 s | 0.08 / 0.16 s | 0.05 / 0.13 s | 0.05 / 2.4 s, over | 0.06 / 1.1 s |
+| Search, median / p95 | 0.3 / 1 s, 1 / 2 s | 0.08 / 0.16 s | 0.05 / 0.13 s | 0.04 / 2.0 to 2.5 s, over | 0.06 / 1.1 s |
 | Live request to a host, p95 | 50 ms | 5 ms | 10 ms | 25 ms | 28 ms |
 | Terminal, one key, p95 | 30 ms | 1 ms | 1 ms | 1 ms | 1 ms |
 | The same during bulk commands | 30 ms | 2 ms | 2 ms | 4 ms | 3 ms |
 | One command on every host, median | | 0.06 s | 0.16 s | 2.0 s | 1.8 s |
-| **Database after a year** | 1 / 10 GB | 1.08 GB, over | 1.48 GB, over | 10.6 GB, over | 14.4 GB, over |
+| **Database after a year** | 1 / 10 GB | 1.07 GB, over | 1.47 GB, over | 10.6 GB, over | 14.4 GB, over |
 
-The database rows are from after migration 000102 (#560), on the same test data: SQLite measured,
-PostgreSQL calculated from the sizes of the tables and indexes it changes. Before it: 1.29, 1.63,
-12.7 and 16.1 GB. Its indexes are new; grown ones are about a tenth larger.
+The database sizes are measured after migration 000102 (#560), on the same
+test data. Before it: 1.29, 1.63, 12.7 and 16.1 GB. Its indexes are new; grown
+ones are about a tenth larger.
+
+Search with 1,000 hosts on SQLite, p95 of three runs: 2.06, 1.99 and 2.48 s.
+The run before the migration had 2.38 s. So it lies at the target, not safely
+below it, and single runs differ by half a second. The slow ones are searches
+in the shell history.
 
 Once an hour the server counts all inventory rows. That was not in the
 minute without work above. In a run where it was, the SQLite server with
@@ -105,9 +112,12 @@ of the server, target 1 GB:
 | Activity log, all | 0.5 GB | 486 MB, 31 s | 488 MB, 32 s |
 
 The size of a recording or of the activity log makes no difference, because
-the server passes them on piece by piece. In a trial with 100 hosts on SQLite
-the server reached 277 MB (login events) and 294 MB (activity log), more than
-the 256 MB it should need.
+the server passes them on piece by piece. The rows are from before the exports of
+environment, history and logins learned to do the same (#561).
+
+With 100 hosts on SQLite the server stays below its target of 256 MB in every
+one of them: at most 209 MB with the login events and 212 MB with the activity
+log. Before that change it reached 277 and 294 MB.
 
 ### Something new on every host at once
 
@@ -142,10 +152,10 @@ a host has only once, such as its shell history, adds 1.2 to 1.5 MB and does
 not grow with time. Usage by the minute is kept for 7 days and then takes
 1.6 MB (SQLite) or 2.8 MB (PostgreSQL).
 
-Login events are kept for ever unless you set a limit, and they are half of
-the database or more. One takes about 1 kB. The test data gives a host
-10 events a day, about 4 MB a year, and one host in 100 is open to the
-internet with 1,000 events a day, about 360 MB a year. (Both are calculated
+Login events are kept for ever unless you set a limit, and they are about
+half of the database. One takes 0.7 to 0.8 kB. The test data gives a host
+10 events a day, about 3 MB a year, and one host in 100 is open to the
+internet with 1,000 events a day, about 260 MB a year on SQLite. (Both are calculated
 from the size of the table and its rows.) If many of your hosts are open to
 the internet, set
 `inventory.auth_events_retention_days`: see
@@ -160,12 +170,12 @@ the internet, set
   all 1,000 hosts were online 49.5 s after its beginning. Agents from before
   this change wait up to a minute.
 - **Search in the shell history** reads every command of the project. With
-  1.5 million commands it takes 1.5 to 1.9 s alone on SQLite, 0.4 s on PostgreSQL,
+  1.5 million commands it takes 1.1 to 1.9 s alone on SQLite, 0.4 s on PostgreSQL,
   and longer as they grow. An index for it would take 78 MB (SQLite) or
   112 MB (PostgreSQL), and does not help much with common words, so there
   is none.
 - **Search for a value in the environment that no host has** reads the
-  environment of every host: 0.7 s with 1,000 hosts on SQLite, 1.2 s on
+  environment of every host: 0.5 to 0.8 s with 1,000 hosts on SQLite, 1.1 s on
   PostgreSQL. It takes longer for people who may not see the values.
 - **The size of the database.** Limit how long login events are kept, see
   above. An SQLite file does not get smaller by itself:
