@@ -84,6 +84,7 @@ checks:
   link: connection to the server and installation of the plugins
   exec: commands
   files: files
+  file-integrity: changes of important files
   terminal: terminal
   usage: resource usage
   transfer: transfer of a large file with a checksum

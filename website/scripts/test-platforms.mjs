@@ -196,6 +196,32 @@ const core = {
     },
 };
 
+// A change of a watched file is found, with the line that is new. The first look
+// also says which files are as a package delivers them.
+async function fileIntegrity(s, host, sh) {
+    const route = `${s.project}/hosts/${host.id}/file-integrity`, file = "/etc/profile.d/matrix.sh";
+    const look = () => s.call("POST", `${route}/refresh`, {});
+    await sh(`mkdir -p /etc/profile.d && echo '# first' > ${file}`);
+    await look();
+    const files = [];
+    for (let cursor = ""; cursor !== undefined;) {
+        const page = await s.call("GET", `${route}/files?limit=100${cursor && `&cursor=${encodeURIComponent(cursor)}`}`);
+        files.push(...page.files);
+        cursor = page.next_cursor || undefined;
+    }
+    if (!files.some((f) => f.path === file)) throw new Error(`${file} is not among the ${files.length} watched files`);
+    const packaged = files.filter((f) => f.package).length;
+    if (!packaged) throw new Error(`no package is known for any of ${files.length} files`);
+    await sh(`echo '# second' >> ${file}`);
+    await look();
+    const { changes } = await s.call("GET", `${route}/changes?path=${encodeURIComponent(file)}`);
+    const change = changes.find((c) => c.change === "changed" && c.review === "open");
+    if (!change) throw new Error("the change of a file was not noticed");
+    const diff = await s.call("GET", `${route}/changes/${change.id}/diff`);
+    if (!JSON.stringify(diff.lines).includes("# second")) throw new Error(`the new line is not shown: ${diff.reason}`);
+    return `${files.length} files, ${packaged} as their package delivers them`;
+}
+
 // Only for a processor: they take long, or end the agent.
 const last = {
     async transfer(s, agent, { sh }) {
@@ -339,6 +365,7 @@ async function testTarget(s, target) {
                 results[p.id].version = p.version;
             }
         }
+        await check("core.file-integrity", () => fileIntegrity(s, host, sh));
         // Last, since the first record takes up to two minutes.
         await check("core.usage", () => until("a record of the usage", 180, async () => {
             const { points } = await s.call("GET", `${s.project}/hosts/${host.id}/metrics`);

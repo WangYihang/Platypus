@@ -84,6 +84,7 @@ checks:
   link: 连接服务端并安装插件
   exec: 执行命令
   files: 文件
+  file-integrity: 重要文件的变化
   terminal: 终端
   usage: 资源用量
   transfer: 传输大文件并核对校验和
