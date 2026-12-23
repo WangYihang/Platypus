@@ -38,10 +38,11 @@ const NARROW = 480;
 /** Between two cards above each other, and between two columns. */
 const ROW_GAP = 14;
 const COLUMN_GAP = 20;
-/** Between a line down a column and its cards, and how far the cards behind
- *  a host are to its right. */
+/** Between a line down a column and its cards: the line of one host. */
 const STUB = 28;
-const INDENT = 40;
+const SMALL_STUB = 20;
+/** Where the line down from a host to those behind it begins. */
+const SPINE = 12;
 /** Below the server; more on a small picture, whose first row is beside the
  *  zoom buttons. */
 const SERVER_GAP = 52;
@@ -72,6 +73,8 @@ export function arrange(items: readonly Item[], room: Size): Arranged {
     return best!;
 }
 
+const stubOf = (card: Size) => (card === SMALL_CARD ? SMALL_STUB : STUB);
+
 /** By how much a picture has to be made smaller to fit; never larger. */
 export const scaleOf = (picture: Size, room: Size) => Math.min(1, room.width / picture.width, room.height / picture.height);
 
@@ -94,7 +97,7 @@ function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Siz
     let height = card.height;
     const alone = columns.flat().length === 1;
     for (const column of columns) {
-        const left = x + (single ? 0 : STUB);
+        const left = x + (single ? 0 : stubOf(card));
         const spine = x;
         let y = top;
         for (const block of column) {
@@ -123,9 +126,10 @@ const blocksOf = (behind: ReadonlyMap<string, string[]>, id: string, rows: numbe
 /** A host and all behind it. */
 function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number, card: Size): Block {
     const block: Block = { ...card, cards: [{ id, x: 0, y: 0 }], lines: [] };
-    const spine = INDENT - STUB;
+    const spine = SPINE;
+    const stub = stubOf(card);
     const below = card.height + ROW_GAP;
-    let x = INDENT;
+    let x = spine + stub;
     const columns = inColumns(blocksOf(behind, id, rows - 1, card), rows - 1, card);
     const alone = columns.flat().length === 1;
     for (const column of columns) {
@@ -133,7 +137,7 @@ function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number
         for (const inner of column) {
             put(inner, { x, y }, block.cards, block.lines);
             const middle = y + card.height / 2;
-            const down = x - STUB;
+            const down = x - stub;
             const bus = card.height + ROW_GAP / 2;
             const way = [
                 { x: spine, y: card.height },
@@ -146,7 +150,7 @@ function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number
         block.height = Math.max(block.height, y - ROW_GAP);
         const width = Math.max(...column.map((b) => b.width));
         block.width = Math.max(block.width, x + width);
-        x += width + STUB + COLUMN_GAP;
+        x += width + stub + COLUMN_GAP;
     }
     return block;
 }

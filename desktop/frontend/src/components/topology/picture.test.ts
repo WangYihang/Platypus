@@ -58,6 +58,11 @@ describe("picture", () => {
         expect(b.x - a.x).toBe(c.x - b.x);
     });
 
+    it("has room for eight hosts on the overview of a phone, two behind another", () => {
+        const hosts = [...many(6), host("x", "h0005"), host("y", "h0005")];
+        expect(picture({ hosts }, { width: 316, height: 360 }).rest).toEqual([]);
+    });
+
     it("fills columns of the same height in the order given", () => {
         const { arranged } = picture({ hosts: many(12) }, CARD);
         const columns = [...Map.groupBy(arranged.cards.slice(1), (c) => c.x).values()];
