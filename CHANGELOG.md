@@ -628,6 +628,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (security) What to do about a finding now says first how not to lock
+  yourself out or lose data: the default of a firewall, logins and keys of
+  sshd, sudo, containers that are created again, a new disk in a RAID. For
+  Arch it names `pacman -Syu`, as `pacman -Sy` alone can break the system.
 - (security, plugins, server) Passwords in command lines are masked before
   they leave the host. The server masks them again when it receives a result,
   for hosts with an earlier version of the plugin, and a `masked` inventory

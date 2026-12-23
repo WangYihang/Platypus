@@ -8,7 +8,7 @@
         "ssh_audit.permit_empty_passwords": {
             "title": "sshd 接受空密码",
             "description": "PermitEmptyPasswords 开启后，任何人只要知道用户名，就能登录没有密码的账号。PasswordAuthentication 关闭时它不起作用，重新开启后就会生效。",
-            "remediation": "设置 `PermitEmptyPasswords no`，然后重新加载 sshd。"
+            "remediation": "先给没有密码的账号设置密钥或密码，否则它们无法再登录。然后设置 `PermitEmptyPasswords no` 并重新加载 sshd。"
         },
         "ssh_audit.protocol_1": {
             "title": "sshd 提供 SSH 协议 1",
@@ -18,32 +18,32 @@
         "ssh_audit.root_password_login": {
             "title": "root 可以用密码登录",
             "description": "PermitRootLogin yes 加上密码认证，会让 root 账号暴露在密码猜测之下。",
-            "remediation": "设置 `PermitRootLogin prohibit-password`，或设为 `no` 并使用 sudo；然后重新加载 sshd。"
+            "remediation": "设置 `PermitRootLogin prohibit-password`，或设为 `no` 并使用 sudo；然后重新加载 sshd。先确认你能用密钥登录，或能以可以使用 sudo 的用户登录。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh_audit.root_login": {
             "title": "root 可以通过 SSH 登录",
             "description": "直接用 root 登录，看不出是谁登录的。`yes` 接受所有已开启的认证方式；`prohibit-password` 和 `forced-commands-only` 需要密钥。",
-            "remediation": "设置 `PermitRootLogin no` 并使用 sudo；如果确实需要 root 登录，就设为 `prohibit-password`。"
+            "remediation": "设置 `PermitRootLogin no` 并使用 sudo；如果确实需要 root 登录，就设为 `prohibit-password`。先确认有其他用户能登录并使用 sudo。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh_audit.password_authentication": {
             "title": "sshd 接受密码登录",
             "description": "密码可能被猜中，也可能在多处重复使用。密钥不会。",
-            "remediation": "先给每个用户配置密钥，再设置 `PasswordAuthentication no` 并重新加载 sshd。"
+            "remediation": "先给每个用户配置密钥并试着登录，再设置 `PasswordAuthentication no` 并重新加载 sshd。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh_audit.keyboard_interactive": {
             "title": "可能通过 PAM 接受密码",
             "description": "KbdInteractiveAuthentication 和 UsePAM 同时开启时，即使 PasswordAuthentication 已关闭，PAM 仍然可以要求输入密码。如果 PAM 用来验证第二因素，这就是有意的配置。",
-            "remediation": "设置 `KbdInteractiveAuthentication no`，除非 PAM 配置了第二因素。"
+            "remediation": "设置 `KbdInteractiveAuthentication no`，除非 PAM 配置了第二因素。先确认你能用密钥登录。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh_audit.strict_modes_off": {
             "title": "sshd 不检查文件权限",
             "description": "StrictModes 关闭后，即使其他用户能写 authorized_keys 文件，sshd 也照样使用它。",
-            "remediation": "删除 `StrictModes no`，并改正 sshd 因此拒绝的那些文件的权限。"
+            "remediation": "先改正主目录、.ssh 目录和 authorized_keys 文件的权限：如果其他用户能写入这些文件，sshd 会拒绝该用户的密钥。然后删除 `StrictModes no` 并重新加载 sshd。在新的登录成功之前，不要断开当前会话。"
         },
         "ssh_audit.hostbased_authentication": {
             "title": "sshd 信任由其他主机认证用户",
             "description": "HostbasedAuthentication 开启后，控制了某台受信任主机的人，可以用那台主机上的用户身份登录。",
-            "remediation": "设置 `HostbasedAuthentication no`，并删除不需要的 shosts.equiv 和 .shosts 文件。"
+            "remediation": "先给用这种方式登录的用户和程序配置密钥。然后设置 `HostbasedAuthentication no`，并删除不需要的 shosts.equiv 和 .shosts 文件。"
         },
         "ssh_audit.permit_user_environment": {
             "title": "用户可以为自己的登录设置环境变量",
@@ -53,7 +53,7 @@
         "ssh_audit.gateway_ports": {
             "title": "转发的端口对网络开放",
             "description": "GatewayPorts 允许远程转发监听所有地址，因此可能把内部服务暴露出去。",
-            "remediation": "设置 `GatewayPorts no`。"
+            "remediation": "设置 `GatewayPorts no`。先确认没有人通过这样的端口访问其他主机。"
         },
         "ssh_audit.login_grace_time_unlimited": {
             "title": "未认证的连接永远不会被关闭",
@@ -83,17 +83,17 @@
         "ssh_audit.weak_ciphers": {
             "title": "sshd 提供弱加密算法",
             "description": "RC4、DES、Blowfish 和 CAST 有已知的弱点；CBC 模式在某些条件下可能泄露明文。",
-            "remediation": "把它们从 `Ciphers` 中去掉，例如 `Ciphers -*-cbc,arcfour*`。"
+            "remediation": "把它们从 `Ciphers` 中去掉，例如 `Ciphers -*-cbc,arcfour*`。旧客户端可能还需要这些加密算法。重新加载 sshd 之前，用 `sshd -t` 检查配置文件。"
         },
         "ssh_audit.weak_kex": {
             "title": "sshd 提供弱密钥交换算法",
             "description": "使用 SHA-1 或 1024 位群的密钥交换，资源充足的攻击者有可能破解。",
-            "remediation": "把它们从 `KexAlgorithms` 中去掉，例如 `KexAlgorithms -*-sha1`。"
+            "remediation": "把它们从 `KexAlgorithms` 中去掉，例如 `KexAlgorithms -*-sha1`。旧客户端可能还需要这些密钥交换算法。重新加载 sshd 之前，用 `sshd -t` 检查配置文件。"
         },
         "ssh_audit.weak_macs": {
             "title": "sshd 提供弱 MAC 算法",
             "description": "MD5 和 96 位的 MAC 如今强度不够。HMAC-SHA1 和 64 位的 UMAC 没有被攻破，但安全余量较小。",
-            "remediation": "把它们从 `MACs` 中去掉，例如 `MACs -hmac-md5*,hmac-sha1*,umac-64*`。"
+            "remediation": "把它们从 `MACs` 中去掉，例如 `MACs -hmac-md5*,hmac-sha1*,umac-64*`。旧客户端可能还需要这些MAC 算法。重新加载 sshd 之前，用 `sshd -t` 检查配置文件。"
         },
         "ssh_audit.weak_signature_algorithms": {
             "title": "sshd 接受弱签名算法",
@@ -123,32 +123,32 @@
         "ssh_audit.weak_host_key": {
             "title": "主机密钥强度不够",
             "description": "DSA 密钥和小于 2048 位的 RSA 密钥可能被破解，攻击者就能冒充这台主机。",
-            "remediation": "删除这个密钥，用 ssh-keygen 生成 Ed25519 或 3072 位的 RSA 密钥。"
+            "remediation": "用 ssh-keygen 生成 Ed25519 或 3072 位的 RSA 密钥，再删除强度不够的密钥并重新加载 sshd。只认识旧密钥的客户端会警告主机密钥已改变。"
         },
         "ssh_audit.shared_host_key": {
             "title": "其他主机也在用这个主机密钥",
             "description": "主机密钥相同的主机可以互相冒充。通常是因为克隆的机器或镜像里带着密钥。",
-            "remediation": "在克隆出来的主机上删除 /etc/ssh/ssh_host_*，运行 `ssh-keygen -A`，重启 sshd，并从镜像中删除这些密钥。"
+            "remediation": "在克隆出来的主机上删除 /etc/ssh/ssh_host_*，运行 `ssh-keygen -A`，重启 sshd，并从镜像中删除这些密钥。中途不要退出登录：没有主机密钥，sshd 不接受任何连接。之后客户端会警告主机密钥已改变。"
         },
         "ssh_audit.weak_authorized_key": {
             "title": "授权了强度不够的密钥",
             "description": "DSA 密钥和小于 2048 位的 RSA 密钥可能被破解，攻击者就能登录。",
-            "remediation": "换成 Ed25519 或 3072 位的 RSA 密钥。"
+            "remediation": "先添加 Ed25519 或 3072 位的 RSA 密钥，用它登录成功后，再删除强度不够的密钥。"
         },
         "ssh_audit.root_key_unrestricted": {
             "title": "不受限制的密钥可以登录 root",
             "description": "这些密钥从任何地方登录都能得到完整的 root shell：它们没有 restrict、command 或 from 选项。",
-            "remediation": "删除不需要的密钥，其余的用 `from=` 或 `restrict,command=` 加以限制。"
+            "remediation": "删除不需要的密钥，其余的用 `from=` 或 `restrict,command=` 加以限制。给自己留一个登录方式：加了 `command=` 的密钥就不能再打开 shell。"
         },
         "ssh_audit.cert_authority_without_principals": {
             "title": "证书颁发机构没有限定 principal",
             "description": "它签发的任何证书，只要写的是这个账号的名称，都会被接受。",
-            "remediation": "在这一行加上 `principals=\"...\"`。"
+            "remediation": "在这一行加上 `principals=\"...\"`，写上正在使用的证书里有的名称：不含其中任何名称的证书会被拒绝。"
         },
         "ssh_audit.key_from_matches_everyone": {
             "title": "from= 选项允许所有地址",
             "description": "这个选项看起来有限制，实际上没有。",
-            "remediation": "写明使用这个密钥的地址，或删除这个选项。"
+            "remediation": "写明使用这个密钥的所有地址，或删除这个选项。从其他地址就不能再用这个密钥登录。"
         },
         "ssh_audit.key_sets_environment": {
             "title": "密钥会设置环境变量",
@@ -218,7 +218,7 @@
         "network_security.cleartext_service_exposed": {
             "title": "其他主机可以访问以明文传输密码的服务",
             "description": "Telnet、FTP 和 r 系列命令以明文传输登录信息，TFTP 则完全不要求登录。处在传输路径上的人可以读取和篡改内容。",
-            "remediation": "改用 SSH、SFTP 或 HTTPS，并关闭这个服务。"
+            "remediation": "改用 SSH、SFTP 或 HTTPS，确认可用后再关闭这个服务。"
         },
         "network_security.no_firewall": {
             "title": "这台主机上没有防火墙过滤入站连接",
@@ -228,7 +228,7 @@
         "network_security.ipv6_not_filtered": {
             "title": "防火墙过滤 IPv4，但不过滤 IPv6",
             "description": "这台主机有公网 IPv6 地址。防火墙在 IPv4 上关闭的端口，通过 IPv6 仍能访问。",
-            "remediation": "给 IPv6 设置同样的规则，或关闭 IPv6。"
+            "remediation": "给 IPv6 设置同样的规则，并放行 ICMPv6：没有它，IPv6 无法工作。如果没有人通过 IPv6 访问这台主机，也可以关闭 IPv6。先放行 SSH，否则可能会把你自己挡在外面。"
         },
         "network_security.certificate_expired": {
             "title": "证书已过期",
@@ -248,7 +248,7 @@
         "network_security.firewall_allows_the_rest": {
             "title": "防火墙只阻止一部分入站连接",
             "description": "没有规则提到的连接都会放行，所以新的服务一启动就能被访问。",
-            "remediation": "把入站连接的默认策略设为丢弃，再放行需要的。"
+            "remediation": "把入站连接的默认策略设为丢弃，再放行需要的。先放行 SSH，否则会把你自己挡在外面。"
         },
         "network_security.resolver_unknown": {
             "title": "主机使用的公共 DNS 服务器不在常见之列",
@@ -263,52 +263,52 @@
         "containers.privileged": {
             "title": "容器以特权模式运行",
             "description": "特权容器拥有主机的全部 capabilities 和所有设备，也没有 seccomp 或 AppArmor 限制。容器里的 root 就是主机的 root。",
-            "remediation": "启动时不要用 --privileged（privileged: true），只添加它需要的 capabilities 和设备。"
+            "remediation": "启动时不要用 --privileged（privileged: true），只添加它需要的 capabilities 和设备。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.runtime_socket": {
             "title": "容器可以控制容器运行时",
             "description": "容器里挂载了 Docker、Podman、containerd 或 CRI-O 的 socket。能写它的人，可以启动特权容器，从而成为主机的 root。以只读方式挂载也防不住。",
-            "remediation": "去掉这个挂载。如果容器只需要读取信息，就在中间放一个只允许这类请求的代理。"
+            "remediation": "去掉这个挂载。如果容器只需要读取信息，就在中间放一个只允许这类请求的代理。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.sensitive_mount": {
             "title": "容器能访问主机的敏感目录",
             "description": "容器可以修改或读取主机上的文件（例如 /etc、/root 或整个文件系统），借此能接管主机或得到主机的机密信息。",
-            "remediation": "只以只读方式挂载它需要的文件，或使用卷。"
+            "remediation": "只以只读方式挂载它需要的文件，或使用卷。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.dangerous_capability": {
             "title": "容器有能突破隔离的 capability",
             "description": "添加的 capability 超出了容器自身的需要：SYS_ADMIN 和 ALL 接近特权容器，SYS_MODULE 能加载内核模块，SYS_RAWIO 能访问设备，SYS_PTRACE 和 DAC_READ_SEARCH 在某些配置下能访问容器外的进程和文件。",
-            "remediation": "从 cap_add 中删除这个 capability，或换成范围更小的。"
+            "remediation": "从 cap_add 中删除这个 capability，或换成范围更小的。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.host_pid": {
             "title": "容器能看到主机的进程",
             "description": "它和主机共用 PID 命名空间：能看到每个进程及其命令行，以 root 运行时还能向进程发送信号。",
-            "remediation": "去掉 --pid=host（hostPID: true），除非这个容器用来监控主机。"
+            "remediation": "去掉 --pid=host（hostPID: true），除非这个容器用来监控主机。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.host_network": {
             "title": "容器使用主机的网络",
             "description": "它和主机共用网络命名空间：能访问只监听 localhost 的服务，它自己的端口不用发布就在主机上开放。",
-            "remediation": "使用单独的网络，只发布它需要的端口。"
+            "remediation": "使用单独的网络，只发布它需要的端口。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.confinement_off": {
             "title": "容器的隔离限制被关闭",
             "description": "它关闭了 Seccomp、AppArmor、SELinux 或对 /proc 的屏蔽。有这些限制，被攻破的容器就接触不到内核的大部分攻击面。",
-            "remediation": "去掉这个选项（seccomp=unconfined、apparmor=unconfined、label=disable、systempaths=unconfined），或使用只放行所缺部分的配置文件。"
+            "remediation": "去掉这个选项（seccomp=unconfined、apparmor=unconfined、label=disable、systempaths=unconfined），或使用只放行所缺部分的配置文件。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.host_device": {
             "title": "容器能访问主机的设备",
             "description": "主机的设备传给了这个容器。如果是磁盘或内存，不管文件权限如何，它都能读取和修改里面的内容。",
-            "remediation": "如果容器不需要，就去掉这个设备。"
+            "remediation": "如果容器不需要，就去掉这个设备。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.host_ipc": {
             "title": "容器和主机共享内存",
             "description": "它和主机共用 IPC 命名空间，所以能访问主机进程的共享内存。",
-            "remediation": "去掉 --ipc=host（hostIPC: true），除非确实需要。"
+            "remediation": "去掉 --ipc=host（hostIPC: true），除非确实需要。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "containers.net_admin": {
             "title": "容器可以配置网络",
             "description": "NET_ADMIN 让它能修改地址、路由和防火墙规则；如果它同时使用主机的网络，修改的就是主机自己的。VPN 和网络类容器需要它。",
-            "remediation": "如果容器不需要，就从 cap_add 中删除 NET_ADMIN。"
+            "remediation": "如果容器不需要，就从 cap_add 中删除 NET_ADMIN。容器需要重新创建：不在卷里的数据会丢失。"
         },
         "git_repositories.credential_in_config": {
             "title": "代码仓库的配置里有凭据",
@@ -343,7 +343,7 @@
         "package_audit.lists_outdated": {
             "title": "主机很久没有检查更新",
             "description": "待安装更新的数量以主机的软件包列表为准，列表是旧的，更新的修复就不在里面。",
-            "remediation": "用 `apt update`、`dnf makecache`、`zypper refresh`、`pacman -Sy` 或 `apk update` 刷新列表，并查清为什么没有自动刷新。"
+            "remediation": "用 `apt update`、`dnf makecache`、`zypper refresh` 或 `apk update` 刷新列表；在 Arch 上用 `pacman -Syu`，它会同时安装更新。再查清为什么没有自动刷新。"
         },
         "package_audit.restart_needed": {
             "title": "主机需要重启才能完成更新",
@@ -433,12 +433,12 @@
         "autostart.sudo_all_without_password": {
             "title": "sudo 不用密码就能得到完整的 root 权限",
             "description": "有一条带 NOPASSWD 的 sudoers 规则允许以 root 执行任何命令。谁进入了这样的账号，谁就是 root。云镜像的第一个用户就是这样设置的。",
-            "remediation": "删除 NOPASSWD，或只允许需要的命令。"
+            "remediation": "删除 NOPASSWD，或只允许需要的命令。先确认用户有密码，否则无法再使用 sudo。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。"
         },
         "autostart.sudo_everyone": {
             "title": "sudo 对所有用户开放",
             "description": "有一条 sudoers 规则适用于 ALL（所有用户），所以也包括服务的用户。",
-            "remediation": "写明用户或用户组，不要用 ALL。"
+            "remediation": "写明用户或用户组，不要用 ALL；别漏掉你自己。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。"
         },
         "autostart.writable_by_group": {
             "title": "某个用户组可以修改自动启动的内容",
@@ -458,7 +458,7 @@
         "autostart.sudo_no_authentication": {
             "title": "sudo 不要求输入密码",
             "description": "`Defaults !authenticate` 会让它适用的每条规则都不需要密码。",
-            "remediation": "删除这一行，只在需要的地方设置 NOPASSWD。"
+            "remediation": "删除这一行，只在需要的地方设置 NOPASSWD。先确认用户有密码，否则无法再使用 sudo。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。"
         },
         "autostart.sudo_command_without_password": {
             "title": "sudo 允许不用密码执行某些命令",
@@ -468,7 +468,7 @@
         "autostart.sudo_negated_command": {
             "title": "sudo 只禁止个别命令",
             "description": "像 `ALL, !/bin/sh` 这样的规则拦不住：把程序复制一份换个名称，就允许执行了。",
-            "remediation": "改为列出允许的命令。"
+            "remediation": "改为列出允许的命令。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。"
         },
         "hardware.memory_uncorrected": {
             "title": "内存出现过无法纠正的错误",
@@ -478,7 +478,7 @@
         "hardware.raid_degraded": {
             "title": "RAID 缺少磁盘",
             "description": "这个 RAID 正在缺少磁盘的情况下运行。对某些 RAID 级别来说，再坏一块磁盘，数据就会丢失。",
-            "remediation": "查看 `cat /proc/mdstat` 和 `mdadm --detail`，更换磁盘，再用 `mdadm --add` 把它加进去。"
+            "remediation": "查看 `cat /proc/mdstat` 和 `mdadm --detail`，更换磁盘，再用 `mdadm --add` 把它加进去。先确认加的是新磁盘：上面的所有数据都会被覆盖。"
         },
         "hardware.disk_offline": {
             "title": "内核已放弃一块磁盘",
