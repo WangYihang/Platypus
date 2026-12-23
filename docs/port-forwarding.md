@@ -34,7 +34,15 @@ host of the project to every target in the list. The built-in roles
 other permissions of admin; add it to others under *Admin → Access control*. See [permissions](permissions.md#built-in-roles).
 
 To keep a host out, whatever the server says, start its agent with
-`--no-forwarding`.
+`--no-forwarding`. For the [Windows service](agent-link.md#as-a-windows-service),
+run this in the same PowerShell before the install command, also when an agent
+that was started by hand becomes the service:
+
+```powershell
+$env:PLATYPUS_AGENT_NO_FORWARDING = 'true'
+```
+
+The service keeps the option when you run a later install command without it.
 
 ## Allowed targets
 

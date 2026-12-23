@@ -29,6 +29,14 @@
 拥有 admin 的其他所有权限时才有，否则需要在 *Admin → Access control* 中添加。见[权限](permissions.md#内置角色)。
 
 如果某台主机无论如何都不应转发端口，启动它的 agent 时加上 `--no-forwarding`。
+对于 [Windows 服务](../agent-link.md#as-a-windows-service)（英文），先在同一个 PowerShell 里运行下面这一行，再运行安装命令；
+把手动启动的 agent 改为服务时也一样：
+
+```powershell
+$env:PLATYPUS_AGENT_NO_FORWARDING = 'true'
+```
+
+之后再次运行安装命令时，即使没有这个选项，服务也会保留它。
 
 ## 允许的目标
 
