@@ -448,8 +448,7 @@ func relayPipes(ctx context.Context, wire io.ReadWriter, h *processHandle) proce
 }
 
 // waitInfoFor returns how a process ended. One killed by a signal has code -1;
-// the name of the signal is not set. internal/agent/process_stream.go has the
-// same function, which this package cannot import.
+// the name of the signal is not set.
 func waitInfoFor(cmd *exec.Cmd, waitErr error) *v2pb.ExitInfo {
 	info := &v2pb.ExitInfo{}
 	if cmd.ProcessState != nil {

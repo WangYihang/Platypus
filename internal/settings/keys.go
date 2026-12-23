@@ -1,6 +1,6 @@
 // Package settings holds what an administrator changes while the server runs,
-// such as lifetimes of tokens, the release channel and the mesh. What the
-// server needs to start is in internal/utils/config.
+// such as lifetimes of tokens and the release channel. What the server needs
+// to start is in internal/utils/config.
 //
 // The server carries two kinds of config today:
 //   - Bootstrap config (YAML/env): infrastructure that the process needs
