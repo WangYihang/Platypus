@@ -202,17 +202,7 @@ func (n *node) offers(last string) []offer {
 	got := make(chan *offer, len(known))
 	for _, p := range known {
 		go func() {
-			begin := time.Now()
-			w, err := n.ask(ctx, p, 0)
-			if err != nil || w == nil || slices.Contains(w.Path, n.id) || len(w.Path) >= mostHops {
-				got <- nil
-				return
-			}
-			n.mu.Lock()
-			bad := n.peers[p] != nil && time.Now().Before(n.peers[p].until)
-			n.mu.Unlock()
-			// Three round trips: TCP, TLS, the question.
-			got <- &offer{via: p, cost: w.RTT + time.Since(begin)/3 + time.Duration(len(w.Path))*hopCost, bad: bad}
+			got <- n.offerOf(ctx, p)
 		}()
 	}
 	var enough <-chan time.Time
@@ -239,16 +229,33 @@ func (n *node) offers(last string) []offer {
 			o.cost -= o.cost / 4
 		}
 	}
-	slices.SortStableFunc(list[1:], func(a, b offer) int {
-		if a.bad != b.bad {
-			if a.bad {
-				return 1
-			}
-			return -1
-		}
-		return int(a.cost - b.cost)
-	})
+	slices.SortStableFunc(list[1:], byCost)
 	return list
+}
+
+// offerOf is the way that p offers, nil if none.
+func (n *node) offerOf(ctx context.Context, p string) *offer {
+	begin := time.Now()
+	w, err := n.ask(ctx, p, 0)
+	if err != nil || w == nil || slices.Contains(w.Path, n.id) || len(w.Path) >= mostHops {
+		return nil
+	}
+	n.mu.Lock()
+	bad := n.peers[p] != nil && time.Now().Before(n.peers[p].until)
+	n.mu.Unlock()
+	// Three round trips: TCP, TLS, the question.
+	return &offer{via: p, cost: w.RTT + time.Since(begin)/3 + time.Duration(len(w.Path))*hopCost, bad: bad}
+}
+
+// byCost sorts the best offer first, and those of bad neighbours last.
+func byCost(a, b offer) int {
+	if a.bad != b.bad {
+		if a.bad {
+			return 1
+		}
+		return -1
+	}
+	return int(a.cost - b.cost)
 }
 
 // once connects by the first way that works and stays until the link ends.
@@ -323,19 +330,6 @@ func (n *node) stay(sess *link.Session, w *way) (*link.Session, *way) {
 	}
 	ended := make(chan struct{})
 	go func() { _ = answer(sess); close(ended) }()
-	lost := func(why string) (*link.Session, *way) {
-		_ = sess.Close()
-		n.set(nil)
-		slog.Info("down", "path", w.Path, "why", why)
-		n.cut(w.Via) // those behind learn it at once
-		// Its fault or not, only what happened to this link counts, not what
-		// anybody says. A strike costs an honest one little: it is asked last
-		// for some seconds.
-		if w.Via != "" && time.Since(begin) < longHeld {
-			n.strike(w.Via, "the link through it ended")
-		}
-		return nil, w
-	}
 	heart, look := time.NewTicker(beat), time.NewTicker(lookAround-lookAround/4+rand.N(lookAround/2))
 	defer heart.Stop()
 	defer look.Stop()
@@ -343,50 +337,87 @@ func (n *node) stay(sess *link.Session, w *way) (*link.Session, *way) {
 	for {
 		select {
 		case <-ended:
-			return lost("closed")
+			n.lost(sess, w, begin, "closed")
+			return nil, w
 		case <-heart.C:
-			rtt, err := ping(sess)
-			if err != nil {
-				if silent++; silent == 2 {
-					return lost("silent")
-				}
-				continue
+			if silent = n.beatOnce(sess, w, silent); silent == 2 {
+				n.lost(sess, w, begin, "silent")
+				return nil, w
 			}
-			silent = 0
-			n.mu.Lock()
-			w.RTT = (w.RTT*3 + rtt) / 4
-			n.mu.Unlock()
 		case <-look.C:
-			if w.Via == "" || n.direct {
+			o, good := n.twice(w, &better)
+			if !good {
 				continue
 			}
-			o, ok := n.better(w)
-			if !ok {
-				better = 0
-				continue
+			if next, nw := n.change(sess, w, o); next != nil {
+				return next, nw
 			}
-			if better++; better < 2 && !n.struck(w.Via) {
-				continue
-			}
-			// The new link is up before the old one goes. (An agent would do
-			// this only while no terminal or transfer is open.)
-			better = 0
-			next, nw, err := n.connect(o.via)
-			if err != nil || nw.RTT > w.RTT && !n.struck(w.Via) {
-				if err == nil {
-					_ = next.Close()
-				}
-				if o.via != "" {
-					n.strike(o.via, "not better")
-				}
-				continue
-			}
-			slog.Info("better", "path", nw.Path, "rtt", nw.RTT, "was", w.RTT)
-			n.set(nw)
-			time.AfterFunc(time.Second, func() { _ = sess.Close() })
-			return next, nw
 		}
 	}
+}
+
+// lost ends the link and what is carried over it.
+func (n *node) lost(sess *link.Session, w *way, begin time.Time, why string) {
+	_ = sess.Close()
+	n.set(nil)
+	slog.Info("down", "path", w.Path, "why", why)
+	n.cut(w.Via) // those behind learn it at once
+	// Its fault or not, only what happened to this link counts, not what
+	// anybody says. A strike costs an honest one little: it is asked last
+	// for some seconds.
+	if w.Via != "" && time.Since(begin) < longHeld {
+		n.strike(w.Via, "the link through it ended")
+	}
+}
+
+// twice returns a way that was better than w at two looks in a row; seen counts
+// them. One look is enough to leave a neighbour that has a strike.
+func (n *node) twice(w *way, seen *int) (offer, bool) {
+	if w.Via == "" || n.direct {
+		return offer{}, false
+	}
+	o, ok := n.better(w)
+	if !ok {
+		*seen = 0
+		return offer{}, false
+	}
+	if *seen++; *seen < 2 && !n.struck(w.Via) {
+		return offer{}, false
+	}
+	*seen = 0
+	return o, true
+}
+
+// beatOnce asks the server for a sign of life, and returns how many are missing.
+func (n *node) beatOnce(sess *link.Session, w *way, silent int) int {
+	rtt, err := ping(sess)
+	if err != nil {
+		return silent + 1
+	}
+	n.mu.Lock()
+	w.RTT = (w.RTT*3 + rtt) / 4
+	n.mu.Unlock()
+	return 0
+}
+
+// change goes over from w to o, unless o is not better after all. The new link
+// is up before the old one goes. (An agent would do this only while no terminal
+// or transfer is open.)
+func (n *node) change(sess *link.Session, w *way, o offer) (*link.Session, *way) {
+	next, nw, err := n.connect(o.via)
+	if err != nil || nw.RTT > w.RTT && !n.struck(w.Via) {
+		if err == nil {
+			_ = next.Close()
+		}
+		if o.via != "" {
+			n.strike(o.via, "not better")
+		}
+		return nil, nil
+	}
+	slog.Info("better", "path", nw.Path, "rtt", nw.RTT, "was", w.RTT)
+	n.set(nw)
+	time.AfterFunc(time.Second, func() { _ = sess.Close() })
+	return next, nw
 }
 
 // better returns a way that is worth a change: the server itself, or one that
@@ -519,6 +550,22 @@ func (n *node) serve(l net.Listener) {
 	}
 }
 
+// tell answers which way n has.
+func (n *node) tell(in net.Conn, req *http.Request, refuse func(int)) {
+	wait, _ := time.ParseDuration(req.URL.Query().Get("wait"))
+	_ = in.SetDeadline(time.Now().Add(min(wait, holdTime) + requestTimeout))
+	w := n.current(min(wait, holdTime))
+	if n.lie != "" {
+		w = &way{}
+	}
+	if w == nil {
+		refuse(http.StatusServiceUnavailable)
+		return
+	}
+	b, _ := json.Marshal(way{Path: append([]string{n.id}, w.Path...), RTT: w.RTT})
+	_, _ = fmt.Fprintf(in, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(b), b)
+}
+
 func (n *node) handle(in *tls.Conn) {
 	defer func() { _ = in.Close() }()
 	_ = in.SetDeadline(time.Now().Add(requestTimeout))
@@ -534,50 +581,20 @@ func (n *node) handle(in *tls.Conn) {
 		_, _ = fmt.Fprintf(in, "HTTP/1.1 %d %s\r\nContent-Length: 0\r\n\r\n", status, http.StatusText(status))
 	}
 	if req.Method == http.MethodGet {
-		wait, _ := time.ParseDuration(req.URL.Query().Get("wait"))
-		_ = in.SetDeadline(time.Now().Add(min(wait, holdTime) + requestTimeout))
-		w := n.current(min(wait, holdTime))
-		if n.lie != "" {
-			w = &way{}
-		}
-		if w == nil {
-			refuse(http.StatusServiceUnavailable)
-			return
-		}
-		b, _ := json.Marshal(way{Path: append([]string{n.id}, w.Path...), RTT: w.RTT})
-		_, _ = fmt.Fprintf(in, "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s", len(b), b)
+		n.tell(in, req, refuse)
 		return
 	}
 	before := req.Header.Values("Via")
 	w := n.current(0)
-	switch {
-	case req.Method != http.MethodConnect || req.Host != n.server:
-		refuse(http.StatusForbidden)
-		return
-	case slices.Contains(before, n.id) || len(before) > mostHops:
-		refuse(http.StatusLoopDetected)
-		return
-	case w == nil:
-		refuse(http.StatusServiceUnavailable)
+	if status := n.refusal(req, before, w); status != 0 {
+		refuse(status)
 		return
 	}
-	n.mu.Lock()
-	full := len(n.pipes) >= mostCarried || n.from[who] >= mostOfOne
-	if !full {
-		n.pipes[in] = w.Via
-		n.from[who]++
-	}
-	n.mu.Unlock()
-	if full {
+	if !n.take(in, who, w.Via) {
 		refuse(http.StatusTooManyRequests)
 		return
 	}
-	defer func() {
-		n.mu.Lock()
-		delete(n.pipes, in)
-		n.from[who]--
-		n.mu.Unlock()
-	}()
+	defer n.release(in, who)
 	ctx, cancel := context.WithTimeout(context.Background(), linkTimeout)
 	defer cancel()
 	next := w.Via
@@ -604,13 +621,45 @@ func (n *node) handle(in *tls.Conn) {
 	_ = in.SetDeadline(time.Time{})
 	switch n.lie {
 	case "drop":
-		return
 	case "stall":
-		out = &stalling{Conn: out, from: time.Now().Add(5 * time.Second)}
+		pass(in, &stalling{Conn: out, from: time.Now().Add(5 * time.Second)})
 	case "slow":
-		out = &late{out, 2 * time.Second}
+		pass(in, &late{out, 2 * time.Second})
+	default:
+		pass(in, out)
 	}
-	pass(in, out)
+}
+
+// refusal is the status that a request is refused with, 0 if it is not.
+func (n *node) refusal(req *http.Request, before []string, w *way) int {
+	switch {
+	case req.Method != http.MethodConnect || req.Host != n.server:
+		return http.StatusForbidden
+	case slices.Contains(before, n.id) || len(before) > mostHops:
+		return http.StatusLoopDetected
+	case w == nil:
+		return http.StatusServiceUnavailable
+	}
+	return 0
+}
+
+// take counts in as carried for who, unless there are too many.
+func (n *node) take(in net.Conn, who, via string) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if len(n.pipes) >= mostCarried || n.from[who] >= mostOfOne {
+		return false
+	}
+	n.pipes[in] = via
+	n.from[who]++
+	return true
+}
+
+func (n *node) release(in net.Conn, who string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	delete(n.pipes, in)
+	n.from[who]--
 }
 
 // late holds back all that is read.

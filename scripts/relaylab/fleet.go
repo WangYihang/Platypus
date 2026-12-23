@@ -121,6 +121,7 @@ func answer(sess *link.Session) error {
 // --- server --------------------------------------------------------------
 
 type labServer struct {
+	key    link.StaticKey
 	mu     sync.Mutex
 	links  map[string]*link.Session
 	came   map[string]time.Time
@@ -168,83 +169,92 @@ func newLabServer(addr string) (*labServer, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.key = static
 	in := streams{l, make(chan net.Conn)}
-	accept := func(w http.ResponseWriter, r *http.Request) *link.Session {
-		peer, err := link.Accept(w, r, link.ServerConfig{Keys: link.StaticKeys(static)})
-		if err != nil {
-			slog.Warn("accept", "path", r.URL.Path, "error", err)
-			return nil
-		}
-		conn, err := peer.Respond(link.Welcome{Status: link.WelcomeOK})
-		if err != nil {
-			return nil
-		}
-		sess, err := link.NewServerSession(conn)
-		if err != nil {
-			return nil
-		}
-		return sess
-	}
 	mux := http.NewServeMux()
-	mux.HandleFunc(linkPath, func(w http.ResponseWriter, r *http.Request) {
-		sess := accept(w, r)
-		if sess == nil {
-			return
-		}
-		who := strings.TrimPrefix(r.URL.Path, linkPath)
-		s.mu.Lock()
-		s.links[who], s.came[who] = sess, time.Now()
-		if at := r.URL.Query().Get("at"); at != "" {
-			s.at[who] = at
-		}
-		if s.pulses != nil {
-			go s.feel(who, sess)
-		}
-		s.mu.Unlock()
-		_, _, _ = sess.Accept() // hosts open none but the link's own
-		s.mu.Lock()
-		if s.links[who] == sess {
-			delete(s.links, who)
-		}
-		s.mu.Unlock()
-	})
-	mux.HandleFunc("/peers", func(w http.ResponseWriter, _ *http.Request) {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		all := []string{}
-		for _, at := range s.at {
-			all = append(all, strings.Split(at, ",")...)
-		}
-		_ = json.NewEncoder(w).Encode(all)
-	})
-	mux.HandleFunc(relayPath, func(w http.ResponseWriter, r *http.Request) {
-		sess := accept(w, r)
-		if sess == nil {
-			return
-		}
-		for {
-			raw, err := sess.AcceptRaw()
-			if err != nil {
-				return
-			}
-			go func() {
-				hdr, st, err := sess.Begin(raw)
-				switch {
-				case err != nil:
-				case link.IsArrivals(hdr):
-					link.ServeArrivals(raw)
-				default:
-					in.conns <- patient{st}
-				}
-			}()
-		}
-	})
+	mux.HandleFunc(linkPath, s.serveHost)
+	mux.HandleFunc("/peers", s.servePeers)
+	mux.HandleFunc(relayPath, func(w http.ResponseWriter, r *http.Request) { s.serveRelay(w, r, in.conns) })
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 30 * time.Second, TLSConfig: &tls.Config{
 		MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
 	}, TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}, ErrorLog: slog.NewLogLogger(slog.DiscardHandler, 0)}
 	go func() { _ = srv.ServeTLS(l, "", "") }()
 	go func() { _ = srv.ServeTLS(in, "", "") }()
 	return s, nil
+}
+
+// accept is the server's end of a link, nil if there is none.
+func (s *labServer) accept(w http.ResponseWriter, r *http.Request) *link.Session {
+	peer, err := link.Accept(w, r, link.ServerConfig{Keys: link.StaticKeys(s.key)})
+	if err != nil {
+		slog.Warn("accept", "path", r.URL.Path, "error", err)
+		return nil
+	}
+	conn, err := peer.Respond(link.Welcome{Status: link.WelcomeOK})
+	if err != nil {
+		return nil
+	}
+	sess, err := link.NewServerSession(conn)
+	if err != nil {
+		return nil
+	}
+	return sess
+}
+
+func (s *labServer) serveHost(w http.ResponseWriter, r *http.Request) {
+	sess := s.accept(w, r)
+	if sess == nil {
+		return
+	}
+	who := strings.TrimPrefix(r.URL.Path, linkPath)
+	s.mu.Lock()
+	s.links[who], s.came[who] = sess, time.Now()
+	if at := r.URL.Query().Get("at"); at != "" {
+		s.at[who] = at
+	}
+	if s.pulses != nil {
+		go s.feel(who, sess)
+	}
+	s.mu.Unlock()
+	_, _, _ = sess.Accept() // hosts open none but the link's own
+	s.mu.Lock()
+	if s.links[who] == sess {
+		delete(s.links, who)
+	}
+	s.mu.Unlock()
+}
+
+func (s *labServer) servePeers(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all := []string{}
+	for _, at := range s.at {
+		all = append(all, strings.Split(at, ",")...)
+	}
+	_ = json.NewEncoder(w).Encode(all)
+}
+
+func (s *labServer) serveRelay(w http.ResponseWriter, r *http.Request, conns chan<- net.Conn) {
+	sess := s.accept(w, r)
+	if sess == nil {
+		return
+	}
+	for {
+		raw, err := sess.AcceptRaw()
+		if err != nil {
+			return
+		}
+		go func() {
+			hdr, st, err := sess.Begin(raw)
+			switch {
+			case err != nil:
+			case link.IsArrivals(hdr):
+				link.ServeArrivals(raw)
+			default:
+				conns <- patient{st}
+			}
+		}()
+	}
 }
 
 func (s *labServer) online() []*link.Session {
@@ -293,28 +303,14 @@ func (s *labServer) phase(bulk int, length time.Duration) (keys []time.Duration,
 	settle := time.Now().Add(length / 4)
 	for _, sess := range all[:20] {
 		wg.Go(func() {
-			st, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, []byte(streamEcho), "")
-			if err != nil {
-				return
-			}
-			defer func() { _ = st.Close() }()
-			b := make([]byte, 8)
-			for ctx.Err() == nil {
-				begin := time.Now()
-				if _, err := st.Write(b); err != nil {
-					break
-				}
-				if _, err := io.ReadFull(st, b); err != nil {
-					break
-				}
+			ok := typeOn(ctx, sess, func(begin time.Time) {
 				if begin.After(settle) {
 					mu.Lock()
 					keys = append(keys, time.Since(begin))
 					mu.Unlock()
 				}
-				time.Sleep(100 * time.Millisecond)
-			}
-			if ctx.Err() == nil {
+			})
+			if !ok {
 				mu.Lock()
 				failed++
 				mu.Unlock()
@@ -324,6 +320,29 @@ func (s *labServer) phase(bulk int, length time.Duration) (keys []time.Duration,
 	wg.Wait()
 	slices.Sort(keys)
 	return keys, float64(got) * 8 / 1e6 / length.Seconds(), failed
+}
+
+// typeOn sends a key again and again until ctx ends, and calls back after each
+// with when it was sent. It returns false if the host was lost before.
+func typeOn(ctx context.Context, sess *link.Session, back func(time.Time)) bool {
+	st, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, []byte(streamEcho), "")
+	if err != nil {
+		return true
+	}
+	defer func() { _ = st.Close() }()
+	b := make([]byte, 8)
+	for ctx.Err() == nil {
+		begin := time.Now()
+		if _, err := st.Write(b); err != nil {
+			break
+		}
+		if _, err := io.ReadFull(st, b); err != nil {
+			break
+		}
+		back(begin)
+		time.Sleep(100 * time.Millisecond)
+	}
+	return ctx.Err() != nil
 }
 
 // runFleet is the server: it waits for the hosts and prints what it measures.

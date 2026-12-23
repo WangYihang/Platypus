@@ -470,34 +470,44 @@ func runHeal(args []string) error {
 			if !strings.Contains(c.name, *only) || c.own && h.other != "" {
 				continue
 			}
-			links := h.links()
-			begin, want := c.do(h)
-			took, err := h.settle(begin, want, 2*time.Minute)
-			report(fmt.Sprintf("run %d: %s", run+1, c.name), took, err)
-			if c.name[0] != 'a' && c.name[0] != 's' {
-				fmt.Printf("        links made meanwhile: %d\n", h.links()-links)
-			}
-			if c.undo != nil {
-				c.undo(h)
-				if _, err := h.settle(time.Now(), h.names(), 2*time.Minute); err != nil {
-					fmt.Println("        and back:", err)
-				}
-			}
+			h.try(run+1, c)
 		}
 	}
-	if h.other == "" { // a host with a certificate of another project
-		foreign := *h
-		foreign.dir = filepath.Join(h.dir, "foreign")
-		must(os.MkdirAll(foreign.dir, 0o700))
-		must(foreign.keys())
-		h.kill("c8")
-		time.Sleep(time.Second)
-		self, _ := os.Executable()
-		h.start("c8", self, "node", "-id", "c8", "-server", h.addr, "-keys", foreign.dir, "-state", filepath.Join(h.dir, "c8.peers"))
-		time.Sleep(30 * time.Second)
-		fmt.Printf("a host of another project: online %v\n", time.Since(h.state()["c8"].Last) < 25*time.Second)
+	if h.other == "" {
+		h.tryForeign()
 	}
 	return nil
+}
+
+// try breaks something, measures, and puts it right again.
+func (h *heal) try(run int, c healCase) {
+	links := h.links()
+	begin, want := c.do(h)
+	took, err := h.settle(begin, want, 2*time.Minute)
+	report(fmt.Sprintf("run %d: %s", run, c.name), took, err)
+	if c.name[0] != 'a' && c.name[0] != 's' {
+		fmt.Printf("        links made meanwhile: %d\n", h.links()-links)
+	}
+	if c.undo != nil {
+		c.undo(h)
+		if _, err := h.settle(time.Now(), h.names(), 2*time.Minute); err != nil {
+			fmt.Println("        and back:", err)
+		}
+	}
+}
+
+// tryForeign starts a host with a certificate of another project.
+func (h *heal) tryForeign() {
+	foreign := *h
+	foreign.dir = filepath.Join(h.dir, "foreign")
+	must(os.MkdirAll(foreign.dir, 0o700))
+	must(foreign.keys())
+	h.kill("c8")
+	time.Sleep(time.Second)
+	self, _ := os.Executable()
+	h.start("c8", self, "node", "-id", "c8", "-server", h.addr, "-keys", foreign.dir, "-state", filepath.Join(h.dir, "c8.peers"))
+	time.Sleep(30 * time.Second)
+	fmt.Printf("a host of another project: online %v\n", time.Since(h.state()["c8"].Last) < 25*time.Second)
 }
 
 func (h *heal) links() int {
