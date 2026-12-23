@@ -421,6 +421,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (website) The first page shows six screens of the web UI, one after the
+  other (#493).
 - (docs) [Install](docs/install.md): one page, in English and Chinese, with
   the shortest commands for one file, Docker, Docker Compose and Helm. For
   Compose one downloaded file is enough
