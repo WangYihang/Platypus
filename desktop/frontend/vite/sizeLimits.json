@@ -12,6 +12,7 @@
         "src/pages/host/files/MarkdownViewer.tsx": 262,
         "src/pages/host/files/MediaViewer.tsx": 215,
         "src/pages/host/files/PdfViewer.tsx": 418,
+        "src/pages/host/plugins/sys-hardware/HardwareView.tsx": 232,
         "src/routes/HostViewRoute.tsx": 214
     }
 }

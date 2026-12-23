@@ -5,6 +5,7 @@ import { Cpu } from "lucide-react";
 import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import ViewTabs from "@/components/ViewTabs";
+import { useT } from "@/i18n";
 import { type HardwarePart, type HardwareType, type HostAudit, hostHardware } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { useTableState } from "@/lib/useTableState";
@@ -134,12 +135,12 @@ function Parts({
 }
 
 function Coverage({ audit }: { audit: HostAudit }) {
+    const t = useT();
     return (
         <AuditCoverage audit={audit} counts={{}} one="part" many="parts" none="Everything that was found could be read.">
-            What disks say about themselves (SMART) needs smartctl and root on the host. Not here: fans, the firmware of devices, and details
-            that only a vendor’s driver has. Serial numbers and memory modules can only be read as root, and a virtual machine
-            sees what its hypervisor shows. Arrays and the health of disks were tested with emulated disks only, not verified on a physical
-            disk.
+            {t("hardware:coverage.smart")} Not here: fans, the firmware of devices, and details that only a vendor’s driver has. Serial numbers
+            and memory modules can only be read as root, and a virtual machine sees what its hypervisor shows.{" "}
+            {t("hardware:coverage.unverified")}
         </AuditCoverage>
     );
 }

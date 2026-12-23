@@ -5,6 +5,7 @@ interface Texts {
     activities: typeof import("./locales/en-US/activities.json");
     common: typeof import("./locales/en-US/common.json");
     files: typeof import("./locales/en-US/files.json");
+    hardware: typeof import("./locales/en-US/hardware.json");
     layout: typeof import("./locales/en-US/layout.json");
     login: typeof import("./locales/en-US/login.json");
     logs: typeof import("./locales/en-US/logs.json");

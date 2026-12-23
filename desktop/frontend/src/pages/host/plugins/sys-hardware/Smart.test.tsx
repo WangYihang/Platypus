@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import type { DiskHealth, Host } from "@/lib/api";
+import { loadTexts, setLanguage } from "@/i18n";
 import { authJSON } from "@/lib/auth";
 import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -34,6 +35,20 @@ describe("counters", () => {
         expect(counters({ pending_sectors: 24, reallocated_sectors: 0, grew: [{ counter: "pending_sectors", from: 0, at_unix: 1 }] })).toEqual([
             { label: "Sectors that wait to be read again", value: "24 (0 before)" },
             { label: "Sectors replaced", value: "0" },
+        ]);
+    });
+});
+
+describe("in Chinese", () => {
+    afterEach(() => setLanguage("en-US"));
+
+    it("says why nothing is known, and how much a counter grew", async () => {
+        await loadTexts("hardware");
+        await setLanguage("zh-CN");
+        expect(cell({ missing: "not_installed" })).toBe("未安装 smartctl");
+        expect(cell({ missing: "something_new" })).toBe("未知");
+        expect(counters({ pending_sectors: 24, grew: [{ counter: "pending_sectors", from: 0, at_unix: 1 }] })).toEqual([
+            { label: "等待重新读取的扇区", value: "24（之前 0）" },
         ]);
     });
 });

@@ -20,7 +20,6 @@ import { CronJobs } from "./sys-cron-linux/CronJobs";
 import { Filesystems } from "./sys-disk/Filesystems";
 import DeveloperToolsView from "./sys-devtools/DeveloperToolsView";
 import RepositoriesView from "./sys-git-repos/RepositoriesView";
-import HardwareView from "./sys-hardware/HardwareView";
 import EnvActivity from "./sys-env/EnvActivity";
 import FileIntegrityView from "./sys-files-read/FileIntegrityView";
 import { FileCaps } from "./sys-file-caps-linux/FileCaps";
@@ -37,9 +36,12 @@ import { SystemdServices } from "./sys-systemd-linux/Services";
 import { Tasks } from "./sys-tasks-windows/Tasks";
 import { Users } from "./sys-users/Users";
 import { lazyPart } from "@/components/lazyPart";
+import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
 const UsageTab = lazyPart(() => import("../UsageTab"));
+// A large view that few open: not part of every page of a host.
+const HardwareView = lazyPart(withTexts(() => import("./sys-hardware/HardwareView"), "hardware", "logs", "security"));
 
 // PluginUIProps is what every host view receives. A view that needs the
 // host itself reads HostContext.
