@@ -38,7 +38,7 @@ type auditResponse struct {
 	// Auditors travels as the raw JSON the storage layer keeps; the
 	// shape (id/category/status/error/elapsed_ms/leak_count/coverage,
 	// see configAuditorRow) matches the agent's AuditorResult proto.
-	AuditorsRaw json.RawMessage `json:"auditors"`
+	AuditorsRaw json.RawMessage `json:"auditors" swaggertype:"array,object"`
 }
 
 type auditSummaryResponse struct {

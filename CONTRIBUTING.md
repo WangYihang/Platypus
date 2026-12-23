@@ -44,11 +44,12 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Frontend | `task test -- ts` and `task lint -- ts` |
 | Plugins (Rust) | `task test -- rust` and `task lint -- rust` |
 | Website, `docs/` | `task lint -- docs` |
+| Python client | `task lint -- python` and `task test -- python` (need Python 3.11 and Java 11) |
 | Anything user-visible | `task e2e:run` |
 | A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images and commit them |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
-| Swagger annotations | `task gen -- swagger`, and commit `docs/swagger.{yaml,json}` |
+| Swagger annotations | `task gen -- swagger`, and commit `docs/swagger.{yaml,json}`; then the Python client's checks |
 | Config options | `task gen -- config`, and commit `docs/configuration.md` |
 
 CI runs the same things. Nothing here needs credentials or a network
@@ -101,6 +102,7 @@ proto/          .proto sources; generated Go lands in pkg/proto
 desktop/        Wails app; its own go.mod, frontend/ is the React app
 e2e/            Playwright suite, runs against a real server + agent
 examples/       sample plugins
+sdk/python/     Python client, generated from docs/swagger.json
 docs/           guides (also shown on the website) + generated swagger
 website/        the official website, see docs/design/website.md
 scripts/        build-time staging tools, not shipped — including

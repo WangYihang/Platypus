@@ -22,7 +22,7 @@ type BulkPluginCallRequest struct {
 	AgentIDs       []string `json:"agent_ids"`
 	PluginID       string   `json:"plugin_id"`
 	Method         string   `json:"method"`
-	Payload        []byte   `json:"payload,omitempty"`
+	Payload        []byte   `json:"payload,omitempty" swaggertype:"string" format:"base64"`
 	TimeoutMS      uint32   `json:"timeout_ms,omitempty"`
 	MaxConcurrency int      `json:"max_concurrency,omitempty"`
 }
@@ -36,7 +36,7 @@ type BulkPluginCallRequest struct {
 type BulkPluginCallResult struct {
 	AgentID string `json:"agent_id"`
 	Ok      bool   `json:"ok"`
-	Payload []byte `json:"payload,omitempty"`
+	Payload []byte `json:"payload,omitempty" swaggertype:"string" format:"base64"`
 	Error   string `json:"error,omitempty"`
 }
 
