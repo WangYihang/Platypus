@@ -199,9 +199,19 @@ func TestCatalog_OwnIndexStaysSigned(t *testing.T) {
 	c.indexKey = s.key.PublicKey()
 	s.sign(t, 100)
 	signature := s.sig
-	s.sig = nil
-	if n, err := c.Refresh(t.Context()); err != nil || n != 1 {
-		t.Fatalf("unsigned = %d, %v", n, err)
+	sk, _, err := agentplugin.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	byAnother, err := agentplugin.Sign(sk, s.index, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, sig := range map[string][]byte{"no signature": nil, "a page": []byte("<!doctype html>"), "the operator's": []byte(agentplugin.EncodeSignature(byAnother))} {
+		s.sig = sig
+		if n, err := c.Refresh(t.Context()); err != nil || n != 1 {
+			t.Fatalf("%s = %d, %v", name, n, err)
+		}
 	}
 	if rs, _, _ := c.LastRefresh(t.Context()); rs.SignedAt != 0 {
 		t.Errorf("unsigned, but signed at %d", rs.SignedAt)

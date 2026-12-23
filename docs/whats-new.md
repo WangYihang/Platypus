@@ -51,6 +51,9 @@ steps for each deployment.
   keep running where they are, but no longer install: sign them again before
   you upgrade, also those in `<data-dir>/system-plugins/`. See
   [signatures](plugins/SECURITY.md).
+- **A plugin index of your own:** add `wasm_sha256_hex` to every version that
+  has none. Without it a version is listed, but no longer installs. See
+  [setting up a marketplace](plugins/USERS.md#setting-up-a-marketplace).
 - **Stored results of the configuration audit:** the upgrade masks the
   passwords in command lines in them, which cannot be undone. Backups made
   before it still contain them. With several servers, do

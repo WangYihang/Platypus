@@ -30,8 +30,7 @@ type inspectResponse struct {
 	// in an install of this plugin (#475): system, trusted,
 	// marketplace or unknown. Absent without a usable key.
 	PublisherStatus string `json:"publisher_status,omitempty" enums:"system,trusted,marketplace,unknown"`
-	// WithdrawnReason is why the plugin index withdrew this version; absent
-	// when it did not.
+	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitempty"`
 }
 

@@ -25,10 +25,8 @@ const OUT = path.join(WEB, "public/plugins");
 for (const p of systemPlugins()) verify(p, path.join(EMBEDDED, "publisher.pub"));
 
 rmSync(OUT, { recursive: true, force: true });
-// The owner makes and signs the index (task plugins:index). The site passes it
-// on as it is, with its own copy of each package, so its author cannot change
-// what was reviewed. Servers check the signature; the packages must have the
-// hashes that it covers.
+// The site passes the signed index on as it is, with its own copy of each
+// package, so that its author cannot change what was reviewed.
 const index = readPluginIndex();
 const { packages, wrong } = await fetchAll(indexed(index, readEntries().entries));
 if (wrong.length) { console.error(wrong.map((w) => `plugin index: ${safe(w)}`).join("\n")); process.exit(1); }

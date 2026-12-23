@@ -29592,7 +29592,7 @@
                     "type": "string"
                 },
                 "withdrawn_reason": {
-                    "description": "WithdrawnReason is why the plugin index withdrew this version; absent\nwhen it did not.",
+                    "description": "WithdrawnReason is set if the plugin index withdrew the version.",
                     "type": "string"
                 }
             }
@@ -30283,7 +30283,7 @@
                     "type": "string"
                 },
                 "withdrawn_reason": {
-                    "description": "WithdrawnReason is why the plugin index withdrew the version; absent\nwhen it did not.",
+                    "description": "WithdrawnReason is set if the plugin index withdrew the version.",
                     "type": "string"
                 }
             }
@@ -30392,7 +30392,7 @@
                     ]
                 },
                 "withdrawn_hosts": {
-                    "description": "WithdrawnHosts run a version that the index withdrew: the first\nmaxSeenBy of them.",
+                    "description": "WithdrawnHosts are the first maxSeenBy hosts with a withdrawn version.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostRef"
@@ -37521,7 +37521,7 @@
                     "type": "string"
                 },
                 "withdrawn_reason": {
-                    "description": "WithdrawnReason is why the plugin index withdrew this version; absent\nwhen it did not.",
+                    "description": "WithdrawnReason is set if the plugin index withdrew the version.",
                     "type": "string"
                 }
             }

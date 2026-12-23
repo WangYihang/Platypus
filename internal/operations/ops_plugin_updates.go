@@ -33,8 +33,7 @@ func (r *PluginUpdatesRequest) scope() Scope { return Scope{Project: r.Project} 
 type PluginInstalledVersion struct {
 	Version string `json:"version"`
 	Hosts   int    `json:"hosts"`
-	// WithdrawnReason is why the plugin index withdrew the version; absent
-	// when it did not.
+	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitempty"`
 }
 
@@ -59,8 +58,7 @@ type PluginUpdate struct {
 	// BehindAgentIDs are the agent ids of the hosts behind, at most
 	// MaxBulkAgents (one bulk upgrade), in agent id order.
 	BehindAgentIDs []string `json:"behind_agent_ids,omitempty"`
-	// WithdrawnHosts run a version that the index withdrew: the first
-	// maxSeenBy of them.
+	// WithdrawnHosts are the first maxSeenBy hosts with a withdrawn version.
 	WithdrawnHosts []HostRef `json:"withdrawn_hosts,omitempty"`
 }
 

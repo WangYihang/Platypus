@@ -14,10 +14,9 @@ import (
 // Path is where the key is, from the root of the repository.
 const Path = "scripts/.system-signing.secret"
 
-// Load reads the system key. A key that is missing, unreadable or not
-// the one compiled into server and agents stops the run, so nothing is
-// signed with a wrong key by accident; newKey allows a missing or
-// other key, and never replaces one that is there.
+// Load reads the system key. Any but the one compiled into server and agents
+// is an error, so nothing is signed with a wrong key by accident; newKey allows
+// a missing or other key, and never replaces one that is there.
 func Load(newKey bool) (plugin.SecretKey, error) {
 	where, err := filepath.Abs(Path)
 	if err != nil {

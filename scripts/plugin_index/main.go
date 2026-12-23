@@ -1,15 +1,6 @@
-// plugin_index makes and signs the index of the plugin directory
-// (docs/design/plugin-directory.md, #552). Run it with
-//
-//	scripts/task plugins:index
-//
-// which first runs the check of the registry; that downloads the packages
-// to website/.registry. This command then checks every package itself,
-// with the code of server and agent, shows what is new since the last
-// index, asks, and signs with the system key. It runs no plugin and no
-// npm package.
-//
-// With -check it verifies the index that is there and changes nothing.
+// plugin_index makes and signs the index of the plugin directory (scripts/task
+// plugins:index, docs/plugins/SIGNING.md). It checks every package itself and
+// runs no plugin and no npm package. With -check it only verifies the index.
 package main
 
 import (

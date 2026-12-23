@@ -464,14 +464,9 @@ func configureKEK(cfg *config.Options) error {
 	return cryptobox.Check()
 }
 
-// openPluginCatalog wires the marketplace catalog and the client that
-// fetches what it lists: server-side mirror of the platypus-plugins
-// git index repo. --plugin-index / PLATYPUS_PLUGIN_INDEX names the
-// index; empty means "no index configured", which keeps the REST
-// endpoints alive (returning empty results) so a fresh deployment
-// doesn't 500 on Marketplace tab loads. docker-compose sets it to
-// the file:// bundle its publisher sidecar writes under the data
-// volume; --dev auto-detects that bundle (see resolvePluginIndex).
+// openPluginCatalog returns the marketplace catalog and the client that
+// fetches what it lists. With no index they answer with empty lists, so the
+// Marketplace page of a fresh deployment works.
 func openPluginCatalog(ctx context.Context, cfg *config.Options, db *storage.DB, settingsReg *settings.Registry, indexURL string, systemBundle fs.FS) (*corepluginpkg.Catalog, *http.Client) {
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
 	pluginHTTP := notify.NewFetchClient(cmp.Or(indexURL, pluginindex.Address()), allowed, 90*time.Second)

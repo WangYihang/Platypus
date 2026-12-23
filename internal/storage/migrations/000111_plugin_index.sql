@@ -1,7 +1,5 @@
 -- The signed plugin index (#552, docs/design/plugin-directory.md).
---
--- manifest_sha256_hex: the sha256 of plugin.yaml that the index gives, '' if
--- it gives none.
+-- manifest_sha256_hex is '' if the index gives none.
 ALTER TABLE marketplace_plugin_versions ADD COLUMN manifest_sha256_hex TEXT NOT NULL DEFAULT '';
 
 -- When the last signed index that was accepted from an address was made: an

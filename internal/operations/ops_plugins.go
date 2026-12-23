@@ -58,8 +58,7 @@ type InstalledPlugin struct {
 	// PublisherStatus is system, trusted, marketplace (the index lists
 	// the plugin with this key) or unknown.
 	PublisherStatus string `json:"publisher_status" enums:"system,trusted,marketplace,unknown" jsonschema:"system, trusted, marketplace or unknown."`
-	// WithdrawnReason is why the plugin index withdrew this version; absent
-	// when it did not.
+	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitempty" jsonschema:"Why the plugin index withdrew this version: it should be removed."`
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,

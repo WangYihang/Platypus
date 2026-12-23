@@ -259,8 +259,9 @@ An index needs `wasm_sha256_hex` for each version; without it the version is
 listed, but not installed. With `manifest_sha256_hex` the server compares
 `plugin.yaml` as well. Addresses may be relative to that of the index.
 
-The page says whether the index is signed. Yours need not be. But when a server
-once got a signed index from an address, it takes only signed ones from there.
+The page says whether the index is signed. Yours need not be, and a signature with a key of your own does not
+count. But when a server once got an index signed by Platypus from an address,
+it takes only signed ones from there.
 
 The keys an index lists are trusted for its plugins
 ([publisher trust](SECURITY.md#server-publisher-trust)), so use one you

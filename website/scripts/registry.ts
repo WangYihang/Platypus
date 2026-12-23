@@ -1,7 +1,5 @@
-// Reads the registry, website/registry/<id>.yaml, and the signed index made
-// from it, data/plugin-index.json, and gets the packages that one of them lists
-// into .registry/<id>/<version>/, checked. The check of a submission takes the
-// registry; the build takes the index, so what is merged appears once the owner
+// Gets the packages of the registry or of the signed index into .registry/,
+// checked. The site takes the index, so what is merged appears once the owner
 // has signed it (docs/design/plugin-directory.md).
 //
 // Everything in an entry and in a package was written by a stranger: it is

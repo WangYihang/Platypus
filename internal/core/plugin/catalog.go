@@ -126,10 +126,8 @@ func (c *Catalog) Configured() bool { return c.index() != "" }
 // the loop never propagates an error up that would kill the
 // goroutine. A wedged upstream index doesn't take the worker down.
 //
-// With no index that could be used, or interval 0 (no periodic refresh), it
-// only drops what another index listed and returns, so callers run it
-// always: the replica that takes over from one with the previous index
-// cleans up. The official index is asked once a day at most.
+// Without an index or interval it only drops what another index listed, so
+// callers run it always. The official index is asked once a day at most.
 //
 // Spawned by main.go alongside the rest of the per-process workers;
 // the operator's manual REST POST /marketplace/refresh path keeps
@@ -372,46 +370,37 @@ const insertSQL = `INSERT INTO marketplace_plugin_versions
      fetched_at_unix, publisher_pubkey)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 
-// fetchIndex reads the index at url and its signature, and says whether it
-// is signed. An index of the operator's own may have no signature, unless
-// one from the same address had. Supports both http(s):// and file://
-// URLs — the latter is how the dev-mode publisher container hands the
-// server an index without standing up a separate HTTP server inside
-// the compose stack.
+// fetchIndex says also whether the index is signed. For one of the operator's
+// own a signature that is missing, or by a key of their own, is no error,
+// unless the address had one of Platypus.
 func (c *Catalog) fetchIndex(ctx context.Context, url string) (*Index, bool, error) {
-	ctx, cancel := context.WithTimeout(ctx, indexTimeout)
+	fetchCtx, cancel := context.WithTimeout(ctx, indexTimeout)
 	defer cancel()
-	body, err := readURLBytes(ctx, c.httpClient, url)
+	body, err := readURLBytes(fetchCtx, c.httpClient, url)
 	if err != nil {
 		return nil, false, err
 	}
-	sig, err := c.fetchSignature(ctx, url)
-	if err != nil {
-		return nil, false, fmt.Errorf("signature of the index: %w", err)
-	}
-	idx := &Index{}
-	if sig != nil {
-		idx, err = pluginindex.Verify(c.indexKey, body, sig)
-	} else if err = c.mayBeUnsigned(ctx, url); err == nil {
-		if err = json.Unmarshal(body, idx); err != nil {
-			err = fmt.Errorf("index parse: %w", err)
+	idx, err := c.verifyIndex(fetchCtx, url, body)
+	signed := err == nil
+	if !signed {
+		unsigned, dbErr := c.mayBeUnsigned(ctx, url)
+		if dbErr != nil || !unsigned {
+			return nil, false, cmp.Or(dbErr, err)
 		}
-	}
-	if err != nil {
-		return nil, false, err
+		idx = &Index{}
+		if err := json.Unmarshal(body, idx); err != nil {
+			return nil, false, fmt.Errorf("index parse: %w", err)
+		}
 	}
 	idx.Resolve(url)
 	idx.Plugins = slices.DeleteFunc(idx.Plugins, c.reservedID)
 	idx.Withdrawn = slices.DeleteFunc(idx.Withdrawn, func(w pluginindex.Withdrawn) bool {
 		return strings.HasPrefix(w.PluginID, agentplugin.ReservedIDPrefix)
 	})
-	return idx, sig != nil, nil
+	return idx, signed, nil
 }
 
-// fetchSignature returns nil when there is no signature beside the index at
-// url: no file, or something else than a minisign file, as from a server
-// that has an answer for every address.
-func (c *Catalog) fetchSignature(ctx context.Context, url string) ([]byte, error) {
+func (c *Catalog) verifyIndex(ctx context.Context, url string, body []byte) (*Index, error) {
 	at, err := pluginindex.SignatureURL(url)
 	if err != nil {
 		return nil, err
@@ -419,31 +408,24 @@ func (c *Catalog) fetchSignature(ctx context.Context, url string) ([]byte, error
 	sig, err := readURLBytes(ctx, c.httpClient, at)
 	var status httpError
 	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return nil, nil
-	case errors.As(err, &status) && status >= 400 && status < 500:
-		return nil, nil
+	case errors.Is(err, os.ErrNotExist), errors.As(err, &status) && status >= 400 && status < 500:
+		return nil, fmt.Errorf("%w: no signature: %w", pluginindex.ErrSignature, err)
 	case err != nil:
-		return nil, err
-	case !strings.HasPrefix(string(sig), "untrusted comment:"):
-		return nil, nil
+		return nil, fmt.Errorf("signature of the index: %w", err)
 	}
-	return sig, nil
+	return pluginindex.Verify(c.indexKey, body, sig)
 }
 
-// mayBeUnsigned refuses the official index and one that was signed before.
-func (c *Catalog) mayBeUnsigned(ctx context.Context, url string) error {
+// mayBeUnsigned: neither the official index nor one that was signed before.
+func (c *Catalog) mayBeUnsigned(ctx context.Context, url string) (bool, error) {
 	if url == c.official {
-		return fmt.Errorf("%w: it has no signature", pluginindex.ErrSignature)
+		return false, nil
 	}
 	var n int
 	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM marketplace_signed_indexes WHERE index_url = ?`, url).Scan(&n); err != nil {
-		return fmt.Errorf("%w: signed index: %w", ErrStore, err)
+		return false, fmt.Errorf("%w: signed index: %w", ErrStore, err)
 	}
-	if n > 0 {
-		return fmt.Errorf("%w: it was signed before and is not any more", pluginindex.ErrSignature)
-	}
-	return nil
+	return n == 0, nil
 }
 
 // webURL is u when it is a web address, else "": the UI links to it.

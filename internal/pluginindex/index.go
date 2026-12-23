@@ -1,7 +1,6 @@
-// Package pluginindex is the format of the marketplace index, and the
-// signature of the official one (docs/design/plugin-directory.md, #552).
-// The command that signs it, the check of the repository and the server
-// all use Verify.
+// Package pluginindex is the format of the marketplace index and its
+// signature (docs/design/plugin-directory.md), for the server and for the
+// command that signs.
 package pluginindex
 
 import (
