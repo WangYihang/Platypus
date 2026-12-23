@@ -10,12 +10,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
-// pluginBundle is the four files an install from files needs: the
-// manifest, the wasm, its detached signature and the publisher's
-// public key. The key is not in the manifest (which only names its id
-// in signature.key_id), so the operator supplies the .pub that
-// `plugin keygen` wrote; the agent verifies the signature with it and
-// pins it to its key id on first use.
+// pluginBundle is the four files of an install from files. The manifest only
+// names the id of the publisher's key, so the operator supplies the .pub that
+// `plugin keygen` wrote; the agent pins it to its id at first use.
 type pluginBundle struct {
 	ManifestPath, WasmPath, SigPath, PubPath string
 

@@ -64,12 +64,8 @@ func TestPluginNew_GeneratesValidProject(t *testing.T) {
 	}
 }
 
-// TestPluginNew_WithConfig_ProducesValidSchema: the canonical
-// `greeting + shout` config block must validate against itself —
-// passing the schema's own defaults to the validator is the
-// strictest test that the rendered YAML parses as JSON Schema.
-// Cross-checks against the same gojsonschema-backed validator the
-// install path uses.
+// The defaults of the generated config schema must validate against that
+// schema, with the validator that an install uses.
 func TestPluginNew_WithConfig_ProducesValidSchema(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "smoke")
 	args := scaffoldArgs(dir, "com.example.smoke")
@@ -230,12 +226,8 @@ func TestPluginNew_CapabilityRegistries_CoverAllFamilies(t *testing.T) {
 	}
 }
 
-// TestPluginNew_RejectsUnknownCapability: a typo or stale capability
-// at the CLI boundary fails before any file is written, with a
-// helpful "valid: ..." list. The typed parseCapabilities is the
-// load-bearing piece — without it a typo would silently produce
-// a manifest with an invented family name that the validator
-// later rejects mysteriously.
+// An unknown capability fails before any file is written, and the error lists
+// the valid ones.
 func TestPluginNew_RejectsUnknownCapability(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "smoke")
 	args := scaffoldArgs(dir, "com.example.smoke")
