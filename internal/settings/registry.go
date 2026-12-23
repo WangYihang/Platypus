@@ -12,12 +12,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
-// Registry is the live source of truth for policy settings. Every
-// consumer (TokenIssuer, Distributor) holds a
-// *Registry and calls an accessor on each operation. Calls that hit
-// the cache are sub-microsecond; uncached reads do one DB round-trip.
-//
-// Concurrency-safe. Zero value is not usable — always construct via New.
+// Registry has the settings that an admin changes while the server runs.
+// Consumers ask it each time; it caches the values. It may be used from
+// several goroutines and must be made with New.
 type Registry struct {
 	db  *storage.DB
 	cfg *config.Options
@@ -272,12 +269,9 @@ func (r *Registry) InventoryServicesInterval() time.Duration {
 	return time.Duration(max(r.intSetting(KeyInventoryServicesIntervalMinutes), 0)) * time.Minute
 }
 
-// EnrollmentRequireApproval controls whether fresh agent enrollments
-// land in `pending` (true) or auto-promote to `approved` (false). The
-// per-PAT auto_approve flag overrides this — a PAT minted with
-// auto_approve=true always pre-authorizes its host regardless of the
-// global setting. Default true: an out-of-the-box deployment is safe
-// against PAT leaks closing the loop without admin attention.
+// EnrollmentRequireApproval says whether a new host waits for an admin. True
+// by default, so that a leaked token alone does not let a host in. A token
+// with auto_approve overrides it.
 func (r *Registry) EnrollmentRequireApproval() bool {
 	return r.getBool(KeyEnrollmentRequireApproval, func() bool {
 		return DefaultEnrollmentRequireApproval
