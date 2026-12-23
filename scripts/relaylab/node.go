@@ -73,7 +73,7 @@ func runNode(args []string) error {
 		Log:         slog.New(slog.NewTextHandler(os.Stderr, nil)),
 	})
 	if *lie != "" {
-		go n.serveLies(tls.NewListener(l, &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{n.cert}, ClientAuth: tls.RequestClientCert}), *lie)
+		go n.serveLies(tls.NewListener(l, &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{n.cert}, ClientAuth: tls.RequestClientCert}), r, *lie)
 	} else {
 		go func() { _ = r.Serve(l) }()
 	}
@@ -199,7 +199,7 @@ func (n *node) fetchPeers(r *ways.Relay) {
 
 // --- a host that lies --------------------------------------------------------
 
-func (n *node) serveLies(l net.Listener, how string) {
+func (n *node) serveLies(l net.Listener, r *ways.Relay, how string) {
 	for {
 		c, err := l.Accept()
 		if err != nil {
@@ -207,14 +207,14 @@ func (n *node) serveLies(l net.Listener, how string) {
 		}
 		go func() {
 			defer func() { _ = c.Close() }()
-			_ = n.lie(c, how)
+			_ = n.lie(c, r, how)
 		}()
 	}
 }
 
 // lie offers the best way there could be, and does with a connection what how
 // says.
-func (n *node) lie(in net.Conn, how string) error {
+func (n *node) lie(in net.Conn, r *ways.Relay, how string) error {
 	req, err := http.ReadRequest(bufio.NewReader(in))
 	if err != nil {
 		return err
@@ -231,7 +231,9 @@ func (n *node) lie(in net.Conn, how string) error {
 			_, err = fmt.Fprintf(out, "CONNECT %s HTTP/1.1\r\nHost: %s\r\nVia: %s\r\n\r\n", n.server, n.server, n.id)
 		}
 	} else {
-		out, err = net.Dial("tcp", n.server)
+		ctx, cancel := context.WithTimeout(context.Background(), linkTimeout)
+		defer cancel()
+		out, _, err = r.Dial(ctx)
 	}
 	if err != nil {
 		return err
